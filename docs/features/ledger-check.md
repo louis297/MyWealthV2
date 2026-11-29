@@ -62,7 +62,7 @@ Notes from landing:
 | --- | --- | --- |
 | The cost a `Sell` or a `StockOut` releases | Stored on its security leg, from the `Holdings` row at the moment of writing | Unchanged. The holding walk says what the leg would carry in the order of the dates |
 | A holding whose cost follows the order of writing | Not visible | Listed by the ledger check, with every step of its walk |
-| A holding damaged by a reverse before the reversal guard | Left as it is, and not listed anywhere (ledger-write-guards Decision 8) | Listed. Still left as it is: repair is roadmap LR2 |
+| A holding damaged by a reverse before the reversal guard | Left as it is, and not listed anywhere (ledger-write-guards Decision 8) | Listed. Still left as it is by the check; a ledger repair repairs it ([ledger-replay](ledger-replay.md), accepted 2026-11-29) |
 | A `StockOut` dated before the `StockIn` that funds it | Accepted, and not visible | Still accepted. The holding is listed with a fault |
 | Cash below 0 on a past day | Shown by a valuation of that day, one Account and one day at a time (account-valuation R8) | Every such Account of the Tenant is listed, with the first step below 0 |
 | The average-cost release formula | Two copies: `Transaction.ReleaseCost` and `TaxCostLedger.Released` | One function, `AverageCost.Release`, called by posting, the walk and the tax cost |
@@ -241,7 +241,7 @@ Faults of R11, in the order they are tested at a step:
 | R20 | **The projection is compared too.** `projectionAgrees` is `true` when the row's quantity and cost equal those of `legs`, or when there is no row and the quantity of `legs` is 0. holdings R14 says it always holds; `false` would be a defect of the projection and not of the order. It is apart from the status. |
 | R21 | **A Custodial account.** The server sets `bookedAt` after the Account lock (custody-modes R10, R12), so on a Custodial account the order of writing and the order of R4 are expected to be the same, and no holding is expected to differ. The check walks them all the same. A Custodial holding that differs is listed like any other; it means that something wrote out of the order of its dates (§11, "Found while writing"). |
 | R22 | **An Account with cash below 0.** An Account is listed when its cash walk has a step below 0 (R16), with its balance now and that first step. |
-| R23 | **Nothing is stored and nothing is repaired.** The check is worked out on each call from the ledger as it stands. A listed holding stays as it is (ledger-write-guards Decision 8) until roadmap LR2. No later read, write or report looks at the result of a check. |
+| R23 | **Nothing is stored and nothing is repaired.** The check is worked out on each call from the ledger as it stands. A listed holding stays as it is (ledger-write-guards Decision 8) until a SystemAdmin runs a ledger repair, `POST /ledger-replays` ([ledger-replay](ledger-replay.md) R27, R28), which takes its candidates from this check. No other read, write or report looks at the result of a check. |
 
 Statuses of R19, in the order they are tested:
 
@@ -539,7 +539,7 @@ Confirmed on 2026-11-29, every one as recommended. Each point states the choice,
 
 Still open, not this slice:
 
-- The write, the record of a restatement and the ADR on derived cost: roadmap LR2
+- The write, the record of a restatement and the ADR on derived cost: [ledger-replay](ledger-replay.md) and [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) (accepted 2026-11-29)
 - The check of a backdated entry, and a `Split` before which an entry is dated: LR3
 - Reverse in any order: LR4
 - A walk cut at the end of a day (roadmap Q8): LR5

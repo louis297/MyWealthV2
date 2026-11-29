@@ -4,9 +4,10 @@ status: accepted
 phase: 2
 language: en
 date: 2026-08-31
-updated: 2026-11-17
+updated: 2026-11-29
 related:
   - 0010-instrument-catalog.md
+  - 0022-derived-cost-restated-in-place.md
   - ../function-plan.md
   - ../domain-model.md
 ---
@@ -24,6 +25,8 @@ Phase 2 is open. Instruments, Accounts, posting (`/transactions`, `0013`), and h
 **Amendment 2026-11-10 (accepted, landed):** [features/leg-accounts.md](../features/leg-accounts.md). The header has no Account and no Customer; every cash and security leg carries its own `AccountId` (script `0024_leg_accounts.sql`). Rules that read "the transaction's Account" apply to every leg account. Groundwork for cross-account transfer.
 
 **Amendment 2026-11-17 (accepted):** [ADR 0020](0020-account-custody-mode.md) adds a custody mode (`External` / `Custodial`) to the account container in item 6. It is set at open and immutable, like `Type` and `Currency`.
+
+**Amendment 2026-11-29 (accepted):** [ADR 0022](0022-derived-cost-restated-in-place.md) amends decision 3. The cost of a releasing leg (the security leg of a `Sell` or a `StockOut` whose Transaction is not reversed) is a derived figure, and a ledger replay restates it in place with a record of every restatement ([features/ledger-replay.md](../features/ledger-replay.md)). It is the second named exception to "a posted entry is not updated". The first, the single write of `ReversedByTransactionId`, is unchanged. Every other economic figure of a leg is never updated.
 
 ## Context
 

@@ -391,6 +391,7 @@ Beyond PK / unique constraints already listed:
 0061_instrument_tax_attributes.sql          -- Instruments.IssuerCountry char(2) NULL + CHECK; InstrumentFifTreatments (tenant composite FK to Instruments)
 0062_fif_report.sql                         -- report customer-fif (one Reports row, manual only); no table, column or index
 0063_income_summary_report.sql              -- report customer-income-summary (one Reports row, manual only); no table, column or index
+0064_ledger_replays.sql                     -- LedgerReplays, LedgerReplayLegs (tenant composite FKs to Accounts, Instruments, Transactions); no change to TransactionSecurityLegs, Holdings or Transactions
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -488,7 +489,7 @@ Rules: [features/posting.md](features/posting.md) §6. Idempotency table in `001
 | `Role int NOT NULL` | `0030` | Default 0 = `Principal`. `CK_TransactionCashLegs_Role` 0–3: `Fee` (`0030`), `Tax` (`0048`), `Reinvestment` (`0057`) |
 | Unique `(TransactionId, AccountId) WHERE Role = 0` | `0030` | Replaces the unique `(TransactionId, AccountId)` of `0024` |
 
-`TransactionSecurityLegs` (`0014`, §11.5) has the same `AccountId` (`0024`) and `TenantId` (`0027`); unique `(TransactionId, AccountId, InstrumentId)`.
+`TransactionSecurityLegs` (`0014`, §11.5) has the same `AccountId` (`0024`) and `TenantId` (`0027`); unique `(TransactionId, AccountId, InstrumentId)`. The `CostAmount` of the leg of a `Sell` or a `StockOut` that is not reversed may be updated by a ledger replay, through EF, with its audit columns and `RowVersion` ([ADR 0022](adr/0022-derived-cost-restated-in-place.md), [features/ledger-replay.md](features/ledger-replay.md) R3–R6); each update has a row in `LedgerReplayLegs` (§11.23). No trigger or constraint holds this; the Domain does.
 
 Detail tables. Each row is part of an immutable Transaction: no `PublicId`, no `RowVersion`, no back-fill, all FKs RESTRICT. Unless the row says otherwise the key is `TransactionId` (PK; at most one row per Transaction) with `TenantId` and FK `(TenantId, TransactionId)` → `Transactions (TenantId, Id)`. Which Transactions carry a detail is held by the Domain ([domain-model.md](domain-model.md) §8.6).
 
@@ -743,6 +744,15 @@ Feature spec: [features/valuation-run.md](features/valuation-run.md) (accepted 2
 
 No back-fill: `ValuedThrough` starts null and the first run values the past. No row is updated or deleted by the platform.
 
+### 11.23 Ledger replays (accepted)
+
+Feature spec: [features/ledger-replay.md](features/ledger-replay.md) (accepted 2026-11-29) §6, [ADR 0022](adr/0022-derived-cost-restated-in-place.md). Script `0064_ledger_replays.sql`:
+
+- `LedgerReplays` — `Id`, `PublicId` (unique), `TenantId`, `AccountId`, `InstrumentId` (tenant composite FKs to `Accounts` and `Instruments`; `UNIQUE (TenantId, Id)`), `Cause` (CHECK 0–0, widened by a later script), `RanByUserId NULL` (not null when `Cause = 0`; FK → `Users (Id)`, no composite key because a SystemAdmin has no tenant), `ReplayedAt`, `Quantity decimal(18,8)` (CHECK `≥ 0`), `CostCurrency char(3)` (FK → `Currencies`), `CostBefore`, `CostAfter` (`decimal(18,4)`; CHECK `CostAfter ≥ 0` and `Quantity > 0 OR CostAfter = 0`), `ProjectionQuantityBefore NULL`, `ProjectionCostBefore NULL` (both set or both null), `RestatedLegs` (CHECK `≥ 0`), audit columns. No `RowVersion`. Indexes `(TenantId, ReplayedAt DESC)` and `(AccountId, InstrumentId, ReplayedAt DESC)`.
+- `LedgerReplayLegs` — `Id bigint`, `TenantId`, `LedgerReplayId`, `TransactionId` (tenant composite FKs to `LedgerReplays` and `Transactions`), `CostBefore`, `CostAfter` (`decimal(18,4)`; CHECK `CostAfter ≤ 0` and `CostBefore <> CostAfter`). Unique `(LedgerReplayId, TransactionId)`; index `(TransactionId)`. No audit columns, `PublicId` or `RowVersion`.
+
+All FKs RESTRICT. No back-fill. No row of either table is updated or deleted by the platform. `TransactionSecurityLegs`, `Holdings` and `Transactions` get no column, constraint, index or trigger.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -780,6 +790,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-11-27 | `0061` | Tax attributes of an Instrument (§11.1): `Instruments.IssuerCountry`, `InstrumentFifTreatments` |
 | 2026-11-28 | `0062` | FIF report (§14): the catalog row `customer-fif` ([features/fif-report.md](features/fif-report.md) §6) |
 | 2026-11-28 | `0063` | Tax year income summary (§14): the catalog row `customer-income-summary`; five demo grants ([features/income-summary.md](features/income-summary.md) §6) |
+| 2026-11-29 | `0064` | Ledger replays (§11.23): `LedgerReplays`, `LedgerReplayLegs`; the cost of a releasing leg may be updated by a ledger replay (§11.4, [ADR 0022](adr/0022-derived-cost-restated-in-place.md)) |
 
 ---
 

@@ -332,6 +332,8 @@ The tax year of a Customer is also a read, worked out each time ([features/tax-y
 
 The ledger check is a read as well ([features/ledger-check.md](features/ledger-check.md)). The Application service `LedgerChecks` reads the security legs, the `Holdings` rows and the cash legs of one Tenant in one `SNAPSHOT` transaction and has the Domain functions `HoldingCheck.Compute` and `CashWalk.Walk` walk them. It names the Tenant in every query and does not depend on the tenant query filter, because a SystemAdmin has no Tenant. It stores nothing. No port, job or queue is added.
 
+The ledger replay is the write that follows it ([features/ledger-replay.md](features/ledger-replay.md), [ADR 0022](adr/0022-derived-cost-restated-in-place.md)). The Application service `LedgerReplays` replays one holding inside a database transaction that already holds the Account lock: it reads the legs and the `Holdings` row, has the Domain function `HoldingRebuild.Plan` decide, and on `Rebuilt` restates each releasing leg through `Transaction.RestateReleasedCost`, writes the row through `HoldingProjection` and adds a `LedgerReplay` record. The command `RepairLedger` takes its candidates from `LedgerChecks` and runs one database transaction per Account, inside the request on `webapi`. Like the check, it names the Tenant in every query. No port, job or queue is added.
+
 If the identity **database** splits later, replace the revocation / login-principal port implementation. Do not change the protocol or the Aspire resource name `identity`.
 
 ---
@@ -425,3 +427,4 @@ Locked conclusions follow function-plan §0 and these ADRs. The `docs/adr/` fold
 | 2026-11-28 | [features/tax-year-events.md](features/tax-year-events.md) accepted. §9: the Application service `CustomerTaxLedger` beside `AccountPositions` and `ValueAccount`. No port, job or queue. |
 | 2026-11-28 | [features/tax-cost-threshold.md](features/tax-cost-threshold.md) accepted. §9: `CustomerTaxLedger` also reads the rates of the cost walk and the earlier treatments. No port, job or queue. |
 | 2026-11-29 | [features/ledger-check.md](features/ledger-check.md) accepted. §9: the Application service `LedgerChecks`. No port, job or queue. |
+| 2026-11-29 | [features/ledger-replay.md](features/ledger-replay.md) and [ADR 0022](adr/0022-derived-cost-restated-in-place.md) accepted. §9: the Application service `LedgerReplays` and the command `RepairLedger`. No port, job or queue. |

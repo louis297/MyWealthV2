@@ -62,7 +62,7 @@ Booking a transaction **before** an earlier one (backdating) is not fixed here. 
 5. **`CloseOut` is exempt from Decision 4.** Its amount is not chosen by the caller: it must equal the current cash `SUM` ([posting](../features/posting.md) R17). A `Buy` / `Sell` cash leg is rounded to 4 decimals today ([buy-sell](../features/buy-sell.md) R12), so a balance can hold a part smaller than the currency's minor unit. `CloseOut` is the only way to bring such a balance to zero so that the Account can close.
 6. **`bookedAt` must not be later than the server clock plus 5 minutes.** This covers `POST /transactions`, `POST /transactions/transfer`, `POST /transactions/fx`, and `POST /transactions/fx/quote` when the body carries `bookedAt`. Later → 400 `errors.BookedAt` with the message `bookedAt cannot be in the future.` Nothing is written. The 5 minutes allow for a browser clock that runs ahead of the server.
 7. **Decisions 4 and 6 are request checks in Application.** Decision 6 is a validator rule next to the existing required rule, so it runs before the idempotency lookup. Decision 4 needs the Account's currency, so the handler checks it after it has loaded the Account. A refused request stores no idempotency record in either case. The `Transaction` factories do not change: the test seed, rebalance and Reversal build Transactions directly, and none of them takes a caller's `bookedAt` or cash amount. Rebalance and Reversal use the server clock already.
-8. **Posted rows are not changed.** No script and no back-fill. A cash leg that already holds more decimals, a Transaction that is already dated in the future, and a holding whose legs already sum to a wrong cost stay as they are. The ledger check lists such a holding ([ledger-check](../features/ledger-check.md) R19, R23); it does not repair it. Repair is ledger replay roadmap LR2.
+8. **Posted rows are not changed.** No script and no back-fill. A cash leg that already holds more decimals, a Transaction that is already dated in the future, and a holding whose legs already sum to a wrong cost stay as they are. The ledger check lists such a holding ([ledger-check](../features/ledger-check.md) R19, R23); it does not repair it. A holding with a wrong cost is repaired by a ledger repair, `POST /ledger-replays`, which restates its releasing legs and writes its row with a record ([ledger-replay](../features/ledger-replay.md), accepted 2026-11-29). A holding whose walk has a fault is reported and not repaired.
 9. **[trade-fees](../features/trade-fees.md) R9 does not change.** The cut-off date is still the later of today and the latest trade date. After this fix the latest trade date can be after today only inside the 5 minute allowance around UTC midnight, or for a row posted before the fix.
 
 ### Where each rule lives
@@ -86,12 +86,12 @@ No portal change is required.
 ## Out of scope
 
 - **Backdating.** A `bookedAt` in the past is still accepted without a check against the balance or the holding on that date. That check needs the position as of a date. A backdated entry that left a quantity or a cash balance below 0 at a step is listed by the ledger check ([ledger-check](../features/ledger-check.md) R11, R22), and is not refused yet (ledger replay roadmap LR3).
-- Rebuilding a holding's cost by replaying its transactions in order. This fix refuses the reverse that would need it.
+- Rebuilding a holding's cost by replaying its transactions in order. This fix refuses the reverse that would need it. Closed (2026-11-29): a ledger replay rebuilds it ([ledger-replay](../features/ledger-replay.md)).
 - Lots, realized gain, and any other change to the cost rule.
 - A reason or memo on a Reversal.
 - Decimal places of a caller's `cost` or `quantity` on `OpeningHoldings`, `StockIn` and the other security types. They follow the column scale ([holdings](../features/holdings.md) R13) and are not checked here.
 - Rounding the `Buy` / `Sell` cash leg to the currency's `DecimalPlaces`. That is [cross-currency-trades](../features/cross-currency-trades.md) R9 (`draft`).
-- Repairing holdings that an earlier out-of-order reverse already left with a wrong cost. The ledger check lists them (2026-11-29); repair is ledger replay roadmap LR2.
+- Repairing holdings that an earlier out-of-order reverse already left with a wrong cost. The ledger check lists them (2026-11-29). Closed (2026-11-29): a ledger repair repairs them ([ledger-replay](../features/ledger-replay.md) R27).
 - A problem code for any of the three refusals.
 - A tenant time zone. "The future" is measured against the server clock in UTC.
 - A `max` attribute or other client-side check on the portal date input.

@@ -1,6 +1,6 @@
 ---
 title: "ADR 0022: Derived cost is restated in place"
-status: proposed
+status: accepted
 language: en
 date: 2026-11-29
 updated: 2026-11-29
@@ -19,7 +19,7 @@ related:
 
 # ADR 0022: Derived cost is restated in place
 
-Status: proposed (2026-11-29). It is accepted together with its first slice, [features/ledger-replay.md](../features/ledger-replay.md).
+Status: accepted (2026-11-29), together with its first slice, [features/ledger-replay.md](../features/ledger-replay.md). It amends [ADR 0011](0011-ledger-cash-holdings-reversal.md) decision 3, and 0011 carries the amendment.
 
 Decision Q3 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) (step 2, item LR2). It writes principles W2 to W9 and decisions Q3, Q4 and Q12 of that note as one decision. Roadmap items LR3 and LR4 build on it.
 
@@ -96,5 +96,5 @@ The Feature Spec of each slice holds the tables, the routes and the checks. This
 ## Links
 
 - Feature specs: [features/ledger-replay.md](../features/ledger-replay.md) (first slice), [features/ledger-check.md](../features/ledger-check.md) (the walk), [features/posting.md](../features/posting.md) R10, [features/holdings.md](../features/holdings.md) R14, [features/buy-sell.md](../features/buy-sell.md) R15
-- Related ADRs: [0011](0011-ledger-cash-holdings-reversal.md) (decision 3, which this ADR amends when it is accepted), [0020](0020-account-custody-mode.md)
+- Related ADRs: [0011](0011-ledger-cash-holdings-reversal.md) (decision 3, which this ADR amends), [0020](0020-account-custody-mode.md)
 - Plan: [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §4, §7

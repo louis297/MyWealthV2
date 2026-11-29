@@ -1,6 +1,6 @@
 ---
 title: Ledger replay - rebuild and repair
-status: review
+status: accepted
 phase: 2
 language: en
 owner: ""
@@ -36,13 +36,13 @@ related:
 
 # Ledger replay: rebuild and repair
 
-Step 2 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §8. It covers roadmap item **LR2** and writes the decisions **Q3** (a restated cost lives on the leg), **Q4** (every restatement is recorded) and **Q12** (one engine for both custody modes) as rules. Q3 is also [ADR 0022](../adr/0022-derived-cost-restated-in-place.md), proposed with this spec. It answers the two points LR2 left open: what happens to a reader that kept an old figure, and whether the trigger is a route or a script.
+Step 2 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §8. It covers roadmap item **LR2** and writes the decisions **Q3** (a restated cost lives on the leg), **Q4** (every restatement is recorded) and **Q12** (one engine for both custody modes) as rules. Q3 is also [ADR 0022](../adr/0022-derived-cost-restated-in-place.md), accepted with this spec. It answers the two points LR2 left open: what happens to a reader that kept an old figure, and whether the trigger is a route or a script.
 
 [ledger-check](ledger-check.md) works the cost of a holding out again in the order of the dates and shows it beside the stored figures. It writes nothing. This slice is the write. A **ledger replay** stores the result of the holding walk for one holding: the cost of each releasing leg, and the `Holdings` row. Every changed leg is a **restatement**, and every ledger replay leaves a record with the cost before and after. A **ledger repair** is the manual trigger: a SystemAdmin runs a ledger replay for one holding, for one Account or for every holding of a Tenant that the ledger check lists.
 
 New: script `0064_ledger_replays.sql` with the tables `LedgerReplays` and `LedgerReplayLegs`; routes `POST /ledger-replays`, `GET /ledger-replays` and `GET /ledger-replays/{id}`; Domain types `HoldingRebuild`, `LedgerReplay` and `LedgerReplayLeg` with their values and enums, and the member `Transaction.RestateReleasedCost`; Application service `LedgerReplays`, command `RepairLedger`, queries `GetLedgerReplays` and `GetLedgerReplayById`; ADR 0022. No permission, problem code, domain event, `TransactionType`, port, job or setting. No Transaction is posted. No portal page and no simulator change.
 
-**Status is `review` (2026-11-29).** It is not a build contract until it is accepted. The sixteen points of §11 were confirmed on 2026-11-29: point 2 with a change made in discussion (the routes are top-level, `/ledger-replays`, with the Tenant in the body or the query), every other one as recommended. They are written into the rules. ADR 0022 is `proposed` and is accepted with this spec. The changes to other docs in §12 are a plan until the spec is accepted.
+**Status is `accepted` (2026-11-29).** The sixteen points of §11 were confirmed on 2026-11-29: point 2 with a change made in discussion (the routes are top-level, `/ledger-replays`, with the Tenant in the body or the query), every other one as recommended. They are written into the rules. ADR 0022 was accepted with this spec. The changes to the docs listed in §12 were made when it was accepted. It is a build contract.
 
 ---
 
@@ -136,7 +136,7 @@ What the examples show:
 
 **In**
 
-- ADR: [0022](../adr/0022-derived-cost-restated-in-place.md), the second exception to posting R10
+- ADR: [0022](../adr/0022-derived-cost-restated-in-place.md) (accepted), the second exception to posting R10
 - Domain: `HoldingRebuild.Plan` with `HoldingRebuildPlan`, `LegRestatement` and `HoldingRebuildOutcome`; `Transaction.RestateReleasedCost`; the aggregate `LedgerReplay` with `LedgerReplayLeg` and `LedgerReplayCause`
 - Database: script `0064_ledger_replays.sql`
 - Application: service `LedgerReplays`, command `RepairLedger`, queries `GetLedgerReplays` and `GetLedgerReplayById`
@@ -308,7 +308,7 @@ Invariants:
 
 Domain events: none. A ledger replay has no side effect outside the ledger, and nothing subscribes to a change of cost.
 
-[domain-model.md](../domain-model.md) gets a section "Ledger replay" with these types, and §8.6 names the second exception, when this spec is accepted (§12).
+[domain-model.md](../domain-model.md) §8.26, "Ledger replay", holds these types, and §8.6 names the second exception.
 
 ---
 
@@ -362,7 +362,7 @@ No audit columns, no `PublicId`, no `RowVersion`.
 
 No back-fill: no leg was restated before this script. No row of either table is updated or deleted by the platform. No trigger is added to `TransactionSecurityLegs`: posting R10 and its two exceptions are held by the Domain (ADR 0022).
 
-[database-design.md](../database-design.md) gets the two tables and the script when this spec is accepted (§12).
+[database-design.md](../database-design.md) holds the two tables and the script.
 
 ---
 
@@ -564,7 +564,7 @@ The partition of this slice is `LedgerReplays` on Application.FunctionalTests an
 
 ## 11. Locked in this spec
 
-New ADR: [adr/0022-derived-cost-restated-in-place.md](../adr/0022-derived-cost-restated-in-place.md). It is accepted when this spec is, and it amends ADR 0011 decision 3.
+New ADR: [adr/0022-derived-cost-restated-in-place.md](../adr/0022-derived-cost-restated-in-place.md), accepted with this spec (2026-11-29). It amends ADR 0011 decision 3.
 
 | Item | Lock |
 | --- | --- |
@@ -625,7 +625,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-A plan while this spec is in `review`. Each doc is changed in place when it is accepted.
+Each doc was changed in place when this spec was accepted (2026-11-29).
 
 | Doc | Change |
 | --- | --- |
