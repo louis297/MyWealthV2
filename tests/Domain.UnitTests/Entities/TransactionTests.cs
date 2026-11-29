@@ -149,10 +149,13 @@ public class TransactionTests
         original.BookedAt.ShouldBe(bookedAt);
         original.CashLegs.Single().Amount.ShouldBe(100m);
 
-        PublicInstanceMethods(typeof(Transaction)).ShouldBe(["Reverse"]);
+        // Posting R10 and its second exception (ADR 0022): a ledger replay restates the cost of a releasing leg.
+        PublicInstanceMethods(typeof(Transaction)).ShouldBe(["RestateReleasedCost", "Reverse"]);
         PublicInstanceMethods(typeof(TransactionCashLeg)).ShouldBeEmpty();
+        PublicInstanceMethods(typeof(TransactionSecurityLeg)).ShouldBeEmpty();
         PublicSetters(typeof(Transaction)).ShouldBeEmpty();
         PublicSetters(typeof(TransactionCashLeg)).ShouldBeEmpty();
+        PublicSetters(typeof(TransactionSecurityLeg)).ShouldBeEmpty();
     }
 
     [Test]

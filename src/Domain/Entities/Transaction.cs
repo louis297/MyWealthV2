@@ -1565,6 +1565,37 @@ public class Transaction : BaseAuditableEntity
     /// </summary>
     public void RestateReleasedCost(int accountId, int instrumentId, decimal cost)
     {
+        // R3: only a releasing leg whose Transaction is not reversed; a fact and a reversed pair stay as posted.
+        if (!HoldingWalk.IsReleasing(Type))
+        {
+            throw new DomainException("Only the cost of a Sell or a StockOut can be restated.");
+        }
+
+        if (ReversedByTransactionId is not null || ReversedBy is not null)
+        {
+            throw new DomainException("The cost of a reversed transaction cannot be restated.");
+        }
+
+        var leg = SecurityLegs.SingleOrDefault(row => row.AccountId == accountId && row.InstrumentId == instrumentId)
+                  ?? throw new DomainException("The transaction has no security leg on this holding.");
+
+        // R5: the cost the walk gives is −released, at the scale of the cost column.
+        if (cost > 0m)
+        {
+            throw new DomainException("A released cost cannot be above 0.");
+        }
+
+        if (decimal.Round(cost, HoldingWalk.CostDecimalPlaces) != cost)
+        {
+            throw new DomainException($"A released cost has at most {HoldingWalk.CostDecimalPlaces} decimal places.");
+        }
+
+        if (cost == leg.CostAmount)
+        {
+            throw new DomainException("The released cost is already stored.");
+        }
+
+        leg.RestateCost(cost);
     }
 
     /// <summary>

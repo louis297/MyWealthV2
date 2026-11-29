@@ -22,6 +22,9 @@ public class TransactionSecurityLeg : BaseAuditableEntity
 
     public byte[] RowVersion { get; private set; } = null!;
 
+    /// <summary>Ledger-replay R4: called only by <see cref="Transaction.RestateReleasedCost"/>.</summary>
+    internal void RestateCost(decimal cost) => CostAmount = cost;
+
     internal static TransactionSecurityLeg Create(
         int tenantId,
         int accountId,
