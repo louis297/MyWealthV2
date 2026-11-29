@@ -52,7 +52,25 @@ This slice adds one date per Tenant, the **close date**. Every instant up to the
 
 New: `Tenants.ClosedThrough`; the table `CloseDateChanges`; routes under `/period-close`; the permission `period-close.manage` (TenantAdmin); `closedThrough` on the Tenant item; the hold reason `PeriodClosed` of a broken trade; script `0067_period_close.sql`. Changed: the four create routes on which the caller sets `bookedAt`, the FX quote, `POST /transactions/{id}/reverse`, and the break of a fill. No problem code, domain event, `TransactionType`, port, job or setting. No posted row is changed.
 
-**Status is `accepted` (2026-11-30).** The eighteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
+**Status is `accepted` (2026-11-30).** The eighteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. Landed 2026-11-30.
+
+Notes from landing:
+
+- §5: `Tenant.ClosedThrough` and `Tenant.ChangeCloseDate(closedThrough, note, lastFinalDay, changedByUserId, changedAt)` are in `src/Domain/Entities/Tenant.cs`; a refusal throws `CloseDateChangeException` (`src/Domain/Exceptions`), whose `Field` is `ClosedThrough` or `Note`. A note that is sent but blank on a close, or longer than 200 characters after the trim on either kind, gets `note must be 1 to 200 characters.` (`Tenant.NoteLengthMessage`) under `Note`; a blank note on a reopening gets the message of R34. `CloseDateChange` is in `src/Domain/Entities`, `CloseDateChangeKind` in `src/Domain/Enums` and `ClosedPeriod` in `src/Domain/Ledger`. `FillBreakHoldReason.PeriodClosed` is 3.
+- §6.1: the script creates the table in one batch, as `0064` does. The constraints are `PK_CloseDateChanges`, `UQ_CloseDateChanges_PublicId`, `UQ_CloseDateChanges_TenantId_Id`, `FK_CloseDateChanges_Tenants_TenantId`, `FK_CloseDateChanges_Users_TenantId_ChangedByUserId`, `CK_CloseDateChanges_Kind`, `CK_CloseDateChanges_Close` and `CK_CloseDateChanges_Reopen`, with the index `IX_CloseDateChanges_TenantId_ChangedAt`. `CK_OrderFills_BreakHoldReason` is dropped and added again with `BETWEEN 0 AND 3`.
+- §7: the command and the two reads are in `src/Application/PeriodClose`. The command takes `closedThrough` as the raw JSON value, so that a missing field and a value that is not a date, such as `2026-02-30` or an instant, both get the 400 of R8, and `null` is a value. It locks the Tenant row with `IApplicationDbContext.LockTenantAsync` (`UPDLOCK`), reads the clock once and saves the Tenant and the record in one database transaction. `ClosedPeriodGuard` is in `src/Application/Transactions`. `ReadAsync` calls `IApplicationDbContext.ReadClosedThroughAsync`, a `SELECT` with `HOLDLOCK, ROWLOCK` on the current database transaction. `EnsureOpenAsync` and `EnsureOpen` give the 400 of R14, and `EnsureNotClosed` the 400 of R20. The quote checks the Tenant row it has already read, with no lock. In `ReverseTransaction` the guard runs after the refusal of an `Adjustment` and after the source check of transaction-source R13, so those keep their messages. In `PostOrderFills.BreakHoldReasonAsync` it runs after `AccountClosed`. `LockAccountAsync` shares one private helper with the two new reads.
+- §8: the endpoint group is `src/Web/Endpoints/PeriodClose.cs`. `PUT /tenants/{id}` does not read a `closedThrough` field: it answers as before and the date does not change.
+- §10: the domain cases are `Ledger/ClosedPeriodTests` and `Entities/TenantCloseDateTests`, and Application.UnitTests has `PeriodCloseManage_IsTenantAdminOnly`. The functional cases are:
+  - `PeriodClose/ChangeCloseDateTests`, which covers the change, the two reads and the Tenant item in one class;
+  - `Transactions/ClosedPeriodEntryTests` and `Transactions/ClosedPeriodReverseTests`;
+  - `Custody/ClosedPeriodFlowTests`;
+  - four cases in `TradeSettlements/BrokenTradeDecisionTests`;
+  - `LedgerReplays/ClosedPeriodRepairTests`;
+  - `Bff/BffApiTests.Session_ProxiesPeriodClose_AndPassesTheForbiddenOfWebApiThrough`.
+
+  The schema cases are `AppliedSchema/PeriodCloseSchemaTests`, one case of `TradeSettlementSchemaTests` and one row of `TenantCompositeKeysSchemaTests`. There is no separate EF round trip: the functional tests write and read the records through EF.
+- The functional tests use the platform clock. The close dates of the examples, in 2026, are before its last final day. The first row of example 3 is the day after the last final day of the clock of the run. In example 4 the server books the rows now, so the tests move the deposits, the payout and the fill into March with a direct update of `bookedAt`. The fill is a buy of 4 on the Custodial account of the order world, in USD, not 100 shares of `UUU.SIM`. The deposits are on the account of the deposit matching world, in USD.
+- Example 5 writes its rows with the helper that posts as before the entry check. On `WWW` a new entry in the open period gets the fault refusal of backdated-entries R17, and the ledger repair lists the holding as not rebuilt. A tests-only commit: the cases were green as written, and the `WWW` case fails when `ClosedPeriod.Contains` is made to answer `false`.
 
 ---
 
@@ -626,14 +644,4 @@ Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 
 ## 13. Suggested commits
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. Script `0067_period_close.sql` and the mapping: `Tenants.ClosedThrough`, `CloseDateChanges`, the widened CHECK of `OrderFills`.
-2. `ClosedPeriod`, and `Tenant.ChangeCloseDate` with `CloseDateChange` (examples 2 and 3).
-3. `POST /period-close/changes` with the permission `period-close.manage`, the two reads, and `closedThrough` on the Tenant item.
-4. The guard on a hand entry: the four create routes and the FX quote, with the lock on the Tenant row (example 1).
-5. The guard on a hand reverse (examples 1 and 3).
-6. The broken trade: `FillBreakHoldReason.PeriodClosed`, and the flows that are not refused (example 4).
-7. The ledger repair in a closed period (example 5): tests only, if they are green as written.
-8. The Adviser Portal BFF prefix `/period-close`.
-9. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap rows, the indexes and the root README.
+Removed when the slice landed (2026-11-30). The commits are in git.
