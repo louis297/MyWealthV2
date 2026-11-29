@@ -20,6 +20,9 @@ public sealed class TenantDto
     /// <summary>The broker connection the Tenant's orders go to; null when it has none (orders R3).</summary>
     public required string? BrokerConnection { get; init; }
 
+    /// <summary>The close date of the Tenant, or null when none (period-close R29).</summary>
+    public required DateOnly? ClosedThrough { get; init; }
+
     public required bool IsActive { get; init; }
 
     public required string RowVersion { get; init; }
@@ -35,6 +38,7 @@ public sealed class TenantDto
         AllowedCustodyModes = tenant.AllowedCustodyModes.Select(mode => mode.ToString()).ToList(),
         ClientMoneyCurrencies = clientMoneyCurrencies,
         BrokerConnection = tenant.BrokerConnection,
+        ClosedThrough = null,
         IsActive = tenant.IsActive,
         RowVersion = Convert.ToBase64String(tenant.RowVersion ?? []),
         Created = tenant.Created

@@ -72,6 +72,7 @@ public static class DependencyInjection
                      Policies.RebalancesRead,
                      Policies.RebalancesConfirm,
                      Policies.MigrationBatchesManage,
+                     Policies.PeriodCloseManage,
                      Policies.InKindTransfersRead,
                      Policies.InKindTransfersRequest,
                      Policies.InKindTransfersApprove,
