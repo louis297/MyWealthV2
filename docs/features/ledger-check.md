@@ -43,7 +43,16 @@ This slice works the cost out again in the order of the dates, and writes nothin
 
 New: route `GET /tenants/{tenantId}/ledger-check`; Domain types `AverageCost`, `HoldingWalk`, `CashWalk` and `HoldingCheck` with their values and enums; Application service `LedgerChecks` and query `GetLedgerCheck`. `Transaction` and `TaxCostLedger` call `AverageCost.Release` in place of their own copies of the formula; neither changes what it computes. No script, table, permission, problem code, domain event, `TransactionType`, port, job or setting. No write: no posted leg and no `Holdings` row changes. No portal page and no simulator change.
 
-**Status is `accepted` (2026-11-29).** The thirteen points of §11 were confirmed on 2026-11-29, every one as recommended, and are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract.
+**Status is `accepted` (2026-11-29).** The thirteen points of §11 were confirmed on 2026-11-29, every one as recommended, and are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. Landed 2026-11-29.
+
+Notes from landing:
+
+- §5: the fault and its step are `HoldingWalkFault(Kind, Sequence, Leg)`; `HoldingWalkResult.DifferingLegs` counts the legs that differ. `HoldingWalk.IsReleasing` (R6), `HoldingWalk.IsLeftOut` (R5) and `HoldingWalk.CostDecimalPlaces = 4` (R9) are public. `HoldingFigure(Quantity, Cost)` is the value of `legs` and of `projection` (R18).
+- R14: the input of `CashWalk.Walk` is one `CashWalkLeg` per cash leg; the walk sums the legs of one Transaction itself. `LedgerChecks` already sums them per Transaction and Account in its query. A `CashStep` carries its `Sequence` too.
+- §7: `ILedgerChecks.CheckAsync(tenantId, accountId)` takes internal ids and answers `LedgerCheckRead`: the platform time and every holding and Account it walked. `GetLedgerCheck` keeps what does not agree, reads the names and `PublicId`s of those only, and orders them. It is registered beside `CustomerTaxLedger`.
+- R27: "its id" is the internal id of the Account and of the Instrument; names and symbols compare ordinally.
+- R24: the 400 message is `accountId must be a GUID.`
+- §10: the `Reversal` of example 1 is written by `LedgerCheckHttp.InsertReversalBeforeTheGuardAsync`, which calls `Transaction.Reverse` without the guard's fact and sets the `Holdings` row to the sum of the legs. The `Reversal` of B5 in example 2 goes through the API and is then moved to 30 March in the database, as tax-year-events' worked example moves its own.
 
 ---
 
@@ -463,8 +472,14 @@ No change to `TestSeed`, the demo seed, AppHost or the VPS. The functional tests
 
 ## 10. Tests
 
-| Project | Assert |
-| --- | --- |
+The tests are the executable form of the rules:
+
+- Domain.UnitTests, `Ledger/`: `AverageCostTests` (R10), `HoldingWalkTests` (R3–R10, R13; examples 1 and 2), `HoldingWalkFaultTests` (R11, R12; example 3), `CashWalkTests` (R14–R16) and `HoldingCheckTests` (R18–R20). The examples of §1.1 are `LedgerExamples`. The buy-sell release cases and `Tax/TaxCostLedgerTests` cover the move to `AverageCost.Release`.
+- Application.FunctionalTests, `LedgerChecks/`: `GetLedgerCheckTests` (R17–R27: the three examples through the API, a Tenant that agrees, a Custodial account built by a migration batch, an order fill and an adjustment request, `accountId` and the order of the lists, a holding with no row, a Closed Account, no write) and `GetLedgerCheckAccessTests` (R1, R24, §8.2, two tenants). The helpers are `LedgerCheckHttp`.
+
+No Infrastructure.IntegrationTests: there is no script and no mapping.
+
+--- | --- |
 | Domain.UnitTests (`Ledger/AverageCostTests`) | The whole cost when everything goes out; `Round(1,000 × 1 ÷ 3, 4)` is 333.3333 and the 2 left take 666.6667; a midpoint rounds away from zero; 2 decimal places for the tax cost |
 | Domain.UnitTests (`Ledger/HoldingWalkTests`) | Example 1 and example 2, every step to 4 places; the legs are sorted by `bookedAt` then the id, whatever the order of the input, and two legs of one instant go by the id; a reversed Transaction and its Reversal are left out wherever they fall, and are counted; each type of the table of R6 is a fact or a releasing leg; a fact leg never differs; a holding written in the order of its dates has no differing leg; a release of everything leaves 0 / 0; the quantity at the end equals the sum of every leg; an empty input ends at 0 / 0 |
 | Domain.UnitTests (`Ledger/HoldingWalkFaultTests`) | Example 3: `ReleaseFromNothing` at the first step, the quantities −20 and 30, no cost and no differing leg after it; `NegativeQuantity` for a release of more than is held and for a reverse split that takes more than is held; `NegativeCost` for an adjustment that takes more cost than the walk holds; `CostWithoutQuantity` for an adjustment that takes the last shares and leaves cost; the order of the four; only the first fault is carried; the walk does not start again at quantity 0 |
@@ -557,12 +572,4 @@ Each doc was changed in place when this spec was accepted (2026-11-29).
 
 ## 13. Suggested commits
 
-Removed when the slice lands. The repository builds after each commit. Each line is one behaviour; an agent splits it into red then green. Line 1 is a refactor under green tests.
-
-1. `AverageCost.Release`, called by `Transaction` and `TaxCostLedger` in place of their own formula; no behaviour changes.
-2. `HoldingWalk.Walk`: the order, what is left out, fact legs and releasing legs, the cost a leg should carry and whether it differs. Examples 1 and 2.
-3. `HoldingWalk.Walk`: the four faults and what follows a fault. Example 3.
-4. `CashWalk.Walk`: one step per Transaction, as booked, the first step below 0.
-5. `HoldingCheck.Compute`: the three figures, the status, the cost difference and the projection.
-6. `LedgerChecks` and `GET /tenants/{tenantId}/ledger-check`: the read at `SNAPSHOT`, the item, `accountId`, access and the tenant isolation.
-7. Landing: the docs of §12, with the landing notes.
+Removed when the slice landed (2026-11-29). The commits are in git.
