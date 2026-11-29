@@ -25,6 +25,24 @@ public sealed record HoldingCheck(
     int DifferingLegs,
     bool ProjectionAgrees)
 {
-    public static HoldingCheck Compute(IReadOnlyCollection<HoldingLeg> legs, HoldingFigure? projection) =>
-        new(HoldingWalk.Walk([]), new HoldingFigure(0m, 0m), projection, HoldingCheckStatus.Agrees, 0m, 0, true);
+    public static HoldingCheck Compute(IReadOnlyCollection<HoldingLeg> legs, HoldingFigure? projection)
+    {
+        var walk = HoldingWalk.Walk(legs);
+
+        // R18: what HoldingProjection builds the row from, a reversed pair included.
+        var sum = new HoldingFigure(legs.Sum(leg => leg.Quantity), legs.Sum(leg => leg.Cost));
+
+        // R19: the first status that applies.
+        var status = walk.Fault is not null ? HoldingCheckStatus.Fault
+            : walk.DifferingLegs > 0 || sum.Cost != walk.Cost ? HoldingCheckStatus.CostDiffers
+            : HoldingCheckStatus.Agrees;
+        var difference = walk.Cost is { } cost ? sum.Cost - cost : (decimal?)null;
+
+        // R20: apart from the status.
+        var projectionAgrees = projection is null
+            ? sum.Quantity == 0m
+            : projection.Quantity == sum.Quantity && projection.Cost == sum.Cost;
+
+        return new HoldingCheck(walk, sum, projection, status, difference, walk.DifferingLegs, projectionAgrees);
+    }
 }
