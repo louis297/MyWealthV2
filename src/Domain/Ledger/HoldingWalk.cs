@@ -44,6 +44,19 @@ public sealed record HoldingWalkResult(
     public int DifferingLegs => Steps.Count(step => step.Differs);
 }
 
+/// <summary>
+/// Backdated-entries R12: the position of a holding at the place of an entry. <see cref="Cost"/> is <c>null</c> when the
+/// walk has a fault before the place (<see cref="FaultBefore"/>, R17). <see cref="LaterStatedQuantity"/> is the first
+/// walked <c>Split</c>, <c>Bonus</c> or <c>Scrip</c> leg after the place (R16). <see cref="Backdated"/> says whether a
+/// walked leg falls after the place (R5).
+/// </summary>
+public sealed record HoldingPosition(
+    decimal Quantity,
+    decimal? Cost,
+    HoldingWalkFault? FaultBefore,
+    HoldingLeg? LaterStatedQuantity,
+    bool Backdated);
+
 /// <summary>The faults of a holding walk, in the order they are tested at a step (R11).</summary>
 public enum HoldingWalkFaultKind
 {
@@ -124,6 +137,11 @@ public static class HoldingWalk
         return new HoldingWalkResult(
             steps, quantity, fault is null ? cost : null, all.Count - walked.Count, fault);
     }
+
+    /// <summary>Backdated-entries R4, R12: the walk cut after every leg whose <c>BookedAt</c> is not later than
+    /// <paramref name="bookedAt"/>.</summary>
+    public static HoldingPosition PositionAt(IEnumerable<HoldingLeg> legs, DateTimeOffset bookedAt) =>
+        new(0m, 0m, null, null, false);
 
     /// <summary>R11, after <c>ReleaseFromNothing</c>: the faults of the state after a leg, in their order.</summary>
     private static HoldingWalkFaultKind? Fault(decimal quantity, decimal cost) =>

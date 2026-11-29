@@ -70,6 +70,67 @@ internal static class LedgerExamples
         Leg(8, At(3, 22), TransactionType.Buy, 100m, 1200m)
     ];
 
+    /// <summary>Backdated-entries example 1: T2…T4 on F1 / EEE, then T5, a Buy of 100 at 16.00 dated 5 March, written
+    /// last. The internal ids are the row numbers (T1 is cash only).</summary>
+    internal static IReadOnlyList<HoldingLeg> BackdatedExample1 =>
+    [
+        Leg(2, At(3, 2), TransactionType.Buy, 100m, 1000m),
+        Leg(3, At(3, 10), TransactionType.Sell, -40m, -400m),
+        Leg(4, At(3, 27), TransactionType.Sell, -30m, -300m),
+        Leg(5, At(3, 5), TransactionType.Buy, 100m, 1600m)
+    ];
+
+    /// <summary>Backdated-entries example 2: U2…U4 on F2 / FFF, then U5, a Sell of 50 dated 5 April, posted with the
+    /// release of its own place (500).</summary>
+    internal static IReadOnlyList<HoldingLeg> BackdatedExample2 =>
+    [
+        Leg(2, At(4, 2), TransactionType.Buy, 100m, 1000m),
+        Leg(3, At(4, 10), TransactionType.Buy, 100m, 2000m),
+        Leg(4, At(4, 20), TransactionType.Sell, -100m, -1500m),
+        Leg(5, At(4, 5), TransactionType.Sell, -50m, -500m)
+    ];
+
+    /// <summary>Backdated-entries example 4: C1 and C2 of ledger-check example 3, then a StockIn of 20 at a cost of 300
+    /// dated 31 May.</summary>
+    internal static IReadOnlyList<HoldingLeg> BackdatedExample4 =>
+    [
+        Leg(1, At(6, 10), TransactionType.StockIn, 50m, 500m),
+        Leg(2, At(6, 1), TransactionType.StockOut, -20m, -200m),
+        Leg(3, At(5, 31), TransactionType.StockIn, 20m, 300m)
+    ];
+
+    /// <summary>Backdated-entries example 5: W1…W3 on F4 / HHH, then W4, a Split to 200 dated 10 June, which stores
+    /// +100, the new total less the 100 of its place.</summary>
+    internal static IReadOnlyList<HoldingLeg> BackdatedExample5 =>
+    [
+        Leg(1, At(6, 2), TransactionType.StockIn, 100m, 1000m),
+        Leg(2, At(6, 20), TransactionType.StockIn, 50m, 900m),
+        Leg(3, At(6, 25), TransactionType.StockOut, -30m, -380m),
+        Leg(4, At(6, 10), TransactionType.Split, 100m, 0m)
+    ];
+
+    /// <summary>Backdated-entries example 6: example 1 after its replay (T3 −520, T4 −390), then T5 reversed by X1,
+    /// booked on 29 November.</summary>
+    internal static IReadOnlyList<HoldingLeg> BackdatedExample6 =>
+    [
+        Leg(2, At(3, 2), TransactionType.Buy, 100m, 1000m),
+        Leg(3, At(3, 10), TransactionType.Sell, -40m, -520m),
+        Leg(4, At(3, 27), TransactionType.Sell, -30m, -390m),
+        Leg(5, At(3, 5), TransactionType.Buy, 100m, 1600m, reversed: true),
+        Leg(6, At(11, 29), TransactionType.Reversal, -100m, -1600m)
+    ];
+
+    /// <summary>Backdated-entries §7: two Buys and a Sell that released 528.5714 from the row of 210 / 1,110, then a
+    /// Sell of 100 dated between the two Buys, posted with the release of its place (1,000). The legs sum to a cost
+    /// below 0.</summary>
+    internal static IReadOnlyList<HoldingLeg> BackdatedSection7 =>
+    [
+        Leg(1, At(7, 1), TransactionType.Buy, 100m, 1000m),
+        Leg(2, At(7, 3), TransactionType.Buy, 110m, 110m),
+        Leg(3, At(7, 4), TransactionType.Sell, -100m, -528.5714m),
+        Leg(4, At(7, 2), TransactionType.Sell, -100m, -1000m)
+    ];
+
     /// <summary>The legs with the cost of each restated leg replaced, as a ledger replay leaves them.</summary>
     internal static IReadOnlyList<HoldingLeg> Restated(IEnumerable<HoldingLeg> legs, IEnumerable<LegRestatement> restatements)
     {

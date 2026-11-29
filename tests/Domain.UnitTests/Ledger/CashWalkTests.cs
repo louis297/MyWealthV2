@@ -113,4 +113,77 @@ public class CashWalkTests
         walk.Balance.ShouldBe(0m);
         walk.FirstBelowZero.ShouldBeNull();
     }
+
+    /// <summary>Backdated-entries example 3: the cash of F3 with one entry, id 6, in its place.</summary>
+    private static CashWalkLeg[] Example3With(DateTimeOffset bookedAt, decimal amount) =>
+    [
+        Cash(1, At(5, 1), TransactionType.TransferIn, 3000m),
+        Cash(2, At(5, 2), TransactionType.Buy, -1000m),
+        Cash(3, At(5, 10), TransactionType.Sell, 1200m),
+        Cash(4, At(5, 20), TransactionType.Buy, -1100m),
+        Cash(5, At(5, 25), TransactionType.TransferIn, 4000m),
+        Cash(6, bookedAt, TransactionType.TransferOut, amount)
+    ];
+
+    [Test]
+    public void FirstBelowZeroFrom_Example3_TheEntrysOwnStep()
+    {
+        var step = CashWalk.Walk(Example3With(At(5, 5), -2500m)).FirstBelowZeroFrom(6);
+
+        step.ShouldNotBeNull();
+        (step.TransactionId, step.BalanceAfter).ShouldBe((6, -500m));
+    }
+
+    [Test]
+    public void FirstBelowZeroFrom_Example3_ALaterStep()
+    {
+        var step = CashWalk.Walk(Example3With(At(5, 15), -2500m)).FirstBelowZeroFrom(6);
+
+        step.ShouldNotBeNull();
+        (step.TransactionId, step.BookedAt, step.BalanceAfter).ShouldBe((4, At(5, 20), -400m));
+    }
+
+    [TestCase(5, 15, -700)]
+    [TestCase(5, 26, -2500)]
+    public void FirstBelowZeroFrom_Example3_TheAcceptedEntries_HaveNone(int month, int day, decimal amount)
+    {
+        CashWalk.Walk(Example3With(At(month, day), amount)).FirstBelowZeroFrom(6).ShouldBeNull();
+    }
+
+    [Test]
+    public void FirstBelowZeroFrom_AStepBelow0BeforeTheTransaction_IsNotAnswered()
+    {
+        var legs = new[]
+        {
+            Cash(1, At(6, 10, 2), TransactionType.TransferIn, 1000m),
+            Cash(2, At(6, 1, 2), TransactionType.TransferOut, -400m),
+            Cash(3, At(6, 20), TransactionType.TransferOut, -100m)
+        };
+
+        var walk = CashWalk.Walk(legs);
+
+        walk.FirstBelowZero!.TransactionId.ShouldBe(2);
+        walk.FirstBelowZeroFrom(3).ShouldBeNull();
+        walk.FirstBelowZeroFrom(2)!.TransactionId.ShouldBe(2);
+    }
+
+    [Test]
+    public void FirstBelowZeroFrom_AStepAtExactly0_IsNotBelow0()
+    {
+        var legs = new[]
+        {
+            Cash(1, At(1, 1), TransactionType.TransferIn, 100m),
+            Cash(2, At(1, 2), TransactionType.TransferOut, -100m)
+        };
+
+        CashWalk.Walk(legs).FirstBelowZeroFrom(2).ShouldBeNull();
+    }
+
+    [Test]
+    public void FirstBelowZeroFrom_ATransactionWithNoStep_HasNone()
+    {
+        var legs = new[] { Cash(1, At(1, 2), TransactionType.TransferOut, -100m) };
+
+        CashWalk.Walk(legs).FirstBelowZeroFrom(9).ShouldBeNull();
+    }
 }
