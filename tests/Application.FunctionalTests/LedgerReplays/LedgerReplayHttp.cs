@@ -37,6 +37,60 @@ internal static class LedgerReplayHttp
         return json.RootElement.Clone();
     }
 
+    public static string ListPath(string? tenantId, string? accountId = null, string? instrumentId = null, int? page = null, int? pageSize = null)
+    {
+        var query = new List<string>();
+        void Add(string name, string? value)
+        {
+            if (value is not null)
+            {
+                query.Add($"{name}={Uri.EscapeDataString(value)}");
+            }
+        }
+
+        Add("tenantId", tenantId);
+        Add("accountId", accountId);
+        Add("instrumentId", instrumentId);
+        Add("page", page?.ToString());
+        Add("pageSize", pageSize?.ToString());
+        return query.Count == 0 ? RepairPath : $"{RepairPath}?{string.Join('&', query)}";
+    }
+
+    public static Task<HttpResponseMessage> GetListAsync(
+        string? accessToken, string? tenantId, string? accountId = null, string? instrumentId = null, int? page = null, int? pageSize = null) =>
+        TenantHttp.Send(HttpMethod.Get, ListPath(tenantId, accountId, instrumentId, page, pageSize), accessToken);
+
+    public static Task<HttpResponseMessage> GetItemAsync(string? accessToken, Guid id) =>
+        TenantHttp.Send(HttpMethod.Get, $"{RepairPath}/{id}", accessToken);
+
+    /// <summary>The list as a SystemAdmin, asserted 200.</summary>
+    public static async Task<JsonElement> ListAsync(
+        Guid tenantId, Guid? accountId = null, Guid? instrumentId = null, int? page = null, int? pageSize = null)
+    {
+        var system = await TenantHttp.SignInSystemAdmin();
+        return await ReadOkAsync(await GetListAsync(
+            system.AccessToken, tenantId.ToString(), accountId?.ToString(), instrumentId?.ToString(), page, pageSize));
+    }
+
+    /// <summary>One record as a SystemAdmin, asserted 200.</summary>
+    public static async Task<JsonElement> ItemAsync(Guid id)
+    {
+        var system = await TenantHttp.SignInSystemAdmin();
+        return await ReadOkAsync(await GetItemAsync(system.AccessToken, id));
+    }
+
+    public static List<JsonElement> Items(JsonElement list) => list.GetProperty("items").EnumerateArray().ToList();
+
+    /// <summary>The SystemAdmin of the functional host, as <c>ranBy</c> names it.</summary>
+    public static async Task<(Guid Id, string Name)> SystemAdminAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var user = await db.DomainUsers.IgnoreQueryFilters().AsNoTracking()
+            .SingleAsync(row => row.Email == MyWealthV2.Infrastructure.Identity.DevelopmentIdentitySeeder.SystemAdminEmail);
+        return (user.PublicId, user.Name);
+    }
+
     public static List<JsonElement> Rebuilt(JsonElement result) => result.GetProperty("rebuilt").EnumerateArray().ToList();
 
     public static List<JsonElement> NotRebuilt(JsonElement result) => result.GetProperty("notRebuilt").EnumerateArray().ToList();

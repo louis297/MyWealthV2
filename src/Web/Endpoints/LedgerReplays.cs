@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Http.HttpResults;
+using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.LedgerReplays;
 
@@ -12,8 +13,28 @@ public class LedgerReplays : IEndpointGroup
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {
+        groupBuilder.MapGet(GetLedgerReplays).RequireAuthorization(Policies.TenantsManage);
+        groupBuilder.MapGet(GetLedgerReplay, "{id:guid}").RequireAuthorization(Policies.TenantsManage);
         groupBuilder.MapPost(RepairLedger).RequireAuthorization(Policies.TenantsManage);
     }
+
+    [EndpointSummary("List ledger replays")]
+    [EndpointDescription(
+        "The records of the ledger replays of a tenant, newest first, with the cost before and after. Filters " +
+        "accountId and instrumentId. SystemAdmin only.")]
+    public static async Task<Ok<PagedList<LedgerReplayDto>>> GetLedgerReplays(
+        ISender sender,
+        int page = 1,
+        int pageSize = 20,
+        string? tenantId = null,
+        string? accountId = null,
+        string? instrumentId = null) =>
+        TypedResults.Ok(await sender.Send(new GetLedgerReplaysQuery(page, pageSize, tenantId, accountId, instrumentId)));
+
+    [EndpointSummary("Get a ledger replay")]
+    [EndpointDescription("One record with each restated leg and its cost before and after, in the order of the walk.")]
+    public static async Task<Ok<LedgerReplayItemDto>> GetLedgerReplay(ISender sender, Guid id) =>
+        TypedResults.Ok(await sender.Send(new GetLedgerReplayByIdQuery(id)));
 
     [EndpointSummary("Repair the ledger of a tenant, an account or one holding")]
     [EndpointDescription(

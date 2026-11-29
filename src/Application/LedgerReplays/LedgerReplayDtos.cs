@@ -30,3 +30,50 @@ public sealed record NotRebuiltHoldingDto(
     LedgerCheckInstrumentRefDto Instrument,
     string Reason,
     LedgerWalkFaultDto? Fault);
+
+/// <summary>An item of <c>GET /ledger-replays</c> (ledger-replay R37).</summary>
+public sealed record LedgerReplayDto(
+    Guid Id,
+    Guid TenantId,
+    LedgerCheckAccountRefDto Account,
+    LedgerCheckInstrumentRefDto Instrument,
+    string Cause,
+    DateTimeOffset ReplayedAt,
+    LedgerReplayPersonDto? RanBy,
+    decimal Quantity,
+    string CostCurrency,
+    decimal CostBefore,
+    decimal CostAfter,
+    LedgerReplayFigureDto? ProjectionBefore,
+    int RestatedLegs);
+
+/// <summary>The item of <c>GET /ledger-replays/{id}</c>: the list item with its restated legs (ledger-replay R38).</summary>
+public sealed record LedgerReplayItemDto(
+    Guid Id,
+    Guid TenantId,
+    LedgerCheckAccountRefDto Account,
+    LedgerCheckInstrumentRefDto Instrument,
+    string Cause,
+    DateTimeOffset ReplayedAt,
+    LedgerReplayPersonDto? RanBy,
+    decimal Quantity,
+    string CostCurrency,
+    decimal CostBefore,
+    decimal CostAfter,
+    LedgerReplayFigureDto? ProjectionBefore,
+    int RestatedLegs,
+    IReadOnlyList<LedgerReplayLegDto> Legs);
+
+public sealed record LedgerReplayPersonDto(Guid Id, string Name);
+
+/// <summary>The <c>Holdings</c> row before a ledger replay.</summary>
+public sealed record LedgerReplayFigureDto(decimal Quantity, decimal Cost);
+
+/// <summary>One restated leg, by its Transaction.</summary>
+public sealed record LedgerReplayLegDto(
+    Guid TransactionId,
+    DateTimeOffset BookedAt,
+    string Type,
+    decimal Quantity,
+    decimal CostBefore,
+    decimal CostAfter);

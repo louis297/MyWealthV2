@@ -7,8 +7,8 @@ using static MyWealthV2.Application.FunctionalTests.LedgerReplays.LedgerReplayHt
 
 namespace MyWealthV2.Application.FunctionalTests.LedgerReplays;
 
-/// <summary>Ledger-replay R1, R2, R27 and §8.2 for <c>POST /ledger-replays</c>: who may repair, the 400 and 404 cases,
-/// and two tenants.</summary>
+/// <summary>Ledger-replay R1, R2, R27, R37, R38 and §8.2: who may repair and read, the 400 and 404 cases, and two
+/// tenants.</summary>
 [Parallelizable]
 public class LedgerReplayAccessTests : TestBase
 {
@@ -136,6 +136,116 @@ public class LedgerReplayAccessTests : TestBase
             .StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await SendRepairAsync(system.AccessToken, Body(south.PublicId, northWorld.AccountId))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await LedgerStateAsync(south.Id)).ShouldBe(southState);
+    }
+
+    [Test]
+    public async Task Get_WithoutBearer_Returns401WithoutRedirect()
+    {
+        foreach (var response in new[] { await GetListAsync(null, Guid.NewGuid().ToString()), await GetItemAsync(null, Guid.NewGuid()) })
+        {
+            response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+            response.Headers.Location.ShouldBeNull();
+        }
+    }
+
+    [Test]
+    public async Task Get_TenantAdminAdviserAndCustomer_Return403()
+    {
+        var (tenant, adviser, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        await Example2Async(tokens.AccessToken, customer.PublicId);
+        var id = Rebuilt(await RepairAsync(tenant.PublicId)).Single().GetProperty("id").GetGuid();
+        var tokensOfOthers = new[]
+        {
+            tokens.AccessToken,
+            (await TestApp.IssueAccessTokenAsync(adviser)).AccessToken,
+            (await TestApp.IssueAccessTokenAsync(customer)).AccessToken
+        };
+
+        foreach (var token in tokensOfOthers)
+        {
+            (await GetListAsync(token, tenant.PublicId.ToString())).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            (await GetItemAsync(token, id)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        }
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    [TestCase("not-a-guid")]
+    public async Task List_ATenantIdMissingOrNotAGuid_Returns400OnTenantId(string? tenantId)
+    {
+        var system = await TenantHttp.SignInSystemAdmin();
+
+        (await CustodialHttp.ErrorsAsync(await GetListAsync(system.AccessToken, tenantId))).ShouldContainKey("TenantId");
+    }
+
+    [Test]
+    public async Task List_AnUnknownTenant_Returns404()
+    {
+        var system = await TenantHttp.SignInSystemAdmin();
+
+        (await GetListAsync(system.AccessToken, Guid.NewGuid().ToString())).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [TestCase("accountId", "AccountId")]
+    [TestCase("instrumentId", "InstrumentId")]
+    public async Task List_AnIdThatIsNotAGuid_Returns400AtItsField(string field, string key)
+    {
+        var (tenant, _, _, _) = await AccountHttp.SignInTenantAdmin();
+        var system = await TenantHttp.SignInSystemAdmin();
+
+        var response = await GetListAsync(
+            system.AccessToken,
+            tenant.PublicId.ToString(),
+            field == "accountId" ? "not-a-guid" : null,
+            field == "instrumentId" ? "not-a-guid" : null);
+
+        (await CustodialHttp.ErrorsAsync(response)).ShouldContainKey(key);
+    }
+
+    [Test]
+    public async Task List_AMissingAccountOrInstrument_Returns404()
+    {
+        var (tenant, _, _, _) = await AccountHttp.SignInTenantAdmin();
+        var system = await TenantHttp.SignInSystemAdmin();
+
+        (await GetListAsync(system.AccessToken, tenant.PublicId.ToString(), Guid.NewGuid().ToString()))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await GetListAsync(system.AccessToken, tenant.PublicId.ToString(), instrumentId: Guid.NewGuid().ToString()))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task Item_AMissingRecord_Returns404()
+    {
+        var system = await TenantHttp.SignInSystemAdmin();
+
+        (await GetItemAsync(system.AccessToken, Guid.NewGuid())).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [Test]
+    public async Task Get_TwoTenants_TheListOfOneShowsNothingOfTheOther_AndARecordNamesItsOwnTenant()
+    {
+        var (north, _, northCustomer, northAdmin) = await AccountHttp.SignInTenantAdmin();
+        var (south, _, southCustomer, southAdmin) = await AccountHttp.SignInTenantAdmin(
+            "South Advisory", "south-advisory", "tess@south.example",
+            adviserEmail: "ann@south.example", customerEmail: "ned@south.example");
+        var northWorld = await Example2Async(northAdmin.AccessToken, northCustomer.PublicId, "North E2");
+        var southWorld = await Example2Async(southAdmin.AccessToken, southCustomer.PublicId, "South E2");
+        var northId = Rebuilt(await RepairAsync(north.PublicId)).Single().GetProperty("id").GetGuid();
+        var southId = Rebuilt(await RepairAsync(south.PublicId)).Single().GetProperty("id").GetGuid();
+        var system = await TenantHttp.SignInSystemAdmin();
+
+        Items(await ListAsync(north.PublicId)).Select(item => item.GetProperty("id").GetGuid()).ShouldBe([northId]);
+        Items(await ListAsync(south.PublicId)).Select(item => item.GetProperty("id").GetGuid()).ShouldBe([southId]);
+        (await ItemAsync(southId)).GetProperty("tenantId").GetGuid().ShouldBe(south.PublicId);
+        (await ItemAsync(northId)).GetProperty("tenantId").GetGuid().ShouldBe(north.PublicId);
+
+        (await GetListAsync(system.AccessToken, north.PublicId.ToString(), southWorld.AccountId.ToString()))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await GetListAsync(system.AccessToken, north.PublicId.ToString(), instrumentId: southWorld.InstrumentId.ToString()))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await GetListAsync(system.AccessToken, south.PublicId.ToString(), northWorld.AccountId.ToString()))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
     private static async Task<HttpResponseMessage> PostJsonAsync(string accessToken, string json)
