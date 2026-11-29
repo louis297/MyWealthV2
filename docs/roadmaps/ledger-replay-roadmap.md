@@ -3,7 +3,7 @@ title: Ledger replay roadmap
 status: note
 language: en
 created: 2026-11-29
-updated: 2026-11-29
+updated: 2026-11-30
 related:
   - ../future-plans.md
   - ../glossary.md
@@ -18,6 +18,7 @@ related:
   - ../features/ledger-replay.md
   - ../features/backdated-entries.md
   - ../features/reverse-in-any-order.md
+  - ../features/cost-on-a-past-day.md
   - ../features/posting.md
   - ../features/holdings.md
   - ../features/buy-sell.md
@@ -46,9 +47,9 @@ It was written to answer one question first: is ledger replay one feature, or so
 How to use this document:
 
 - It is a `note`, not a build contract. Each item in §5 needs its own discussion and Feature Spec (or ADR) before any work starts. Do not create tables, routes or handlers from this file.
-- Names in this file are working names. They become glossary terms only when a spec adopts them. "Ledger replay" and "Latest security activity" are glossary terms already; the spec of LR1 added "Holding walk", "Cash walk", "Releasing leg", "Walk fault" and "Ledger check" (accepted 2026-11-29); the spec of LR2 added "Restatement" and "Ledger repair" (accepted 2026-11-29); the spec of LR3 added "Backdated entry" and "Entry check" (accepted 2026-11-29); the spec of LR4 added "Reverse check" (accepted 2026-11-29), and "Latest security activity" names no rule since then.
+- Names in this file are working names. They become glossary terms only when a spec adopts them. "Ledger replay" and "Latest security activity" are glossary terms already; the spec of LR1 added "Holding walk", "Cash walk", "Releasing leg", "Walk fault" and "Ledger check" (accepted 2026-11-29); the spec of LR2 added "Restatement" and "Ledger repair" (accepted 2026-11-29); the spec of LR3 added "Backdated entry" and "Entry check" (accepted 2026-11-29); the spec of LR4 added "Reverse check" (accepted 2026-11-29), and "Latest security activity" names no rule since then; the spec of LR5 adds "Cost of a day", "Average cost" and "Unrealised gain", in review.
 - The decisions in §7 were confirmed in discussion on 2026-11-29, every one as recommended. The first spec that needs one writes it as a rule and may refine it.
-- The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29; its spec was accepted and landed the same day. LR2 was opened on 2026-11-29; its spec and ADR 0022 were accepted and landed the same day. LR3 was opened on 2026-11-29; its spec was accepted and landed the same day. LR4 was opened on 2026-11-29; its spec was accepted and landed the same day. Nothing else is opened, and no step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
+- The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29; its spec was accepted and landed the same day. LR2 was opened on 2026-11-29; its spec and ADR 0022 were accepted and landed the same day. LR3 was opened on 2026-11-29; its spec was accepted and landed the same day. LR4 was opened on 2026-11-29; its spec was accepted and landed the same day. LR5 was opened on 2026-11-30 and has a spec in review. Nothing else is opened, and no step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
 
 ---
 
@@ -199,6 +200,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Also decide:** whether a stored valuation carries cost from the day this lands (recommended: yes, from that day on; earlier rows are not back-filled, W8).
 - **Closes:** the first row of [valuation-roadmap.md](valuation-roadmap.md) §6, without tax lots and without cost in NZD.
 - **Amends:** account-valuation R17, valuation-run R8.
+- **Spec:** [cost-on-a-past-day](../features/cost-on-a-past-day.md) (`review`, 2026-11-30). Each line of a valuation of a day gets the cost of the day, the average cost and the unrealised gain, in the Instrument's quote currency, on `GET /accounts/{id}/valuation` and on a stored valuation line. The cost is the holding walk of the line's `(Account, Instrument)`, cut at the end of the day; a reversed pair is left out only when both are booked before the cut (Q8). The spec recommends that a stored valuation carries the cost from the first run after the deploy, with earlier rows left as they are, which is the recommendation of this item. It proposes five things this item does not name: the walk reads facts only and not the stored cost of a releasing leg, so a later restatement never changes the cost of a day, and on a Custodial account the cost of a past day does not change; a line whose walk has a fault has no cost and says so, and the valuation is not made incomplete by it; a Reversal booked before its original is walked as a fact leg; there is no figure in the Account's currency and no total; and the ledger quantity and the cost of a line come from one read of the legs. Script `0066` (five columns on `StoredValuationLines`). No route, permission or problem code. Its fourteen points wait for confirmation.
 
 ### LR6. Period close
 
@@ -258,7 +260,7 @@ Every question is **decided** (2026-11-29), as recommended. Q1 was decided earli
 
 ## 8. Recommended order and tracking
 
-Each step depends only on earlier steps. Steps 1, 2, 3 and 4 landed (2026-11-29). No other step is opened.
+Each step depends only on earlier steps. Steps 1, 2, 3 and 4 landed (2026-11-29). LR5 has a spec in review (2026-11-30). No other step is opened.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
@@ -266,7 +268,7 @@ Each step depends only on earlier steps. Steps 1, 2, 3 and 4 landed (2026-11-29)
 | 2 | LR2 rebuild and repair, with the ADR of Q3 | The two repair lines of ledger-write-guards, Out of scope | [ledger-replay](../features/ledger-replay.md), [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) | accepted and landed, with ADR 0022 (2026-11-29) |
 | 3 | LR3 backdated entries on External accounts | "Backdating" (ledger-write-guards, custody-modes) | [backdated-entries](../features/backdated-entries.md) | accepted and landed (2026-11-29) |
 | 4 | LR4 reverse in any order | ledger-write-guards Decision 1; `LaterActivity` of trade-settlement R30 | [reverse-in-any-order](../features/reverse-in-any-order.md) | accepted and landed (2026-11-29) |
-| any time after 1 | LR5 cost on a past day | valuation-roadmap §6, first row | — | not opened |
+| any time after 1 | LR5 cost on a past day | valuation-roadmap §6, first row | [cost-on-a-past-day](../features/cost-on-a-past-day.md) | spec in review (2026-11-30) |
 | any time | LR6 period close | valuation-roadmap Q6, fif-roadmap Q15 (each through a follow-up) | — | not opened; a choice |
 | parked | LR7 the past of Custodial accounts | custodial-roadmap D2; "History cannot be entered" | — | not planned (Q11, decided 2026-11-29) |
 
