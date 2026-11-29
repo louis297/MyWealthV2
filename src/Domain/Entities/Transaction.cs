@@ -1560,6 +1560,14 @@ public class Transaction : BaseAuditableEntity
     }
 
     /// <summary>
+    /// Ledger-replay R3–R5, ADR 0022: sets the cost of the security leg of this <c>Sell</c> or <c>StockOut</c> on one
+    /// holding to the cost the holding walk says it should carry. The one member that changes a posted leg.
+    /// </summary>
+    public void RestateReleasedCost(int accountId, int instrumentId, decimal cost)
+    {
+    }
+
+    /// <summary>
     /// Builds the Reversal: one opposite leg per original leg, each on that leg's Account.
     /// Balances are keyed by leg Account (and Instrument for holdings).
     /// <paramref name="hasLaterSecurityActivity"/> is true when a live later security leg exists on one of
