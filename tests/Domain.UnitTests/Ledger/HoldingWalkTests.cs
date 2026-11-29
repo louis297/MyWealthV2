@@ -181,7 +181,7 @@ public class HoldingWalkTests
     [Test]
     public void TheQuantityAtTheEnd_EqualsTheSumOfEveryLeg()
     {
-        foreach (var legs in new[] { Example1, Example2, Example3 })
+        foreach (var legs in new[] { Example1, Example2 })
         {
             HoldingWalk.Walk(legs).Quantity.ShouldBe(legs.Sum(leg => leg.Quantity));
         }

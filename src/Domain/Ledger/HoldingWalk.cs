@@ -65,10 +65,46 @@ public static class HoldingWalk
     public const int CostDecimalPlaces = 4;
 
     /// <summary>R6: the security leg of a <c>Sell</c> or a <c>StockOut</c> releases cost; every other leg is a fact.</summary>
-    public static bool IsReleasing(TransactionType type) => false;
+    public static bool IsReleasing(TransactionType type) => type is TransactionType.Sell or TransactionType.StockOut;
 
     /// <summary>R5: a leg of a reversed Transaction or of a Reversal is not walked.</summary>
-    public static bool IsLeftOut(HoldingLeg leg) => false;
+    public static bool IsLeftOut(HoldingLeg leg) => leg.Reversed || leg.Type == TransactionType.Reversal;
 
-    public static HoldingWalkResult Walk(IEnumerable<HoldingLeg> legs) => new([], 0m, 0m, 0, null);
+    /// <summary>R4–R13. The function sorts its input itself.</summary>
+    public static HoldingWalkResult Walk(IEnumerable<HoldingLeg> legs)
+    {
+        var all = legs.ToList();
+        var walked = all
+            .Where(leg => !IsLeftOut(leg))
+            .OrderBy(leg => leg.BookedAt)
+            .ThenBy(leg => leg.TransactionId)
+            .ToList();
+
+        // R7: the start.
+        var quantity = 0m;
+        var cost = 0m;
+        var steps = new List<HoldingWalkStep>(walked.Count);
+        foreach (var leg in walked)
+        {
+            var releases = IsReleasing(leg.Type);
+            decimal expected;
+            if (releases)
+            {
+                // R9: the stored cost does not move the walk.
+                var released = AverageCost.Release(cost, -leg.Quantity, quantity, CostDecimalPlaces);
+                expected = -released;
+            }
+            else
+            {
+                // R8: a fact leg carries the cost it has.
+                expected = leg.Cost;
+            }
+
+            quantity += leg.Quantity;
+            cost += expected;
+            steps.Add(new HoldingWalkStep(steps.Count + 1, leg, releases, quantity, cost, expected, leg.Cost != expected));
+        }
+
+        return new HoldingWalkResult(steps, quantity, cost, all.Count - walked.Count, null);
+    }
 }
