@@ -280,4 +280,48 @@ public class GetLedgerCheckTests : TestBase
         HoldingRows(first).Count.ShouldBe(3);
         HoldingRows(second).Select(row => row.GetRawText()).ShouldBe(HoldingRows(first).Select(row => row.GetRawText()));
     }
+
+    [Test]
+    public async Task AnExternalAccountWithAReversedMistakeAndItsCorrection_IsNotListed()
+    {
+        // Backdated entries example 7 and R33: on an External account the cash walk leaves a reversed pair out.
+        var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        var token = tokens.AccessToken;
+        var f5 = await AccountHttp.OpenAccountAsync(token, customer.PublicId, "F5", "Brokerage", "USD");
+        await PostAsync(token, Cash(f5, "TransferIn", 3000m, "2026-07-01T01:00:00Z"));
+        var mistake = await PostAsync(token, Cash(f5, "TransferOut", -2000m, "2026-07-05T01:00:00Z"));
+        await CustodialHttp.ReadIdAsync(await CustodialHttp.ReverseAsync(token, mistake));
+        await PostAsync(token, Cash(f5, "TransferOut", -1500m, "2026-07-05T01:00:00Z"));
+
+        var check = await ReadAsync(tenant.PublicId);
+
+        AccountRows(check).ShouldBeEmpty();
+        check.GetProperty("agrees").GetBoolean().ShouldBeTrue();
+    }
+
+    [TestCase("External", true)]
+    [TestCase("Custodial", false)]
+    public async Task ARecalledDepositThatWasSpentAndEarnedBack_IsListedOnlyOnAnExternalAccount(string custodyMode, bool listed)
+    {
+        // Ledger-check R15 and backdated-entries R33: as booked the balance runs 1,000, 0, 1,100, 100; with the pair
+        // left out the withdrawal stands at −1,000.
+        var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        var account = await AccountHttp.OpenAccountAsync(tokens.AccessToken, customer.PublicId, "Recalled", "Brokerage", "USD", custodyMode);
+        var deposit = await InsertCashAsync(account, "TransferIn", 1000m, "2026-08-01T01:00:00Z");
+        await InsertCashAsync(account, "TransferOut", -1000m, "2026-08-02T01:00:00Z");
+        await InsertCashAsync(account, "TransferIn", 1100m, "2026-08-03T01:00:00Z");
+        await InsertReversalBeforeTheGuardAsync(deposit, new DateTimeOffset(2026, 8, 4, 1, 0, 0, TimeSpan.Zero));
+
+        var rows = AccountRows(await ReadAsync(tenant.PublicId));
+
+        if (listed)
+        {
+            var row = rows.ShouldHaveSingleItem();
+            row.GetProperty("firstBelowZero").GetProperty("balanceAfter").GetDecimal().ShouldBe(-1000m);
+        }
+        else
+        {
+            rows.ShouldBeEmpty();
+        }
+    }
 }
