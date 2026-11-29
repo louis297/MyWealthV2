@@ -1,5 +1,6 @@
 using System.Net;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.FunctionalTests.Accounts;
@@ -75,13 +76,13 @@ public class RepairLedgerTests : TestBase
         var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
         var world = await Example2Async(tokens.AccessToken, customer.PublicId);
         var untouched = await UntouchedStateAsync(tenant.Id, world.B["B2"], world.B["B7"]);
-        var taxYear = (await TaxYearHttp.ReadAsync(tokens.AccessToken, customer.PublicId, 2026)).GetRawText();
+        var taxYear = await TaxYearAsync(tokens.AccessToken, customer.PublicId);
         var b2 = await LegAsync(world.B["B2"]);
 
         await RepairAsync(tenant.PublicId);
 
         (await UntouchedStateAsync(tenant.Id, world.B["B2"], world.B["B7"])).ShouldBe(untouched);
-        (await TaxYearHttp.ReadAsync(tokens.AccessToken, customer.PublicId, 2026)).GetRawText().ShouldBe(taxYear);
+        (await TaxYearAsync(tokens.AccessToken, customer.PublicId)).ShouldBe(taxYear);
         var restated = await LegAsync(world.B["B2"]);
         restated.Quantity.ShouldBe(-40m);
         restated.LastModified.ShouldBeGreaterThan(b2.LastModified);
@@ -384,6 +385,14 @@ public class RepairLedgerTests : TestBase
 
         AccountOf(Rebuilt(result).ShouldHaveSingleItem()).ShouldBe(world.AccountId);
         (await LegCostAsync(world.B["B7"])).ShouldBe(-585m);
+    }
+
+    /// <summary>The tax year 2026 of the Customer, without the platform time of the read.</summary>
+    private static async Task<string> TaxYearAsync(string accessToken, Guid customerId)
+    {
+        var year = JsonNode.Parse((await TaxYearHttp.ReadAsync(accessToken, customerId, 2026)).GetRawText())!.AsObject();
+        year.Remove("ledgerReadAt").ShouldBeTrue();
+        return year.ToJsonString();
     }
 
     [Test]
