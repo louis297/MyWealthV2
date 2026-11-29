@@ -165,6 +165,12 @@ internal static class LedgerReplayReader
             .Select(row => new { row.Id, Ref = new LedgerReplayPersonDto(row.PublicId, row.Name) })
             .ToDictionaryAsync(row => row.Id, row => row.Ref, cancellationToken);
 
+        // Backdated entries R30: the entry or the Reversal that caused a record, by its PublicId.
+        var causeIds = records.Where(row => row.CauseTransactionId is not null).Select(row => row.CauseTransactionId!.Value).Distinct().ToList();
+        var causes = await db.Transactions.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.TenantId == tenant.Id && causeIds.Contains(row.Id))
+            .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
+
         return records
             .Select(row => new LedgerReplayDto(
                 row.PublicId,
@@ -172,7 +178,7 @@ internal static class LedgerReplayReader
                 accounts[row.AccountId],
                 instruments[row.InstrumentId],
                 row.Cause.ToString(),
-                null,
+                row.CauseTransactionId is { } cause ? causes[cause] : null,
                 row.ReplayedAt,
                 row.RanByUserId is { } person ? people[person] : null,
                 row.Quantity,

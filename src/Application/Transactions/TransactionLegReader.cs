@@ -145,6 +145,8 @@ internal static class TransactionLegReader
             select new
             {
                 leg.TransactionId,
+                AccountKey = leg.AccountId,
+                InstrumentKey = leg.InstrumentId,
                 AccountId = account.PublicId,
                 CustomerId = customer.PublicId,
                 InstrumentId = instrument.PublicId,
@@ -152,6 +154,32 @@ internal static class TransactionLegReader
                 leg.CostAmount,
                 leg.CostCurrency
             }).ToListAsync(cancellationToken);
+
+        // Backdated entries R31: a leg a ledger replay restated has the cost it was posted with (the cost before of its
+        // first record) and the time of its last restatement. A Transaction has at most one security leg on a holding.
+        var restatedRows = await (
+                from replayLeg in db.LedgerReplayLegs.AsNoTracking()
+                join replay in db.LedgerReplays.AsNoTracking() on replayLeg.LedgerReplayId equals replay.Id
+                where transactionIds.Contains(replayLeg.TransactionId)
+                select new { replayLeg.TransactionId, replay.AccountId, replay.InstrumentId, replay.ReplayedAt, replay.Id, replayLeg.CostBefore })
+            .ToListAsync(cancellationToken);
+        var restated = restatedRows
+            .GroupBy(row => (row.TransactionId, row.AccountId, row.InstrumentId))
+            .ToDictionary(
+                group => group.Key,
+                group =>
+                {
+                    var ordered = group.OrderBy(row => row.ReplayedAt).ThenBy(row => row.Id).ToList();
+                    return new TransactionRestatedDto(ordered[0].CostBefore, ordered[^1].ReplayedAt);
+                });
+
+        // Backdated entries R31: the legs that the ledger replays a Transaction caused restated.
+        var ledgerReplays = (await db.LedgerReplays.AsNoTracking()
+                .Where(replay => replay.CauseTransactionId != null && transactionIds.Contains(replay.CauseTransactionId.Value))
+                .Select(replay => new { CauseTransactionId = replay.CauseTransactionId!.Value, replay.RestatedLegs })
+                .ToListAsync(cancellationToken))
+            .GroupBy(row => row.CauseTransactionId)
+            .ToDictionary(group => group.Key, group => new TransactionLedgerReplayDto(group.Sum(row => row.RestatedLegs)));
 
         var fxRows = await db.Transactions.AsNoTracking()
             .Where(transaction => transactionIds.Contains(transaction.Id) && transaction.FxDetail != null)
@@ -227,7 +255,8 @@ internal static class TransactionLegReader
                 InstrumentId = row.InstrumentId,
                 Quantity = row.Quantity,
                 Cost = row.CostAmount,
-                CostCurrency = row.CostCurrency.Trim()
+                CostCurrency = row.CostCurrency.Trim(),
+                Restated = restated.GetValueOrDefault((row.TransactionId, row.AccountKey, row.InstrumentKey))
             }),
             fxRows.ToDictionary(row => row.Id, row => new TransactionFxDto
             {
@@ -322,7 +351,8 @@ internal static class TransactionLegReader
                     row.detail.ReinvestmentPrice,
                     row.detail.ExDate?.ToString("yyyy-MM-dd"),
                     row.detail.RecordDate?.ToString("yyyy-MM-dd"),
-                    row.detail.PaymentDate?.ToString("yyyy-MM-dd"))));
+                    row.detail.PaymentDate?.ToString("yyyy-MM-dd"))),
+            ledgerReplays);
     }
 }
 
@@ -338,4 +368,5 @@ internal sealed record TransactionLegs(
     IReadOnlyDictionary<int, TransactionExecutionDto> Execution,
     IReadOnlyDictionary<int, TransactionMigrationDto> Migration,
     IReadOnlyDictionary<int, TransactionInKindTransferDto> InKindTransfer,
-    IReadOnlyDictionary<int, TransactionDividendDto> Dividend);
+    IReadOnlyDictionary<int, TransactionDividendDto> Dividend,
+    IReadOnlyDictionary<int, TransactionLedgerReplayDto> LedgerReplay);
