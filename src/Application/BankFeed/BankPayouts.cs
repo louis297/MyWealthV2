@@ -13,7 +13,12 @@ namespace MyWealthV2.Application.BankFeed;
 /// Withdrawals R39–R42: the debit line of a withdrawal's payment posts its payout, and the credit line that returns
 /// it reverses the payout. The caller runs each inside its own database transaction, one line at a time.
 /// </summary>
-internal sealed class BankPayouts(IApplicationDbContext db, TimeProvider time, ICurrencyCatalog catalog, ILogger logger)
+internal sealed class BankPayouts(
+    IApplicationDbContext db,
+    TimeProvider time,
+    ICurrencyCatalog catalog,
+    FlowBookedAt flowBookedAt,
+    ILogger logger)
 {
     /// <summary>R40: true when the debit line's end-to-end id names a withdrawal of the line's Tenant that its
     /// payment can be paid for, and the line was handled; false when it names none, so the caller goes on
@@ -60,7 +65,12 @@ internal sealed class BankPayouts(IApplicationDbContext db, TimeProvider time, I
             .SingleAsync(row => row.Id == withdrawal.AccountId, cancellationToken);
         var payee = await db.NominatedBankAccounts.IgnoreQueryFilters().AsNoTracking()
             .SingleAsync(row => row.Id == withdrawal.NominatedBankAccountId, cancellationToken);
-        var now = time.GetUtcNow();
+
+        // Outside-date booking R34: the payout takes the debit line's value date while that day is open for the Account
+        // and the cash of that day covers it (R16); every other time stamped here is the platform time.
+        var booking = await flowBookedAt.DecideAsync(
+            new FlowEntry(account, line.ValueDate, line.PublicId, _ => -withdrawal.Amount), cancellationToken);
+        var now = booking.Now;
 
         // R41: the payout releases its own reservation, so it is the one write the available cash rule exempts (R36).
         // It is posted for a Disabled Customer too: the bank has paid, and the books follow the bank.
@@ -69,7 +79,7 @@ internal sealed class BankPayouts(IApplicationDbContext db, TimeProvider time, I
             account.Id,
             account.Currency,
             withdrawal.Amount,
-            now,
+            booking.BookedAt,
             TransactionSource.Payment(withdrawal.PublicId),
             new BankPayment(line.ValueDate, payment.Reference, payee.AccountName, AccountNumberMask.Mask(payee.AccountNumber)));
         Stamp(payout);

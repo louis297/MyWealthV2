@@ -65,7 +65,7 @@ public sealed class ProcessStatementLines(
             return;
         }
 
-        var payouts = new BankPayouts(db, time, catalog, logger);
+        var payouts = new BankPayouts(db, time, catalog, flowBookedAt, logger);
         if (line.Direction == BankLineDirection.Debit)
         {
             if (await payouts.ProcessDebitAsync(line, cancellationToken)
