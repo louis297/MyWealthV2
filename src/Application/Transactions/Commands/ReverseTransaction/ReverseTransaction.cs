@@ -178,6 +178,14 @@ public class ReverseTransactionCommandHandler(
         await ReverseHoldingCheck.EnsureAsync(
             db, loaded.Transaction.TenantId, loaded.Transaction.Id, holdings, cancellationToken);
 
+        // Reverse-in-any-order R13–R17: on an External account the cash of each leg account the reverse takes cash
+        // from is checked along the walk; a Custodial account keeps the balance of now. Custody modes R9: every leg
+        // account has the same custody mode, so the first one decides.
+        if (loaded.LegAccounts[0].Account.CustodyMode == CustodyMode.External)
+        {
+            await ReverseCashCheck.EnsureAsync(db, loaded.Transaction.TenantId, loaded.Transaction, cancellationToken);
+        }
+
         db.Transactions.Add(reversal);
         var body = JsonSerializer.Serialize(new { id = reversal.PublicId });
         db.IdempotencyRecords.Add(IdempotencyRecord.Create(
