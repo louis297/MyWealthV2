@@ -13,6 +13,7 @@ related:
   - ../fixes/ledger-write-guards.md
   - ../known-issues/custodial-account-gaps.md
   - ../adr/0021-outside-parties-behind-ports.md
+  - ../features/ledger-check.md
   - ../features/posting.md
   - ../features/holdings.md
   - ../features/buy-sell.md
@@ -41,9 +42,9 @@ It was written to answer one question first: is ledger replay one feature, or so
 How to use this document:
 
 - It is a `note`, not a build contract. Each item in §5 needs its own discussion and Feature Spec (or ADR) before any work starts. Do not create tables, routes or handlers from this file.
-- Names in this file are working names. They become glossary terms only when a spec adopts them. "Ledger replay" and "Latest security activity" are glossary terms already.
+- Names in this file are working names. They become glossary terms only when a spec adopts them. "Ledger replay" and "Latest security activity" are glossary terms already; the spec of LR1 adds "Holding walk", "Cash walk", "Releasing leg", "Walk fault" and "Ledger check", in review.
 - The decisions in §7 were confirmed in discussion on 2026-11-29, every one as recommended. The first spec that needs one writes it as a rule and may refine it.
-- The order in §8 is a recommendation. Nothing here is opened: no step of the business roadmap needs it (§1.3). When an item gets a spec, or lands, update its row in §8.
+- The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29 and has a spec in review. Nothing else is opened, and no step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
 
 ---
 
@@ -154,6 +155,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Decided:** a reversed pair is left out of the walk (Q2); this item is a spec of its own (Q13).
 - **Also decide:** one shared release function for posting, the walk and the tax cost; who may call the read (recommended: SystemAdmin, per Tenant); whether a Custodial account can show a difference at all, since the order of writing and the order of W1 should be the same there.
 - **Worked example:** the case of [ledger-write-guards](../fixes/ledger-write-guards.md) Problem 1; one holding with a buy, a sell, a buy entered later and dated earlier, a split and a reversed pair; a `StockOut` dated before its `StockIn`.
+- **Spec:** [ledger-check](../features/ledger-check.md) (`review`, 2026-11-29). Two Domain functions with no I/O: the holding walk over the security legs of one `(Account, Instrument)`, and the cash walk over the cash of one Account. A releasing leg is the leg of a `Sell` or a `StockOut`; every other leg is a fact, an `Adjustment` too. The walk gives the cost each releasing leg should carry and says whether the stored cost differs. Four faults, two more than this item names: a release from nothing, a quantity below 0, a cost below 0 and a cost left with no quantity; after the first one no cost is worked out. One release function, `AverageCost.Release`, for posting, the walk and the tax cost. The ledger check is `GET /tenants/{tenantId}/ledger-check` for a SystemAdmin (`tenants.manage`, no new permission): it lists the holdings that differ or have a fault, with every step, and the Accounts whose cash was below 0 at a step. Both custody modes are walked; a Custodial account is expected to show nothing, and the spec names two cases that could break that. It refines one point of this plan: the cash walk is as booked and counts a reversed pair, where the holding walk leaves it out (its point 5). Nothing is stored and nothing is written. Its points 1 to 13 wait for confirmation.
 
 ### LR2. Rebuild and repair
 
@@ -249,11 +251,11 @@ Every question is **decided** (2026-11-29), as recommended. Q1 was decided earli
 
 ## 8. Recommended order and tracking
 
-Each step depends only on earlier steps. None is opened.
+Each step depends only on earlier steps. Step 1 has a spec in review (2026-11-29). No other step is opened.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
-| 1 | LR1 holding walk and ledger check | — | — | not opened |
+| 1 | LR1 holding walk and ledger check | — | [ledger-check](../features/ledger-check.md) | spec in review (2026-11-29) |
 | 2 | LR2 rebuild and repair, with the ADR of Q3 | The two repair lines of ledger-write-guards, Out of scope | — | not opened |
 | 3 | LR3 backdated entries on External accounts | "Backdating" (ledger-write-guards, custody-modes) | — | not opened |
 | 4 | LR4 reverse in any order | ledger-write-guards Decision 1; `LaterActivity` of trade-settlement R30 | — | not opened |
