@@ -47,7 +47,7 @@ How to use this document:
 - It is a `note`, not a build contract. Each item in §5 needs its own discussion and Feature Spec (or ADR) before any work starts. Do not create tables, routes or handlers from this file.
 - Names in this file are working names. They become glossary terms only when a spec adopts them. "Ledger replay" and "Latest security activity" are glossary terms already; the spec of LR1 added "Holding walk", "Cash walk", "Releasing leg", "Walk fault" and "Ledger check" (accepted 2026-11-29); the spec of LR2 added "Restatement" and "Ledger repair" (accepted 2026-11-29); the spec of LR3 added "Backdated entry" and "Entry check" (accepted 2026-11-29).
 - The decisions in §7 were confirmed in discussion on 2026-11-29, every one as recommended. The first spec that needs one writes it as a rule and may refine it.
-- The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29; its spec was accepted and landed the same day. LR2 was opened on 2026-11-29; its spec and ADR 0022 were accepted and landed the same day. LR3 was opened on 2026-11-29; its spec was accepted the same day. Nothing else is opened, and no step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
+- The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29; its spec was accepted and landed the same day. LR2 was opened on 2026-11-29; its spec and ADR 0022 were accepted and landed the same day. LR3 was opened on 2026-11-29; its spec was accepted and landed the same day. Nothing else is opened, and no step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
 
 ---
 
@@ -178,7 +178,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Depends on:** LR2.
 - **Also decide:** posted rows that already fail the check (recommended: they stay, as ledger-write-guards Decision 8, and LR1 lists them); a Transaction with legs on two Accounts; whether the response says that later legs were restated.
 - **Risk to test:** two entries of the same instant; an entry dated before the Account was created.
-- **Spec:** [backdated-entries](../features/backdated-entries.md) (`accepted` 2026-11-29). Every hand entry on an External account gets an entry check: it is placed in the order of W1 and is accepted only when nothing is below 0 from its own place on. For cash, only an entry that takes cash is checked, and a reversed pair is left out of the walk. A `Sell` and a `StockOut` take their quantity test and their released cost from the holding at their own place, and a `Split`, `Bonus` or `Scrip` its change of quantity. An entry with a security leg ends with a ledger replay of its holding in the same database transaction, with the cause `Entry` and the Transaction on the record. It adds four things this item does not name: an entry is refused when the walk of its holding has a fault anywhere after it, not only from its own step on; an entry dated before a `Split`, `Bonus` or `Scrip` is refused; a hand reverse on an External account is followed by a ledger replay, with the order rule unchanged; and the ledger check reads the cash of an External account with a reversed pair left out. Posted rows that already fail the check stay. A Transaction with legs on two Accounts is judged per Account. The response stays `201 { id }`, and the Transaction item says what was restated. Its eighteen points were confirmed on 2026-11-29, every one as recommended.
+- **Spec:** [backdated-entries](../features/backdated-entries.md) (`accepted` 2026-11-29, landed 2026-11-29). Every hand entry on an External account gets an entry check: it is placed in the order of W1 and is accepted only when nothing is below 0 from its own place on. For cash, only an entry that takes cash is checked, and a reversed pair is left out of the walk. A `Sell` and a `StockOut` take their quantity test and their released cost from the holding at their own place, and a `Split`, `Bonus` or `Scrip` its change of quantity. An entry with a security leg ends with a ledger replay of its holding in the same database transaction, with the cause `Entry` and the Transaction on the record. It adds four things this item does not name: an entry is refused when the walk of its holding has a fault anywhere after it, not only from its own step on; an entry dated before a `Split`, `Bonus` or `Scrip` is refused; a hand reverse on an External account is followed by a ledger replay, with the order rule unchanged; and the ledger check reads the cash of an External account with a reversed pair left out. Posted rows that already fail the check stay. A Transaction with legs on two Accounts is judged per Account. The response stays `201 { id }`, and the Transaction item says what was restated. Its eighteen points were confirmed on 2026-11-29, every one as recommended.
 
 ### LR4. Reverse in any order
 
@@ -256,13 +256,13 @@ Every question is **decided** (2026-11-29), as recommended. Q1 was decided earli
 
 ## 8. Recommended order and tracking
 
-Each step depends only on earlier steps. Steps 1 and 2 landed (2026-11-29). Step 3 has an accepted spec (2026-11-29). No other step is opened.
+Each step depends only on earlier steps. Steps 1, 2 and 3 landed (2026-11-29). No other step is opened.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
 | 1 | LR1 holding walk and ledger check | — | [ledger-check](../features/ledger-check.md) | accepted and landed (2026-11-29) |
 | 2 | LR2 rebuild and repair, with the ADR of Q3 | The two repair lines of ledger-write-guards, Out of scope | [ledger-replay](../features/ledger-replay.md), [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) | accepted and landed, with ADR 0022 (2026-11-29) |
-| 3 | LR3 backdated entries on External accounts | "Backdating" (ledger-write-guards, custody-modes) | [backdated-entries](../features/backdated-entries.md) | accepted (2026-11-29) |
+| 3 | LR3 backdated entries on External accounts | "Backdating" (ledger-write-guards, custody-modes) | [backdated-entries](../features/backdated-entries.md) | accepted and landed (2026-11-29) |
 | 4 | LR4 reverse in any order | ledger-write-guards Decision 1; `LaterActivity` of trade-settlement R30 | — | not opened |
 | any time after 1 | LR5 cost on a past day | valuation-roadmap §6, first row | — | not opened |
 | any time | LR6 period close | valuation-roadmap Q6, fif-roadmap Q15 (each through a follow-up) | — | not opened; a choice |

@@ -43,7 +43,18 @@ This slice closes that. A **backdated entry** is a hand entry on an External acc
 
 New: script `0065_ledger_replay_causes.sql` (one column and three CHECKs on `LedgerReplays`); Domain members `HoldingWalk.PositionAt` and `CashWalkResult.FirstBelowZeroFrom`, the value `HoldingPosition`, two values of `LedgerReplayCause` and `LedgerReplay.CauseTransactionId`; two fields on the Transaction item and one on the ledger replay item. Changed: the handlers of `POST /transactions`, `/transactions/transfer`, `/transactions/fx`, `/transactions/dividend` and `/transactions/{id}/reverse`, and the cash reading of the ledger check on External accounts. No route, permission, problem code, domain event, `TransactionType`, port, job or setting. No posted row is changed by a script.
 
-**Status is `accepted` (2026-11-29).** The eighteen points of §11 were confirmed on 2026-11-29, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract.
+**Status is `accepted` (2026-11-29).** The eighteen points of §11 were confirmed on 2026-11-29, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. Landed 2026-11-29.
+
+Notes from landing:
+
+- §5: `HoldingPosition(Quantity, Cost, FaultBefore, LaterStatedQuantity, Backdated)` and `HoldingWalk.PositionAt` are in `src/Domain/Ledger/HoldingWalk.cs`, with `HoldingWalk.IsStatedQuantity` for the types of R16. `CashWalkResult.FirstBelowZeroFrom` answers none for a Transaction that has no step. `LedgerReplay.Record(plan, …, costCurrency, causeTransactionId)` accepts a `Reversal` with no person, as the CHECK of §6 does.
+- §6: the key is `FK_LedgerReplays_Transactions_TenantId_CauseTransactionId` and the index `IX_LedgerReplays_CauseTransactionId`, filtered to `[CauseTransactionId] IS NOT NULL`. The three CHECKs are replaced together, and the step is skipped when `CK_LedgerReplays_CauseTransaction` exists, so the script runs again with no change.
+- §7: the helpers are `EntryCashCheck` (R6–R9), `HoldingPositions` (the legs of one holding as `HoldingLeg`s, and `PositionAtAsync`; `LedgerReplays` reads its legs through it too) and `EntryHoldingCheck` (`EnsureWalkable` R17, `EnsureNoLaterStatedQuantity` R16, `EnsureHeld` R13, `EnsureRebuilt` R19), all in `Application/Transactions`. `ILedgerReplays.ReplayHoldingAsync(…, cancellationToken, causeTransactionId)` takes the cause as its last parameter; with one it plans with the sum of the legs as the row and keeps the row as read for `projectionBefore`. `CreateDividend` runs `EntryCashCheck` too; it finds nothing to refuse.
+- R8, R35: the entry check runs after the save and before the check of now. An entry that also takes the balance of now below 0 is refused by the check of now, before the save, with `Cash balance cannot become negative.` (`PostBuy`, `PostInternalTransfer` and the conversion read the cash of now), as R35 allows.
+- R13: the backdated message names the date of the entry's own `bookedAt`. R19: a fault that the walk without the entry also has is reported as "cannot be walked" with the date of that fault; any other fault as "would leave the holding below zero" with the date of the leg at which the walk breaks.
+- R31: `restated` is read per Transaction, Account and Instrument of the records; `postedCost` is the `CostBefore` of the first record and `restatedAt` the `replayedAt` of the last. `ledgerReplay.restatedLegs` sums the records the Transaction caused.
+- §9: `/transactions/:id` had no list of security legs. It now has one (D114): the account, the quantity, the cost and the cost currency of each leg, with the restated line under the cost.
+- §10: the rows posted before this slice are written by `LedgerChecks/PostedBeforeTheEntryCheck` (`InsertCashAsync`, `InsertSecurityAsync`), which posts through the factories with the cash and the `Holdings` row of now, as the routes did. Besides the ledger check and ledger replay fixtures, two tests post a `Buy` dated before a split, which R16 now refuses, and insert it the same way: `TaxYears/GetCustomerTaxYearTests.AnEntryBackdatedOnTheExternalAccount_ChangesTheNextRead` and `Reports/GenerateCustomerFifTests.AnEntryBackdatedAfterTheFirstReport…`. `RepairLedgerTests` example 4 no longer expects its `StockIn` to be refused before the repair: the entry now ends with a ledger replay of its own. The tests are `Ledger/HoldingPositionTests`, `Ledger/BackdatedRebuildTests`, the new cases of `Ledger/CashWalkTests` and `Entities/LedgerReplayTests`, `Transactions/Backdated*Tests`, `Transactions/RestatedItemTests`, `Custody/CustodialNoEntryCheckTests`, the new cases of `LedgerChecks/GetLedgerCheckTests` and `LedgerReplays/GetLedgerReplaysTests`, and `AppliedSchema/LedgerReplayCausesSchemaTests`.
 
 ---
 
@@ -663,16 +674,4 @@ Made when this spec was accepted (2026-11-29). Each doc was changed in place.
 
 ## 13. Suggested commits
 
-Removed when the slice lands. The repository builds after each commit. Each line is one behaviour; an agent splits it into red then green.
-
-1. Test-only: the tests of `LedgerChecks/` and `LedgerReplays/` that build a holding or an Account out of the order of its dates insert those rows directly (§10).
-2. Script `0065_ledger_replay_causes.sql`, with `LedgerReplayCause.Entry` and `Reversal`, `LedgerReplay.CauseTransactionId` and its mapping.
-3. `HoldingWalk.PositionAt` and `CashWalkResult.FirstBelowZeroFrom`.
-4. The cash check on `POST /transactions`, `/transactions/transfer` and `/transactions/fx`; the dividend is accepted. Example 3, example 7.
-5. `Sell` and `StockOut` from the position at their place, the holding check, and the ledger replay inside the create with cause `Entry`. Examples 1 to 4.
-6. `Split`, `Bonus` and `Scrip` at their place, and the refusal of an entry before one. Example 5.
-7. The ledger replay after a hand reverse, with cause `Reversal`. Example 6.
-8. `security[].restated` and `ledgerReplay` on the Transaction item; `causeTransactionId` on the ledger replay item.
-9. The ledger check reads the cash of an External account with a reversed pair left out.
-10. Adviser Portal: the label of the split form and the two lines of the Transaction page.
-11. Landing: the docs of §12, with the landing notes.
+Removed when the slice landed (2026-11-29). The commits are in git. The domain record and its causes came before the script, with the new property left unmapped until the script added its column.
