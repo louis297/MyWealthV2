@@ -46,7 +46,7 @@ How to use this document:
 - It is a `note`, not a build contract. Each item in §5 needs its own discussion and Feature Spec (or ADR) before any work starts. Do not create tables, routes or handlers from this file.
 - Names in this file are working names. They become glossary terms only when a spec adopts them. "Ledger replay" and "Latest security activity" are glossary terms already; the spec of LR1 added "Holding walk", "Cash walk", "Releasing leg", "Walk fault" and "Ledger check" (accepted 2026-11-29); the spec of LR2 added "Restatement" and "Ledger repair" (accepted 2026-11-29).
 - The decisions in §7 were confirmed in discussion on 2026-11-29, every one as recommended. The first spec that needs one writes it as a rule and may refine it.
-- The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29; its spec was accepted and landed the same day. LR2 was opened on 2026-11-29; its spec and ADR 0022 were accepted the same day. Nothing else is opened, and no step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
+- The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29; its spec was accepted and landed the same day. LR2 was opened on 2026-11-29; its spec and ADR 0022 were accepted and landed the same day. Nothing else is opened, and no step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
 
 ---
 
@@ -167,7 +167,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Depends on:** LR1.
 - **Also decide:** what happens to a reader that kept an old figure, such as a stored report execution (W8: nothing); whether the trigger is a SystemAdmin route or a script.
 - **Amends:** posting R10, holdings R14 and R15, buy-sell R15 and R16, domain-model §8.6.
-- **Spec:** [ledger-replay](../features/ledger-replay.md) (`accepted` 2026-11-29), with [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) (`accepted` 2026-11-29) for Q3. A ledger replay stores the result of the holding walk for one holding: it restates the cost of each releasing leg that differs and writes the `Holdings` row, under the Account lock, in one database transaction, on both custody modes. A Domain function, `HoldingRebuild.Plan`, gives one of four outcomes: `Fault` and `Unbalanced` are reported and not rebuilt, `Unchanged` writes nothing, `Rebuilt` writes. `Unbalanced` is one more than this item names: the legs left out of the walk do not sum to 0. The record is two tables: `LedgerReplays`, one row per ledger replay with its cause, the person and the cost before and after, and `LedgerReplayLegs`, one row per restated leg. The trigger is a route for a SystemAdmin (`tenants.manage`, no new permission): `POST /ledger-replays` repairs a Tenant, one Account or one holding, named in the body, takes its candidates from the ledger check, runs one database transaction per Account and changes nothing on a repeat. Two reads list the records. A reader that kept an old figure is not corrected (W8). It posts no Transaction and adds no permission, problem code, event or job. It does not stop a holding on an External account from differing again; that is LR3. Its points 1 to 16 were confirmed on 2026-11-29, every one as recommended but point 2: the routes are top-level (`/ledger-replays`, with the Tenant in the body or the query) and not under `/tenants/{tenantId}`.
+- **Spec:** [ledger-replay](../features/ledger-replay.md) (`accepted` 2026-11-29, landed 2026-11-29), with [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) (`accepted` 2026-11-29) for Q3. A ledger replay stores the result of the holding walk for one holding: it restates the cost of each releasing leg that differs and writes the `Holdings` row, under the Account lock, in one database transaction, on both custody modes. A Domain function, `HoldingRebuild.Plan`, gives one of four outcomes: `Fault` and `Unbalanced` are reported and not rebuilt, `Unchanged` writes nothing, `Rebuilt` writes. `Unbalanced` is one more than this item names: the legs left out of the walk do not sum to 0. The record is two tables: `LedgerReplays`, one row per ledger replay with its cause, the person and the cost before and after, and `LedgerReplayLegs`, one row per restated leg. The trigger is a route for a SystemAdmin (`tenants.manage`, no new permission): `POST /ledger-replays` repairs a Tenant, one Account or one holding, named in the body, takes its candidates from the ledger check, runs one database transaction per Account and changes nothing on a repeat. Two reads list the records. A reader that kept an old figure is not corrected (W8). It posts no Transaction and adds no permission, problem code, event or job. It does not stop a holding on an External account from differing again; that is LR3. Its points 1 to 16 were confirmed on 2026-11-29, every one as recommended but point 2: the routes are top-level (`/ledger-replays`, with the Tenant in the body or the query) and not under `/tenants/{tenantId}`.
 
 ### LR3. Backdated entries on External accounts
 
@@ -254,12 +254,12 @@ Every question is **decided** (2026-11-29), as recommended. Q1 was decided earli
 
 ## 8. Recommended order and tracking
 
-Each step depends only on earlier steps. Step 1 landed (2026-11-29). Step 2 is accepted (2026-11-29). No other step is opened.
+Each step depends only on earlier steps. Steps 1 and 2 landed (2026-11-29). No other step is opened.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
 | 1 | LR1 holding walk and ledger check | — | [ledger-check](../features/ledger-check.md) | accepted and landed (2026-11-29) |
-| 2 | LR2 rebuild and repair, with the ADR of Q3 | The two repair lines of ledger-write-guards, Out of scope | [ledger-replay](../features/ledger-replay.md), [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) | accepted, with ADR 0022 (2026-11-29) |
+| 2 | LR2 rebuild and repair, with the ADR of Q3 | The two repair lines of ledger-write-guards, Out of scope | [ledger-replay](../features/ledger-replay.md), [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) | accepted and landed, with ADR 0022 (2026-11-29) |
 | 3 | LR3 backdated entries on External accounts | "Backdating" (ledger-write-guards, custody-modes) | — | not opened |
 | 4 | LR4 reverse in any order | ledger-write-guards Decision 1; `LaterActivity` of trade-settlement R30 | — | not opened |
 | any time after 1 | LR5 cost on a past day | valuation-roadmap §6, first row | — | not opened |

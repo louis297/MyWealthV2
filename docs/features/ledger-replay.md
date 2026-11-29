@@ -42,7 +42,17 @@ Step 2 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §8. 
 
 New: script `0064_ledger_replays.sql` with the tables `LedgerReplays` and `LedgerReplayLegs`; routes `POST /ledger-replays`, `GET /ledger-replays` and `GET /ledger-replays/{id}`; Domain types `HoldingRebuild`, `LedgerReplay` and `LedgerReplayLeg` with their values and enums, and the member `Transaction.RestateReleasedCost`; Application service `LedgerReplays`, command `RepairLedger`, queries `GetLedgerReplays` and `GetLedgerReplayById`; ADR 0022. No permission, problem code, domain event, `TransactionType`, port, job or setting. No Transaction is posted. No portal page and no simulator change.
 
-**Status is `accepted` (2026-11-29).** The sixteen points of §11 were confirmed on 2026-11-29: point 2 with a change made in discussion (the routes are top-level, `/ledger-replays`, with the Tenant in the body or the query), every other one as recommended. They are written into the rules. ADR 0022 was accepted with this spec. The changes to the docs listed in §12 were made when it was accepted. It is a build contract.
+**Status is `accepted` (2026-11-29).** The sixteen points of §11 were confirmed on 2026-11-29: point 2 with a change made in discussion (the routes are top-level, `/ledger-replays`, with the Tenant in the body or the query), every other one as recommended. They are written into the rules. ADR 0022 was accepted with this spec. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. Landed 2026-11-29.
+
+Notes from landing:
+
+- §5: `HoldingRebuild` is in `src/Domain/Ledger/HoldingRebuild.cs`. `HoldingRebuildPlan(Outcome, Check, Restatements, Before, After, ProjectionBefore)` and `LegRestatement(Leg, CostBefore, CostAfter)` are records; `Before` is `Check.Legs`. `LedgerReplay.Record(plan, tenantId, accountId, instrumentId, cause, ranByUserId, replayedAt, costCurrency)` also refuses a `Repair` with no person, as the CHECK of §6 does. The cost setter of `TransactionSecurityLeg` is `RestateCost`, `internal`. The test that lists the public members of `Transaction` (`TransactionTests.PostedHeader_ExposesNoMutator`) now names `RestateReleasedCost` beside `Reverse`, and checks that `TransactionSecurityLeg` has no public mutator.
+- R6: confirmed. A restated leg gets a `LastModified` later than its `Created`, a `LastModifiedBy` and a new `RowVersion`; the header of its Transaction keeps its `LastModified` and its `rowVersion`.
+- §6: both tables also have an FK to `Tenants (Id)`, as `ValuationRuns` has. The CHECKs are `CK_LedgerReplays_Cause`, `_RanBy`, `_Quantity`, `_CostAfter`, `_NoCostAtQuantity0`, `_ProjectionBefore` and `_RestatedLegs`, and `CK_LedgerReplayLegs_CostAfter` and `_CostChanged`.
+- §7: `ILedgerReplays.ReplayHoldingAsync(tenantId, accountId, instrumentId, cause, ranByUserId)` takes internal ids and answers `LedgerReplayResult(Plan, Record)`, with the record `null` unless the holding was rebuilt. It saves twice inside the caller's database transaction: the restated legs first, because `HoldingProjection.SyncAsync` reads the legs from the database, then the row and the record. It is registered beside `LedgerChecks`.
+- R27, R37: the ids of the body and of the query are read as strings, so a value that is not a GUID is a 400 at its field; the body refuses an unknown member. The messages are `tenantId is required.`, `tenantId must be a GUID.`, `accountId must be a GUID.`, `instrumentId must be a GUID.` and `accountId is required with instrumentId.`.
+- R33: `account` and `instrument` are the reference objects of the ledger check. A candidate that is `Unchanged` when it is planned again under the lock counts in `unchanged`.
+- §10: the `Reversal` of examples 1 and 4 is written by `LedgerCheckHttp.InsertReversalBeforeTheGuardAsync`. The tax year read is compared before and after without its `ledgerReadAt`.
 
 ---
 
@@ -548,6 +558,8 @@ No change to `TestSeed`, the demo seed, AppHost or the VPS. No repair runs at st
 
 ## 10. Tests
 
+The tests are the executable form of the rules: Domain.UnitTests `Ledger/HoldingRebuildTests` (with examples 4 and 5 in `LedgerExamples`), `Entities/TransactionRestateTests` and `Entities/LedgerReplayTests`; Application.FunctionalTests `LedgerReplays/` (`RepairLedgerTests`, `GetLedgerReplaysTests`, `LedgerReplayAccessTests`, helpers in `LedgerReplayHttp`); Infrastructure.IntegrationTests `AppliedSchema/LedgerReplaysSchemaTests`, with the four tenant composite keys in `TenantCompositeKeysSchemaTests`. The table below is what they assert.
+
 | Project | Assert |
 | --- | --- |
 | Domain.UnitTests (`Ledger/HoldingRebuildTests`) | Example 1: `Rebuilt`, one restatement (S3, −1,500 to −2,000), before 10 / 600, after 10 / 100. Example 2: two restatements, before 230 / 1,581.25, after 230 / 1,495. Example 3: `Fault` with the fault, no restatement, `After` `null`. Example 4: `Rebuilt` with before 0 / −450, after 0 / 0 and no row before or after. Example 5: one restatement to −702.8571, after 330 / 2,577.1429. A fact leg, a reversed Transaction and a `Reversal` are never restated. `Unchanged` for a holding written in order. The row alone: `Rebuilt` with no restatement. `Unbalanced` when the legs left out do not sum to 0 in cost, and in quantity; `Fault` wins over `Unbalanced`. A fault with a row that does not agree is `Fault`. The plan made again from the legs after its restatements is `Unchanged`. `After.Cost` equals `Before.Cost` plus the changes |
@@ -647,12 +659,4 @@ Each doc was changed in place when this spec was accepted (2026-11-29).
 
 ## 13. Suggested commits
 
-Removed when the slice lands. The repository builds after each commit. Each line is one behaviour; an agent splits it into red then green.
-
-1. Script `0064_ledger_replays.sql`, with the entities `LedgerReplay` and `LedgerReplayLeg` and their mappings: the tables, the CHECKs, the keys.
-2. `HoldingRebuild.Plan`: the four outcomes, the restatements, before and after. Examples 1 to 5.
-3. `Transaction.RestateReleasedCost`: what it sets and what it refuses.
-4. `LedgerReplay.Record`: the record of a `Rebuilt` plan.
-5. `LedgerReplays.ReplayHoldingAsync` and `POST /ledger-replays`: the scope, the candidates, the write under the Account lock, the result, access and the tenant isolation.
-6. `GET /ledger-replays` and `GET /ledger-replays/{id}`.
-7. Landing: the docs of §12, with the landing notes.
+Removed when the slice landed (2026-11-29). The commits are in git. The Domain steps (2 to 4) came before the script (1), so that the EF round trip of the script could build a record from a plan.
