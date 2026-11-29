@@ -134,7 +134,8 @@ public sealed record AccountValuation(
 /// <summary>
 /// One Instrument of a valuation (account-valuation R14, R15, R21). Only a <see cref="ValuationLineStatus.Valued"/>
 /// line has a <see cref="Value"/>. <see cref="Quantity"/> differs from <see cref="LedgerQuantity"/> only on a line
-/// R18 restated.
+/// R18 restated. The cost of the day, its currency, the average cost and the unrealised gain are those of
+/// cost-on-a-past-day R9–R16, in the Instrument's quote currency.
 /// </summary>
 public sealed record ValuationLine(
     int InstrumentId,
@@ -144,4 +145,9 @@ public sealed record ValuationLine(
     StoredPrice? Price,
     decimal? MarketValue,
     StoredRate? Fx,
-    decimal? Value);
+    decimal? Value,
+    ValuationCostStatus CostStatus = ValuationCostStatus.NotRecorded,
+    decimal? Cost = null,
+    string? CostCurrency = null,
+    decimal? AverageCost = null,
+    decimal? UnrealisedGain = null);

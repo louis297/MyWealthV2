@@ -16,5 +16,13 @@ public sealed record AccountPosition(DateOnly Day, decimal Cash, IReadOnlyList<P
     }
 }
 
-/// <summary>One Instrument of a position with the sum of its security legs: the ledger quantity.</summary>
-public sealed record PositionLine(int InstrumentId, decimal LedgerQuantity);
+/// <summary>One Instrument of a position with the sum of its security legs: the ledger quantity, and what the position
+/// knows of its cost (cost-on-a-past-day §5). <paramref name="Cost"/> is none for a position built without cost (R26).</summary>
+public sealed record PositionLine(int InstrumentId, decimal LedgerQuantity, PositionCost? Cost = null);
+
+/// <summary>
+/// Cost-on-a-past-day R9, R10: the cost at the end of the holding walk of one line, cut where the position was cut, in
+/// the Instrument's quote currency <paramref name="Currency"/>. <paramref name="Amount"/> is <c>null</c> when the walk
+/// has a fault.
+/// </summary>
+public sealed record PositionCost(decimal? Amount, string Currency);
