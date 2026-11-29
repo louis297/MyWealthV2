@@ -43,7 +43,16 @@ The holding walk ([ledger-check](ledger-check.md) R3–R13) already works the co
 
 New: Domain function `HoldingWalk.WalkAt` and enum `ValuationCostStatus`; five fields on a valuation line and on a stored valuation line; script `0066_stored_valuation_cost.sql` (five columns on `StoredValuationLines`). Changed: `AccountPositions` reads the security legs of the Account once and takes the ledger quantity and the cost of each line from that one read. No route, query parameter, permission, problem code, domain event, `TransactionType`, port, job or setting. No portal page and no simulator change.
 
-**Status is `accepted` (2026-11-30).** The fourteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
+**Status is `accepted` (2026-11-30).** The fourteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. Landed 2026-11-30.
+
+Notes from landing:
+
+- §5: `HoldingLeg` gained the optional last member `PairBookedAt`; `HoldingWalk.WalkAt(legs, cutAt)` is in `src/Domain/Ledger/HoldingWalk.cs` and shares the steps of `Walk`. It throws a `DomainException` when a reversed leg or a Reversal in the cut has no `PairBookedAt`. `ValuationCostStatus` is in `src/Domain/Valuations/ValuationCostStatus.cs`. `PositionCost(Amount, Currency)` is in `AccountPosition.cs`, with `Amount` `null` for a walk fault; `PositionLine` gained the optional `Cost`. `ValuationLine` gained `CostStatus` (default `NotRecorded`), `Cost`, `CostCurrency`, `AverageCost` and `UnrealisedGain` as optional last members, and `AccountValuation.AverageCostDecimalPlaces` is 8. `StoredValuationLine.From` throws a `DomainException` when the five fields break the invariants of the CHECKs of §6.1.
+- §7: `AccountPositions.ReadAsync` reads the legs with a left join to the other Transaction of the pair on `ReversedByTransactionId ?? OriginalTransactionId`, and the quote currency from `Instruments`. The two queries map the five fields onto `AccountValuationHoldingDto`, so both routes carry them in the order of §8.1.
+- §6.1: the default of `CostStatus` is the named constraint `DF_StoredValuationLines_CostStatus`; the CHECKs are `CK_StoredValuationLines_CostStatus`, `_Cost`, `_CostFigures` and `_UnrealisedGain`, and the FK is `FK_StoredValuationLines_Currencies_CostCurrency`. EF does not map the FK, as it does not map that of `PriceCurrency`.
+- §10: the domain cases are `Ledger/HoldingWalkAtTests` (the legs of examples 1 and 3 are `CostExample1` and `CostExample3` in `Ledger/LedgerExamples`; example 4 is ledger-check's `Example3`), `Valuations/AccountValuationCostTests` and two cases of `Valuations/StoredValuationTests`. The functional cases are `Valuations/GetAccountValuationCostTests` (examples 1, 2 and 4, today's date, the Customer), `Valuations/StoredValuationCostTests` (example 3, the stored walk fault, a line stored before) and the cost of `CCC` in `GetStoredValuationsTests`; the field lists of `GetAccountValuationTests` and `GetStoredValuationsTests` gained the five names. The schema cases are `AppliedSchema/StoredValuationCostSchemaTests`.
+- Example 3 runs on the Custodial account of the order world, which is in USD, not NZD: the stored line has no rate and a value of 3,300.00. The cost, the average cost, the market value and the gain are those of the table. The fills are booked by the server, so the test moves them to 3, 4 and 5 August and the Reversal of the break to 6 August.
+- Today's date on example 1 is `StalePrice` (the last price is that of 30 March), so the test of R11 also shows R16: a cost and an average with no gain.
 
 ---
 
@@ -562,10 +571,4 @@ Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 
 ## 13. Suggested commits
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. `HoldingWalk.WalkAt` with `HoldingLeg.PairBookedAt`: the cut, a pair left out only when both are in it, a Reversal without its original (examples 1, 3 and 4).
-2. The cost fields of a valuation line: `ValuationCostStatus`, `PositionCost`, and `AccountValuation.Compute` for cost, average cost and unrealised gain (R9–R16).
-3. The valuation read: `AccountPositions` with one read of the legs, and the five fields on `GET /accounts/{id}/valuation` (examples 1, 2 and 4).
-4. The stored valuation: script `0066`, the mapping, `StoredValuation.From`, and the five fields on `GET /accounts/{id}/valuations/{date}` (example 3).
-5. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap rows, the indexes and the root README.
+Removed when the slice landed (2026-11-30). The commits are in git.
