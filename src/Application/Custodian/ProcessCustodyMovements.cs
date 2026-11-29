@@ -2,6 +2,7 @@ using Microsoft.Extensions.Logging;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.CorporateActions;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.LedgerReplays;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
@@ -18,6 +19,8 @@ namespace MyWealthV2.Application.Custodian;
 public sealed class ProcessCustodyMovements(
     IApplicationDbContext db,
     TimeProvider time,
+    FlowBookedAt flowBookedAt,
+    ILedgerReplays ledgerReplays,
     ILogger<ProcessCustodyMovements> logger)
 {
     public async Task RunAsync(string connection, CancellationToken cancellationToken = default)
@@ -198,23 +201,49 @@ public sealed class ProcessCustodyMovements(
             return;
         }
 
-        var now = time.GetUtcNow();
+        // Outside-date booking R36: the transfer takes the movement's settlement date while that day is open for the
+        // Account and the leg fits there (R19, R20, R29, R30); a transfer out there releases the cost of its own place.
+        var booking = await flowBookedAt.DecideAsync(
+            new FlowEntry(
+                account,
+                movement.SettlementDate,
+                movement.PublicId,
+                _ => 0m,
+                transfer.Direction == TransferDirection.In
+                    ? new FlowSecurityLeg(transfer.InstrumentId, TransactionType.StockIn, transfer.Quantity, transfer.Cost!.Value)
+                    : new FlowSecurityLeg(transfer.InstrumentId, TransactionType.StockOut, -transfer.Quantity)),
+            cancellationToken);
+        var now = booking.Now;
+        var (heldQuantity, heldCost) = booking.Holding is { Position: { Cost: { } placeCost } position }
+            ? (position.Quantity, placeCost)
+            : (holding?.Quantity ?? 0m, holding?.CostAmount ?? 0m);
         var source = TransactionSource.InKindTransfer(transfer.PublicId);
         var origin = new InKindTransferOrigin(transfer.PublicId, transfer.CounterpartyName, transfer.CounterpartyAccount,
             transfer.ChangesBeneficialOwner, transfer.AcquiredOn, movement.SettlementDate, movement.OutsideId);
         var currency = transfer.Currency.Trim();
         var posting = transfer.Direction == TransferDirection.In
             ? Transaction.PostTransferIn(account.TenantId, account.Id, account.Type, transfer.InstrumentId, transfer.Quantity,
-                transfer.Cost!.Value, currency, now, source, origin)
+                transfer.Cost!.Value, currency, booking.BookedAt, source, origin)
             : Transaction.PostTransferOut(account.TenantId, account.Id, account.Type, transfer.InstrumentId, transfer.Quantity,
-                currency, now, source, origin, holding!.Quantity, holding.CostAmount);
+                currency, booking.BookedAt, source, origin, heldQuantity, heldCost);
         posting.CreatedBy = SystemActor.Name;
         posting.SecurityLegs.ForEach(leg => leg.CreatedBy = SystemActor.Name);
         db.Transactions.Add(posting);
         await db.SaveChangesAsync(cancellationToken);
 
-        // Holdings R14: the projection follows in the same transaction.
-        await HoldingProjection.SyncAsync(db, account.TenantId, account.Id, [transfer.InstrumentId], cancellationToken, SystemActor.Name);
+        // Holdings R14: the projection follows in the same transaction; on the outside date a ledger replay takes its
+        // place (outside-date booking R22).
+        if (booking.OnOutsideDate)
+        {
+            await FlowLedgerReplay.AfterEntryAsync(
+                ledgerReplays, account.TenantId, account.Id, transfer.InstrumentId, posting.Id, cancellationToken);
+        }
+        else
+        {
+            await HoldingProjection.SyncAsync(
+                db, account.TenantId, account.Id, [transfer.InstrumentId], cancellationToken, SystemActor.Name);
+        }
+
         transfer.Complete(posting.Id, now);
         movement.MatchToTransfer(account.Id, posting.Id, transfer.Id);
     }
