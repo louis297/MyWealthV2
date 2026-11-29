@@ -88,11 +88,31 @@ public static class HoldingWalk
     public static bool IsLeftOut(HoldingLeg leg) => leg.Reversed || leg.Type == TransactionType.Reversal;
 
     /// <summary>R4–R13. The function sorts its input itself.</summary>
-    public static HoldingWalkResult Walk(IEnumerable<HoldingLeg> legs)
+    public static HoldingWalkResult Walk(IEnumerable<HoldingLeg> legs) => Walk(legs.ToList(), IsLeftOut);
+
+    /// <summary>
+    /// Cost-on-a-past-day R3–R8: the walk of the legs booked before <paramref name="cutAt"/>. A reversed Transaction and
+    /// its Reversal are left out only when both are booked before the cut; otherwise each is walked as its type says, so a
+    /// Reversal without its original is a fact leg (R6). Every reversed leg and every Reversal must carry
+    /// <see cref="HoldingLeg.PairBookedAt"/>. The steps, the release and the faults are those of <see cref="Walk(IEnumerable{HoldingLeg})"/>.
+    /// </summary>
+    public static HoldingWalkResult WalkAt(IEnumerable<HoldingLeg> legs, DateTimeOffset cutAt)
     {
-        var all = legs.ToList();
+        // R4: a leg booked at or after the cut is not read.
+        var inCut = legs.Where(leg => leg.BookedAt < cutAt).ToList();
+        if (inCut.Any(leg => IsLeftOut(leg) && leg.PairBookedAt is null))
+        {
+            throw new DomainException("A cut walk needs the bookedAt of the other Transaction of every reversed pair.");
+        }
+
+        // R5: a pair is left out only when both of its Transactions are booked before the cut.
+        return Walk(inCut, leg => IsLeftOut(leg) && leg.PairBookedAt < cutAt);
+    }
+
+    private static HoldingWalkResult Walk(List<HoldingLeg> all, Func<HoldingLeg, bool> leftOut)
+    {
         var walked = all
-            .Where(leg => !IsLeftOut(leg))
+            .Where(leg => !leftOut(leg))
             .OrderBy(leg => leg.BookedAt)
             .ThenBy(leg => leg.TransactionId)
             .ToList();
@@ -141,14 +161,6 @@ public static class HoldingWalk
         return new HoldingWalkResult(
             steps, quantity, fault is null ? cost : null, all.Count - walked.Count, fault);
     }
-
-    /// <summary>
-    /// Cost-on-a-past-day R3–R8: the walk of the legs booked before <paramref name="cutAt"/>. A reversed Transaction and
-    /// its Reversal are left out only when both are booked before the cut; otherwise each is walked as its type says.
-    /// Every reversed leg and every Reversal must carry <see cref="HoldingLeg.PairBookedAt"/>.
-    /// </summary>
-    public static HoldingWalkResult WalkAt(IEnumerable<HoldingLeg> legs, DateTimeOffset cutAt) =>
-        new([], 0m, 0m, 0, null);
 
     /// <summary>Backdated-entries R4, R12: the walk cut after every leg whose <c>BookedAt</c> is not later than
     /// <paramref name="bookedAt"/>.</summary>
