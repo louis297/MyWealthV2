@@ -6,6 +6,7 @@ using MyWealthV2.Application.FunctionalTests.LedgerReplays;
 using MyWealthV2.Application.FunctionalTests.Orders;
 using MyWealthV2.Application.FunctionalTests.Transactions;
 using MyWealthV2.Application.FunctionalTests.Valuations;
+using MyWealthV2.Domain.CorporateActions;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Valuations;
@@ -135,6 +136,41 @@ public class OutsideDateFillTests : TestBase
         buy.BookedAt.ShouldBe(LedgerDay.Last(Yesterday));
         fill.PostedAt!.Value.ShouldBeGreaterThan(buy.BookedAt);
         (await LedgerReplayHttp.HoldingAsync(world.AccountId, world.InstrumentId)).ShouldBe((10m, 1000m));
+    }
+
+    /// <summary>R29 (example 5): an action of the Instrument that became effective after the candidate fixed its
+    /// entitlements without the fill, so the fill is booked at the platform time.</summary>
+    [Test]
+    public async Task AFillDatedYesterday_InAnInstrumentWhoseActionBecameEffectiveToday_IsBookedAtThePlatformTime()
+    {
+        var world = await OpenedEarlierAsync(price: 100m);
+        var id = await world.PlaceAsync("Buy", 10m);
+        await BrokerHttp.SendAsync();
+        await InsertEffectiveSplitAsync(world);
+        Feed.AddFill(id, 10m, 100m, tradeDate: Yesterday);
+        var before = DateTimeOffset.UtcNow;
+
+        await BrokerHttp.RunReportsAsync();
+
+        var (_, fill, buy) = await ReadAsync(id);
+        buy.ShouldNotBeNull();
+        buy.BookedAt.ShouldBeGreaterThanOrEqualTo(before);
+        buy.BookedAt.ShouldBe(fill.PostedAt!.Value);
+    }
+
+    /// <summary>A split of the world's Instrument, made effective now and not applied, written straight to the
+    /// database so that no order is cancelled.</summary>
+    private static async Task InsertEffectiveSplitAsync(OrderWorld world)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var instrument = await db.Instruments.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.PublicId == world.InstrumentId);
+        var action = CorporateAction.Enter(
+            world.Tenant.Id, instrument.Id, CorporateActionKind.Split, new CorporateActionRatio(2, 1), Today, null, null, "Test split");
+        action.MakeEffective(DateTimeOffset.UtcNow);
+        action.CreatedBy = "test";
+        db.CorporateActions.Add(action);
+        await db.SaveChangesAsync();
     }
 
     /// <summary>R15, R21: a fill that waits <c>Pending</c> is decided again when it is posted, and a sale in another

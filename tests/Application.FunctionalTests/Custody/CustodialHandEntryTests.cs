@@ -6,10 +6,11 @@ using static MyWealthV2.Application.FunctionalTests.Transactions.BackdatedHttp;
 
 namespace MyWealthV2.Application.FunctionalTests.Custody;
 
-/// <summary>Backdated entries R3: a write on a Custodial account is not checked along a walk and causes no ledger
-/// replay; the server books it at its own time.</summary>
+/// <summary>Outside-date booking R39, backdated entries R3: a hand write on a Custodial account books at the platform
+/// time, is not checked along a walk and causes no ledger replay. Only the four flows of outside-date booking R4 can be
+/// booked on an outside date (their tests are under BankFeed, Broker and InKindTransfers).</summary>
 [Parallelizable]
-public class CustodialNoEntryCheckTests : TestBase
+public class CustodialHandEntryTests : TestBase
 {
     [Test]
     public async Task ATransferBetweenTwoCustodialAccounts_RunsNoEntryCheck_AndWritesNoRecord()
@@ -32,5 +33,7 @@ public class CustodialNoEntryCheckTests : TestBase
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         (await ReplayCountAsync(tenant.Id)).ShouldBe(0);
+        using var item = await GetTransactionAsync(tokens.AccessToken, await ReadIdAsync(response));
+        item.RootElement.GetProperty("bookedAt").GetDateTimeOffset().ShouldBeLessThan(later);
     }
 }
