@@ -83,28 +83,52 @@ public static class HoldingWalk
         // R7: the start.
         var quantity = 0m;
         var cost = 0m;
+        HoldingWalkFault? fault = null;
         var steps = new List<HoldingWalkStep>(walked.Count);
         foreach (var leg in walked)
         {
+            var sequence = steps.Count + 1;
             var releases = IsReleasing(leg.Type);
-            decimal expected;
-            if (releases)
+            var before = quantity;
+            quantity += leg.Quantity;
+
+            // R12: from the step of a fault on, the quantity only.
+            if (fault is not null)
             {
-                // R9: the stored cost does not move the walk.
-                var released = AverageCost.Release(cost, -leg.Quantity, quantity, CostDecimalPlaces);
-                expected = -released;
-            }
-            else
-            {
-                // R8: a fact leg carries the cost it has.
-                expected = leg.Cost;
+                steps.Add(new HoldingWalkStep(sequence, leg, releases, quantity, null, null, false));
+                continue;
             }
 
-            quantity += leg.Quantity;
+            // R11: a release from nothing has no average, so it is tested before the cost is worked out.
+            var expected = 0m;
+            var kind = releases && before == 0m ? HoldingWalkFaultKind.ReleaseFromNothing : (HoldingWalkFaultKind?)null;
+            if (kind is null)
+            {
+                // R9: a releasing leg takes the average, and its stored cost does not move the walk. R8: a fact leg
+                // carries the cost it has.
+                expected = releases ? -AverageCost.Release(cost, -leg.Quantity, before, CostDecimalPlaces) : leg.Cost;
+                kind = Fault(quantity, cost + expected);
+            }
+
+            if (kind is { } first)
+            {
+                fault = new HoldingWalkFault(first, sequence, leg);
+                steps.Add(new HoldingWalkStep(sequence, leg, releases, quantity, null, null, false));
+                continue;
+            }
+
             cost += expected;
-            steps.Add(new HoldingWalkStep(steps.Count + 1, leg, releases, quantity, cost, expected, leg.Cost != expected));
+            steps.Add(new HoldingWalkStep(sequence, leg, releases, quantity, cost, expected, leg.Cost != expected));
         }
 
-        return new HoldingWalkResult(steps, quantity, cost, all.Count - walked.Count, null);
+        return new HoldingWalkResult(
+            steps, quantity, fault is null ? cost : null, all.Count - walked.Count, fault);
     }
+
+    /// <summary>R11, after <c>ReleaseFromNothing</c>: the faults of the state after a leg, in their order.</summary>
+    private static HoldingWalkFaultKind? Fault(decimal quantity, decimal cost) =>
+        quantity < 0m ? HoldingWalkFaultKind.NegativeQuantity
+        : cost < 0m ? HoldingWalkFaultKind.NegativeCost
+        : quantity == 0m && cost != 0m ? HoldingWalkFaultKind.CostWithoutQuantity
+        : null;
 }
