@@ -19,6 +19,8 @@ public class LedgerReplayConfiguration : IEntityTypeConfiguration<LedgerReplay>
         builder.Property(replay => replay.ProjectionQuantityBefore).HasColumnType("decimal(18,8)");
         builder.Property(replay => replay.ProjectionCostBefore).HasColumnType("decimal(18,4)");
         builder.Property(replay => replay.CreatedBy).HasMaxLength(450).IsRequired();
+        // Backdated-entries §6.1: the column comes with script 0065.
+        builder.Ignore(replay => replay.CauseTransactionId);
         builder.HasIndex(replay => replay.PublicId).IsUnique();
         builder.HasIndex(replay => new { replay.TenantId, replay.ReplayedAt });
         builder.HasIndex(replay => new { replay.AccountId, replay.InstrumentId, replay.ReplayedAt });

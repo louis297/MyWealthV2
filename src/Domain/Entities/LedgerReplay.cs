@@ -49,7 +49,8 @@ public class LedgerReplay : BaseAuditableEntity
     public IReadOnlyList<LedgerReplayLeg> Legs => _legs;
 
     /// <summary>R20, R21: the record of a <see cref="HoldingRebuildOutcome.Rebuilt"/> plan; any other outcome is
-    /// refused (R25).</summary>
+    /// refused (R25). Backdated-entries R28: an <c>Entry</c> or a <c>Reversal</c> names the Transaction that caused it,
+    /// and an <c>Entry</c> its person.</summary>
     public static LedgerReplay Record(
         HoldingRebuildPlan plan,
         int tenantId,
@@ -77,6 +78,19 @@ public class LedgerReplay : BaseAuditableEntity
             throw new DomainException("A ledger repair names the person who ran it.");
         }
 
+        // Backdated-entries R28: an entry or a reverse names the Transaction that caused it; a repair names none.
+        if ((cause == LedgerReplayCause.Repair) != (causeTransactionId is null))
+        {
+            throw new DomainException(cause == LedgerReplayCause.Repair
+                ? "A ledger repair names no Transaction."
+                : "A ledger replay caused by an entry or a reverse names its Transaction.");
+        }
+
+        if (cause == LedgerReplayCause.Entry && ranByUserId is null)
+        {
+            throw new DomainException("A ledger replay caused by an entry names the person who entered it.");
+        }
+
         var record = new LedgerReplay
         {
             PublicId = publicId ?? Guid.NewGuid(),
@@ -92,7 +106,8 @@ public class LedgerReplay : BaseAuditableEntity
             CostAfter = after.Cost,
             ProjectionQuantityBefore = plan.ProjectionBefore?.Quantity,
             ProjectionCostBefore = plan.ProjectionBefore?.Cost,
-            RestatedLegs = plan.Restatements.Count
+            RestatedLegs = plan.Restatements.Count,
+            CauseTransactionId = causeTransactionId
         };
         record._legs.AddRange(plan.Restatements.Select(row =>
             LedgerReplayLeg.Create(tenantId, row.Leg.TransactionId, row.CostBefore, row.CostAfter)));
