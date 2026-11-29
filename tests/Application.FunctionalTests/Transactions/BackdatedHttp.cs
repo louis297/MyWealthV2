@@ -2,7 +2,9 @@ using System.Net;
 using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using MyWealthV2.Application.FunctionalTests.Accounts;
 using MyWealthV2.Application.FunctionalTests.Custody;
+using MyWealthV2.Application.FunctionalTests.Valuations;
 using MyWealthV2.Infrastructure.Data;
 
 namespace MyWealthV2.Application.FunctionalTests.Transactions;
@@ -122,6 +124,27 @@ internal static class BackdatedHttp
         return JsonSerializer.Serialize(new { headers, cash, security });
     }
 
+    /// <summary>Backdated-entries example 1: F1 with T1…T4 in the order of the dates; the row reads 30 / 300.</summary>
+    public static async Task<Backdated1World> BackdatedExample1Async()
+    {
+        var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        var token = tokens.AccessToken;
+        var f1 = await AccountHttp.OpenAccountAsync(token, customer.PublicId, "F1", "Brokerage", "USD");
+        var eee = await CustodialHttp.CreateInstrumentAsync(token, "EEE", "USD", price: null);
+        var t = new Dictionary<string, Guid>
+        {
+            ["T1"] = await ValuationHttp.PostAsync(token, ValuationHttp.Cash(f1, "TransferIn", 5000m, "2026-03-01T01:00:00Z")),
+            ["T2"] = await ValuationHttp.PostAsync(token, ValuationHttp.Trade(f1, "Buy", eee, 100m, 10.00m, "2026-03-02T01:00:00Z")),
+            ["T3"] = await ValuationHttp.PostAsync(token, ValuationHttp.Trade(f1, "Sell", eee, 40m, 15.00m, "2026-03-10T01:00:00Z")),
+            ["T4"] = await ValuationHttp.PostAsync(token, ValuationHttp.Trade(f1, "Sell", eee, 30m, 14.00m, "2026-03-27T01:00:00Z"))
+        };
+        return new Backdated1World(tenant.Id, tenant.PublicId, token, customer.PublicId, f1, eee, t);
+    }
+
+    /// <summary>The entry T5 of example 1: a Buy of 100 at 16.00 booked 5 March.</summary>
+    public static Dictionary<string, object?> T5(Backdated1World world) =>
+        ValuationHttp.Trade(world.AccountId, "Buy", world.InstrumentId, 100m, 16.00m, "2026-03-05T01:00:00Z");
+
     public static async Task<int> ReplayCountAsync(int tenantId)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
@@ -141,3 +164,12 @@ internal sealed record ReplayRecord(
     decimal? ProjectionQuantityBefore,
     decimal? ProjectionCostBefore,
     int RestatedLegs);
+
+internal sealed record Backdated1World(
+    int TenantId,
+    Guid TenantPublicId,
+    string Token,
+    Guid CustomerId,
+    Guid AccountId,
+    Guid InstrumentId,
+    IReadOnlyDictionary<string, Guid> T);
