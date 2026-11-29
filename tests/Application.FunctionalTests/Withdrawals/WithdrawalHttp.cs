@@ -130,31 +130,31 @@ internal sealed record WithdrawalWorld(
 
     /// <summary>Adds the bank's debit line of a withdrawal's payment to the fake feed, with the withdrawal's id as the
     /// end-to-end id (withdrawals R48, R53), and returns its outside id.</summary>
-    public string AddPayoutLine(Guid withdrawalId, decimal amount, string? endToEndId = null)
+    public string AddPayoutLine(Guid withdrawalId, decimal amount, string? endToEndId = null, DateOnly? valueDate = null)
     {
         var id = "payout-" + Guid.NewGuid().ToString("N");
         BankFeedHttp.Feed.Add(ClientMoney.AccountNumber, new BankFeedLine(
-            id, DateOnly.FromDateTime(DateTime.UtcNow), BankLineDirection.Debit, amount, "USD", "J Smith", "06-0123-0456789-00",
+            id, valueDate ?? DateOnly.FromDateTime(DateTime.UtcNow), BankLineDirection.Debit, amount, "USD", "J Smith", "06-0123-0456789-00",
             DepositReference, EndToEndId: endToEndId ?? withdrawalId.ToString()));
         return id;
     }
 
     /// <summary>Adds the bank's credit line that returns <paramref name="payoutLine"/> (withdrawals R54).</summary>
-    public string AddReturnLine(string payoutLine, decimal amount, string? reason = "Account closed")
+    public string AddReturnLine(string payoutLine, decimal amount, string? reason = "Account closed", DateOnly? valueDate = null)
     {
         var id = "return-" + Guid.NewGuid().ToString("N");
         BankFeedHttp.Feed.Add(ClientMoney.AccountNumber, new BankFeedLine(
-            id, DateOnly.FromDateTime(DateTime.UtcNow), BankLineDirection.Credit, amount, "USD", "J Smith", "06-0123-0456789-00",
+            id, valueDate ?? DateOnly.FromDateTime(DateTime.UtcNow), BankLineDirection.Credit, amount, "USD", "J Smith", "06-0123-0456789-00",
             DepositReference, ReturnOf: payoutLine, ReturnReason: reason));
         return id;
     }
 
     /// <summary>Requests, approves, sends, and runs the job with the bank's debit line: a paid withdrawal.</summary>
-    public async Task<(Guid Withdrawal, string PayoutLine)> PaidAsync(decimal amount)
+    public async Task<(Guid Withdrawal, string PayoutLine)> PaidAsync(decimal amount, DateOnly? valueDate = null)
     {
         var id = await ApprovedAsync(amount);
         await BankFeedHttp.SendAsync();
-        var line = AddPayoutLine(id, amount);
+        var line = AddPayoutLine(id, amount, valueDate: valueDate);
         await BankFeedHttp.RunAsync();
         return (id, line);
     }
