@@ -1,6 +1,6 @@
 ---
 title: Reverse in any order
-status: review
+status: accepted
 phase: 2
 language: en
 owner: ""
@@ -44,7 +44,7 @@ A ledger replay removes the need for the guard. This slice takes the order rule 
 
 New: Domain function `HoldingReverse.Check` with the value `HoldingReverseCheck`, and the member `CashWalkResult.FirstBelowZeroAfter`. Changed: the handler of `POST /transactions/{id}/reverse`, the break of a fill in the broker flow, and the meaning of the hold reason `LaterActivity`. Removed: the order rule, its parameter on `Transaction.Reverse` and its message. No script, route, permission, problem code, domain event, `TransactionType`, port, job or setting. No posted row is changed by a script.
 
-**Status is `review` (2026-11-29).** The fourteen points of §11 are recommendations and wait for confirmation. The changes to other docs listed in §12 are the plan; they are made when this spec is accepted. It is not a build contract.
+**Status is `accepted` (2026-11-29).** The fourteen points of §11 were confirmed on 2026-11-29, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
 
 ---
 
@@ -334,7 +334,7 @@ Invariants:
 
 Domain events: none added.
 
-[domain-model.md](../domain-model.md) §8.6, §8.16 and §8.25 get these changes when this spec is accepted (§12).
+[domain-model.md](../domain-model.md) §8.6, §8.16 and §8.25 got these changes when this spec was accepted (§12).
 
 ---
 
@@ -451,7 +451,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-Page contract: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md). It gets the change below when this spec is accepted (§12).
+Page contract: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md). It got the change below when this spec was accepted (§12).
 
 **Adviser Portal**
 
@@ -495,7 +495,7 @@ The partitions of this slice are `Transactions`, `Broker`, `TradeSettlements`, `
 
 ## 11. Locked in this spec
 
-No new ADR. [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) names this case in its context ("a Transaction that is not the latest security activity on its holding is taken out by a Reversal") and already says that a ledger replay runs in the same database transaction as its cause (rule 7). Its context and links are brought up to date with this spec (§12); its decision stands as written.
+No new ADR. [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) names this case in its context ("a Transaction that is not the latest security activity on its holding is taken out by a Reversal") and already says that a ledger replay runs in the same database transaction as its cause (rule 7). Its context and links were brought up to date with this spec (§12); its decision stands as written.
 
 | Item | Lock |
 | --- | --- |
@@ -509,9 +509,9 @@ No new ADR. [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) names this
 | Broken trade | Reversed whatever was posted after it. `LaterActivity` means that the reverse check fails. Decided once |
 | Script, routes, permissions, problem codes, events, ports, jobs, settings | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Confirmed on 2026-11-29, every one as recommended. Each point states the choice, written into the rules above, and the alternative that was not taken.
 
 1. **The order rule goes on both custody modes, for a hand reverse and for a flow** (R2, R4). Recommended: roadmap Q12 says one engine for both modes and that a Custodial account restates only after LR4, and the roadmap names the broken trade. Alternative: External accounts only, with the broken trade left as it is.
 2. **A Reversal keeps the server's time** (R6). This answers the open point of roadmap LR4. Recommended: a Reversal booked in the past would be a write in the past on a Custodial account, which roadmap Q11 keeps closed and every stored result relies on (roadmap W8); roadmap Q8 already decided how a pair is read on a past day, on the premise that the two have different dates; and neither walk needs it, because both leave the pair out. Alternative: on an External account book a hand Reversal at the instant of its original, so that no day as booked ever shows the mistake. It would reopen Q8, make a reverse change every past day between the two dates, and give the two custody modes different Reversals.
@@ -538,7 +538,7 @@ Each point states the recommendation, written into the rules above, and the alte
 - **A valuation of a past day still reads as booked.** A day between a Transaction and its Reversal shows the original, and with any Transaction reversible that span can be long (account-valuation R5, roadmap Q8).
 - **A split entered late, before backdated-entries, counted legs dated after it.** Its change was the new total less the quantity of now. R9 tests the order of the walk and the order of writing, so the reverse of a leg that was written before such a split and dated after it is not refused by R9, and the holding then ends at a quantity the split did not state. Such rows are a fixed set, and the ledger check does not list them: a quantity that nobody stated is not a fault.
 - **The Reverse button shows on a Transaction that will be refused.** It did before, for the order rule. The sentence of the 400 now says which date stands in the way.
-- **ADR 0022 says "this is refused today".** The second case of its context names the order rule as a refusal of today. The ADR was written on 2026-11-29 for this roadmap and is edited in place while the roadmap is worked through, so the sentence changes with this spec (§12). No decision of the ADR changes.
+- **ADR 0022 says "this is refused today".** The second case of its context names the order rule as a refusal of today. The ADR was written on 2026-11-29 for this roadmap and is edited in place while the roadmap is worked through, so the sentence changed with this spec (§12). No decision of the ADR changed.
 - **Each reverse reads the legs of each of its holdings once for the check and once for the replay**, and a hand reverse that takes cash on an External account reads the cash legs of its Account. That is the cost backdated-entries accepted for an entry.
 - **A fault has a second way out.** ledger-replay ("Found while writing") said that a person can reverse the entry that breaks a walk only while it is the latest security activity. From this slice on that entry can be reversed in any position, when no other fault is left (R10).
 
@@ -556,14 +556,14 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted.
+Made when this spec was accepted (2026-11-29). Each doc was changed in place.
 
 | Doc | Change |
 | --- | --- |
-| [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) | §5 LR4: the spec line. §7: Q6 and Q7 are written as rules here. §1.3: the third bullet is closed. §2: "Reversal". §8 row 4: accepted. §9: the docs this spec changed |
+| [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) | §5 LR4: the spec line. §7: Q6 and Q7 are written as rules here, and the `bookedAt` of a Reversal is answered. §1.3: the third bullet is closed. §2: "Reversal". §8 row 4: accepted. §9: the docs this spec changed |
 | [adr/0022](../adr/0022-derived-cost-restated-in-place.md) | Context, the second case: a Transaction that is not the latest security activity is taken out by a Reversal, which this spec allows and follows with a ledger replay. Consequences: LR4 is built. Links: this spec. No rule of the decision changes |
 | [fixes/ledger-write-guards.md](../fixes/ledger-write-guards.md) | Decision 1: replaced by this spec; its row stays. Decision 2: the message is no longer sent. Decision 3: the place of the check is that of R1 here. "Client pages": the Reverse sentence. Out of scope, "Rebuilding a holding's cost": the reverse it refused is now accepted |
-| [posting.md](posting.md) | R11: the order rule goes; the reverse check; a ledger replay after every reverse with a security leg, on both custody modes; on an External account the cash of a hand reverse is checked after the place of the original. §8.2: the refusals. History row |
+| [posting.md](posting.md) | R11: the order rule goes; the reverse check; a ledger replay after every reverse with a security leg, on both custody modes; on an External account the cash of a hand reverse is checked after the place of the original. History row |
 | [holdings.md](holdings.md), [buy-sell.md](buy-sell.md), [split.md](split.md) | R15, R16 and R14: the sentence "only the latest security activity on a holding can be reversed" is replaced by the reverse check; the ledger replay follows on both custody modes. buy-sell R16 and holdings R15: a fill, an in-kind transfer, an entitlement posting and a reinvested dividend no longer block a reverse by being later. History rows |
 | [backdated-entries.md](backdated-entries.md) | R25: the order rule is gone, and the replay runs on both custody modes. R26: a reverse whose plan is `Fault` or `Unbalanced` is refused. R27: the cash of a hand reverse on an External account is checked along the walk; a reverse on a Custodial account causes a ledger replay. Example 6: T5 need not be the latest. §2 Out, "Found while writing" (a reverse of a deposit) and "Still open": closed by this spec |
 | [ledger-replay.md](ledger-replay.md) | Summary: the last row. R15, R32: every reverse with a security leg calls it, by hand or by a flow, on both custody modes. R20, R26: a `Reversal` record of a flow has no person. R37: `ranBy` can be `null`. "Found while writing" (a fault has no repair) and "Still open" |
@@ -576,8 +576,9 @@ The plan. Each doc is changed in place when this spec is accepted.
 | [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) | D13: the refusals of a reverse. History row |
 | [api-design.md](../api-design.md) | §4: a row for the refusals of the reverse check. §7.7: the reverse row of the custody table and the note on reverse. §7.19: `ranBy` can be `null`. Change log |
 | [domain-model.md](../domain-model.md) | §8.6: the invariant on the latest security activity is replaced by the reverse check; `Reverse` loses its parameter. §8.16: the meaning of `LaterActivity`. §8.25: `HoldingReverse.Check`, `HoldingReverseCheck`, `FirstBelowZeroAfter`, and the invariant on reversed Transactions. Change log |
-| [glossary.md](../glossary.md) | "Reverse check" becomes accepted. "Latest security activity": names no rule since this spec. "Reversal": the sentence on the latest security activity. "Broken trade": reversed whatever was posted after it, unless the reverse check fails. "Ledger replay": a reverse in any order is built; the sentence "until it exists the ledger avoids needing it" loses its second case |
-| [features/README.md](README.md), [future-plans.md](../future-plans.md) §9, [README.md](../README.md) | Status: LR4 accepted |
+| [glossary.md](../glossary.md) | "Reverse check" becomes accepted. "Latest security activity": names no rule since this spec. "Reversal": the sentence on the latest security activity. "Broken trade": reversed whatever was posted after it, unless the reverse check fails. "Ledger replay": every reverse with a security leg ends with one; the sentence "until it exists the ledger avoids needing it" loses its second case |
+| [features/README.md](README.md), [future-plans.md](../future-plans.md) §9, [README.md](../README.md) | Status: LR4 accepted, not landed. The row of trade-settlement in the features index |
+| [custodial-roadmap.md](../roadmaps/custodial-roadmap.md) | Step 11b: the broken trade is reversed whatever was posted after it |
 
 ---
 

@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-19
-last_updated: 2026-11-28
+last_updated: 2026-11-29
 related:
   - ../roadmaps/custodial-roadmap.md
   - transaction-source.md
@@ -49,7 +49,7 @@ One change from §10 when it landed: there is no functional test of a security p
 
 An **adjustment** is a hand-entered correction on one Custodial account: a cash change, a holding change (quantity and cost of one instrument), or both, with a required **adjustment reason** and a required memo. A TenantAdmin requests one, and a second TenantAdmin approves it. Nobody reverses one: a wrong adjustment is corrected by another.
 
-Why now: [transaction-source](transaction-source.md) took away the hand reverse of platform writes on a Custodial account (roadmap P6), and every later flow will write Transactions that a person cannot reverse. A break that is not a wrong hand entry, or a hand entry that can no longer be reversed (a `Buy` that is not the latest security activity on its holding), has no fix today. The adjustment is that fix.
+Why now: [transaction-source](transaction-source.md) took away the hand reverse of platform writes on a Custodial account (roadmap P6), and every later flow will write Transactions that a person cannot reverse. A break that is not a wrong hand entry, or a hand entry that can no longer be reversed (a `Buy` whose shares a later sale needed, [reverse-in-any-order](reverse-in-any-order.md) R10), has no fix today. The adjustment is that fix.
 
 The rule that distinguishes this slice: an adjustment is a separate write with its own permission and a stated reason, not a hand type that anyone with `transactions.create` can enter. A second person reviews it before it is posted ([adjustment-review.md](adjustment-review.md)); a Transaction still has no status.
 
@@ -418,3 +418,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [tax-year-events.md](tax-year-events.md) | R16: an adjustment of a holding is a `Correction` in the tax year read |
 | 2026-11-28 | [tax-cost-threshold.md](tax-cost-threshold.md) | R16: a correction changes the tax cost by its two deltas |
 | 2026-11-28 | [fif-income.md](fif-income.md) | R16: a correction is neither a purchase nor a sale in FIF income |
+| 2026-11-29 | [reverse-in-any-order.md](reverse-in-any-order.md) | "Why now": the example of a hand entry that cannot be reversed |

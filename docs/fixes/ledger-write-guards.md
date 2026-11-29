@@ -3,9 +3,10 @@ title: Fix - Reversal order, cash decimal places and future bookedAt
 status: accepted
 language: en
 created: 2026-11-16
-updated: 2026-11-17
+updated: 2026-11-29
 related:
   - ../features/posting.md
+  - ../features/reverse-in-any-order.md
   - ../features/holdings.md
   - ../features/buy-sell.md
   - ../features/split.md
@@ -22,7 +23,7 @@ related:
 
 # Fix: Reversal order, cash decimal places and future bookedAt
 
-Status: accepted (2026-11-16). Build contract. Landed: B1 (`Transaction.Reverse` and the `ReverseTransaction` handler), B2 (`CreateTransaction` and `CreateInternalTransfer` handlers), B3 (`BookedAtRules` in the four validators).
+Status: accepted (2026-11-16). Build contract. Landed: B1 (`Transaction.Reverse` and the `ReverseTransaction` handler), B2 (`CreateTransaction` and `CreateInternalTransfer` handlers), B3 (`BookedAtRules` in the four validators). Decisions 1 to 3, the reversal order rule, were replaced on 2026-11-29 by [reverse-in-any-order](../features/reverse-in-any-order.md).
 
 Three guards on ledger writes in `webapi`. No script, no new route, no new policy, no new problem code, no portal change.
 
@@ -50,14 +51,9 @@ Booking a transaction **before** an earlier one (backdating) is not fixed here. 
 
 ## Decision
 
-1. **A Transaction with a security leg can be reversed only while it is the latest security activity on each of its holdings.** For every security leg of the Transaction, no live later security leg may exist on the same `(Account, Instrument)`.
-   - **Later** means posting order: the other leg's Transaction was written after this one (`Transactions.Id` is greater). `bookedAt` is not used.
-   - **Live** means the other leg's Transaction is not a `Reversal` and has not been reversed (`ReversedByTransactionId` is null). A reversed Transaction and its Reversal cancel each other exactly, because the Reversal was itself only allowed while its original was the latest security activity.
-   - One leg that fails refuses the whole reverse. There is no partial reverse ([leg-accounts](../features/leg-accounts.md) R12).
-   - A Transaction with cash legs only is not affected. Cash is the plain sum of the legs.
-   - To reverse an older security transaction, reverse the later ones first, newest first.
-2. **The refusal is a 400 with ordinary `errors`**, the same shape as "already reversed" ([posting](../features/posting.md) §8.2). Message: `A later transaction changed this holding. Reverse the later transactions first.` No problem code. Nothing is written.
-3. **The order check runs inside the reverse command, after every leg account is locked** ([leg-accounts](../features/leg-accounts.md) R11) and after the existing checks for 404, Closed account, Disabled Customer, the portfolio trade lock and already reversed. When this rule and a `≥ 0` rule for quantity or cash would both refuse, the response is a 400 either way; which of the two messages it carries is not fixed.
+1. **Replaced 2026-11-29 ([reverse-in-any-order](../features/reverse-in-any-order.md) R4).** The decision was: a Transaction with a security leg can be reversed only while it is the latest security activity on each of its holdings, in posting order (`Transactions.Id`), with a reversed Transaction and a `Reversal` not counted. It was a guard for the cost of the holding (Problem 1). A reverse is now accepted whatever was posted after it, when the reverse check holds, and it ends with a ledger replay of each holding, which gives every later leg the cost of the walk without the pair. A Transaction with cash legs only was never affected by this decision.
+2. **Removed 2026-11-29 (reverse-in-any-order R30).** The message `A later transaction changed this holding. Reverse the later transactions first.` is no longer sent. The refusals of the reverse check are 400s of the same shape, with their own messages.
+3. **Removed 2026-11-29 (reverse-in-any-order R1).** The reverse check runs where the order check ran: inside the reverse command, after every leg account is locked and after the existing checks.
 4. **The caller's cash amount must fit the Account currency's `DecimalPlaces`.** This covers `amount` on `POST /transactions` for `TransferIn`, `TransferOut`, `Interest` and cash `Opening`, and `amount` on `POST /transactions/transfer`. More decimal places → 400 `errors.Amount`, nothing written. The comparison is by value, as in [fx-conversions](../features/fx-conversions.md) R11: `10.10` and `10.100` both fit a currency with 2 places. JPY has 0 places, so `100.5` JPY is refused.
 5. **`CloseOut` is exempt from Decision 4.** Its amount is not chosen by the caller: it must equal the current cash `SUM` ([posting](../features/posting.md) R17). A `Buy` / `Sell` cash leg is rounded to 4 decimals today ([buy-sell](../features/buy-sell.md) R12), so a balance can hold a part smaller than the currency's minor unit. `CloseOut` is the only way to bring such a balance to zero so that the Account can close.
 6. **`bookedAt` must not be later than the server clock plus 5 minutes.** This covers `POST /transactions`, `POST /transactions/transfer`, `POST /transactions/fx`, and `POST /transactions/fx/quote` when the body carries `bookedAt`. Later → 400 `errors.BookedAt` with the message `bookedAt cannot be in the future.` Nothing is written. The 5 minutes allow for a browser clock that runs ahead of the server.
@@ -69,8 +65,7 @@ Booking a transaction **before** an earlier one (backdating) is not fixed here. 
 
 | Rule | Where |
 | --- | --- |
-| Find a live later security leg for each of the original's `(Account, Instrument)` | `ReverseTransaction` handler, after the Account locks. One query on `TransactionSecurityLegs` joined to `Transactions` |
-| Refuse the reverse | `Transaction.Reverse` takes the result as a parameter and throws `DomainException`, as it does for a negative quantity. Application passes facts; the Domain holds the invariant |
+| The reversal order rule | Replaced 2026-11-29: the reverse check lives in `HoldingReverse.Check` and the `ReverseTransaction` handler ([reverse-in-any-order](../features/reverse-in-any-order.md) §7) |
 | Cash decimal places | The validators of `CreateTransaction` and `CreateInternalTransfer` cannot see the Account, so the handlers check after loading it, with `ICurrencyCatalog` and the same comparison as `FxConversionPricing.FitsDecimalPlaces`. The 400 is a `ValidationException` on `Amount` |
 | Future `bookedAt` | One shared rule used by the validators of `CreateTransaction`, `CreateInternalTransfer`, `CreateFxConversion` and `GetFxConversionQuote`. It reads the clock from `TimeProvider`. The allowance is one named constant |
 
@@ -80,13 +75,13 @@ Booking a transaction **before** an earlier one (backdating) is not fixed here. 
 
 No portal change is required.
 
-- Reverse: the transactions list and detail pages already show the sentence of a 400 on reverse. The Reverse button stays visible on a Transaction that is not the latest security activity; the server answers. A `reversible` field on the item is out of scope.
+- Reverse: the transactions list and detail pages already show the sentence of a 400 on reverse. The Reverse button stays visible on every Transaction that is not reversed; the server answers, since 2026-11-29 with the refusals of the reverse check ([reverse-in-any-order](../features/reverse-in-any-order.md) R30). A `reversible` field on the item is out of scope.
 - Create forms: the 400s arrive as `errors.Amount` and `errors.BookedAt`, which the forms already show for other rules on those fields.
 
 ## Out of scope
 
 - **Backdating.** Closed by [backdated-entries](../features/backdated-entries.md) (accepted 2026-11-29). Every hand entry on an External account is checked at its own place in the order of the dates, and one with a security leg ends with a ledger replay of its holding. A Custodial account keeps the server's time. An entry posted before that slice that left a quantity or a cash balance below 0 at a step stays, and is listed by the ledger check ([ledger-check](../features/ledger-check.md) R11, R22).
-- Rebuilding a holding's cost by replaying its transactions in order. This fix refuses the reverse that would need it. Closed (2026-11-29): a ledger replay rebuilds it ([ledger-replay](../features/ledger-replay.md)).
+- Rebuilding a holding's cost by replaying its transactions in order. This fix refuses the reverse that would need it. Closed (2026-11-29): a ledger replay rebuilds it ([ledger-replay](../features/ledger-replay.md)), and the reverse itself is accepted ([reverse-in-any-order](../features/reverse-in-any-order.md)).
 - Lots, realized gain, and any other change to the cost rule.
 - A reason or memo on a Reversal.
 - Decimal places of a caller's `cost` or `quantity` on `OpeningHoldings`, `StockIn` and the other security types. They follow the column scale ([holdings](../features/holdings.md) R13) and are not checked here.
@@ -101,6 +96,8 @@ No portal change is required.
 The tree compiles after every commit. Each behaviour is a red commit and a green commit. The three behaviours do not depend on each other.
 
 ### B1. Reverse is refused when a later live security leg exists
+
+Replaced 2026-11-29 by [reverse-in-any-order](../features/reverse-in-any-order.md). The cases below are the guard as it was built; its tests change with that slice.
 
 Domain unit (`Transaction.Reverse`):
 

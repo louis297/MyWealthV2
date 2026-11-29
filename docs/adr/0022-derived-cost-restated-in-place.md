@@ -8,6 +8,8 @@ related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../features/ledger-replay.md
   - ../features/ledger-check.md
+  - ../features/backdated-entries.md
+  - ../features/reverse-in-any-order.md
   - ../features/posting.md
   - ../features/holdings.md
   - ../features/buy-sell.md
@@ -32,7 +34,7 @@ One stored figure does not fit it. The cost that a `Sell` or a `StockOut` releas
 So the figure follows the order of writing. The cost of a holding should follow the order of the dates (`bookedAt`, then the internal Transaction id; roadmap Q1). The two orders differ in three cases:
 
 - On an External account the caller sets `bookedAt`, and an entry can be dated before activity that is already posted.
-- A Transaction that is not the latest security activity on its holding is taken out by a Reversal. This is refused today ([ledger-write-guards](../fixes/ledger-write-guards.md) Decision 1), and holdings damaged before that guard still carry a wrong cost.
+- A Transaction that is not the latest security activity on its holding is taken out by a Reversal. This was refused when this ADR was written ([ledger-write-guards](../fixes/ledger-write-guards.md) Decision 1), and holdings damaged before that guard carried a wrong cost. Since [reverse-in-any-order](../features/reverse-in-any-order.md) (accepted 2026-11-29) such a reverse is accepted and ends with a ledger replay.
 - Two hosts write to a Custodial account, each with its own clock ([ledger-check](../features/ledger-check.md), "Found while writing").
 
 The holding walk already gives the cost each releasing leg should carry in the order of the dates, and the ledger check lists the holdings whose stored cost differs ([ledger-check](../features/ledger-check.md), landed 2026-11-29). It writes nothing. To make the stored cost right, the stored figure must change, move, or be corrected by a new entry. The choice must be made once, before the first write (LR2), because backdated entries (LR3) and reverse in any order (LR4) depend on the same answer.
@@ -90,11 +92,11 @@ The Feature Spec of each slice holds the tables, the routes and the checks. This
 - A restated leg gets a new `LastModified`, `LastModifiedBy` and `RowVersion`. The header of its Transaction does not change.
 - A figure that was copied out before a restatement (a stored report file) can differ from the ledger after it. That is accepted (rule 14).
 - The gain of a sale becomes a read: proceeds less the released cost of the leg. It can change when a later ledger replay restates the leg. Period close (roadmap LR6) is what would bound that.
-- LR3 and LR4 call the same write inside the database transaction of the entry or the Reversal that causes it. LR5 reads the walk and needs no write.
+- LR3 and LR4 call the same write inside the database transaction of the entry or the Reversal that causes it. Both have a spec: [backdated-entries](../features/backdated-entries.md) and [reverse-in-any-order](../features/reverse-in-any-order.md). LR5 reads the walk and needs no write.
 - No database trigger enforces either exception. The rule is held by the Domain, as posting R10 is today: one Domain member changes the cost of a posted leg.
 
 ## Links
 
-- Feature specs: [features/ledger-replay.md](../features/ledger-replay.md) (first slice), [features/ledger-check.md](../features/ledger-check.md) (the walk), [features/posting.md](../features/posting.md) R10, [features/holdings.md](../features/holdings.md) R14, [features/buy-sell.md](../features/buy-sell.md) R15
+- Feature specs: [features/ledger-replay.md](../features/ledger-replay.md) (first slice), [features/backdated-entries.md](../features/backdated-entries.md) and [features/reverse-in-any-order.md](../features/reverse-in-any-order.md) (the two writes that cause a ledger replay), [features/ledger-check.md](../features/ledger-check.md) (the walk), [features/posting.md](../features/posting.md) R10, [features/holdings.md](../features/holdings.md) R14, [features/buy-sell.md](../features/buy-sell.md) R15
 - Related ADRs: [0011](0011-ledger-cash-holdings-reversal.md) (decision 3, which this ADR amends), [0020](0020-account-custody-mode.md)
 - Plan: [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §4, §7

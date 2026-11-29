@@ -13,6 +13,7 @@ related:
   - ../fixes/ledger-write-guards.md
   - ledger-check.md
   - ledger-replay.md
+  - reverse-in-any-order.md
   - posting.md
   - holdings.md
   - buy-sell.md
@@ -170,7 +171,7 @@ The ledger replay restates W3 from −380 to −228, and the row reads 220 / 1,6
 - After W4, a `StockIn` of 10 at a cost of 100 booked **5 June** is refused: the split of 10 June set the holding to 200, and an entry before it would make that figure mean something else (R16).
 - After W4, the same `StockIn` with the exact `bookedAt` of W4 is accepted: of two entries of one instant, the one written later falls later (R4). The walk is then 100, 200, 210 / 1,100, 260 / 2,000, and W3 releases 2,000 × 30 ÷ 260 = 230.7692. W3 is restated from −228 to −230.7692, and the row reads 230 / 1,769.2308.
 
-**Example 6: the entry of example 1 is reversed.** T5 is the latest security activity on its holding, so it can be reversed (ledger-write-guards Decision 1). The Reversal X1 is booked at the server's time, with a leg of −100 / −1,600 and +1,600 of cash. The walk leaves T5 and X1 out: T2 gives 100 / 1,000, T3 releases 400, T4 releases 300, and the walk ends at 30 / 300. The ledger replay restates T3 from −520 to −400 and T4 from −390 to −300, and the row reads 30 / 300. The record has cause `Reversal`, the Transaction X1, `costBefore` 90 (the legs as read, X1 included), `costAfter` 300 and `projectionBefore` 130 / 1,690. T3 now has two leg rows, in two records: −400 to −520, then −520 to −400. Without the ledger replay after the reverse, T3 and T4 would keep the cost they got for T5, and the row would read 30 / 90.
+**Example 6: the entry of example 1 is reversed.** T5 is the Transaction written last on its holding, which the order rule asked for when this slice landed; since [reverse-in-any-order](reverse-in-any-order.md) any Transaction can be reversed when the reverse check holds. The Reversal X1 is booked at the server's time, with a leg of −100 / −1,600 and +1,600 of cash. The walk leaves T5 and X1 out: T2 gives 100 / 1,000, T3 releases 400, T4 releases 300, and the walk ends at 30 / 300. The ledger replay restates T3 from −520 to −400 and T4 from −390 to −300, and the row reads 30 / 300. The record has cause `Reversal`, the Transaction X1, `costBefore` 90 (the legs as read, X1 included), `costAfter` 300 and `projectionBefore` 130 / 1,690. T3 now has two leg rows, in two records: −400 to −520, then −520 to −400. Without the ledger replay after the reverse, T3 and T4 would keep the cost they got for T5, and the row would read 30 / 90.
 
 **Example 7: a correction.** Account F5, cash only. The `TransferIn` Y1 of 3,000 is booked 1 July. A `TransferOut` Y2 of 2,000 is entered with a `bookedAt` of 5 July; the amount is a mistake. It is reversed on 29 November: the Reversal is booked that day (posting R11). The right entry, a `TransferOut` of 1,500 booked 5 July, is then accepted. The entry check leaves Y2 and its Reversal out (R6), so the cash runs 3,000, then 1,500. Read as booked, the cash would run 3,000, 1,000, then −500 until 29 November, and the correction would be refused.
 
@@ -200,8 +201,8 @@ What the examples show:
 **Out**
 
 - A write on a Custodial account. The server books it at its own time, and its checks of now stay (R3). Booking a flow at its outside date is roadmap LR7, which is not opened (Q11)
-- The reversal order rule. Only the latest security activity on a holding can be reversed, as today: roadmap LR4
-- A check of a reverse along a walk, and the `bookedAt` of a Reversal: LR4 (R26, R27)
+- The reversal order rule. This slice left it as it was; it went with [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
+- A check of a reverse along a walk, and the `bookedAt` of a Reversal: [reverse-in-any-order](reverse-in-any-order.md) (R26, R27)
 - Cost on a past day: LR5. A date before which nothing is written (period close): LR6. Until then an entry can be dated any time in the past (R5)
 - Changing or removing a posted row that already fails the check (R34)
 - Restating a fact: the change a `Split` stored, a quantity, a cash amount, a fee, an FX rate, a tax amount (ledger-replay R3)
@@ -278,9 +279,9 @@ What the examples show:
 
 | ID | Rule |
 | --- | --- |
-| R25 | **A ledger replay after a hand reverse.** `POST /transactions/{id}/reverse` of a Transaction with a security leg on an External account posts the Reversal by the rules of today (posting R11): the original is the latest security activity on each of its holdings, and the quantity and the cash of now stay `≥ 0`. Then, in the same database transaction, it runs a ledger replay of each of those holdings, as in R18. The pair is left out of the walk, so the legs that were restated because of the original get the cost of the walk without it (example 6). The record has the cause `Reversal` and the Reversal as its Transaction. |
-| R26 | **A reverse is not refused by this spec.** When the plan is `Fault` or `Unbalanced`, the Reversal stands, the row is written from the sum of the legs as today, no leg is restated and no record is written. The ledger check lists the holding. The original was the last Transaction written on the holding, so the walk without it is the walk from before it was entered: the reverse can bring back a fault that was there, and cannot make a new one. |
-| R27 | **The cash of a reverse** is checked as today: the balance of now (posting R11). A Reversal is booked at the server's time and is not placed in the past. A reverse on a Custodial account, and a reverse of a Transaction with cash legs only, cause no ledger replay. |
+| R25 | **A ledger replay after a hand reverse.** `POST /transactions/{id}/reverse` of a Transaction with a security leg on an External account posts the Reversal by the rules of posting R11 and then, in the same database transaction, runs a ledger replay of each of those holdings, as in R18. The pair is left out of the walk, so the legs that were restated because of the original get the cost of the walk without it (example 6). The record has the cause `Reversal` and the Reversal as its Transaction. Since [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29) the original need not be the latest security activity, and the same replay follows a reverse on a Custodial account and a flow's reverse (its R4, R18). |
+| R26 | **A reverse on a holding with a fault.** Changed 2026-11-29 ([reverse-in-any-order](reverse-in-any-order.md) R10, R19): a reverse whose plan is `Fault` or `Unbalanced` is refused with 400 and nothing is written; a reverse that removes the fault is accepted. Before that, the Reversal stood, the row was written from the sum of the legs, and no leg was restated. That held while only the last Transaction written on a holding could be reversed: such a reverse could bring back a fault that was there and could not make a new one. |
+| R27 | **The cash of a reverse.** The balance of now stays `≥ 0` (posting R11). A Reversal is booked at the server's time and is not placed in the past. Since [reverse-in-any-order](reverse-in-any-order.md) (R13–R18) a hand reverse on an External account that takes cash is also checked along the cash walk, after the place of the original, and a reverse on a Custodial account of a Transaction with a security leg causes a ledger replay too. A reverse of a Transaction with cash legs only causes none. |
 
 ### 4.6 The record and the reads
 
@@ -563,7 +564,7 @@ No change to `TestSeed`, the demo seed, AppHost or the VPS. The seeds build thei
 | Application.FunctionalTests (`Transactions/BackdatedCashEntryTests`) | Example 3: the two `TransferOut`s → 400 with the message and its date, and no Transaction or idempotency record is written; the two accepted ones → 201. A backdated `Buy` that takes more cash than a later step leaves → 400. A backdated negative `Interest` and a `CloseOut` are checked. Example 4: a `TransferIn` dated before a step below 0 is accepted. A backdated `TransferOut` after an earlier step below 0 is accepted when its own steps hold. Example 7: the correction is accepted. A transfer and a conversion between two External accounts: the from Account is checked, the to Account is not. A backdated dividend is accepted and changes no other row. An entry dated before the Account was created is accepted. Two entries of one instant: the second cannot fund the first |
 | Application.FunctionalTests (`Transactions/BackdatedSecurityEntryTests`) | Example 1 through the API: T3 and T4 store −520 and −390, the row reads 130 / 1,690, the record of §8.1, the ledger check answers `agrees` `true`. Example 2: U5 stores −500, U4 is restated, U5 has no leg row. Example 3: the `StockOut` and the `Sell` → 400, nothing written. Example 4: the refused `StockIn`, the `StockIn` that removes the fault, then the first one accepted. An entry that is not backdated writes no record and leaves the `LastModified` of every other leg. A holding that differed before (rows inserted directly) is rebuilt by a plain `StockIn`. The entry of the example in §7 is accepted, and the row reads 10 / 10. Nothing else changes: every cash leg, every quantity, the `rowVersion` of each restated Transaction's header, the outbox. A replay of the `Idempotency-Key` returns the id and adds no record |
 | Application.FunctionalTests (`Transactions/BackdatedSplitTests`) | Example 5: W4 stores +100 and W3 is restated to −228; the `Split` with the quantity of its place → 400; a `StockIn` before W4 → 400 with the date of the split; a `StockIn` of the same instant is accepted and the row reads 230 / 1,769.2308. The same for a `Bonus` and a `Scrip`. A `Split` dated before any leg of the holding → 400. After the later split is reversed, the entry before it is accepted |
-| Application.FunctionalTests (`Transactions/BackdatedReverseTests`) | Example 6: the legs go back to −400 and −300, the row reads 30 / 300, the record has cause `Reversal` and the Reversal, and T3 has two leg rows that form a chain. A reverse on a holding whose walk still has a fault is accepted and writes no record. A reverse of a cash Transaction and a reverse on a Custodial account write no record |
+| Application.FunctionalTests (`Transactions/BackdatedReverseTests`) | Example 6: the legs go back to −400 and −300, the row reads 30 / 300, the record has cause `Reversal` and the Reversal, and T3 has two leg rows that form a chain. A reverse on a holding whose walk still has a fault was accepted and wrote no record; since reverse-in-any-order it is refused (R26). A reverse of a cash Transaction and a reverse on a Custodial account write no record |
 | Application.FunctionalTests (`Transactions/RestatedItemTests`) | `security[].restated` and `ledgerReplay` on the items of example 1, on the list and on the get, for an Adviser and for the Customer; `null` on a Transaction that no replay touched; after example 6, `postedCost` −400 with the later `restatedAt` |
 | Application.FunctionalTests (`LedgerReplays/GetLedgerReplaysTests`) | `cause` and `causeTransactionId` on the list and the item, for an `Entry`, a `Reversal` and a `Repair` |
 | Application.FunctionalTests (`LedgerChecks/GetLedgerCheckTests`) | An External account with a reversed backdated `TransferOut` and its correction (example 7) is not listed. A Custodial account is still read as booked |
@@ -590,7 +591,7 @@ No new ADR. [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) already sa
 | Position | The holding walk cut at the entry's place. A `Sell` and a `StockOut` take their quantity test and their release from it; a `Split`, `Bonus` or `Scrip` its change of quantity |
 | Refused | More than was held at its place; an entry before a `Split`, `Bonus` or `Scrip`; a holding whose walk has a fault after the entry |
 | Ledger replay | In the database transaction of the entry, in place of the projection upsert; the whole holding; a record only when a leg is restated |
-| Reverse | The rules of today, then a ledger replay of the holding on an External account. Never refused by this spec |
+| Reverse | A ledger replay of the holding after a hand reverse on an External account. The order rule, the refusal on a fault and the cash walk of a reverse are [reverse-in-any-order](reverse-in-any-order.md) |
 | Record | `LedgerReplayCause` `Entry` and `Reversal`, with `CauseTransactionId` |
 | Reads | `security[].restated` and `ledgerReplay` on the Transaction item; `causeTransactionId` on the ledger replay item; create still answers `201 { id }` |
 | Script | `0065_ledger_replay_causes.sql`; no Transaction is touched |
@@ -623,7 +624,7 @@ Confirmed on 2026-11-29, every one as recommended. Each point states the choice,
 
 - **The projection upsert cannot run before the restatement.** Between the new leg and the restated ones the legs can sum to a cost below 0 (§7). The replay takes its place.
 - **Tests build damaged holdings through the API today.** They change first (§10).
-- **A reverse of a deposit can leave a step below 0.** A deposit that was spent and earned back can be reversed: the balance of now holds (posting R11). With the pair left out, the step that spent it is below 0, and the ledger check then lists the Account (R33). Checking a reverse along the walk is roadmap LR4's.
+- **A reverse of a deposit can leave a step below 0.** A deposit that was spent and earned back can be reversed: the balance of now holds (posting R11). With the pair left out, the step that spent it is below 0, and the ledger check then lists the Account (R33). Closed by [reverse-in-any-order](reverse-in-any-order.md) R13–R15 (accepted 2026-11-29): a hand reverse on an External account that takes cash is checked along the walk.
 - **A valuation of a past day still reads as booked.** A day between a mistaken entry and its Reversal shows the mistake (account-valuation R5). The entry check and the ledger check leave the pair out on an External account. The two readings were already apart for a quantity (ledger-check, "Found while writing").
 - **The position of a past day still changes on an External account.** A backdated entry changes the cash and the quantity of every day from its date on (account-valuation R8), and the tax year read with them. What changes is that a new entry can no longer leave a day below 0. A stored report execution keeps its file (roadmap W8); a reported tax year can still change until a period close (fif-roadmap Q15).
 - **"First" stays the order of writing in two rules.** A cash `Opening` and an `OpeningHoldings` must be the first Transaction written on the Account or the holding (posting R19, holdings R11). An entry can afterwards be dated before either. Nothing breaks: the walks take both as facts.
@@ -636,7 +637,7 @@ Confirmed on 2026-11-29, every one as recommended. Each point states the choice,
 
 Still open, not this slice:
 
-- Reverse in any order, a check of a reverse along the walks, and the `bookedAt` of a Reversal: roadmap LR4
+- Reverse in any order, a check of a reverse along the walks, and the `bookedAt` of a Reversal: [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
 - Cost on a past day: LR5
 - Period close, which would bound how far back an entry and its restatements reach: LR6
 - A TenantAdmin reader of the ledger replay records, and a Back Office page

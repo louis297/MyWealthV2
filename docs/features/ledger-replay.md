@@ -13,6 +13,8 @@ related:
   - ../future-plans.md
   - ../fixes/ledger-write-guards.md
   - ledger-check.md
+  - backdated-entries.md
+  - reverse-in-any-order.md
   - posting.md
   - holdings.md
   - buy-sell.md
@@ -67,7 +69,7 @@ Notes from landing:
 | A holding whose walk has a fault | Listed | Still listed. It is reported by the ledger repair and not rebuilt |
 | A record of a changed figure | There is no changed figure | One row per ledger replay and one row per restated leg, with the cost before and after |
 | A backdated entry on an External account | Accepted with no check. The cost follows the order of writing | Unchanged. The holding can differ again, and a ledger repair repairs it again. The check on the write is roadmap LR3 |
-| Reversing a Transaction that is not the latest security activity | Refused (ledger-write-guards Decision 1) | Unchanged. Roadmap LR4 |
+| Reversing a Transaction that is not the latest security activity | Refused (ledger-write-guards Decision 1) | Unchanged by this slice. Accepted since [reverse-in-any-order](reverse-in-any-order.md) (2026-11-29) |
 
 The rule that distinguishes this slice: it changes derived figures only, and never without a record. A fact stays a fact: the quantity of every leg, the cost of a fact leg, every cash leg. A ledger replay posts no Transaction.
 
@@ -156,7 +158,7 @@ What the examples show:
 **Out**
 
 - A check when a Transaction is written, and a ledger replay inside a create. A backdated entry is still accepted with no check, and its release still comes from the `Holdings` row: roadmap LR3
-- The reversal order rule. Only the latest security activity on a holding can be reversed, as today: LR4
+- The reversal order rule. This slice left it as it was; it went with [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
 - Cost on a past day: LR5. Period close: LR6
 - Repairing a holding whose walk has a fault. It is reported (R9)
 - Cash. An Account whose cash was below 0 at a step stays listed by the ledger check. Nothing in cash is derived (R36)
@@ -227,9 +229,9 @@ Outcomes of R8, in the order they are tested:
 
 | ID | Rule |
 | --- | --- |
-| R15 | **One holding, under the Account lock, in one database transaction (roadmap W3, W5).** `LedgerReplays.ReplayHoldingAsync` runs inside a database transaction that already holds the lock on the Account row (leg-accounts R11). It reads every security leg of the holding and its `Holdings` row, calls `HoldingRebuild.Plan`, and on `Rebuilt` restates each leg through `Transaction.RestateReleasedCost`, writes the row with `HoldingProjection` and adds the record (R20). The three writes commit together or not at all. Roadmap LR3 and LR4 call the same method inside the database transaction of the entry or the Reversal that causes the replay. The create routes and the reverse route call it too, on an External account, inside the database transaction of the entry or the Reversal, with the Transaction that causes it ([backdated-entries](backdated-entries.md) R18, R25). |
+| R15 | **One holding, under the Account lock, in one database transaction (roadmap W3, W5).** `LedgerReplays.ReplayHoldingAsync` runs inside a database transaction that already holds the lock on the Account row (leg-accounts R11). It reads every security leg of the holding and its `Holdings` row, calls `HoldingRebuild.Plan`, and on `Rebuilt` restates each leg through `Transaction.RestateReleasedCost`, writes the row with `HoldingProjection` and adds the record (R20). The three writes commit together or not at all. Roadmap LR3 and LR4 call the same method inside the database transaction of the entry or the Reversal that causes the replay. The create routes and the reverse route call it too, on an External account, inside the database transaction of the entry or the Reversal, with the Transaction that causes it ([backdated-entries](backdated-entries.md) R18, R25). Every reverse of a Transaction with a security leg calls it, by hand or by a flow and on either custody mode ([reverse-in-any-order](reverse-in-any-order.md) R18). |
 | R16 | **Decided under the lock.** The plan is made from the legs read after the lock is taken. A figure read earlier, by the ledger check or by a caller, never decides what is written. |
-| R17 | **Both custody modes (roadmap Q12).** An External and a Custodial holding are replayed by the same function and the same rule. A Custodial holding is expected to have nothing to restate (ledger-check R21); one that the check lists is rebuilt like any other. |
+| R17 | **Both custody modes (roadmap Q12).** An External and a Custodial holding are replayed by the same function and the same rule. A Custodial holding is expected to have nothing to restate (ledger-check R21); one that the check lists is rebuilt like any other. A reverse on a Custodial account restates the later legs of its holding (reverse-in-any-order R18). |
 | R18 | **No status is checked.** A ledger replay posts no Transaction, so the rules of a write do not apply to it. A holding is rebuilt on a Closed Account, for a Disabled Customer, in a disabled Tenant, on an Account with a portfolio assignment, and beside open orders, open transfers and reserved quantity. None of them reads a cost. |
 | R19 | **No Transaction, no event, no stored result (roadmap W8, ADR 0022 rule 14).** A ledger replay adds no Transaction and no leg, raises no domain event, writes no outbox message and no idempotency record. It restates no stored result of the past: a stored valuation, an interest accrual, an entitlement and a stored report execution with its file stay as written. A reader of now shows the new figure from the next read on: the `cost` of the holdings reads (holdings §8.1) and every figure a reader works out from it, a report generated later, and the `cost` of the security part of a Transaction on `GET /transactions`. A valuation of a day has no cost (account-valuation R17) and does not change. No tax figure changes: the tax year read and the tax cost take cost only from fact legs (tax-year-events R14, R16; tax-cost-threshold R5–R9). |
 
@@ -237,13 +239,13 @@ Outcomes of R8, in the order they are tested:
 
 | ID | Rule |
 | --- | --- |
-| R20 | **One record per ledger replay (roadmap Q4, W9).** A `Rebuilt` holding gets one `LedgerReplay`: the Tenant, the Account, the Instrument, the cause (R26), `replayedAt` (the platform time, read after the lock), the person who caused it, the quantity of the holding, the cost currency, `costBefore` and `costAfter` (the cost of `before` and of `after`, R12), the `Holdings` row before (its quantity and cost, or none), and the number of restated legs. A record caused by a hand entry or a hand reverse also names that Transaction, `CauseTransactionId` ([backdated-entries](backdated-entries.md) R28, R29). |
+| R20 | **One record per ledger replay (roadmap Q4, W9).** A `Rebuilt` holding gets one `LedgerReplay`: the Tenant, the Account, the Instrument, the cause (R26), `replayedAt` (the platform time, read after the lock), the person who caused it, the quantity of the holding, the cost currency, `costBefore` and `costAfter` (the cost of `before` and of `after`, R12), the `Holdings` row before (its quantity and cost, or none), and the number of restated legs. A record caused by a hand entry or a hand reverse also names that Transaction, `CauseTransactionId` ([backdated-entries](backdated-entries.md) R28, R29). A record that a flow's reverse caused has no person (reverse-in-any-order R20). |
 | R21 | **One row per restated leg.** A `LedgerReplayLeg`: the Transaction of the leg, `costBefore` and `costAfter`. The two differ. A leg that was not restated has no row. A Transaction has at most one security leg on a holding (holdings §6), so the Transaction names the leg. |
 | R22 | **Written with the change.** The record and the restated legs are written in the same database transaction (R15). There is no restated leg without a row, and no row without a restated leg. |
 | R23 | **Never changed.** A `LedgerReplay` and its legs are not updated or deleted. No route changes one. |
 | R24 | **The posted figure is never lost (ADR 0022 rule 13).** For one leg, the `costBefore` of each row equals the `costAfter` of the row before it, in the order of `replayedAt`. The first `costBefore` is the cost the leg was posted with. The last `costAfter` is the cost the leg stores now. |
 | R25 | **Nothing is recorded when nothing changes.** `Unchanged`, `Fault` and `Unbalanced` write no record. |
-| R26 | **Cause.** `LedgerReplayCause` has one value in this slice: `Repair`, a ledger repair by a person (R27). Roadmap LR3 and LR4 add their own causes, with the Transaction that caused the replay. [backdated-entries](backdated-entries.md) R28 adds `Entry` (a hand entry on an External account) and `Reversal` (a hand reverse there), each with the Transaction that caused it; a `Repair` names none. |
+| R26 | **Cause.** `LedgerReplayCause` has one value in this slice: `Repair`, a ledger repair by a person (R27). Roadmap LR3 and LR4 add their own causes, with the Transaction that caused the replay. [backdated-entries](backdated-entries.md) R28 adds `Entry` (a hand entry on an External account) and `Reversal` (a hand reverse there), each with the Transaction that caused it; a `Repair` names none. `Reversal` is also the cause of a reverse on a Custodial account and of a flow's reverse (reverse-in-any-order R20). |
 
 ### 4.6 The ledger repair
 
@@ -254,7 +256,7 @@ Outcomes of R8, in the order they are tested:
 | R29 | **One database transaction per Account.** For each Account with a candidate, in ascending internal Account id: one database transaction that locks the Account row and runs R15 for each of its candidates, in ascending internal Instrument id, with cause `Repair` and the caller as the person. |
 | R30 | **Each Account on its own.** The repair is all-or-nothing per Account, not per request. When the database transaction of one Account fails, the request fails and the Accounts before it stay rebuilt. Every Account is left consistent (R14), and a repeat continues with what is left. |
 | R31 | **A repeat changes nothing.** A second request with the same scope finds no leg that differs, restates nothing and writes no record. The route takes no `Idempotency-Key`. |
-| R32 | **Never automatic.** The repair runs on `webapi`, inside the request, when a person asks for it. There is no job, no schedule and no trigger from another write. A hand entry and a hand reverse on an External account cause a ledger replay of their holding in their own database transaction ([backdated-entries](backdated-entries.md) R18, R25); nothing else does. |
+| R32 | **Never automatic.** The repair runs on `webapi`, inside the request, when a person asks for it. There is no job, no schedule and no trigger from another write. A hand entry on an External account, and every reverse of a Transaction with a security leg, cause a ledger replay of their holding in their own database transaction ([backdated-entries](backdated-entries.md) R18, [reverse-in-any-order](reverse-in-any-order.md) R18); nothing else does. |
 | R33 | **Result.** `{ tenantId, accountId, instrumentId, checked, unchanged, rebuilt, notRebuilt }`. `rebuilt` lists each holding with outcome `Rebuilt`: `{ id, account, instrument, quantity, costCurrency, costBefore, costAfter, restatedLegs }`, where `id` is the `LedgerReplay`. `notRebuilt` lists each candidate with outcome `Fault` or `Unbalanced`: `{ account, instrument, reason, fault }`; `fault` is the fault of ledger-check R25, or `null` for `Unbalanced`. `unchanged` is `checked` less the two lists. Both lists are sorted as ledger-check R27 and are not paged. The answer is 200 and not 201: a request makes no record, one or many. §8.1 shows each shape. |
 | R34 | **The ledger check is the preview.** There is no dry run. `GET /tenants/{tenantId}/ledger-check` with the same `accountId` shows every step of every candidate and the cost each leg would get (ledger-check R25). |
 | R35 | **A repair does not stop a holding from differing again.** Until roadmap LR3, a backdated entry on an External account takes its release from the `Holdings` row and leaves later legs as they are (buy-sell R15). The ledger check lists the holding again, and a new repair restates it again (example 5). From LR3 on a repair lasts on an External account: every later hand entry on the holding is placed in the order of the dates and ends with a ledger replay ([backdated-entries](backdated-entries.md) R18–R23). |
@@ -264,7 +266,7 @@ Outcomes of R8, in the order they are tested:
 
 | ID | Rule |
 | --- | --- |
-| R37 | **List.** `GET /ledger-replays?tenantId=` → the list envelope of `{ id, tenantId, account, instrument, cause, replayedAt, ranBy, quantity, costCurrency, costBefore, costAfter, projectionBefore, restatedLegs }`, newest `replayedAt` first, then the newest record. `tenantId` is required (R1). Optional filters `accountId` and `instrumentId` (each a `PublicId`; not a GUID → 400 at its field; missing or not of that Tenant → 404); either may be sent alone. `ranBy` is `{ id, name }`. `projectionBefore` is `{ quantity, cost }` or `null`. The item also has `causeTransactionId`: the Transaction that caused the record, or `null` for a `Repair` ([backdated-entries](backdated-entries.md) R30). |
+| R37 | **List.** `GET /ledger-replays?tenantId=` → the list envelope of `{ id, tenantId, account, instrument, cause, replayedAt, ranBy, quantity, costCurrency, costBefore, costAfter, projectionBefore, restatedLegs }`, newest `replayedAt` first, then the newest record. `tenantId` is required (R1). Optional filters `accountId` and `instrumentId` (each a `PublicId`; not a GUID → 400 at its field; missing or not of that Tenant → 404); either may be sent alone. `ranBy` is `{ id, name }`, or `null` on a record that a flow caused (reverse-in-any-order R28). `projectionBefore` is `{ quantity, cost }` or `null`. The item also has `causeTransactionId`: the Transaction that caused the record, or `null` for a `Repair` ([backdated-entries](backdated-entries.md) R30). |
 | R38 | **Item.** `GET /ledger-replays/{id}` → the list item with `legs`: each restated leg as `{ transactionId, bookedAt, type, quantity, costBefore, costAfter }`, in the order of the walk (ledger-check R4). The route names no Tenant: the caller is a SystemAdmin, who reads the record of any Tenant by its id, as a Transaction is read (posting R1). The item says which Tenant it is in. A missing record → 404. With `causeTransactionId` (R37). |
 | R39 | **Reads only.** R37 and R38 write nothing, take no lock and take no `Idempotency-Key`. They read the records as stored and walk nothing. |
 
@@ -620,7 +622,7 @@ Confirmed on 2026-11-29. Point 2 was changed in discussion; every other one is a
 - **The Transaction reads show the leg cost.** `GET /transactions` and `GET /transactions/{id}` return `cost` on the security part. After a ledger replay a `Sell` shows a new figure there, with no mark (point 12).
 - **`LastModified` is not empty on a leg that was never restated.** posting §6 says the `LastModified` columns of a posted row stay null. The audit interceptor fills them on insert too, with the same instant as `Created`. So the mark of R6 is a `LastModified` later than `Created`, not a `LastModified` that is set. The disagreement between posting §6 and the code is reported here and not changed by this spec.
 - **A stored Adviser Balances report prints the `Holdings` cost.** An execution generated before a repair keeps its file, and a new one shows the new cost (R19).
-- **A fault has no repair here.** On an External account a person can reverse the entry that breaks the walk, when it is still the latest security activity, and enter it again. Otherwise the holding stays listed until LR3 and LR4.
+- **A fault has no repair here.** On an External account a person can reverse the entry that breaks the walk, when it is still the latest security activity, and enter it again. Otherwise the holding stays listed until LR3 and LR4. Since [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29) that entry can be reversed in any position, when no other fault is left.
 - **The request reads the legs of the scope, then the legs of each candidate again.** That is fine for a repair. LR3 and LR4 call `ReplayHoldingAsync` for one holding inside a write and read its legs once.
 - **A large first repair runs in one request.** A Tenant with many damaged Accounts takes one database transaction per Account. `accountId` narrows it, and a request that times out can be sent again (R30).
 - **A `Split` before which an entry is dated is still walked as its stored change** (ledger-check, "Found while writing"). A ledger replay stores what the walk gives. LR3 has to say what such an entry means.
@@ -629,7 +631,7 @@ Confirmed on 2026-11-29. Point 2 was changed in discussion; every other one is a
 Still open, not this slice:
 
 - The check of a backdated entry, a ledger replay inside a create and inside a hand reverse on an External account, the Transaction that causes it on the record, and what the Transaction item and the Adviser Portal show for a restated leg: [backdated-entries](backdated-entries.md) (accepted 2026-11-29)
-- Reverse in any order: LR4
+- Reverse in any order: [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
 - A TenantAdmin reader, a Back Office page, a stored run and a job, if a repair stays in use after LR4
 - Cost on a past day: LR5. Period close, which would bound how far back a restatement reaches: LR6
 

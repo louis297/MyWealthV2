@@ -153,7 +153,7 @@ What the examples show:
 
 - Any write. Restating the cost of a leg or of a `Holdings` row, a record of a restatement, a rebuild trigger and the ADR on derived cost: roadmap LR2
 - A check when a Transaction is written. A backdated entry is still accepted without a check against the position on its date: LR3
-- The reversal order rule. Only the latest security activity on a holding can be reversed, as today: LR4
+- The reversal order rule. This slice left it as it was; it went with [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
 - Cost on a past day, and a walk cut at a day (roadmap Q8): LR5
 - Period close: LR6
 - A stored result: no run, no job, no mark on a holding or an Account, no history of earlier checks
@@ -239,9 +239,9 @@ Faults of R11, in the order they are tested at a step:
 | R18 | **Three figures of a holding.** `legs`: the sum of the quantity and of the cost of every security leg of the holding, a reversed pair included; this is what `HoldingProjection` builds the row from (holdings R14). `projection`: the `Holdings` row, or none. `walk`: the quantity and the cost at the end of the holding walk; the cost is `null` when the walk has a fault. |
 | R19 | **Status of a holding.** The first row of the table below that applies. `costDifference` is the cost of `legs` less the cost of `walk`: what the stored cost is too high by, negative when it is too low, and `null` on a fault. It can be 0 while legs differ, when two legs are wrong by opposite amounts. `differingLegs` counts the legs that differ (R9). |
 | R20 | **The projection is compared too.** `projectionAgrees` is `true` when the row's quantity and cost equal those of `legs`, or when there is no row and the quantity of `legs` is 0. holdings R14 says it always holds; `false` would be a defect of the projection and not of the order. It is apart from the status. |
-| R21 | **A Custodial account.** The server sets `bookedAt` after the Account lock (custody-modes R10, R12), so on a Custodial account the order of writing and the order of R4 are expected to be the same, and no holding is expected to differ. The check walks them all the same. A Custodial holding that differs is listed like any other; it means that something wrote out of the order of its dates (§11, "Found while writing"). |
+| R21 | **A Custodial account.** The server sets `bookedAt` after the Account lock (custody-modes R10, R12), so on a Custodial account the order of writing and the order of R4 are expected to be the same, and no holding is expected to differ. The check walks them all the same. A Custodial holding that differs is listed like any other; it means that something wrote out of the order of its dates (§11, "Found while writing"). A reverse of a Transaction that is not the last one on its holding ends with a ledger replay, so it does not make a Custodial holding differ ([reverse-in-any-order](reverse-in-any-order.md) R18). |
 | R22 | **An Account with cash below 0.** An Account is listed when its cash walk has a step below 0 (R16), with its balance now and that first step. On an External account the walk leaves a reversed pair out (R15). |
-| R23 | **Nothing is stored and nothing is repaired.** The check is worked out on each call from the ledger as it stands. A listed holding stays as it is (ledger-write-guards Decision 8) until a SystemAdmin runs a ledger repair, `POST /ledger-replays` ([ledger-replay](ledger-replay.md) R27, R28), which takes its candidates from this check. No other read, write or report looks at the result of a check. On an External account a hand entry is checked along the same walks before it is written, and one with a security leg ends with a ledger replay of its holding ([backdated-entries](backdated-entries.md) R2, R18), so a holding written through the routes there does not come to differ. |
+| R23 | **Nothing is stored and nothing is repaired.** The check is worked out on each call from the ledger as it stands. A listed holding stays as it is (ledger-write-guards Decision 8) until a SystemAdmin runs a ledger repair, `POST /ledger-replays` ([ledger-replay](ledger-replay.md) R27, R28), which takes its candidates from this check. No other read, write or report looks at the result of a check. On an External account a hand entry is checked along the same walks before it is written, and one with a security leg ends with a ledger replay of its holding ([backdated-entries](backdated-entries.md) R2, R18), so a holding written through the routes there does not come to differ. A reverse on either custody mode is judged along the same walks and ends with a ledger replay ([reverse-in-any-order](reverse-in-any-order.md) R8–R18). |
 
 Statuses of R19, in the order they are tested:
 
@@ -308,7 +308,7 @@ Invariants:
 - The quantity at the end of a holding walk equals the sum of the quantities of every security leg of the holding.
 - A fact leg never differs. Only a releasing leg can.
 - With no fault, the cost at the end of the walk is `≥ 0`, and it is 0 whenever the quantity is 0.
-- A holding has no differing leg when its legs were all written in the order of R4 and each of its reversed Transactions was reversed while it was the latest security activity (ledger-write-guards Decision 1).
+- A holding has no differing leg when its legs were all written in the order of R4 and each of its reversed Transactions was reversed while it was the latest security activity (ledger-write-guards Decision 1) or was followed by a ledger replay ([reverse-in-any-order](reverse-in-any-order.md) R18).
 - The balance at the end of a cash walk equals the cash `SUM` of the Account.
 - A walk changes no input, and two walks of the same legs give the same result.
 
@@ -529,7 +529,7 @@ Still open, not this slice:
 
 - The write, the record of a restatement and the ADR on derived cost: [ledger-replay](ledger-replay.md) and [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) (accepted 2026-11-29)
 - The check of a backdated entry, and a `Split` before which an entry is dated: [backdated-entries](backdated-entries.md) (accepted 2026-11-29)
-- Reverse in any order: LR4
+- Reverse in any order: [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
 - A walk cut at the end of a day (roadmap Q8): LR5
 - A stored run, a job, a TenantAdmin reader and a Back Office page, if the check stays in use after LR2
 - An index for the read on a large Tenant
