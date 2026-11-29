@@ -32,5 +32,30 @@ public sealed record CashWalkResult(IReadOnlyList<CashStep> Steps, decimal Balan
 /// </summary>
 public static class CashWalk
 {
-    public static CashWalkResult Walk(IEnumerable<CashWalkLeg> legs) => new([], 0m, null);
+    public static CashWalkResult Walk(IEnumerable<CashWalkLeg> legs)
+    {
+        // R14: the legs of one Transaction have no order among themselves, so a step is their sum.
+        var transactions = legs
+            .GroupBy(leg => leg.TransactionId)
+            .Select(group => (First: group.First(), Amount: group.Sum(leg => leg.Amount)))
+            .OrderBy(row => row.First.BookedAt)
+            .ThenBy(row => row.First.TransactionId);
+
+        var balance = 0m;
+        CashStep? firstBelowZero = null;
+        var steps = new List<CashStep>();
+        foreach (var (first, amount) in transactions)
+        {
+            balance += amount;
+            var step = new CashStep(
+                steps.Count + 1, first.TransactionId, first.TransactionPublicId, first.BookedAt, first.Type, amount, balance);
+            steps.Add(step);
+            if (balance < 0m)
+            {
+                firstBelowZero ??= step;
+            }
+        }
+
+        return new CashWalkResult(steps, balance, firstBelowZero);
+    }
 }
