@@ -2,11 +2,13 @@ using Microsoft.Extensions.Logging;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.LedgerReplays;
 using MyWealthV2.Application.Orders;
 using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Ledger;
 using MyWealthV2.Domain.Orders;
 using MyWealthV2.Domain.ValueObjects;
 
@@ -27,6 +29,7 @@ public sealed class PostOrderFills(
     ICurrencyCatalog currencies,
     IFxRate fxRates,
     TimeProvider time,
+    ILedgerReplays ledgerReplays,
     ILogger<PostOrderFills> logger)
 {
     /// <summary>R36: tries every <c>Pending</c> fill of the connection again, oldest first, each in its own database
@@ -179,8 +182,9 @@ public sealed class PostOrderFills(
 
     /// <summary>
     /// Trade-settlement R28, R29, R32: the broker took <paramref name="fill"/> back. A fill that was never posted is
-    /// <c>NotPosted</c> and nothing is written; a posted one is reversed by the flow, with the order's source, and the
-    /// holdings follow. Runs in the report's own database transaction, under the Account lock.
+    /// <c>NotPosted</c> and nothing is written; a posted one is reversed by the flow, with the order's source, whatever
+    /// was posted after it, and a ledger replay of the holding follows (reverse-in-any-order R23). Runs in the report's
+    /// own database transaction, under the Account lock.
     /// </summary>
     public async Task BreakAsync(Order order, OrderFill fill, ExecutionReport report, OrderFeeTerms fees, CancellationToken cancellationToken)
     {
@@ -219,8 +223,18 @@ public sealed class PostOrderFills(
         reversal.SecurityLegs.ForEach(leg => leg.CreatedBy = SystemActor.Name);
         db.Transactions.Add(reversal);
         await db.SaveChangesAsync(cancellationToken);
-        await HoldingProjection.SyncAsync(
-            db, order.TenantId, order.AccountId, [order.InstrumentId], cancellationToken, SystemActor.Name);
+
+        // Reverse-in-any-order R18–R20: the ledger replay of the holding in place of the projection upsert; its record
+        // names the Reversal and no person. The check of R24 ran before anything was posted, so the plan can be neither
+        // Fault nor Unbalanced.
+        var replay = await ledgerReplays.ReplayHoldingAsync(
+            order.TenantId, order.AccountId, order.InstrumentId, LedgerReplayCause.Reversal, null, cancellationToken,
+            reversal.Id, SystemActor.Name);
+        if (replay.Plan.Outcome is HoldingRebuildOutcome.Fault or HoldingRebuildOutcome.Unbalanced)
+        {
+            throw new InvalidOperationException(
+                $"The ledger replay after the break of a fill of order {order.PublicId} is {replay.Plan.Outcome}.");
+        }
 
         order.BreakFill(
             fill, report.Id, report.Reason, now, FillBreakOutcome.Reversed, fees,
@@ -241,18 +255,11 @@ public sealed class PostOrderFills(
             return FillBreakHoldReason.AccountClosed;
         }
 
-        // ledger-write-guards Decision 1: only the latest live security activity on a holding is reversed.
-        var later = await (
-                from leg in db.TransactionSecurityLegs.IgnoreQueryFilters().AsNoTracking()
-                join transaction in db.Transactions.IgnoreQueryFilters().AsNoTracking() on leg.TransactionId equals transaction.Id
-                where leg.AccountId == order.AccountId
-                      && leg.InstrumentId == order.InstrumentId
-                      && transaction.Id > original.Id
-                      && transaction.Type != TransactionType.Reversal
-                      && transaction.ReversedByTransactionId == null
-                select leg.TransactionId)
-            .AnyAsync(cancellationToken);
-        if (later)
+        // Reverse-in-any-order R24: the reverse check of the holding, from the legs read under the lock. A later Split
+        // or Bonus counted the fill, or the walk without it has a fault, or the holding is unbalanced.
+        var legs = await HoldingPositions.ReadLegsAsync(
+            db, order.TenantId, order.AccountId, order.InstrumentId, cancellationToken);
+        if (!HoldingReverse.Check(legs, original.Id).Allowed)
         {
             return FillBreakHoldReason.LaterActivity;
         }

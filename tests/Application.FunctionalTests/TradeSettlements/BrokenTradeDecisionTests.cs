@@ -243,6 +243,8 @@ public class BrokenTradeDecisionTests : TestBase
         var (world, clientMoney) = await TradeSettlementReportsTests.WorldAsync();
         var (first, firstFill) = await BrokenTradeTests.FilledAsync(world, 4m);
         await BrokenTradeTests.FilledAsync(world, 2m);
+        // Reverse-in-any-order R24: a later split that counted the fill keeps the break waiting.
+        await ApplySplitAsync(world);
         Feed.AddBroken(first, firstFill);
         await BrokerHttp.RunReportsAsync();
 
