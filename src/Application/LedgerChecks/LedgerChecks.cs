@@ -70,11 +70,17 @@ public sealed class LedgerChecks(IApplicationDbContext db, TimeProvider time) : 
                 .ToListAsync(token);
 
             // R14: the cash legs of one Transaction on one Account are one step, so they are summed here.
+            // Backdated entries R33: on an External account a reversed Transaction and its Reversal are left out, as the
+            // entry check reads it; a Custodial account is read as booked (R15).
             cash = await (
                     from leg in db.TransactionCashLegs.IgnoreQueryFilters().AsNoTracking()
                     join transaction in db.Transactions.IgnoreQueryFilters().AsNoTracking() on leg.TransactionId equals transaction.Id
+                    join account in db.Accounts.IgnoreQueryFilters().AsNoTracking() on leg.AccountId equals account.Id
                     where leg.TenantId == tenantId && transaction.TenantId == tenantId
                                                    && (accountId == null || leg.AccountId == accountId)
+                                                   && (account.CustodyMode != CustodyMode.External
+                                                       || (transaction.ReversedByTransactionId == null
+                                                           && transaction.Type != TransactionType.Reversal))
                     group leg by new { leg.AccountId, transaction.Id, transaction.PublicId, transaction.BookedAt, transaction.Type }
                     into grouped
                     select new CashRow(
