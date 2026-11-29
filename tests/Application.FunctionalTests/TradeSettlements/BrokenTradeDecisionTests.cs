@@ -8,8 +8,10 @@ using MyWealthV2.Application.FunctionalTests.CorporateActions;
 using MyWealthV2.Application.FunctionalTests.Custody;
 using MyWealthV2.Application.FunctionalTests.LedgerReplays;
 using MyWealthV2.Application.FunctionalTests.Orders;
+using MyWealthV2.Application.FunctionalTests.PeriodClose;
 using MyWealthV2.Application.FunctionalTests.Tenants;
 using MyWealthV2.Application.FunctionalTests.Transactions;
+using MyWealthV2.Application.FunctionalTests.Valuations;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Infrastructure.Data;
@@ -134,6 +136,73 @@ public class BrokenTradeDecisionTests : TestBase
         await BrokerHttp.RunReportsAsync();
 
         (await OrderHttp.OrderAsync(id)).Fills.Single().BreakHoldReason.ShouldBe(FillBreakHoldReason.AccountClosed);
+    }
+
+    [Test]
+    public async Task Example4_TheBreakOfAFillBookedInTheClosedPeriod_IsNotAppliedAsPeriodClosed_AndNothingIsPosted()
+    {
+        // Period-close R22: the fill F1 of example 4 is booked 30 March; the Tenant is closed through 31 March.
+        var world = await OrderWorld.CreateAsync();
+        var (id, fill) = await ClosedFillAsync(world);
+        var replays = await BackdatedHttp.ReplayCountAsync(world.Tenant.Id);
+
+        Feed.AddBroken(id, fill);
+        await BrokerHttp.RunReportsAsync();
+
+        var stored = (await OrderHttp.OrderAsync(id)).Fills.Single();
+        (stored.Status, stored.BreakOutcome, stored.BreakHoldReason, stored.ReversalTransactionId).ShouldBe((
+            OrderFillStatus.Broken, (FillBreakOutcome?)FillBreakOutcome.NotApplied,
+            (FillBreakHoldReason?)FillBreakHoldReason.PeriodClosed, (int?)null));
+        (await ReversalsAsync(world)).ShouldBeEmpty();
+        (await BackdatedHttp.ReplayCountAsync(world.Tenant.Id)).ShouldBe(replays);
+        var broken = (await OrderHttp.GetAsync(world.TenantAdmin, id)).GetProperty("fills")[0].GetProperty("break");
+        (broken.GetProperty("outcome").GetString(), broken.GetProperty("holdReason").GetString())
+            .ShouldBe(("NotApplied", "PeriodClosed"));
+    }
+
+    [Test]
+    public async Task AFillBookedInTheClosedPeriod_OnAClosedAccount_IsNotAppliedAsAccountClosed()
+    {
+        var world = await OrderWorld.CreateAsync();
+        var (id, fill) = await ClosedFillAsync(world);
+        await OrderHttp.SetAccountStatusAsync(world.AccountId, AccountStatus.Closed);
+
+        Feed.AddBroken(id, fill);
+        await BrokerHttp.RunReportsAsync();
+
+        (await OrderHttp.OrderAsync(id)).Fills.Single().BreakHoldReason.ShouldBe(FillBreakHoldReason.AccountClosed);
+    }
+
+    [Test]
+    public async Task TheBreakOfAFillBookedInTheOpenPeriod_IsReversedAsBefore()
+    {
+        var world = await OrderWorld.CreateAsync();
+        var (id, fill) = await BrokenTradeTests.FilledAsync(world, 4m);
+        await PeriodCloseHttp.CloseAsync(world.TenantAdmin, "2026-03-31");
+
+        Feed.AddBroken(id, fill);
+        await BrokerHttp.RunReportsAsync();
+
+        (await OrderHttp.OrderAsync(id)).Fills.Single().BreakOutcome.ShouldBe(FillBreakOutcome.Reversed);
+        (await ReversalsAsync(world)).ShouldHaveSingleItem();
+    }
+
+    [Test]
+    public async Task AReopening_LeavesTheHeldBreakAsItIs()
+    {
+        var world = await OrderWorld.CreateAsync();
+        var (id, fill) = await ClosedFillAsync(world);
+        Feed.AddBroken(id, fill);
+        await BrokerHttp.RunReportsAsync();
+
+        await PeriodCloseHttp.ReopenAsync(world.TenantAdmin, null, "Open everything");
+        await BrokerHttp.RunReportsAsync();
+        await BrokerHttp.PostFillsAsync();
+
+        var stored = (await OrderHttp.OrderAsync(id)).Fills.Single();
+        (stored.BreakOutcome, stored.BreakHoldReason).ShouldBe((
+            (FillBreakOutcome?)FillBreakOutcome.NotApplied, (FillBreakHoldReason?)FillBreakHoldReason.PeriodClosed));
+        (await ReversalsAsync(world)).ShouldBeEmpty();
     }
 
     [Test]
@@ -298,6 +367,16 @@ public class BrokenTradeDecisionTests : TestBase
         await BrokerHttp.RunReportsAsync();
         (await OrderHttp.OrderAsync(id)).Fills.Single().TransactionId.ShouldNotBeNull();
         return (id, fill.Id!);
+    }
+
+    /// <summary>A buy of 4 filled and posted, its Transaction moved to 30 March (example 4), then a close through 31
+    /// March.</summary>
+    private static async Task<(Guid OrderId, string FillReport)> ClosedFillAsync(OrderWorld world)
+    {
+        var (id, fill) = await BrokenTradeTests.FilledAsync(world, 4m);
+        await ValuationHttp.SetBookedAtAsync(await TransactionOfAsync(id), new DateTimeOffset(2026, 3, 30, 1, 0, 0, TimeSpan.Zero));
+        await PeriodCloseHttp.CloseAsync(world.TenantAdmin, "2026-03-31");
+        return (id, fill);
     }
 
     /// <summary>The PublicId of the Transaction the single fill of an order posted.</summary>

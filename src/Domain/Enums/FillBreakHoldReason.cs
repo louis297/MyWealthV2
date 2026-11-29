@@ -10,5 +10,9 @@ public enum FillBreakHoldReason
     LaterActivity = 1,
 
     /// <summary>A broken sell whose Reversal would leave available cash below 0.</summary>
-    InsufficientCash = 2
+    InsufficientCash = 2,
+
+    /// <summary>The fill's Transaction is booked in the closed period of the Tenant (period-close R22). Tested after
+    /// <see cref="AccountClosed"/> and before <see cref="LaterActivity"/>.</summary>
+    PeriodClosed = 3
 }
