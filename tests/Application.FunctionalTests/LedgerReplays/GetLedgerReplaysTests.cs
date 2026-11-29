@@ -1,5 +1,7 @@
 using System.Text.Json;
 using MyWealthV2.Application.FunctionalTests.Accounts;
+using MyWealthV2.Application.FunctionalTests.Broker;
+using MyWealthV2.Application.FunctionalTests.TradeSettlements;
 using static MyWealthV2.Application.FunctionalTests.LedgerChecks.LedgerCheckHttp;
 using static MyWealthV2.Application.FunctionalTests.LedgerReplays.LedgerReplayHttp;
 using static MyWealthV2.Application.FunctionalTests.Valuations.ValuationHttp;
@@ -11,6 +13,29 @@ namespace MyWealthV2.Application.FunctionalTests.LedgerReplays;
 [Parallelizable]
 public class GetLedgerReplaysTests : TestBase
 {
+    [Test]
+    public async Task ARecordThatAFlowCaused_HasNoRanBy_OnTheListAndOnTheItem()
+    {
+        // Reverse-in-any-order R20, R28 and §8.1: the record of example 6, caused by the break of a fill.
+        var world = await BrokenTradeDecisionTests.Example6Async();
+        BrokerHttp.Feed.AddBroken(world.F1, world.F1Fill);
+        await BrokerHttp.RunReportsAsync();
+
+        var row = Items(await ListAsync(world.Orders.Tenant.PublicId)).ShouldHaveSingleItem();
+        var item = await ItemAsync(row.GetProperty("id").GetGuid());
+
+        row.GetProperty("ranBy").ValueKind.ShouldBe(JsonValueKind.Null);
+        item.GetProperty("ranBy").ValueKind.ShouldBe(JsonValueKind.Null);
+        item.GetProperty("cause").GetString().ShouldBe("Reversal");
+        item.GetProperty("account").GetProperty("custodyMode").GetString().ShouldBe("Custodial");
+        item.GetProperty("quantity").GetDecimal().ShouldBe(50m);
+        (item.GetProperty("costBefore").GetDecimal(), item.GetProperty("costAfter").GetDecimal()).ShouldBe((1250m, 1000m));
+        Figure(item.GetProperty("projectionBefore")).ShouldBe((150m, 2250m));
+        var leg = item.GetProperty("legs").EnumerateArray().ShouldHaveSingleItem();
+        leg.GetProperty("transactionId").GetGuid().ShouldBe(world.F3Transaction);
+        (leg.GetProperty("costBefore").GetDecimal(), leg.GetProperty("costAfter").GetDecimal()).ShouldBe((-750m, -1000m));
+    }
+
     [Test]
     public async Task TheItemOfExample2_HasTheFieldsOfTheSpec_AndItsLegsInTheOrderOfTheWalk()
     {
