@@ -63,7 +63,7 @@ Notes from landing:
 | The cost a `Sell` or a `StockOut` releases | Stored on its security leg, from the `Holdings` row at the moment of writing | Unchanged. The holding walk says what the leg would carry in the order of the dates |
 | A holding whose cost follows the order of writing | Not visible | Listed by the ledger check, with every step of its walk |
 | A holding damaged by a reverse before the reversal guard | Left as it is, and not listed anywhere (ledger-write-guards Decision 8) | Listed. Still left as it is by the check; a ledger repair repairs it ([ledger-replay](ledger-replay.md), accepted 2026-11-29) |
-| A `StockOut` dated before the `StockIn` that funds it | Accepted, and not visible | Still accepted. The holding is listed with a fault |
+| A `StockOut` dated before the `StockIn` that funds it | Accepted, and not visible | Still accepted. The holding is listed with a fault. Refused by hand on an External account since [backdated-entries](backdated-entries.md) (accepted 2026-11-29) |
 | Cash below 0 on a past day | Shown by a valuation of that day, one Account and one day at a time (account-valuation R8) | Every such Account of the Tenant is listed, with the first step below 0 |
 | The average-cost release formula | Two copies: `Transaction.ReleaseCost` and `TaxCostLedger.Released` | One function, `AverageCost.Release`, called by posting, the walk and the tax cost |
 
@@ -228,7 +228,7 @@ Faults of R11, in the order they are tested at a step:
 | ID | Rule |
 | --- | --- |
 | R14 | **One Account.** A cash walk covers the cash legs of one Account, of every role (the principal, a fee, a tax, a reinvestment). An Account has one currency. A step is one Transaction: the sum of its cash legs on the Account, because the legs of one Transaction have no order among themselves. The steps are in the order of R4. Before the first step the balance is 0. |
-| R15 | **As booked.** Every Transaction with a cash leg on the Account is a step, at its own `bookedAt`: a reversed Transaction and a `Reversal` too. This is the cash of account-valuation R3 and R5 at every step, and it is not the rule of R5 here. Cash has no cost, so nothing needs the pair to be left out; and a flow may reverse an old deposit that was spent and earned back since (a recalled receipt, [bank-returns.md](bank-returns.md)). Example: a deposit of 1,000.00, a purchase for 1,000.00, a sale for 1,100.00, then the deposit is recalled and reversed. As booked the balance runs 1,000.00, 0.00, 1,100.00, 100.00 and was never below 0. With the pair left out the purchase would stand at −1,000.00, a step that never existed in the books. |
+| R15 | **As booked.** Every Transaction with a cash leg on the Account is a step, at its own `bookedAt`: a reversed Transaction and a `Reversal` too. This is the cash of account-valuation R3 and R5 at every step, and it is not the rule of R5 here. Cash has no cost, so nothing needs the pair to be left out; and a flow may reverse an old deposit that was spent and earned back since (a recalled receipt, [bank-returns.md](bank-returns.md)). Example: a deposit of 1,000.00, a purchase for 1,000.00, a sale for 1,100.00, then the deposit is recalled and reversed. As booked the balance runs 1,000.00, 0.00, 1,100.00, 100.00 and was never below 0. With the pair left out the purchase would stand at −1,000.00, a step that never existed in the books. On an External account the pair is left out ([backdated-entries](backdated-entries.md) R33, accepted 2026-11-29): there a reverse by hand is the correction of a mistake, its Reversal is booked at the server's time, and the entry check reads the cash the same way. A Custodial account is read as booked. |
 | R16 | **Result.** The balance after every step; the balance at the end, which is the cash `SUM` of posting R9; and the first step whose balance is below 0, or none. The balance is not rounded. Reserved cash and unsettled cash are not read. |
 
 ### 4.4 The ledger check
@@ -240,8 +240,8 @@ Faults of R11, in the order they are tested at a step:
 | R19 | **Status of a holding.** The first row of the table below that applies. `costDifference` is the cost of `legs` less the cost of `walk`: what the stored cost is too high by, negative when it is too low, and `null` on a fault. It can be 0 while legs differ, when two legs are wrong by opposite amounts. `differingLegs` counts the legs that differ (R9). |
 | R20 | **The projection is compared too.** `projectionAgrees` is `true` when the row's quantity and cost equal those of `legs`, or when there is no row and the quantity of `legs` is 0. holdings R14 says it always holds; `false` would be a defect of the projection and not of the order. It is apart from the status. |
 | R21 | **A Custodial account.** The server sets `bookedAt` after the Account lock (custody-modes R10, R12), so on a Custodial account the order of writing and the order of R4 are expected to be the same, and no holding is expected to differ. The check walks them all the same. A Custodial holding that differs is listed like any other; it means that something wrote out of the order of its dates (§11, "Found while writing"). |
-| R22 | **An Account with cash below 0.** An Account is listed when its cash walk has a step below 0 (R16), with its balance now and that first step. |
-| R23 | **Nothing is stored and nothing is repaired.** The check is worked out on each call from the ledger as it stands. A listed holding stays as it is (ledger-write-guards Decision 8) until a SystemAdmin runs a ledger repair, `POST /ledger-replays` ([ledger-replay](ledger-replay.md) R27, R28), which takes its candidates from this check. No other read, write or report looks at the result of a check. |
+| R22 | **An Account with cash below 0.** An Account is listed when its cash walk has a step below 0 (R16), with its balance now and that first step. On an External account the walk leaves a reversed pair out (R15). |
+| R23 | **Nothing is stored and nothing is repaired.** The check is worked out on each call from the ledger as it stands. A listed holding stays as it is (ledger-write-guards Decision 8) until a SystemAdmin runs a ledger repair, `POST /ledger-replays` ([ledger-replay](ledger-replay.md) R27, R28), which takes its candidates from this check. No other read, write or report looks at the result of a check. On an External account a hand entry is checked along the same walks before it is written, and one with a security leg ends with a ledger replay of its holding ([backdated-entries](backdated-entries.md) R2, R18), so a holding written through the routes there does not come to differ. |
 
 Statuses of R19, in the order they are tested:
 
@@ -479,18 +479,6 @@ The tests are the executable form of the rules:
 
 No Infrastructure.IntegrationTests: there is no script and no mapping.
 
---- | --- |
-| Domain.UnitTests (`Ledger/AverageCostTests`) | The whole cost when everything goes out; `Round(1,000 × 1 ÷ 3, 4)` is 333.3333 and the 2 left take 666.6667; a midpoint rounds away from zero; 2 decimal places for the tax cost |
-| Domain.UnitTests (`Ledger/HoldingWalkTests`) | Example 1 and example 2, every step to 4 places; the legs are sorted by `bookedAt` then the id, whatever the order of the input, and two legs of one instant go by the id; a reversed Transaction and its Reversal are left out wherever they fall, and are counted; each type of the table of R6 is a fact or a releasing leg; a fact leg never differs; a holding written in the order of its dates has no differing leg; a release of everything leaves 0 / 0; the quantity at the end equals the sum of every leg; an empty input ends at 0 / 0 |
-| Domain.UnitTests (`Ledger/HoldingWalkFaultTests`) | Example 3: `ReleaseFromNothing` at the first step, the quantities −20 and 30, no cost and no differing leg after it; `NegativeQuantity` for a release of more than is held and for a reverse split that takes more than is held; `NegativeCost` for an adjustment that takes more cost than the walk holds; `CostWithoutQuantity` for an adjustment that takes the last shares and leaves cost; the order of the four; only the first fault is carried; the walk does not start again at quantity 0 |
-| Domain.UnitTests (`Ledger/CashWalkTests`) | Example 3: the first step below 0 is K2 at −400.00 and the balance ends at 600.00; the legs of one Transaction are one step (a `Buy` with its fee); the example of R15: a reversed deposit that was spent and earned back gives no step below 0; a step at exactly 0 is not below 0; the balance at the end equals the sum of the amounts; no steps: 0 and none |
-| Domain.UnitTests (`Ledger/HoldingCheckTests`) | The three figures and `CostDiffers` with 500 and one leg for example 1, with 86.25 and two legs for example 2; `Fault` with a `null` cost and difference for example 3; two legs wrong by opposite amounts: `CostDiffers` with a difference of 0; `Agrees`; `projectionAgrees` `false` for a row that is not the sum of the legs, for a row beside a quantity of 0 and for a quantity with no row, and `true` for no row at quantity 0 with cost left in the legs |
-| Domain.UnitTests, existing | The buy-sell release cases and `Tax/TaxCostLedgerTests` stay green after the move to `AverageCost.Release` |
-| Application.FunctionalTests (`LedgerChecks/GetLedgerCheckTests`) | Example 2 through the API on an External account, the fields of §8.1; example 3 through the API, the holding and the Account; example 1 with its `Reversal` inserted directly by the test, as a row from before the reversal guard; a Tenant whose holdings were written in order answers `agrees` `true` with the counts; a Custodial account built by a migration batch, an order fill and an adjustment request is not listed; `accountId` narrows `checked` and both lists; a holding with no `Holdings` row is walked; a Closed Account is walked; nothing is written: the legs, the `Holdings` rows and the Transaction count are the same after the read |
-| Application.FunctionalTests (`LedgerChecks/GetLedgerCheckAccessTests`) | No Bearer → 401 not 302; a TenantAdmin, an Adviser and a Customer → 403; a missing Tenant → 404; `accountId` not a GUID → 400 `errors.AccountId`. Two-tenant fixture: the check of one Tenant lists no holding and no Account of the other and counts none of them, and the other Tenant's `accountId` → 404 |
-
-No Infrastructure.IntegrationTests: there is no script and no mapping. The move to `AverageCost.Release` is a refactor under green tests; the existing functional tests of `Transactions/` and `TaxYears/` are its partition.
-
 ---
 
 ## 11. Locked in this spec
@@ -540,7 +528,7 @@ Confirmed on 2026-11-29, every one as recommended. Each point states the choice,
 Still open, not this slice:
 
 - The write, the record of a restatement and the ADR on derived cost: [ledger-replay](ledger-replay.md) and [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) (accepted 2026-11-29)
-- The check of a backdated entry, and a `Split` before which an entry is dated: LR3
+- The check of a backdated entry, and a `Split` before which an entry is dated: [backdated-entries](backdated-entries.md) (accepted 2026-11-29)
 - Reverse in any order: LR4
 - A walk cut at the end of a day (roadmap Q8): LR5
 - A stored run, a job, a TenantAdmin reader and a Back Office page, if the check stays in use after LR2

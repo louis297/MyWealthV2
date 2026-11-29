@@ -1,6 +1,6 @@
 ---
 title: Backdated entries on External accounts
-status: review
+status: accepted
 phase: 2
 language: en
 owner: ""
@@ -43,7 +43,7 @@ This slice closes that. A **backdated entry** is a hand entry on an External acc
 
 New: script `0065_ledger_replay_causes.sql` (one column and three CHECKs on `LedgerReplays`); Domain members `HoldingWalk.PositionAt` and `CashWalkResult.FirstBelowZeroFrom`, the value `HoldingPosition`, two values of `LedgerReplayCause` and `LedgerReplay.CauseTransactionId`; two fields on the Transaction item and one on the ledger replay item. Changed: the handlers of `POST /transactions`, `/transactions/transfer`, `/transactions/fx`, `/transactions/dividend` and `/transactions/{id}/reverse`, and the cash reading of the ledger check on External accounts. No route, permission, problem code, domain event, `TransactionType`, port, job or setting. No posted row is changed by a script.
 
-**Status is `review` (2026-11-29).** It is not a build contract. The eighteen points of §11 wait for confirmation; each states a recommendation, and the rules are written as recommended. The changes to other docs in §12 are a plan until the spec is accepted.
+**Status is `accepted` (2026-11-29).** The eighteen points of §11 were confirmed on 2026-11-29, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract.
 
 ---
 
@@ -349,7 +349,7 @@ Invariants:
 
 Domain events: none added.
 
-[domain-model.md](../domain-model.md) §8.25 and §8.26 get these members when this spec is accepted (§12).
+[domain-model.md](../domain-model.md) §8.25 and §8.26 got these members when this spec was accepted (§12).
 
 ---
 
@@ -371,7 +371,7 @@ No back-fill: every existing row has `Cause = 0` and no Transaction. The script 
 
 The entry check adds no table and no column. It reads `TransactionCashLegs` and `TransactionSecurityLegs` with their `Transactions` (`Id`, `BookedAt`, `Type`, `ReversedByTransactionId`) for one Account or one holding. No index is added for it (§11, "Found while writing").
 
-[database-design.md](../database-design.md) gets the column, the CHECKs and the script when this spec is accepted (§12).
+[database-design.md](../database-design.md) got the column, the CHECKs and the script when this spec was accepted (§12).
 
 ---
 
@@ -522,7 +522,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-Page contract: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md). It gets the rows below when this spec is accepted (§12).
+Page contract: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md). It got the rows below when this spec was accepted (§12).
 
 **Adviser Portal**
 
@@ -585,9 +585,9 @@ No new ADR. [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) already sa
 | Script | `0065_ledger_replay_causes.sql`; no Transaction is touched |
 | Routes, permissions, problem codes, events, ports, jobs, settings | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Confirmed on 2026-11-29, every one as recommended. Each point states the choice, written into the rules above, and the alternative that was not taken.
 
 1. **Every hand entry on an External account is checked, not only a backdated one** (R2). Recommended: one rule and one path through the handler. For an entry with nothing booked after it the check is the check of now, so nothing changes for it. Alternative: decide first whether the entry is backdated, and keep the old path for the rest.
 2. **Only an entry that takes cash is checked for cash, from its own step on** (R7–R9). This is roadmap Q5, with one addition: a step below 0 before the entry is not read. Recommended: an entry that adds cash can only help, and it is the way to repair an Account that the ledger check lists. Alternative: refuse every entry on an Account with any step below 0, until the past is repaired.
@@ -636,7 +636,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-A plan while this spec is in `review`. Each doc is changed in place when it is accepted.
+Made when this spec was accepted (2026-11-29). Each doc was changed in place.
 
 | Doc | Change |
 | --- | --- |

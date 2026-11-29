@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-10
-last_updated: 2026-11-26
+last_updated: 2026-11-29
 related:
   - internal-transfers.md
   - leg-accounts.md
@@ -101,7 +101,7 @@ A TenantAdmin or Adviser converts cash from an Open Account in one currency to a
 | R12 | **Expected rate.** `expectedRate` must equal the rate of R9 exactly (`decimal(18,8)`). Different → 409 with the field in `errors`; nothing is written. The client gets a new quote and asks the caller to confirm again. The rate can change between quote and create when the hourly job stores a new row (fx-rates R16). |
 | R13 | **Legs.** Application builds exactly two cash legs: `−sell` in the sell currency on the from Account and `+buy` in the buy currency on the to Account. No security leg. Each leg's currency equals its Account's currency (leg-accounts R9). |
 | R14 | **FX detail.** Every `FxConversion` has exactly one `TransactionFxDetails` row: `BaseCurrency` = sell currency, `QuoteCurrency` = buy currency, `Rate`, `RateAsOfDate`, `RateSource` (the `FxRates.Source` of the row used). Written in the same unit of work as the header and legs. Between two External Accounts the detail has the derived rate, the UTC date of `bookedAt` as `RateAsOfDate` and source `Caller` (external-caller-numbers R18). |
-| R15 | **Cash `SUM`.** After insert, the from Account's `SUM ≥ 0` (else 400). Both Account rows are locked in ascending `Accounts.Id` order before the rate is read and the sums are checked (leg-accounts R10, R11). |
+| R15 | **Cash `SUM`.** After insert, the from Account's `SUM ≥ 0` (else 400). Both Account rows are locked in ascending `Accounts.Id` order before the rate is read and the sums are checked (leg-accounts R10, R11). Between two External accounts the from Account is also checked from the entry's own step on, in the order of `bookedAt`, then the id, with a reversed pair left out; the to Account receives cash and is not ([backdated-entries](backdated-entries.md) R6–R10). |
 | R16 | **Opening.** An `FxConversion` leg counts as another transaction on both Accounts. After it, cash `Opening` on either Account → 400 (internal-transfers R11). |
 | R17 | **Reverse.** `POST /transactions/{id}/reverse` on an `FxConversion` creates one `Reversal` with `+sell` on the from Account and `−buy` on the to Account: the original amounts, so the original rate. The current rate is not read and its staleness is not checked. The Reversal gets a copy of the original's FX detail row (same base, quote, rate, as-of date, source). R6, R7, R8 and the `SUM` check apply to both Accounts; if the to Account's `SUM` would go below 0 (the cash was spent), the whole reverse → 400. No partial reverse. |
 | R18 | **Converting back.** Converting back at today's rate is a new `FxConversion` in the other direction, not a reverse. |
@@ -344,3 +344,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-22 | [account-closure.md](account-closure.md) | R8: a closing account |
 | 2026-11-23 | [orders.md](orders.md) | R8: withdrawable cash |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
+| 2026-11-29 | [backdated-entries.md](backdated-entries.md) | R15: between two External accounts the from Account is checked from the entry's own step on |
