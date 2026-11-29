@@ -255,6 +255,14 @@ public sealed class PostOrderFills(
             return FillBreakHoldReason.AccountClosed;
         }
 
+        // Period-close R15, R22: a fill booked in the closed period is not reversed. The close date is read with the
+        // shared lock on the Tenant row, after the Account lock, in the report's database transaction.
+        var closedThrough = await ClosedPeriodGuard.ReadAsync(db, order.TenantId, cancellationToken);
+        if (ClosedPeriod.Contains(closedThrough, original.BookedAt))
+        {
+            return FillBreakHoldReason.PeriodClosed;
+        }
+
         // Reverse-in-any-order R24: the reverse check of the holding, from the legs read under the lock. A later Split
         // or Bonus counted the fill, or the walk without it has a fault, or the holding is unbalanced.
         var legs = await HoldingPositions.ReadLegsAsync(
