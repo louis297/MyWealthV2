@@ -186,6 +186,7 @@ public class CashWalkTests
 
         CashWalk.Walk(legs).FirstBelowZeroFrom(9).ShouldBeNull();
     }
+
     /// <summary>Reverse-in-any-order example 3: the cash of G3, V1…V5, with ids 1 to 5.</summary>
     private static CashWalkLeg[] ReverseExample3Cash =>
     [
@@ -231,7 +232,7 @@ public class CashWalkTests
             Cash(1, At(6, 1), TransactionType.TransferOut, -400m),
             Cash(2, At(6, 10), TransactionType.TransferIn, 1000m),
             Cash(4, At(6, 20), TransactionType.TransferOut, -500m),
-            Cash(5, At(6, 25), TransactionType.TransferOut, -200m)
+            Cash(5, At(6, 25), TransactionType.TransferOut, -100m)
         };
 
         var walk = CashWalk.Walk(legs);

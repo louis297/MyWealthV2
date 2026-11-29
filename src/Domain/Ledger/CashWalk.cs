@@ -36,7 +36,10 @@ public sealed record CashWalkResult(IReadOnlyList<CashStep> Steps, decimal Balan
     /// <summary>Reverse-in-any-order R15: the first step that falls after the place (<paramref name="bookedAt"/>, then
     /// <paramref name="transactionId"/>, ledger-check R4) whose balance is below 0, or none. The caller walks the legs
     /// with the original left out (R14).</summary>
-    public CashStep? FirstBelowZeroAfter(DateTimeOffset bookedAt, int transactionId) => null;
+    public CashStep? FirstBelowZeroAfter(DateTimeOffset bookedAt, int transactionId) =>
+        Steps.FirstOrDefault(step =>
+            (step.BookedAt > bookedAt || (step.BookedAt == bookedAt && step.TransactionId > transactionId))
+            && step.BalanceAfter < 0m);
 }
 
 /// <summary>
