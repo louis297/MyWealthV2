@@ -5,6 +5,7 @@ using Microsoft.Extensions.Logging;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Interest.Runs;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Valuations;
 
 namespace MyWealthV2.Infrastructure.Interest;
 
@@ -13,8 +14,8 @@ public sealed class InterestRunFailedException(IReadOnlyList<Guid> tenants)
     : Exception($"The interest run failed for tenants {string.Join(", ", tenants)}.");
 
 /// <summary>
-/// One execution of <c>interest-run</c> (interest-run R31): a run with trigger <c>Scheduled</c> for yesterday (UTC) for
-/// every Tenant that has at least one interest rate schedule, in <c>Id</c> order, a disabled Tenant included, each in
+/// One execution of <c>interest-run</c> (interest-run R31): a run with trigger <c>Scheduled</c> for the last final day
+/// (UTC; outside-date-booking R28) for every Tenant that has at least one interest rate schedule, in <c>Id</c> order, a disabled Tenant included, each in
 /// its own scope. A failed Tenant is logged and does not stop the others; the job then fails once every Tenant was
 /// tried. No automatic retries: the next day's run takes up what is left (R19, R22).
 /// </summary>
@@ -31,7 +32,8 @@ public sealed class InterestRunJob(
     [AutomaticRetry(Attempts = 0, OnAttemptsExceeded = AttemptsExceededAction.Fail)]
     public async Task Run(CancellationToken cancellationToken)
     {
-        var asOfDate = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime).AddDays(-1);
+        // Outside-date booking R28: accrue through the last final day, so that yesterday stays open for a late record.
+        var asOfDate = ValuationRules.LastFinalDay(LedgerDay.Of(time.GetUtcNow()));
         var tenants = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
             .Where(tenant => db.InterestRateSchedules.IgnoreQueryFilters().Any(schedule => schedule.TenantId == tenant.Id))
             .OrderBy(tenant => tenant.Id)
