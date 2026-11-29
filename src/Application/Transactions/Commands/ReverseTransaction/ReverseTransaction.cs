@@ -159,12 +159,11 @@ public class ReverseTransactionCommandHandler(
         }
 
         var currentQuantities = await CurrentQuantitiesAsync(loaded, cancellationToken);
-        var hasLaterSecurityActivity = await HasLaterSecurityActivityAsync(loaded.Transaction, cancellationToken);
         Domain.Entities.Transaction reversal;
         try
         {
             reversal = loaded.Transaction.Reverse(
-                TransactionSource.Manual, time.GetUtcNow(), currentSums, currentQuantities, hasLaterSecurityActivity);
+                TransactionSource.Manual, time.GetUtcNow(), currentSums, currentQuantities);
         }
         catch (DomainException exception)
         {
@@ -172,6 +171,12 @@ public class ReverseTransactionCommandHandler(
                 new ValidationFailure(string.Empty, exception.Message)
             ]);
         }
+
+        // Reverse-in-any-order R8–R12: the reverse check of each holding, after the checks of now and before anything
+        // is written.
+        var holdings = loaded.Transaction.SecurityLegs.Select(leg => (leg.AccountId, leg.InstrumentId)).Distinct().ToList();
+        await ReverseHoldingCheck.EnsureAsync(
+            db, loaded.Transaction.TenantId, loaded.Transaction.Id, holdings, cancellationToken);
 
         db.Transactions.Add(reversal);
         var body = JsonSerializer.Serialize(new { id = reversal.PublicId });
@@ -186,47 +191,28 @@ public class ReverseTransactionCommandHandler(
             time.GetUtcNow()));
         await db.SaveChangesAsync(cancellationToken);
 
-        if (reversal.SecurityLegs.Count > 0)
+        // Reverse-in-any-order R18–R20: a ledger replay of each holding with the pair left out, on both custody modes,
+        // in place of the projection upsert. Its record names the Reversal and the caller.
+        try
         {
-            try
+            foreach (var (accountId, instrumentId) in holdings)
             {
-                // Custody modes R9: every leg account has the same custody mode, so the first one decides.
-                var external = loaded.LegAccounts[0].Account.CustodyMode == CustodyMode.External;
-                foreach (var account in reversal.SecurityLegs.GroupBy(leg => leg.AccountId))
-                {
-                    foreach (var instrumentId in account.Select(leg => leg.InstrumentId).Distinct())
-                    {
-                        if (external)
-                        {
-                            // Backdated entries R25, R26: a ledger replay of the holding with the pair left out; on
-                            // Fault or Unbalanced the Reversal stands and the row is written from the legs, as before.
-                            var replay = await ledgerReplays.ReplayHoldingAsync(
-                                loaded.Transaction.TenantId,
-                                account.Key,
-                                instrumentId,
-                                LedgerReplayCause.Reversal,
-                                currentUser.Person?.Id,
-                                cancellationToken,
-                                reversal.Id);
-                            if (replay.Plan.Outcome is not (HoldingRebuildOutcome.Fault or HoldingRebuildOutcome.Unbalanced))
-                            {
-                                continue;
-                            }
-                        }
-
-                        await HoldingProjection.SyncAsync(
-                            db, loaded.Transaction.TenantId, account.Key, [instrumentId], cancellationToken);
-                    }
-                }
-
-                await db.SaveChangesAsync(cancellationToken);
+                var replay = await ledgerReplays.ReplayHoldingAsync(
+                    loaded.Transaction.TenantId,
+                    accountId,
+                    instrumentId,
+                    LedgerReplayCause.Reversal,
+                    currentUser.Person?.Id,
+                    cancellationToken,
+                    reversal.Id);
+                ReverseHoldingCheck.EnsureRebuilt(replay.Plan);
             }
-            catch (DomainException exception)
-            {
-                throw new ValidationException([
-                    new ValidationFailure(string.Empty, exception.Message)
-                ]);
-            }
+        }
+        catch (DomainException exception)
+        {
+            throw new ValidationException([
+                new ValidationFailure(string.Empty, exception.Message)
+            ]);
         }
 
         foreach (var leg in loaded.LegAccounts)
@@ -305,41 +291,6 @@ public class ReverseTransactionCommandHandler(
         }
 
         return quantities;
-    }
-
-    /// <summary>
-    /// True when a live security leg written after <paramref name="original"/> exists on one of its
-    /// <c>(Account, Instrument)</c> pairs. Live: its Transaction is not a Reversal and has not been reversed
-    /// (fixes/ledger-write-guards.md Decision 1). Runs after the leg Accounts are locked.
-    /// </summary>
-    private async Task<bool> HasLaterSecurityActivityAsync(
-        Domain.Entities.Transaction original,
-        CancellationToken cancellationToken)
-    {
-        if (original.SecurityLegs.Count == 0)
-        {
-            return false;
-        }
-
-        var holdings = original.SecurityLegs
-            .Select(leg => (leg.AccountId, leg.InstrumentId))
-            .ToHashSet();
-        var accountIds = holdings.Select(holding => holding.AccountId).Distinct().ToList();
-        var instrumentIds = holdings.Select(holding => holding.InstrumentId).Distinct().ToList();
-
-        var later = await (
-            from leg in db.TransactionSecurityLegs.AsNoTracking()
-            join transaction in db.Transactions.AsNoTracking() on leg.TransactionId equals transaction.Id
-            where accountIds.Contains(leg.AccountId)
-                  && instrumentIds.Contains(leg.InstrumentId)
-                  && transaction.Id > original.Id
-                  && transaction.Type != TransactionType.Reversal
-                  && transaction.ReversedByTransactionId == null
-            select new { leg.AccountId, leg.InstrumentId })
-            .Distinct()
-            .ToListAsync(cancellationToken);
-
-        return later.Any(row => holdings.Contains((row.AccountId, row.InstrumentId)));
     }
 
     private Task<IdempotencyRecord?> FindRecordAsync(int tenantId, Guid key, CancellationToken cancellationToken) =>

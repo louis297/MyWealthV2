@@ -120,12 +120,14 @@ public class ReverseAnyOrderTests : TestBase
         var outbox = await OutboxCountAsync();
         await CreatedAsync(await CustodialHttp.ReverseAsync(world.Token, deposit));
         var plainReverse = await OutboxCountAsync() - outbox;
-        var facts = await FactsAsync([.. world.A.Values]);
+        // The original's header gains its Reversal; every other Transaction keeps its header, cash and quantities.
+        Guid[] others = [world.A["A1"], world.A["A3"], world.A["A4"], world.A["A5"]];
+        var facts = await FactsAsync(others);
         outbox = await OutboxCountAsync();
 
         await CreatedAsync(await CustodialHttp.ReverseAsync(world.Token, world.A["A2"]));
 
-        (await FactsAsync([.. world.A.Values])).ShouldBe(facts);
+        (await FactsAsync(others)).ShouldBe(facts);
         (await OutboxCountAsync() - outbox).ShouldBe(plainReverse);
         var check = await ReadAsync(world.Tenant.PublicId);
         check.GetProperty("agrees").GetBoolean().ShouldBeTrue();

@@ -357,7 +357,7 @@ public class PostOrderFillsTests : TestBase
     }
 
     [Test]
-    public async Task AFill_CannotBeReversedByHand_AndTheHandTradeBeforeItIsLockedByIt()
+    public async Task AFill_CannotBeReversedByHand_AndTheHandTradeBeforeIt_NoLongerIsBlockedByIt()
     {
         var world = await OrderWorld.CreateAsync();
         var handBuy = await OrderHttp.InsertHoldingAsync(world.AccountId, world.InstrumentId, 40m);
@@ -372,8 +372,8 @@ public class PostOrderFillsTests : TestBase
 
         (await CustodialHttp.ErrorsAsync(reverseFill)).Values.SelectMany(messages => messages)
             .ShouldContain("This transaction was written by the platform and cannot be reversed by hand.");
-        (await CustodialHttp.ErrorsAsync(reverseHand)).Values.SelectMany(messages => messages)
-            .ShouldContain("A later transaction changed this holding. Reverse the later transactions first.");
+        // Reverse-in-any-order R4, orders R37: a later fill no longer blocks the hand reverse of an earlier trade.
+        reverseHand.StatusCode.ShouldBe(HttpStatusCode.Created, await reverseHand.Content.ReadAsStringAsync());
     }
 
     [Test]
