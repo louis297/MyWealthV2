@@ -495,7 +495,7 @@ The partitions of this slice are `Transactions`, `Broker`, `TradeSettlements`, `
 
 ## 11. Locked in this spec
 
-No new ADR. [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) names this case in its context ("a Transaction that is not the latest security activity on its holding is taken out by a Reversal") and already says that a ledger replay runs in the same database transaction as its cause (rule 7).
+No new ADR. [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) names this case in its context ("a Transaction that is not the latest security activity on its holding is taken out by a Reversal") and already says that a ledger replay runs in the same database transaction as its cause (rule 7). Its context and links are brought up to date with this spec (§12); its decision stands as written.
 
 | Item | Lock |
 | --- | --- |
@@ -538,7 +538,7 @@ Each point states the recommendation, written into the rules above, and the alte
 - **A valuation of a past day still reads as booked.** A day between a Transaction and its Reversal shows the original, and with any Transaction reversible that span can be long (account-valuation R5, roadmap Q8).
 - **A split entered late, before backdated-entries, counted legs dated after it.** Its change was the new total less the quantity of now. R9 tests the order of the walk and the order of writing, so the reverse of a leg that was written before such a split and dated after it is not refused by R9, and the holding then ends at a quantity the split did not state. Such rows are a fixed set, and the ledger check does not list them: a quantity that nobody stated is not a fault.
 - **The Reverse button shows on a Transaction that will be refused.** It did before, for the order rule. The sentence of the 400 now says which date stands in the way.
-- **ADR 0022 says "this is refused today".** Its context is dated and is not rewritten (docs README, "ADRs are the exception").
+- **ADR 0022 says "this is refused today".** The second case of its context names the order rule as a refusal of today. The ADR was written on 2026-11-29 for this roadmap and is edited in place while the roadmap is worked through, so the sentence changes with this spec (§12). No decision of the ADR changes.
 - **Each reverse reads the legs of each of its holdings once for the check and once for the replay**, and a hand reverse that takes cash on an External account reads the cash legs of its Account. That is the cost backdated-entries accepted for an entry.
 - **A fault has a second way out.** ledger-replay ("Found while writing") said that a person can reverse the entry that breaks a walk only while it is the latest security activity. From this slice on that entry can be reversed in any position, when no other fault is left (R10).
 
@@ -561,6 +561,7 @@ The plan. Each doc is changed in place when this spec is accepted.
 | Doc | Change |
 | --- | --- |
 | [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) | §5 LR4: the spec line. §7: Q6 and Q7 are written as rules here. §1.3: the third bullet is closed. §2: "Reversal". §8 row 4: accepted. §9: the docs this spec changed |
+| [adr/0022](../adr/0022-derived-cost-restated-in-place.md) | Context, the second case: a Transaction that is not the latest security activity is taken out by a Reversal, which this spec allows and follows with a ledger replay. Consequences: LR4 is built. Links: this spec. No rule of the decision changes |
 | [fixes/ledger-write-guards.md](../fixes/ledger-write-guards.md) | Decision 1: replaced by this spec; its row stays. Decision 2: the message is no longer sent. Decision 3: the place of the check is that of R1 here. "Client pages": the Reverse sentence. Out of scope, "Rebuilding a holding's cost": the reverse it refused is now accepted |
 | [posting.md](posting.md) | R11: the order rule goes; the reverse check; a ledger replay after every reverse with a security leg, on both custody modes; on an External account the cash of a hand reverse is checked after the place of the original. §8.2: the refusals. History row |
 | [holdings.md](holdings.md), [buy-sell.md](buy-sell.md), [split.md](split.md) | R15, R16 and R14: the sentence "only the latest security activity on a holding can be reversed" is replaced by the reverse check; the ledger replay follows on both custody modes. buy-sell R16 and holdings R15: a fill, an in-kind transfer, an entitlement posting and a reinvested dividend no longer block a reverse by being later. History rows |
