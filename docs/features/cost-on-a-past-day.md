@@ -1,6 +1,6 @@
 ---
 title: Cost on a past day
-status: review
+status: accepted
 phase: 2
 language: en
 owner: ""
@@ -43,7 +43,7 @@ The holding walk ([ledger-check](ledger-check.md) R3–R13) already works the co
 
 New: Domain function `HoldingWalk.WalkAt` and enum `ValuationCostStatus`; five fields on a valuation line and on a stored valuation line; script `0066_stored_valuation_cost.sql` (five columns on `StoredValuationLines`). Changed: `AccountPositions` reads the security legs of the Account once and takes the ledger quantity and the cost of each line from that one read. No route, query parameter, permission, problem code, domain event, `TransactionType`, port, job or setting. No portal page and no simulator change.
 
-**Status is `review` (2026-11-30).** The fourteen points of §11 are recommendations and wait for confirmation. The changes to other docs listed in §12 are the plan; they are made when this spec is accepted. It is not a build contract.
+**Status is `accepted` (2026-11-30).** The fourteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
 
 ---
 
@@ -305,7 +305,7 @@ Invariants:
 
 Domain events: none.
 
-[domain-model.md](../domain-model.md) §8.22, §8.23 and §8.25 get these changes when this spec is accepted (§12).
+[domain-model.md](../domain-model.md) §8.22, §8.23 and §8.25 have these changes (§12).
 
 ---
 
@@ -331,7 +331,7 @@ No other table changes. `StoredValuations`, `ValuationRuns` and `Accounts.Valued
 
 The read of a day now takes every security leg of the Account booked before the day ended, with the `Id`, `BookedAt`, `Type`, `ReversedByTransactionId` and `OriginalTransactionId` of its Transaction and the `BookedAt` of the other Transaction of a pair. Before, it was one grouped sum. The legs are already indexed by `AccountId`. No index is added.
 
-[database-design.md](../database-design.md) §11.22 gets the columns when this spec is accepted (§12).
+[database-design.md](../database-design.md) §11.22 has the columns (§12).
 
 ---
 
@@ -494,9 +494,9 @@ No new ADR. [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) says that 
 | Script | `0066_stored_valuation_cost.sql` |
 | Routes, permissions, problem codes, events, ports, jobs, settings | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Confirmed on 2026-11-30, every one as recommended. Each point states the recommendation, written into the rules above, and the alternative that was not taken.
 
 1. **The cost of a day is the holding walk cut at the end of the day, and a pair is left out only when both are booked before the cut** (R3–R5). This is roadmap Q8. Recommended: the quantity of a day is read as booked (account-valuation R5), and a cost that left the pair out would be the cost of a different holding: on 20 March of example 1 the line would show 350 shares and the cost of 320. Alternative: leave every reversed pair out, as the ledger check does (roadmap Q2), and accept that the two figures of such a day do not belong together.
 2. **The walk reads facts only** (R7). Recommended: the stored cost of a releasing leg is the cost of the walk of now, and a reverse made later restates it; read on an earlier day it gives a figure that never was (1,795 on 25 March of example 1). With facts only, the cost of a past day of a Custodial account never changes, which is what lets it be stored (R23). Alternative: sum the stored cost of the legs booked before the day, which is cheaper and wrong after any restatement.
@@ -539,7 +539,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted.
+Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 
 | Doc | Change |
 | --- | --- |

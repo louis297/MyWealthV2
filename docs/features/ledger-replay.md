@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-29
-last_updated: 2026-11-29
+last_updated: 2026-11-30
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../adr/0022-derived-cost-restated-in-place.md
@@ -159,7 +159,7 @@ What the examples show:
 
 - A check when a Transaction is written, and a ledger replay inside a create. A backdated entry is still accepted with no check, and its release still comes from the `Holdings` row: roadmap LR3
 - The reversal order rule. This slice left it as it was; it went with [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
-- Cost on a past day: LR5. Period close: LR6
+- Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30). Period close: LR6
 - Repairing a holding whose walk has a fault. It is reported (R9)
 - Cash. An Account whose cash was below 0 at a step stays listed by the ledger check. Nothing in cash is derived (R36)
 - Restating a fact: a quantity, the cost of a fact leg, a cash amount, a fee, an FX rate, a tax amount, a `bookedAt` (R3)
@@ -633,7 +633,7 @@ Still open, not this slice:
 - The check of a backdated entry, a ledger replay inside a create and inside a hand reverse on an External account, the Transaction that causes it on the record, and what the Transaction item and the Adviser Portal show for a restated leg: [backdated-entries](backdated-entries.md) (accepted 2026-11-29)
 - Reverse in any order: [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
 - A TenantAdmin reader, a Back Office page, a stored run and a job, if a repair stays in use after LR4
-- Cost on a past day: LR5. Period close, which would bound how far back a restatement reaches: LR6
+- Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30). Period close, which would bound how far back a restatement reaches: LR6
 
 ---
 

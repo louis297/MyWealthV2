@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-11-26
+last_updated: 2026-11-30
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -125,7 +125,7 @@ What the example shows:
 - Changing or deleting a stored valuation, for any reason: a late or corrected price or rate, a corporate action posted late, an adjustment. Roadmap §6: step 4 decides what a fee does when its base would change
 - Valuing today or yesterday, or any day after the last final day, and an option to allow it
 - Funds under management per day as a route, a series of a scope (a Customer, an Adviser's book, the firm), the fold into the reporting currency, charts and the Adviser Balances Report for a past date: [valuation-history.md](valuation-history.md) (roadmap V4)
-- Cost, average cost and unrealised gain on a past day (ledger replay)
+- Cost, average cost and unrealised gain on a past day: [cost-on-a-past-day.md](cost-on-a-past-day.md) (ledger replay roadmap LR5) stores them from its first run on
 - Income earned but not posted (roadmap Q8)
 - The advisory fee itself (business roadmap step 4)
 - An Adviser Portal or Customer Portal page; a TenantAdmin page for the runs
@@ -170,9 +170,9 @@ What the example shows:
 | --- | --- |
 | R6 | **Value through a date.** To value an account through date `D` (at most the last final day), the platform takes each day from the day after `valuedThrough` (or the first day) up to the earlier of `D` and the last day (R3), in order. For each day `d`, in one database transaction: it locks the Account row as every posting does (posting R22), reads `valuedThrough` again under the lock, and when `d` is the day after it, works out the valuation of `d` by `ValueAccount.ForDayAsync` (account-valuation §7), stores it with its lines (R8) and sets `valuedThrough` to `d`. When `valuedThrough` is already `d` or later, it stores nothing for `d`. An account already valued through its last day is left as it is. |
 | R7 | **Exactly once.** Each `(Account, day)` has at most one stored valuation, whoever asks and however often. Held by R6 and a unique index. A repeat run, or a manual run and the daily job on the same Tenant at the same time, stores nothing twice. |
-| R8 | **What is stored.** The valuation as `ValueAccount` returned it, nothing recomputed: the day, the Account's currency, `cash`, `holdingsValue`, `total`, `complete` and `unvaluedCount` (account-valuation R16), and one line per line of the valuation with the Instrument, `quantity`, `ledgerQuantity`, `status`, the price row it read (amount, currency, date, source), `marketValue`, the rate row it read (rate, date, source), and `value`, each `null` where the valuation has none (account-valuation R14, R21). With them: the run that stored it and the time it was stored (`valuedAt`). Symbol and name are not stored; a read takes them from the Instrument. |
+| R8 | **What is stored.** The valuation as `ValueAccount` returned it, nothing recomputed: the day, the Account's currency, `cash`, `holdingsValue`, `total`, `complete` and `unvaluedCount` (account-valuation R16), and one line per line of the valuation with the Instrument, `quantity`, `ledgerQuantity`, `status`, the price row it read (amount, currency, date, source), `marketValue`, the rate row it read (rate, date, source), `value`, and `costStatus`, `cost`, `costCurrency`, `averageCost` and `unrealisedGain` ([cost-on-a-past-day.md](cost-on-a-past-day.md) R21), each `null` where the valuation has none (account-valuation R14, R21). With them: the run that stored it and the time it was stored (`valuedAt`). Symbol and name are not stored; a read takes them from the Instrument. |
 | R9 | **An incomplete day is stored** with its mark. A day with a line that is not `Valued` is stored with `complete` `false`, its `unvaluedCount` and the status of each line, and `valuedThrough` moves past it. It is not valued again. A reader of the stored row sees that it is partial and which holding was left out (account-valuation R16). |
-| R10 | **Never changed.** A stored valuation and its lines are never updated or deleted: not when a missing price or rate row is inserted later (market-data-history R4), not when a corporate action with an earlier ex-date is posted later (account-valuation R13), not when an adjustment or a Reversal is booked, not when the Account is closed or the Instrument disabled. At the moment it is stored it equals the read `GET /accounts/{id}/valuation?date=` of that account and day; afterwards the two differ only in those cases. |
+| R10 | **Never changed.** A stored valuation and its lines are never updated or deleted: not when a missing price or rate row is inserted later (market-data-history R4), not when a corporate action with an earlier ex-date is posted later (account-valuation R13), not when an adjustment or a Reversal is booked, not when a ledger replay restates a leg (its stored cost stays, [cost-on-a-past-day.md](cost-on-a-past-day.md) R23), not when the Account is closed or the Instrument disabled. At the moment it is stored it equals the read `GET /accounts/{id}/valuation?date=` of that account and day; afterwards the two differ only in those cases. |
 | R11 | **An empty day is stored.** A day with cash 0 and no holding is stored like any other: `cash` 0, no line, `total` 0, `complete` `true`. So every day from the first day to `valuedThrough` has a row, and a missing row always means "not valued yet". |
 | R12 | **A failure.** A failure while an account's day is valued or stored (any exception) rolls that day back and is logged with the account PublicId and the day. The run stops that account there, so no later day of it is valued before the failed one, and goes on with the next account. The next run starts the account at the failed day again. |
 
@@ -190,7 +190,7 @@ What the example shows:
 | ID | Rule |
 | --- | --- |
 | R17 | **Series.** `GET /accounts/{id}/valuations` → list envelope of `{ date, currency, cash, holdingsValue, total, complete, unvaluedCount }`, newest day first. Optional filters: `from` and `to` (days, inclusive, as `yyyy-MM-dd`; not a date → 400 `errors.From` / `errors.To`; `from` after `to` → 400 `errors.From`) and `complete` (`true` / `false`). `page` default 1, `pageSize` default 20, at most 100. An External account, or a Custodial account not valued yet, → an empty page. |
-| R18 | **One day.** `GET /accounts/{id}/valuations/{date}` → the stored item: the item of account-valuation R21 (`accountId`, `date`, `currency`, `cash`, `holdings`, `holdingsValue`, `total`, `complete`, `unvaluedCount`), each line with the symbol and name of its Instrument now, plus `runId` and `valuedAt`. `holdings` is sorted as there. `{date}` not a date → 400 `errors.Date`; no stored valuation of that day → 404. |
+| R18 | **One day.** `GET /accounts/{id}/valuations/{date}` → the stored item: the item of account-valuation R21 (`accountId`, `date`, `currency`, `cash`, `holdings`, `holdingsValue`, `total`, `complete`, `unvaluedCount`), each line with the symbol and name of its Instrument now and the five cost fields as stored ([cost-on-a-past-day.md](cost-on-a-past-day.md) R24; `NotRecorded` and four `null`s on a line stored before it), plus `runId` and `valuedAt`. `holdings` is sorted as there. `{date}` not a date → 400 `errors.Date`; no stored valuation of that day → 404. |
 | R19 | **Every caller sees every field.** Whoever may read the Account sees every field of R17 and R18, the Customer included (account-valuation R21). |
 | R20 | **Account item.** Gains `valuedThrough` (a date or `null`). `null` on an External account. Every caller who can read the Account sees it. |
 | R21 | **A read only.** R17 and R18 write nothing, take no lock and take no `Idempotency-Key`. |
@@ -214,7 +214,7 @@ Policies: the two of R1 (new). Grants: as R1.
 | Type | Kind | Change |
 | --- | --- | --- |
 | `StoredValuation` | Entity (new, `src/Domain/Valuations`) | `TenantId`, `AccountId`, `Date`, `Currency`, `Cash`, `HoldingsValue`, `Total`, `Complete`, `UnvaluedCount`, `ValuationRunId`, `ValuedAt`, `Lines`. `From(tenantId, accountId, valuation, runId, at)` copies an `AccountValuation` (R8); there is no other way to build one, and no method changes one (R10). `long` id, no audit columns, like `InterestAccrual` |
-| `StoredValuationLine` | Entity (new) | `InstrumentId`, `Quantity`, `LedgerQuantity`, `Status` (`ValuationLineStatus`), the price (amount, currency, date, source), `MarketValue`, the rate (rate, date, source), `Value`. Copied from one line of the valuation |
+| `StoredValuationLine` | Entity (new) | `InstrumentId`, `Quantity`, `LedgerQuantity`, `Status` (`ValuationLineStatus`), the price (amount, currency, date, source), `MarketValue`, the rate (rate, date, source), `Value`, and `CostStatus` (`ValuationCostStatus`), `Cost`, `CostCurrency`, `AverageCost`, `UnrealisedGain` ([cost-on-a-past-day.md](cost-on-a-past-day.md) §5). Copied from one line of the valuation |
 | `ValuationRun` | Aggregate (new) | `TenantId`, `PublicId`, `ThroughDate`, `Trigger`, `RanByUserId?`, `StartedAt`, `CompletedAt?`, `AccountsProcessed`, `AccountsFailed`, `DaysValued`, `DaysIncomplete`. `Start(...)`, `Complete(counts, at)` once |
 | `ValuationRunTrigger` | Enum (new) | `Scheduled = 0`, `Manual = 1` |
 | `ValuationRules` | Static (existing) | Adds `LastFinalDay(today)`: `today` minus 2 days (R4), the latest day `d` for which `MarketDataRow.IsFinal(d, today)` is true |
@@ -314,6 +314,7 @@ Forward only. Do not add EF migrations.
 | FxDate | date | yes | |
 | FxSource | nvarchar(50) | yes | As `FxRates.Source` |
 | Value | decimal(18,4) | yes | CHECK `(Status = 0 AND Value IS NOT NULL) OR (Status <> 0 AND Value IS NULL)` |
+| CostStatus, Cost, CostCurrency, AverageCost, UnrealisedGain | | | Added by script `0066_stored_valuation_cost.sql` ([cost-on-a-past-day.md](cost-on-a-past-day.md) §6.1). A line stored before it has `CostStatus` 2 (`NotRecorded`) |
 
 No back-fill: no account is valued before the first run, and `ValuedThrough` starts `null` everywhere. The first run values the past (R16).
 
@@ -542,7 +543,6 @@ Still open, not this slice:
 - What a fee does with an incomplete or missing day, and with a base that a later price would change (business roadmap step 4)
 - Stored valuations of External accounts (period close, custodial-roadmap X3)
 - Moving the manual trigger to the `worker` queue
-- Cost and unrealised gain on a past day (ledger replay)
 
 ---
 
@@ -553,3 +553,13 @@ Made when this spec was accepted (2026-11-26):
 [account-valuation.md](account-valuation.md) (R13: a stored valuation is made from the day before yesterday on; §2 Out and "Still open": the V3 rows point here), [accounts.md](accounts.md) (`valuedThrough` on the account item), [account-closure.md](account-closure.md) (a Closed Custodial account is valued through the day its closure completed, note), [custody-mode-grouping.md](custody-mode-grouping.md) and [net-worth.md](net-worth.md) (funds under management of a past day is R26 here; "daily snapshots" in Out point here, the series stays V4), [back-office.md](../backoffice/back-office.md) (BO34, BO35), [api-design.md](../api-design.md) (§3.1 two permission rows, §6 resource rows, a new §7.18 Valuations, a §7.6 note on `valuedThrough` and the two account routes, change log), [domain-model.md](../domain-model.md) (§8.5 `ValuedThrough`, §8.23 the stored valuation and the run), [database-design.md](../database-design.md) (§11.22 and the change log), [architecture.md](../architecture.md) (§10 the `worker` job and queue), [function-plan.md](../function-plan.md) §5.4 ("daily snapshots" is no longer open), [glossary.md](../glossary.md) (the review terms become accepted; "Funds under management" gains its past-day reading; "Final row" and "Valuation" point at the stored valuation), [features/README.md](README.md) row status, [future-plans.md](../future-plans.md) §1 (step 3 is done when this lands; step 4 can open), and [valuation-roadmap.md](../roadmaps/valuation-roadmap.md) (Q5 reworded by point 1, §5 V3, §8).
 
 When it landed (2026-11-26): [custody-modes.md](custody-modes.md) §9.1 (the seeded Sell and TransferIn, the open date and the cash balance of the demo Custodial account).
+
+---
+
+## 13. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/valuation-run.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-11-30 | [cost-on-a-past-day.md](cost-on-a-past-day.md) | R8, R18: a stored line carries the five cost fields. R10: a later reverse or ledger replay does not change a stored cost. §5: `StoredValuationLine`. §6: script `0066` and its columns. §2 Out and "Still open": closed |

@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-29
-last_updated: 2026-11-29
+last_updated: 2026-11-30
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../future-plans.md
@@ -154,7 +154,7 @@ What the examples show:
 - Any write. Restating the cost of a leg or of a `Holdings` row, a record of a restatement, a rebuild trigger and the ADR on derived cost: roadmap LR2
 - A check when a Transaction is written. A backdated entry is still accepted without a check against the position on its date: LR3
 - The reversal order rule. This slice left it as it was; it went with [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
-- Cost on a past day, and a walk cut at a day (roadmap Q8): LR5
+- Cost on a past day, and a walk cut at a day (roadmap Q8): `HoldingWalk.WalkAt` of [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30)
 - Period close: LR6
 - A stored result: no run, no job, no mark on a holding or an Account, no history of earlier checks
 - The tax cost in NZD. It is its own walk per Customer ([tax-cost-threshold.md](tax-cost-threshold.md)); only the release formula is shared
@@ -271,7 +271,7 @@ New folder `src/Domain/Ledger`.
 | Type | Kind | Change |
 | --- | --- | --- |
 | `AverageCost` | Static rule (new) | `Release(cost, quantityOut, quantityBefore, decimalPlaces)` (R10). The one place the average-cost release is worked out |
-| `HoldingLeg` | Value (new) | What the walk needs of one security leg: the internal id and the `PublicId` of its Transaction, `BookedAt`, the `TransactionType`, whether the Transaction is reversed, the signed quantity and the stored cost. Application fills it |
+| `HoldingLeg` | Value (new) | What the walk needs of one security leg: the internal id and the `PublicId` of its Transaction, `BookedAt`, the `TransactionType`, whether the Transaction is reversed, the signed quantity and the stored cost. Application fills it. `PairBookedAt`, the `bookedAt` of the other Transaction of a reversed pair, is read by `HoldingWalk.WalkAt` only ([cost-on-a-past-day](cost-on-a-past-day.md) §5); the ledger check leaves it empty |
 | `HoldingWalk` | Static (new) | `Walk(legs)` → `HoldingWalkResult`. R4–R13. It reads no clock and no store |
 | `HoldingWalkStep`, `HoldingWalkResult` | Values (new) | A step: the leg, whether it releases, `QuantityAfter`, `CostAfter`, `ExpectedCost`, `Differs`. The result: the steps, `Quantity`, `Cost`, `LeftOut`, the fault with its step, or none |
 | `HoldingWalkFaultKind` | Enum (new) | `ReleaseFromNothing = 0`, `NegativeQuantity = 1`, `NegativeCost = 2`, `CostWithoutQuantity = 3` |
@@ -530,7 +530,7 @@ Still open, not this slice:
 - The write, the record of a restatement and the ADR on derived cost: [ledger-replay](ledger-replay.md) and [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) (accepted 2026-11-29)
 - The check of a backdated entry, and a `Split` before which an entry is dated: [backdated-entries](backdated-entries.md) (accepted 2026-11-29)
 - Reverse in any order: [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
-- A walk cut at the end of a day (roadmap Q8): LR5
+- A walk cut at the end of a day (roadmap Q8): `HoldingWalk.WalkAt` of [cost-on-a-past-day](cost-on-a-past-day.md) (accepted 2026-11-30)
 - A stored run, a job, a TenantAdmin reader and a Back Office page, if the check stays in use after LR2
 - An index for the read on a large Tenant
 
@@ -561,3 +561,13 @@ Each doc was changed in place when this spec was accepted (2026-11-29).
 ## 13. Suggested commits
 
 Removed when the slice landed (2026-11-29). The commits are in git.
+
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/ledger-check.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-11-30 | [cost-on-a-past-day.md](cost-on-a-past-day.md) | §2 Out and "Still open": a walk cut at a day is `HoldingWalk.WalkAt` there. §5: `HoldingLeg.PairBookedAt` |
