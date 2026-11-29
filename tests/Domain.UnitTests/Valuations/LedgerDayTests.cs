@@ -31,6 +31,21 @@ public class LedgerDayTests
         (instant < LedgerDay.End(Day)).ShouldBeFalse();
     }
 
+    /// <summary>Outside-date booking R12: one tick of 100 nanoseconds before the end of the day.</summary>
+    [Test]
+    public void Last_IsTheLastTickOfTheDay()
+    {
+        var day = new DateOnly(2026, 12, 7);
+
+        var last = LedgerDay.Last(day);
+
+        last.ShouldBe(DateTimeOffset.Parse("2026-12-07T23:59:59.9999999Z"));
+        last.Offset.ShouldBe(TimeSpan.Zero);
+        (last < LedgerDay.End(day)).ShouldBeTrue();
+        (last > new DateTimeOffset(2026, 12, 7, 23, 59, 59, TimeSpan.Zero).AddTicks(9_999_998)).ShouldBeTrue();
+        LedgerDay.Of(last).ShouldBe(day);
+    }
+
     [Test]
     public void AnInstantWithAnOffset_IsTakenInUtc()
     {
