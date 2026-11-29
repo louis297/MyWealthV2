@@ -521,6 +521,38 @@ public class BffApiTests
     }
 
     [Test]
+    public async Task Session_ProxiesPeriodClose_AndPassesTheForbiddenOfWebApiThrough()
+    {
+        // period-close §9 (bff-adviser-portal §8.3): /period-close is on the prefix allow-list; the BFF does not filter
+        // by role, so a caller without period-close.manage gets the 403 of webapi.
+        var id = Guid.NewGuid();
+        _api.Scripts["/period-close/changes"] = (HttpStatusCode.OK, """{"items":[],"page":1,"pageSize":20,"totalCount":0}""");
+        _api.Scripts[$"/period-close/changes/{id}"] = (HttpStatusCode.Forbidden, "");
+
+        foreach (var (method, path, expected) in new[]
+                 {
+                     (HttpMethod.Get, "/api/period-close/changes", HttpStatusCode.OK),
+                     (HttpMethod.Post, "/api/period-close/changes", HttpStatusCode.OK),
+                     (HttpMethod.Get, $"/api/period-close/changes/{id}", HttpStatusCode.Forbidden)
+                 })
+        {
+            using var request = new HttpRequestMessage(method, path);
+            request.Headers.TryAddWithoutValidation("Cookie", _sessionCookie);
+            if (method != HttpMethod.Get)
+            {
+                request.Headers.TryAddWithoutValidation(RequestHeader, "1");
+                request.Content = new StringContent("""{"closedThrough":"2026-03-31"}""", System.Text.Encoding.UTF8, "application/json");
+            }
+
+            var response = await _bff.SendAsync(request);
+            response.StatusCode.ShouldBe(expected, path);
+        }
+
+        _api.Calls.Count(call => call.Path == "/period-close/changes").ShouldBe(2);
+        _api.Calls.ShouldContain(call => call.Path == $"/period-close/changes/{id}");
+    }
+
+    [Test]
     public async Task Session_ProxiesRebalances_ReadsConfirmAndCancel()
     {
         // bff-adviser-portal amendment 2026-11-23 (rebalances): /rebalances is on the prefix allow-list.
