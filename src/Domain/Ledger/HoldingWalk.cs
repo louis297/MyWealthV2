@@ -140,8 +140,25 @@ public static class HoldingWalk
 
     /// <summary>Backdated-entries R4, R12: the walk cut after every leg whose <c>BookedAt</c> is not later than
     /// <paramref name="bookedAt"/>.</summary>
-    public static HoldingPosition PositionAt(IEnumerable<HoldingLeg> legs, DateTimeOffset bookedAt) =>
-        new(0m, 0m, null, null, false);
+    public static HoldingPosition PositionAt(IEnumerable<HoldingLeg> legs, DateTimeOffset bookedAt)
+    {
+        var all = legs.ToList();
+
+        // R4: a new entry has the highest id, so a leg of the same instant falls before its place.
+        var before = Walk(all.Where(leg => leg.BookedAt <= bookedAt));
+        var later = all
+            .Where(leg => leg.BookedAt > bookedAt && !IsLeftOut(leg))
+            .OrderBy(leg => leg.BookedAt)
+            .ThenBy(leg => leg.TransactionId)
+            .ToList();
+        var stated = later.FirstOrDefault(leg => IsStatedQuantity(leg.Type));
+        return new HoldingPosition(before.Quantity, before.Cost, before.Fault, stated, later.Count > 0);
+    }
+
+    /// <summary>Backdated-entries R16: a <c>Split</c>, <c>Bonus</c> or <c>Scrip</c> leg stores a change worked out from
+    /// a stated total.</summary>
+    public static bool IsStatedQuantity(TransactionType type) =>
+        type is TransactionType.Split or TransactionType.Bonus or TransactionType.Scrip;
 
     /// <summary>R11, after <c>ReleaseFromNothing</c>: the faults of the state after a leg, in their order.</summary>
     private static HoldingWalkFaultKind? Fault(decimal quantity, decimal cost) =>

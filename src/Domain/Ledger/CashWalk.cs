@@ -27,7 +27,11 @@ public sealed record CashWalkResult(IReadOnlyList<CashStep> Steps, decimal Balan
 {
     /// <summary>Backdated-entries R8: the first step at or after the step of <paramref name="transactionId"/> whose
     /// balance is below 0, or none.</summary>
-    public CashStep? FirstBelowZeroFrom(int transactionId) => null;
+    public CashStep? FirstBelowZeroFrom(int transactionId)
+    {
+        var from = Steps.ToList().FindIndex(step => step.TransactionId == transactionId);
+        return from < 0 ? null : Steps.Skip(from).FirstOrDefault(step => step.BalanceAfter < 0m);
+    }
 }
 
 /// <summary>
