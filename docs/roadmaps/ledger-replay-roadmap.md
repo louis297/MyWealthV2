@@ -1,0 +1,287 @@
+---
+title: Ledger replay roadmap
+status: note
+language: en
+created: 2026-11-29
+updated: 2026-11-29
+related:
+  - ../future-plans.md
+  - ../glossary.md
+  - custodial-roadmap.md
+  - valuation-roadmap.md
+  - fif-roadmap.md
+  - ../fixes/ledger-write-guards.md
+  - ../known-issues/custodial-account-gaps.md
+  - ../adr/0021-outside-parties-behind-ports.md
+  - ../features/ledger-check.md
+  - ../features/posting.md
+  - ../features/holdings.md
+  - ../features/buy-sell.md
+  - ../features/split.md
+  - ../features/leg-accounts.md
+  - ../features/custody-modes.md
+  - ../features/adjustments.md
+  - ../features/transaction-source.md
+  - ../features/trade-settlement.md
+  - ../features/in-kind-transfers.md
+  - ../features/corporate-actions.md
+  - ../features/interest-run.md
+  - ../features/account-valuation.md
+  - ../features/valuation-run.md
+  - ../features/tax-year-events.md
+  - ../features/tax-cost-threshold.md
+  - ../features/fif-report.md
+---
+
+# Ledger replay roadmap
+
+This document plans ledger replay: rebuilding the cost of a holding by walking its Transactions again in order, and the things that need it. These are the items X2 ("cancel and rebook, replay") and X3 (period close) that [custodial-roadmap.md](custodial-roadmap.md) §13.1 moved out of the custodial plan on 2026-11-25, because they are not about Custodial accounts only.
+
+It was written to answer one question first: is ledger replay one feature, or something heavier? The answer is heavier (§1). The rest of the document plans it.
+
+How to use this document:
+
+- It is a `note`, not a build contract. Each item in §5 needs its own discussion and Feature Spec (or ADR) before any work starts. Do not create tables, routes or handlers from this file.
+- Names in this file are working names. They become glossary terms only when a spec adopts them. "Ledger replay" and "Latest security activity" are glossary terms already; the spec of LR1 added "Holding walk", "Cash walk", "Releasing leg", "Walk fault" and "Ledger check" (accepted 2026-11-29).
+- The decisions in §7 were confirmed in discussion on 2026-11-29, every one as recommended. The first spec that needs one writes it as a rule and may refine it.
+- The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29; its spec was accepted and landed the same day. Nothing else is opened, and no step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
+
+---
+
+## 1. Assessment
+
+### 1.1 One feature or several
+
+**Several.** Ledger replay is seven items. The first two are the engine. The other five are what the engine is for. Of those, LR6 is a choice and LR7 is decided not to open (Q11). Reasons:
+
+1. **The engine is the small part.** Walking the legs of one holding in order and releasing cost at the average is a short Domain function. `TaxCostLedger` already does it per Customer in NZD ([tax-cost-threshold](../features/tax-cost-threshold.md) R5–R9). The work is in what each use changes.
+2. **Ledger replay has no behaviour of its own.** Nobody asks for "a replay". They ask to enter an old trade, to reverse a trade that is not the last one, to see the cost on a past day, or to close a year. Each is a behaviour change with its own rules, callers, refusals and tests.
+3. **It changes a rule that every ledger spec leans on.** Posted legs are never updated ([posting](../features/posting.md) R10). The cost that a `Sell` or a `StockOut` releases is stored on its security leg, and the `Holdings` cost is the sum of the legs ([holdings](../features/holdings.md) R14). A rebuild must restate those legs or move that figure somewhere else (Q3). The projection is updated from nine places today. That decision needs an ADR before any spec.
+4. **The two custody modes need opposite things.** On an External account the past already changes, because the caller sets `bookedAt`, and nothing is stored about the past. Ledger replay there repairs figures that are wrong today (§2). On a Custodial account the past never changes, and several kinds of stored result rely on that (§2). A write in the past there needs one rule per stored result.
+5. **An accepted spec is a build contract.** One spec would fix how cost is restated, what a backdated entry is checked against, when a reverse is allowed and what a closed period refuses, before the first of them has been checked against a worked example.
+
+### 1.2 Two things under one name
+
+Earlier documents say "replay" for two different things. This plan keeps them apart.
+
+| | Ledger replay | A write in the past |
+| --- | --- | --- |
+| What it is | Working out the cost of one holding again from its legs, in order | A Transaction whose `bookedAt` is earlier than activity that is already posted |
+| What it changes | Cost only: the cost of each leg that releases cost, and the cost of the `Holdings` row | The cash and the quantities of every day from that date on, and so everything computed from them |
+| What it never changes | Cash, quantity, a fee, an FX rate, a tax amount | — |
+| Where it happens today | Nowhere | On External accounts, unchecked (§2). Never on Custodial accounts |
+
+Ledger replay makes the cost right after a write in the past, or after a Transaction is taken out of the middle. It does not decide whether that write is allowed. That is a separate rule in LR3, LR4, LR6 and LR7.
+
+Cash never needs a ledger replay. A cash balance is a plain sum, and there is no stored balance column ([posting](../features/posting.md) R9). What cash needs is a check along the same ordered walk: was the balance below 0 at any step?
+
+### 1.3 What forces it
+
+**Nothing on the business roadmap.** [future-plans.md](../future-plans.md) §9 says ledger replay opens when §1 needs a write in the past. Step 6 did not ([fif-roadmap.md](fif-roadmap.md) §1.2). The two steps left do not either: the advisory fee (step 4) reads the stored valuations of Custodial accounts, and the performance report (step 5), as its row describes it, needs values and cash flows, not cost. Step 5 has no plan yet, so this is to be checked when it opens.
+
+So this plan is a choice, not a precondition. What it would fix is real, and all of it exists today:
+
+- The cost of a holding on an External account follows the order of writing, not the dates (§2).
+- A backdated entry is not checked against the position on its date ([ledger-write-guards](../fixes/ledger-write-guards.md), Out of scope).
+- A security Transaction can be reversed only while it is the latest security activity on its holding. A broken trade that is not the latest is left for a person to adjust ([trade-settlement](../features/trade-settlement.md) R30, `LaterActivity`).
+- A reported tax year can still change on an External account ([fif-roadmap.md](fif-roadmap.md) Q15).
+
+---
+
+## 2. Where we start (2026-11-29)
+
+| Area | Today | Where |
+| --- | --- | --- |
+| Cash balance | The sum of the cash legs. No stored column. Checked `≥ 0` as it is now, when a write lands | posting R9 |
+| Quantity of a holding | The sum of the signed quantities of the security legs. Checked `≥ 0` as it is now | holdings R13, R14 |
+| Cost of a holding | `Holdings` cost is the sum of the cost of the security legs. `HoldingProjection.SyncAsync` writes it, called from nine places | holdings R14 |
+| A leg that adds cost | Its cost is a fact: price × quantity on a `Buy`, the caller's cost on `StockIn`, `OpeningHoldings`, an in-kind transfer `In` and a migration batch, the signed `costChange` of an `Adjustment` | buy-sell R15, in-kind-transfers R25, adjustments R10 |
+| A leg that releases cost | `Sell`, `StockOut`, a sell fill and an in-kind transfer `Out` store `−released`, worked out from the `Holdings` row at the moment of writing: `released = Round(cost × quantity ÷ quantity held, 4)`. One function, `AverageCost.Release`, for posting, the holding walk and the tax cost | buy-sell R15; ledger-check R10 |
+| A leg with no cost | `Split`, `Bonus`, `Scrip` and a corporate action entitlement store cost `0` | split R12 |
+| Posted rows | Never updated or deleted. The one exception is the single write of `ReversedByTransactionId` | posting R10 |
+| Reversal | Opposite legs; the cost is copied with the opposite sign. Allowed only for the latest security activity on each holding, in the order of writing | posting R11, ledger-write-guards Decision 1 |
+| `bookedAt` on an External account | The caller's, any instant up to now. No check against the position on that date. A `StockOut` dated before the `StockIn` that funds it is accepted | custody-modes R11, ledger-write-guards |
+| `bookedAt` on a Custodial account | The server's, read after the Account lock. Every flow books at the time it processes its record; the outside dates are in detail rows | custody-modes R10, R12; ADR 0021 rule 10 |
+| **Two orders** | The released cost on a leg follows the order of writing (`Transactions.Id`). The tax cost follows `bookedAt`, then the id. On an External account with a backdated entry the two walks give a different cost for the same legs | tax-year-events R8 |
+| Ordered walks that exist | `TaxLedger` and `TaxCostLedger`: per Customer, in NZD, a reversed Transaction and its Reversal left out. The holding walk, per `(Account, Instrument)` in the quote currency, a reversed pair left out; the cash walk, per Account, as booked. Reads; they write nothing | tax-year-events R7, R8; tax-cost-threshold R5; ledger-check R3–R16 |
+| Position of a past day | Cash and quantity as sums of the legs booked before the day ended, as booked. On an External account it can be below 0; such a quantity is not valued | account-valuation R4, R5, R8 |
+| Cost on a past day | Not available | account-valuation R17 |
+| Stored results that rely on a past that does not change | On Custodial accounts: interest accruals and `interestAccruedThrough`; stored valuations and `valuedThrough`; entitlements, fixed from the `Holdings` rows when an action becomes effective; the runs of the bank and custodian reconciliations. On both modes: report executions | interest-run R16–R19; valuation-run R5, R10; corporate-actions R22; bank-reconciliation R15 |
+| Holdings damaged before the reversal guard | Left as they are | ledger-write-guards Decision 8 |
+| History on a Custodial account | Cannot be entered through the API. The seed builds it | [known-issues/custodial-account-gaps.md](../known-issues/custodial-account-gaps.md) |
+| Period close | None. The stored report execution is the only record of what was reported | fif-report R11 |
+
+---
+
+## 3. Target
+
+The plan is done, as far as it is opened, when these hold:
+
+1. **One order.** The cost of a holding is the result of one walk in the order of [tax-year-events](../features/tax-year-events.md) R8, on either custody mode, and the `Holdings` row always equals it (LR1, LR2).
+2. **A checked past.** A Transaction with a `bookedAt` earlier than posted activity is accepted only when no cash balance and no quantity falls below 0 at any later step (LR3).
+3. **Reverse in any order.** A Transaction that may be reversed can be reversed whatever was posted after it, unless what is left would be invalid (LR4).
+4. **Cost on a past day** is a read (LR5).
+5. **A closed period stays closed** (LR6, a choice).
+6. **The past of Custodial accounts stays as it is.** A flow keeps booking at the time it processes its record (Q11). LR7 records what the other answer would take.
+
+---
+
+## 4. Principles
+
+Working rules the plan assumes. Each is open to change in the spec that first needs it.
+
+| # | Principle | Why |
+| --- | --- | --- |
+| W1 | **One ordering key:** `bookedAt`, then the internal Transaction id. | Decided by tax-year-events R8 for this purpose. Cost, the checks and the tax year then read the same history. |
+| W2 | **Facts and derived figures.** The quantity of every leg and the cost of a leg that adds cost are facts. The cost of a leg that releases cost, and the `Holdings` row, are derived. Only ledger replay restates a derived figure, and nothing restates a fact. | A sale does not say what the shares cost. The history before it does. |
+| W3 | **The scope is one holding**, an `(Account, Instrument)`. A ledger replay never crosses Accounts. | The average is per holding. A `StockIn`, an in-kind transfer and a migration batch bring their cost as a fact, so nothing flows from one Account's cost into another's. |
+| W4 | **A function first.** The walk is a Domain function with no I/O, as `TaxLedger` is. The write stores what the function returns. | It can be tested from a worksheet before any posted row is touched. |
+| W5 | **In the same database transaction as its cause**, under the Account lock. | holdings R14. The projection is never out of step with the legs. |
+| W6 | **A ledger replay changes cost only.** A later Transaction keeps its cash, its fee, its FX rate and its tax as posted. | They were facts when they were booked: the price paid, the fee charged. |
+| W7 | **The sum still holds.** After a ledger replay the `Holdings` cost equals both the walk and the sum of the cost of the legs. | Every test and reader that uses the sum keeps working (holdings R14). |
+| W8 | **A stored result of the past is not restated.** A stored valuation, an interest accrual, an entitlement and a report execution stay as written. A write that would contradict one is refused or is corrected by a new entry in the present. | valuation-run R10, interest-run R18. A fee or a tax figure must be explained later by the same numbers. |
+| W9 | **Every restatement leaves a record:** what caused it, which legs changed, the cost before and after. | It is the second exception to posting R10. A changed figure with no trace is not acceptable in a ledger. |
+| W10 | **Worked example first.** Each item is worked by hand before its spec is written, and the numbers become the tests. | The working method of future-plans §1. |
+
+---
+
+## 5. Items
+
+### LR1. Holding walk and ledger check
+
+- **What:** a Domain function that walks the security legs of one holding in the order of W1. It returns the quantity and the cost after each leg, the cost each releasing leg should carry, and any fault: a quantity below 0 at a step, or a release from nothing. A second function does the same for the cash of an Account and returns the first step below 0. On top of them, a read that lists the holdings whose stored cost differs from the walk, and the Accounts with a fault. No write.
+- **Why first:** it shows how many holdings disagree today and why, before anything is restated. It also proves the function against the worksheet.
+- **Depends on:** nothing.
+- **Decided:** a reversed pair is left out of the walk (Q2); this item is a spec of its own (Q13).
+- **Also decide:** one shared release function for posting, the walk and the tax cost; who may call the read (recommended: SystemAdmin, per Tenant); whether a Custodial account can show a difference at all, since the order of writing and the order of W1 should be the same there.
+- **Worked example:** the case of [ledger-write-guards](../fixes/ledger-write-guards.md) Problem 1; one holding with a buy, a sell, a buy entered later and dated earlier, a split and a reversed pair; a `StockOut` dated before its `StockIn`.
+- **Spec:** [ledger-check](../features/ledger-check.md) (`accepted` 2026-11-29, landed 2026-11-29). Two Domain functions with no I/O: the holding walk over the security legs of one `(Account, Instrument)`, and the cash walk over the cash of one Account. A releasing leg is the leg of a `Sell` or a `StockOut`; every other leg is a fact, an `Adjustment` too. The walk gives the cost each releasing leg should carry and says whether the stored cost differs. Four faults, two more than this item names: a release from nothing, a quantity below 0, a cost below 0 and a cost left with no quantity; after the first one no cost is worked out. One release function, `AverageCost.Release`, for posting, the walk and the tax cost. The ledger check is `GET /tenants/{tenantId}/ledger-check` for a SystemAdmin (`tenants.manage`, no new permission): it lists the holdings that differ or have a fault, with every step, and the Accounts whose cash was below 0 at a step. Both custody modes are walked; a Custodial account is expected to show nothing, and the spec names two cases that could break that. It refines one point of this plan: the cash walk is as booked and counts a reversed pair, where the holding walk leaves it out (its point 5). Nothing is stored and nothing is written. Its points 1 to 13 were confirmed on 2026-11-29, every one as recommended.
+
+### LR2. Rebuild and repair
+
+- **What:** the write. For one holding it stores the result of LR1: the cost of each releasing leg and the `Holdings` row, with a record of the restatement (W9). A manual trigger rebuilds one holding or every holding of a Tenant.
+- **Changes:** an ADR on derived cost and posting R10 (Q3); the record of a restatement (Q4); a holding whose walk has a fault is reported and not rebuilt.
+- **Closes:** "Repairing holdings that an earlier out-of-order reverse already left with a wrong cost" and "Rebuilding a holding's cost by replaying its transactions in order" (ledger-write-guards, Out of scope).
+- **Depends on:** LR1.
+- **Also decide:** what happens to a reader that kept an old figure, such as a stored report execution (W8: nothing); whether the trigger is a SystemAdmin route or a script.
+- **Amends:** posting R10, holdings R14 and R15, buy-sell R15 and R16, domain-model §8.6.
+
+### LR3. Backdated entries on External accounts
+
+- **What:** a hand entry whose `bookedAt` is earlier than posted activity on its holding or on its Account's cash is checked along the walk and, when it has a security leg, followed by a ledger replay of the holding in the same database transaction. From then on the cost of an External holding follows the dates.
+- **Changes:** the check (Q5): no quantity and no cash balance below 0 at any step from the entry's instant on, else 400 and nothing is written; the released cost of the new leg comes from the walk at its own place, not from the `Holdings` row; every create route with a `bookedAt` (`/transactions`, `/transactions/transfer`, `/transactions/fx`, `/transactions/dividend`).
+- **Closes:** "Backdating" (ledger-write-guards, Out of scope; custody-modes, Out).
+- **Depends on:** LR2.
+- **Also decide:** posted rows that already fail the check (recommended: they stay, as ledger-write-guards Decision 8, and LR1 lists them); a Transaction with legs on two Accounts; whether the response says that later legs were restated.
+- **Risk to test:** two entries of the same instant; an entry dated before the Account was created.
+
+### LR4. Reverse in any order
+
+- **What:** the rule "only the latest security activity can be reversed" goes. A reverse of an older security Transaction posts the Reversal and rebuilds the holding without the pair. It is refused only when the walk without the pair has a fault.
+- **Changes:** ledger-write-guards Decision 1 is replaced; the broken trade of trade-settlement R30 no longer ends as `LaterActivity`; the glossary term "Latest security activity" loses its use.
+- **Depends on:** LR2. On an External account also LR3, for the check.
+- **Decided:** nobody new may reverse: a person reverses the sources that are hand-reversible today, and a flow reverses its own write (Q6); "cancel and rebook" stays two requests (Q7).
+- **Also decide:** the `bookedAt` of the Reversal (today the server's time).
+- **Amends:** posting R11, holdings R15, buy-sell R16, split R14, trade-settlement R30, transaction-source R13 (unchanged, cited).
+
+### LR5. Cost on a past day
+
+- **What:** a read. A line of a valuation of a past day gets its cost, average cost and unrealised gain, from the walk cut at the end of that day.
+- **Depends on:** LR1 only. It writes nothing, so it can open before LR2. Until LR3 lands, a figure of an External account can differ from the `Holdings` row of today.
+- **Decided:** a reversed pair is read as booked: a day between the two shows the original (Q8).
+- **Also decide:** whether a stored valuation carries cost from the day this lands (recommended: yes, from that day on; earlier rows are not back-filled, W8).
+- **Closes:** the first row of [valuation-roadmap.md](valuation-roadmap.md) §6, without tax lots and without cost in NZD.
+- **Amends:** account-valuation R17, valuation-run R8.
+
+### LR6. Period close
+
+- **What:** a date per Tenant. No Transaction is written with a `bookedAt` on or before it.
+- **Why its own item:** it is a guard on `bookedAt`, not a use of the engine. It bounds how far back LR3 and LR4 can reach.
+- **Depends on:** nothing. It is most useful after LR3.
+- **Decided:** a TenantAdmin sets it, and it can move back with a record (Q9); a Transaction booked in a closed period cannot be reversed (Q10).
+- **Also decide:** the unit: a date, a month end or a tax year.
+- **After it:** stored valuations of External accounts become possible for closed days ([valuation-roadmap.md](valuation-roadmap.md) Q6), and a reported tax year stops changing ([fif-roadmap.md](fif-roadmap.md) Q15). Each is a follow-up to its own spec, not part of this item.
+
+### LR7. The past of Custodial accounts
+
+- **What:** a flow books at its outside date (the value date of a deposit, the trade date of a fill) instead of the time it was processed, and history can be entered. This is the revisit of custodial-roadmap D2 and the last row of the known issue.
+- **Why it is the heavy one:** every stored result of §2 was written on the rule that the past of a Custodial account does not change. Each needs an answer: a deposit dated before `interestAccruedThrough` changes day balances that were already accrued; a fill dated before `valuedThrough` contradicts a stored valuation; a holding that appears on a past day was not there when an entitlement set was fixed.
+- **Depends on:** LR2, LR6.
+- **Decided:** not opened (Q11, 2026-11-29).
+
+---
+
+## 6. What this plan leaves out
+
+| Item | Where it goes |
+| --- | --- |
+| Tax lots, first in first out, any cost rule other than the average | Not planned. The threshold test uses the average ([tax-cost-threshold](../features/tax-cost-threshold.md) R7) |
+| Realised gain per sale, and a realised gain report | Not planned. After LR2 it is a read: proceeds less the released cost of the leg |
+| Cost in NZD | It exists as a read for the threshold test (tax-cost-threshold). No stored figure |
+| Restating a stored valuation, an accrual or a report execution | Never (W8) |
+| A checkpoint or a snapshot to shorten the walk | Not planned. A walk reads the legs of one holding. Revisit only if a holding grows long enough to matter |
+| Editing a posted Transaction in place | Never. A correction is a Reversal and a new entry (posting R10) |
+| A Reversal of a Reversal | Unchanged: refused (posting R11) |
+| Review of a backdated entry by a second person | Not planned |
+| Changing a past price or FX rate | Unchanged ([valuation-roadmap.md](valuation-roadmap.md) §6) |
+
+---
+
+## 7. Decisions
+
+Every question is **decided** (2026-11-29), as recommended. Q1 was decided earlier, by tax-year-events R8. The answer is what the items in §5 assume; the first spec that needs one writes it as a rule and may refine it. [ledger-check](../features/ledger-check.md) writes Q1 (R4), Q2 (R5), Q12 (R17, R21; one function for both modes, as a read) and Q13 as rules. It refines one point: the cash walk is as booked, and a reversed pair counts there (ledger-check R15).
+
+| # | Question | Answer | First needed by |
+| --- | --- | --- | --- |
+| Q1 | In which order are the legs walked? | `bookedAt`, then the internal Transaction id (tax-year-events R8, 2026-11-28) | LR1 |
+| Q2 | Does a reversed Transaction count in the walk? | No. The Transaction and its Reversal are both left out, as in tax-year-events R7. Their legs stay exact opposites, so they cancel in the sum (W7) | LR1 |
+| Q3 | Where does a restated cost live? | On the leg, restated in place: a second named exception to posting R10, for the cost of a releasing leg only, written in an ADR. Rejected: moving the released cost into its own table (every writer and reader of leg cost changes); never restating and posting a cost-only correction in the present (the past stays wrong, and each backdated entry adds Transactions that every walk must ignore) | LR2 |
+| Q4 | Is a restatement recorded? | Yes: one row per ledger replay with its cause, and one row per changed leg with the cost before and after (W9) | LR2 |
+| Q5 | What is a backdated entry checked against? | Every step of the walk from its instant on: no quantity of the holding and no cash balance of the Account below 0. Refused otherwise. Rejected: accepting it with a mark, which is what happens today without the mark | LR3 |
+| Q6 | Who may reverse out of order? | Nobody new. A person reverses what transaction-source R13 allows today. A flow reverses its own write. Only the order rule goes | LR4 |
+| Q7 | Is "cancel and rebook" one command? | No. A reverse and a new entry stay two requests. LR4 only makes the first one possible. Add one command only when a portal page needs it | LR4 |
+| Q8 | How is a reversed pair read on a past day? | As booked: the walk is cut at the end of the day, and a pair is left out only when both fall before the cut. A day between the two shows the original, with its quantity and its cost, as account-valuation R5 does for the quantity. With the cut at now this is Q2 | LR5 |
+| Q9 | Who sets the close date, and can it move back? | A TenantAdmin sets it. It can move back, with a record of who and when. A learning project needs a way out of a wrong close | LR6 |
+| Q10 | Can a Transaction of a closed period be reversed? | No. The tax year read leaves a reversed pair out, so a reverse would change a closed year. The correction is a new entry in the open period | LR6 |
+| Q11 | Does LR7 open? | No. Custodial accounts keep booking at the time of processing. The outside dates are already kept in detail rows, and the cost of the gap is small: interest starts a day late, and a migration batch brings balances, not history. If it is ever reopened, the starting point is that a write may be dated no earlier than the day after the earliest stored-through marker of its Account | LR7 |
+| Q12 | Does the same engine run on Custodial accounts? | Yes, one function for both modes. On a Custodial account it restates only after LR4, because there the order of writing is the order of W1 | LR2 |
+| Q13 | Is LR1 a spec of its own or part of LR2? | Its own. It adds no script, and its numbers should be accepted before any posted leg is changed | LR1 |
+
+---
+
+## 8. Recommended order and tracking
+
+Each step depends only on earlier steps. Step 1 landed (2026-11-29). No other step is opened.
+
+| Step | Item | Closes | Spec | Status |
+| --- | --- | --- | --- | --- |
+| 1 | LR1 holding walk and ledger check | — | [ledger-check](../features/ledger-check.md) | accepted and landed (2026-11-29) |
+| 2 | LR2 rebuild and repair, with the ADR of Q3 | The two repair lines of ledger-write-guards, Out of scope | — | not opened |
+| 3 | LR3 backdated entries on External accounts | "Backdating" (ledger-write-guards, custody-modes) | — | not opened |
+| 4 | LR4 reverse in any order | ledger-write-guards Decision 1; `LaterActivity` of trade-settlement R30 | — | not opened |
+| any time after 1 | LR5 cost on a past day | valuation-roadmap §6, first row | — | not opened |
+| any time | LR6 period close | valuation-roadmap Q6, fif-roadmap Q15 (each through a follow-up) | — | not opened; a choice |
+| parked | LR7 the past of Custodial accounts | custodial-roadmap D2; "History cannot be entered" | — | not planned (Q11, decided 2026-11-29) |
+
+Steps 1 to 4 are the part that repairs what is wrong or refused today. They can stop after any step: each leaves the ledger consistent.
+
+Steps 4 and 5 of the business roadmap ([future-plans.md](../future-plans.md) §1) do not depend on this plan, and this plan does not depend on them.
+
+---
+
+## 9. Existing documents each item touches
+
+| Document | Change | Item |
+| --- | --- | --- |
+| [features/posting.md](../features/posting.md) | R10: the second exception. R11: the order rule goes. R24: a past `bookedAt` is checked | LR2, LR4, LR3 |
+| [features/holdings.md](../features/holdings.md), [features/buy-sell.md](../features/buy-sell.md), [features/split.md](../features/split.md) | The released cost of a leg is derived; reverse in any order | LR2, LR4 |
+| [fixes/ledger-write-guards.md](../fixes/ledger-write-guards.md) | Decision 1 replaced; three lines of Out of scope closed | LR2, LR3, LR4 |
+| [features/custody-modes.md](../features/custody-modes.md) | R11: the check on a past `bookedAt`. R10 stays (Q11) | LR3 |
+| [features/trade-settlement.md](../features/trade-settlement.md) | R30: a broken trade with later activity is reversed | LR4 |
+| [features/account-valuation.md](../features/account-valuation.md), [features/valuation-run.md](../features/valuation-run.md) | Cost on a line; stored valuations of External accounts after a close | LR5, LR6 |
+| [features/tax-year-events.md](../features/tax-year-events.md), [features/fif-report.md](../features/fif-report.md) | A closed tax year no longer changes | LR6 |
+| [features/interest-run.md](../features/interest-run.md), [features/corporate-actions.md](../features/corporate-actions.md), [adr/0021](../adr/0021-outside-parties-behind-ports.md) | None. Only if LR7 were reopened | LR7 |
+| [known-issues/custodial-account-gaps.md](../known-issues/custodial-account-gaps.md), [custodial-roadmap.md](custodial-roadmap.md) D2 | "History cannot be entered" is not planned to close; D2 stands (Q11) | now |
+| [features/buy-sell.md](../features/buy-sell.md) R15, [features/holdings.md](../features/holdings.md) R14, [features/tax-cost-threshold.md](../features/tax-cost-threshold.md) R7, [fixes/ledger-write-guards.md](../fixes/ledger-write-guards.md) Decision 8, [features/account-valuation.md](../features/account-valuation.md) R8, [features/custody-modes.md](../features/custody-modes.md) R12, [features/tenants.md](../features/tenants.md), [architecture.md](../architecture.md) §9 | The shared release function; the ledger check lists what is wrong and repairs nothing (changed by ledger-check, 2026-11-29) | LR1 |
+| [domain-model.md](../domain-model.md), [database-design.md](../database-design.md), [api-design.md](../api-design.md), [glossary.md](../glossary.md) | With each spec | all |
+| [future-plans.md](../future-plans.md) §9, [custodial-roadmap.md](custodial-roadmap.md) X2 and X3, [glossary.md](../glossary.md) "Ledger replay", [README.md](../README.md) | Point here | now |

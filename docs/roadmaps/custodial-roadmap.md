@@ -3,10 +3,11 @@ title: Custodial accounts roadmap
 status: note
 language: en
 created: 2026-11-19
-updated: 2026-11-28
+updated: 2026-11-29
 related:
   - ../future-plans.md
   - fif-roadmap.md
+  - ledger-replay-roadmap.md
   - ../adr/0020-account-custody-mode.md
   - ../features/custody-modes.md
   - ../features/account-custody-mode.md
@@ -389,8 +390,8 @@ A Custodial `FxConversion` priced by an FX provider with a spread, instead of th
 | Item | What | Note |
 | --- | --- | --- |
 | X1 | Review of an adjustment by a second person | The first status on a Transaction, as [posting.md](../features/posting.md) §1 describes. Balances, holdings and reports must ignore an unapproved row. Large; do after the flows. **Spec:** [adjustment-review.md](../features/adjustment-review.md) (accepted and landed 2026-11-25). Its §11 decides, every point as recommended: the review is on an adjustment request at `/adjustment-requests`, approved before anything is posted, and a Transaction gets no status (this replaces "the first status on a Transaction" and makes the item small); request and approval both take `transactions.adjust`, and the approver is not the requester; only a TenantAdmin requests; the approval posts the `Adjustment` in one database transaction with the new source `AdjustmentRequest`, checked again under the Account lock; a request reserves nothing; `POST /transactions/adjustment` is removed; an `Adjustment` is never reversed by hand, and the opposite request corrects it; an account closure waits for open requests; the Development seed gets a second TenantAdmin in the demo firm. |
-| X2 | Cancel and rebook, replay | Rebuilding positions by replaying Transactions in order. Deferred (future-plans §9). Needed for tax lots and backdating. Moved to the business roadmap (§13.1). Its ordering key is decided: `bookedAt`, then the internal Transaction id, as the tax year walk uses it ([tax-year-events.md](../features/tax-year-events.md) R8). |
-| X3 | Period close | A date per Tenant before which nothing may be written. After X2. |
+| X2 | Cancel and rebook, replay | Rebuilding positions by replaying Transactions in order. Deferred (future-plans §9). Needed for tax lots and backdating. Moved to the business roadmap (§13.1). Its ordering key is decided: `bookedAt`, then the internal Transaction id, as the tax year walk uses it ([tax-year-events.md](../features/tax-year-events.md) R8). Planned in [ledger-replay-roadmap.md](ledger-replay-roadmap.md) (LR1 to LR5, LR7). |
+| X3 | Period close | A date per Tenant before which nothing may be written. After X2. Planned as LR6 of [ledger-replay-roadmap.md](ledger-replay-roadmap.md), which finds that it does not depend on X2. |
 | X4 | Third-party payments | See D14. |
 
 Not in this plan: replay, tax lots and NZD cost, the FIF report (the cost in NZD exists as a read for the threshold test, [tax-cost-threshold.md](../features/tax-cost-threshold.md); tax lots stay out), multi-currency cash in one account (future-plans §5), a valuation-only record for property and loans, the legal structure of the holder (individual, joint, trust, company), real bank or broker connections, and the advisory fee (future-plans §1 step 4), which can use Custodial accounts as its base once B and O exist.
@@ -454,7 +455,7 @@ Each question has a status. Decided items were confirmed in discussion on 2026-1
 | # | Question | Status and answer | First needed by |
 | --- | --- | --- | --- |
 | D1 | Does the platform pull signals, or do outside parties push to an inbound endpoint? | **Decided:** pull only in the first version, through ports and `worker` jobs (P2). Push is not built. A simulated push may be added later as its own item, once a flow runs on pull. | F2 |
-| D2 | When is a flow's Transaction booked? | **Decided:** at processing time, with outside dates in detail rows (P4). Booking at the outside date needs balance checks as of a date, which needs replay; revisit after X2. | F2 |
+| D2 | When is a flow's Transaction booked? | **Decided:** at processing time, with outside dates in detail rows (P4). Booking at the outside date needs balance checks as of a date and a rule for every stored result of the past. It is LR7 of [ledger-replay-roadmap.md](ledger-replay-roadmap.md), decided not to open (its Q11, 2026-11-29), so this answer stands. | F2 |
 | D3 | How do instructions sit with posting §1 ("maker-checker is a status on the same row, not a second resource")? | **Decided:** instructions (withdrawal, order, in-kind transfer) are separate aggregates that talk to an outside party; the Transaction is posted when the outside party confirms. Posting §1 stays the rule for reviewing a ledger entry itself (X1). The B6 spec amends posting §1 to say this. Amended by [adjustment-review.md](../features/adjustment-review.md) (accepted 2026-11-25): the review of an adjustment is also on a record of its own, the adjustment request, although it talks to no outside party. No Transaction gets a status, and posting §1 no longer plans one. | B6 |
 | D4 | New types (`Deposit`, `Withdrawal`) or the existing `TransferIn` / `TransferOut` with a source? | **Decided:** keep the existing types and add the source. Renames go with the type route moves (future-plans §4), for both modes at once. | B4 |
 | D5 | Who operates suspense, approvals, reconciliation and adjustments? | **Decided:** new permissions mapped to TenantAdmin first. A separate operations role (ADR 0013 amendment) only when one TenantAdmin doing everything gets in the way of the four-eyes rule. | F3 |
@@ -504,7 +505,7 @@ Each step depends only on earlier steps. "Closes" names the matrix cell or known
 | 16 | An end-to-end run across all parties; the scenario library of S0 | every party | — | — | next; not specified |
 | 17 | X1 adjustment review | — | The second person's approval of target 2 | [adjustment-review](../features/adjustment-review.md) | accepted and landed 2026-11-25 |
 | parked | O4 order aggregation, O5 FX through an outside party | S2 | — | — | not planned (§13.1) |
-| moved | X2 replay, X3 period close | — | "History cannot be entered" (X2) | — | with [future-plans.md](../future-plans.md) §1 (§13.1) |
+| moved | X2 replay, X3 period close | — | "History cannot be entered" (X2) | — | with [future-plans.md](../future-plans.md) §1 (§13.1); planned in [ledger-replay-roadmap.md](ledger-replay-roadmap.md) |
 
 Steps 9, 10 (10a, then 10b) and 13 do not depend on each other or on the bank stage beyond steps 1–3; they can move earlier if a demo needs them. Step 10 is the one to move first if a seeded instrument announces a split (see the known issue).
 
@@ -518,7 +519,7 @@ Every flow of the plan has landed. Of the five conditions of §2, four held afte
 | Step 17: X1 adjustment review | Landed 2026-11-25 | It completes condition 2. §10 called it large because it added the first status on a Transaction, which balances, holdings and reports would then have to ignore. Since §10 was written, three flows have put a second person's approval on a record of their own, before any Transaction exists: withdrawals, migration batches and in-kind transfers. [adjustment-review.md](../features/adjustment-review.md) follows that pattern and amends [posting.md](../features/posting.md) §1 and D3. |
 | O4 order aggregation and allocation | Parked | Nothing depends on it. It changes orders, trade settlement and the custodian reconciliation together. Open it only as a topic of its own. |
 | O5 FX through an outside party | Parked | Nothing depends on it, and §8 already calls it low priority. A Custodial `FxConversion` stays a hand entry at the reference rate, and the known difference `FxConversions` of B7. |
-| X2 replay, X3 period close | Moved out of this plan | They are not about Custodial accounts only. Replay is what booking at an outside date (D2), backdating and tax lots need, so it opens when the business roadmap needs a write in the past ([future-plans.md](../future-plans.md) §1). Step 6, the FIF report, does not: it reads the Transactions in order and writes nothing ([fif-roadmap.md](fif-roadmap.md) §1.2, decided 2026-11-27). X3 follows X2. |
+| X2 replay, X3 period close | Moved out of this plan | They are not about Custodial accounts only. Replay is what booking at an outside date (D2), backdating and tax lots need, so it opens when the business roadmap needs a write in the past ([future-plans.md](../future-plans.md) §1). Step 6, the FIF report, does not: it reads the Transactions in order and writes nothing ([fif-roadmap.md](fif-roadmap.md) §1.2, decided 2026-11-27). X3 follows X2. Both are planned in [ledger-replay-roadmap.md](ledger-replay-roadmap.md) (`note`, 2026-11-29), none of it opened. |
 | X4 third-party payments | Unchanged | Refused (D14). No plan. |
 
 After steps 16 and 17 this plan is complete, and work returns to the business roadmap of [future-plans.md](../future-plans.md) §1. Step 2 is complete: income on External accounts landed 2026-11-27 with [external-income.md](../features/external-income.md). Next is step 3, historical valuation, which has its own plan: [valuation-roadmap.md](valuation-roadmap.md).

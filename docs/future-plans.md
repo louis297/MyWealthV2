@@ -3,7 +3,7 @@ title: Future plans
 status: note
 language: en
 created: 2026-11-10
-updated: 2026-11-28
+updated: 2026-11-29
 related:
   - README.md
   - function-plan.md
@@ -33,6 +33,8 @@ related:
   - roadmaps/valuation-roadmap.md
   - features/external-income.md
   - roadmaps/fif-roadmap.md
+  - roadmaps/ledger-replay-roadmap.md
+  - features/ledger-check.md
   - features/instrument-tax-attributes.md
   - features/tax-year-events.md
   - features/tax-cost-threshold.md
@@ -238,9 +240,9 @@ After slice 2, some writes on a Custodial account are still entered by hand or a
 - Orders, replacing the immediate `Buy` / `Sell`. Orders, fills and settlement are [features/orders.md](features/orders.md) (accepted 2026-11-23); settlement cash through the client money account and broken trades are [features/trade-settlement.md](features/trade-settlement.md) (accepted 2026-11-23); rebalance through orders is [features/rebalances.md](features/rebalances.md) (accepted 2026-11-23).
 - A controlled manual adjustment as the only hand-entered write.
 - A simulator of the outside parties (a bank first, then a broker) to drive these flows without real connections.
-- Rebuilding an account's position by replaying its transactions in order. Deferred until after the items above are under way.
+- Rebuilding an account's position by replaying its transactions in order. Deferred until after the items above are under way. Planned in [ledger-replay-roadmap.md](roadmaps/ledger-replay-roadmap.md) (`note`, 2026-11-29): seven items. Its first item, LR1, has landed (2026-11-29): [features/ledger-check.md](features/ledger-check.md), a walk of one holding in the order of the dates and a read that lists the holdings whose stored cost differs from it; it writes nothing. No other item is opened. Its decisions were confirmed on 2026-11-29. One of them is that a Custodial account keeps booking at processing time, so a flow does not book at its outside date and history is not entered there.
 
-Status on 2026-11-25: every flow in the list has landed. The roadmap has two steps left (an end-to-end run with the scenario library, and the review of an adjustment by a second person). Replay and period close are moved out of it: they open when §1 needs a write in the past. Step 6 was expected to be that point and is not: the FIF report reads the Transactions in order and writes nothing ([fif-roadmap.md](roadmaps/fif-roadmap.md) §1.2, decided 2026-11-27). After those two steps, work returns to §1 at what is left of step 2, then step 3 ([custodial-roadmap.md](roadmaps/custodial-roadmap.md) §13.1).
+Status on 2026-11-25: every flow in the list has landed. The roadmap has two steps left (an end-to-end run with the scenario library, and the review of an adjustment by a second person). Replay and period close are moved out of it: they open when §1 needs a write in the past. Their plan is [ledger-replay-roadmap.md](roadmaps/ledger-replay-roadmap.md); it finds that the steps left of §1 do not need one, so opening it is a choice (its §1.3). Step 6 was expected to be that point and is not: the FIF report reads the Transactions in order and writes nothing ([fif-roadmap.md](roadmaps/fif-roadmap.md) §1.2, decided 2026-11-27). After those two steps, work returns to §1 at what is left of step 2, then step 3 ([custodial-roadmap.md](roadmaps/custodial-roadmap.md) §13.1).
 
 Related: the advisory fee (§1 step 4) and platform billing (§8) can then use Custodial accounts as their base.
 

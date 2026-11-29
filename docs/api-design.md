@@ -338,6 +338,7 @@ This is not “a User with child collections”. Do not use `/users/{id}/adviser
 | FX rates | `/fx-rates` | GET (the stored rates of one directed pair; platform data). See features/market-data-history.md | Authenticated |
 | Tenants | `/tenants` | list / get / create / update / disable / enable | `tenants.manage` |
 | Client money accounts | `/tenants/{tenantId}/client-money-accounts` | list / get / create / disable / enable. See features/client-money-accounts.md; `bankConnection`, `bankFeed` in features/deposit-matching.md | `tenants.manage` |
+| Ledger check | `/tenants/{tenantId}/ledger-check` | GET (a read of the Tenant's holdings and Accounts whose walk disagrees with the stored figures; optional `accountId`; nothing stored). See features/ledger-check.md | `tenants.manage` |
 | Bank connections | `/bank-connections` | list (names and adapters from configuration). See features/deposit-matching.md | `tenants.manage` |
 | Market data connections | `/market-data-connections` | list (names, adapters, symbol suffixes from configuration, and the state of each price feed and corporate action feed). See features/simulated-instruments.md and features/corporate-actions.md | `tenants.manage` |
 | Corporate action announcements | `/corporate-action-announcements` | list (platform data, newest first; filters `connection`, `status`). See features/corporate-actions.md | `tenants.manage` |
@@ -436,6 +437,7 @@ Sub-resources and configuration lists of a Tenant, all `tenants.manage`, with no
 | --- | --- | --- |
 | `/tenants/{tenantId}/client-money-accounts` | list, get, create (201 `{ id }`), `POST …/{id}/disable`, `POST …/{id}/enable` (`rowVersion`). No PUT | One active row per currency and an account number active on one row only, else 400 `errors.Currency` / `errors.AccountNumber`. Create requires `bankConnection`, a name from configuration (else 400 `errors.BankConnection`). The item carries `bankConnection` and `bankFeed` (`{ lastSucceededAt, lastFailedAt, lastFailure }` or `null`). [features/client-money-accounts.md](features/client-money-accounts.md), [features/deposit-matching.md](features/deposit-matching.md) |
 | `/tenants/{tenantId}/safekeeping-accounts` | list, get, create, disable, enable. No PUT | One active per currency. [features/in-kind-transfers.md](features/in-kind-transfers.md) R2–R7 |
+| `GET /tenants/{tenantId}/ledger-check` | get (200 item) | Optional `accountId` (Account `PublicId`; not a GUID → 400 `errors.AccountId`; missing or another Tenant's → 404). Lists only what does not agree, with every step; not paged; read at `SNAPSHOT`; stores nothing. [features/ledger-check.md](features/ledger-check.md) R24–R27 |
 | `GET /bank-connections` | list | The configured bank connections, without secrets |
 | `GET /broker-connections` | list | The configured names with the state of each execution report feed and `settlementCurrencies` |
 | `GET /execution-reports` | list | The stored reports (filters `connection`, `status`) |
@@ -917,3 +919,4 @@ One row per change. The text of each change is in git (`git log -p -- docs/api-d
 | 2026-11-28 | FIF income (§6, §7.4): `fifIncome` and `holdings[].fifIncome` on the tax year item. No route, permission or problem code |
 | 2026-11-28 | FIF report (§7.8): the report `customer-fif`, its parameters `{ customerId, taxYear }` and its 400 cases; manual only. No route, permission or problem code |
 | 2026-11-28 | Tax year income summary (§7.4, §7.8): the fields `interest` and `income` of the tax year read; the report `customer-income-summary`, its parameters `{ customerId, taxYear }` and its 400 cases; manual only; not refused for `Overseas`. No route, permission or problem code |
+| 2026-11-29 | Ledger check (§6, §7.3): `GET /tenants/{tenantId}/ledger-check`, `tenants.manage`, optional `accountId`. No permission or problem code |
