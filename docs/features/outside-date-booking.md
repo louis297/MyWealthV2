@@ -56,7 +56,23 @@ It covers the first half of roadmap LR7, "a flow books at its outside date". It 
 
 New: `LedgerDay.Last`, `OpenDays` and `OutsideDateBooking` in Domain; script `0068_flow_ledger_replays.sql` (one CHECK). Changed: the posting of a deposit, of a payout, of an order fill and of an in-kind transfer; the daily interest job, which accrues through the last final day instead of yesterday. No route, permission, problem code, domain event, `TransactionType`, port, job or setting. No posted row is changed.
 
-**Status is `accepted` (2026-11-30).** The eighteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
+**Status is `accepted` (2026-11-30).** The eighteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. Landed 2026-11-30.
+
+Notes from landing:
+
+- §5: `LedgerDay.Last` is in `src/Domain/Valuations/LedgerDay.cs`. `OpenDays` (`First`, `Contains`) and `OutsideDateBooking` are in `src/Domain/Ledger`. `OutsideDateBooking` has `IsLate`, `Candidate`, `FitsCash` and `FitsHolding`; the candidate entry takes the internal id `OutsideDateBooking.CandidateTransactionId` (`int.MaxValue`), so it falls after every leg already booked at the same instant (R13). `FitsHolding` answers a `HoldingFit`: whether the leg fits, the position at the candidate, the leg with its cost (a release at `AverageCost.Release` of that position) and the plan of the holding with the leg. `LedgerReplay.Record` no longer refuses an `Entry` with no person; a `Repair` still needs one.
+- §6.1: the script drops and adds `CK_LedgerReplays_RanBy` again only while its definition is not yet `([Cause]<>(0) OR [RanByUserId] IS NOT NULL)`, so a second apply changes nothing.
+- §7: `FlowBookedAt` is a scoped service in `src/Application/Transactions/FlowBookedAt.cs`, with the records `FlowEntry`, `FlowSecurityLeg` and `FlowBooking` and the enum `FlowBookingReason` (R44, logged only). `DecideAsync` reads the clock once after the caller's Account lock, the dates of R6 (the latest `Completed` closure's `CompletedAt` among them), and on the dated path, in this order: the rate of the outside date when the record is in another currency (`IFxRate.GetRateDetailAsync`, stale by `FxConversionPricing.IsStale`, R21), the cash as booked (`EntryCashCheck.ReadAsync` with the reversed pairs kept, R16), the holding (`HoldingPositions.ReadLegsAsync`, R19, R20), an `Effective` or `Applied` corporate action of the Instrument with an `effectiveAt` after the candidate (R29), and the close date under the lock of period-close R15 (R30). `FlowEntry.CashAt` gives the cash step for a rate, so that a sale in another currency is checked at the rate of its day. The deposit (`BankDeposits.Entry`, both match paths), the payout (`BankPayouts`), the fill (`PostOrderFills.PostAsync`) and the in-kind transfer (`ProcessCustodyMovements`) call it; each keeps its checks of now as before and stamps every other time with `FlowBooking.Now`. A fill or a transfer booked on its outside date ends with `FlowLedgerReplay.AfterEntryAsync` (`src/Application/LedgerReplays`), which calls `ILedgerReplays.ReplayHoldingAsync` with the cause `Entry`, the Transaction and no person, and throws when the plan is `Fault` or `Unbalanced`. The daily job is `src/Infrastructure/Interest/InterestRunJob.cs`.
+- §10: the domain cases are `Valuations/LedgerDayTests`, `Ledger/OpenDaysTests`, `Ledger/OutsideDateBookingTests`, `Ledger/OutsideDateFitTests` (the fit cases of `OutsideDateBookingTests` in §10) and `Entities/LedgerReplayTests`. The functional cases are:
+  - `BankFeed/OutsideDateDepositTests` (example 1, the match by hand and the two-tenant case) and `BankFeed/OutsideDatePayoutTests` (example 2 and the two Reversals);
+  - `Broker/OutsideDateFillTests` (example 4, the cash fit, a `Pending` sale in another currency posted later at the rate of its trade date, and the corporate action of example 5);
+  - `InKindTransfers/OutsideDateTransferTests` (example 3, with the ledger check);
+  - `Interest/InterestRunTests.AnAccountAccruedThroughYesterday_IsLeftAsItIs_ByARunForTheLastFinalDay`;
+  - `Custody/ClosedPeriodFlowTests` (R30), `Custody/CustodialBookedAtTests` (R39) and `Custody/CustodialHandEntryTests`, which replaces `CustodialNoEntryCheckTests`.
+
+  The daily job's as-of date is tested in `Infrastructure.IntegrationTests` `AppliedSchema/InterestRunJobTests`, where the job runs, not in the Interest folder of the functional tests: the run for today less two days, and a run on the 2nd of a month for the month end before. The schema cases are in `AppliedSchema/LedgerReplayCausesSchemaTests`.
+- The functional tests use the platform clock. They read "today" once per fixture and move `Accounts.Created` five days back with the helper of the interest tests, since an account opened today has no open day before today (R6). Example 2 and example 4 move the rows that the platform books now to the day before with a direct update of `bookedAt`, and in example 4 T2 is a buy of 30 at 22.00 instead of a transfer. In example 3 F1 is written straight to the database as a buy of 100 at 10.00 and F2 is a sell fill of the order world, whose fee changes its cash and not its released cost.
+- The tests of example 5 and of R30, R39 were green as written, since `FlowBookedAt` already held the guards; the corporate action case fails when the guard of R29 is switched off.
 
 ---
 
@@ -600,15 +616,4 @@ Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 
 ## 13. Suggested commits
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. Script `0068_flow_ledger_replays.sql`, and `LedgerReplay.Record` with the cause `Entry` and no person.
-2. `LedgerDay.Last`, `OpenDays` and `OutsideDateBooking.Candidate` (example 1, example 5).
-3. `OutsideDateBooking.FitsCash` and `FitsHolding` (examples 2, 3, 4).
-4. The daily interest job accrues through the last final day.
-5. `FlowBookedAt`, and the deposit booked by it, by reference and by hand (example 1).
-6. The payout (example 2), and the Reversals that keep the platform time.
-7. The order fill: the instant, the released cost at its place and the ledger replay (example 4).
-8. The in-kind transfer, with the restated sale (example 3).
-9. The entitlement guard and the close date on the dated path (example 5).
-10. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap rows, the indexes and the root README.
+Removed when the slice landed (2026-11-30). The commits are in git.
