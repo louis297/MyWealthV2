@@ -38,7 +38,7 @@ public sealed class TenantDto
         AllowedCustodyModes = tenant.AllowedCustodyModes.Select(mode => mode.ToString()).ToList(),
         ClientMoneyCurrencies = clientMoneyCurrencies,
         BrokerConnection = tenant.BrokerConnection,
-        ClosedThrough = null,
+        ClosedThrough = tenant.ClosedThrough,
         IsActive = tenant.IsActive,
         RowVersion = Convert.ToBase64String(tenant.RowVersion ?? []),
         Created = tenant.Created

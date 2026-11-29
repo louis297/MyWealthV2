@@ -93,6 +93,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<LedgerReplayLeg> LedgerReplayLegs => Set<LedgerReplayLeg>();
 
+    public DbSet<CloseDateChange> CloseDateChanges => Set<CloseDateChange>();
+
     public DbSet<CorporateAction> CorporateActions => Set<CorporateAction>();
 
     public DbSet<CorporateActionEntitlement> CorporateActionEntitlements => Set<CorporateActionEntitlement>();
@@ -209,7 +211,14 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public void ClearTrackedChanges() => ChangeTracker.Clear();
 
-    public async Task LockAccountAsync(int accountId, CancellationToken cancellationToken)
+    public Task LockTenantAsync(int tenantId, CancellationToken cancellationToken) =>
+        ExecuteLockAsync("SELECT 1 FROM [Tenants] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = @id", tenantId, cancellationToken);
+
+    public Task LockAccountAsync(int accountId, CancellationToken cancellationToken) =>
+        ExecuteLockAsync("SELECT 1 FROM [Accounts] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = @id", accountId, cancellationToken);
+
+    /// <summary>Runs one locking read of a row by its key on the current database transaction.</summary>
+    private async Task<object?> ExecuteLockAsync(string sql, int id, CancellationToken cancellationToken)
     {
         var connection = Database.GetDbConnection();
         if (connection.State != ConnectionState.Open)
@@ -219,12 +228,12 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
         await using var command = connection.CreateCommand();
         command.Transaction = Database.CurrentTransaction?.GetDbTransaction();
-        command.CommandText = "SELECT 1 FROM [Accounts] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = @id";
+        command.CommandText = sql;
         var parameter = command.CreateParameter();
         parameter.ParameterName = "@id";
-        parameter.Value = accountId;
+        parameter.Value = id;
         command.Parameters.Add(parameter);
-        await command.ExecuteScalarAsync(cancellationToken);
+        return await command.ExecuteScalarAsync(cancellationToken);
     }
 
     public Task LoadCashLegsAsync(Transaction transaction, CancellationToken cancellationToken) =>

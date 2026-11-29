@@ -36,6 +36,7 @@ public static class RolePermissions
             Policies.TradeSettlementsManage,
             Policies.RebalancesRead, Policies.RebalancesConfirm,
             Policies.MigrationBatchesManage,
+            Policies.PeriodCloseManage,
             Policies.InKindTransfersRead, Policies.InKindTransfersRequest, Policies.InKindTransfersApprove,
             Policies.CustodyMovementsManage, Policies.CustodianReconciliationsManage,
             Policies.ReportsCustomerRead, Policies.ReportsCustomerCreate,
