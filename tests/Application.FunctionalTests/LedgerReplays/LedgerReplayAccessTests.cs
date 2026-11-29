@@ -1,0 +1,148 @@
+using System.Net;
+using MyWealthV2.Application.FunctionalTests.Accounts;
+using MyWealthV2.Application.FunctionalTests.Custody;
+using MyWealthV2.Application.FunctionalTests.Tenants;
+using static MyWealthV2.Application.FunctionalTests.LedgerChecks.LedgerCheckHttp;
+using static MyWealthV2.Application.FunctionalTests.LedgerReplays.LedgerReplayHttp;
+
+namespace MyWealthV2.Application.FunctionalTests.LedgerReplays;
+
+/// <summary>Ledger-replay R1, R2, R27 and §8.2 for <c>POST /ledger-replays</c>: who may repair, the 400 and 404 cases,
+/// and two tenants.</summary>
+[Parallelizable]
+public class LedgerReplayAccessTests : TestBase
+{
+    [Test]
+    public async Task Post_WithoutBearer_Returns401WithoutRedirect()
+    {
+        var response = await SendRepairAsync(accessToken: null, Body(Guid.NewGuid()));
+
+        response.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        response.Headers.Location.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task Post_ADeadBearer_Returns401()
+    {
+        (await SendRepairAsync("not-a-token", Body(Guid.NewGuid()))).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    public async Task Post_TenantAdminAdviserAndCustomer_Return403_AndRepairNothing()
+    {
+        var (tenant, adviser, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        var world = await Example2Async(tokens.AccessToken, customer.PublicId);
+        var tokensOfOthers = new[]
+        {
+            tokens.AccessToken,
+            (await TestApp.IssueAccessTokenAsync(adviser)).AccessToken,
+            (await TestApp.IssueAccessTokenAsync(customer)).AccessToken
+        };
+
+        foreach (var token in tokensOfOthers)
+        {
+            (await SendRepairAsync(token, Body(tenant.PublicId))).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        }
+
+        (await LegCostAsync(world.B["B7"])).ShouldBe(-618.75m);
+        (await RecordCountAsync(tenant.Id)).ShouldBe(0);
+    }
+
+    [TestCase("{}")]
+    [TestCase("""{ "tenantId": null }""")]
+    [TestCase("""{ "tenantId": "" }""")]
+    [TestCase("""{ "tenantId": "not-a-guid" }""")]
+    public async Task Post_ATenantIdMissingOrNotAGuid_Returns400OnTenantId(string json)
+    {
+        var system = await TenantHttp.SignInSystemAdmin();
+
+        var response = await PostJsonAsync(system.AccessToken, json);
+
+        (await CustodialHttp.ErrorsAsync(response)).ShouldContainKey("TenantId");
+    }
+
+    [Test]
+    public async Task Post_AnUnknownTenant_Returns404()
+    {
+        var system = await TenantHttp.SignInSystemAdmin();
+
+        (await SendRepairAsync(system.AccessToken, Body(Guid.NewGuid()))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    [TestCase("accountId", "AccountId")]
+    [TestCase("instrumentId", "InstrumentId")]
+    public async Task Post_AnIdThatIsNotAGuid_Returns400AtItsField(string field, string key)
+    {
+        var (tenant, _, _, _) = await AccountHttp.SignInTenantAdmin();
+        var system = await TenantHttp.SignInSystemAdmin();
+        var accountId = field == "instrumentId" ? $"\"{Guid.NewGuid()}\"" : "\"not-a-guid\"";
+        var instrumentId = field == "instrumentId" ? "\"not-a-guid\"" : "null";
+
+        var response = await PostJsonAsync(
+            system.AccessToken, $$"""{ "tenantId": "{{tenant.PublicId}}", "accountId": {{accountId}}, "instrumentId": {{instrumentId}} }""");
+
+        (await CustodialHttp.ErrorsAsync(response)).ShouldContainKey(key);
+    }
+
+    [Test]
+    public async Task Post_AnInstrumentIdWithoutAnAccountId_Returns400OnAccountId()
+    {
+        var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        var world = await Example2Async(tokens.AccessToken, customer.PublicId);
+        var system = await TenantHttp.SignInSystemAdmin();
+
+        var response = await SendRepairAsync(system.AccessToken, Body(tenant.PublicId, instrumentId: world.InstrumentId));
+
+        var errors = await CustodialHttp.ErrorsAsync(response);
+        errors["AccountId"].ShouldContain("accountId is required with instrumentId.");
+        (await RecordCountAsync(tenant.Id)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Post_AMissingAccountOrInstrument_Returns404()
+    {
+        var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        var world = await Example2Async(tokens.AccessToken, customer.PublicId);
+        var system = await TenantHttp.SignInSystemAdmin();
+
+        (await SendRepairAsync(system.AccessToken, Body(tenant.PublicId, Guid.NewGuid()))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await SendRepairAsync(system.AccessToken, Body(tenant.PublicId, world.AccountId, Guid.NewGuid())))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await RecordCountAsync(tenant.Id)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task Post_TwoTenants_ARepairOfOneChangesNothingOfTheOther_AndTheOthersIdsAre404()
+    {
+        var (north, _, northCustomer, northAdmin) = await AccountHttp.SignInTenantAdmin();
+        var (south, _, southCustomer, southAdmin) = await AccountHttp.SignInTenantAdmin(
+            "South Advisory", "south-advisory", "tess@south.example",
+            adviserEmail: "ann@south.example", customerEmail: "ned@south.example");
+        var northWorld = await Example2Async(northAdmin.AccessToken, northCustomer.PublicId, "North E2");
+        var southWorld = await Example2Async(southAdmin.AccessToken, southCustomer.PublicId, "South E2");
+        var southState = await LedgerStateAsync(south.Id);
+        var system = await TenantHttp.SignInSystemAdmin();
+
+        var result = await RepairAsync(north.PublicId);
+
+        AccountOf(Rebuilt(result).ShouldHaveSingleItem()).ShouldBe(northWorld.AccountId);
+        result.GetProperty("checked").GetInt32().ShouldBe(1);
+        (await LedgerStateAsync(south.Id)).ShouldBe(southState);
+        (await LegCostAsync(southWorld.B["B7"])).ShouldBe(-618.75m);
+        (await RecordCountAsync(south.Id)).ShouldBe(0);
+
+        (await SendRepairAsync(system.AccessToken, Body(north.PublicId, southWorld.AccountId))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await SendRepairAsync(system.AccessToken, Body(north.PublicId, northWorld.AccountId, southWorld.InstrumentId)))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await SendRepairAsync(system.AccessToken, Body(south.PublicId, northWorld.AccountId))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await LedgerStateAsync(south.Id)).ShouldBe(southState);
+    }
+
+    private static async Task<HttpResponseMessage> PostJsonAsync(string accessToken, string json)
+    {
+        using var request = new HttpRequestMessage(HttpMethod.Post, RepairPath);
+        request.Headers.Authorization = new System.Net.Http.Headers.AuthenticationHeaderValue("Bearer", accessToken);
+        request.Content = new StringContent(json, System.Text.Encoding.UTF8, "application/json");
+        return await FunctionalTestSetup.WebClient.SendAsync(request);
+    }
+}
