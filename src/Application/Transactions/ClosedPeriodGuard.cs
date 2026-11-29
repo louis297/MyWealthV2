@@ -7,8 +7,8 @@ using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationE
 namespace MyWealthV2.Application.Transactions;
 
 /// <summary>
-/// Period-close R14, R15: the close date of a Tenant bounds the <c>bookedAt</c> of a hand entry on an External
-/// account. A handler reads the date after every leg account is locked, with a
+/// Period-close R14, R15, R20: the close date of a Tenant bounds the <c>bookedAt</c> of a hand entry on an External
+/// account and the reverse of a Transaction by hand. A handler reads the date after every leg account is locked, with a
 /// shared lock on the Tenant row held to the end of its database transaction.
 /// </summary>
 public static class ClosedPeriodGuard
@@ -32,6 +32,16 @@ public static class ClosedPeriodGuard
         {
             throw new ValidationException([new ValidationFailure("BookedAt",
                 $"The period is closed through {Date(day)} (UTC). bookedAt must be {Instant(ClosedPeriod.OpensAt(day))} or later.")]);
+        }
+    }
+
+    /// <summary>R20, R34: the reverse by hand of a Transaction booked in the closed period → 400 under the empty key.</summary>
+    public static void EnsureNotClosed(DateOnly? closedThrough, DateTimeOffset originalBookedAt)
+    {
+        if (closedThrough is { } day && ClosedPeriod.Contains(day, originalBookedAt))
+        {
+            throw new ValidationException([new ValidationFailure(string.Empty,
+                $"This transaction was booked in a period that is closed through {Date(day)} (UTC) and cannot be reversed. Enter the correction as a new transaction.")]);
         }
     }
 
