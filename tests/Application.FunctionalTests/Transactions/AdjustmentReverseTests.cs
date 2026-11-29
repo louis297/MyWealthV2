@@ -10,14 +10,12 @@ using static MyWealthV2.Application.FunctionalTests.Custody.CustodialHttp;
 namespace MyWealthV2.Application.FunctionalTests.Transactions;
 
 /// <summary>Adjustment review R15 (replaces adjustments R17, R18): an <c>Adjustment</c> is never reversed by hand. A
-/// wrong one is corrected by a request for the opposite change.</summary>
+/// wrong one is corrected by a request for the opposite change. Reverse-in-any-order R10: a later adjustment refuses the
+/// reverse of an earlier trade only when the walk without the trade has a fault.</summary>
 [Parallelizable]
 public class AdjustmentReverseTests : TestBase
 {
     private const string NoReverseMessage = "An adjustment cannot be reversed. Request a new adjustment that corrects it.";
-
-    private const string LaterActivityMessage =
-        "A later transaction changed this holding. Reverse the later transactions first.";
 
     [Test]
     public async Task Reverse_OfAnAdjustmentPostedFromARequest_Returns400_ForTheTenantAdminAndTheAdviser_AndWritesNothing()
@@ -84,17 +82,37 @@ public class AdjustmentReverseTests : TestBase
     }
 
     [Test]
-    public async Task AnAdjustmentWithASecurityLeg_BlocksTheReverseOfAnEarlierBuy()
+    public async Task ALaterAdjustmentThatNeedsTheBuy_RefusesItsReverse_WithTheMessageOfAFault()
+    {
+        var world = await AdjustmentWorld.CreateAsync();
+        await world.FundAsync(1000m);
+        var buy = await world.BuyAsync(10m);
+        var adjustment = await ReadIdAsync(await world.AdjustAsync(AdjustmentWorld.Body(
+            world.AccountId, security: AdjustmentWorld.Holding(world.InstrumentId, 0m, 0.60m))));
+        using var item = await GetTransactionAsync(world.Admin, adjustment);
+        var date = item.RootElement.GetProperty("bookedAt").GetDateTimeOffset().UtcDateTime.ToString("yyyy-MM-dd");
+
+        var response = await ReverseAsync(world.Admin, buy);
+
+        (await ErrorsAsync(response))[string.Empty].ShouldBe([
+            $"A later transaction on this holding, booked on {date} (UTC), depends on this one. Reverse that transaction first."
+        ]);
+        (await world.HoldingAsync()).ShouldBe((10m, 250.60m));
+    }
+
+    [Test]
+    public async Task ALaterAdjustmentThatDoesNotNeedTheBuy_NoLongerRefusesItsReverse()
     {
         var world = await AdjustmentWorld.CreateAsync();
         await world.FundAsync(1000m);
         var buy = await world.BuyAsync(10m);
         await ReadIdAsync(await world.AdjustAsync(AdjustmentWorld.Body(
-            world.AccountId, security: AdjustmentWorld.Holding(world.InstrumentId, 0m, 0.60m))));
+            world.AccountId, security: AdjustmentWorld.Holding(world.InstrumentId, 5m, 100m))));
 
         var response = await ReverseAsync(world.Admin, buy);
 
-        (await ErrorsAsync(response)).Values.SelectMany(messages => messages).ShouldContain(LaterActivityMessage);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        (await world.HoldingAsync()).ShouldBe((5m, 100m));
     }
 
     [Test]

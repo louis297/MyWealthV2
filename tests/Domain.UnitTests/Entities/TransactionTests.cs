@@ -193,6 +193,36 @@ public class TransactionTests
     }
 
     [Test]
+    public void Reverse_TakesNoOrderParameter()
+    {
+        // Reverse-in-any-order R4: the order rule and its parameter are gone; the reverse check runs in the handler.
+        typeof(Transaction).GetMethod(nameof(Transaction.Reverse))!.GetParameters().Select(parameter => parameter.Name)
+            .ShouldBe(["source", "bookedAt", "currentCashSumByAccount", "currentQuantity"]);
+    }
+
+    [Test]
+    public void Reverse_OfASecurityTransaction_BuildsTheReversal_AndStillRefusesAQuantityOfNowBelow0()
+    {
+        var bookedAt = new DateTimeOffset(2026, 10, 12, 10, 0, 0, TimeSpan.Zero);
+
+        var reversal = StockIn().Reverse(
+            TestSources.Manual, bookedAt, new Dictionary<int, decimal>(),
+            new Dictionary<(int, int), decimal> { [(2, 11)] = 150m });
+
+        var leg = reversal.SecurityLegs.ShouldHaveSingleItem();
+        (leg.Quantity, leg.CostAmount).ShouldBe((-100m, -1000m));
+        Should.Throw<DomainException>(() => StockIn().Reverse(
+                TestSources.Manual, bookedAt, new Dictionary<int, decimal>(),
+                new Dictionary<(int, int), decimal> { [(2, 11)] = 90m }))
+            .Message.ShouldBe("Holding quantity cannot become negative.");
+
+        static Transaction StockIn() => Transaction.PostStockIn(
+            tenantId: 1, accountId: 2, accountType: AccountType.Brokerage, instrumentId: 11, quantity: 100m, cost: 1000m,
+            quoteCurrency: "USD", bookedAt: new DateTimeOffset(2026, 10, 11, 10, 0, 0, TimeSpan.Zero), memo: null,
+            reference: null, source: TestSources.Manual);
+    }
+
+    [Test]
     public void Reverse_RejectsReversalOfAReversal()
     {
         var original = Post(TransactionType.TransferIn, 100m, currentCashSum: 0m, existingTransactionCount: 0);
