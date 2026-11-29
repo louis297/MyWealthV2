@@ -155,7 +155,7 @@ internal static class LedgerCheckHttp
         var c1 = await PostAsync(token, Security(account, "StockIn", ccc, 50m, "2026-06-10T01:00:00Z", cost: 500m));
         var c2 = await PostAsync(token, Security(account, "StockOut", ccc, 20m, "2026-06-01T01:00:00Z"));
         var k1 = await PostAsync(token, Cash(account, "TransferIn", 1_000.00m, "2026-06-10T02:00:00Z"));
-        var k2 = await PostAsync(token, Cash(account, "TransferOut", 400.00m, "2026-06-01T02:00:00Z"));
+        var k2 = await PostAsync(token, Cash(account, "TransferOut", -400.00m, "2026-06-01T02:00:00Z"));
         return new Example3World(account, ccc, c1, c2, k1, k2);
     }
 }

@@ -186,7 +186,7 @@ public class GetLedgerCheckTests : TestBase
         await PostAsync(token, Security(account, "StockIn", bbb, 7m, "2026-01-05T01:00:00Z", cost: 70.07m));
         await PostAsync(token, Security(account, "StockOut", bbb, 3m, "2026-01-06T01:00:00Z"));
         await PostAsync(token, Trade(account, "Sell", aaa, 4m, 170m, "2026-01-07T01:00:00Z"));
-        await PostAsync(token, Cash(cash, "TransferOut", 500m, "2026-01-08T01:00:00Z"));
+        await PostAsync(token, Cash(cash, "TransferOut", -500m, "2026-01-08T01:00:00Z"));
 
         var check = await ReadAsync(tenant.PublicId);
 
