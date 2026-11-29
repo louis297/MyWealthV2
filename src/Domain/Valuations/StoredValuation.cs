@@ -133,6 +133,19 @@ public class StoredValuationLine
             throw new DomainException("A line has a value if and only if it is Valued.");
         }
 
+        // Cost-on-a-past-day §6.1: the invariants the CHECKs of script 0066 hold.
+        var known = line.CostStatus == ValuationCostStatus.Known;
+        if (known != (line.Cost is not null) || known != (line.CostCurrency is not null) || known != (line.AverageCost is not null)
+            || line.Cost < 0m)
+        {
+            throw new DomainException("A line has a cost, its currency and an average cost, not below 0, if and only if its cost is Known.");
+        }
+
+        if (line.UnrealisedGain != (line.Cost is { } cost && line.MarketValue is { } marketValue ? marketValue - cost : null))
+        {
+            throw new DomainException("A line's unrealised gain is its market value less its cost, when it has both.");
+        }
+
         return new StoredValuationLine
         {
             TenantId = tenantId,
@@ -148,7 +161,12 @@ public class StoredValuationLine
             FxRate = line.Fx?.Rate,
             FxDate = line.Fx?.AsOfDate,
             FxSource = line.Fx?.Source,
-            Value = line.Value
+            Value = line.Value,
+            CostStatus = line.CostStatus,
+            Cost = line.Cost,
+            CostCurrency = line.CostCurrency,
+            AverageCost = line.AverageCost,
+            UnrealisedGain = line.UnrealisedGain
         };
     }
 }
