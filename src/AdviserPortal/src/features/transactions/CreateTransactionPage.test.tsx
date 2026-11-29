@@ -453,11 +453,13 @@ describe("CreateTransactionPage", () => {
       const { fetchMock } = renderForm();
 
       await chooseOption("Type", type);
-      expect(screen.getByLabelText("New total quantity")).toBeInTheDocument();
+      // backdated-entries D12: the quantity is the new total from the booked date, not compared with today's.
+      expect(screen.getByLabelText("New total quantity from the booked date")).toBeInTheDocument();
+      expect(screen.getByText("The quantity the holding had after this event, on the date you book it.")).toBeInTheDocument();
       expect(screen.queryByLabelText("Cost")).not.toBeInTheDocument();
       expect(screen.queryByLabelText("Ratio")).not.toBeInTheDocument();
       await chooseOption("Instrument", "DEMO Demo Fund");
-      fireEvent.change(screen.getByLabelText("New total quantity"), { target: { value: "200" } });
+      fireEvent.change(screen.getByLabelText("New total quantity from the booked date"), { target: { value: "200" } });
       fireEvent.change(screen.getByLabelText("Booked at"), {
         target: { value: "2026-10-12T10:00" },
       });
