@@ -25,16 +25,57 @@ public static class OutsideDateBooking
     /// already booked at the same instant (R13).</summary>
     public const int CandidateTransactionId = int.MaxValue;
 
-    /// <summary>R16, R17: whether an entry of <paramref name="amount"/> fits at <paramref name="candidate"/>.</summary>
-    public static bool FitsCash(IEnumerable<CashWalkLeg> legsAsBooked, DateTimeOffset candidate, decimal amount) => false;
+    /// <summary>
+    /// R16, R17: whether an entry whose cash step is <paramref name="amount"/> fits at <paramref name="candidate"/>. An
+    /// entry that adds cash always fits. One that takes cash fits when, with it placed at the candidate, the balance
+    /// after its own step and after every later step is 0 or more. The cash is walked as booked: a reversed Transaction
+    /// and a Reversal count, each at its own <c>bookedAt</c>.
+    /// </summary>
+    public static bool FitsCash(IEnumerable<CashWalkLeg> legsAsBooked, DateTimeOffset candidate, decimal amount)
+    {
+        if (amount >= 0m)
+        {
+            return true;
+        }
 
-    /// <summary>R19, R20: whether a security leg fits at <paramref name="candidate"/>.</summary>
+        var entry = new CashWalkLeg(CandidateTransactionId, Guid.Empty, candidate, TransactionType.TransferOut, amount);
+        return CashWalk.Walk(legsAsBooked.Append(entry)).FirstBelowZeroFrom(CandidateTransactionId) is null;
+    }
+
+    /// <summary>
+    /// R19, R20: whether a security leg of <paramref name="quantity"/> (signed) fits at <paramref name="candidate"/>. It
+    /// does not fit when the walk has a fault before the place, a <c>Split</c>, <c>Bonus</c> or <c>Scrip</c> leg falls
+    /// after it, a release takes more than the position at the place, or the plan of the holding with the leg is
+    /// <c>Fault</c> or <c>Unbalanced</c>. A releasing leg takes the cost of <see cref="AverageCost.Release"/> on the
+    /// position at the place; a fact leg keeps <paramref name="cost"/>.
+    /// </summary>
     public static HoldingFit FitsHolding(
         IReadOnlyCollection<HoldingLeg> legs,
         DateTimeOffset candidate,
         TransactionType type,
         decimal quantity,
-        decimal cost) => new(false, new HoldingPosition(0m, null, null, null, false), null, null);
+        decimal cost)
+    {
+        var position = HoldingWalk.PositionAt(legs, candidate);
+        if (position.FaultBefore is not null || position.Cost is not { } costBefore || position.LaterStatedQuantity is not null)
+        {
+            return new HoldingFit(false, position, null, null);
+        }
+
+        var releasing = HoldingWalk.IsReleasing(type);
+        if (releasing && -quantity > position.Quantity)
+        {
+            return new HoldingFit(false, position, null, null);
+        }
+
+        var legCost = releasing
+            ? -AverageCost.Release(costBefore, -quantity, position.Quantity, HoldingWalk.CostDecimalPlaces)
+            : cost;
+        var leg = new HoldingLeg(CandidateTransactionId, Guid.Empty, candidate, type, false, quantity, legCost);
+        var plan = HoldingRebuild.Plan([.. legs, leg], null);
+        var fits = plan.Outcome is not (HoldingRebuildOutcome.Fault or HoldingRebuildOutcome.Unbalanced);
+        return new HoldingFit(fits, position, leg, plan);
+    }
 }
 
 /// <summary>
