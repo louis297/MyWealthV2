@@ -5,10 +5,12 @@ using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.LedgerReplays;
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Exceptions;
+using MyWealthV2.Domain.Ledger;
 using MyWealthV2.Domain.ValueObjects;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
@@ -274,7 +276,8 @@ public class CreateTransactionCommandHandler(
     IApplicationDbContext db,
     ICurrentUser currentUser,
     ICurrencyCatalog catalog,
-    TimeProvider time)
+    TimeProvider time,
+    ILedgerReplays ledgerReplays)
     : IRequestHandler<CreateTransactionCommand, IdempotentResult>
 {
     public async Task<IdempotentResult> Handle(CreateTransactionCommand request, CancellationToken cancellationToken)
@@ -557,13 +560,32 @@ public class CreateTransactionCommandHandler(
         {
             try
             {
-                await HoldingProjection.SyncAsync(
-                    db,
-                    tenant.Id,
-                    loaded.Account.Id,
-                    transaction.SecurityLegs.Select(leg => leg.InstrumentId),
-                    cancellationToken);
-                await db.SaveChangesAsync(cancellationToken);
+                if (loaded.Account.CustodyMode == CustodyMode.External)
+                {
+                    // Backdated entries R18–R21: a ledger replay of each holding in place of the projection upsert.
+                    foreach (var instrumentId in transaction.SecurityLegs.Select(leg => leg.InstrumentId).Distinct())
+                    {
+                        var replay = await ledgerReplays.ReplayHoldingAsync(
+                            tenant.Id,
+                            loaded.Account.Id,
+                            instrumentId,
+                            LedgerReplayCause.Entry,
+                            currentUser.Person?.Id,
+                            cancellationToken,
+                            transaction.Id);
+                        EntryHoldingCheck.EnsureRebuilt(replay.Plan, transaction.Id);
+                    }
+                }
+                else
+                {
+                    await HoldingProjection.SyncAsync(
+                        db,
+                        tenant.Id,
+                        loaded.Account.Id,
+                        transaction.SecurityLegs.Select(leg => leg.InstrumentId),
+                        cancellationToken);
+                    await db.SaveChangesAsync(cancellationToken);
+                }
             }
             catch (DomainException exception)
             {
@@ -615,13 +637,11 @@ public class CreateTransactionCommandHandler(
 
         var quote = instrument.QuoteCurrency.Trim().ToUpperInvariant();
         var quoteDecimalPlaces = catalog.TryGet(quote)?.DecimalPlaces ?? 2;
-        var holding = await db.Holdings.SingleOrDefaultAsync(
-            row => row.AccountId == loaded.Account.Id && row.InstrumentId == instrument.Id,
-            cancellationToken);
         // Orders R48: the matrix refuses a hand Buy or Sell on a Custodial account, so this trade is on an External one.
+        var held = await HeldAsync(tenant.Id, loaded.Account, instrument.Id, bookedAt, type, item.Quantity, cancellationToken);
         return PostExternalTrade(
             request, item, instrument.Id, bookedAt, tenant, loaded, type, accountCurrency, quote,
-            quoteDecimalPlaces, currentCashSum, holding);
+            quoteDecimalPlaces, currentCashSum, held);
     }
 
     private const string PriceKey = "Security[0].Price";
@@ -642,7 +662,7 @@ public class CreateTransactionCommandHandler(
         string quote,
         int quoteDecimalPlaces,
         decimal currentCashSum,
-        Holding? holding)
+        (decimal Quantity, decimal Cost) held)
     {
         var bookingCurrency = Money.Create(0m, accountCurrency).Currency;
         var crossCurrency = !string.Equals(quote, bookingCurrency, StringComparison.Ordinal);
@@ -716,8 +736,8 @@ public class CreateTransactionCommandHandler(
                 request.Reference,
                 TransactionSource.Manual,
                 currentCashSum,
-                holding?.Quantity ?? 0m,
-                holding?.CostAmount ?? 0m,
+                held.Quantity,
+                held.Cost,
                 feeSchedule: null,
                 quoteDecimalPlaces,
                 request.Fee,
@@ -745,6 +765,7 @@ public class CreateTransactionCommandHandler(
         }
 
         var quote = instrument.QuoteCurrency.Trim();
+        var held = await HeldAsync(tenant.Id, loaded.Account, instrument.Id, bookedAt, type, item.Quantity, cancellationToken);
         if (type == TransactionType.StockIn)
         {
             return Domain.Entities.Transaction.PostStockIn(
@@ -761,9 +782,6 @@ public class CreateTransactionCommandHandler(
                 TransactionSource.Manual);
         }
 
-        var holding = await db.Holdings.SingleOrDefaultAsync(
-            row => row.AccountId == loaded.Account.Id && row.InstrumentId == instrument.Id,
-            cancellationToken);
         return Domain.Entities.Transaction.PostStockOut(
             tenant.Id,
             loaded.Account.Id,
@@ -775,8 +793,8 @@ public class CreateTransactionCommandHandler(
             request.Memo,
             request.Reference,
             TransactionSource.Manual,
-            holding?.Quantity ?? 0m,
-            holding?.CostAmount ?? 0m);
+            held.Quantity,
+            held.Cost);
     }
 
     private async Task<Domain.Entities.Transaction> PostSplitAsync(
@@ -815,6 +833,38 @@ public class CreateTransactionCommandHandler(
             TransactionSource.Manual,
             holding?.Quantity ?? 0m,
             holding?.CostAmount ?? 0m);
+    }
+
+    /// <summary>
+    /// Backdated entries R12, R13, R17: on an External account the holding as it stood at the entry's place, refused when
+    /// its walk has a fault before the place, or, for a <c>Sell</c> or <c>StockOut</c> of a backdated entry, when more
+    /// was taken than was held there. A Custodial account reads the <c>Holdings</c> row of now (R3).
+    /// </summary>
+    private async Task<(decimal Quantity, decimal Cost)> HeldAsync(
+        int tenantId,
+        Account account,
+        int instrumentId,
+        DateTimeOffset bookedAt,
+        TransactionType type,
+        decimal quantity,
+        CancellationToken cancellationToken)
+    {
+        if (account.CustodyMode != CustodyMode.External)
+        {
+            var holding = await db.Holdings.SingleOrDefaultAsync(
+                row => row.AccountId == account.Id && row.InstrumentId == instrumentId,
+                cancellationToken);
+            return (holding?.Quantity ?? 0m, holding?.CostAmount ?? 0m);
+        }
+
+        var position = await HoldingPositions.PositionAtAsync(db, tenantId, account.Id, instrumentId, bookedAt, cancellationToken);
+        EntryHoldingCheck.EnsureWalkable(position);
+        if (HoldingWalk.IsReleasing(type))
+        {
+            EntryHoldingCheck.EnsureHeld(position, quantity, bookedAt);
+        }
+
+        return (position.Quantity, position.Cost!.Value);
     }
 
     private async Task<IdempotentResult?> FindReplayAsync(
