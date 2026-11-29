@@ -33,6 +33,36 @@ public sealed record HoldingRebuildPlan(
 /// </summary>
 public static class HoldingRebuild
 {
-    public static HoldingRebuildPlan Plan(IReadOnlyCollection<HoldingLeg> legs, HoldingFigure? projection) =>
-        new(HoldingRebuildOutcome.Unchanged, HoldingCheck.Compute([], projection), [], new HoldingFigure(0m, 0m), null, projection);
+    public static HoldingRebuildPlan Plan(IReadOnlyCollection<HoldingLeg> legs, HoldingFigure? projection)
+    {
+        var check = HoldingCheck.Compute(legs, projection);
+        var before = check.Legs;
+
+        // R9: a fault is reported and nothing is changed, not even the row.
+        if (check.Walk.Fault is not null)
+        {
+            return new HoldingRebuildPlan(HoldingRebuildOutcome.Fault, check, [], before, null, projection);
+        }
+
+        // R10: restating the releasing legs cannot make the sum equal the walk when the legs left out do not cancel.
+        var leftOut = legs.Where(HoldingWalk.IsLeftOut).ToList();
+        if (leftOut.Sum(leg => leg.Quantity) != 0m || leftOut.Sum(leg => leg.Cost) != 0m)
+        {
+            return new HoldingRebuildPlan(HoldingRebuildOutcome.Unbalanced, check, [], before, null, projection);
+        }
+
+        // R11: nothing differs and the row agrees.
+        if (check.DifferingLegs == 0 && check.ProjectionAgrees)
+        {
+            return new HoldingRebuildPlan(HoldingRebuildOutcome.Unchanged, check, [], before, null, projection);
+        }
+
+        // R12, R13: one restatement per leg that differs; the row is written from the walk, also when no leg differs.
+        var restatements = check.Walk.Steps
+            .Where(step => step.Differs)
+            .Select(step => new LegRestatement(step.Leg, step.Leg.Cost, step.ExpectedCost!.Value))
+            .ToList();
+        var after = new HoldingFigure(before.Quantity, check.Walk.Cost!.Value);
+        return new HoldingRebuildPlan(HoldingRebuildOutcome.Rebuilt, check, restatements, before, after, projection);
+    }
 }
