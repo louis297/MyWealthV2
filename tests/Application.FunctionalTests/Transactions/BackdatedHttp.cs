@@ -72,6 +72,56 @@ internal static class BackdatedHttp
         return JsonSerializer.Serialize(new { transactions, cash, security, holdings, idempotency, replays });
     }
 
+    /// <summary>The ledger replay records of a tenant, oldest first, with the PublicId of the Transaction that caused
+    /// each.</summary>
+    public static async Task<List<ReplayRecord>> RecordsAsync(int tenantId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await (
+                from replay in db.LedgerReplays.IgnoreQueryFilters().AsNoTracking()
+                join cause in db.Transactions.IgnoreQueryFilters().AsNoTracking() on replay.CauseTransactionId equals cause.Id into causes
+                from cause in causes.DefaultIfEmpty()
+                where replay.TenantId == tenantId
+                orderby replay.Id
+                select new ReplayRecord(
+                    replay.PublicId,
+                    replay.Cause.ToString(),
+                    cause == null ? null : cause.PublicId,
+                    replay.RanByUserId,
+                    replay.Quantity,
+                    replay.CostBefore,
+                    replay.CostAfter,
+                    replay.ProjectionQuantityBefore,
+                    replay.ProjectionCostBefore,
+                    replay.RestatedLegs))
+            .ToListAsync();
+    }
+
+    public static async Task<int> OutboxCountAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.OutboxMessages.AsNoTracking().CountAsync();
+    }
+
+    /// <summary>What a ledger replay leaves as it is on the named Transactions: the header with its
+    /// <c>rowVersion</c>, every cash leg, and the quantity of every security leg.</summary>
+    public static async Task<string> FactsAsync(params Guid[] transactionIds)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var ids = await db.Transactions.IgnoreQueryFilters().Where(row => transactionIds.Contains(row.PublicId))
+            .Select(row => row.Id).ToListAsync();
+        var headers = await db.Transactions.IgnoreQueryFilters().AsNoTracking().Where(row => ids.Contains(row.Id))
+            .OrderBy(row => row.Id).Select(row => new { row.Id, row.BookedAt, row.LastModified, row.RowVersion }).ToListAsync();
+        var cash = await db.TransactionCashLegs.IgnoreQueryFilters().AsNoTracking().Where(row => ids.Contains(row.TransactionId))
+            .OrderBy(row => row.Id).Select(row => new { row.Id, row.Amount, row.RowVersion }).ToListAsync();
+        var security = await db.TransactionSecurityLegs.IgnoreQueryFilters().AsNoTracking().Where(row => ids.Contains(row.TransactionId))
+            .OrderBy(row => row.Id).Select(row => new { row.Id, row.Quantity, row.CostCurrency }).ToListAsync();
+        return JsonSerializer.Serialize(new { headers, cash, security });
+    }
+
     public static async Task<int> ReplayCountAsync(int tenantId)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
@@ -79,3 +129,15 @@ internal static class BackdatedHttp
         return await db.LedgerReplays.IgnoreQueryFilters().CountAsync(row => row.TenantId == tenantId);
     }
 }
+
+internal sealed record ReplayRecord(
+    Guid Id,
+    string Cause,
+    Guid? CauseTransactionId,
+    int? RanByUserId,
+    decimal Quantity,
+    decimal CostBefore,
+    decimal CostAfter,
+    decimal? ProjectionQuantityBefore,
+    decimal? ProjectionCostBefore,
+    int RestatedLegs);

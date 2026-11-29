@@ -140,16 +140,15 @@ public class RepairLedgerTests : TestBase
     }
 
     [Test]
-    public async Task Example4_ACostBelow0_IsRepaired_AndTheRefusedStockInIsThenAccepted()
+    public async Task Example4_ACostBelow0_IsRepaired_AndAStockInIsThenAccepted()
     {
+        // Before the entry check this StockIn was refused ("Holding cost cannot be negative."); it now ends with a
+        // ledger replay of its own (backdated-entries R18, R21), so the repair runs first.
         var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
         var token = tokens.AccessToken;
         var world = await Example4Async(token, customer.PublicId);
         (await HoldingAsync(world.AccountId, world.InstrumentId)).ShouldBeNull();
         var stockIn = Security(world.AccountId, "StockIn", world.InstrumentId, 10m, "2026-02-06T01:00:00Z", cost: 100m);
-        var refused = await CustodialHttp.PostAsync(token, stockIn);
-        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await refused.Content.ReadAsStringAsync()).ShouldContain("Holding cost cannot be negative.");
 
         var result = await RepairAsync(tenant.PublicId);
 
