@@ -44,7 +44,15 @@ A ledger replay removes the need for the guard. This slice takes the order rule 
 
 New: Domain function `HoldingReverse.Check` with the value `HoldingReverseCheck`, and the member `CashWalkResult.FirstBelowZeroAfter`. Changed: the handler of `POST /transactions/{id}/reverse`, the break of a fill in the broker flow, and the meaning of the hold reason `LaterActivity`. Removed: the order rule, its parameter on `Transaction.Reverse` and its message. No script, route, permission, problem code, domain event, `TransactionType`, port, job or setting. No posted row is changed by a script.
 
-**Status is `accepted` (2026-11-29).** The fourteen points of §11 were confirmed on 2026-11-29, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
+**Status is `accepted` (2026-11-29).** The fourteen points of §11 were confirmed on 2026-11-29, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. Landed 2026-11-29.
+
+Notes from landing:
+
+- §5: `HoldingReverse.Check(legs, transactionId)` and `HoldingReverseCheck(LaterStatedQuantity, Fault, FaultAlready, Balanced)` with `Allowed` are in `src/Domain/Ledger/HoldingReverse.cs`. `Check` throws a `DomainException` when the Transaction has no walked leg among the legs (it is not there, it is reversed, or it is a Reversal). `FaultAlready` is `true` when the walk with the leg in has a fault of the same kind at the same leg. `Balanced` sums the legs already left out, not counting the original, whose Reversal cancels it by construction. `CashWalkResult.FirstBelowZeroAfter(bookedAt, transactionId)` is in `src/Domain/Ledger/CashWalk.cs`. `Transaction.Reverse` lost `hasLaterSecurityActivity` and its message.
+- §7: the helpers are `ReverseHoldingCheck` (`EnsureAsync` over every holding of the original before anything is written, `Ensure` for the messages of R30, `EnsureRebuilt` for a plan that is `Fault` or `Unbalanced`) and `ReverseCashCheck` (R13–R16), both in `Application/Transactions`. `EntryHoldingCheck.CannotBeWalkedMessage` is shared. `ILedgerReplays.ReplayHoldingAsync` gained a last parameter `createdBy`: the break of a fill passes the worker's system name, which the `Holdings` row and the record carry.
+- R1, R30: the handler runs `Transaction.Reverse` (the cash and the quantity of now) first, then the holding check, then the cash check on an External account. A reverse that fails a check of now gets the message of now. Within the holding check the order is R9, then R10 (fault), then R10 (unbalanced).
+- R24: `PostOrderFills.BreakAsync` reads the legs through `HoldingPositions` and holds the fill with `LaterActivity` when `HoldingReverse.Check` is not `Allowed`. A replay plan of `Fault` or `Unbalanced` after the Reversal throws, which rolls back the report's database transaction; it does not occur after the check.
+- §10: the domain cases are `Ledger/HoldingReverseCheckTests`, the new cases of `Ledger/CashWalkTests`, the reverse examples in `Ledger/HoldingRebuildTests` (legs in `Ledger/LedgerExamples`) and two cases of `Entities/TransactionTests`. The functional cases are `Transactions/ReverseAnyOrderTests`, `Transactions/ReverseCashCheckTests`, the changed cases of `Transactions/BackdatedReverseTests` and `Transactions/AdjustmentReverseTests`, `Custody/CustodialReverseInAnyOrderTests` (the Custodial `Manual` `Buy` with a later sell fill), the new cases of `TradeSettlements/BrokenTradeDecisionTests` and `LedgerReplays/GetLedgerReplaysTests`. Two more tests pinned the order rule and were changed: `Broker/PostOrderFillsTests` (a later fill no longer blocks the hand reverse of an earlier trade, orders R37) and `TradeSettlements/BrokenTradeDecisionTests.InTheReconciliation_AWaitingBreak…`, whose break now waits because of a later split rather than a later fill.
 
 ---
 
@@ -584,11 +592,4 @@ Made when this spec was accepted (2026-11-29). Each doc was changed in place.
 
 ## 13. Suggested commits
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. `HoldingReverse.Check` with `HoldingReverseCheck`: a later stated quantity, the fault without the pair, whether the fault was there before, and the balance of the legs left out (examples 1, 3 and 4).
-2. `CashWalkResult.FirstBelowZeroAfter`: the first step below 0 after a place (examples 3 and 5).
-3. A hand reverse in any order: `Transaction.Reverse` without the order parameter; the holding check in `ReverseTransaction`; the ledger replay on both custody modes; a plan that is `Fault` or `Unbalanced` refuses the reverse (examples 1 to 4). The tests that pin the order rule change here.
-4. The cash check of a hand reverse on an External account (examples 3 and 5).
-5. A broken trade with later activity: the hold reason from the reverse check, the ledger replay after the Reversal with no person, and `ranBy` `null` on the reads (example 6).
-6. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap rows, the indexes and the root README.
+Removed when the slice landed (2026-11-29). The commits are in git.
