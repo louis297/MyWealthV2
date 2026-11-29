@@ -573,6 +573,12 @@ public class CreateTransactionCommandHandler(
             }
         }
 
+        // Backdated entries R6–R9: on an External account an entry that takes cash is checked from its own step on.
+        if (loaded.Account.CustodyMode == CustodyMode.External)
+        {
+            await EntryCashCheck.EnsureAsync(db, tenant.Id, loaded.Account.Id, transaction.Id, cancellationToken);
+        }
+
         var postedSum = await TransactionCash.SumAsync(db, loaded.Account.Id, cancellationToken);
         if (postedSum < 0 || (type == TransactionType.CloseOut && postedSum != 0))
         {

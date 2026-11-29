@@ -189,6 +189,7 @@ public class BackdatedCashEntryTests : TestBase
         var account = await AccountHttp.OpenAccountAsync(token, customer.PublicId, "Same instant", "Brokerage", "USD");
         await PostAsync(token, Cash(account, "TransferIn", 100m, "2026-03-01T01:00:00Z"));
         await PostAsync(token, Cash(account, "TransferOut", -100m, "2026-03-20T01:00:00Z"));
+        await PostAsync(token, Cash(account, "TransferIn", 100m, "2026-03-25T01:00:00Z"));
         var withdrawal = Cash(account, "TransferOut", -50m, "2026-03-10T01:00:00Z");
 
         // The deposit of the same instant, written after it, cannot fund it.
@@ -227,7 +228,8 @@ public class BackdatedCashEntryTests : TestBase
         return new CashWorld(tenant.Id, token, e3, Guid.Empty);
     }
 
-    /// <summary>A USD from Account with 1,000 on 1 March and 800 out on 20 March, and a to Account in
+    /// <summary>A USD from Account with 1,000 on 1 March, 800 out on 20 March and 1,000 in on 25 March, so that the
+    /// balance of now holds a transfer that the walk refuses, and a to Account in
     /// <paramref name="toCurrency"/> with 100 in on 1 March, 100 out on 2 March and 100 in on 4 March.</summary>
     private static async Task<TwoAccounts> TwoAccountsAsync(string toCurrency)
     {
@@ -237,6 +239,7 @@ public class BackdatedCashEntryTests : TestBase
         var to = await AccountHttp.OpenAccountAsync(token, customer.PublicId, "To", "Brokerage", toCurrency);
         await PostAsync(token, Cash(from, "TransferIn", 1000m, "2026-03-01T01:00:00Z"));
         await PostAsync(token, Cash(from, "TransferOut", -800m, "2026-03-20T01:00:00Z"));
+        await PostAsync(token, Cash(from, "TransferIn", 1000m, "2026-03-25T01:00:00Z"));
         await PostAsync(token, Cash(to, "TransferIn", 100m, "2026-03-01T01:00:00Z"));
         await PostAsync(token, Cash(to, "TransferOut", -100m, "2026-03-02T01:00:00Z"));
         await PostAsync(token, Cash(to, "TransferIn", 100m, "2026-03-04T01:00:00Z"));

@@ -279,6 +279,12 @@ public class CreateInternalTransferCommandHandler(
             DateTimeOffset.UtcNow));
         await db.SaveChangesAsync(cancellationToken);
 
+        // Backdated entries R10: between two External accounts the from Account is checked; the to Account receives.
+        if (from.Account.CustodyMode == CustodyMode.External)
+        {
+            await EntryCashCheck.EnsureAsync(db, tenant.Id, from.Account.Id, transaction.Id, cancellationToken);
+        }
+
         var fromSumAfter = await TransactionCash.SumAsync(db, from.Account.Id, cancellationToken);
         if (fromSumAfter < 0)
         {
