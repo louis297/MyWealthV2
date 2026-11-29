@@ -12,6 +12,7 @@ related:
   - features/dividends.md
   - features/adjustment-review.md
   - features/period-close.md
+  - features/outside-date-booking.md
 ---
 
 # Domain model
@@ -678,7 +679,7 @@ A read model, not an entity: nothing is stored and no event is raised. Types in 
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `LedgerDay` | Static rule | `End(day)`: 00:00 UTC of the next day. `Of(instant)`: the UTC date. The one place that says which day a `bookedAt` belongs to |
+| `LedgerDay` | Static rule | `End(day)`: 00:00 UTC of the next day. `Last(day)`: `End(day)` less one tick, the last instant of the day, where a flow books a late record ([features/outside-date-booking.md](features/outside-date-booking.md) R12). `Of(instant)`: the UTC date. The one place that says which day a `bookedAt` belongs to |
 | `AccountPosition` | Value | A day, the cash, and one `PositionLine` per Instrument with a quantity other than 0: its ledger quantity and its `PositionCost`, from the cash legs and the security legs booked before the day ended. `CutAt` is the instant the position was cut at, which the ex-date rule compares a posting's `bookedAt` with: the end of the day for a position of a day; the start or end of a tax year for the tax year read (§8.24) |
 | `ValuationRules` | Static | `MaxAgeDays = 4`; `IsFresh(asOfDate, day)` |
 | `ValuationLineStatus` | Enum | `Valued`, `NoPrice`, `StalePrice`, `NoRate`, `StaleRate`, `PriceBeforeCorporateAction`, `NegativeQuantity` |
@@ -772,7 +773,7 @@ A ledger replay stores the result of the holding walk for one `(Account, Instrum
 | `HoldingRebuildOutcome` | Enum | `Unchanged` (0), `Rebuilt` (1), `Fault` (2), `Unbalanced` (3), tested in the order `Fault`, `Unbalanced`, `Unchanged`, `Rebuilt` |
 | `LedgerReplay` | Aggregate | Tenant, PublicId, Account, Instrument, `Cause`, `RanByUserId?`, `ReplayedAt`, `Quantity`, `CostCurrency`, `CostBefore`, `CostAfter`, the `Holdings` row before (quantity and cost, or none), `RestatedLegs`, and its `Legs`. `Record(plan, …)` builds it from a `Rebuilt` plan and refuses any other outcome. No member changes it. `CauseTransactionId?`: the hand entry or the Reversal that caused it; `Record` refuses an `Entry` or a `Reversal` without one, a `Repair` with one, and an `Entry` with no person ([features/backdated-entries.md](features/backdated-entries.md) R28) |
 | `LedgerReplayLeg` | Entity | The Transaction of the restated leg, `CostBefore`, `CostAfter` |
-| `LedgerReplayCause` | Enum | `Repair` (0), `Entry` (1), `Reversal` (2) |
+| `LedgerReplayCause` | Enum | `Repair` (0), `Entry` (1), `Reversal` (2). `Entry` is a hand entry on an External account, or a flow's Transaction booked on its outside date on a Custodial account, which has no person; only a `Repair` must name one ([features/outside-date-booking.md](features/outside-date-booking.md) R23) |
 
 Invariants: a plan never restates a fact leg, a leg of a reversed Transaction or a leg of a `Reversal`; the `CostAfter` of a restatement is `≤ 0` and differs from its `CostBefore`; for a `Rebuilt` plan `After.Cost` equals `Before.Cost` plus the sum of the changes and equals the cost of the walk, and `After.Quantity` equals `Before.Quantity`; a plan made again from the legs after its restatements, with the row written, is `Unchanged`; a `LedgerReplay` has `RestatedLegs` equal to the number of its legs, `CostAfter ≥ 0`, and `CostAfter = 0` when `Quantity = 0`; a record is never updated or deleted. No domain event.
 
@@ -788,6 +789,18 @@ One close date per Tenant. No Transaction is written with a `bookedAt` before th
 | `ClosedPeriod` | Static | `Contains(closedThrough, instant)`: the instant is before `LedgerDay.End(closedThrough)`; `false` with no close date. `OpensAt(closedThrough)`: 00:00 UTC of the day after. Reads no clock and no store |
 
 Invariants: a `Close` has a date after and a date before that is earlier or none; a `Reopen` has a date before, a date after that is earlier or none, and a note; when a change is accepted its date after is not later than the last final day. The `Transaction` factories and `Reverse` do not know the close date; the handlers check it (period-close R14, R19, R20).
+
+### 8.28 Booking on the outside date (accepted — outside-date-booking slice)
+
+A deposit, a payout, an order fill and an in-kind transfer on a Custodial account book at the last instant of their record's outside date when the record is late, the day is an open day of the Account and the entry fits there; else at the platform time ([features/outside-date-booking.md](features/outside-date-booking.md)).
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `LedgerDay.Last` | Static member (§8.22) | `End(day)` less one tick |
+| `OpenDays` | Static | `First(lastFinalDay, valuedThrough, interestAccruedThrough, closureCompletedOn, createdOn)`: the day after the latest of the first four, a `null` left out, and not before `createdOn`. `Contains(first, today, day)`. Reads no clock and no store |
+| `OutsideDateBooking` | Static | `Candidate(outsideDate, now, firstOpenDay)`: `LedgerDay.Last(outsideDate)` when the record is late and its day is open, else none. `FitsCash`: an entry that takes cash leaves no step below 0 from its own on, as booked. `FitsHolding`: the position at the candidate covers a release, no fault before it, no stated quantity after it, and the plan with the leg is neither `Fault` nor `Unbalanced` |
+
+Invariants: the `bookedAt` of a Transaction of one of the four flows is the platform time at which it was posted or `LedgerDay.Last` of the outside date in its detail. The `Transaction` factories do not know how it was chosen (custody-modes R13).
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
@@ -843,6 +856,7 @@ One row per change. The text of each change is in git (`git log -p -- docs/domai
 | 2026-11-29 | Reverse in any order, [features/reverse-in-any-order.md](features/reverse-in-any-order.md). §8.6: the invariant on the latest security activity is replaced by the reverse check, and `Reverse` loses its order parameter. §8.16: the meaning of `LaterActivity`. §8.25: `HoldingReverse.Check`, `HoldingReverseCheck`, `CashWalkResult.FirstBelowZeroAfter` |
 | 2026-11-30 | Cost on a past day, [features/cost-on-a-past-day.md](features/cost-on-a-past-day.md). §8.22: `ValuationCostStatus`, `PositionCost`, the cost fields of a valuation line and their invariants. §8.23: the cost fields of `StoredValuationLine`. §8.25: `HoldingWalk.WalkAt` and `HoldingLeg.PairBookedAt`. No entity or event |
 | 2026-11-30 | Period close, [features/period-close.md](features/period-close.md). §4.1: `Tenant.ClosedThrough` and `ChangeCloseDate`. §8.16: `FillBreakHoldReason.PeriodClosed`. §8.27: `CloseDateChange`, `CloseDateChangeKind`, `ClosedPeriod` |
+| 2026-11-30 | Booking on the outside date, [features/outside-date-booking.md](features/outside-date-booking.md). §8.22: `LedgerDay.Last`. §8.26: `LedgerReplayCause.Entry` with no person. §8.28: `OpenDays`, `OutsideDateBooking` |
 
 ---
 

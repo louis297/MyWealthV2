@@ -1,6 +1,6 @@
 ---
 title: Booking on the outside date
-status: review
+status: accepted
 phase: 2
 language: en
 owner: ""
@@ -56,7 +56,7 @@ It covers the first half of roadmap LR7, "a flow books at its outside date". It 
 
 New: `LedgerDay.Last`, `OpenDays` and `OutsideDateBooking` in Domain; script `0068_flow_ledger_replays.sql` (one CHECK). Changed: the posting of a deposit, of a payout, of an order fill and of an in-kind transfer; the daily interest job, which accrues through the last final day instead of yesterday. No route, permission, problem code, domain event, `TransactionType`, port, job or setting. No posted row is changed.
 
-**Status is `review` (2026-11-30).** The eighteen points of §11 are recommendations and wait for confirmation. The changes to other docs listed in §12 are the plan; they are made when this spec is accepted. It is not a build contract.
+**Status is `accepted` (2026-11-30).** The eighteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
 
 ---
 
@@ -360,7 +360,7 @@ Invariants:
 
 Domain events: none.
 
-Update [domain-model.md](../domain-model.md) when this spec is accepted (§12).
+[domain-model.md](../domain-model.md) has `LedgerDay.Last`, `OpenDays` and `OutsideDateBooking` (§12).
 
 ---
 
@@ -378,7 +378,7 @@ No column is added. `Transactions.BookedAt` already holds 7 decimal places of a 
 
 No change to `Accounts`, `InterestAccruals`, `StoredValuations` or the tables of the flows.
 
-Update [database-design.md](../database-design.md) when this spec is accepted (§12).
+[database-design.md](../database-design.md) has the CHECK (§12).
 
 ---
 
@@ -502,7 +502,7 @@ The partitions of this slice are `BankFeed`, `StatementLines`, `Withdrawals`, `B
 
 ## 11. Locked in this spec
 
-No new ADR. [ADR 0021](../adr/0021-outside-parties-behind-ports.md) rule 10 gets a dated amendment when this spec is accepted (§12): its body is not rewritten. [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) is edited in place, as the roadmap allows for this ADR: a flow's Transaction booked on its outside date is one more cause of a restatement.
+No new ADR. [ADR 0021](../adr/0021-outside-parties-behind-ports.md) rule 10 has a dated amendment (§12): its body is not rewritten. [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) is edited in place, as the roadmap allows for this ADR: a flow's Transaction booked on its outside date is one more cause of a restatement.
 
 | Item | Lock |
 | --- | --- |
@@ -517,9 +517,9 @@ No new ADR. [ADR 0021](../adr/0021-outside-parties-behind-ports.md) rule 10 gets
 | Script | `0068_flow_ledger_replays.sql` |
 | Routes, permissions, problem codes, events, ports, jobs, settings | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Confirmed on 2026-11-30, every one as recommended. Each point states the recommendation, written into the rules above, and the alternative that was not taken.
 
 1. **This spec is the first half of roadmap LR7; history is still not entered** (§2 Out). Roadmap LR7 names two things: a flow books at its outside date, and history can be entered. Recommended: only the first. Under roadmap W8 a write can only go where nothing is stored yet, and that is at most yesterday. Older history of a Custodial account is the history of another provider's books, which the platform did not keep and cannot check; an External account records it with dated entries, and a migration batch brings the balances. Alternative: a dated migration, which books a batch at its `asOfDate` on an account that has no stored result yet. It needs the valuation run and the interest run to leave an unused account alone, a new first day of an account, and its own worked example; it would be a spec of its own.
 2. **The floor is the last final day and every stored-through date of the Account** (R6). Roadmap Q11 gives the starting point "no earlier than the day after the earliest stored-through marker". This refines it in two places: it is the latest date that counts, because a day that any stored result counts is closed; and the last final day is a floor for every Account, also one with no stored result. Recommended: a day is then final for prices, rates, valuations, accruals and the close date at one moment, and no flow needs the close date in normal running. Alternative: the dates of the Account only, which leaves a new account open back to the close date and makes every flow read the close date under the lock.
@@ -569,7 +569,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted.
+Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 
 | Doc | Change |
 | --- | --- |

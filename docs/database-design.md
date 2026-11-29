@@ -13,6 +13,7 @@ related:
   - features/dividends.md
   - features/adjustment-review.md
   - features/period-close.md
+  - features/outside-date-booking.md
 ---
 
 # Database design
@@ -753,7 +754,7 @@ No back-fill: `ValuedThrough` starts null and the first run values the past. No 
 
 Feature spec: [features/ledger-replay.md](features/ledger-replay.md) (accepted 2026-11-29) §6, [ADR 0022](adr/0022-derived-cost-restated-in-place.md). Script `0064_ledger_replays.sql`:
 
-- `LedgerReplays` — `Id`, `PublicId` (unique), `TenantId`, `AccountId`, `InstrumentId` (tenant composite FKs to `Accounts` and `Instruments`; `UNIQUE (TenantId, Id)`), `Cause` (CHECK 0–0, widened to 0–2 by `0065`), `RanByUserId NULL` (not null when `Cause = 0`; FK → `Users (Id)`, no composite key because a SystemAdmin has no tenant), `ReplayedAt`, `Quantity decimal(18,8)` (CHECK `≥ 0`), `CostCurrency char(3)` (FK → `Currencies`), `CostBefore`, `CostAfter` (`decimal(18,4)`; CHECK `CostAfter ≥ 0` and `Quantity > 0 OR CostAfter = 0`), `ProjectionQuantityBefore NULL`, `ProjectionCostBefore NULL` (both set or both null), `RestatedLegs` (CHECK `≥ 0`), audit columns. No `RowVersion`. Indexes `(TenantId, ReplayedAt DESC)` and `(AccountId, InstrumentId, ReplayedAt DESC)`. Script `0065_ledger_replay_causes.sql` ([features/backdated-entries.md](features/backdated-entries.md) §6.1, accepted 2026-11-29) adds `CauseTransactionId int NULL` (tenant composite FK `(TenantId, CauseTransactionId)` → `Transactions (TenantId, Id)`; filtered index `(CauseTransactionId)` where it is set), widens `Cause` to 0–2 (`Repair`, `Entry`, `Reversal`), requires `RanByUserId` when `Cause` is 0 or 1, and adds `CK_LedgerReplays_CauseTransaction`: `CauseTransactionId` is null when `Cause = 0` and not null when it is 1 or 2. No back-fill.
+- `LedgerReplays` — `Id`, `PublicId` (unique), `TenantId`, `AccountId`, `InstrumentId` (tenant composite FKs to `Accounts` and `Instruments`; `UNIQUE (TenantId, Id)`), `Cause` (CHECK 0–0, widened to 0–2 by `0065`), `RanByUserId NULL` (not null when `Cause = 0`; FK → `Users (Id)`, no composite key because a SystemAdmin has no tenant), `ReplayedAt`, `Quantity decimal(18,8)` (CHECK `≥ 0`), `CostCurrency char(3)` (FK → `Currencies`), `CostBefore`, `CostAfter` (`decimal(18,4)`; CHECK `CostAfter ≥ 0` and `Quantity > 0 OR CostAfter = 0`), `ProjectionQuantityBefore NULL`, `ProjectionCostBefore NULL` (both set or both null), `RestatedLegs` (CHECK `≥ 0`), audit columns. No `RowVersion`. Indexes `(TenantId, ReplayedAt DESC)` and `(AccountId, InstrumentId, ReplayedAt DESC)`. Script `0065_ledger_replay_causes.sql` ([features/backdated-entries.md](features/backdated-entries.md) §6.1, accepted 2026-11-29) adds `CauseTransactionId int NULL` (tenant composite FK `(TenantId, CauseTransactionId)` → `Transactions (TenantId, Id)`; filtered index `(CauseTransactionId)` where it is set), widens `Cause` to 0–2 (`Repair`, `Entry`, `Reversal`), requires `RanByUserId` when `Cause` is 0 or 1, and adds `CK_LedgerReplays_CauseTransaction`: `CauseTransactionId` is null when `Cause = 0` and not null when it is 1 or 2. No back-fill. Script `0068_flow_ledger_replays.sql` ([features/outside-date-booking.md](features/outside-date-booking.md) §6.1, accepted 2026-11-30) changes `CK_LedgerReplays_RanBy` to `[Cause] <> 0 OR [RanByUserId] IS NOT NULL`: only a `Repair` must name a person; an `Entry` of a flow has none.
 - `LedgerReplayLegs` — `Id bigint`, `TenantId`, `LedgerReplayId`, `TransactionId` (tenant composite FKs to `LedgerReplays` and `Transactions`), `CostBefore`, `CostAfter` (`decimal(18,4)`; CHECK `CostAfter ≤ 0` and `CostBefore <> CostAfter`). Unique `(LedgerReplayId, TransactionId)`; index `(TransactionId)`. No audit columns, `PublicId` or `RowVersion`.
 
 All FKs RESTRICT. No back-fill. No row of either table is updated or deleted by the platform. `TransactionSecurityLegs`, `Holdings` and `Transactions` get no column, constraint, index or trigger.
@@ -809,6 +810,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-11-29 | `0065` | Backdated entries (§11.23): `LedgerReplays.CauseTransactionId`; the causes `Entry` and `Reversal` ([features/backdated-entries.md](features/backdated-entries.md) §6) |
 | 2026-11-30 | `0066` | Cost on a past day (§11.22): `StoredValuationLines.CostStatus`, `Cost`, `CostCurrency`, `AverageCost`, `UnrealisedGain` ([features/cost-on-a-past-day.md](features/cost-on-a-past-day.md) §6) |
 | 2026-11-30 | `0067` | Period close (§6.5, §11.24): `Tenants.ClosedThrough`, `CloseDateChanges`, `CK_OrderFills_BreakHoldReason` 0–3 ([features/period-close.md](features/period-close.md)) |
+| 2026-11-30 | `0068` | Booking on the outside date (§11.23): `CK_LedgerReplays_RanBy` asks a person only of a `Repair` ([features/outside-date-booking.md](features/outside-date-booking.md)) |
 
 ---
 
