@@ -19,6 +19,7 @@ related:
   - ../features/backdated-entries.md
   - ../features/reverse-in-any-order.md
   - ../features/cost-on-a-past-day.md
+  - ../features/period-close.md
   - ../features/posting.md
   - ../features/holdings.md
   - ../features/buy-sell.md
@@ -49,7 +50,7 @@ How to use this document:
 - It is a `note`, not a build contract. Each item in §5 needs its own discussion and Feature Spec (or ADR) before any work starts. Do not create tables, routes or handlers from this file.
 - Names in this file are working names. They become glossary terms only when a spec adopts them. "Ledger replay" and "Latest security activity" are glossary terms already; the spec of LR1 added "Holding walk", "Cash walk", "Releasing leg", "Walk fault" and "Ledger check" (accepted 2026-11-29); the spec of LR2 added "Restatement" and "Ledger repair" (accepted 2026-11-29); the spec of LR3 added "Backdated entry" and "Entry check" (accepted 2026-11-29); the spec of LR4 added "Reverse check" (accepted 2026-11-29), and "Latest security activity" names no rule since then; the spec of LR5 added "Cost of a day", "Average cost" and "Unrealised gain" (accepted 2026-11-30).
 - The decisions in §7 were confirmed in discussion on 2026-11-29, every one as recommended. The first spec that needs one writes it as a rule and may refine it.
-- The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29; its spec was accepted and landed the same day. LR2 was opened on 2026-11-29; its spec and ADR 0022 were accepted and landed the same day. LR3 was opened on 2026-11-29; its spec was accepted and landed the same day. LR4 was opened on 2026-11-29; its spec was accepted and landed the same day. LR5 was opened on 2026-11-30; its spec was accepted and landed the same day. Nothing else is opened, and no step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
+- The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29; its spec was accepted and landed the same day. LR2 was opened on 2026-11-29; its spec and ADR 0022 were accepted and landed the same day. LR3 was opened on 2026-11-29; its spec was accepted and landed the same day. LR4 was opened on 2026-11-29; its spec was accepted and landed the same day. LR5 was opened on 2026-11-30; its spec was accepted and landed the same day. LR6 was opened on 2026-11-30; its spec, [period-close](../features/period-close.md), is in `review` and is not a build contract yet. Nothing else is opened, and no step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
 
 ---
 
@@ -210,6 +211,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Decided:** a TenantAdmin sets it, and it can move back with a record (Q9); a Transaction booked in a closed period cannot be reversed (Q10).
 - **Also decide:** the unit: a date, a month end or a tax year.
 - **After it:** stored valuations of External accounts become possible for closed days ([valuation-roadmap.md](valuation-roadmap.md) Q6), and a reported tax year stops changing ([fif-roadmap.md](fif-roadmap.md) Q15). Each is a follow-up to its own spec, not part of this item.
+- **Spec:** [period-close](../features/period-close.md) (`review`, 2026-11-30; not accepted, so the rest of this document still describes the ledger without it). What it recommends: one close date per Tenant, `closedThrough`, a UTC date that is not later than the last final day, for every Account of both custody modes; this answers the unit. A TenantAdmin changes it with one command for a close and a reopening (`POST /period-close/changes`, new permission `period-close.manage`), a reopening needs a note, and every change leaves a record (Q9). A hand entry on an External account with a `bookedAt` in the closed period is refused, under a shared lock on the Tenant row; every other write books at the platform time and needs no check. A hand reverse of a Transaction booked in the closed period is refused, and a broken trade there is held with the new reason `PeriodClosed` (Q10). It refines Q10 in one place: the flows that take back a deposit or a payout on a Custodial account are not refused, because such a Reversal is an event of its own day in every read. Derived cost is not guarded: a ledger repair can still restate a closed leg that already differed. Script `0067`. Its eighteen points wait for confirmation.
 
 ### LR7. The past of Custodial accounts
 
@@ -260,7 +262,7 @@ Every question is **decided** (2026-11-29), as recommended. Q1 was decided earli
 
 ## 8. Recommended order and tracking
 
-Each step depends only on earlier steps. Steps 1, 2, 3 and 4 landed (2026-11-29). LR5 landed (2026-11-30). No other step is opened.
+Each step depends only on earlier steps. Steps 1, 2, 3 and 4 landed (2026-11-29). LR5 landed (2026-11-30). LR6 has a spec in review (2026-11-30). No other step is opened.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
@@ -269,7 +271,7 @@ Each step depends only on earlier steps. Steps 1, 2, 3 and 4 landed (2026-11-29)
 | 3 | LR3 backdated entries on External accounts | "Backdating" (ledger-write-guards, custody-modes) | [backdated-entries](../features/backdated-entries.md) | accepted and landed (2026-11-29) |
 | 4 | LR4 reverse in any order | ledger-write-guards Decision 1; `LaterActivity` of trade-settlement R30 | [reverse-in-any-order](../features/reverse-in-any-order.md) | accepted and landed (2026-11-29) |
 | any time after 1 | LR5 cost on a past day | valuation-roadmap §6, first row | [cost-on-a-past-day](../features/cost-on-a-past-day.md) | accepted and landed (2026-11-30) |
-| any time | LR6 period close | valuation-roadmap Q6, fif-roadmap Q15 (each through a follow-up) | — | not opened; a choice |
+| any time | LR6 period close | valuation-roadmap Q6, fif-roadmap Q15 (each through a follow-up) | [period-close](../features/period-close.md) | spec in review (2026-11-30); not accepted |
 | parked | LR7 the past of Custodial accounts | custodial-roadmap D2; "History cannot be entered" | — | not planned (Q11, decided 2026-11-29) |
 
 Steps 1 to 4 are the part that repairs what is wrong or refused today. They can stop after any step: each leaves the ledger consistent.
