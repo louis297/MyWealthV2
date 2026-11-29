@@ -2,6 +2,7 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.MarketData;
+using MyWealthV2.Domain.Valuations;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
 namespace MyWealthV2.Application.Valuations.Queries.GetStoredValuations;
@@ -123,7 +124,12 @@ public class GetStoredValuationQueryHandler(IApplicationDbContext db, ICurrentUs
                     : null,
                 row.Line.MarketValue,
                 row.Line.FxRate is { } rate ? new AccountValuationFxDto(rate, row.Line.FxDate!.Value, row.Line.FxSource!) : null,
-                row.Line.Value))
+                row.Line.Value,
+                nameof(ValuationCostStatus.NotRecorded),
+                null,
+                null,
+                null,
+                null))
             .ToList();
 
         return new StoredValuationDto(

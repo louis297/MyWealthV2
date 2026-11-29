@@ -76,7 +76,8 @@ public class GetStoredValuationsTests : TestBase
         item.GetProperty("holdings").EnumerateArray().Select(line => line.GetProperty("symbol").GetString()).ShouldBe(["AAA", "BBB", "CCC"]);
         var ccc = ValuationHttp.Holding(item, "CCC");
         ccc.EnumerateObject().Select(property => property.Name).ShouldBe([
-            "instrumentId", "symbol", "name", "quantity", "ledgerQuantity", "status", "price", "marketValue", "fx", "value"
+            "instrumentId", "symbol", "name", "quantity", "ledgerQuantity", "status", "price", "marketValue", "fx", "value",
+            "costStatus", "cost", "costCurrency", "averageCost", "unrealisedGain"
         ]);
         ccc.GetProperty("instrumentId").GetGuid().ShouldBe(world.World.Ccc);
         ccc.GetProperty("status").GetString().ShouldBe("StalePrice");
