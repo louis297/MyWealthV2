@@ -112,6 +112,7 @@ Settings and sub-resources added by later specs. Disable and enable touch none o
 | R19 | **Client money accounts.** Sub-resource `/tenants/{tenantId}/client-money-accounts` (list, get, create, disable, enable), `tenants.manage` only. A client money account is the firm's trust bank account for one currency; at most one active per currency; no edit. Create on a disabled tenant → 400 `disabled` / `target=tenant`. The tenant item carries `clientMoneyCurrencies`: the codes with an active client money account, sorted A–Z, `[]` when none; no bank details. It is read from the client money accounts, not a setting, and it limits only the currency of a new Custodial account. Field rules: [client-money-accounts.md](client-money-accounts.md). |
 | R20 | **Broker connection.** `POST /tenants` and `PUT /tenants/{id}` take an optional `brokerConnection`, a name configured on `webapi`; unknown → 400 `errors.BrokerConnection` (`Unknown broker connection.`). Omitted or `null` on PUT leaves it unchanged; it cannot be cleared. The item carries `brokerConnection`, or `null`. A Tenant with no broker connection, or with one that is not configured on `webapi`, can place no order; changing it routes only new orders. `Tenant.BrokerConnection` and `SetBrokerConnection(name)`; `Create` sets none. Script `0051_orders.sql` adds the column and set `simulator` on every existing row. Field rules: [orders.md](orders.md) R3, R7. |
 | R21 | **Safekeeping accounts.** Sub-resource `/tenants/{tenantId}/safekeeping-accounts` (`tenants.manage`, SystemAdmin only): one active per currency, never edited, each naming a custodian connection. `GET /custodian-connections` lists the configured connections. Field rules: [in-kind-transfers.md](in-kind-transfers.md) R2–R7. |
+| R22 | **Ledger check.** `GET /tenants/{tenantId}/ledger-check` (`tenants.manage`, SystemAdmin only): a read of the Tenant's holdings and Accounts whose walk disagrees with the stored figures. It stores nothing and repairs nothing. Field rules: [ledger-check.md](ledger-check.md) R1, R24–R27. |
 
 ---
 
@@ -357,3 +358,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-24 | [in-kind-transfers.md](in-kind-transfers.md) | R21: safekeeping accounts |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-27 | [demo-tenant-seed.md](demo-tenant-seed.md) | R17: the demo seed's report grants are its R8 (three reports), not "two". No rule changed |
+| 2026-11-29 | [ledger-check.md](ledger-check.md) | R22: the ledger check route |

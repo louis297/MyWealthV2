@@ -1,6 +1,6 @@
 ---
 title: Holding walk and ledger check
-status: review
+status: accepted
 phase: 2
 language: en
 owner: ""
@@ -43,7 +43,7 @@ This slice works the cost out again in the order of the dates, and writes nothin
 
 New: route `GET /tenants/{tenantId}/ledger-check`; Domain types `AverageCost`, `HoldingWalk`, `CashWalk` and `HoldingCheck` with their values and enums; Application service `LedgerChecks` and query `GetLedgerCheck`. `Transaction` and `TaxCostLedger` call `AverageCost.Release` in place of their own copies of the formula; neither changes what it computes. No script, table, permission, problem code, domain event, `TransactionType`, port, job or setting. No write: no posted leg and no `Holdings` row changes. No portal page and no simulator change.
 
-**Status is `review` (2026-11-29).** It is not a build contract. The thirteen points of §11 wait for confirmation; each states a recommendation, and the rules are written as recommended. The changes to other docs in §12 are a plan until the spec is accepted.
+**Status is `accepted` (2026-11-29).** The thirteen points of §11 were confirmed on 2026-11-29, every one as recommended, and are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract.
 
 ---
 
@@ -305,7 +305,7 @@ Invariants:
 
 Domain events: none. Nothing is an entity and nothing is stored.
 
-[domain-model.md](../domain-model.md) gains §8.25, "Holding walk and ledger check", with these types when this spec is accepted.
+[domain-model.md](../domain-model.md) §8.25, "Holding walk and ledger check", holds these types.
 
 ---
 
@@ -493,9 +493,9 @@ No new ADR. The ADR on derived cost is roadmap LR2's (Q3).
 | Read | `GET /tenants/{tenantId}/ledger-check` (`tenants.manage`); optional `accountId`; read at `SNAPSHOT`; only what does not agree, with every step; not paged |
 | Writes, stored results, scripts, permissions, problem codes, events, ports, jobs, settings | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Confirmed on 2026-11-29, every one as recommended. Each point states the choice, written into the rules above, and the alternative that was not taken.
 
 1. **A SystemAdmin reads the check, per Tenant, with `tenants.manage`** (R1). Recommended by roadmap LR1. The check is a diagnostic of the platform's own books, and what it finds is a property of the write rules, not something a firm can act on before LR2. No permission is added. Alternative: a TenantAdmin too, with a new permission `ledger-checks.read`; that fits better once LR2 gives the firm a repair.
 2. **The route is under the Tenant** (R24). Recommended: `GET /tenants/{tenantId}/ledger-check`, as the client money accounts and the report grants of a Tenant are. Alternative: `GET /ledger-check?tenantId=`, the shape of the run lists.
@@ -535,7 +535,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-A plan while this spec is in `review`. Each doc is changed in place when it is accepted.
+Each doc was changed in place when this spec was accepted (2026-11-29).
 
 | Doc | Change |
 | --- | --- |

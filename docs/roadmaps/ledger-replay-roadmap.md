@@ -42,9 +42,9 @@ It was written to answer one question first: is ledger replay one feature, or so
 How to use this document:
 
 - It is a `note`, not a build contract. Each item in §5 needs its own discussion and Feature Spec (or ADR) before any work starts. Do not create tables, routes or handlers from this file.
-- Names in this file are working names. They become glossary terms only when a spec adopts them. "Ledger replay" and "Latest security activity" are glossary terms already; the spec of LR1 adds "Holding walk", "Cash walk", "Releasing leg", "Walk fault" and "Ledger check", in review.
+- Names in this file are working names. They become glossary terms only when a spec adopts them. "Ledger replay" and "Latest security activity" are glossary terms already; the spec of LR1 added "Holding walk", "Cash walk", "Releasing leg", "Walk fault" and "Ledger check" (accepted 2026-11-29).
 - The decisions in §7 were confirmed in discussion on 2026-11-29, every one as recommended. The first spec that needs one writes it as a rule and may refine it.
-- The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29 and has a spec in review. Nothing else is opened, and no step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
+- The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29; its spec was accepted the same day. Nothing else is opened, and no step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
 
 ---
 
@@ -96,14 +96,14 @@ So this plan is a choice, not a precondition. What it would fix is real, and all
 | Quantity of a holding | The sum of the signed quantities of the security legs. Checked `≥ 0` as it is now | holdings R13, R14 |
 | Cost of a holding | `Holdings` cost is the sum of the cost of the security legs. `HoldingProjection.SyncAsync` writes it, called from nine places | holdings R14 |
 | A leg that adds cost | Its cost is a fact: price × quantity on a `Buy`, the caller's cost on `StockIn`, `OpeningHoldings`, an in-kind transfer `In` and a migration batch, the signed `costChange` of an `Adjustment` | buy-sell R15, in-kind-transfers R25, adjustments R10 |
-| A leg that releases cost | `Sell`, `StockOut`, a sell fill and an in-kind transfer `Out` store `−released`, worked out from the `Holdings` row at the moment of writing: `released = Round(cost × quantity ÷ quantity held, 4)` | buy-sell R15, `Transaction.ReleaseCost` |
+| A leg that releases cost | `Sell`, `StockOut`, a sell fill and an in-kind transfer `Out` store `−released`, worked out from the `Holdings` row at the moment of writing: `released = Round(cost × quantity ÷ quantity held, 4)`. One function, `AverageCost.Release`, for posting, the holding walk and the tax cost | buy-sell R15; ledger-check R10 |
 | A leg with no cost | `Split`, `Bonus`, `Scrip` and a corporate action entitlement store cost `0` | split R12 |
 | Posted rows | Never updated or deleted. The one exception is the single write of `ReversedByTransactionId` | posting R10 |
 | Reversal | Opposite legs; the cost is copied with the opposite sign. Allowed only for the latest security activity on each holding, in the order of writing | posting R11, ledger-write-guards Decision 1 |
 | `bookedAt` on an External account | The caller's, any instant up to now. No check against the position on that date. A `StockOut` dated before the `StockIn` that funds it is accepted | custody-modes R11, ledger-write-guards |
 | `bookedAt` on a Custodial account | The server's, read after the Account lock. Every flow books at the time it processes its record; the outside dates are in detail rows | custody-modes R10, R12; ADR 0021 rule 10 |
 | **Two orders** | The released cost on a leg follows the order of writing (`Transactions.Id`). The tax cost follows `bookedAt`, then the id. On an External account with a backdated entry the two walks give a different cost for the same legs | tax-year-events R8 |
-| Ordered walks that exist | `TaxLedger` and `TaxCostLedger`: per Customer, in NZD, a reversed Transaction and its Reversal left out. Reads; they write nothing | tax-year-events R7, R8; tax-cost-threshold R5 |
+| Ordered walks that exist | `TaxLedger` and `TaxCostLedger`: per Customer, in NZD, a reversed Transaction and its Reversal left out. The holding walk, per `(Account, Instrument)` in the quote currency, a reversed pair left out; the cash walk, per Account, as booked. Reads; they write nothing | tax-year-events R7, R8; tax-cost-threshold R5; ledger-check R3–R16 |
 | Position of a past day | Cash and quantity as sums of the legs booked before the day ended, as booked. On an External account it can be below 0; such a quantity is not valued | account-valuation R4, R5, R8 |
 | Cost on a past day | Not available | account-valuation R17 |
 | Stored results that rely on a past that does not change | On Custodial accounts: interest accruals and `interestAccruedThrough`; stored valuations and `valuedThrough`; entitlements, fixed from the `Holdings` rows when an action becomes effective; the runs of the bank and custodian reconciliations. On both modes: report executions | interest-run R16–R19; valuation-run R5, R10; corporate-actions R22; bank-reconciliation R15 |
@@ -155,7 +155,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Decided:** a reversed pair is left out of the walk (Q2); this item is a spec of its own (Q13).
 - **Also decide:** one shared release function for posting, the walk and the tax cost; who may call the read (recommended: SystemAdmin, per Tenant); whether a Custodial account can show a difference at all, since the order of writing and the order of W1 should be the same there.
 - **Worked example:** the case of [ledger-write-guards](../fixes/ledger-write-guards.md) Problem 1; one holding with a buy, a sell, a buy entered later and dated earlier, a split and a reversed pair; a `StockOut` dated before its `StockIn`.
-- **Spec:** [ledger-check](../features/ledger-check.md) (`review`, 2026-11-29). Two Domain functions with no I/O: the holding walk over the security legs of one `(Account, Instrument)`, and the cash walk over the cash of one Account. A releasing leg is the leg of a `Sell` or a `StockOut`; every other leg is a fact, an `Adjustment` too. The walk gives the cost each releasing leg should carry and says whether the stored cost differs. Four faults, two more than this item names: a release from nothing, a quantity below 0, a cost below 0 and a cost left with no quantity; after the first one no cost is worked out. One release function, `AverageCost.Release`, for posting, the walk and the tax cost. The ledger check is `GET /tenants/{tenantId}/ledger-check` for a SystemAdmin (`tenants.manage`, no new permission): it lists the holdings that differ or have a fault, with every step, and the Accounts whose cash was below 0 at a step. Both custody modes are walked; a Custodial account is expected to show nothing, and the spec names two cases that could break that. It refines one point of this plan: the cash walk is as booked and counts a reversed pair, where the holding walk leaves it out (its point 5). Nothing is stored and nothing is written. Its points 1 to 13 wait for confirmation.
+- **Spec:** [ledger-check](../features/ledger-check.md) (`accepted`, 2026-11-29). Two Domain functions with no I/O: the holding walk over the security legs of one `(Account, Instrument)`, and the cash walk over the cash of one Account. A releasing leg is the leg of a `Sell` or a `StockOut`; every other leg is a fact, an `Adjustment` too. The walk gives the cost each releasing leg should carry and says whether the stored cost differs. Four faults, two more than this item names: a release from nothing, a quantity below 0, a cost below 0 and a cost left with no quantity; after the first one no cost is worked out. One release function, `AverageCost.Release`, for posting, the walk and the tax cost. The ledger check is `GET /tenants/{tenantId}/ledger-check` for a SystemAdmin (`tenants.manage`, no new permission): it lists the holdings that differ or have a fault, with every step, and the Accounts whose cash was below 0 at a step. Both custody modes are walked; a Custodial account is expected to show nothing, and the spec names two cases that could break that. It refines one point of this plan: the cash walk is as booked and counts a reversed pair, where the holding walk leaves it out (its point 5). Nothing is stored and nothing is written. Its points 1 to 13 were confirmed on 2026-11-29, every one as recommended.
 
 ### LR2. Rebuild and repair
 
@@ -229,7 +229,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 
 ## 7. Decisions
 
-Every question is **decided** (2026-11-29), as recommended. Q1 was decided earlier, by tax-year-events R8. The answer is what the items in §5 assume; the first spec that needs one writes it as a rule and may refine it.
+Every question is **decided** (2026-11-29), as recommended. Q1 was decided earlier, by tax-year-events R8. The answer is what the items in §5 assume; the first spec that needs one writes it as a rule and may refine it. [ledger-check](../features/ledger-check.md) writes Q1 (R4), Q2 (R5), Q12 (R17, R21; one function for both modes, as a read) and Q13 as rules. It refines one point: the cash walk is as booked, and a reversed pair counts there (ledger-check R15).
 
 | # | Question | Answer | First needed by |
 | --- | --- | --- | --- |
@@ -251,11 +251,11 @@ Every question is **decided** (2026-11-29), as recommended. Q1 was decided earli
 
 ## 8. Recommended order and tracking
 
-Each step depends only on earlier steps. Step 1 has a spec in review (2026-11-29). No other step is opened.
+Each step depends only on earlier steps. Step 1 has an accepted spec (2026-11-29). No other step is opened.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
-| 1 | LR1 holding walk and ledger check | — | [ledger-check](../features/ledger-check.md) | spec in review (2026-11-29) |
+| 1 | LR1 holding walk and ledger check | — | [ledger-check](../features/ledger-check.md) | spec accepted (2026-11-29) |
 | 2 | LR2 rebuild and repair, with the ADR of Q3 | The two repair lines of ledger-write-guards, Out of scope | — | not opened |
 | 3 | LR3 backdated entries on External accounts | "Backdating" (ledger-write-guards, custody-modes) | — | not opened |
 | 4 | LR4 reverse in any order | ledger-write-guards Decision 1; `LaterActivity` of trade-settlement R30 | — | not opened |
@@ -282,5 +282,6 @@ Steps 4 and 5 of the business roadmap ([future-plans.md](../future-plans.md) §1
 | [features/tax-year-events.md](../features/tax-year-events.md), [features/fif-report.md](../features/fif-report.md) | A closed tax year no longer changes | LR6 |
 | [features/interest-run.md](../features/interest-run.md), [features/corporate-actions.md](../features/corporate-actions.md), [adr/0021](../adr/0021-outside-parties-behind-ports.md) | None. Only if LR7 were reopened | LR7 |
 | [known-issues/custodial-account-gaps.md](../known-issues/custodial-account-gaps.md), [custodial-roadmap.md](custodial-roadmap.md) D2 | "History cannot be entered" is not planned to close; D2 stands (Q11) | now |
+| [features/buy-sell.md](../features/buy-sell.md) R15, [features/holdings.md](../features/holdings.md) R14, [features/tax-cost-threshold.md](../features/tax-cost-threshold.md) R7, [fixes/ledger-write-guards.md](../fixes/ledger-write-guards.md) Decision 8, [features/account-valuation.md](../features/account-valuation.md) R8, [features/custody-modes.md](../features/custody-modes.md) R12, [features/tenants.md](../features/tenants.md), [architecture.md](../architecture.md) §9 | The shared release function; the ledger check lists what is wrong and repairs nothing (changed by ledger-check, 2026-11-29) | LR1 |
 | [domain-model.md](../domain-model.md), [database-design.md](../database-design.md), [api-design.md](../api-design.md), [glossary.md](../glossary.md) | With each spec | all |
 | [future-plans.md](../future-plans.md) §9, [custodial-roadmap.md](custodial-roadmap.md) X2 and X3, [glossary.md](../glossary.md) "Ledger replay", [README.md](../README.md) | Point here | now |

@@ -330,6 +330,8 @@ A valuation of a past day is a read of the ledger and the stored prices and rate
 
 The tax year of a Customer is also a read, worked out each time ([features/tax-year-events.md](features/tax-year-events.md)). The Application service `CustomerTaxLedger` sits beside the two valuation services: it loads the Customer's Transactions as facts, has the Domain functions `TaxLedger.Build` and `CustomerTaxYear.Compute` turn them into tax events and NZD figures, and values the opening, the closing and each arrival or departure through `ValueAccount.ForPositionAsync`. For the threshold test it also reads the rate rows of the cost walk, from the Customer's first event on, and the treatments of the earlier tax years; `TaxCostLedger.Walk` and `ThresholdTest.Compute` work out the cost and the test ([features/tax-cost-threshold.md](features/tax-cost-threshold.md)). It names the Customer and the Tenant itself and does not depend on the tenant query filter. No port, job or queue is added.
 
+The ledger check is a read as well ([features/ledger-check.md](features/ledger-check.md)). The Application service `LedgerChecks` reads the security legs, the `Holdings` rows and the cash legs of one Tenant in one `SNAPSHOT` transaction and has the Domain functions `HoldingCheck.Compute` and `CashWalk.Walk` walk them. It names the Tenant in every query and does not depend on the tenant query filter, because a SystemAdmin has no Tenant. It stores nothing. No port, job or queue is added.
+
 If the identity **database** splits later, replace the revocation / login-principal port implementation. Do not change the protocol or the Aspire resource name `identity`.
 
 ---
@@ -422,3 +424,4 @@ Locked conclusions follow function-plan §0 and these ADRs. The `docs/adr/` fold
 | 2026-11-26 | [features/valuation-run.md](features/valuation-run.md) accepted. §10 gains the job `valuation-run` on queue `valuation` (13:00 UTC). No port or setting. |
 | 2026-11-28 | [features/tax-year-events.md](features/tax-year-events.md) accepted. §9: the Application service `CustomerTaxLedger` beside `AccountPositions` and `ValueAccount`. No port, job or queue. |
 | 2026-11-28 | [features/tax-cost-threshold.md](features/tax-cost-threshold.md) accepted. §9: `CustomerTaxLedger` also reads the rates of the cost walk and the earlier treatments. No port, job or queue. |
+| 2026-11-29 | [features/ledger-check.md](features/ledger-check.md) accepted. §9: the Application service `LedgerChecks`. No port, job or queue. |
