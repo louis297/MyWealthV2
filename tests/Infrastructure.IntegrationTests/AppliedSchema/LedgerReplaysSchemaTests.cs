@@ -47,7 +47,7 @@ public class LedgerReplaysSchemaTests
             """)).ShouldBe(-450m);
     }
 
-    [TestCase("1", "@a_adviser", "230", "1495", "230", "1581.25", "2", "CK_LedgerReplays_Cause")]
+    [TestCase("3", "@a_adviser", "230", "1495", "230", "1581.25", "2", "CK_LedgerReplays_Cause")]
     [TestCase("0", "NULL", "230", "1495", "230", "1581.25", "2", "CK_LedgerReplays_RanBy")]
     [TestCase("0", "@a_adviser", "-1", "0", "NULL", "NULL", "0", "CK_LedgerReplays_Quantity")]
     [TestCase("0", "@a_adviser", "230", "-0.0001", "230", "1581.25", "2", "CK_LedgerReplays_CostAfter")]
@@ -157,6 +157,7 @@ public class LedgerReplaysSchemaTests
         rows.Select(row => ((string)row[0], (string)row[1])).ShouldBe([
             ("IX_LedgerReplayLegs_TransactionId", "TransactionId"),
             ("IX_LedgerReplays_AccountId_InstrumentId_ReplayedAt", "AccountId,InstrumentId,ReplayedAt DESC"),
+            ("IX_LedgerReplays_CauseTransactionId", "CauseTransactionId"),
             ("IX_LedgerReplays_TenantId_ReplayedAt", "TenantId,ReplayedAt DESC")
         ]);
     }
