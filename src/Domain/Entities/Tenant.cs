@@ -113,8 +113,39 @@ public class Tenant : BaseAuditableEntity
         string? note,
         DateOnly lastFinalDay,
         int changedByUserId,
-        DateTimeOffset changedAt) =>
-        CloseDateChange.Record(Id, CloseDateChangeKind.Close, null, null, null, 0, default);
+        DateTimeOffset changedAt)
+    {
+        if (closedThrough == ClosedThrough)
+        {
+            throw new CloseDateChangeException(
+                CloseDateChangeException.ClosedThroughField,
+                closedThrough is { } same ? $"The period is already closed through {Format(same)}." : "No period is closed.");
+        }
+
+        if (closedThrough > lastFinalDay)
+        {
+            throw new CloseDateChangeException(
+                CloseDateChangeException.ClosedThroughField,
+                $"closedThrough cannot be later than {Format(lastFinalDay)} (UTC), the last final day.");
+        }
+
+        var kind = ClosedThrough is null || closedThrough > ClosedThrough ? CloseDateChangeKind.Close : CloseDateChangeKind.Reopen;
+        if (kind == CloseDateChangeKind.Reopen && string.IsNullOrWhiteSpace(note))
+        {
+            throw new CloseDateChangeException(
+                CloseDateChangeException.NoteField, "A note is required to move the close date back.");
+        }
+
+        var trimmed = note?.Trim();
+        if (trimmed is { Length: 0 or > 200 })
+        {
+            throw new CloseDateChangeException(CloseDateChangeException.NoteField, NoteLengthMessage);
+        }
+
+        var change = CloseDateChange.Record(Id, kind, ClosedThrough, closedThrough, trimmed, changedByUserId, changedAt);
+        ClosedThrough = closedThrough;
+        return change;
+    }
 
     /// <summary>The custody modes new Accounts of this Tenant may be opened with, External before Custodial.</summary>
     public IReadOnlyList<CustodyMode> AllowedCustodyModes =>
@@ -140,6 +171,8 @@ public class Tenant : BaseAuditableEntity
         CustodyMode.Custodial => AllowsCustodialAccounts,
         _ => false
     };
+
+    private static string Format(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
     private static void EnsureReportingCurrency(Currency currency)
     {
