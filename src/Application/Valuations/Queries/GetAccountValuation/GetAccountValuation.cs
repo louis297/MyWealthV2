@@ -53,11 +53,11 @@ public class GetAccountValuationQueryHandler(IApplicationDbContext db, ICurrentU
                 row.Line.MarketValue,
                 row.Line.Fx is { } fx ? new AccountValuationFxDto(fx.Rate, fx.AsOfDate, fx.Source) : null,
                 row.Line.Value,
-                nameof(ValuationCostStatus.NotRecorded),
-                null,
-                null,
-                null,
-                null))
+                row.Line.CostStatus.ToString(),
+                row.Line.Cost,
+                row.Line.CostCurrency,
+                row.Line.AverageCost,
+                row.Line.UnrealisedGain))
             .ToList();
 
         return new AccountValuationDto(
