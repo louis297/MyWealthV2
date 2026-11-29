@@ -29,6 +29,36 @@ public static class HoldingReverse
     /// </summary>
     public static HoldingReverseCheck Check(IEnumerable<HoldingLeg> legs, int transactionId)
     {
-        return new HoldingReverseCheck(null, null, false, false);
+        var all = legs.ToList();
+        var original = all
+            .Where(leg => leg.TransactionId == transactionId && !HoldingWalk.IsLeftOut(leg))
+            .OrderBy(leg => leg.BookedAt)
+            .FirstOrDefault()
+            ?? throw new DomainException("The transaction to reverse has no walked leg on this holding.");
+
+        // R8: the walk as it will stand once the Reversal is written, which leaves the pair out.
+        var without = all.Where(leg => leg.TransactionId != transactionId).ToList();
+
+        // R9: a stated quantity that falls after the original (R7) and was written after it counted it.
+        var stated = without
+            .Where(leg => !HoldingWalk.IsLeftOut(leg) && HoldingWalk.IsStatedQuantity(leg.Type)
+                          && leg.TransactionId > transactionId
+                          && (leg.BookedAt > original.BookedAt
+                              || (leg.BookedAt == original.BookedAt && leg.TransactionId > original.TransactionId)))
+            .OrderBy(leg => leg.BookedAt)
+            .ThenBy(leg => leg.TransactionId)
+            .FirstOrDefault();
+
+        // R10: a fault of the walk without the pair, and whether the walk with it has the same one.
+        var fault = HoldingWalk.Walk(without).Fault;
+        var before = fault is null ? null : HoldingWalk.Walk(all).Fault;
+        var already = fault is not null && before is not null
+                      && before.Kind == fault.Kind && before.Leg.TransactionId == fault.Leg.TransactionId;
+
+        // R10: the legs already left out must cancel, or the holding cannot be rebuilt.
+        var leftOut = without.Where(HoldingWalk.IsLeftOut).ToList();
+        var balanced = leftOut.Sum(leg => leg.Quantity) == 0m && leftOut.Sum(leg => leg.Cost) == 0m;
+
+        return new HoldingReverseCheck(stated, fault, already, balanced);
     }
 }
