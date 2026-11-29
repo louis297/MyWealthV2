@@ -65,7 +65,17 @@ public sealed class TransactionDto
 
     /// <summary>Dividends R50: the dividend behind a <c>Dividend</c> and its Reversal; otherwise null.</summary>
     public TransactionDividendDto? Dividend { get; init; }
+
+    /// <summary>Backdated entries R31: on a Transaction that caused a ledger replay, the number of legs it restated;
+    /// otherwise null.</summary>
+    public TransactionLedgerReplayDto? LedgerReplay { get; init; }
 }
+
+/// <summary>Backdated entries R31: the legs a ledger replay caused by this Transaction restated.</summary>
+public sealed record TransactionLedgerReplayDto(int RestatedLegs);
+
+/// <summary>Backdated entries R31: the cost a restated leg was posted with, and the time of its last restatement.</summary>
+public sealed record TransactionRestatedDto(decimal PostedCost, DateTimeOffset RestatedAt);
 
 /// <summary>Dividends R50: the corporate action, the instrument, the entitled quantity and the terms of a dividend,
 /// with its reinvestment when there was one. A hand-entered dividend has no corporate action, and may have no amount
@@ -262,6 +272,10 @@ public sealed class TransactionSecurityDto
     public required decimal Cost { get; init; }
 
     public required string CostCurrency { get; init; }
+
+    /// <summary>Backdated entries R31: on a leg a ledger replay restated, the posted cost and the last restatement;
+    /// otherwise null. <see cref="Cost"/> is the cost the leg stores now.</summary>
+    public TransactionRestatedDto? Restated { get; init; }
 }
 
 public sealed class TransactionFxDto
