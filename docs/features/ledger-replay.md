@@ -40,9 +40,9 @@ Step 2 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §8. 
 
 [ledger-check](ledger-check.md) works the cost of a holding out again in the order of the dates and shows it beside the stored figures. It writes nothing. This slice is the write. A **ledger replay** stores the result of the holding walk for one holding: the cost of each releasing leg, and the `Holdings` row. Every changed leg is a **restatement**, and every ledger replay leaves a record with the cost before and after. A **ledger repair** is the manual trigger: a SystemAdmin runs a ledger replay for one holding, for one Account or for every holding of a Tenant that the ledger check lists.
 
-New: script `0064_ledger_replays.sql` with the tables `LedgerReplays` and `LedgerReplayLegs`; routes `POST /tenants/{tenantId}/ledger-replays`, `GET /tenants/{tenantId}/ledger-replays` and `GET /tenants/{tenantId}/ledger-replays/{id}`; Domain types `HoldingRebuild`, `LedgerReplay` and `LedgerReplayLeg` with their values and enums, and the member `Transaction.RestateReleasedCost`; Application service `LedgerReplays`, command `RepairLedger`, queries `GetLedgerReplays` and `GetLedgerReplayById`; ADR 0022. No permission, problem code, domain event, `TransactionType`, port, job or setting. No Transaction is posted. No portal page and no simulator change.
+New: script `0064_ledger_replays.sql` with the tables `LedgerReplays` and `LedgerReplayLegs`; routes `POST /ledger-replays`, `GET /ledger-replays` and `GET /ledger-replays/{id}`; Domain types `HoldingRebuild`, `LedgerReplay` and `LedgerReplayLeg` with their values and enums, and the member `Transaction.RestateReleasedCost`; Application service `LedgerReplays`, command `RepairLedger`, queries `GetLedgerReplays` and `GetLedgerReplayById`; ADR 0022. No permission, problem code, domain event, `TransactionType`, port, job or setting. No Transaction is posted. No portal page and no simulator change.
 
-**Status is `review` (2026-11-29).** It is not a build contract. The sixteen points of §11 wait for confirmation; each states a recommendation, and the rules are written as recommended. ADR 0022 is `proposed` and is accepted with this spec. The changes to other docs in §12 are a plan until the spec is accepted.
+**Status is `review` (2026-11-29).** It is not a build contract until it is accepted. The sixteen points of §11 were confirmed on 2026-11-29: point 2 with a change made in discussion (the routes are top-level, `/ledger-replays`, with the Tenant in the body or the query), every other one as recommended. They are written into the rules. ADR 0022 is `proposed` and is accepted with this spec. The changes to other docs in §12 are a plan until the spec is accepted.
 
 ---
 
@@ -140,7 +140,7 @@ What the examples show:
 - Domain: `HoldingRebuild.Plan` with `HoldingRebuildPlan`, `LegRestatement` and `HoldingRebuildOutcome`; `Transaction.RestateReleasedCost`; the aggregate `LedgerReplay` with `LedgerReplayLeg` and `LedgerReplayCause`
 - Database: script `0064_ledger_replays.sql`
 - Application: service `LedgerReplays`, command `RepairLedger`, queries `GetLedgerReplays` and `GetLedgerReplayById`
-- HTTP: `POST /tenants/{tenantId}/ledger-replays`, `GET /tenants/{tenantId}/ledger-replays`, `GET /tenants/{tenantId}/ledger-replays/{id}`
+- HTTP: `POST /ledger-replays`, `GET /ledger-replays`, `GET /ledger-replays/{id}`
 - Tests listed in §10
 
 **Out**
@@ -169,7 +169,7 @@ What the examples show:
 4. As a developer I work a holding out by hand on a worksheet and get the cost of every leg the repair stores.
 5. As an auditor I read the cost a leg was posted with, and every figure it carried since, from the records.
 6. As roadmap items LR3 and LR4 I call one method that replays one holding inside my own database transaction, with my own cause.
-7. As a TenantAdmin, an Adviser or a Customer I cannot call the routes (403), and the routes of one Tenant never show or change a holding of another.
+7. As a TenantAdmin, an Adviser or a Customer I cannot call the routes (403), and a repair or a list for one Tenant never changes or shows a holding of another.
 
 ---
 
@@ -179,8 +179,8 @@ What the examples show:
 
 | ID | Rule |
 | --- | --- |
-| R1 | **Access.** The three routes take `tenants.manage`, which only a SystemAdmin holds. Missing / dead Bearer → 401, never 302. Any other role → 403. `{tenantId}` is the Tenant `PublicId`; a missing Tenant → 404. A disabled Tenant is repaired and read like any other. |
-| R2 | **Ids.** Path `{id}`, `accountId`, `instrumentId`, `transactionId` and every JSON `id` are `PublicId`. Internal ints never appear. |
+| R1 | **Access.** The three routes take `tenants.manage`, which only a SystemAdmin holds. Missing / dead Bearer → 401, never 302. Any other role → 403. The routes are top-level, as `/valuation-runs` is: a SystemAdmin has no Tenant, so the POST and the list name one with `tenantId` (the Tenant `PublicId`), in the body and in the query. Missing or not a GUID → 400 `errors.TenantId`; an unknown Tenant → 404. A disabled Tenant is repaired and read like any other. |
+| R2 | **Ids.** Path `{id}`, `tenantId`, `accountId`, `instrumentId`, `transactionId` and every JSON `id` are `PublicId`. Internal ints never appear. |
 
 ### 4.2 What a ledger replay may change
 
@@ -239,7 +239,7 @@ Outcomes of R8, in the order they are tested:
 
 | ID | Rule |
 | --- | --- |
-| R27 | **Route.** `POST /tenants/{tenantId}/ledger-replays` with `{ accountId, instrumentId }`, both optional, → 200 with the result of R33. The scope is every holding of the Tenant; with `accountId`, every holding of that Account; with both, one holding. `instrumentId` without `accountId` → 400 `errors.AccountId` (`accountId is required with instrumentId.`). An id that is not a GUID → 400 at its field. An Account or an Instrument that is missing or belongs to another Tenant → 404. A scope with no security leg is not an error: `checked` is 0. |
+| R27 | **Route.** `POST /ledger-replays` with `{ tenantId, accountId, instrumentId }` → 200 with the result of R33. `tenantId` is required (R1); the other two are optional. The scope is every holding of the Tenant; with `accountId`, every holding of that Account; with both, one holding. `instrumentId` without `accountId` → 400 `errors.AccountId` (`accountId is required with instrumentId.`). An id that is not a GUID → 400 at its field. An Account or an Instrument that is missing, or does not belong to the Tenant of `tenantId`, → 404. A scope with no security leg is not an error: `checked` is 0. |
 | R28 | **Candidates.** The command reads the ledger check of the scope (ledger-check R17, R26: one read at `SNAPSHOT`). A **candidate** is a holding that the check does not answer `Agrees` for, or whose `projectionAgrees` is `false`. `checked` is the number of holdings that read walked. A holding that is not a candidate is not locked and not read again. |
 | R29 | **One database transaction per Account.** For each Account with a candidate, in ascending internal Account id: one database transaction that locks the Account row and runs R15 for each of its candidates, in ascending internal Instrument id, with cause `Repair` and the caller as the person. |
 | R30 | **Each Account on its own.** The repair is all-or-nothing per Account, not per request. When the database transaction of one Account fails, the request fails and the Accounts before it stay rebuilt. Every Account is left consistent (R14), and a repeat continues with what is left. |
@@ -254,8 +254,8 @@ Outcomes of R8, in the order they are tested:
 
 | ID | Rule |
 | --- | --- |
-| R37 | **List.** `GET /tenants/{tenantId}/ledger-replays` → the list envelope of `{ id, account, instrument, cause, replayedAt, ranBy, quantity, costCurrency, costBefore, costAfter, projectionBefore, restatedLegs }`, newest `replayedAt` first, then the newest record. Optional filters `accountId` and `instrumentId` (each a `PublicId`; not a GUID → 400 at its field; missing or another Tenant's → 404); either may be sent alone. `ranBy` is `{ id, name }`. `projectionBefore` is `{ quantity, cost }` or `null`. |
-| R38 | **Item.** `GET /tenants/{tenantId}/ledger-replays/{id}` → the list item with `legs`: each restated leg as `{ transactionId, bookedAt, type, quantity, costBefore, costAfter }`, in the order of the walk (ledger-check R4). A record that is missing or belongs to another Tenant → 404. |
+| R37 | **List.** `GET /ledger-replays?tenantId=` → the list envelope of `{ id, tenantId, account, instrument, cause, replayedAt, ranBy, quantity, costCurrency, costBefore, costAfter, projectionBefore, restatedLegs }`, newest `replayedAt` first, then the newest record. `tenantId` is required (R1). Optional filters `accountId` and `instrumentId` (each a `PublicId`; not a GUID → 400 at its field; missing or not of that Tenant → 404); either may be sent alone. `ranBy` is `{ id, name }`. `projectionBefore` is `{ quantity, cost }` or `null`. |
+| R38 | **Item.** `GET /ledger-replays/{id}` → the list item with `legs`: each restated leg as `{ transactionId, bookedAt, type, quantity, costBefore, costAfter }`, in the order of the walk (ledger-check R4). The route names no Tenant: the caller is a SystemAdmin, who reads the record of any Tenant by its id, as a Transaction is read (posting R1). The item says which Tenant it is in. A missing record → 404. |
 | R39 | **Reads only.** R37 and R38 write nothing, take no lock and take no `Idempotency-Key`. They read the records as stored and walk nothing. |
 
 Policies: none added. `tenants.manage` covers the three routes.
@@ -396,18 +396,18 @@ Where each rule lives:
 
 | Method | Route | Policy | Success | Failure |
 | --- | --- | --- | --- | --- |
-| POST | `/tenants/{tenantId}/ledger-replays` | `tenants.manage` | 200 result | 400 / 401 / 403 / 404 |
-| GET | `/tenants/{tenantId}/ledger-replays` | `tenants.manage` | 200 envelope | 400 / 401 / 403 / 404 |
-| GET | `/tenants/{tenantId}/ledger-replays/{id}` | `tenants.manage` | 200 item | 401 / 403 / 404 |
+| POST | `/ledger-replays` | `tenants.manage` | 200 result | 400 / 401 / 403 / 404 |
+| GET | `/ledger-replays` | `tenants.manage` | 200 envelope | 400 / 401 / 403 / 404 |
+| GET | `/ledger-replays/{id}` | `tenants.manage` | 200 item | 401 / 403 / 404 |
 
 List envelope: `{ items, page, pageSize, totalCount }`; page default 1, pageSize default 20, max 100.
 
 ### 8.1 Bodies
 
-`POST /tenants/{tenantId}/ledger-replays` for a Tenant that holds examples 1 to 4 of §1.1. The request repairs the whole Tenant:
+`POST /ledger-replays` for a Tenant that holds examples 1 to 4 of §1.1. The request repairs the whole Tenant:
 
 ```json
-{ "accountId": null, "instrumentId": null }
+{ "tenantId": "<tenant publicId>", "accountId": null, "instrumentId": null }
 ```
 
 ```json
@@ -481,17 +481,22 @@ The same request again:
 }
 ```
 
-One holding:
+One Account, then one holding:
 
 ```json
-{ "accountId": "<E2 publicId>", "instrumentId": "<BBB publicId>" }
+{ "tenantId": "<tenant publicId>", "accountId": "<E2 publicId>", "instrumentId": null }
 ```
 
-`GET /tenants/{tenantId}/ledger-replays/{id}`, the record of example 2:
+```json
+{ "tenantId": "<tenant publicId>", "accountId": "<E2 publicId>", "instrumentId": "<BBB publicId>" }
+```
+
+`GET /ledger-replays/{id}`, the record of example 2:
 
 ```json
 {
   "id": "<ledger replay publicId>",
+  "tenantId": "<tenant publicId>",
   "account": { "id": "<E2 publicId>", "name": "E2", "customerId": "<customer publicId>", "custodyMode": "External", "currency": "USD" },
   "instrument": { "id": "<BBB publicId>", "symbol": "BBB", "name": "Bravo Inc", "quoteCurrency": "USD" },
   "cause": "Repair",
@@ -520,7 +525,8 @@ All refusals are ordinary validation (400 with `errors`, no problem `code`).
 | --- | --- |
 | No Bearer, or a dead one | 401, never 302 |
 | A TenantAdmin, an Adviser or a Customer | 403 |
-| A missing Tenant; an `accountId` or an `instrumentId` that is missing or belongs to another Tenant; a record `{id}` that is missing or belongs to another Tenant | 404 |
+| An unknown `tenantId`; an `accountId` or an `instrumentId` that is missing or does not belong to that Tenant; a record `{id}` that is missing | 404 |
+| `tenantId` missing or not a GUID, on the POST and on the list | 400 `errors.TenantId` |
 | `accountId` or `instrumentId` not a GUID | 400 `errors.AccountId` / `errors.InstrumentId` |
 | `instrumentId` without `accountId` on the POST | 400 `errors.AccountId` |
 
@@ -549,7 +555,7 @@ No change to `TestSeed`, the demo seed, AppHost or the VPS. No repair runs at st
 | Domain.UnitTests (`Entities/LedgerReplayTests`) | `Record` builds the record of example 2 from its plan: the figures, the two legs, `RestatedLegs` 2. It refuses a plan that is not `Rebuilt`. The row alone gives a record with no leg |
 | Application.FunctionalTests (`LedgerReplays/RepairLedgerTests`) | Example 2 through the API on an External account: the result of §8.1; B2 and B7 store −520 and −585; every other leg, a reversed pair included, is as before; the `Holdings` row reads 230 / 1,495; the ledger check then answers `agrees` `true`. Example 1 with its `Reversal` inserted directly by the test, as a row from before the reversal guard. Example 3: `notRebuilt` with the fault; no leg, row or record changes. Example 4: no row before or after, and the `StockIn` that was refused is then accepted and reads 10 / 100. Example 5: a backdated `Buy` after the repair, a second repair, and two leg rows for B7 that form a chain. The same request again: `unchanged`, no record, and the `LastModified` of the legs as after the first. Scope: `accountId` alone repairs that Account and no other; both ids repair one holding; a scope with no leg answers `checked` 0. A fault and a holding that differs on one Account: one is rebuilt, the other reported. The row alone, set wrong directly by the test: rebuilt with no restated leg. `Unbalanced`, with a `Reversal` leg changed directly by the test. A Closed Account, a Custodial holding made to differ directly by the test, and a disabled Tenant are rebuilt. Nothing else changes: the Transaction count, every cash leg, every quantity, the `rowVersion` of each Transaction header, the outbox. The tax year read of the Customer answers the same before and after |
 | Application.FunctionalTests (`LedgerReplays/GetLedgerReplaysTests`) | The item of §8.1 with its legs in the order of the walk; the list newest first; the filters `accountId` and `instrumentId`, each alone and together; paging; `ranBy` is the caller; `projectionBefore` `null` for example 4 |
-| Application.FunctionalTests (`LedgerReplays/LedgerReplayAccessTests`) | For the three routes: no Bearer → 401 not 302; a TenantAdmin, an Adviser and a Customer → 403; a missing Tenant → 404. `accountId` or `instrumentId` not a GUID → 400 at its field; `instrumentId` without `accountId` on the POST → 400 `errors.AccountId`. Two-tenant fixture: a repair of one Tenant changes no leg, row or record of the other; the other Tenant's `accountId`, `instrumentId` and record id → 404; the list of one Tenant shows no record of the other |
+| Application.FunctionalTests (`LedgerReplays/LedgerReplayAccessTests`) | For the three routes: no Bearer → 401 not 302; a TenantAdmin, an Adviser and a Customer → 403. On the POST and the list: `tenantId` missing or not a GUID → 400 `errors.TenantId`; an unknown Tenant → 404. `accountId` or `instrumentId` not a GUID → 400 at its field; `instrumentId` without `accountId` on the POST → 400 `errors.AccountId`. A missing record id → 404. Two-tenant fixture: a repair of one Tenant changes no leg, row or record of the other; with the `tenantId` of one Tenant, the other Tenant's `accountId` and `instrumentId` → 404 on the POST and on the list; the list of one Tenant shows no record of the other; a record is read by its id with its own `tenantId` |
 | Infrastructure.IntegrationTests (`AppliedSchema/LedgerReplaysSchemaTests`) | Script `0064` applies and runs again with no change. The CHECKs of both tables: the cause range, a person with cause `Repair`, `CostAfter ≥ 0`, no cost after at quantity 0, the two projection columns together, `CostAfter ≤ 0` and a changed cost on a leg row. The unique keys. The tenant composite keys: a record with an Account of another Tenant, and a leg row with a Transaction of another Tenant, are refused. A `LedgerReplay` with its legs round-trips through EF |
 
 The partition of this slice is `LedgerReplays` on Application.FunctionalTests and Infrastructure.IntegrationTests. It touches `Transaction`, so the partitions `Transactions` and `LedgerChecks` run too.
@@ -567,17 +573,17 @@ New ADR: [adr/0022-derived-cost-restated-in-place.md](../adr/0022-derived-cost-r
 | Outcomes | `Fault`, `Unbalanced`, `Unchanged`, `Rebuilt`, tested in that order. Only `Rebuilt` writes |
 | Write | One holding; under the Account lock; the legs, the row and the record in one database transaction; both custody modes; no status checked |
 | Record | `LedgerReplays`: one row per ledger replay with its cause, the person, the cost before and after and the row before. `LedgerReplayLegs`: one row per restated leg with the cost before and after. Never changed |
-| Ledger repair | `POST /tenants/{tenantId}/ledger-replays` (`tenants.manage`); a Tenant, an Account or one holding; candidates from the ledger check; one database transaction per Account; 200 with the result; a repeat changes nothing |
-| Reads | `GET /tenants/{tenantId}/ledger-replays` and `/{id}` (`tenants.manage`) |
+| Ledger repair | `POST /ledger-replays` (`tenants.manage`) with `tenantId` in the body; a Tenant, an Account or one holding; candidates from the ledger check; one database transaction per Account; 200 with the result; a repeat changes nothing |
+| Reads | `GET /ledger-replays?tenantId=` and `GET /ledger-replays/{id}` (`tenants.manage`) |
 | Script | `0064_ledger_replays.sql`; no change to `TransactionSecurityLegs`, `Holdings` or `Transactions` |
 | Transactions posted, permissions, problem codes, events, ports, jobs, settings | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Confirmed on 2026-11-29. Point 2 was changed in discussion; every other one is as recommended. Each point states the choice, written into the rules above, and the alternative that was not taken.
 
 1. **The trigger is a route for a SystemAdmin, with `tenants.manage`** (R1, R27). This answers the open point of roadmap LR2. Recommended: the new cost comes from a Domain function (roadmap W4), and a schema script is SQL, so a script would need a second copy of the walk. The ledger check, which shows what a repair will do, is read by the same person. No permission is added. Alternatives: a schema script, run once; or a TenantAdmin too, with new permissions `ledger-replays.read` and `ledger-replays.run`, as ledger-check point 1 looked ahead to.
-2. **The resource is the record, under the Tenant** (R27, R37). Recommended: `/tenants/{tenantId}/ledger-replays`, beside `/tenants/{tenantId}/ledger-check`. The POST answers 200 with a result, because a request makes no record, one or many. Alternative: `POST /tenants/{tenantId}/ledger-check/repair`, an action on the check.
+2. **The resource is the record, at the top level** (R1, R27, R37, R38). Decided in discussion: `/ledger-replays`, with the Tenant in the body of the POST and in the query of the list, the shape of `/valuation-runs`. A repair can cover one Account or one holding, and a path under the Tenant would name only the widest of the three scopes; in the body the three stand side by side. The POST answers 200 with a result, because a request makes no record, one or many. The ledger check stays at `/tenants/{tenantId}/ledger-check`: it is a read of one Tenant, and it has landed. Not taken: `/tenants/{tenantId}/ledger-replays`, which was the first recommendation; one path per scope, under `/tenants/{tenantId}` and under `/accounts/{id}`; `/ledger-replays/tenant/{id}` and `/ledger-replays/account/{id}`, a path shape no other route has; `POST /tenants/{tenantId}/ledger-check/repair`, an action on the check.
 3. **The scope is a Tenant, an Account or one holding** (R27). The roadmap names one holding or a Tenant. Recommended: an Account too. The ledger check already narrows by `accountId`, and one Account is the natural first repair before a whole Tenant. Alternative: the two scopes of the roadmap only.
 4. **No stored run for a repair request** (R25, R33). Recommended: what a request changed is in the records, and what it could not change is in its answer and in the ledger check at any time. A request that changes nothing leaves no trace. Alternative: a `LedgerRepairs` row per request with its scope and counts, and 201 `{ id }`, as a valuation run has.
 5. **The repair runs inside the request, with one database transaction per Account** (R29, R30, R32). Recommended: the candidates are few, a repair is rare, and a partial repair is consistent and can be repeated. Alternatives: a `worker` job with a stored run; or one database transaction for the whole request, which holds the lock of every Account until the last one is done.
@@ -630,8 +636,7 @@ A plan while this spec is in `review`. Each doc is changed in place when it is a
 | [buy-sell.md](buy-sell.md) | R15: the released cost on a leg is derived and may be restated by a ledger replay. R16: the same exception. History row |
 | [ledger-check.md](ledger-check.md) | R23 and Summary: a listed holding is repaired by a ledger repair. §11 "Still open": the write is this spec |
 | [fixes/ledger-write-guards.md](../fixes/ledger-write-guards.md) | Decision 8: a holding with a wrong cost is repaired by a ledger repair. Out of scope: the two repair lines are closed |
-| [tenants.md](tenants.md) | R23: the three routes under `/tenants/{tenantId}` that this spec owns. History row |
-| [api-design.md](../api-design.md) | §6 catalog row and §7.3: the routes. Change log |
+| [api-design.md](../api-design.md) | §6: a catalog row for `/ledger-replays`. §7: a new section for the three routes. Change log |
 | [domain-model.md](../domain-model.md) | A new section "Ledger replay" with the types and invariants of §5. §8.6: the second exception in the invariants, and `RestateReleasedCost`. Change log |
 | [database-design.md](../database-design.md) | A new section with the two tables. §9: script `0064`. §11.4: a leg's cost may be updated by a ledger replay. Change log |
 | [architecture.md](../architecture.md) | §9: the Application service `LedgerReplays`. No port, job or queue |
@@ -648,6 +653,6 @@ Removed when the slice lands. The repository builds after each commit. Each line
 2. `HoldingRebuild.Plan`: the four outcomes, the restatements, before and after. Examples 1 to 5.
 3. `Transaction.RestateReleasedCost`: what it sets and what it refuses.
 4. `LedgerReplay.Record`: the record of a `Rebuilt` plan.
-5. `LedgerReplays.ReplayHoldingAsync` and `POST /tenants/{tenantId}/ledger-replays`: the scope, the candidates, the write under the Account lock, the result, access and the tenant isolation.
-6. `GET /tenants/{tenantId}/ledger-replays` and `GET /tenants/{tenantId}/ledger-replays/{id}`.
+5. `LedgerReplays.ReplayHoldingAsync` and `POST /ledger-replays`: the scope, the candidates, the write under the Account lock, the result, access and the tenant isolation.
+6. `GET /ledger-replays` and `GET /ledger-replays/{id}`.
 7. Landing: the docs of §12, with the landing notes.
