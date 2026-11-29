@@ -2,6 +2,7 @@ using MyWealthV2.Application.AccountClosures;
 using Microsoft.Extensions.Logging;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ValueObjects;
@@ -19,6 +20,7 @@ public sealed class ProcessStatementLines(
     IApplicationDbContext db,
     ICurrencyCatalog catalog,
     TimeProvider time,
+    FlowBookedAt flowBookedAt,
     ILogger<ProcessStatementLines> logger)
 {
     public async Task RunAsync(string connection, CancellationToken cancellationToken = default)
@@ -118,9 +120,10 @@ public sealed class ProcessStatementLines(
             return;
         }
 
-        var now = time.GetUtcNow();
-        var deposit = await BankDeposits.PostAsync(db, line, account, now, SystemActor.Name, cancellationToken);
-        line.MarkMatched(account.Id, deposit.Id, now);
+        // Outside-date booking R33: the deposit takes the line's value date while that day is open for the Account.
+        var booking = await flowBookedAt.DecideAsync(BankDeposits.Entry(line, account), cancellationToken);
+        var deposit = await BankDeposits.PostAsync(db, line, account, booking.BookedAt, SystemActor.Name, cancellationToken);
+        line.MarkMatched(account.Id, deposit.Id, booking.Now);
         await db.SaveChangesAsync(cancellationToken);
     }
 

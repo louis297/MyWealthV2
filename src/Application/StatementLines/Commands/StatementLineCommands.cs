@@ -5,6 +5,7 @@ using MyWealthV2.Application.BankFeed;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
@@ -135,7 +136,8 @@ public class MatchStatementLineCommandHandler(
     IApplicationDbContext db,
     ICurrentUser currentUser,
     ICurrencyCatalog catalog,
-    TimeProvider time) : IRequestHandler<MatchStatementLineCommand>
+    TimeProvider time,
+    FlowBookedAt flowBookedAt) : IRequestHandler<MatchStatementLineCommand>
 {
     public async Task Handle(MatchStatementLineCommand request, CancellationToken cancellationToken)
     {
@@ -181,9 +183,11 @@ public class MatchStatementLineCommandHandler(
                 throw AccountIdError($"This receipt has more decimal places than {line.Currency} allows.");
             }
 
-            var now = time.GetUtcNow();
-            var deposit = await BankDeposits.PostAsync(db, line, locked, now, createdBy: null, token);
-            line.MatchByHand(locked.Id, deposit.Id, request.Note, actor, now);
+            // Outside-date booking R33: a match by hand dates the deposit as a match by reference does; the person
+            // chooses the Account, not the date (R1).
+            var booking = await flowBookedAt.DecideAsync(BankDeposits.Entry(line, locked), token);
+            var deposit = await BankDeposits.PostAsync(db, line, locked, booking.BookedAt, createdBy: null, token);
+            line.MatchByHand(locked.Id, deposit.Id, request.Note, actor, booking.Now);
             await StatementLineActions.SaveAsync(db, token);
         }, cancellationToken);
     }

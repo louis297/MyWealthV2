@@ -17,13 +17,19 @@ internal static class BankDeposits
         catalog.TryGet(line.Currency)?.DecimalPlaces is { } places
         && FxConversionPricing.FitsDecimalPlaces(line.Amount, places);
 
-    /// <summary>Adds the deposit of <paramref name="line"/> on <paramref name="account"/> and saves it, so its Id is
-    /// known. <paramref name="createdBy"/> is the system name for a match by reference (R32).</summary>
+    /// <summary>Outside-date booking R4, R33: the deposit of <paramref name="line"/> as a flow entry, dated by the line's
+    /// value date. It adds cash, so it fits whenever its day is open (R17).</summary>
+    public static FlowEntry Entry(BankStatementLine line, Account account) =>
+        new(account, line.ValueDate, line.PublicId, _ => line.Amount);
+
+    /// <summary>Adds the deposit of <paramref name="line"/> on <paramref name="account"/> at <paramref name="bookedAt"/>
+    /// and saves it, so its Id is known. <paramref name="createdBy"/> is the system name for a match by reference
+    /// (R32).</summary>
     public static async Task<Transaction> PostAsync(
         IApplicationDbContext db,
         BankStatementLine line,
         Account account,
-        DateTimeOffset now,
+        DateTimeOffset bookedAt,
         string? createdBy,
         CancellationToken cancellationToken)
     {
@@ -32,7 +38,7 @@ internal static class BankDeposits
             account.Id,
             account.Currency,
             line.Amount,
-            now,
+            bookedAt,
             TransactionSource.BankFeed(line.PublicId),
             new BankReceipt(line.ValueDate, line.ReferenceText, line.PayerName, line.PayerAccountMasked));
         if (createdBy is not null)
