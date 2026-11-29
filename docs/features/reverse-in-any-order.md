@@ -32,6 +32,7 @@ related:
   - ../domain-model.md
   - ../api-design.md
   - ../glossary.md
+  - period-close.md
 ---
 
 # Reverse in any order
@@ -202,7 +203,7 @@ What the examples show:
 - Trying again a broken trade that already ended `NotApplied` (R25)
 - A fill broken after it settled (trade-settlement R27)
 - The cash of a reverse on a Custodial account along a walk. It stays the balance of now and available cash (R17)
-- Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (roadmap LR5, accepted 2026-11-30). A date before which nothing is reversed (period close): LR6, Q10. Until then a Transaction of any age can be reversed
+- Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (roadmap LR5, accepted 2026-11-30). A date before which nothing is reversed: [period-close](period-close.md) (LR6, Q10, accepted 2026-11-30), which bounds R4
 - Changing or removing a posted row that already fails a check (R29)
 - Restating a fact or a stored result of the past (ledger-replay R3, R19)
 - The valuation of a past day. It reads the ledger as booked: a day between a Transaction and its Reversal shows the original (account-valuation R5)
@@ -233,7 +234,7 @@ What the examples show:
 | R1 | **Access.** No route, policy or permission is added. `POST /transactions/{id}/reverse` keeps every rule of the specs that own it: posting R1–R7 and R11, leg-accounts R6, R11 and R12, transaction-source R13 and R14, adjustment-review R15, account-closure R12, portfolios R18. The checks of this spec run in the handler, inside the database transaction, after every leg account is locked and after the checks that exist today. A Transaction the caller cannot see is still 404. |
 | R2 | **Which reverses.** Every reverse of a Transaction: a hand reverse on either custody mode, and a flow that reverses its own write. One flow reverses a Transaction with a security leg, the break of a fill (trade-settlement R29). The flows that reverse a Transaction with cash legs only (a recalled deposit, a returned payout, an unmatched statement line) are not changed by this spec. |
 | R3 | **Who may reverse (roadmap Q6).** Nobody new. By hand: every source on an External account, source `Manual` on a Custodial account, and never an `Adjustment` (transaction-source R13, R15; adjustment-review R15). A flow reverses its own write through the Domain. Only the order rule goes. |
-| R4 | **The order rule goes.** [ledger-write-guards](../fixes/ledger-write-guards.md) Decision 1 is replaced. A Transaction with a security leg can be reversed whatever was written or booked after it on its holdings, when the reverse check holds: R8–R12 for each holding, and R13–R16 for the cash of a hand reverse on an External account. "Latest security activity" names no rule any more. |
+| R4 | **The order rule goes.** [ledger-write-guards](../fixes/ledger-write-guards.md) Decision 1 is replaced. A Transaction with a security leg can be reversed whatever was written or booked after it on its holdings, when the reverse check holds: R8–R12 for each holding, and R13–R16 for the cash of a hand reverse on an External account. "Latest security activity" names no rule any more. A Transaction booked in the closed period of its Tenant is not reversed by hand, whatever the reverse check says ([period-close](period-close.md) R20). |
 | R5 | **One Reversal; two requests (roadmap Q7).** A reverse posts one Reversal with one opposite leg per original leg. There is one Reversal per original, a Reversal is not reversed, and there is no partial reverse (posting R11, leg-accounts R12). "Cancel and rebook" is a reverse and a new entry, in the order that the checks allow (examples 4 and 5). |
 | R6 | **The `bookedAt` of a Reversal** is the platform time, read after the Account locks, on both custody modes, by hand and by a flow, as today. A Reversal is an event of the day it is made and is never placed in the past. The holding walk and the cash walk of an External account leave the pair out, so they do not read it. A read as booked shows the original from its own `bookedAt` to that of its Reversal, with its quantity and its cost (account-valuation R5, [cost-on-a-past-day](cost-on-a-past-day.md) R5, roadmap Q8). |
 | R7 | **The place of the original.** The order is that of the walks (ledger-check R4): `bookedAt`, then the internal Transaction id. A leg or a step **after the original** is one that falls later in this order. |
@@ -273,7 +274,7 @@ What the examples show:
 | ID | Rule |
 | --- | --- |
 | R23 | **A posted fill is reversed whatever was posted after it.** The flow of trade-settlement R29 posts the Reversal of the fill's Transaction and then runs the ledger replay of R18 in the report's database transaction, under the Account lock. Later fills, in-kind transfers, dividends and adjustments on the holding do not stop it. |
-| R24 | **`LaterActivity`.** The hold reason of trade-settlement R30 keeps its name and its value and gets a narrower meaning: the reverse check of the holding fails. A later `Split` or `Bonus` counted the fill (R9), or the walk without the fill has a fault or the holding is unbalanced (R10). The flow decides it before anything is posted, from the legs read under the lock. Nothing is posted and the fill is `Broken` with outcome `NotApplied`. The reasons are still tested in the order `AccountClosed`, `LaterActivity`, `InsufficientCash`. |
+| R24 | **`LaterActivity`.** The hold reason of trade-settlement R30 keeps its name and its value and gets a narrower meaning: the reverse check of the holding fails. A later `Split` or `Bonus` counted the fill (R9), or the walk without the fill has a fault or the holding is unbalanced (R10). The flow decides it before anything is posted, from the legs read under the lock. Nothing is posted and the fill is `Broken` with outcome `NotApplied`. The reasons are tested in the order `AccountClosed`, `PeriodClosed`, `LaterActivity`, `InsufficientCash`: a fill booked in the closed period is held with `PeriodClosed` before the reverse check runs ([period-close](period-close.md) R22). |
 | R25 | **Decided once.** A break is decided when its report is processed and is not tried again (trade-settlement R30). A fill that ended `NotApplied` before this slice stays so, with the reason it has, until a TenantAdmin resolves it (trade-settlement R31). |
 | R26 | **The cash of a break** is checked as today: a broken sell must leave available cash `≥ 0`, else `InsufficientCash` (R17). The portfolio trade lock and reserved quantity are not checked, as today (trade-settlement R29). |
 
@@ -542,7 +543,7 @@ Confirmed on 2026-11-29, every one as recommended. Each point states the choice,
 - **The quantity of now adds nothing for most types.** With no fault the walk ends at the quantity of now, so R11 only adds "above 0" for the reverse of a `Split`, `Bonus` or `Scrip`. The tests of now stay in `Transaction.Reverse`, where the seeds and the flows meet them.
 - **Reserved quantity is not read by a reverse.** A hand reverse of an old `Buy` on a Custodial account can take the holding below what open sell orders and transfers out have reserved (orders R40 names a sell order and an adjustment only). This was so before this slice, for the latest security activity, and is not changed here.
 - **Income paid on shares that are taken back stays paid.** A dividend, cash or reinvested, that was paid on a holding stays as posted when an earlier purchase on the holding is reversed or its fill is broken: a stored result of the past is not restated (roadmap W8). Before this slice a reinvested dividend blocked the reverse, because it put a leg on the holding, and a cash dividend did not.
-- **A reverse can now reach far back.** The tax year read leaves a reversed pair out (tax-year-events R7), so the reverse of an old Transaction changes the tax year it was booked in. This was already so for the latest security activity. A reported tax year can change until a period close (roadmap Q10, fif-roadmap Q15); a stored report execution keeps its file.
+- **A reverse can now reach far back.** The tax year read leaves a reversed pair out (tax-year-events R7), so the reverse of an old Transaction changes the tax year it was booked in. This was already so for the latest security activity. A reported tax year can change until a period close (roadmap Q10, fif-roadmap Q15); a stored report execution keeps its file. Since [period-close](period-close.md) (accepted 2026-11-30) no Transaction booked in the closed period is reversed by hand.
 - **A valuation of a past day still reads as booked.** A day between a Transaction and its Reversal shows the original, and with any Transaction reversible that span can be long (account-valuation R5, roadmap Q8).
 - **A split entered late, before backdated-entries, counted legs dated after it.** Its change was the new total less the quantity of now. R9 tests the order of the walk and the order of writing, so the reverse of a leg that was written before such a split and dated after it is not refused by R9, and the holding then ends at a quantity the split did not state. Such rows are a fixed set, and the ledger check does not list them: a quantity that nobody stated is not a fault.
 - **The Reverse button shows on a Transaction that will be refused.** It did before, for the order rule. The sentence of the 400 now says which date stands in the way.
@@ -553,7 +554,7 @@ Confirmed on 2026-11-29, every one as recommended. Each point states the choice,
 Still open, not this slice:
 
 - Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30)
-- Period close, which would bound how far back a reverse reaches (roadmap Q10): LR6
+- Period close, which would bound how far back a reverse reaches (roadmap Q10): LR6. Closed by [period-close](period-close.md) (accepted 2026-11-30)
 - One command for "cancel and rebook", when a portal page needs it (roadmap Q7)
 - A `reversible` field, if the sentence of the 400 proves not enough
 - A flow that reverses an in-kind transfer or an entitlement posting

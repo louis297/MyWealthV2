@@ -44,6 +44,7 @@ related:
   - ../api-design.md
   - ../architecture.md
   - ../glossary.md
+  - period-close.md
 ---
 
 # Tax year events in NZD
@@ -172,7 +173,7 @@ What the example shows:
 - Whether the FIF rules apply to the Customer. The read does not look at the tax profile (R2)
 - An estimate for a tax year in progress (roadmap Q13; R4)
 - Any stored result. A report keeps what it used (roadmap T9); this read is worked out each time
-- A write of any kind: no field on a Transaction, no link between a `StockOut` and a `StockIn`, no ledger replay, no period close (roadmap §1.2)
+- A write of any kind: no field on a Transaction, no link between a `StockOut` and a `StockIn`, no ledger replay, no period close (roadmap §1.2). Period close is [period-close](period-close.md) (accepted 2026-11-30); a closed tax year on this read is a follow-up to it
 - A security transfer between two Accounts as one Transaction. It stays out of [internal-transfers.md](internal-transfers.md); a move is recognised on read (R15)
 - Inland Revenue's own rate tables and the rolling 12-month average (roadmap Q4)
 - A second price source, and prices for NZX and Tokyo ([known issue](../known-issues/eodhd-nz-jp-coverage.md))
@@ -307,7 +308,7 @@ Notices of R28:
 | --- | --- |
 | R30 | **Route.** `GET /users/customers/{customerId}/tax-years/{taxYear}` → 200 with the item of R31. It has no query parameter and no paging: the answer is the whole year. `taxYear` that is not an integer → 400 `errors.TaxYear`; the other refusals are R4. |
 | R31 | **Item.** `{ customerId, taxYear, from, to, currency, ledgerReadAt, holdings, complete, incompleteCount }`. `from` and `to` are the two instants of R3; `currency` is `NZD`; `ledgerReadAt` is the platform time the ledger was read (roadmap T9). A holding is `{ instrument, treatment, opening, closing, peakQuantity, events, complete, incomplete, notices }`, sorted by `instrument.symbol`, then `instrument.id`. `instrument` is `{ id, symbol, name, quoteCurrency }`. `treatment` is `{ fifTreatment, rowTaxYear, note, issuerCountry }`. `opening` and `closing` are `{ at, valuationDay, quantity, comparableQuantity, value, status, lines }` with `status` `Valued`, `NotValued` or `NotRequired`; a line is `{ accountId, custodyMode, quantity, ledgerQuantity, status, price, marketValue, fx, value }`, the fields of account-valuation R21 with `value` in NZD. An event is `{ sequence, kind, bookedAt, transactionId, accountId, custodyMode, quantity, quantityAfter, comparableQuantityAfter, amount, status, ledger, fx, price, principal, fee, dividend, carriedCost, move }`; a field that its kind does not have is `null`. `status` is `Stated` (NZD legs as booked), `Converted`, `MarketValue`, `None` (the kind has no amount), `NoRate`, `StaleRate`, `NoPrice` or `StalePrice`. `ledger` is the figures in the Account's currency that the NZD figures came from. §8.1 shows each shape. Every caller who may read the Customer sees every field. The item also carries `threshold`, a `cost` on each holding and a `cost` on each event ([tax-cost-threshold.md](tax-cost-threshold.md) R24), and `fifIncome` on the item and on each holding ([fif-income.md](fif-income.md) R26). It also carries `interest` and `income` ([income-summary.md](income-summary.md) R13). |
-| R32 | **Still a ledger read.** The answer is the ledger as it stands at `ledgerReadAt`. On a Custodial account the server sets `bookedAt`, so a tax year that R4 allows no longer changes there, except when a missing price or rate row is inserted later, or a Transaction of the year is reversed later. On an External account a caller may enter a Transaction with an earlier `bookedAt` at any time, and the next read shows it (roadmap Q15). The read marks nothing as final. |
+| R32 | **Still a ledger read.** The answer is the ledger as it stands at `ledgerReadAt`. On a Custodial account the server sets `bookedAt`, so a tax year that R4 allows no longer changes there, except when a missing price or rate row is inserted later, or a Transaction of the year is reversed later. On an External account a caller may enter a Transaction with an earlier `bookedAt` at any time, and the next read shows it (roadmap Q15). Since [period-close](period-close.md) (accepted 2026-11-30) neither happens for a closed tax year, on either custody mode: an entry is not dated into the closed period, and no Transaction booked there is reversed by hand (period-close R6, R14, R20, R25). A price or a rate row inserted later still changes it. The read marks nothing as final, a closed tax year neither (period-close R32). |
 
 Policies: none added. `accounts.read` reads the route.
 
@@ -633,7 +634,7 @@ Still open, not this slice:
 - A stated link between the two sides of a move, and a security transfer between two Accounts in one Transaction
 - A taxable bonus issue, and any non-cash dividend
 - A tax year in progress
-- Ledger replay and period close (roadmap §1.2). Ledger replay reuses the key of R8
+- Ledger replay and period close (roadmap §1.2). Ledger replay reuses the key of R8. Period close is accepted ([period-close](period-close.md), 2026-11-30); marking a closed tax year on this read is still open
 
 ---
 
@@ -697,3 +698,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [fif-income.md](fif-income.md) | §2 Out: FIF income is that spec's. R10: the fee is in both methods. R25: the peak is read by its R10. R31: `fifIncome` on the item and each holding. §5: `CustomerTaxYear.FifIncome`, `TaxHolding.Income`. "Found while writing": the sentence of roadmap Q5 was found in S8. "Still open": the TR4 line goes |
 | 2026-11-28 | [fif-report.md](fif-report.md) | §2 Out, §9 and "Still open": the report and its entry points are that spec's; the TR5 line goes. R2: an `Overseas` Customer gets no report (its R8). §6: no run over every Customer, so no index. §7: `CustomerTaxLedger` is also called by the report generator on `worker` |
 | 2026-11-28 | [income-summary.md](income-summary.md) | §2 Out, R17, R26 and "Still open": `Interest` and the income summary are that spec's; the TR6 line goes. R31: the item also carries `interest` and `income`. §5: `LedgerFact.Interest`, `TaxLedger.BuildInterest`, `CustomerTaxYear.Interest` and `Income`. §6, §7: the read also loads the `Interest` Transactions of the tax year |
+| 2026-11-30 | [period-close.md](period-close.md) | R32: an entry is no longer dated into a closed tax year, and no Transaction of one is reversed by hand. §2 Out and "Still open": period close exists; a closed year on the read is a follow-up |

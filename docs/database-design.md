@@ -12,6 +12,7 @@ related:
   - adr/0014-openiddict-authorization-code-pkce.md
   - features/dividends.md
   - features/adjustment-review.md
+  - features/period-close.md
 ---
 
 # Database design
@@ -221,6 +222,7 @@ Client seed: SQL insert or startup seed. Both are allowed.
 | AllowsExternalAccounts | bit | no | Named DEFAULT 1, kept (`0033`). [features/tenant-custody-modes.md](features/tenant-custody-modes.md) §6 |
 | AllowsCustodialAccounts | bit | no | Named DEFAULT 1, kept (`0033`). `CK_Tenants_AllowedCustodyModes`: at least one of the two is 1 |
 | BrokerConnection | nvarchar(50) | yes | The name of the Tenant's broker connection in configuration (`0051`, existing rows `'simulator'`). No FK: the name is checked against configuration when it is set. [features/orders.md](features/orders.md) §6.1 |
+| ClosedThrough | date | yes | The close date ([features/period-close.md](features/period-close.md) R4, `0067`). No default; existing rows `NULL`. Changed only with a row of `CloseDateChanges` |
 | RowVersion | rowversion | no | |
 | Created / CreatedBy / LastModified / LastModifiedBy | audit | | |
 
@@ -394,6 +396,7 @@ Beyond PK / unique constraints already listed:
 0064_ledger_replays.sql                     -- LedgerReplays, LedgerReplayLegs (tenant composite FKs to Accounts, Instruments, Transactions); no change to TransactionSecurityLegs, Holdings or Transactions
 0065_ledger_replay_causes.sql               -- LedgerReplays.CauseTransactionId (tenant composite FK to Transactions); CK_LedgerReplays_Cause 0–2, CK_LedgerReplays_RanBy, CK_LedgerReplays_CauseTransaction
 0066_stored_valuation_cost.sql              -- StoredValuationLines.CostStatus (default 2), Cost, CostCurrency (FK to Currencies), AverageCost, UnrealisedGain + CHECKs
+0067_period_close.sql                       -- Tenants.ClosedThrough; CloseDateChanges + CHECKs; CK_OrderFills_BreakHoldReason widened to 0-3
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -755,6 +758,16 @@ Feature spec: [features/ledger-replay.md](features/ledger-replay.md) (accepted 2
 
 All FKs RESTRICT. No back-fill. No row of either table is updated or deleted by the platform. `TransactionSecurityLegs`, `Holdings` and `Transactions` get no column, constraint, index or trigger.
 
+### 11.24 Period close (accepted)
+
+Feature spec: [features/period-close.md](features/period-close.md) (accepted 2026-11-30) §6. Script `0067_period_close.sql`:
+
+- `Tenants.ClosedThrough date NULL` (§6.5).
+- `CloseDateChanges` — `Id`, `PublicId` (unique), `TenantId` (FK → `Tenants`; `UNIQUE (TenantId, Id)`), `Kind` (CHECK 0–1: `Close`, `Reopen`), `ClosedThroughBefore date NULL`, `ClosedThroughAfter date NULL`, `Note nvarchar(200) NULL`, `ChangedByUserId` (tenant composite FK → `Users (TenantId, Id)`), `ChangedAt`, audit. A `Close` has a date after, and a date before that is null or earlier; a `Reopen` has a date before, a date after that is null or earlier, and a note. Index `(TenantId, ChangedAt DESC)`.
+- `OrderFills`: `CK_OrderFills_BreakHoldReason` becomes `BETWEEN 0 AND 3` (`PeriodClosed`).
+
+All FKs RESTRICT. No back-fill: every Tenant starts with no close date. No row of `CloseDateChanges` is updated or deleted. `Transactions` and its legs get no column, constraint or trigger: the guard is in the handlers.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -795,6 +808,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-11-29 | `0064` | Ledger replays (§11.23): `LedgerReplays`, `LedgerReplayLegs`; the cost of a releasing leg may be updated by a ledger replay (§11.4, [ADR 0022](adr/0022-derived-cost-restated-in-place.md)) |
 | 2026-11-29 | `0065` | Backdated entries (§11.23): `LedgerReplays.CauseTransactionId`; the causes `Entry` and `Reversal` ([features/backdated-entries.md](features/backdated-entries.md) §6) |
 | 2026-11-30 | `0066` | Cost on a past day (§11.22): `StoredValuationLines.CostStatus`, `Cost`, `CostCurrency`, `AverageCost`, `UnrealisedGain` ([features/cost-on-a-past-day.md](features/cost-on-a-past-day.md) §6) |
+| 2026-11-30 | `0067` | Period close (§6.5, §11.24): `Tenants.ClosedThrough`, `CloseDateChanges`, `CK_OrderFills_BreakHoldReason` 0–3 ([features/period-close.md](features/period-close.md)) |
 
 ---
 

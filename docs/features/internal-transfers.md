@@ -23,6 +23,7 @@ related:
   - withdrawals.md
   - account-closure.md
   - in-kind-transfers.md
+  - period-close.md
 ---
 
 # Internal transfers
@@ -83,7 +84,7 @@ A TenantAdmin or Adviser moves cash from one Open Account to another Open Accoun
 | --- | --- |
 | R1 | Unchanged from posting R1–R4a and leg-accounts R1: 401 / 403 / 404, PublicId only, `tenantId` rules for TenantAdmin / Adviser (omit) and SystemAdmin (required on create). Customer → 403. TenantAdmin / Adviser of a disabled tenant → 403 (identity-auth §4.5). SystemAdmin naming a disabled tenant on create → 400 `disabled` / `target=tenant`. |
 | R2 | **Route.** `POST /transactions/transfer` creates an `InternalTransfer`. `POST /transactions` with `type = InternalTransfer` → 400. There is one create route per type. |
-| R3 | **Body.** `fromAccountId` and `toAccountId` (Account PublicIds) are required. `amount` is required and `> 0`. `bookedAt`, `memo`, `reference` follow posting (R23 for memo / reference). The body has no `type`, no `accountId`, no `currency`, no legs array. Any of those present → 400. `amount` has no more decimal places than the Accounts' currency's `DecimalPlaces`, else 400 `errors.Amount`. Between two External Accounts `bookedAt` is required and not later than the server clock plus 5 minutes (400 `errors.BookedAt`); between two Custodial Accounts the server sets it, and a body that sends it → 400 (custody-modes R10). |
+| R3 | **Body.** `fromAccountId` and `toAccountId` (Account PublicIds) are required. `amount` is required and `> 0`. `bookedAt`, `memo`, `reference` follow posting (R23 for memo / reference). The body has no `type`, no `accountId`, no `currency`, no legs array. Any of those present → 400. `amount` has no more decimal places than the Accounts' currency's `DecimalPlaces`, else 400 `errors.Amount`. Between two External Accounts `bookedAt` is required and not later than the server clock plus 5 minutes (400 `errors.BookedAt`); between two Custodial Accounts the server sets it, and a body that sends it → 400 (custody-modes R10). Between two External Accounts a `bookedAt` in the closed period of the Tenant → 400 `errors.BookedAt`; the one instant decides for both Accounts ([period-close](period-close.md) R14). |
 | R4 | **Legs.** Application builds exactly two cash legs: `−amount` on the from Account and `+amount` on the to Account, both in the Accounts' currency. No security leg. |
 | R5 | **Different Accounts.** `fromAccountId = toAccountId` → 400. |
 | R6 | **Same tenant.** Both Accounts are in the command's tenant. An Account in another tenant, a missing Account, or (Adviser) an Account of an unassigned Customer → 404 for the whole command (leg-accounts R6). Nothing is written. |
@@ -293,3 +294,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-24 | [in-kind-transfers.md](in-kind-transfers.md) | A transfer of securities to or from another broker or registry is in-kind-transfers.md |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-29 | [backdated-entries.md](backdated-entries.md) | R10: between two External accounts the from Account is checked from the entry's own step on |
+| 2026-11-30 | [period-close.md](period-close.md) | R3: a `bookedAt` in the closed period is refused between two External Accounts |

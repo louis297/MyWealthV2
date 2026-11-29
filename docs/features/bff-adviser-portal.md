@@ -26,6 +26,7 @@ related:
   - migration-batches.md
   - in-kind-transfers.md
   - adjustment-review.md
+  - period-close.md
 ---
 
 # Adviser Portal BFF
@@ -261,6 +262,7 @@ The same mapping, `/api{prefix}` → `{prefix}`, holds for every prefix on the a
 | `/in-kind-transfers` | GET, POST | TenantAdmin, Adviser | [in-kind-transfers.md](in-kind-transfers.md) |
 | `/custody-movements`, `/custodian-reconciliations` | GET, POST | TenantAdmin | [in-kind-transfers.md](in-kind-transfers.md) |
 | `/adjustment-requests` | GET, POST | TenantAdmin | [adjustment-review.md](adjustment-review.md) |
+| `/period-close` | GET, POST | TenantAdmin | [period-close.md](period-close.md) |
 
 R20. There is no open `/api/{**path}` catch-all.
 
@@ -406,3 +408,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-26 | [valuation-history.md](valuation-history.md) | §8.3: `/net-worth/funds-under-management` is under the existing prefix. The allow-list does not change |
 | 2026-11-27 | — | R17: a return URL with a control character or a character outside ASCII is rejected |
+| 2026-11-30 | [period-close.md](period-close.md) | §8.3: the prefix `/period-close` |

@@ -1,6 +1,6 @@
 ---
 title: Period close
-status: review
+status: accepted
 phase: 2
 language: en
 owner: ""
@@ -52,7 +52,7 @@ This slice adds one date per Tenant, the **close date**. Every instant up to the
 
 New: `Tenants.ClosedThrough`; the table `CloseDateChanges`; routes under `/period-close`; the permission `period-close.manage` (TenantAdmin); `closedThrough` on the Tenant item; the hold reason `PeriodClosed` of a broken trade; script `0067_period_close.sql`. Changed: the four create routes on which the caller sets `bookedAt`, the FX quote, `POST /transactions/{id}/reverse`, and the break of a fill. No problem code, domain event, `TransactionType`, port, job or setting. No posted row is changed.
 
-**Status is `review` (2026-11-30).** The eighteen points of §11 are recommendations and wait for confirmation. The changes to other docs listed in §12 are the plan; they are made when this spec is accepted. It is not a build contract.
+**Status is `accepted` (2026-11-30).** The eighteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
 
 ---
 
@@ -336,7 +336,7 @@ Invariants:
 
 Domain events: none.
 
-[domain-model.md](../domain-model.md) gets the Tenant member, `CloseDateChange` and `ClosedPeriod` when this spec is accepted (§12).
+[domain-model.md](../domain-model.md) has the Tenant member, `CloseDateChange` and `ClosedPeriod` (§12).
 
 ---
 
@@ -373,7 +373,7 @@ No change to `Transactions` or its legs. The guard is not a constraint: a CHECK 
 
 The guard reads one column of one `Tenants` row by its key. No index is added.
 
-[database-design.md](../database-design.md) gets the column and the table when this spec is accepted (§12).
+[database-design.md](../database-design.md) has the column and the table (§12).
 
 ---
 
@@ -529,7 +529,7 @@ The partitions of this slice are `PeriodClose`, `Transactions`, `Tenants`, `Cust
 
 ## 11. Locked in this spec
 
-No new ADR. [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) names period close as what bounds the restatement of an old leg; R26 says how far that bound goes. Its consequences section gets a pointer here when this spec is accepted (§12).
+No new ADR. [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) names period close as what bounds the restatement of an old leg; R26 says how far that bound goes. Its consequences section points here (§12).
 
 | Item | Lock |
 | --- | --- |
@@ -544,9 +544,9 @@ No new ADR. [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) names peri
 | Script | `0067_period_close.sql` |
 | Problem codes, events, ports, jobs, settings | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Confirmed on 2026-11-30, every one as recommended. Each point states the recommendation, written into the rules above, and the alternative that was not taken.
 
 1. **The unit is a UTC date** (R5, R6). This answers the point roadmap LR6 left open. Recommended: a valuation day, a position of a day, a cost of a day and a stored valuation are all UTC days, so a closed day is one whose every figure is covered; a month end and a tax year are dates a person can pick. Alternative: a tax year as the unit, which ends at 11:00 UTC and so cuts a valuation day in two; or month ends only, which forbids nothing useful.
 2. **Not later than the last final day** (R7). Recommended: a closed day then has final prices and rates, as a stored day has, and the platform time is always more than a day past the closed period, so no flow needs a check or a lock (R16). Alternative: any day before today, with every flow reading the close date under the lock.
@@ -593,7 +593,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted.
+Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 
 | Doc | Change |
 | --- | --- |

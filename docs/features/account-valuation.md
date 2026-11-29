@@ -27,6 +27,7 @@ related:
   - ../api-design.md
   - ../architecture.md
   - ../glossary.md
+  - period-close.md
 ---
 
 # Account valuation
@@ -176,7 +177,7 @@ What the example shows:
 | R5 | **As booked.** Every Transaction counts from its own `bookedAt`, a Reversal too. `ReversedByTransactionId` is not read. A day between a Transaction and its Reversal shows the original, and stays so. The tax year read leaves a reversed Transaction and its Reversal out, on purpose ([tax-year-events.md](tax-year-events.md) R7): its quantity at an instant can differ from a valuation of the same instant. |
 | R6 | **What is not in the position.** Only posted legs count. Not counted: a daily accrual not yet posted, a dividend between its ex-date and its payment, an open order, a fill not posted yet, a withdrawal not paid yet, a bank statement line in suspense. So a valuation understates an account that has earned income not yet paid (roadmap Q8). |
 | R7 | **Any status.** The read does not look at the Account's status. An Account that is Closed today is valued for a day it was Open. For a day after it was closed the cash is 0 and there is no holding, because a close needs both (accounts R16). |
-| R8 | **The past of each custody mode.** On a Custodial account the server sets `bookedAt` (custody-modes R10), so the position of a past day never changes. On an External account the caller sets it (custody-modes R11): a Transaction entered later with an earlier `bookedAt` changes the position of every day from that date on. A valuation of an External account is the ledger as it stands when it is read. Such an entry can also leave the cash or a quantity of a past day below 0. Cash is returned as it is. A quantity below 0 is not valued (R14). The ledger check lists, for a Tenant, every Account whose cash was below 0 at a step and every holding whose walk went below 0 ([ledger-check.md](ledger-check.md) R11, R22); it repairs nothing. Since [backdated-entries](backdated-entries.md) (accepted 2026-11-29) a new hand entry on an External account can no longer leave the cash or a quantity of a past day below 0; rows posted before it can (R34 there). A valuation still reads the ledger as booked, so a day between a mistaken entry and its Reversal shows the mistake. |
+| R8 | **The past of each custody mode.** On a Custodial account the server sets `bookedAt` (custody-modes R10), so the position of a past day never changes. On an External account the caller sets it (custody-modes R11): a Transaction entered later with an earlier `bookedAt` changes the position of every day from that date on. A valuation of an External account is the ledger as it stands when it is read. Such an entry can also leave the cash or a quantity of a past day below 0. Cash is returned as it is. A quantity below 0 is not valued (R14). The ledger check lists, for a Tenant, every Account whose cash was below 0 at a step and every holding whose walk went below 0 ([ledger-check.md](ledger-check.md) R11, R22); it repairs nothing. Since [backdated-entries](backdated-entries.md) (accepted 2026-11-29) a new hand entry on an External account can no longer leave the cash or a quantity of a past day below 0; rows posted before it can (R34 there). A valuation still reads the ledger as booked, so a day between a mistaken entry and its Reversal shows the mistake. Since [period-close](period-close.md) (accepted 2026-11-30) the position of a closed day of an External account no longer changes: no entry is dated into the closed period and no Transaction booked there is reversed by hand (period-close R25). A price or a rate row inserted later still changes its value. |
 
 ### 4.3 Price, rate and age
 
@@ -472,6 +473,7 @@ Still open, not this slice:
 - Net worth on a past day with External accounts (the series of funds under management, the fold and the charts: [valuation-history.md](valuation-history.md))
 - Income earned but not posted as part of a value (roadmap step 5)
 - NZX and Tokyo prices ([known issue](../known-issues/eodhd-nz-jp-coverage.md))
+- A closed day marked on the valuation read, and stored valuations of External accounts for closed days: follow-ups to [period-close](period-close.md) (valuation-roadmap Q6)
 
 ---
 
@@ -493,3 +495,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-29 | [ledger-check.md](ledger-check.md) | R8: the Accounts and holdings a backdated entry left below 0 are listed for a Tenant by the ledger check |
 | 2026-11-29 | [backdated-entries.md](backdated-entries.md) | R8: a new entry can no longer leave the cash or a quantity of a past day below 0; rows posted before can |
 | 2026-11-30 | [cost-on-a-past-day.md](cost-on-a-past-day.md) | R17: a line carries the cost of the day, the average cost and the unrealised gain. R4, §6, §7: the quantity comes from the one read of the legs. R13: the cost of a past day of a Custodial account does not change. R21, §5, §8.1: the five fields. §2 Out and "Still open": closed |
+| 2026-11-30 | [period-close.md](period-close.md) | R8: the position of a closed day of an External account no longer changes. "Still open": the follow-ups of a closed day |

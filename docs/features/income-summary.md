@@ -32,6 +32,7 @@ related:
   - ../database-design.md
   - ../api-design.md
   - ../glossary.md
+  - period-close.md
 ---
 
 # Tax year income summary
@@ -628,7 +629,7 @@ Still open, not this slice:
 - An RWT withholding certificate, the investment income report a payer files, and paying the withheld tax to Inland Revenue (interest-run, dividends)
 - The foreign tax credit allowed, tax payable and the IR3 and IR1261 forms (roadmap §7)
 - A data file beside the PDF, a page that shows the figures on screen, and a run over every Customer
-- Ledger replay and period close (roadmap §1.2)
+- Ledger replay and period close (roadmap §1.2). Period close exists ([period-close](period-close.md), accepted 2026-11-30): a backdated entry and a reverse no longer reach a closed tax year. The printed statement about a later run is unchanged until a follow-up marks a closed tax year
 
 ---
 

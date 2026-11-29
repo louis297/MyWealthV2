@@ -28,6 +28,7 @@ related:
   - ../domain-model.md
   - ../api-design.md
   - ../glossary.md
+  - period-close.md
 ---
 
 # FIF income: FDR, the quick sale adjustment and CV
@@ -630,7 +631,7 @@ Still open, not this slice:
 - Sections EX 51, EX 52 and EX 54 of the Act, and the calculator as a second check
 - A dividend's ex-date in the quick sale gain
 - Foreign income tax paid by the Customer themselves, fee rebates
-- Ledger replay and period close (roadmap §1.2)
+- Ledger replay and period close (roadmap §1.2). Period close exists ([period-close](period-close.md), accepted 2026-11-30): a backdated entry and a reverse no longer reach a closed tax year. The printed statement about a later run is unchanged until a follow-up marks a closed tax year
 
 ---
 
@@ -688,3 +689,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-11-28 | [fif-report.md](fif-report.md) | §2 Out, R2, §9 and "Still open": what the report prints for an incomplete result and for a holding where FDR is not allowed is its R17, R20 and §4.7; the foreign tax beside the income is its R22; there is no run over every Customer (its R5). The two TR5 lines go |
 | 2026-11-28 | [income-summary.md](income-summary.md) | §2 Out and "Still open": the income summary is that spec; the TR6 line goes |
+| 2026-11-30 | [period-close.md](period-close.md) | "Still open": period close exists; the printed statement about a later run is unchanged until its follow-up. No rule changed |

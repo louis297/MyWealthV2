@@ -14,6 +14,7 @@ related:
   - adr/0014-openiddict-authorization-code-pkce.md
   - features/dividends.md
   - features/adjustment-review.md
+  - features/period-close.md
 ---
 
 # API design
@@ -160,6 +161,7 @@ The fifth role `SimulatorOperator` ([ADR 0013](adr/0013-roles-authorization-sing
 | `rebalances.read` | | ✓ | ✓ | | [rebalances](features/rebalances.md) (accepted 2026-11-23) |
 | `rebalances.confirm` | | ✓ | ✓ | | [rebalances](features/rebalances.md) (accepted 2026-11-23) |
 | `migration-batches.manage` | | ✓ | | | [migration-batches](features/migration-batches.md) (accepted 2026-11-24) |
+| `period-close.manage` | | ✓ | | | [period-close](features/period-close.md) (accepted 2026-11-30) |
 | `in-kind-transfers.read` | | ✓ | ✓ | ✓ | [in-kind-transfers](features/in-kind-transfers.md) (accepted 2026-11-24) |
 | `in-kind-transfers.request` | | ✓ | ✓ | | [in-kind-transfers](features/in-kind-transfers.md) (accepted 2026-11-24) |
 | `in-kind-transfers.approve` | | ✓ | | | [in-kind-transfers](features/in-kind-transfers.md) (accepted 2026-11-24) |
@@ -367,6 +369,7 @@ This is not “a User with child collections”. Do not use `/users/{id}/adviser
 | In-kind transfers | `/in-kind-transfers` | list / get / request; approve / reject / cancel / set aside. See features/in-kind-transfers.md | `in-kind-transfers.read`, `.request`, `.approve` |
 | Custody movements | `/custody-movements` | list / get; ignore / reopen. See features/in-kind-transfers.md | `custody-movements.manage` |
 | Custodian reconciliations | `/custodian-reconciliations` | overview / list / get / run now. See features/in-kind-transfers.md | `custodian-reconciliations.manage` |
+| Period close | `/period-close/changes` | list / get / create (a close or a reopening of the Tenant's close date, 201 `{ id }`). No PUT or DELETE: a record never changes. See features/period-close.md | `period-close.manage` |
 | Adjustment requests | `/adjustment-requests` | list / get / request (`Idempotency-Key`); approve / reject / cancel. No PUT: a request never changes. See features/adjustment-review.md | `transactions.adjust` |
 | Reports | `/reports` | list / request / schedules / executions / download | `reports.customer.read` / `reports.customer.create` / `reports.book.read` / `reports.book.create` / `reports.tenant.read` / `reports.tenant.create` |
 
@@ -429,7 +432,7 @@ Lookup: `GET /tenants/by-code/{code}` uses `tenants.read` (SystemAdmin, TenantAd
 
 - POST body: `name`, `code`, `reportingCurrency`, required `allowedCustodyModes` (array of `External` / `Custodial`, non-empty, no repeats; bad shape → 400 `errors.AllowedCustodyModes`), optional `brokerConnection` (a name from configuration, else 400 `errors.BrokerConnection`)
 - PUT body: `name`, `reportingCurrency`, `rowVersion`; optional `allowedCustodyModes` and `brokerConnection` (omitted, or `null` for the connection, = unchanged)
-- The item on list, get and by-code carries `allowedCustodyModes`, `clientMoneyCurrencies` and `brokerConnection` (`null` when none).
+- The item on list, get and by-code carries `allowedCustodyModes`, `clientMoneyCurrencies`, `brokerConnection` (`null` when none) and `closedThrough` (`yyyy-MM-dd`, or `null` when none; read only here, changed only by `POST /period-close/changes`, [features/period-close.md](features/period-close.md) R29).
 - `code` is immutable after create (login key). Reporting currency may change (no ledger balance is keyed on it).
 - After disable, that Code must not complete login; existing refresh fails once the outbox delivers `TenantDisabled`. Its people get 403 from `webapi` at once. Person `Status` is not bulk-updated.
 - Field rules: [features/tenants.md](features/tenants.md), [features/tenant-custody-modes.md](features/tenant-custody-modes.md), [features/orders.md](features/orders.md) R3, R4.
@@ -599,8 +602,9 @@ Field rules: [features/posting.md](features/posting.md) for the aggregate, the c
 | Cash that may leave | Cash `SUM ≥ 0` | Every write that lowers cash is refused when it would leave available cash below 0; a transfer, a conversion and the quote also refuse cash from sales that have not settled ([features/withdrawals.md](features/withdrawals.md), [features/orders.md](features/orders.md) R45) |
 | `POST /transactions/{id}/reverse` | Every source. A reverse that takes cash is also checked along the cash walk, after the place of the original ([features/reverse-in-any-order.md](features/reverse-in-any-order.md) R13–R15) | Only source `Manual`; another source → 400 ([features/transaction-source.md](features/transaction-source.md)). The cash is checked as the balance of now |
 | Entry check | Every hand entry on the four create routes is placed in the order of `bookedAt`, then the id, and checked at its own place; one with a security leg ends with a ledger replay of its holding ([features/backdated-entries.md](features/backdated-entries.md) R2–R24) | None: the server books at its own time |
+| Closed period | A `bookedAt` in the closed period of the Tenant → 400 `errors.BookedAt` on the four create routes and on the quote ([features/period-close.md](features/period-close.md) R14) | None: the server's time is always in the open period (period-close R16) |
 
-On both custody modes: a Transaction can be reversed whatever was posted after it, when the reverse check of each of its holdings holds, and a reverse of a Transaction with a security leg is followed by a ledger replay of each of its holdings ([features/reverse-in-any-order.md](features/reverse-in-any-order.md) R4, R8–R12, R18). Reverse of an `Adjustment` → 400 for every caller ([features/adjustment-review.md](features/adjustment-review.md) R15), and every create, quote and reverse with a leg on a closing account → 400 under the empty `errors` key ([features/account-closure.md](features/account-closure.md)).
+On both custody modes: a Transaction can be reversed whatever was posted after it, when the reverse check of each of its holdings holds, and a reverse of a Transaction with a security leg is followed by a ledger replay of each of its holdings ([features/reverse-in-any-order.md](features/reverse-in-any-order.md) R4, R8–R12, R18). Reverse of an `Adjustment` → 400 for every caller ([features/adjustment-review.md](features/adjustment-review.md) R15), a reverse of a Transaction booked in the closed period of the Tenant → 400 under the empty `errors` key for every caller ([features/period-close.md](features/period-close.md) R20), and every create, quote and reverse with a leg on a closing account → 400 under the empty `errors` key ([features/account-closure.md](features/account-closure.md)).
 
 **Item fields by source.** The item carries `source: { kind, id }`; no body or query field sets it. Every cash leg carries `role` (`Principal`, `Fee`, `Tax`, `Reinvestment`), `fee` (the fee detail on a `Fee` leg, `null` otherwise; `fee.scheduleId` is `null` for an entered fee) and `tax` (`{ kind, ratePercent, basisAmount, amount, currency }` on a `Tax` leg, `null` otherwise). `fx` is `{ baseCurrency, quoteCurrency, rate, rateAsOfDate }` when the Transaction has an FX detail, else `null` ([features/fx-conversions.md](features/fx-conversions.md) R22). Each field below is `null` on every other Transaction, and is copied to a Reversal:
 
@@ -882,6 +886,20 @@ Field rules: [features/ledger-replay.md](features/ledger-replay.md) R1, R27–R3
 - A record never changes; no route writes or deletes one. No problem code of its own.
 - `cause` is `Repair`, `Entry` (a hand entry on an External account) or `Reversal` (a reverse of a Transaction with a security leg, by hand or by a flow, on either custody mode); `causeTransactionId` is the `PublicId` of the Transaction that caused the record, or `null` for a `Repair` ([features/backdated-entries.md](features/backdated-entries.md) R28, R30). `ranBy` is `null` on a record that a flow caused ([features/reverse-in-any-order.md](features/reverse-in-any-order.md) R20, R28).
 
+### 7.20 Period close
+
+Field rules: [features/period-close.md](features/period-close.md) R1, R8–R12, R29, R30.
+
+| Method | Route | Policy | Success |
+| --- | --- | --- | --- |
+| POST | `/period-close/changes` | `period-close.manage` | 201 `{ id }` (`{ closedThrough, note }`) |
+| GET | `/period-close/changes` | `period-close.manage` | 200 envelope of records, newest `changedAt` first |
+| GET | `/period-close/changes/{id}` | `period-close.manage` | 200 item `{ id, kind, closedThroughBefore, closedThroughAfter, note, changedBy, changedAt }` |
+
+- TenantAdmin only; a SystemAdmin → 403. The Tenant is the caller's; a body or a query that names `tenantId` → 400. Another Tenant's record → 404.
+- `closedThrough` is a date `yyyy-MM-dd` or `null`. A later date is a close, an earlier one or `null` a reopening, which needs a `note`. The same value, or a date after the last final day → 400 `errors.ClosedThrough`. No `Idempotency-Key`: a repeat gets that 400. No problem code.
+- The Tenant item carries `closedThrough` (§7.3). The refusals on the create routes, the quote and reverse are in §7.7.
+
 ---
 
 ## 8. Explicitly out (until a later phase promotes them)
@@ -945,3 +963,4 @@ One row per change. The text of each change is in git (`git log -p -- docs/api-d
 | 2026-11-29 | Backdated entries (§4, §7.7, §7.19): every hand entry on an External account gets an entry check at its own place, refused with a 400 and no problem code; one with a security leg, and a hand reverse there, ends with a ledger replay. The Transaction item gains `security[].restated` and `ledgerReplay`; the ledger replay item gains `causeTransactionId` and the causes `Entry` and `Reversal`. No route, permission or problem code |
 | 2026-11-29 | Reverse in any order (§4, §7.7, §7.19): the rule that only the latest security activity is reversed is replaced by the reverse check, refused with a 400 and no problem code; every reverse with a security leg ends with a ledger replay, on both custody modes; `ranBy` of a ledger replay record is `null` when a flow caused it. No route, permission or problem code |
 | 2026-11-30 | Cost on a past day (§7.6, §7.18): `costStatus`, `cost`, `costCurrency`, `averageCost` and `unrealisedGain` on a holding of `GET /accounts/{id}/valuation` and of `GET /accounts/{id}/valuations/{date}`. No route, permission or problem code |
+| 2026-11-30 | Period close (§3.1, §6, §7.3, §7.7, §7.20): `period-close.manage` (TenantAdmin); `POST /period-close/changes` (201 `{ id }`), `GET /period-close/changes` and `GET /period-close/changes/{id}`; `closedThrough` on the Tenant item; a `bookedAt` in the closed period → 400 `errors.BookedAt` on the four create routes and the quote, and a reverse of a Transaction booked there → 400, no problem code. See [features/period-close.md](features/period-close.md) |

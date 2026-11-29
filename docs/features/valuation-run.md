@@ -24,6 +24,7 @@ related:
   - ../api-design.md
   - ../architecture.md
   - ../glossary.md
+  - period-close.md
 ---
 
 # Valuation run
@@ -121,7 +122,7 @@ What the example shows:
 **Out**
 
 - Any new valuation rule. What a valuation is, its statuses, rounding and the ex-date rule stay in [account-valuation.md](account-valuation.md)
-- Stored valuations of External accounts (roadmap Q6; H7). They are valued on read. Revisit with period close (custodial-roadmap X3)
+- Stored valuations of External accounts (roadmap Q6; H7). They are valued on read. Revisit with period close (custodial-roadmap X3). The close date exists since [period-close](period-close.md) (accepted 2026-11-30); storing External accounts for closed days is a follow-up to this spec, with its own floor on a reopening
 - Changing or deleting a stored valuation, for any reason: a late or corrected price or rate, a corporate action posted late, an adjustment. Roadmap §6: step 4 decides what a fee does when its base would change
 - Valuing today or yesterday, or any day after the last final day, and an option to allow it
 - Funds under management per day as a route, a series of a scope (a Customer, an Adviser's book, the firm), the fold into the reporting currency, charts and the Adviser Balances Report for a past date: [valuation-history.md](valuation-history.md) (roadmap V4)
@@ -541,7 +542,7 @@ Each point was confirmed as recommended (2026-11-26) and is written into the rul
 Still open, not this slice:
 
 - What a fee does with an incomplete or missing day, and with a base that a later price would change (business roadmap step 4)
-- Stored valuations of External accounts (period close, custodial-roadmap X3)
+- Stored valuations of External accounts (period close, custodial-roadmap X3). [period-close](period-close.md) is accepted (2026-11-30); External accounts stay a follow-up
 - Moving the manual trigger to the `worker` queue
 
 ---

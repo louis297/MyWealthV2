@@ -34,6 +34,7 @@ related:
   - ../api-design.md
   - ../architecture.md
   - ../glossary.md
+  - period-close.md
 ---
 
 # Ledger replay: rebuild and repair
@@ -159,7 +160,7 @@ What the examples show:
 
 - A check when a Transaction is written, and a ledger replay inside a create. A backdated entry is still accepted with no check, and its release still comes from the `Holdings` row: roadmap LR3
 - The reversal order rule. This slice left it as it was; it went with [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
-- Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30). Period close: LR6
+- Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30). Period close: [period-close](period-close.md) (LR6, accepted 2026-11-30)
 - Repairing a holding whose walk has a fault. It is reported (R9)
 - Cash. An Account whose cash was below 0 at a step stays listed by the ledger check. Nothing in cash is derived (R36)
 - Restating a fact: a quantity, the cost of a fact leg, a cash amount, a fee, an FX rate, a tax amount, a `bookedAt` (R3)
@@ -256,10 +257,10 @@ Outcomes of R8, in the order they are tested:
 | R29 | **One database transaction per Account.** For each Account with a candidate, in ascending internal Account id: one database transaction that locks the Account row and runs R15 for each of its candidates, in ascending internal Instrument id, with cause `Repair` and the caller as the person. |
 | R30 | **Each Account on its own.** The repair is all-or-nothing per Account, not per request. When the database transaction of one Account fails, the request fails and the Accounts before it stay rebuilt. Every Account is left consistent (R14), and a repeat continues with what is left. |
 | R31 | **A repeat changes nothing.** A second request with the same scope finds no leg that differs, restates nothing and writes no record. The route takes no `Idempotency-Key`. |
-| R32 | **Never automatic.** The repair runs on `webapi`, inside the request, when a person asks for it. There is no job, no schedule and no trigger from another write. A hand entry on an External account, and every reverse of a Transaction with a security leg, cause a ledger replay of their holding in their own database transaction ([backdated-entries](backdated-entries.md) R18, [reverse-in-any-order](reverse-in-any-order.md) R18); nothing else does. |
+| R32 | **Never automatic.** The repair runs on `webapi`, inside the request, when a person asks for it. There is no job, no schedule and no trigger from another write. A hand entry on an External account, and every reverse of a Transaction with a security leg, cause a ledger replay of their holding in their own database transaction ([backdated-entries](backdated-entries.md) R18, [reverse-in-any-order](reverse-in-any-order.md) R18); nothing else does. A repair is not refused by a close date ([period-close](period-close.md) R26). |
 | R33 | **Result.** `{ tenantId, accountId, instrumentId, checked, unchanged, rebuilt, notRebuilt }`. `rebuilt` lists each holding with outcome `Rebuilt`: `{ id, account, instrument, quantity, costCurrency, costBefore, costAfter, restatedLegs }`, where `id` is the `LedgerReplay`. `notRebuilt` lists each candidate with outcome `Fault` or `Unbalanced`: `{ account, instrument, reason, fault }`; `fault` is the fault of ledger-check R25, or `null` for `Unbalanced`. `unchanged` is `checked` less the two lists. Both lists are sorted as ledger-check R27 and are not paged. The answer is 200 and not 201: a request makes no record, one or many. §8.1 shows each shape. |
 | R34 | **The ledger check is the preview.** There is no dry run. `GET /tenants/{tenantId}/ledger-check` with the same `accountId` shows every step of every candidate and the cost each leg would get (ledger-check R25). |
-| R35 | **A repair does not stop a holding from differing again.** Until roadmap LR3, a backdated entry on an External account takes its release from the `Holdings` row and leaves later legs as they are (buy-sell R15). The ledger check lists the holding again, and a new repair restates it again (example 5). From LR3 on a repair lasts on an External account: every later hand entry on the holding is placed in the order of the dates and ends with a ledger replay ([backdated-entries](backdated-entries.md) R18–R23). |
+| R35 | **A repair does not stop a holding from differing again.** Until roadmap LR3, a backdated entry on an External account takes its release from the `Holdings` row and leaves later legs as they are (buy-sell R15). The ledger check lists the holding again, and a new repair restates it again (example 5). From LR3 on a repair lasts on an External account: every later hand entry on the holding is placed in the order of the dates and ends with a ledger replay ([backdated-entries](backdated-entries.md) R18–R23). A releasing leg booked in the closed period is restated only when its stored cost already differed from the walk, once; while the period stays closed it does not differ again ([period-close](period-close.md) R26). |
 | R36 | **Cash is not repaired.** An Account that the ledger check lists for cash below 0 at a step (ledger-check R22) is not changed and not reported here. |
 
 ### 4.7 The reads
@@ -633,7 +634,7 @@ Still open, not this slice:
 - The check of a backdated entry, a ledger replay inside a create and inside a hand reverse on an External account, the Transaction that causes it on the record, and what the Transaction item and the Adviser Portal show for a restated leg: [backdated-entries](backdated-entries.md) (accepted 2026-11-29)
 - Reverse in any order: [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
 - A TenantAdmin reader, a Back Office page, a stored run and a job, if a repair stays in use after LR4
-- Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30). Period close, which would bound how far back a restatement reaches: LR6
+- Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30). Period close, which would bound how far back a restatement reaches: LR6. Accepted as [period-close](period-close.md) (2026-11-30): a closed leg is restated only when it already differed (its R26)
 
 ---
 
