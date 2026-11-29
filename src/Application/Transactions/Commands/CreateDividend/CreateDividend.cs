@@ -296,6 +296,10 @@ public class CreateDividendCommandHandler(
         // R15.
         var bookedAt = BookedAtByCustody.Resolve(account.CustodyMode, request.BookedAt, time);
 
+        // Period-close R14, R15: a dividend is entered on an External account only (R2); its bookedAt is not in the
+        // closed period, read after the lock, before the entry check.
+        await ClosedPeriodGuard.EnsureOpenAsync(db, tenant.Id, bookedAt, cancellationToken);
+
         // R10: an Instrument of the tenant; a disabled one is allowed, nothing is bought.
         var instrument = await db.Instruments.SingleOrDefaultAsync(
                              row => row.PublicId == request.InstrumentId && row.TenantId == tenant.Id, cancellationToken)

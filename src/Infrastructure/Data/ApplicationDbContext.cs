@@ -214,6 +214,13 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     public Task LockTenantAsync(int tenantId, CancellationToken cancellationToken) =>
         ExecuteLockAsync("SELECT 1 FROM [Tenants] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = @id", tenantId, cancellationToken);
 
+    public async Task<DateOnly?> ReadClosedThroughAsync(int tenantId, CancellationToken cancellationToken) =>
+        await ExecuteLockAsync(
+                "SELECT [ClosedThrough] FROM [Tenants] WITH (HOLDLOCK, ROWLOCK) WHERE [Id] = @id", tenantId, cancellationToken)
+            is DateTime day
+            ? DateOnly.FromDateTime(day)
+            : null;
+
     public Task LockAccountAsync(int accountId, CancellationToken cancellationToken) =>
         ExecuteLockAsync("SELECT 1 FROM [Accounts] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = @id", accountId, cancellationToken);
 

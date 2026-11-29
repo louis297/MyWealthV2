@@ -237,6 +237,12 @@ public class CreateInternalTransferCommandHandler(
 
         // Custody modes R10, R11.
         var bookedAt = BookedAtByCustody.Resolve(from.Account.CustodyMode, request.BookedAt, time);
+        // Period-close R14, R15: on an External pair the one bookedAt is not in the closed period; read after
+        // the leg locks, before the entry check.
+        if (from.Account.CustodyMode == CustodyMode.External)
+        {
+            await ClosedPeriodGuard.EnsureOpenAsync(db, tenant.Id, bookedAt, cancellationToken);
+        }
 
         CashAmountPlaces.EnsureFits(currencies, fromCurrency, request.Amount!.Value);
 

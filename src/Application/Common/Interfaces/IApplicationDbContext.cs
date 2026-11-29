@@ -148,6 +148,10 @@ public interface IApplicationDbContext
     /// that two changes of the close date run one after the other and an entry that read the date is committed first.</summary>
     Task LockTenantAsync(int tenantId, CancellationToken cancellationToken);
 
+    /// <summary>Period-close R15: the close date of the Tenant, read with a shared lock on its row that is held to the end
+    /// of the database transaction, so that a change of the date waits for the write that read it.</summary>
+    Task<DateOnly?> ReadClosedThroughAsync(int tenantId, CancellationToken cancellationToken);
+
     void ClearTrackedChanges();
 
     Task LoadCashLegsAsync(Transaction transaction, CancellationToken cancellationToken);

@@ -114,12 +114,12 @@ public class ClosedPeriodEntryTests : TestBase
             (await CustodialHttp.IdempotencyRecordExistsAsync(key)).ShouldBeFalse(path);
         }
 
+        // The quote takes one amount (fx-conversions R20); on an External pair the closed period is refused first.
         var quote = await AccountHttp.Send(HttpMethod.Post, "/transactions/fx/quote", world.Token, new
         {
             fromAccountId = world.AccountId,
             toAccountId = nzd,
             sellAmount = 100m,
-            buyAmount = 165m,
             bookedAt = closed
         });
         (await PeriodCloseHttp.RefusalAsync(quote, "BookedAt")).ShouldBe([ClosedThrough31March]);

@@ -151,6 +151,13 @@ public class GetFxConversionQuoteQueryHandler(
         var bookedAt = BookedAtByCustody.Resolve(
             pair.From.CustodyMode, request.BookedAt, time, requiredWhenExternal: false);
 
+        // Period-close R14: an External quote gets the 400 of an entry dated in the closed period, from a plain read of
+        // the date and no lock. A Custodial quote is at the platform time, which is always in the open period (R16).
+        if (pair.From.CustodyMode == CustodyMode.External)
+        {
+            ClosedPeriodGuard.EnsureOpen(tenant.ClosedThrough, bookedAt);
+        }
+
         // External caller numbers R19: a quote applies between Custodial Accounts only.
         if (pair.From.CustodyMode == CustodyMode.External)
         {
