@@ -5,7 +5,7 @@ using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationE
 namespace MyWealthV2.Application.Transactions;
 
 /// <summary>
-/// Backdated entries R13, R17, R19, R35: the holding check of a hand entry on an External account. The refusals are
+/// Backdated entries R13, R16, R17, R19, R35: the holding check of a hand entry on an External account. The refusals are
 /// ordinary 400s under the empty <c>errors</c> key, thrown inside the command's database transaction.
 /// </summary>
 internal static class EntryHoldingCheck
@@ -19,6 +19,18 @@ internal static class EntryHoldingCheck
         if (position.FaultBefore is { } fault)
         {
             throw Refuse(CannotBeWalkedMessage(fault.Leg.BookedAt));
+        }
+    }
+
+    /// <summary>R16: an entry with a security leg that falls before a <c>Split</c>, <c>Bonus</c> or <c>Scrip</c> of its
+    /// holding. Such a leg stores a change worked out from a stated total, which nothing restates.</summary>
+    public static void EnsureNoLaterStatedQuantity(HoldingPosition position)
+    {
+        if (position.LaterStatedQuantity is { } stated)
+        {
+            throw Refuse(
+                $"A split, bonus or scrip booked on {EntryCashCheck.DateOf(stated.BookedAt)} (UTC) set this holding to a stated "
+                + "quantity. Reverse it, enter this transaction, then enter it again.");
         }
     }
 

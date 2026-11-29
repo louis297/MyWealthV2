@@ -816,9 +816,8 @@ public class CreateTransactionCommandHandler(
             ]);
         }
 
-        var holding = await db.Holdings.SingleOrDefaultAsync(
-            row => row.AccountId == loaded.Account.Id && row.InstrumentId == instrument.Id,
-            cancellationToken);
+        // Backdated entries R14: the new total is the quantity of the holding from the entry's bookedAt.
+        var held = await HeldAsync(tenant.Id, loaded.Account, instrument.Id, bookedAt, type, item.Quantity, cancellationToken);
         return Domain.Entities.Transaction.PostSplit(
             tenant.Id,
             loaded.Account.Id,
@@ -831,14 +830,14 @@ public class CreateTransactionCommandHandler(
             request.Memo,
             request.Reference,
             TransactionSource.Manual,
-            holding?.Quantity ?? 0m,
-            holding?.CostAmount ?? 0m);
+            held.Quantity,
+            held.Cost);
     }
 
     /// <summary>
-    /// Backdated entries R12, R13, R17: on an External account the holding as it stood at the entry's place, refused when
-    /// its walk has a fault before the place, or, for a <c>Sell</c> or <c>StockOut</c> of a backdated entry, when more
-    /// was taken than was held there. A Custodial account reads the <c>Holdings</c> row of now (R3).
+    /// Backdated entries R12–R14, R16, R17: on an External account the holding as it stood at the entry's place, refused
+    /// when its walk has a fault before the place or a <c>Split</c>, <c>Bonus</c> or <c>Scrip</c> after it, or, for a
+    /// <c>Sell</c> or <c>StockOut</c> of a backdated entry, when more was taken than was held there. A Custodial account reads the <c>Holdings</c> row of now (R3).
     /// </summary>
     private async Task<(decimal Quantity, decimal Cost)> HeldAsync(
         int tenantId,
@@ -859,6 +858,7 @@ public class CreateTransactionCommandHandler(
 
         var position = await HoldingPositions.PositionAtAsync(db, tenantId, account.Id, instrumentId, bookedAt, cancellationToken);
         EntryHoldingCheck.EnsureWalkable(position);
+        EntryHoldingCheck.EnsureNoLaterStatedQuantity(position);
         if (HoldingWalk.IsReleasing(type))
         {
             EntryHoldingCheck.EnsureHeld(position, quantity, bookedAt);
