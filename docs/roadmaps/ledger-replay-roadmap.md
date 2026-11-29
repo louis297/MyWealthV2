@@ -38,6 +38,12 @@ related:
   - ../features/tax-year-events.md
   - ../features/tax-cost-threshold.md
   - ../features/fif-report.md
+  - ../features/valuation-history.md
+  - ../features/income-summary.md
+  - ../features/migration-batches.md
+  - ../adviser-portal/adviser-portal-dashboard.md
+  - ../backoffice/back-office.md
+  - ../customer-portal/customer-portal.md
 ---
 
 # Ledger replay roadmap
@@ -52,6 +58,7 @@ How to use this document:
 - Names in this file are working names. They become glossary terms only when a spec adopts them. "Ledger replay" and "Latest security activity" are glossary terms already; the spec of LR1 added "Holding walk", "Cash walk", "Releasing leg", "Walk fault" and "Ledger check" (accepted 2026-11-29); the spec of LR2 added "Restatement" and "Ledger repair" (accepted 2026-11-29); the spec of LR3 added "Backdated entry" and "Entry check" (accepted 2026-11-29); the spec of LR4 added "Reverse check" (accepted 2026-11-29), and "Latest security activity" names no rule since then; the spec of LR5 added "Cost of a day", "Average cost" and "Unrealised gain" (accepted 2026-11-30); the spec of LR6 added "Period close", "Close date" and "Closed period" (accepted 2026-11-30); the spec of LR7, in `review`, proposes "Outside date" and "Open day", which are not glossary terms until it is accepted.
 - The decisions in §7 were confirmed in discussion on 2026-11-29, every one as recommended. The first spec that needs one writes it as a rule and may refine it.
 - The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29; its spec was accepted and landed the same day. LR2 was opened on 2026-11-29; its spec and ADR 0022 were accepted and landed the same day. LR3 was opened on 2026-11-29; its spec was accepted and landed the same day. LR4 was opened on 2026-11-29; its spec was accepted and landed the same day. LR5 was opened on 2026-11-30; its spec was accepted and landed the same day. LR6 was opened on 2026-11-30; its spec, [period-close](../features/period-close.md), was accepted and landed the same day. LR7 was opened by choice on 2026-11-30, against the answer of Q11; its spec, [outside-date-booking](../features/outside-date-booking.md), is in `review` and is not a build contract yet. No step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
+- §10 lists what is left once LR7 has landed: the follow-ups that the seven specs name and did not build, and the portal pages. Nothing in it is opened.
 
 ---
 
@@ -280,6 +287,8 @@ Steps 1 to 4 are the part that repairs what is wrong or refused today. They can 
 
 Steps 4 and 5 of the business roadmap ([future-plans.md](../future-plans.md) §1) do not depend on this plan, and this plan does not depend on them.
 
+What is left after the seven items is in §10.
+
 ---
 
 ## 9. Existing documents each item touches
@@ -303,3 +312,95 @@ Steps 4 and 5 of the business roadmap ([future-plans.md](../future-plans.md) §1
 | [features/posting.md](../features/posting.md) R11, R24, [features/custody-modes.md](../features/custody-modes.md) R11, R12, [features/backdated-entries.md](../features/backdated-entries.md) R5, [features/reverse-in-any-order.md](../features/reverse-in-any-order.md) R4, R24, [features/trade-settlement.md](../features/trade-settlement.md) R30, [features/orders.md](../features/orders.md), [features/internal-transfers.md](../features/internal-transfers.md), [features/fx-conversions.md](../features/fx-conversions.md), [features/external-income.md](../features/external-income.md), [features/tenants.md](../features/tenants.md), [features/bank-returns.md](../features/bank-returns.md) R3, [features/deposit-matching.md](../features/deposit-matching.md) R30, [features/withdrawals.md](../features/withdrawals.md) R42, [features/tax-year-events.md](../features/tax-year-events.md) R32, [features/fif-report.md](../features/fif-report.md), [features/fif-income.md](../features/fif-income.md), [features/tax-cost-threshold.md](../features/tax-cost-threshold.md), [features/income-summary.md](../features/income-summary.md), [features/account-valuation.md](../features/account-valuation.md) R8, [features/cost-on-a-past-day.md](../features/cost-on-a-past-day.md) R12, [features/valuation-run.md](../features/valuation-run.md), [features/ledger-check.md](../features/ledger-check.md) R23, [features/ledger-replay.md](../features/ledger-replay.md) R32, R35, [adr/0022](../adr/0022-derived-cost-restated-in-place.md) consequences, [bff-adviser-portal.md](../features/bff-adviser-portal.md) §8.3, [valuation-roadmap.md](valuation-roadmap.md) §6 and Q6, [fif-roadmap.md](fif-roadmap.md) §1.2 and Q15, [custodial-roadmap.md](custodial-roadmap.md) X3 | A close date per Tenant: no entry is dated into the closed period and no Transaction booked there is reversed by hand (changed by period-close, 2026-11-30) | LR6 |
 | [domain-model.md](../domain-model.md), [database-design.md](../database-design.md), [api-design.md](../api-design.md), [glossary.md](../glossary.md) | With each spec | all |
 | [future-plans.md](../future-plans.md) §9, [custodial-roadmap.md](custodial-roadmap.md) X2 and X3, [glossary.md](../glossary.md) "Ledger replay", [README.md](../README.md) | Point here | now |
+
+---
+
+## 10. What is left after LR7
+
+This section assumes that [outside-date-booking](../features/outside-date-booking.md) is accepted and has landed. Until then LR7 itself is the first thing left (§8). With it, the seven items of §5 are done as far as they were opened, and the targets of §3 hold.
+
+What is left is of two kinds. The seven specs each name things they did not build ("Still open, not this slice"); §10.1 collects them. And the items shipped almost no page: a SystemAdmin calls the ledger check and the ledger repair from Scalar, and a TenantAdmin sets the close date through the BFF with no page; §10.2 is the plan for the portals.
+
+Nothing here is opened. A row of §10.1 needs a Feature Spec of its own, or an amendment to the spec named in its last column, before any work starts. A row of §10.2 needs its rows in the page contract of its portal. The ids are working ids of this section. Do not create tables, routes, handlers or pages from this section.
+
+### 10.1 Follow-ups on the server
+
+| # | Item | Named by | Needs | Where it goes |
+| --- | --- | --- | --- | --- |
+| LF1 | **Stored valuations of External accounts for closed days.** The valuation run stores a day of an External account once the day is closed, and a reopening gets a floor: the close date cannot move back past a stored day | period-close "Still open"; [valuation-roadmap.md](valuation-roadmap.md) Q6 | LR6 | A follow-up to [valuation-run](../features/valuation-run.md) (its R2) and [period-close](../features/period-close.md) (its R11). Funds under management and net worth of a past day could then count External accounts |
+| LF2 | **A closed tax year is marked.** The tax year read, the FIF report and the income summary say that a tax year is closed, and the printed statement about a later run changes for such a year | period-close "Still open"; [fif-roadmap.md](fif-roadmap.md) Q15 | LR6 | A follow-up to [tax-year-events](../features/tax-year-events.md), [fif-report](../features/fif-report.md) and [income-summary](../features/income-summary.md). period-close R6 already says when a tax year is closed |
+| LF3 | **A guard on price and rate rows of a closed day.** A missing row inserted later still changes a valuation and a tax year that is read again | period-close "Still open" | LR6 | market-data-history. It is the last cause of tax-year-events R32 that a close does not remove |
+| LF4 | **The ledger check and the ledger replay records for a TenantAdmin.** Today both are a SystemAdmin's reads, so the person who closes a period cannot see a fault first. With it, if the check stays in use: a stored run and a job | ledger-check, ledger-replay, backdated-entries and period-close "Still open" | LR1, LR2 | An amendment to [ledger-check](../features/ledger-check.md) and [ledger-replay](../features/ledger-replay.md), with a permission. PA7 waits for it |
+| LF5 | **A broken trade held with `PeriodClosed` is tried again after a reopening** | period-close §2 Out | LR6 | [trade-settlement](../features/trade-settlement.md) R30. Today a TenantAdmin corrects with an adjustment |
+| LF6 | **Review by a second person** of a close, of a reopening and of a backdated entry | period-close "Still open"; §6 here | LR3, LR6 | Not planned. The pattern is adjustment-review |
+| LF7 | **History on a Custodial account.** A dated migration: a batch booked at its `asOfDate` on an account that has no stored result yet, with the valuation run and the interest run leaving an unused account alone; and a link from a migration batch to the External account that holds the earlier history | outside-date-booking §2 Out and point 1; the second half of LR7 | LR7 | A spec of its own. Not planned: the known issue keeps its row for it |
+| LF8 | **More writes on the outside date:** a dividend on the value date of its receipt, an entitlement posting on its ex-date, an interest posting on the last day of its month, and the Reversal of a flow on the date of the returning record | outside-date-booking "Still open" | LR7 | Amendments to dividends, corporate-actions, interest-run, and to reverse-in-any-order R6 for the last one |
+| LF9 | **An adjustment with an effective date** | outside-date-booking "Still open" | LR7 | adjustments, adjustment-review. It would be the first date on a Custodial account that a person chooses |
+| LF10 | **Interest for a deposit valued before the open days** (a correcting accrual), and **a time zone per outside party** for its dates | outside-date-booking "Still open" | LR7 | interest-run; ADR 0021 rule 11 |
+| LF11 | **Fields that say why.** `bookingBasis` on the Transaction item and the open days on the Account item; a `reversible` field in place of trying a reverse; a `closed` mark on a Transaction | outside-date-booking, reverse-in-any-order and period-close "Still open" | LR4, LR6, LR7 | The item of [posting](../features/posting.md) and of accounts. Add one only when a page of §10.2 needs it |
+| LF12 | **Gain reads.** The unrealised gain in the Account's currency and a total per Account; the realised gain of a sale (proceeds less the released cost of its leg) and a report of it; a cost column on the Adviser Balances Report for a past date | cost-on-a-past-day "Still open"; §6 here | LR2, LR5 | A follow-up to [cost-on-a-past-day](../features/cost-on-a-past-day.md) and [valuation-history](../features/valuation-history.md). PA9 waits for it. The performance report, step 5 of the business roadmap, may ask for part of it |
+| LF13 | **One command for "cancel and rebook"** | Q7; reverse-in-any-order "Still open" | LR4 | Only when a portal page needs it (PA8). A reverse and a new entry stay two requests until then |
+| LF14 | **What a reverse still cannot do:** a flow that reverses an in-kind transfer or an entitlement posting; the reserved quantity on a hand reverse on a Custodial account; a ratio on a hand `Split`, if refusing an entry or a reverse before one proves too strict | reverse-in-any-order and backdated-entries "Still open" | LR3, LR4 | in-kind-transfers, corporate-actions, split |
+| LF15 | **Speed:** a checkpoint at the close date for the walks, an index for the ledger check on a large Tenant, a SQL sum for the cash check on a long Account | ledger-check, backdated-entries, cost-on-a-past-day and period-close "Still open"; §6 here | — | Only after a measurement shows a need |
+
+The rows of §6 that say "never" or "not planned" stay so: tax lots, a stored cost in NZD, restating a stored result, editing a posted Transaction, a Reversal of a Reversal, changing a past price or rate.
+
+### 10.2 Portal plan
+
+What the portals have today from this plan: the label of the `Split`, `Bonus` and `Scrip` quantity (D12), the Reverse button with the refusals of the reverse check (D13), the restated line of a security leg and the sentence about later sales on `/transactions/:id` (D114), and the reason `LaterActivity` of a broken fill (D77). Every other route of the seven specs has no page. A refused request already shows the sentence of its 400, so nothing is broken; a person cannot see why before trying.
+
+The page contracts are [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md), [back-office.md](../backoffice/back-office.md) and [customer-portal.md](../customer-portal/customer-portal.md). A row below becomes rows there (`D`, `BO`, `C`) before it is built. A row that needs no server change says "none": the route and the BFF prefix exist.
+
+**Adviser Portal**
+
+| # | Page work | Who | Reads and writes | Server change |
+| --- | --- | --- | --- | --- |
+| PA1 | **A close date page.** The close date now, a form to close through a date (at most the last final day) or to move the date back with a note, and the list of changes with the person and the time | TenantAdmin | `closedThrough` on the Tenant item; `POST /period-close/changes`, `GET /period-close/changes` (period-close R8, R29, R30) | None. The BFF prefix `/period-close` exists |
+| PA2 | **The closed period on entry and on reverse.** Under `bookedAt` on the forms of an External account: "Closed through 31 Mar 2026", and the date picker starts the day after. The Reverse button is not offered for a Transaction booked in the closed period, with a line that says why | TenantAdmin, Adviser | `closedThrough` compared with `bookedAt` (period-close R31) | None |
+| PA3 | **The hold reason `PeriodClosed`** in the fills table of `/orders/:id` (D77), which has no label for it yet | TenantAdmin, Adviser | `break.holdReason` (period-close R22) | None |
+| PA4 | **The valuation of a day.** On `/accounts/:id`, pick a day and see the position line by line: quantity, price, value, cost of the day, average cost and unrealised gain, with the words for a line that is not valued or has no cost. A stored day of a Custodial account shows the stored figures | TenantAdmin, Adviser | `GET /accounts/{id}/valuation?date=`, `GET /accounts/{id}/valuations/{date}` (cost-on-a-past-day R9–R16, R24) | None |
+| PA5 | **A Transaction booked on its outside date.** The activity and `/transactions/:id` show the day of `bookedAt` without the time 23:59 and say "Received 8 Dec" from the record of the flow. The restated line and the sentence of D114 also appear on a Custodial account, with words for a flow ("This trade changed the cost of 1 later sale.") | TenantAdmin, Adviser | The Transaction item (outside-date-booking R40) | None; LF11 if the page should name the rule |
+| PA6 | **The interest pages** say that accrued interest and the daily table run through the last final day, two days behind | TenantAdmin, Adviser | `accruedInterest`, `interestAccruedThrough` (outside-date-booking R28) | None |
+| PA7 | **Ledger health.** The holdings that differ or have a fault and the Accounts whose cash was below 0, before a close; the ledger replay records of the firm | TenantAdmin | The ledger check and the ledger replay reads | LF4 |
+| PA8 | **"Correct this transaction"**: reverse and enter again in one step | TenantAdmin, Adviser | — | LF13 |
+| PA9 | **Gains.** A total unrealised gain on the account page, and the realised gain of a sale on `/transactions/:id` | TenantAdmin, Adviser | — | LF12 |
+
+**Back Office**
+
+| # | Page work | Who | Reads and writes | Server change |
+| --- | --- | --- | --- | --- |
+| PB1 | **A ledger check section** on `/tenants/{id}/config`: the holdings that differ or have a fault, each with its steps, and the Accounts with a cash step below 0 | SystemAdmin | `GET /tenants/{tenantId}/ledger-check` (ledger-check R17–R22) | None |
+| PB2 | **Ledger repair.** A "Repair" action for the Tenant, one Account or one holding, and the list of ledger replay records with the cause, the person or "the platform", the cost before and after and the restated legs | SystemAdmin | `POST /ledger-replays`, `GET /ledger-replays`, `GET /ledger-replays/{id}` (ledger-replay R27–R38) | None |
+| PB3 | **The close date on the Tenant page**, read only, with the note that a fault in the closed period waits for a reopening by a TenantAdmin (period-close R27) | SystemAdmin | `closedThrough` on the Tenant item | None |
+
+**Customer Portal**
+
+| # | Page work | Who | Reads and writes | Server change |
+| --- | --- | --- | --- | --- |
+| PC1 | **The cost and the unrealised gain of a holding on a day**, if the firm wants its Customers to see them. The fields are already readable by a Customer (cost-on-a-past-day R18, account-valuation R21); the decision is one of the page contract | Customer | `GET /accounts/{id}/valuation?date=`, `GET /accounts/{id}/valuations/{date}` | None |
+| PC2 | **An activity row booked on its outside date** sorts under its value date or trade date. C21, C25 and C34 already print those dates; check that no row prints the time of `bookedAt` | Customer | The Transaction item | None |
+
+The Customer Portal gets nothing for period close, the ledger check or a ledger repair: a Customer has no write that a close bounds and no read of either.
+
+### 10.3 Suggested order
+
+A recommendation, as §8 is. Every step can be skipped.
+
+1. **PA1, PA2, PA3.** Period close is usable by a person and its refusals are explained before a click. No server change.
+2. **PB1, PB2, PB3.** The ledger check and the repair leave Scalar. No server change.
+3. **PA4, then PC1.** The cost of a day is seen, which is all that LR5 was for.
+4. **PA5, PA6, PC2.** With or right after the landing of LR7.
+5. **LF1 and LF2.** The two follow-ups that period close was opened for. Each is a spec.
+6. **LF4 with PA7**, when a TenantAdmin is to close without a SystemAdmin.
+7. The rest of §10.1, each when something needs it. LF7 and LF6 are not planned.
+
+| Step | Rows | Status |
+| --- | --- | --- |
+| 1 | PA1, PA2, PA3 | not opened |
+| 2 | PB1, PB2, PB3 | not opened |
+| 3 | PA4, PC1 | not opened |
+| 4 | PA5, PA6, PC2 | not opened; waits for LR7 |
+| 5 | LF1, LF2 | not opened |
+| 6 | LF4, PA7 | not opened |
+| on need | LF3, LF5, LF8–LF15, PA8, PA9 | not opened |
+| — | LF6, LF7 | not planned |
