@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.Ledger;
 using MyWealthV2.Domain.Valuations;
 
 namespace MyWealthV2.Domain.Tax;
@@ -80,7 +81,7 @@ public static class TaxCostLedger
                     TaxEventKind.Acquisition or TaxEventKind.Arrival or TaxEventKind.Correction => cost + figure!.Value.Amount,
                     // R7, R10: the average of what is held before; more than is held is a negative quantity (below).
                     TaxEventKind.Disposal or TaxEventKind.Departure when quantity >= 0m =>
-                        cost - Released(cost, -taxEvent.Quantity, before.Quantity, decimalPlaces),
+                        cost - AverageCost.Release(cost, -taxEvent.Quantity, before.Quantity, decimalPlaces),
                     TaxEventKind.Disposal or TaxEventKind.Departure => null,
                     // R8: a reorganisation, a dividend and a move change nothing.
                     _ => cost
@@ -156,10 +157,6 @@ public static class TaxCostLedger
         TaxAmountStatus.StaleRate => TaxCostUnknownCause.StaleRate,
         _ => null
     };
-
-    /// <summary>R7: <c>Round(cost × out ÷ before, dp)</c>; everything held taken out removes the whole cost.</summary>
-    private static decimal Released(decimal cost, decimal quantityOut, decimal quantityBefore, int decimalPlaces) =>
-        quantityOut == quantityBefore ? cost : TaxFx.Round(cost * quantityOut / quantityBefore, decimalPlaces);
 }
 
 /// <summary>The steps of the walk, one per event of a costed Instrument, in the order of the events.</summary>

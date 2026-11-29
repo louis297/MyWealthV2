@@ -1,4 +1,5 @@
 using MyWealthV2.Domain.Custody;
+using MyWealthV2.Domain.Ledger;
 using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Domain.Entities;
@@ -1300,7 +1301,7 @@ public class Transaction : BaseAuditableEntity
         EnsureCanRelease(quantity, currentQuantity);
         var currency = Money.Create(0m, accountCurrency).Currency;
         EnsureTradeRate(appliedRate, price.Currency, currency, fxRate);
-        var released = ReleaseCost(currentCost, quantity, currentQuantity);
+        var released = AverageCost.Release(currentCost, quantity, currentQuantity, 4);
         var cash = RoundMoney(quantity * price.Amount * fxRate);
         var gross = RoundMoney(quantity * price.Amount);
         var executionDetail = ExecutionOf(tenantId, source, execution, price.Amount);
@@ -1390,7 +1391,7 @@ public class Transaction : BaseAuditableEntity
     {
         EnsureSecurityAccount(accountType);
         EnsureCanRelease(quantity, currentQuantity);
-        var released = ReleaseCost(currentCost, quantity, currentQuantity);
+        var released = AverageCost.Release(currentCost, quantity, currentQuantity, 4);
         var currency = Money.Create(0m, quoteCurrency).Currency;
         var transaction = new Transaction
         {
@@ -1877,11 +1878,6 @@ public class Transaction : BaseAuditableEntity
     }
 
     private sealed record BrokerageCharge(int? ScheduleId, decimal Gross, decimal Fee, string QuoteCurrency, decimal Leg);
-
-    private static decimal ReleaseCost(decimal oldCost, decimal sellQuantity, decimal oldQuantity) =>
-        sellQuantity == oldQuantity
-            ? oldCost
-            : RoundMoney(oldCost * sellQuantity / oldQuantity);
 
     private static void EnsurePriced(Money price)
     {
