@@ -125,10 +125,23 @@ public class LedgerReplayTests
         record.RanByUserId.ShouldBeNull();
     }
 
+    /// <summary>Outside-date booking R23: a flow's Transaction booked on its outside date causes an <c>Entry</c> with no
+    /// person.</summary>
+    [Test]
+    public void AnEntry_WithNoPerson_IsKept()
+    {
+        var plan = HoldingRebuild.Plan(Example2, new HoldingFigure(230m, 1581.25m));
+
+        var record = Should.NotThrow(() => LedgerReplay.Record(
+            plan, TenantId, AccountId, InstrumentId, LedgerReplayCause.Entry, null, ReplayedAt, "USD", causeTransactionId: 9));
+
+        record.RanByUserId.ShouldBeNull();
+        record.Cause.ShouldBe(LedgerReplayCause.Entry);
+    }
+
     [TestCase(LedgerReplayCause.Entry, Person, null)]
     [TestCase(LedgerReplayCause.Reversal, Person, null)]
     [TestCase(LedgerReplayCause.Repair, Person, 9)]
-    [TestCase(LedgerReplayCause.Entry, null, 9)]
     [TestCase((LedgerReplayCause)3, Person, 9)]
     public void ACauseWithoutWhatItNeeds_IsRefused(LedgerReplayCause cause, int? person, int? causeTransactionId)
     {

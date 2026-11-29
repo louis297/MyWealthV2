@@ -10,12 +10,14 @@ using Shouldly;
 
 namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 
-/// <summary>Backdated entries §6.1: the cause of a ledger replay and the Transaction that caused it (script 0065). The
-/// tenant composite key is in <see cref="TenantCompositeKeysSchemaTests"/>.</summary>
+/// <summary>Backdated entries §6.1: the cause of a ledger replay and the Transaction that caused it (script 0065).
+/// Outside-date booking §6.1: only a <c>Repair</c> must name a person (script 0068). The tenant composite key is in
+/// <see cref="TenantCompositeKeysSchemaTests"/>.</summary>
 [Parallelizable]
 public class LedgerReplayCausesSchemaTests
 {
     private const string Script = "0065_ledger_replay_causes.sql";
+    private const string FlowScript = "0068_flow_ledger_replays.sql";
 
     [Test]
     public void SchemaDirectory_Includes0065Script()
@@ -23,6 +25,14 @@ public class LedgerReplayCausesSchemaTests
         new FileSchemaScriptSource(ScratchSchemaDatabase.SchemaDirectory()).GetScripts()
             .Select(script => script.Name)
             .ShouldContain(Script);
+    }
+
+    [Test]
+    public void SchemaDirectory_Includes0068Script()
+    {
+        new FileSchemaScriptSource(ScratchSchemaDatabase.SchemaDirectory()).GetScripts()
+            .Select(script => script.Name)
+            .ShouldContain(FlowScript);
     }
 
     [TestCase("0", "@a_adviser", "NULL")]
@@ -41,7 +51,6 @@ public class LedgerReplayCausesSchemaTests
     [TestCase("3", "@a_adviser", "@a_buy", "CK_LedgerReplays_Cause")]
     [TestCase("-1", "@a_adviser", "NULL", "CK_LedgerReplays_Cause")]
     [TestCase("0", "NULL", "NULL", "CK_LedgerReplays_RanBy")]
-    [TestCase("1", "NULL", "@a_buy", "CK_LedgerReplays_RanBy")]
     [TestCase("0", "@a_adviser", "@a_buy", "CK_LedgerReplays_CauseTransaction")]
     [TestCase("1", "@a_adviser", "NULL", "CK_LedgerReplays_CauseTransaction")]
     [TestCase("2", "@a_adviser", "NULL", "CK_LedgerReplays_CauseTransaction")]
@@ -54,6 +63,55 @@ public class LedgerReplayCausesSchemaTests
 
         exception.Number.ShouldBe(547);
         exception.Message.ShouldContain(constraint);
+    }
+
+    /// <summary>Outside-date booking R23: a flow's Transaction booked on its outside date causes an <c>Entry</c> with no
+    /// person.</summary>
+    [Test]
+    public async Task AnEntryWithNoPerson_Inserts()
+    {
+        object? cause = null;
+        await Should.NotThrowAsync(async () => cause = await RunAsync($"""
+            {World()}
+            {InsertRecord("1", "NULL", "@a_buy")}
+            SELECT [Cause] FROM [LedgerReplays] WHERE [Id] = @replay;
+            """));
+
+        cause.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task Script0068_AppliesAndRunsAgainWithNoChange()
+    {
+        await using var db = await ScratchSchemaDatabase.CreateAsync("FlowLedgerReplaysApply");
+        await db.ApplyBeforeAsync(FlowScript);
+        var before = await Should.ThrowAsync<SqlException>(() => db.ExecuteAsync($"""
+            {World()}
+            {InsertRecord("1", "NULL", "@a_buy")}
+            """));
+        before.Message.ShouldContain("CK_LedgerReplays_RanBy");
+        await db.ExecuteAsync($"""
+            {World()}
+            {InsertRecord("0", "@a_adviser", "NULL")}
+            """);
+
+        await db.ApplyAllAsync();
+        await db.ApplyAllAsync();
+
+        (await db.ReadAsync("SELECT [Cause] FROM [LedgerReplays]")).Single().Select(Convert.ToInt32).ShouldBe([0]);
+        (await db.ReadAsync("""
+            SELECT [definition] FROM sys.check_constraints
+            WHERE [parent_object_id] = OBJECT_ID(N'LedgerReplays') AND [name] = N'CK_LedgerReplays_RanBy'
+            """)).Single().ShouldBe(new object[] { "([Cause]<>(0) OR [RanByUserId] IS NOT NULL)" });
+        await db.ExecuteAsync($"""
+            {World()}
+            {InsertRecord("1", "NULL", "@a_buy")}
+            """);
+        var refused = await Should.ThrowAsync<SqlException>(() => db.ExecuteAsync($"""
+            {World()}
+            {InsertRecord("0", "NULL", "NULL")}
+            """));
+        refused.Message.ShouldContain("CK_LedgerReplays_RanBy");
     }
 
     [Test]
