@@ -226,7 +226,8 @@ internal static class LedgerReplayHttp
             ["S3"] = await PostAsync(token, Security(account, "StockOut", aaa, 100m, "2026-02-04T01:00:00Z"))
         };
         s["S4"] = await InsertReversalBeforeTheGuardAsync(s["S1"], new DateTimeOffset(2026, 2, 5, 1, 0, 0, TimeSpan.Zero));
-        s["S5"] = await PostAsync(token, Security(account, "StockIn", aaa, 10m, "2026-02-06T01:00:00Z", cost: 100m));
+        // Written as before the entry check: through the route it would rebuild the holding.
+        s["S5"] = await LedgerChecks.PostedBeforeTheEntryCheck.InsertSecurityAsync(account, "StockIn", aaa, 10m, "2026-02-06T01:00:00Z", cost: 100m);
         return new Example1World(account, aaa, s);
     }
 

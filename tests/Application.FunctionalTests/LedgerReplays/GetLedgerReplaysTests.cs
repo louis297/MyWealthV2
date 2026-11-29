@@ -3,6 +3,7 @@ using MyWealthV2.Application.FunctionalTests.Accounts;
 using static MyWealthV2.Application.FunctionalTests.LedgerChecks.LedgerCheckHttp;
 using static MyWealthV2.Application.FunctionalTests.LedgerReplays.LedgerReplayHttp;
 using static MyWealthV2.Application.FunctionalTests.Valuations.ValuationHttp;
+using static MyWealthV2.Application.FunctionalTests.LedgerChecks.PostedBeforeTheEntryCheck;
 
 namespace MyWealthV2.Application.FunctionalTests.LedgerReplays;
 
@@ -65,8 +66,9 @@ public class GetLedgerReplaysTests : TestBase
         var aaa = await Custody.CustodialHttp.CreateInstrumentAsync(token, "AAA", "USD", price: null);
         await PostAsync(token, Security(account, "StockIn", aaa, 100m, "2026-01-01T01:00:00Z", cost: 1000m));
         var late = await PostAsync(token, Security(account, "StockOut", aaa, 50m, "2026-01-20T01:00:00Z"));
-        await PostAsync(token, Security(account, "StockIn", aaa, 100m, "2026-01-05T01:00:00Z", cost: 3000m));
-        var early = await PostAsync(token, Security(account, "StockOut", aaa, 10m, "2026-01-10T01:00:00Z"));
+        // Written as before the entry check, which places these two by date.
+        await InsertSecurityAsync(account, "StockIn", aaa, 100m, "2026-01-05T01:00:00Z", cost: 3000m);
+        var early = await InsertSecurityAsync(account, "StockOut", aaa, 10m, "2026-01-10T01:00:00Z");
         var id = Rebuilt(await RepairAsync(tenant.PublicId)).Single().GetProperty("id").GetGuid();
 
         var item = await ItemAsync(id);

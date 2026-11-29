@@ -9,6 +9,7 @@ using MyWealthV2.Application.FunctionalTests.Transactions;
 using MyWealthV2.Domain.Enums;
 using static MyWealthV2.Application.FunctionalTests.LedgerChecks.LedgerCheckHttp;
 using static MyWealthV2.Application.FunctionalTests.Valuations.ValuationHttp;
+using static MyWealthV2.Application.FunctionalTests.LedgerChecks.PostedBeforeTheEntryCheck;
 
 namespace MyWealthV2.Application.FunctionalTests.LedgerChecks;
 
@@ -124,7 +125,7 @@ public class GetLedgerCheckTests : TestBase
         await PostAsync(token, Security(account, "StockIn", aaa, 100m, "2026-02-03T01:00:00Z", cost: 2000m));
         var s3 = await PostAsync(token, Security(account, "StockOut", aaa, 100m, "2026-02-04T01:00:00Z"));
         await InsertReversalBeforeTheGuardAsync(s1, new DateTimeOffset(2026, 2, 5, 1, 0, 0, TimeSpan.Zero));
-        await PostAsync(token, Security(account, "StockIn", aaa, 10m, "2026-02-06T01:00:00Z", cost: 100m));
+        await InsertSecurityAsync(account, "StockIn", aaa, 10m, "2026-02-06T01:00:00Z", cost: 100m);
 
         var check = await ReadAsync(tenant.PublicId);
 

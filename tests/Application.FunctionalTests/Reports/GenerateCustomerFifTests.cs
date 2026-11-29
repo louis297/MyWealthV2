@@ -12,6 +12,7 @@ using MyWealthV2.Infrastructure.Data;
 using UglyToad.PdfPig;
 using static MyWealthV2.Application.FunctionalTests.TaxYears.TaxYearHttp;
 using static MyWealthV2.Application.FunctionalTests.Valuations.ValuationHttp;
+using static MyWealthV2.Application.FunctionalTests.LedgerChecks.PostedBeforeTheEntryCheck;
 
 namespace MyWealthV2.Application.FunctionalTests.Reports;
 
@@ -58,7 +59,8 @@ public class GenerateCustomerFifTests : TestBase
         await RunAsync(first);
         var firstBytes = await ReadFileAsync(world.Tenant.PublicId, first);
 
-        await PostAsync(world.Token, Trade(world.A2, "Buy", world.Aaa, 1m, 54.00m, "2025-04-15T00:00:00Z", fxRate: 1.7500m));
+        // Written as before the entry check, which refuses an entry dated before the split T7 (backdated-entries R16).
+        await InsertSecurityAsync(world.A2, "Buy", world.Aaa, 1m, "2025-04-15T00:00:00Z", price: 54.00m, fxRate: 1.7500m);
         var second = await RequestAsync(world.Token, world.Customer.PublicId, 2026);
         await RunAsync(second);
 

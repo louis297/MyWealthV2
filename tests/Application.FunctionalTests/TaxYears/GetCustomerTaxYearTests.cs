@@ -6,6 +6,7 @@ using MyWealthV2.Application.FunctionalTests.Valuations;
 using MyWealthV2.Domain.Tax;
 using static MyWealthV2.Application.FunctionalTests.TaxYears.TaxYearHttp;
 using static MyWealthV2.Application.FunctionalTests.Valuations.ValuationHttp;
+using static MyWealthV2.Application.FunctionalTests.LedgerChecks.PostedBeforeTheEntryCheck;
 
 namespace MyWealthV2.Application.FunctionalTests.TaxYears;
 
@@ -214,7 +215,8 @@ public class GetCustomerTaxYearTests : TestBase
         var world = await TaxYearWorld.CreateAsync();
         var first = HoldingOf(await ReadAsync(world.Token, world.Customer.PublicId, 2026), "AAA");
 
-        var backdated = await PostAsync(world.Token, Trade(world.A2, "Buy", world.Aaa, 1m, 54.00m, "2025-04-15T00:00:00Z", fxRate: 1.7500m));
+        // Written as before the entry check, which refuses an entry dated before the split T7 (backdated-entries R16).
+        var backdated = await InsertSecurityAsync(world.A2, "Buy", world.Aaa, 1m, "2025-04-15T00:00:00Z", price: 54.00m, fxRate: 1.7500m);
         var second = HoldingOf(await ReadAsync(world.Token, world.Customer.PublicId, 2026), "AAA");
 
         first.GetProperty("events").GetArrayLength().ShouldBe(8);

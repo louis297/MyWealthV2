@@ -8,6 +8,7 @@ using MyWealthV2.Application.FunctionalTests.Tenants;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.ValueObjects;
 using MyWealthV2.Infrastructure.Data;
+using static MyWealthV2.Application.FunctionalTests.LedgerChecks.PostedBeforeTheEntryCheck;
 using static MyWealthV2.Application.FunctionalTests.Valuations.ValuationHttp;
 
 namespace MyWealthV2.Application.FunctionalTests.LedgerChecks;
@@ -134,13 +135,13 @@ internal static class LedgerCheckHttp
         {
             ["B1"] = await PostAsync(token, Trade(account, "Buy", bbb, 100m, 10.00m, "2026-03-02T01:00:00Z")),
             ["B2"] = await PostAsync(token, Trade(account, "Sell", bbb, 40m, 12.00m, "2026-03-10T01:00:00Z")),
-            ["B3"] = await PostAsync(token, Trade(account, "Buy", bbb, 100m, 16.00m, "2026-03-05T01:00:00Z")),
-            ["B4"] = await PostAsync(token, Split(account, bbb, 320m, "2026-03-20T01:00:00Z")),
-            ["B5"] = await PostAsync(token, Security(account, "StockIn", bbb, 30m, "2026-03-24T01:00:00Z", cost: 300m))
+            // From B3 on the entries are written as before the entry check: the routes now place them by date.
+            ["B3"] = await InsertSecurityAsync(account, "Buy", bbb, 100m, "2026-03-05T01:00:00Z", price: 16.00m),
+            ["B4"] = await InsertSecurityAsync(account, "Split", bbb, 320m, "2026-03-20T01:00:00Z"),
+            ["B5"] = await InsertSecurityAsync(account, "StockIn", bbb, 30m, "2026-03-24T01:00:00Z", cost: 300m)
         };
-        b["B6"] = await CustodialHttp.ReadIdAsync(await CustodialHttp.ReverseAsync(token, b["B5"]));
-        await SetBookedAtAsync(b["B6"], new DateTimeOffset(2026, 3, 30, 1, 0, 0, TimeSpan.Zero));
-        b["B7"] = await PostAsync(token, Trade(account, "Sell", bbb, 90m, 15.00m, "2026-03-27T01:00:00Z"));
+        b["B6"] = await InsertReversalBeforeTheGuardAsync(b["B5"], new DateTimeOffset(2026, 3, 30, 1, 0, 0, TimeSpan.Zero));
+        b["B7"] = await InsertSecurityAsync(account, "Sell", bbb, 90m, "2026-03-27T01:00:00Z", price: 15.00m);
         return new Example2World(account, bbb, b);
     }
 
@@ -153,9 +154,10 @@ internal static class LedgerCheckHttp
         var account = await AccountHttp.OpenAccountAsync(token, customerId, name, "Brokerage", "USD");
         var ccc = await CustodialHttp.CreateInstrumentAsync(token, symbol, "USD", price: null);
         var c1 = await PostAsync(token, Security(account, "StockIn", ccc, 50m, "2026-06-10T01:00:00Z", cost: 500m));
-        var c2 = await PostAsync(token, Security(account, "StockOut", ccc, 20m, "2026-06-01T01:00:00Z"));
+        // C2 and K2 are written as before the entry check, which refuses them.
+        var c2 = await InsertSecurityAsync(account, "StockOut", ccc, 20m, "2026-06-01T01:00:00Z");
         var k1 = await PostAsync(token, Cash(account, "TransferIn", 1_000.00m, "2026-06-10T02:00:00Z"));
-        var k2 = await PostAsync(token, Cash(account, "TransferOut", -400.00m, "2026-06-01T02:00:00Z"));
+        var k2 = await InsertCashAsync(account, "TransferOut", -400.00m, "2026-06-01T02:00:00Z");
         return new Example3World(account, ccc, c1, c2, k1, k2);
     }
 }
