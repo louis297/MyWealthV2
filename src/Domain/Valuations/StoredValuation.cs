@@ -76,7 +76,8 @@ public class StoredValuation
 }
 
 /// <summary>One line of a stored valuation: a <see cref="ValuationLine"/> with the price row and the rate row it
-/// read (valuation-run R8). Symbol and name are not stored.</summary>
+/// read (valuation-run R8), and the cost of its day (cost-on-a-past-day R21). Symbol and name are not stored. A line
+/// stored before that slice is <see cref="ValuationCostStatus.NotRecorded"/> (R22).</summary>
 public class StoredValuationLine
 {
     private StoredValuationLine()
@@ -114,6 +115,16 @@ public class StoredValuationLine
     public string? FxSource { get; private set; }
 
     public decimal? Value { get; private set; }
+
+    public ValuationCostStatus CostStatus { get; private set; } = ValuationCostStatus.NotRecorded;
+
+    public decimal? Cost { get; private set; }
+
+    public string? CostCurrency { get; private set; }
+
+    public decimal? AverageCost { get; private set; }
+
+    public decimal? UnrealisedGain { get; private set; }
 
     internal static StoredValuationLine From(int tenantId, ValuationLine line)
     {

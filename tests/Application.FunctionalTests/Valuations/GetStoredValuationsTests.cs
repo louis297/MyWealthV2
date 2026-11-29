@@ -89,6 +89,11 @@ public class GetStoredValuationsTests : TestBase
         ccc.GetProperty("marketValue").ValueKind.ShouldBe(JsonValueKind.Null);
         ccc.GetProperty("fx").ValueKind.ShouldBe(JsonValueKind.Null);
         ccc.GetProperty("value").ValueKind.ShouldBe(JsonValueKind.Null);
+        // Cost-on-a-past-day R16, R24: 200 at 7,600 less the 3,040 that the sale of 80 released; no market value, no gain.
+        ccc.GetProperty("costStatus").GetString().ShouldBe("Known");
+        (ccc.GetProperty("cost").GetDecimal(), ccc.GetProperty("costCurrency").GetString(), ccc.GetProperty("averageCost").GetDecimal())
+            .ShouldBe((4_560.00m, "USD", 38.00m));
+        ccc.GetProperty("unrealisedGain").ValueKind.ShouldBe(JsonValueKind.Null);
         var bbb = ValuationHttp.Holding(item, "BBB");
         bbb.GetProperty("fx").GetProperty("rate").GetDecimal().ShouldBe(1.7310m);
         bbb.GetProperty("fx").GetProperty("source").GetString().ShouldBe("Frankfurter");

@@ -83,6 +83,13 @@ public class StoredValuationLineConfiguration : IEntityTypeConfiguration<StoredV
         builder.Property(line => line.FxDate).HasColumnType("date");
         builder.Property(line => line.FxSource).HasMaxLength(50);
         builder.Property(line => line.Value).HasColumnType("decimal(18,4)");
+
+        // Cost on a past day §6.1 (script 0066).
+        builder.Property(line => line.CostStatus).IsRequired();
+        builder.Property(line => line.Cost).HasColumnType("decimal(18,4)");
+        builder.Property(line => line.CostCurrency).HasColumnType("char(3)").IsFixedLength().HasMaxLength(3);
+        builder.Property(line => line.AverageCost).HasColumnType("decimal(18,8)");
+        builder.Property(line => line.UnrealisedGain).HasColumnType("decimal(18,4)");
         builder.HasIndex(line => new { line.StoredValuationId, line.InstrumentId }).IsUnique();
         builder.HasOne<Instrument>()
             .WithMany()
