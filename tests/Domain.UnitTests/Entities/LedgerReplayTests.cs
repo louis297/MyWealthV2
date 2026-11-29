@@ -94,6 +94,50 @@ public class LedgerReplayTests
             plan, TenantId, AccountId, InstrumentId, LedgerReplayCause.Repair, null, ReplayedAt, "USD"));
     }
 
+    [TestCase(LedgerReplayCause.Entry)]
+    [TestCase(LedgerReplayCause.Reversal)]
+    public void AnEntryOrAReversal_KeepsTheTransactionThatCausedIt(LedgerReplayCause cause)
+    {
+        var plan = HoldingRebuild.Plan(Example2, new HoldingFigure(230m, 1581.25m));
+
+        var record = LedgerReplay.Record(
+            plan, TenantId, AccountId, InstrumentId, cause, Person, ReplayedAt, "USD", causeTransactionId: 9);
+
+        record.Cause.ShouldBe(cause);
+        record.CauseTransactionId.ShouldBe(9);
+        record.RanByUserId.ShouldBe(Person);
+    }
+
+    [Test]
+    public void ARepair_NamesNoTransaction()
+    {
+        Record(HoldingRebuild.Plan(Example2, new HoldingFigure(230m, 1581.25m))).CauseTransactionId.ShouldBeNull();
+    }
+
+    [Test]
+    public void AReversal_WithNoPerson_IsKept()
+    {
+        var plan = HoldingRebuild.Plan(Example2, new HoldingFigure(230m, 1581.25m));
+
+        var record = LedgerReplay.Record(
+            plan, TenantId, AccountId, InstrumentId, LedgerReplayCause.Reversal, null, ReplayedAt, "USD", causeTransactionId: 9);
+
+        record.RanByUserId.ShouldBeNull();
+    }
+
+    [TestCase(LedgerReplayCause.Entry, Person, null)]
+    [TestCase(LedgerReplayCause.Reversal, Person, null)]
+    [TestCase(LedgerReplayCause.Repair, Person, 9)]
+    [TestCase(LedgerReplayCause.Entry, null, 9)]
+    [TestCase((LedgerReplayCause)3, Person, 9)]
+    public void ACauseWithoutWhatItNeeds_IsRefused(LedgerReplayCause cause, int? person, int? causeTransactionId)
+    {
+        var plan = HoldingRebuild.Plan(Example2, new HoldingFigure(230m, 1581.25m));
+
+        Should.Throw<DomainException>(() => LedgerReplay.Record(
+            plan, TenantId, AccountId, InstrumentId, cause, person, ReplayedAt, "USD", causeTransactionId));
+    }
+
     [Test]
     public void TheRecord_HasNoPublicMutator()
     {

@@ -43,6 +43,9 @@ public class LedgerReplay : BaseAuditableEntity
 
     public int RestatedLegs { get; private set; }
 
+    /// <summary>Backdated-entries R28: the hand entry or the Reversal that caused the record; none for a repair.</summary>
+    public int? CauseTransactionId { get; private set; }
+
     public IReadOnlyList<LedgerReplayLeg> Legs => _legs;
 
     /// <summary>R20, R21: the record of a <see cref="HoldingRebuildOutcome.Rebuilt"/> plan; any other outcome is
@@ -56,6 +59,7 @@ public class LedgerReplay : BaseAuditableEntity
         int? ranByUserId,
         DateTimeOffset replayedAt,
         string costCurrency,
+        int? causeTransactionId = null,
         Guid? publicId = null)
     {
         if (plan.Outcome != HoldingRebuildOutcome.Rebuilt || plan.After is not { } after)
