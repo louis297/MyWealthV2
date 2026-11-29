@@ -56,6 +56,42 @@ public class LedgerReplay : BaseAuditableEntity
         int? ranByUserId,
         DateTimeOffset replayedAt,
         string costCurrency,
-        Guid? publicId = null) =>
-        new();
+        Guid? publicId = null)
+    {
+        if (plan.Outcome != HoldingRebuildOutcome.Rebuilt || plan.After is not { } after)
+        {
+            throw new DomainException("Only a rebuilt holding is recorded.");
+        }
+
+        if (!Enum.IsDefined(cause))
+        {
+            throw new DomainException("Unknown ledger replay cause.");
+        }
+
+        if (cause == LedgerReplayCause.Repair && ranByUserId is null)
+        {
+            throw new DomainException("A ledger repair names the person who ran it.");
+        }
+
+        var record = new LedgerReplay
+        {
+            PublicId = publicId ?? Guid.NewGuid(),
+            TenantId = tenantId,
+            AccountId = accountId,
+            InstrumentId = instrumentId,
+            Cause = cause,
+            RanByUserId = ranByUserId,
+            ReplayedAt = replayedAt,
+            Quantity = after.Quantity,
+            CostCurrency = costCurrency,
+            CostBefore = plan.Before.Cost,
+            CostAfter = after.Cost,
+            ProjectionQuantityBefore = plan.ProjectionBefore?.Quantity,
+            ProjectionCostBefore = plan.ProjectionBefore?.Cost,
+            RestatedLegs = plan.Restatements.Count
+        };
+        record._legs.AddRange(plan.Restatements.Select(row =>
+            LedgerReplayLeg.Create(tenantId, row.Leg.TransactionId, row.CostBefore, row.CostAfter)));
+        return record;
+    }
 }
