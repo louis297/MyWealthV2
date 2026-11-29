@@ -30,6 +30,7 @@ public sealed class PostOrderFills(
     IFxRate fxRates,
     TimeProvider time,
     ILedgerReplays ledgerReplays,
+    FlowBookedAt flowBookedAt,
     ILogger<PostOrderFills> logger)
 {
     /// <summary>R36: tries every <c>Pending</c> fill of the connection again, oldest first, each in its own database
@@ -154,17 +155,43 @@ public sealed class PostOrderFills(
             return false;
         }
 
+        // Outside-date booking R35: the fill takes its trade date while that day is open for the Account and the entry
+        // fits there (R16, R19–R21, R29, R30). The checks of now above stay as they are (R18).
+        var booking = await flowBookedAt.DecideAsync(
+            new FlowEntry(
+                account,
+                fill.TradeDate,
+                fill.PublicId,
+                rate => order.Side == OrderSide.Buy
+                    ? -Round(gross * rate) - Round(fee * rate)
+                    : Round(fill.Quantity * fill.Price * rate) - Round(fee * rate),
+                order.Side == OrderSide.Buy
+                    ? new FlowSecurityLeg(order.InstrumentId, TransactionType.Buy, fill.Quantity, gross + fee)
+                    : new FlowSecurityLeg(order.InstrumentId, TransactionType.Sell, -fill.Quantity),
+                quote),
+            cancellationToken);
+        now = booking.Now;
+        if (booking.OnOutsideDate)
+        {
+            fxRate = booking.FxRate ?? fxRate;
+        }
+
+        // R19: a sale booked on its trade date releases the average of the holding at its own place.
+        var (heldQuantity, heldCost) = booking.Holding is { Position: { Cost: { } placeCost } position }
+            ? (position.Quantity, placeCost)
+            : (holding?.Quantity ?? 0m, holding?.CostAmount ?? 0m);
         var source = TransactionSource.OrderFill(order.PublicId);
         var execution = new TradeExecution(fill.PublicId, fill.TradeDate, fill.SettlementDate, fill.BrokerReference);
         var price = Money.Create(fill.Price, quote);
         var enteredFee = fees.Schedule is null ? (decimal?)null : fee;
         var transaction = order.Side == OrderSide.Buy
             ? Transaction.PostBuy(
-                order.TenantId, account.Id, account.Type, accountCurrency, order.InstrumentId, fill.Quantity, price, fxRate, now,
-                Transaction.BuyOrderMemo, null, source, cashSum, fees.Schedule, fees.DecimalPlaces, enteredFee, null, execution)
+                order.TenantId, account.Id, account.Type, accountCurrency, order.InstrumentId, fill.Quantity, price, fxRate,
+                booking.BookedAt, Transaction.BuyOrderMemo, null, source, cashSum, fees.Schedule, fees.DecimalPlaces, enteredFee,
+                null, execution)
             : Transaction.PostSell(
-                order.TenantId, account.Id, account.Type, accountCurrency, order.InstrumentId, fill.Quantity, price, fxRate, now,
-                Transaction.SellOrderMemo, null, source, cashSum, holding!.Quantity, holding.CostAmount, fees.Schedule,
+                order.TenantId, account.Id, account.Type, accountCurrency, order.InstrumentId, fill.Quantity, price, fxRate,
+                booking.BookedAt, Transaction.SellOrderMemo, null, source, cashSum, heldQuantity, heldCost, fees.Schedule,
                 fees.DecimalPlaces, enteredFee, null, execution);
         transaction.CreatedBy = SystemActor.Name;
         transaction.CashLegs.ForEach(leg => leg.CreatedBy = SystemActor.Name);
@@ -172,8 +199,16 @@ public sealed class PostOrderFills(
 
         db.Transactions.Add(transaction);
         await db.SaveChangesAsync(cancellationToken);
-        await HoldingProjection.SyncAsync(
-            db, order.TenantId, account.Id, [order.InstrumentId], cancellationToken, SystemActor.Name);
+        if (booking.OnOutsideDate)
+        {
+            await FlowLedgerReplay.AfterEntryAsync(
+                ledgerReplays, order.TenantId, account.Id, order.InstrumentId, transaction.Id, cancellationToken);
+        }
+        else
+        {
+            await HoldingProjection.SyncAsync(
+                db, order.TenantId, account.Id, [order.InstrumentId], cancellationToken, SystemActor.Name);
+        }
 
         fill.MarkPosted(transaction.Id, transaction.CashLegs.Sum(leg => leg.Amount), now);
         order.RecordPostedFill(gross, fee, fees);
