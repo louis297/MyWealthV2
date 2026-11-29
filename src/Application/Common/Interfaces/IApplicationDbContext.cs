@@ -42,6 +42,10 @@ public interface IApplicationDbContext
 
     DbSet<MyWealthV2.Domain.Valuations.StoredValuation> StoredValuations { get; }
 
+    DbSet<LedgerReplay> LedgerReplays { get; }
+
+    DbSet<LedgerReplayLeg> LedgerReplayLegs { get; }
+
     DbSet<CorporateAction> CorporateActions { get; }
 
     DbSet<CorporateActionEntitlement> CorporateActionEntitlements { get; }

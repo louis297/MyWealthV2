@@ -45,4 +45,37 @@ internal static class LedgerExamples
         Leg(1, At(6, 10), TransactionType.StockIn, 50m, 500m),
         Leg(2, At(6, 1), TransactionType.StockOut, -20m, -200m)
     ];
+
+    /// <summary>Example 4 of ledger-replay §1.1: D1…D4 on E4 / DDD. D1 was reversed by D4 after D3 was written, so the
+    /// legs sum to 0 / −450 and there is no <c>Holdings</c> row.</summary>
+    internal static IReadOnlyList<HoldingLeg> Example4 =>
+    [
+        Leg(1, At(2, 2), TransactionType.StockIn, 100m, 1000m, reversed: true),
+        Leg(2, At(2, 3), TransactionType.StockIn, 100m, 100m),
+        Leg(3, At(2, 4), TransactionType.StockOut, -100m, -550m),
+        Leg(4, At(2, 5), TransactionType.Reversal, -100m, -1000m)
+    ];
+
+    /// <summary>Example 5 of ledger-replay §1.1: example 2 after its repair (B2 −520, B7 −585), then B8, a Buy of 100 at
+    /// 12.00 dated 22 March, written last.</summary>
+    internal static IReadOnlyList<HoldingLeg> Example5 =>
+    [
+        Leg(1, At(3, 2), TransactionType.Buy, 100m, 1000m),
+        Leg(2, At(3, 10), TransactionType.Sell, -40m, -520m),
+        Leg(3, At(3, 5), TransactionType.Buy, 100m, 1600m),
+        Leg(4, At(3, 20), TransactionType.Split, 160m, 0m),
+        Leg(5, At(3, 24), TransactionType.StockIn, 30m, 300m, reversed: true),
+        Leg(6, At(3, 30), TransactionType.Reversal, -30m, -300m),
+        Leg(7, At(3, 27), TransactionType.Sell, -90m, -585m),
+        Leg(8, At(3, 22), TransactionType.Buy, 100m, 1200m)
+    ];
+
+    /// <summary>The legs with the cost of each restated leg replaced, as a ledger replay leaves them.</summary>
+    internal static IReadOnlyList<HoldingLeg> Restated(IEnumerable<HoldingLeg> legs, IEnumerable<LegRestatement> restatements)
+    {
+        var costs = restatements.ToDictionary(row => row.Leg.TransactionId, row => row.CostAfter);
+        return legs
+            .Select(leg => costs.TryGetValue(leg.TransactionId, out var cost) ? leg with { Cost = cost } : leg)
+            .ToList();
+    }
 }

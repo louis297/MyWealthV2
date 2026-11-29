@@ -808,8 +808,34 @@ public class TenantCompositeKeysSchemaTests
         ("FK_InstrumentFifTreatments_Instruments_TenantId_InstrumentId", "Instruments", """
             INSERT INTO [InstrumentFifTreatments] ([TenantId], [InstrumentId], [TaxYear], [Treatment], [Note], [Created], [CreatedBy])
             VALUES (@a_tenant, @{p}_instrument, 2027, 4, NULL, SYSDATETIMEOFFSET(), N'test');
-            """)
+            """),
+        ("FK_LedgerReplays_Accounts_TenantId_AccountId", "Accounts", LedgerReplayRow(account: "@{p}_brokerage")),
+        ("FK_LedgerReplays_Instruments_TenantId_InstrumentId", "Instruments", LedgerReplayRow(instrument: "@{p}_instrument")),
+        ("FK_LedgerReplayLegs_LedgerReplays_TenantId_LedgerReplayId", "LedgerReplays",
+            LedgerReplayRow("{p}", "@{p}_tenant", "@{p}_brokerage", "@{p}_instrument") + LedgerReplayLegRow(replay: "@{p}_replay")),
+        ("FK_LedgerReplayLegs_Transactions_TenantId_TransactionId", "Transactions",
+            LedgerReplayRow() + LedgerReplayLegRow(transaction: "@{p}_buy"))
     ];
+
+    /// <summary>A ledger replay record in <c>@{prefix}_replay</c> (script 0064); one argument names a row of the other
+    /// tenant.</summary>
+    private static string LedgerReplayRow(
+        string prefix = "a", string tenant = "@a_tenant", string account = "@a_brokerage", string instrument = "@a_instrument") => $"""
+        INSERT INTO [LedgerReplays]
+            ([PublicId], [TenantId], [AccountId], [InstrumentId], [Cause], [RanByUserId], [ReplayedAt], [Quantity], [CostCurrency],
+             [CostBefore], [CostAfter], [ProjectionQuantityBefore], [ProjectionCostBefore], [RestatedLegs], [Created], [CreatedBy])
+        VALUES (NEWID(), {tenant}, {account}, {instrument}, 0, @a_adviser, SYSDATETIMEOFFSET(), 1, 'USD', 20, 10, 1, 20, 1,
+                SYSDATETIMEOFFSET(), N'test');
+        DECLARE @{prefix}_replay int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>A restated leg of tenant <c>a</c> (script 0064).</summary>
+    private static string LedgerReplayLegRow(string replay = "@a_replay", string transaction = "@a_buy") => $"""
+        INSERT INTO [LedgerReplayLegs] ([TenantId], [LedgerReplayId], [TransactionId], [CostBefore], [CostAfter])
+        VALUES (@a_tenant, {replay}, {transaction}, -20, -10);
+
+        """;
 
     /// <summary>A Scheduled valuation run of tenant <paramref name="prefix"/> in <c>@{prefix}_vrun</c> (script 0059).</summary>
     private static string ValuationRunRow(string prefix) => $"""
@@ -882,7 +908,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>

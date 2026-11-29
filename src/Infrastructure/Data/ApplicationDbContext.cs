@@ -89,6 +89,10 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<MyWealthV2.Domain.Valuations.StoredValuation> StoredValuations => Set<MyWealthV2.Domain.Valuations.StoredValuation>();
 
+    public DbSet<LedgerReplay> LedgerReplays => Set<LedgerReplay>();
+
+    public DbSet<LedgerReplayLeg> LedgerReplayLegs => Set<LedgerReplayLeg>();
+
     public DbSet<CorporateAction> CorporateActions => Set<CorporateAction>();
 
     public DbSet<CorporateActionEntitlement> CorporateActionEntitlements => Set<CorporateActionEntitlement>();

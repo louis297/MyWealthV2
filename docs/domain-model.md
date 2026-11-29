@@ -224,7 +224,7 @@ Session stack, four roles, and User / Tenant invariants do not change in Phase 2
 
 - **Cash and securities are two legs, not two values of one `Type` column.** A buy/sell has a cash leg and a security leg. Transfer / interest / dividend may be cash-only. Split / Bonus / Scrip is a security leg, no cash, total cost unchanged; the write takes the new total quantity ([features/split.md](features/split.md)). Do not ship a single-row catch-all `Transactions` table and split it later.
 - **Do not create ledger tables while storage shape is still open.** `Transaction` + `TransactionCashLeg` are locked in [features/posting.md](features/posting.md). Holdings and security legs are locked in [features/holdings.md](features/holdings.md). No standalone Journal / CashLedger table.
-- **Booked postings are not `UPDATE` / `DELETE`**, except a single write of `ReversedByTransactionId` on the original when a Reversal is created. After that write the original is immutable again. Economic legs are never updated. Correction is a full opposite posting; the Reversal points at the original, and the original points at the Reversal.
+- **Booked postings are not `UPDATE` / `DELETE`**, except a single write of `ReversedByTransactionId` on the original when a Reversal is created, and the cost of a releasing leg, which a ledger replay restates with a record ([ADR 0022](adr/0022-derived-cost-restated-in-place.md)). After that write the original is immutable again. Economic legs are never updated. Correction is a full opposite posting; the Reversal points at the original, and the original points at the Reversal.
 - **After a posting, cash must not go negative on non-Credit accounts. Credit may be negative** (liability).
 - **Day-to-day holding quantity and cost are not edited by hand.** The only entry that may write quantity and cost directly is Opening — lock the shape when that slice opens; keep the name.
 - Instruments are a **tenant catalog**. Adviser may create and read; update / disable is TenantAdmin or SystemAdmin. `QuoteCurrency` locks after create. Cost currency = quote currency.
@@ -369,7 +369,7 @@ Field rules: [features/accounts.md](features/accounts.md), [features/account-cus
 | --- | --- | --- |
 | `Transaction` | Aggregate | Business-event header in a tenant. Has no Account and no Customer; it belongs to its leg accounts. Not a capture row that later copies into a journal. Has no status. |
 | `TransactionCashLeg` | Entity | Cash accounting line on one Account (`AccountId`). Has a role (`CashLegRole`). At most one `Principal` leg per `(Transaction, Account)`. Absent on `OpeningHoldings`, `StockIn`, `StockOut`, `Split`, `Bonus`, and `Scrip`. |
-| `TransactionSecurityLeg` | Entity | Security accounting line on one Account (`AccountId`). Exactly one on `Buy`, `Sell`, `StockIn`, `StockOut`, `Split`, `Bonus`, and `Scrip`; at most one on an `Adjustment`; one on a `Dividend` with a reinvestment. Quantity is signed. |
+| `TransactionSecurityLeg` | Entity | Security accounting line on one Account (`AccountId`). Exactly one on `Buy`, `Sell`, `StockIn`, `StockOut`, `Split`, `Bonus`, and `Scrip`; at most one on an `Adjustment`; one on a `Dividend` with a reinvestment. Quantity is signed. Its cost has an internal setter called only by `Transaction.RestateReleasedCost` ([features/ledger-replay.md](features/ledger-replay.md)). |
 | `TransactionType` | Enum | `TransferIn` (0), `TransferOut` (1), `Interest` (2), `CloseOut` (3), `Opening` (4), `Reversal` (5), `Dividend` (6), `Buy` (7), `Sell` (8), `OpeningHoldings` (9), `StockIn` (10), `StockOut` (11), `Split` (12), `Bonus` (13), `Scrip` (14), `InternalTransfer` (15), `FxConversion` (16), `Adjustment` (17). |
 | `CashLegRole` | Enum | `Principal` (0); `Fee` (1), a trade fee on `Buy` / `Sell`, with one fee detail ([features/trade-fees.md](features/trade-fees.md)); `Tax` (2), withholding tax on an interest posting or a `Dividend`, always negative, with one tax detail; `Reinvestment` (3), the reinvested part of a `Dividend` ([features/dividends.md](features/dividends.md)). |
 | `FeeKind` / `TaxKind` | Enums | `Brokerage` is the only fee kind. Tax kinds: `Rwt` (0), `Nrwt` (1), `ForeignWithholding` (2). |
@@ -402,7 +402,7 @@ Invariants:
 - `InternalTransfer` and `FxConversion` have legs on two Accounts; every other type builds all its legs on one Account. A Reversal builds one opposite leg per original leg, on that leg's Account, and is all-or-nothing across leg accounts ([features/leg-accounts.md](features/leg-accounts.md)).
 - Every leg account of a Transaction has the same custody mode. `PostInternalTransfer` and `PostFxConversion` take both Accounts' custody modes and refuse different ones; `Reverse` copies each leg's Account.
 - Cash `SUM` of the cash legs on an Account is its cash balance. Not stored on `Account`. After insert, `SUM ≥ 0`.
-- Posted header and legs are not `UPDATE`d / `DELETE`d, **except** a single write of `ReversedByTransactionId` on the original when a Reversal is created. After that write the original is immutable again. Economic legs are never updated. Reversal is a new row with the opposite cash amount and the opposite security quantity and cost. The Reversal stores `OriginalTransactionId`; the original stores `ReversedByTransactionId`.
+- Posted header and legs are not `UPDATE`d / `DELETE`d, **except** a single write of `ReversedByTransactionId` on the original when a Reversal is created, and the cost of a releasing leg ([ADR 0022](adr/0022-derived-cost-restated-in-place.md)). After that write the original is immutable again. Economic legs are never updated, except that cost. `RestateReleasedCost(accountId, instrumentId, cost)` is the one member that changes a posted leg: it sets the cost of the security leg of a `Sell` or a `StockOut` that is not reversed, to a cost `≤ 0` with at most 4 places that differs from the stored one, and only a ledger replay calls it ([features/ledger-replay.md](features/ledger-replay.md) R3–R5). Reversal is a new row with the opposite cash amount and the opposite security quantity and cost. The Reversal stores `OriginalTransactionId`; the original stores `ReversedByTransactionId`.
 - A Transaction with a security leg can be reversed only while it is the latest security activity on each of its holdings: no live later security leg on the same `(Account, Instrument)`. Application passes that fact to `Reverse`, which refuses otherwise. A cash-only Transaction is not affected ([fixes/ledger-write-guards.md](fixes/ledger-write-guards.md)).
 - `Reverse` refuses an `Adjustment`, whatever its source ([features/adjustment-review.md](features/adjustment-review.md)).
 - The factories keep their `bookedAt` parameter and do not read the custody mode: the server-set booking time of a Custodial account, and where a number comes from (External: the caller; Custodial: the server or the outside party), are Application rules.
@@ -754,6 +754,22 @@ A read model, not an entity: nothing is stored and no event is raised. Types in 
 
 Invariants: the quantity at the end of a holding walk equals the sum of the quantities of every security leg of the holding; a fact leg never differs; with no fault the cost at the end is `≥ 0`, and 0 whenever the quantity is 0; a holding whose legs were all written in the order of the walk, and each reversed while it was the latest security activity, has no leg that differs; the balance at the end of a cash walk is the cash `SUM` of the Account; a walk changes no input, and two walks of the same legs give the same result.
 
+### 8.26 Ledger replay (accepted — ledger-replay slice)
+
+A ledger replay stores the result of the holding walk for one `(Account, Instrument)`: the cost of each releasing leg that differs, and the `Holdings` row, with a record ([ADR 0022](adr/0022-derived-cost-restated-in-place.md)). The plan is in `src/Domain/Ledger`; the record is an aggregate. Field rules: [features/ledger-replay.md](features/ledger-replay.md).
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `HoldingRebuild` | Static | `Plan(legs, projection)` → `HoldingRebuildPlan`. Calls `HoldingCheck.Compute`; reads no clock and no store |
+| `HoldingRebuildPlan` | Value | `Outcome`, the `HoldingCheck` it was made from, `Restatements`, `Before` and `After` (`HoldingFigure`; `After` is `null` unless the outcome is `Rebuilt`), `ProjectionBefore` |
+| `LegRestatement` | Value | The `HoldingLeg`, `CostBefore` (stored), `CostAfter` (what the walk says it should carry) |
+| `HoldingRebuildOutcome` | Enum | `Unchanged` (0), `Rebuilt` (1), `Fault` (2), `Unbalanced` (3), tested in the order `Fault`, `Unbalanced`, `Unchanged`, `Rebuilt` |
+| `LedgerReplay` | Aggregate | Tenant, PublicId, Account, Instrument, `Cause`, `RanByUserId?`, `ReplayedAt`, `Quantity`, `CostCurrency`, `CostBefore`, `CostAfter`, the `Holdings` row before (quantity and cost, or none), `RestatedLegs`, and its `Legs`. `Record(plan, …)` builds it from a `Rebuilt` plan and refuses any other outcome. No member changes it |
+| `LedgerReplayLeg` | Entity | The Transaction of the restated leg, `CostBefore`, `CostAfter` |
+| `LedgerReplayCause` | Enum | `Repair` (0) |
+
+Invariants: a plan never restates a fact leg, a leg of a reversed Transaction or a leg of a `Reversal`; the `CostAfter` of a restatement is `≤ 0` and differs from its `CostBefore`; for a `Rebuilt` plan `After.Cost` equals `Before.Cost` plus the sum of the changes and equals the cost of the walk, and `After.Quantity` equals `Before.Quantity`; a plan made again from the legs after its restatements, with the row written, is `Unchanged`; a `LedgerReplay` has `RestatedLegs` equal to the number of its legs, `CostAfter ≥ 0`, and `CostAfter = 0` when `Quantity = 0`; a record is never updated or deleted. No domain event.
+
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
 | Object | Rules |
@@ -803,6 +819,7 @@ One row per change. The text of each change is in git (`git log -p -- docs/domai
 | 2026-11-28 | FIF report: `NewZealandTime` (§8.24); the catalog row `customer-fif` is data (§11). No entity or event. [features/fif-report.md](features/fif-report.md) |
 | 2026-11-28 | Tax year income summary: `TaxInterest`, `TaxYearInterest`, `TaxYearIncome` and its enums, `TaxLedger.BuildInterest`, `CustomerTaxYear.Interest` and `Income` (§8.24); the catalog row `customer-income-summary` is data (§11). No entity or event. [features/income-summary.md](features/income-summary.md) |
 | 2026-11-29 | Holding walk and ledger check, [features/ledger-check.md](features/ledger-check.md) (§8.25). §8.6: the release is `AverageCost.Release` |
+| 2026-11-29 | Ledger replay, [features/ledger-replay.md](features/ledger-replay.md) (§8.26). §8.6: the second exception to "posted rows are not updated" and `Transaction.RestateReleasedCost` ([ADR 0022](adr/0022-derived-cost-restated-in-place.md)) |
 
 ---
 

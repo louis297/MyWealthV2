@@ -356,6 +356,7 @@ This is not “a User with child collections”. Do not use `/users/{id}/adviser
 | Fees | `/fees/trade-schedules` (namespace `/fees`) | list / get / create / update / delete. See features/trade-fees.md | `fees.read` / `fees.manage` |
 | Interest | `/interest/rate-schedules`, `/interest/runs` (namespace `/interest`) | rate schedules: list / get / create / update / delete; runs: list / get / create (start a run). See features/interest-run.md | `interest-rates.read` / `.manage`; `interest-runs.read` / `.start` |
 | Valuation runs | `/valuation-runs` | list / get / create (start a run through a date). No PUT or DELETE: a run never changes. See features/valuation-run.md | `valuation-runs.read` / `.start` |
+| Ledger replays | `/ledger-replays` | list / get the records of ledger replays; POST runs a ledger repair of a Tenant, an Account or one holding (200 result, not 201). No PUT or DELETE: a record never changes. See features/ledger-replay.md | `tenants.manage` |
 | Corporate actions | `/corporate-actions` | list / get / create / update; cancel / apply; entitlements. See features/corporate-actions.md | `corporate-actions.read` / `corporate-actions.manage` |
 | Orders | `/orders` | list / get / create (`Idempotency-Key`) / preview; cancel; resolve the break of a fill (`transactions.adjust`). No PUT: an order never changes. See features/orders.md and features/trade-settlement.md | `orders.read` / `orders.place` |
 | Trade settlements | `/trade-settlements` | list / get; pay again / set aside. No create: the `worker` creates them from the broker's `Settlement` report. See features/trade-settlement.md | `trade-settlements.manage` |
@@ -861,6 +862,21 @@ Field rules: [features/valuation-run.md](features/valuation-run.md).
 - `GET /net-worth` and `GET /users/customers/{id}/net-worth` carry a top-level `folded` `{ currency, total, complete, currencies }` with the same line shape, at today's rates.
 - The Adviser Balances Report takes an optional `date` on a manual request (§7 reports; features/reports.md §9.2).
 
+### 7.19 Ledger replays
+
+Field rules: [features/ledger-replay.md](features/ledger-replay.md) R1, R27–R39.
+
+| Method | Route | Policy | Success |
+| --- | --- | --- | --- |
+| POST | `/ledger-replays` | `tenants.manage` | 200 result `{ tenantId, accountId, instrumentId, checked, unchanged, rebuilt, notRebuilt }` (`{ tenantId, accountId, instrumentId }`; runs at once) |
+| GET | `/ledger-replays` | `tenants.manage` | 200 envelope of records, newest `replayedAt` first (`tenantId` required; filters `accountId`, `instrumentId`) |
+| GET | `/ledger-replays/{id}` | `tenants.manage` | 200 item: the record with its restated `legs` |
+
+- SystemAdmin only. The routes are top-level, as `/valuation-runs` is: the POST names the Tenant in the body and the list in the query. `tenantId` missing or not a GUID → 400 `errors.TenantId`; an unknown Tenant → 404. A disabled Tenant is repaired and read like any other.
+- `accountId` or `instrumentId` not a GUID → 400 at its field; missing or not of that Tenant → 404. On the POST, `instrumentId` without `accountId` → 400 `errors.AccountId`.
+- The POST answers 200 and not 201: a request makes no record, one or many. A holding with a walk fault, or whose left-out legs do not sum to 0, is in `notRebuilt`, never an error. A repeat changes nothing. No `Idempotency-Key`. The ledger check is the preview; there is no dry run.
+- A record never changes; no route writes or deletes one. No problem code of its own.
+
 ---
 
 ## 8. Explicitly out (until a later phase promotes them)
@@ -920,3 +936,4 @@ One row per change. The text of each change is in git (`git log -p -- docs/api-d
 | 2026-11-28 | FIF report (§7.8): the report `customer-fif`, its parameters `{ customerId, taxYear }` and its 400 cases; manual only. No route, permission or problem code |
 | 2026-11-28 | Tax year income summary (§7.4, §7.8): the fields `interest` and `income` of the tax year read; the report `customer-income-summary`, its parameters `{ customerId, taxYear }` and its 400 cases; manual only; not refused for `Overseas`. No route, permission or problem code |
 | 2026-11-29 | Ledger check (§6, §7.3): `GET /tenants/{tenantId}/ledger-check`, `tenants.manage`, optional `accountId`. No permission or problem code |
+| 2026-11-29 | Ledger replays (§6, §7.19): `POST /ledger-replays` (a ledger repair, 200 result), `GET /ledger-replays?tenantId=` and `GET /ledger-replays/{id}`, `tenants.manage`. The security part of a Transaction shows the restated cost of a releasing leg. No permission or problem code |

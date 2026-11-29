@@ -13,7 +13,9 @@ related:
   - ../fixes/ledger-write-guards.md
   - ../known-issues/custodial-account-gaps.md
   - ../adr/0021-outside-parties-behind-ports.md
+  - ../adr/0022-derived-cost-restated-in-place.md
   - ../features/ledger-check.md
+  - ../features/ledger-replay.md
   - ../features/posting.md
   - ../features/holdings.md
   - ../features/buy-sell.md
@@ -42,9 +44,9 @@ It was written to answer one question first: is ledger replay one feature, or so
 How to use this document:
 
 - It is a `note`, not a build contract. Each item in §5 needs its own discussion and Feature Spec (or ADR) before any work starts. Do not create tables, routes or handlers from this file.
-- Names in this file are working names. They become glossary terms only when a spec adopts them. "Ledger replay" and "Latest security activity" are glossary terms already; the spec of LR1 added "Holding walk", "Cash walk", "Releasing leg", "Walk fault" and "Ledger check" (accepted 2026-11-29).
+- Names in this file are working names. They become glossary terms only when a spec adopts them. "Ledger replay" and "Latest security activity" are glossary terms already; the spec of LR1 added "Holding walk", "Cash walk", "Releasing leg", "Walk fault" and "Ledger check" (accepted 2026-11-29); the spec of LR2 added "Restatement" and "Ledger repair" (accepted 2026-11-29).
 - The decisions in §7 were confirmed in discussion on 2026-11-29, every one as recommended. The first spec that needs one writes it as a rule and may refine it.
-- The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29; its spec was accepted and landed the same day. Nothing else is opened, and no step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
+- The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29; its spec was accepted and landed the same day. LR2 was opened on 2026-11-29; its spec and ADR 0022 were accepted and landed the same day. Nothing else is opened, and no step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
 
 ---
 
@@ -98,7 +100,7 @@ So this plan is a choice, not a precondition. What it would fix is real, and all
 | A leg that adds cost | Its cost is a fact: price × quantity on a `Buy`, the caller's cost on `StockIn`, `OpeningHoldings`, an in-kind transfer `In` and a migration batch, the signed `costChange` of an `Adjustment` | buy-sell R15, in-kind-transfers R25, adjustments R10 |
 | A leg that releases cost | `Sell`, `StockOut`, a sell fill and an in-kind transfer `Out` store `−released`, worked out from the `Holdings` row at the moment of writing: `released = Round(cost × quantity ÷ quantity held, 4)`. One function, `AverageCost.Release`, for posting, the holding walk and the tax cost | buy-sell R15; ledger-check R10 |
 | A leg with no cost | `Split`, `Bonus`, `Scrip` and a corporate action entitlement store cost `0` | split R12 |
-| Posted rows | Never updated or deleted. The one exception is the single write of `ReversedByTransactionId` | posting R10 |
+| Posted rows | Never updated or deleted. Two named exceptions: the single write of `ReversedByTransactionId`, and the cost of a releasing leg, which a ledger replay restates with a record (accepted 2026-11-29, ADR 0022) | posting R10; ledger-replay R3, R4 |
 | Reversal | Opposite legs; the cost is copied with the opposite sign. Allowed only for the latest security activity on each holding, in the order of writing | posting R11, ledger-write-guards Decision 1 |
 | `bookedAt` on an External account | The caller's, any instant up to now. No check against the position on that date. A `StockOut` dated before the `StockIn` that funds it is accepted | custody-modes R11, ledger-write-guards |
 | `bookedAt` on a Custodial account | The server's, read after the Account lock. Every flow books at the time it processes its record; the outside dates are in detail rows | custody-modes R10, R12; ADR 0021 rule 10 |
@@ -107,7 +109,7 @@ So this plan is a choice, not a precondition. What it would fix is real, and all
 | Position of a past day | Cash and quantity as sums of the legs booked before the day ended, as booked. On an External account it can be below 0; such a quantity is not valued | account-valuation R4, R5, R8 |
 | Cost on a past day | Not available | account-valuation R17 |
 | Stored results that rely on a past that does not change | On Custodial accounts: interest accruals and `interestAccruedThrough`; stored valuations and `valuedThrough`; entitlements, fixed from the `Holdings` rows when an action becomes effective; the runs of the bank and custodian reconciliations. On both modes: report executions | interest-run R16–R19; valuation-run R5, R10; corporate-actions R22; bank-reconciliation R15 |
-| Holdings damaged before the reversal guard | Left as they are | ledger-write-guards Decision 8 |
+| Holdings damaged before the reversal guard | Listed by the ledger check and repaired by a ledger repair, `POST /ledger-replays` (accepted 2026-11-29) | ledger-write-guards Decision 8; ledger-replay R27 |
 | History on a Custodial account | Cannot be entered through the API. The seed builds it | [known-issues/custodial-account-gaps.md](../known-issues/custodial-account-gaps.md) |
 | Period close | None. The stored report execution is the only record of what was reported | fif-report R11 |
 
@@ -165,6 +167,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Depends on:** LR1.
 - **Also decide:** what happens to a reader that kept an old figure, such as a stored report execution (W8: nothing); whether the trigger is a SystemAdmin route or a script.
 - **Amends:** posting R10, holdings R14 and R15, buy-sell R15 and R16, domain-model §8.6.
+- **Spec:** [ledger-replay](../features/ledger-replay.md) (`accepted` 2026-11-29, landed 2026-11-29), with [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) (`accepted` 2026-11-29) for Q3. A ledger replay stores the result of the holding walk for one holding: it restates the cost of each releasing leg that differs and writes the `Holdings` row, under the Account lock, in one database transaction, on both custody modes. A Domain function, `HoldingRebuild.Plan`, gives one of four outcomes: `Fault` and `Unbalanced` are reported and not rebuilt, `Unchanged` writes nothing, `Rebuilt` writes. `Unbalanced` is one more than this item names: the legs left out of the walk do not sum to 0. The record is two tables: `LedgerReplays`, one row per ledger replay with its cause, the person and the cost before and after, and `LedgerReplayLegs`, one row per restated leg. The trigger is a route for a SystemAdmin (`tenants.manage`, no new permission): `POST /ledger-replays` repairs a Tenant, one Account or one holding, named in the body, takes its candidates from the ledger check, runs one database transaction per Account and changes nothing on a repeat. Two reads list the records. A reader that kept an old figure is not corrected (W8). It posts no Transaction and adds no permission, problem code, event or job. It does not stop a holding on an External account from differing again; that is LR3. Its points 1 to 16 were confirmed on 2026-11-29, every one as recommended but point 2: the routes are top-level (`/ledger-replays`, with the Tenant in the body or the query) and not under `/tenants/{tenantId}`.
 
 ### LR3. Backdated entries on External accounts
 
@@ -229,7 +232,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 
 ## 7. Decisions
 
-Every question is **decided** (2026-11-29), as recommended. Q1 was decided earlier, by tax-year-events R8. The answer is what the items in §5 assume; the first spec that needs one writes it as a rule and may refine it. [ledger-check](../features/ledger-check.md) writes Q1 (R4), Q2 (R5), Q12 (R17, R21; one function for both modes, as a read) and Q13 as rules. It refines one point: the cash walk is as booked, and a reversed pair counts there (ledger-check R15).
+Every question is **decided** (2026-11-29), as recommended. Q1 was decided earlier, by tax-year-events R8. The answer is what the items in §5 assume; the first spec that needs one writes it as a rule and may refine it. [ledger-check](../features/ledger-check.md) writes Q1 (R4), Q2 (R5), Q12 (R17, R21; one function for both modes, as a read) and Q13 as rules. It refines one point: the cash walk is as booked, and a reversed pair counts there (ledger-check R15). [ledger-replay](../features/ledger-replay.md) writes Q3 (R3–R6, ADR 0022), Q4 (R20–R25) and Q12 (R17; one function for both modes, as a write) as rules. It refines one point: a fourth outcome, `Unbalanced`, is reported and not rebuilt (its point 10).
 
 | # | Question | Answer | First needed by |
 | --- | --- | --- | --- |
@@ -251,12 +254,12 @@ Every question is **decided** (2026-11-29), as recommended. Q1 was decided earli
 
 ## 8. Recommended order and tracking
 
-Each step depends only on earlier steps. Step 1 landed (2026-11-29). No other step is opened.
+Each step depends only on earlier steps. Steps 1 and 2 landed (2026-11-29). No other step is opened.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
 | 1 | LR1 holding walk and ledger check | — | [ledger-check](../features/ledger-check.md) | accepted and landed (2026-11-29) |
-| 2 | LR2 rebuild and repair, with the ADR of Q3 | The two repair lines of ledger-write-guards, Out of scope | — | not opened |
+| 2 | LR2 rebuild and repair, with the ADR of Q3 | The two repair lines of ledger-write-guards, Out of scope | [ledger-replay](../features/ledger-replay.md), [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) | accepted and landed, with ADR 0022 (2026-11-29) |
 | 3 | LR3 backdated entries on External accounts | "Backdating" (ledger-write-guards, custody-modes) | — | not opened |
 | 4 | LR4 reverse in any order | ledger-write-guards Decision 1; `LaterActivity` of trade-settlement R30 | — | not opened |
 | any time after 1 | LR5 cost on a past day | valuation-roadmap §6, first row | — | not opened |
@@ -282,6 +285,7 @@ Steps 4 and 5 of the business roadmap ([future-plans.md](../future-plans.md) §1
 | [features/tax-year-events.md](../features/tax-year-events.md), [features/fif-report.md](../features/fif-report.md) | A closed tax year no longer changes | LR6 |
 | [features/interest-run.md](../features/interest-run.md), [features/corporate-actions.md](../features/corporate-actions.md), [adr/0021](../adr/0021-outside-parties-behind-ports.md) | None. Only if LR7 were reopened | LR7 |
 | [known-issues/custodial-account-gaps.md](../known-issues/custodial-account-gaps.md), [custodial-roadmap.md](custodial-roadmap.md) D2 | "History cannot be entered" is not planned to close; D2 stands (Q11) | now |
+| [adr/0011](../adr/0011-ledger-cash-holdings-reversal.md) decision 3, [features/posting.md](../features/posting.md) R10 and §6, [features/holdings.md](../features/holdings.md) R14 and R15, [features/buy-sell.md](../features/buy-sell.md) R15 and R16, [features/ledger-check.md](../features/ledger-check.md) R23, [fixes/ledger-write-guards.md](../fixes/ledger-write-guards.md) Decision 8 and Out of scope, [architecture.md](../architecture.md) §9 | The cost of a releasing leg is derived and restated by a ledger replay, with a record; a listed holding is repaired by a ledger repair (changed by ledger-replay, 2026-11-29) | LR2 |
 | [features/buy-sell.md](../features/buy-sell.md) R15, [features/holdings.md](../features/holdings.md) R14, [features/tax-cost-threshold.md](../features/tax-cost-threshold.md) R7, [fixes/ledger-write-guards.md](../fixes/ledger-write-guards.md) Decision 8, [features/account-valuation.md](../features/account-valuation.md) R8, [features/custody-modes.md](../features/custody-modes.md) R12, [features/tenants.md](../features/tenants.md), [architecture.md](../architecture.md) §9 | The shared release function; the ledger check lists what is wrong and repairs nothing (changed by ledger-check, 2026-11-29) | LR1 |
 | [domain-model.md](../domain-model.md), [database-design.md](../database-design.md), [api-design.md](../api-design.md), [glossary.md](../glossary.md) | With each spec | all |
 | [future-plans.md](../future-plans.md) §9, [custodial-roadmap.md](custodial-roadmap.md) X2 and X3, [glossary.md](../glossary.md) "Ledger replay", [README.md](../README.md) | Point here | now |

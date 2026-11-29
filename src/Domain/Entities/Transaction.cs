@@ -1560,6 +1560,45 @@ public class Transaction : BaseAuditableEntity
     }
 
     /// <summary>
+    /// Ledger-replay R3–R5, ADR 0022: sets the cost of the security leg of this <c>Sell</c> or <c>StockOut</c> on one
+    /// holding to the cost the holding walk says it should carry. The one member that changes a posted leg.
+    /// </summary>
+    public void RestateReleasedCost(int accountId, int instrumentId, decimal cost)
+    {
+        // R3: only a releasing leg whose Transaction is not reversed; a fact and a reversed pair stay as posted.
+        if (!HoldingWalk.IsReleasing(Type))
+        {
+            throw new DomainException("Only the cost of a Sell or a StockOut can be restated.");
+        }
+
+        if (ReversedByTransactionId is not null || ReversedBy is not null)
+        {
+            throw new DomainException("The cost of a reversed transaction cannot be restated.");
+        }
+
+        var leg = SecurityLegs.SingleOrDefault(row => row.AccountId == accountId && row.InstrumentId == instrumentId)
+                  ?? throw new DomainException("The transaction has no security leg on this holding.");
+
+        // R5: the cost the walk gives is −released, at the scale of the cost column.
+        if (cost > 0m)
+        {
+            throw new DomainException("A released cost cannot be above 0.");
+        }
+
+        if (decimal.Round(cost, HoldingWalk.CostDecimalPlaces) != cost)
+        {
+            throw new DomainException($"A released cost has at most {HoldingWalk.CostDecimalPlaces} decimal places.");
+        }
+
+        if (cost == leg.CostAmount)
+        {
+            throw new DomainException("The released cost is already stored.");
+        }
+
+        leg.RestateCost(cost);
+    }
+
+    /// <summary>
     /// Builds the Reversal: one opposite leg per original leg, each on that leg's Account.
     /// Balances are keyed by leg Account (and Instrument for holdings).
     /// <paramref name="hasLaterSecurityActivity"/> is true when a live later security leg exists on one of
