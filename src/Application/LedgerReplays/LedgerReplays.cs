@@ -23,6 +23,8 @@ public interface ILedgerReplays
     /// were just saved, the row is stale, so the plan is made as if it agreed: <c>Unchanged</c> writes the row from the
     /// legs and no record, <c>Rebuilt</c> records the row as read as <c>projectionBefore</c>, and <c>Fault</c> or
     /// <c>Unbalanced</c> write nothing and leave the decision to the caller.
+    /// Reverse-in-any-order R20: a flow with no person passes <paramref name="createdBy"/>, its system name, for the
+    /// rows it adds; a person's request is named by the audit interceptor.
     /// </summary>
     Task<LedgerReplayResult> ReplayHoldingAsync(
         int tenantId,
@@ -31,7 +33,8 @@ public interface ILedgerReplays
         LedgerReplayCause cause,
         int? ranByUserId,
         CancellationToken cancellationToken,
-        int? causeTransactionId = null);
+        int? causeTransactionId = null,
+        string? createdBy = null);
 }
 
 /// <summary>
@@ -49,7 +52,8 @@ public sealed class LedgerReplays(IApplicationDbContext db, TimeProvider time) :
         LedgerReplayCause cause,
         int? ranByUserId,
         CancellationToken cancellationToken,
-        int? causeTransactionId = null)
+        int? causeTransactionId = null,
+        string? createdBy = null)
     {
         // R16: the plan is made from what is read here, after the lock.
         var legs = await HoldingPositions.ReadLegsAsync(db, tenantId, accountId, instrumentId, cancellationToken);
@@ -69,7 +73,7 @@ public sealed class LedgerReplays(IApplicationDbContext db, TimeProvider time) :
             // Backdated-entries R20: nothing to restate, so the row is written from the legs, with no record.
             if (causeTransactionId is not null && plan.Outcome == HoldingRebuildOutcome.Unchanged)
             {
-                await HoldingProjection.SyncAsync(db, tenantId, accountId, [instrumentId], cancellationToken);
+                await HoldingProjection.SyncAsync(db, tenantId, accountId, [instrumentId], cancellationToken, createdBy);
                 await db.SaveChangesAsync(cancellationToken);
             }
 
@@ -91,7 +95,7 @@ public sealed class LedgerReplays(IApplicationDbContext db, TimeProvider time) :
         await db.SaveChangesAsync(cancellationToken);
 
         // R14: the row is the sum of the legs, which is now the walk.
-        await HoldingProjection.SyncAsync(db, tenantId, accountId, [instrumentId], cancellationToken);
+        await HoldingProjection.SyncAsync(db, tenantId, accountId, [instrumentId], cancellationToken, createdBy);
 
         // R20: the platform time, read after the lock; the cost currency is the Instrument's quote currency.
         var costCurrency = await db.Instruments.IgnoreQueryFilters().AsNoTracking()
@@ -100,6 +104,7 @@ public sealed class LedgerReplays(IApplicationDbContext db, TimeProvider time) :
             .SingleAsync(cancellationToken);
         var record = LedgerReplay.Record(
             plan, tenantId, accountId, instrumentId, cause, ranByUserId, time.GetUtcNow(), costCurrency.Trim(), causeTransactionId);
+        record.CreatedBy = createdBy;
         db.LedgerReplays.Add(record);
 
         // R22: the legs, the row and the record are saved in the caller's database transaction.

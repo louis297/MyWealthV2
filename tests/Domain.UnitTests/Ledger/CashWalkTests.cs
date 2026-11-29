@@ -186,4 +186,87 @@ public class CashWalkTests
 
         CashWalk.Walk(legs).FirstBelowZeroFrom(9).ShouldBeNull();
     }
+
+    /// <summary>Reverse-in-any-order example 3: the cash of G3, V1…V5, with ids 1 to 5.</summary>
+    private static CashWalkLeg[] ReverseExample3Cash =>
+    [
+        Cash(1, At(5, 1), TransactionType.TransferIn, 3000m),
+        Cash(2, At(5, 2), TransactionType.Buy, -1000m),
+        Cash(3, At(5, 10), TransactionType.Sell, 1200m),
+        Cash(4, At(5, 20), TransactionType.Buy, -2200m),
+        Cash(5, At(5, 25), TransactionType.TransferIn, 4000m)
+    ];
+
+    private static CashWalkResult WalkWithout(int transactionId) =>
+        CashWalk.Walk(ReverseExample3Cash.Where(leg => leg.TransactionId != transactionId));
+
+    [Test]
+    public void FirstBelowZeroAfter_Example3_WithoutV3_IsTheStepOfV4()
+    {
+        var step = WalkWithout(3).FirstBelowZeroAfter(At(5, 10), 3);
+
+        step.ShouldNotBeNull();
+        (step.TransactionId, step.BookedAt, step.BalanceAfter).ShouldBe((4, At(5, 20), -200m));
+    }
+
+    [Test]
+    public void FirstBelowZeroAfter_Example3_WithoutV1_IsTheStepOfV2()
+    {
+        var step = WalkWithout(1).FirstBelowZeroAfter(At(5, 1), 1);
+
+        step.ShouldNotBeNull();
+        (step.TransactionId, step.BalanceAfter).ShouldBe((2, -1000m));
+    }
+
+    [Test]
+    public void FirstBelowZeroAfter_Example3_WithoutV5_HasNone()
+    {
+        WalkWithout(5).FirstBelowZeroAfter(At(5, 25), 5).ShouldBeNull();
+    }
+
+    [Test]
+    public void FirstBelowZeroAfter_AStepBelow0BeforeThePlace_IsNotAnswered()
+    {
+        var legs = new[]
+        {
+            Cash(1, At(6, 1), TransactionType.TransferOut, -400m),
+            Cash(2, At(6, 10), TransactionType.TransferIn, 1000m),
+            Cash(4, At(6, 20), TransactionType.TransferOut, -500m),
+            Cash(5, At(6, 25), TransactionType.TransferOut, -100m)
+        };
+
+        var walk = CashWalk.Walk(legs);
+
+        walk.FirstBelowZero!.TransactionId.ShouldBe(1);
+        walk.FirstBelowZeroAfter(At(6, 5), 3).ShouldBeNull();
+        walk.FirstBelowZeroAfter(At(5, 31), 3)!.TransactionId.ShouldBe(1);
+    }
+
+    [Test]
+    public void FirstBelowZeroAfter_AStepOfTheSameInstant_WithALowerIdIsBefore_AndWithAHigherIdAfter()
+    {
+        var legs = new[]
+        {
+            Cash(1, At(7, 1), TransactionType.TransferIn, 100m),
+            Cash(2, At(7, 5), TransactionType.TransferOut, -300m),
+            Cash(4, At(7, 5), TransactionType.TransferOut, -50m)
+        };
+
+        var walk = CashWalk.Walk(legs);
+
+        walk.FirstBelowZeroAfter(At(7, 5), 3)!.TransactionId.ShouldBe(4);
+        walk.FirstBelowZeroAfter(At(7, 5), 1)!.TransactionId.ShouldBe(2);
+    }
+
+    [Test]
+    public void FirstBelowZeroAfter_AStepAtExactly0_IsNotBelow0()
+    {
+        var legs = new[]
+        {
+            Cash(1, At(1, 1), TransactionType.TransferIn, 100m),
+            Cash(3, At(1, 3), TransactionType.TransferOut, -100m)
+        };
+
+        CashWalk.Walk(legs).FirstBelowZeroAfter(At(1, 2), 2).ShouldBeNull();
+    }
 }

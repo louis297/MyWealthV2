@@ -131,6 +131,62 @@ internal static class LedgerExamples
         Leg(4, At(7, 2), TransactionType.Sell, -100m, -1000m)
     ];
 
+    /// <summary>Reverse-in-any-order example 1: P1…P3 on G1 / JJJ, in the order of their dates. <paramref name="p2Cost"/>
+    /// is 2,000 as written, or 100 for the variant in which P3 stores −550.</summary>
+    internal static IReadOnlyList<HoldingLeg> ReverseExample1(decimal p2Cost = 2000m) =>
+    [
+        Leg(1, At(2, 2), TransactionType.StockIn, 100m, 1000m),
+        Leg(2, At(2, 3), TransactionType.StockIn, 100m, p2Cost),
+        Leg(3, At(2, 4), TransactionType.StockOut, -100m, -(1000m + p2Cost) / 2m)
+    ];
+
+    /// <summary>Reverse-in-any-order example 2: A2…A5 on G2 / KKK (A1 is cash only).</summary>
+    internal static IReadOnlyList<HoldingLeg> ReverseExample2 =>
+    [
+        Leg(2, At(3, 2), TransactionType.Buy, 100m, 1000m),
+        Leg(3, At(3, 5), TransactionType.Buy, 100m, 1600m),
+        Leg(4, At(3, 10), TransactionType.Sell, -40m, -520m),
+        Leg(5, At(3, 27), TransactionType.Sell, -30m, -390m)
+    ];
+
+    /// <summary>Reverse-in-any-order example 3: V2…V4 on G3 / LLL (V1 and V5 are cash only).</summary>
+    internal static IReadOnlyList<HoldingLeg> ReverseExample3 =>
+    [
+        Leg(2, At(5, 2), TransactionType.Buy, 100m, 1000m),
+        Leg(3, At(5, 10), TransactionType.Sell, -100m, -1000m),
+        Leg(4, At(5, 20), TransactionType.Buy, 200m, 2200m)
+    ];
+
+    /// <summary>Reverse-in-any-order example 4: W1…W4 on G4 / MMM. W2 is a split of <paramref name="stated"/> type to
+    /// 200.</summary>
+    internal static IReadOnlyList<HoldingLeg> ReverseExample4(TransactionType stated = TransactionType.Split) =>
+    [
+        Leg(1, At(6, 2), TransactionType.StockIn, 100m, 1000m),
+        Leg(2, At(6, 10), stated, 100m, 0m),
+        Leg(3, At(6, 20), TransactionType.StockIn, 50m, 900m),
+        Leg(4, At(6, 25), TransactionType.StockOut, -30m, -228m)
+    ];
+
+    /// <summary>Reverse-in-any-order example 6: F1…F3 on C1 / NNN.SIM.</summary>
+    internal static IReadOnlyList<HoldingLeg> ReverseExample6 =>
+    [
+        Leg(1, At(8, 3), TransactionType.Buy, 100m, 1000m),
+        Leg(2, At(8, 4), TransactionType.Buy, 100m, 2000m),
+        Leg(3, At(8, 5), TransactionType.Sell, -50m, -750m)
+    ];
+
+    /// <summary>The legs after <paramref name="transactionId"/> is reversed by a Reversal with the internal id
+    /// <paramref name="reversalId"/>, booked on 29 November: its legs marked reversed and one opposite leg each.</summary>
+    internal static IReadOnlyList<HoldingLeg> Reversed(IEnumerable<HoldingLeg> legs, int transactionId, int reversalId)
+    {
+        var all = legs.ToList();
+        var original = all.Where(leg => leg.TransactionId == transactionId).ToList();
+        return all
+            .Select(leg => leg.TransactionId == transactionId ? leg with { Reversed = true } : leg)
+            .Concat(original.Select(leg => Leg(reversalId, At(11, 29), TransactionType.Reversal, -leg.Quantity, -leg.Cost)))
+            .ToList();
+    }
+
     /// <summary>The legs with the cost of each restated leg replaced, as a ledger replay leaves them.</summary>
     internal static IReadOnlyList<HoldingLeg> Restated(IEnumerable<HoldingLeg> legs, IEnumerable<LegRestatement> restatements)
     {

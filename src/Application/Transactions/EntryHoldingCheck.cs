@@ -66,7 +66,7 @@ internal static class EntryHoldingCheck
             : $"This entry would leave the holding below zero on {EntryCashCheck.DateOf(plan.Check.Walk.Fault!.Leg.BookedAt)} (UTC).");
     }
 
-    private static string CannotBeWalkedMessage(DateTimeOffset bookedAt) =>
+    public static string CannotBeWalkedMessage(DateTimeOffset bookedAt) =>
         $"The history of this holding cannot be walked from {EntryCashCheck.DateOf(bookedAt)} (UTC). "
         + "Enter the missing earlier transaction, or reverse the one booked then.";
 

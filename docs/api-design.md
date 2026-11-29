@@ -3,7 +3,7 @@ title: API design
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-11-28
+updated: 2026-11-29
 related:
   - README.md
   - glossary.md
@@ -187,6 +187,7 @@ The fifth role `SimulatorOperator` ([ADR 0013](adr/0013-roles-authorization-sing
 | `bookedAt` later than the server clock plus 5 minutes ([fixes/ledger-write-guards.md](fixes/ledger-write-guards.md)) | 400, `errors.BookedAt` | `webapi` |
 | Cash `amount` with more decimal places than the Account currency's `DecimalPlaces` ([fixes/ledger-write-guards.md](fixes/ledger-write-guards.md)) | 400, `errors.Amount` | `webapi` |
 | A hand entry on an External account refused by the entry check: cash below 0 from its own step on, more than was held at its place, an entry before a `Split`, `Bonus` or `Scrip`, or a holding whose walk has a fault after it ([features/backdated-entries.md](features/backdated-entries.md) R35) | 400, the sentence under the empty `errors` key, no problem `code` | `webapi` |
+| A reverse refused by the reverse check: a later Transaction of the holding depends on the original, a later `Split`, `Bonus` or `Scrip` counted it, or, for a hand reverse on an External account, the cash would be below 0 after its place ([features/reverse-in-any-order.md](features/reverse-in-any-order.md) R30) | 400, the sentence under the empty `errors` key, no problem `code` | `webapi` |
 | Any other body that cannot be read (malformed JSON, wrong type) | 400 (415 for a wrong content type), `ProblemDetails` titled `Bad request`, in every environment | `webapi` |
 | Target exists but is disabled and the caller tries to create / attach / post on it (§4.1) | 400 `disabled` | `webapi` |
 | Missing / invalid Bearer; calling resources after refresh was revoked | 401 | `webapi` |
@@ -596,10 +597,10 @@ Field rules: [features/posting.md](features/posting.md) for the aggregate, the c
 | `Buy` / `Sell` numbers | Require `security[0].price` (the executed price), accept an optional `fee`, and require `fxRate` when the instrument's quote currency differs from the Account currency; no price, rate or schedule is read ([features/external-caller-numbers.md](features/external-caller-numbers.md)) | Not entered by hand: the caller places an order (§7.12) |
 | `POST /transactions/fx` | Requires both `sellAmount` and `buyAmount` and refuses `expectedRate`; the rate is derived. The quote → 400 `errors.FromAccountId` | One amount, the reference rate and `expectedRate`; the quote applies |
 | Cash that may leave | Cash `SUM ≥ 0` | Every write that lowers cash is refused when it would leave available cash below 0; a transfer, a conversion and the quote also refuse cash from sales that have not settled ([features/withdrawals.md](features/withdrawals.md), [features/orders.md](features/orders.md) R45) |
-| `POST /transactions/{id}/reverse` | Every source. A reverse of a Transaction with a security leg is followed by a ledger replay of each of its holdings ([features/backdated-entries.md](features/backdated-entries.md) R25) | Only source `Manual`; another source → 400 ([features/transaction-source.md](features/transaction-source.md)) |
+| `POST /transactions/{id}/reverse` | Every source. A reverse that takes cash is also checked along the cash walk, after the place of the original ([features/reverse-in-any-order.md](features/reverse-in-any-order.md) R13–R15) | Only source `Manual`; another source → 400 ([features/transaction-source.md](features/transaction-source.md)). The cash is checked as the balance of now |
 | Entry check | Every hand entry on the four create routes is placed in the order of `bookedAt`, then the id, and checked at its own place; one with a security leg ends with a ledger replay of its holding ([features/backdated-entries.md](features/backdated-entries.md) R2–R24) | None: the server books at its own time |
 
-On both custody modes: reverse of an `Adjustment` → 400 for every caller ([features/adjustment-review.md](features/adjustment-review.md) R15), and every create, quote and reverse with a leg on a closing account → 400 under the empty `errors` key ([features/account-closure.md](features/account-closure.md)).
+On both custody modes: a Transaction can be reversed whatever was posted after it, when the reverse check of each of its holdings holds, and a reverse of a Transaction with a security leg is followed by a ledger replay of each of its holdings ([features/reverse-in-any-order.md](features/reverse-in-any-order.md) R4, R8–R12, R18). Reverse of an `Adjustment` → 400 for every caller ([features/adjustment-review.md](features/adjustment-review.md) R15), and every create, quote and reverse with a leg on a closing account → 400 under the empty `errors` key ([features/account-closure.md](features/account-closure.md)).
 
 **Item fields by source.** The item carries `source: { kind, id }`; no body or query field sets it. Every cash leg carries `role` (`Principal`, `Fee`, `Tax`, `Reinvestment`), `fee` (the fee detail on a `Fee` leg, `null` otherwise; `fee.scheduleId` is `null` for an entered fee) and `tax` (`{ kind, ratePercent, basisAmount, amount, currency }` on a `Tax` leg, `null` otherwise). `fx` is `{ baseCurrency, quoteCurrency, rate, rateAsOfDate }` when the Transaction has an FX detail, else `null` ([features/fx-conversions.md](features/fx-conversions.md) R22). Each field below is `null` on every other Transaction, and is copied to a Reversal:
 
@@ -879,7 +880,7 @@ Field rules: [features/ledger-replay.md](features/ledger-replay.md) R1, R27–R3
 - `accountId` or `instrumentId` not a GUID → 400 at its field; missing or not of that Tenant → 404. On the POST, `instrumentId` without `accountId` → 400 `errors.AccountId`.
 - The POST answers 200 and not 201: a request makes no record, one or many. A holding with a walk fault, or whose left-out legs do not sum to 0, is in `notRebuilt`, never an error. A repeat changes nothing. No `Idempotency-Key`. The ledger check is the preview; there is no dry run.
 - A record never changes; no route writes or deletes one. No problem code of its own.
-- `cause` is `Repair`, `Entry` (a hand entry on an External account) or `Reversal` (a hand reverse there); `causeTransactionId` is the `PublicId` of the Transaction that caused the record, or `null` for a `Repair` ([features/backdated-entries.md](features/backdated-entries.md) R28, R30).
+- `cause` is `Repair`, `Entry` (a hand entry on an External account) or `Reversal` (a reverse of a Transaction with a security leg, by hand or by a flow, on either custody mode); `causeTransactionId` is the `PublicId` of the Transaction that caused the record, or `null` for a `Repair` ([features/backdated-entries.md](features/backdated-entries.md) R28, R30). `ranBy` is `null` on a record that a flow caused ([features/reverse-in-any-order.md](features/reverse-in-any-order.md) R20, R28).
 
 ---
 
@@ -942,3 +943,4 @@ One row per change. The text of each change is in git (`git log -p -- docs/api-d
 | 2026-11-29 | Ledger check (§6, §7.3): `GET /tenants/{tenantId}/ledger-check`, `tenants.manage`, optional `accountId`. No permission or problem code |
 | 2026-11-29 | Ledger replays (§6, §7.19): `POST /ledger-replays` (a ledger repair, 200 result), `GET /ledger-replays?tenantId=` and `GET /ledger-replays/{id}`, `tenants.manage`. The security part of a Transaction shows the restated cost of a releasing leg. No permission or problem code |
 | 2026-11-29 | Backdated entries (§4, §7.7, §7.19): every hand entry on an External account gets an entry check at its own place, refused with a 400 and no problem code; one with a security leg, and a hand reverse there, ends with a ledger replay. The Transaction item gains `security[].restated` and `ledgerReplay`; the ledger replay item gains `causeTransactionId` and the causes `Entry` and `Reversal`. No route, permission or problem code |
+| 2026-11-29 | Reverse in any order (§4, §7.7, §7.19): the rule that only the latest security activity is reversed is replaced by the reverse check, refused with a 400 and no problem code; every reverse with a security leg ends with a ledger replay, on both custody modes; `ranBy` of a ledger replay record is `null` when a flow caused it. No route, permission or problem code |

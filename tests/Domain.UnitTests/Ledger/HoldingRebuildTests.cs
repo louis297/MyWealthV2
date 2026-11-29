@@ -6,7 +6,8 @@ using static MyWealthV2.Domain.UnitTests.Ledger.LedgerExamples;
 
 namespace MyWealthV2.Domain.UnitTests.Ledger;
 
-/// <summary>Ledger-replay R7–R14: the four outcomes, the restatements, the figures before and after (examples 1 to 5).</summary>
+/// <summary>Ledger-replay R7–R14: the four outcomes, the restatements, the figures before and after (examples 1 to 5), and the
+/// plans of the reverse-in-any-order examples.</summary>
 public class HoldingRebuildTests
 {
     [Test]
@@ -255,6 +256,92 @@ public class HoldingRebuildTests
 
         legs.ShouldBe(copy);
     }
+
+    // Reverse-in-any-order §1.1: the plans of the ledger replay a reverse ends with, made from the legs with the pair in
+    // place and the row taken as the sum of the legs, as a reverse plans it (R18–R20).
+
+    [Test]
+    public void ReverseExample1_TheReverseOfP1_RestatesP3To2000_AndLeaves0At0()
+    {
+        var plan = ReversePlan(Reversed(ReverseExample1(), 1, 4));
+
+        plan.Outcome.ShouldBe(HoldingRebuildOutcome.Rebuilt);
+        Restatements(plan).ShouldBe([(3, -1500m, -2000m)]);
+        plan.Before.ShouldBe(new HoldingFigure(0m, 500m));
+        plan.After.ShouldBe(new HoldingFigure(0m, 0m));
+    }
+
+    [Test]
+    public void ReverseExample1_WithACostOf100OnP2_LegsThatSumTo0AtMinus450_AreRebuiltTo0At0()
+    {
+        var plan = ReversePlan(Reversed(ReverseExample1(p2Cost: 100m), 1, 4));
+
+        plan.Outcome.ShouldBe(HoldingRebuildOutcome.Rebuilt);
+        Restatements(plan).ShouldBe([(3, -550m, -100m)]);
+        plan.Before.ShouldBe(new HoldingFigure(0m, -450m));
+        plan.After.ShouldBe(new HoldingFigure(0m, 0m));
+    }
+
+    [Test]
+    public void ReverseExample2_TheReverseOfA2_RestatesA4AndA5()
+    {
+        var plan = ReversePlan(Reversed(ReverseExample2, 2, 6));
+
+        plan.Outcome.ShouldBe(HoldingRebuildOutcome.Rebuilt);
+        Restatements(plan).ShouldBe([(4, -520m, -640m), (5, -390m, -480m)]);
+        plan.Before.ShouldBe(new HoldingFigure(30m, 690m));
+        plan.After.ShouldBe(new HoldingFigure(30m, 480m));
+    }
+
+    [Test]
+    public void ReverseExample2_TheReverseOfA4_IsUnchanged()
+    {
+        var plan = ReversePlan(Reversed(ReverseExample2, 4, 6));
+
+        plan.Outcome.ShouldBe(HoldingRebuildOutcome.Unchanged);
+        plan.Before.ShouldBe(new HoldingFigure(170m, 2210m));
+    }
+
+    [Test]
+    public void ReverseExample4_TheReverseOfW3_RestatesW4To150()
+    {
+        var plan = ReversePlan(Reversed(ReverseExample4(), 3, 5));
+
+        Restatements(plan).ShouldBe([(4, -228m, -150m)]);
+        plan.Before.ShouldBe(new HoldingFigure(170m, 772m));
+        plan.After.ShouldBe(new HoldingFigure(170m, 850m));
+    }
+
+    [Test]
+    public void ReverseExample4_TheReverseOfW2_ThenOfW1_RestatesW4To380_ThenTo540()
+    {
+        var afterW2 = Reversed(ReverseExample4(), 2, 5);
+        var first = ReversePlan(afterW2);
+        var afterW1 = Reversed(Restated(afterW2, first.Restatements), 1, 6);
+        var second = ReversePlan(afterW1);
+
+        Restatements(first).ShouldBe([(4, -228m, -380m)]);
+        first.After.ShouldBe(new HoldingFigure(120m, 1520m));
+        Restatements(second).ShouldBe([(4, -380m, -540m)]);
+        second.After.ShouldBe(new HoldingFigure(20m, 360m));
+    }
+
+    [Test]
+    public void ReverseExample6_TheBreakOfF1_RestatesF3To1000()
+    {
+        var legs = Reversed(ReverseExample6, 1, 4);
+        var plan = HoldingRebuild.Plan(legs, Sum(legs)) with { ProjectionBefore = new HoldingFigure(150m, 2250m) };
+
+        Restatements(plan).ShouldBe([(3, -750m, -1000m)]);
+        plan.Before.ShouldBe(new HoldingFigure(50m, 1250m));
+        plan.After.ShouldBe(new HoldingFigure(50m, 1000m));
+        HoldingRebuild.Plan(Restated(legs, plan.Restatements), plan.After).Outcome.ShouldBe(HoldingRebuildOutcome.Unchanged);
+    }
+
+    private static HoldingRebuildPlan ReversePlan(IReadOnlyList<HoldingLeg> legs) => HoldingRebuild.Plan(legs, Sum(legs));
+
+    private static HoldingFigure Sum(IReadOnlyList<HoldingLeg> legs) =>
+        new(legs.Sum(leg => leg.Quantity), legs.Sum(leg => leg.Cost));
 
     private static IEnumerable<TestCaseData> RebuiltExamples()
     {

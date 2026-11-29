@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-22
-last_updated: 2026-11-26
+last_updated: 2026-11-29
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -225,7 +225,7 @@ Amendment to [split.md](split.md), [holdings.md](holdings.md), [posting.md](post
 | R28 | **Quantity and fractions.** `quantityAfter = RoundDown(quantityBefore × factor, 8)`, with the factor of R3 worked out as a fraction (multiply first, then divide) and 8 decimals the scale of a quantity (holdings R13). There is no cash in lieu and no rounding to whole shares: a Custodial holding may already be a fraction, and it stays one. What the registry or custodian rounds on the firm's whole position is a matter for the custodian reconciliation (roadmap T3). The custodian applies the event to its pooled position by its own rule and reports a `CorporateAction` custody movement, matched to the platform's `Feed` corporate action by its party action id (in-kind-transfers R17). A difference between the custodian's change and the sum of the entitlements is `unexplained` in the custodian reconciliation (in-kind-transfers R53). |
 | R29 | **Cost.** The holding's total cost is unchanged; its average cost becomes total cost / `quantityAfter` (split R12, R13). The holdings projection is updated in the same transaction (holdings R14). |
 | R30 | **Not a trade.** The portfolio trade lock (portfolios R18) does not apply to an entitlement posting; an Active assignment stays and no rebalance is enqueued, because the holding's value and weight do not change. No cash moves, so available cash is unchanged (withdrawals R36). A closing account has no holding (account-closure R5) and so no entitlement. |
-| R31 | **Later activity.** An entitlement posting is a security activity on its holding. A hand reverse of an earlier `Buy` or `Sell` on that holding is therefore refused by [ledger-write-guards](../fixes/ledger-write-guards.md) Decision 1, which is what a changed share basis requires. |
+| R31 | **Later activity.** An entitlement posting is a `Split` or `Bonus` leg on its holding, and its change of quantity counted every Transaction posted before it. A reverse of such a Transaction, by hand or by the flow of a broken trade, is therefore refused ([reverse-in-any-order](reverse-in-any-order.md) R9, R24), which is what a changed share basis requires. |
 | R32 | **No reversal by hand, none by the flow.** `CorporateAction` is not a hand-reversible source (transaction-source R12): `POST /transactions/{id}/reverse` of an entitlement posting → 400 by transaction-source R13. No flow of this slice reverses an applied corporate action. A `Manual` action applied with a wrong ratio is corrected by a second `Manual` action of the inverse ratio with the same `exDate`, which becomes effective at the next run when a price from that date is already stored, and otherwise by R20: a consolidation `m for n` undoes a split `n for m` and the other way round, and a consolidation `h for (h + n)` undoes a bonus `n for h`. One account is corrected with an adjustment with reason `CorporateAction` ([adjustments.md](adjustments.md)). A feed cancellation that arrives after the action took effect is skipped as `AlreadyEffective` (R11) and shown in the Back Office (BO25). |
 | R33 | **Matrix.** The manual entry matrix cell `Split` / `Bonus` / `Scrip` on a Custodial account stays **refused** (custody-modes R5); its "written by" is now corporate actions for `Split` and `Bonus`. `Scrip` waits for roadmap C3. External accounts are unchanged: a hand `Split`, `Bonus` or `Scrip` there sends the new total quantity (split R9) and has no corporate action detail. |
 
@@ -712,3 +712,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-24 | [dividends.md](dividends.md) | R3, R6, R9, R15, R22, R25, R35, R42: the kind `Dividend` |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-26 | [account-valuation.md](account-valuation.md) | R23: the ex-date in a valuation |
+| 2026-11-29 | [reverse-in-any-order.md](reverse-in-any-order.md) | R31: a Transaction that an entitlement posting counted is not reversed, by the reverse check |
