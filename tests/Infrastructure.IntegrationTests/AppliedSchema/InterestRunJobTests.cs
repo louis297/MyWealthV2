@@ -19,10 +19,11 @@ using Shouldly;
 
 namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 
-/// <summary>Interest-run R31: the daily recurring job <c>interest-run</c>.</summary>
+/// <summary>Interest-run R31: the daily recurring job <c>interest-run</c>. Outside-date booking R28: it accrues through
+/// the last final day, so that yesterday stays open.</summary>
 public class InterestRunJobTests
 {
-    private static DateOnly Yesterday => DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-1);
+    private static DateOnly LastFinalDay => DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-2);
 
     [Test]
     public void Register_AddsADailyUtcJob_At0030_OnQueueInterest()
@@ -54,7 +55,7 @@ public class InterestRunJobTests
     }
 
     [Test]
-    public async Task Run_RunsEveryTenantWithASchedule_ForYesterday_ADisabledOneIncluded_AndSkipsATenantWithout()
+    public async Task Run_RunsEveryTenantWithASchedule_ForTheLastFinalDay_ADisabledOneIncluded_AndSkipsATenantWithout()
     {
         var world = await InsertWorldAsync();
         using var host = WorkerHost();
@@ -68,7 +69,26 @@ public class InterestRunJobTests
         var runs = await db.InterestRuns.AsNoTracking().Where(row => world.All.Contains(row.TenantId)).ToListAsync();
         runs.Select(row => row.TenantId).OrderBy(id => id).ShouldBe([world.WithSchedule, world.Disabled]);
         runs.ShouldAllBe(row => row.Trigger == InterestRunTrigger.Scheduled && row.RanByUserId == null
-                                && row.AsOfDate == Yesterday && row.CompletedAt != null && row.CreatedBy == SystemActor.Name);
+                                && row.AsOfDate == LastFinalDay && row.CompletedAt != null && row.CreatedBy == SystemActor.Name);
+    }
+
+    /// <summary>Outside-date booking R28: the run of the 2nd of a month has the last day of the month before as its
+    /// as-of date, so it posts that month (interest-run R21).</summary>
+    [Test]
+    public async Task Run_OnTheSecondOfAMonth_RunsForTheLastDayOfTheMonthBefore()
+    {
+        var world = await InsertWorldAsync();
+        using var host = WorkerHost(now: new DateTimeOffset(2027, 3, 2, 0, 30, 0, TimeSpan.Zero));
+
+        using (var scope = host.Services.CreateScope())
+        {
+            await scope.ServiceProvider.GetRequiredService<InterestRunJob>().Run(CancellationToken.None);
+        }
+
+        await using var db = OpenDb();
+        var runs = await db.InterestRuns.AsNoTracking().Where(row => world.All.Contains(row.TenantId)).ToListAsync();
+        runs.Count.ShouldBe(2);
+        runs.ShouldAllBe(row => row.AsOfDate == new DateOnly(2027, 2, 28) && row.PostingDate == new DateOnly(2027, 2, 28));
     }
 
     [Test]
@@ -138,12 +158,18 @@ public class InterestRunJobTests
         return builder.Build();
     }
 
-    private static IHost WorkerHost(int? failTenant = null, int? accountFailureTenant = null)
+    private static IHost WorkerHost(int? failTenant = null, int? accountFailureTenant = null, DateTimeOffset? now = null)
     {
         var builder = TestHost.CreateBuilder();
         builder.Configuration[$"ConnectionStrings:{Services.Database}"] = SchemaDatabaseSetup.ConnectionString;
         builder.AddInfrastructureServices();
         builder.Services.AddScoped<IUser, SystemUser>();
+        if (now is { } fixedNow)
+        {
+            builder.Services.RemoveAll<TimeProvider>();
+            builder.Services.AddSingleton<TimeProvider>(new FixedTime(fixedNow));
+        }
+
         if (failTenant is not null || accountFailureTenant is not null)
         {
             builder.Services.RemoveAll<IRunInterest>();
@@ -157,6 +183,11 @@ public class InterestRunJobTests
 
     private static ApplicationDbContext OpenDb() =>
         new(new DbContextOptionsBuilder<ApplicationDbContext>().UseSqlServer(SchemaDatabaseSetup.ConnectionString).Options);
+
+    private sealed class FixedTime(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
+    }
 
     /// <summary>Throws for one tenant, or answers an unsaved run with a failed account for another; runs the rest.</summary>
     private sealed class FailingFor(int? failTenant, int? accountFailureTenant, IRunInterest inner) : IRunInterest
