@@ -137,6 +137,11 @@ public class ReverseTransactionCommandHandler(
             ]);
         }
 
+        // Period-close R15, R20 (roadmap Q10): an original booked in the closed period is not reversed by hand, on
+        // either custody mode. Read after the leg locks, before the reverse check.
+        ClosedPeriodGuard.EnsureNotClosed(
+            await ClosedPeriodGuard.ReadAsync(db, loaded.Transaction.TenantId, cancellationToken), loaded.Transaction.BookedAt);
+
         var header = await db.Transactions.AsNoTracking()
             .Where(row => row.Id == loaded.Transaction.Id)
             .Select(row => new { row.Type, row.ReversedByTransactionId })

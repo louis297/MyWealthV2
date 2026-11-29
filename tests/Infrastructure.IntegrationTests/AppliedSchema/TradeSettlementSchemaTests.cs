@@ -144,6 +144,8 @@ public class TradeSettlementSchemaTests
     [TestCase("2", "0", "@a_buy", "@a_fx", "NULL")]
     [TestCase("2", "1", "NULL", "NULL", "NULL")]
     [TestCase("2", "2", "@a_buy", "NULL", "1")]
+    // Period close R22: PeriodClosed 3 (script 0067).
+    [TestCase("2", "2", "@a_buy", "NULL", "3")]
     public async Task AFill_PendingPostedOrBrokenWithEachOutcome_Inserts(
         string status, string outcome, string transaction, string reversal, string holdReason)
     {
@@ -177,7 +179,7 @@ public class TradeSettlementSchemaTests
     [TestCase("2", "2", "@a_buy", "@a_fx", "1", false, "CK_OrderFills_Reversal")]
     [TestCase("2", "2", "@a_buy", "NULL", "NULL", false, "CK_OrderFills_BreakHeld")]
     [TestCase("2", "1", "NULL", "NULL", "0", false, "CK_OrderFills_BreakHeld")]
-    [TestCase("2", "2", "@a_buy", "NULL", "3", false, "CK_OrderFills_BreakHoldReason")]
+    [TestCase("2", "2", "@a_buy", "NULL", "4", false, "CK_OrderFills_BreakHoldReason")]
     [TestCase("2", "3", "@a_buy", "NULL", "1", false, "CK_OrderFills_BreakResolved")]
     [TestCase("2", "2", "@a_buy", "NULL", "1", true, "CK_OrderFills_BreakResolved")]
     [TestCase("1", "NULL", "NULL", "NULL", "NULL", false, "CK_OrderFills_Posted")]

@@ -1,0 +1,17 @@
+using MyWealthV2.Domain.Valuations;
+
+namespace MyWealthV2.Domain.Ledger;
+
+/// <summary>
+/// Period-close R5: the closed period of a Tenant is every instant before the end of its close date, 00:00 UTC of the
+/// day after it. With no close date nothing is closed. Reads no clock and no store.
+/// </summary>
+public static class ClosedPeriod
+{
+    /// <summary>Whether <paramref name="instant"/> is in the closed period of <paramref name="closedThrough"/>.</summary>
+    public static bool Contains(DateOnly? closedThrough, DateTimeOffset instant) =>
+        closedThrough is { } day && instant < LedgerDay.End(day);
+
+    /// <summary>The first instant of the open period: 00:00 UTC of the day after <paramref name="closedThrough"/>.</summary>
+    public static DateTimeOffset OpensAt(DateOnly closedThrough) => LedgerDay.End(closedThrough);
+}

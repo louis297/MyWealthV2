@@ -11,6 +11,7 @@ related:
   - adr/0014-openiddict-authorization-code-pkce.md
   - features/dividends.md
   - features/adjustment-review.md
+  - features/period-close.md
 ---
 
 # Domain model
@@ -110,6 +111,7 @@ Authorization (named policies, `RolePermissions`, handler scope checks) is not a
 - `Rename` changes `Name` (non-empty; uniqueness is application). `Enable` / `Disable` flip `IsActive` and raise `TenantEnabled` / `TenantDisabled` only when the flag actually changes. `Create` raises `TenantCreated`.
 - A Tenant has **allowed custody modes**, `External`, `Custodial` or both, never none. `Create` allows both and keeps its signature. `SetAllowedCustodyModes` replaces the set and refuses an empty one; `Allows(CustodyMode)` reads it. No event. An account is opened only in a mode its Tenant allows at the time of open; Application holds that check, and narrowing the setting changes no existing account ([features/tenant-custody-modes.md](features/tenant-custody-modes.md)).
 - A Tenant may name a **broker connection** (`BrokerConnection`, a name from configuration, or none). `SetBrokerConnection(name)` sets it; it is not cleared. An order keeps the connection it was placed on ([features/orders.md](features/orders.md) R3).
+- A Tenant has a **close date** (`ClosedThrough`, a date or none; none on `Create`). `ChangeCloseDate(closedThrough, note, lastFinalDay, changedBy, changedAt)` sets it and returns the `CloseDateChange` that records it; it refuses the same value, a date after `lastFinalDay`, and a reopening without a note ([features/period-close.md](features/period-close.md) R7, R8). It is the only way the date changes. The close date always equals `ClosedThroughAfter` of the latest change, or is none with no change (§8.27).
 
 ### 4.2 Person
 
@@ -592,7 +594,7 @@ Invariants: a `Feed` action is unique per (Instrument, connection, party action 
 | `OrderSide`, `OrderType`, `TimeInForce` | Enums | `Buy`, `Sell`; `Market`; `Day` |
 | `OrderStatus`, `OrderRejectReason` | Enums | `Placed`, `Working`, `PartlyFilled`, `Filled`, `Cancelled`, `Rejected`, `Expired`; `UnknownInstrument`, `InvalidOrder`, `MarketClosed`, `Refused` |
 | `OrderFillStatus`, `FillHoldReason` | Enums | `Pending`, `Posted`, `Broken`; `InsufficientCash`, `InsufficientHolding`, `AccountClosed`, `NoFxRate` |
-| `FillBreakOutcome`, `FillBreakHoldReason` | Enums | `Reversed`, `NotPosted`, `NotApplied`, `ResolvedByHand`; `AccountClosed`, `LaterActivity`, `InsufficientCash`. `LaterActivity` means that the reverse check of the fill's holding fails ([features/reverse-in-any-order.md](features/reverse-in-any-order.md) R24) |
+| `FillBreakOutcome`, `FillBreakHoldReason` | Enums | `Reversed`, `NotPosted`, `NotApplied`, `ResolvedByHand`; `AccountClosed`, `LaterActivity`, `InsufficientCash`, `PeriodClosed` (3). `LaterActivity` means that the reverse check of the fill's holding fails ([features/reverse-in-any-order.md](features/reverse-in-any-order.md) R24); `PeriodClosed` that the fill is booked in the closed period, tested after `AccountClosed` ([features/period-close.md](features/period-close.md) R22) |
 | `OrderRules` | Static | `CollarPercent = 5`, `ReferencePriceMaxAgeDays = 4`; `PriceLimit(side, referencePrice)`; `MaximumGross(quantity, priceLimit)` |
 | `ExecutionReport` | Aggregate (platform data) | One thing a broker says about one order, unique per (connection, outside id): kind (`Fill`, `Cancelled`, `Expired`, `Settled`, `Broken`, `Settlement`, or none when unknown), client order id and the kind's fields. `Received`, then `Processed` or `Skipped` with a reason (`UnsupportedKind`, `UnknownOrder`, `UnknownFill`, `Overfill`, `Repeated`, `FillSettled`, `FillBroken`, `UnknownSettlement`) |
 | `BrokerFeed` | Entity (platform data) | One per broker connection: the feed cursor, last success, last failure (`BrokerFailure`) |
@@ -774,6 +776,19 @@ A ledger replay stores the result of the holding walk for one `(Account, Instrum
 
 Invariants: a plan never restates a fact leg, a leg of a reversed Transaction or a leg of a `Reversal`; the `CostAfter` of a restatement is `≤ 0` and differs from its `CostBefore`; for a `Rebuilt` plan `After.Cost` equals `Before.Cost` plus the sum of the changes and equals the cost of the walk, and `After.Quantity` equals `Before.Quantity`; a plan made again from the legs after its restatements, with the row written, is `Unchanged`; a `LedgerReplay` has `RestatedLegs` equal to the number of its legs, `CostAfter ≥ 0`, and `CostAfter = 0` when `Quantity = 0`; a record is never updated or deleted. No domain event.
 
+### 8.27 Period close (accepted — period-close slice)
+
+One close date per Tenant. No Transaction is written with a `bookedAt` before the end of it, and no Transaction booked there is reversed by hand ([features/period-close.md](features/period-close.md)).
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `Tenant.ClosedThrough`, `Tenant.ChangeCloseDate` | Aggregate members (§4.1) | A date or none; the one method that changes it returns its record |
+| `CloseDateChange` | Entity | Tenant, PublicId, `Kind`, `ClosedThroughBefore`, `ClosedThroughAfter`, `Note`, the person, `ChangedAt`. Built only by `Tenant.ChangeCloseDate`; never changed |
+| `CloseDateChangeKind` | Enum | `Close` (0), `Reopen` (1) |
+| `ClosedPeriod` | Static | `Contains(closedThrough, instant)`: the instant is before `LedgerDay.End(closedThrough)`; `false` with no close date. `OpensAt(closedThrough)`: 00:00 UTC of the day after. Reads no clock and no store |
+
+Invariants: a `Close` has a date after and a date before that is earlier or none; a `Reopen` has a date before, a date after that is earlier or none, and a note; when a change is accepted its date after is not later than the last final day. The `Transaction` factories and `Reverse` do not know the close date; the handlers check it (period-close R14, R19, R20).
+
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
 | Object | Rules |
@@ -827,6 +842,7 @@ One row per change. The text of each change is in git (`git log -p -- docs/domai
 | 2026-11-29 | Backdated entries, [features/backdated-entries.md](features/backdated-entries.md). §8.25: `HoldingWalk.PositionAt`, `HoldingPosition`, `CashWalkResult.FirstBelowZeroFrom`. §8.26: the causes `Entry` and `Reversal` and `LedgerReplay.CauseTransactionId`. §8.6: a hand entry on an External account is posted from the position at its place |
 | 2026-11-29 | Reverse in any order, [features/reverse-in-any-order.md](features/reverse-in-any-order.md). §8.6: the invariant on the latest security activity is replaced by the reverse check, and `Reverse` loses its order parameter. §8.16: the meaning of `LaterActivity`. §8.25: `HoldingReverse.Check`, `HoldingReverseCheck`, `CashWalkResult.FirstBelowZeroAfter` |
 | 2026-11-30 | Cost on a past day, [features/cost-on-a-past-day.md](features/cost-on-a-past-day.md). §8.22: `ValuationCostStatus`, `PositionCost`, the cost fields of a valuation line and their invariants. §8.23: the cost fields of `StoredValuationLine`. §8.25: `HoldingWalk.WalkAt` and `HoldingLeg.PairBookedAt`. No entity or event |
+| 2026-11-30 | Period close, [features/period-close.md](features/period-close.md). §4.1: `Tenant.ClosedThrough` and `ChangeCloseDate`. §8.16: `FillBreakHoldReason.PeriodClosed`. §8.27: `CloseDateChange`, `CloseDateChangeKind`, `ClosedPeriod` |
 
 ---
 

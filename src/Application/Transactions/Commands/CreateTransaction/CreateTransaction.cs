@@ -391,6 +391,12 @@ public class CreateTransactionCommandHandler(
 
         // Custody modes R10, R11: the server books a Custodial transaction; External needs the caller's instant.
         var bookedAt = BookedAtByCustody.Resolve(loaded.Account.CustodyMode, request.BookedAt, time);
+        // Period-close R14, R15: on an External account the caller's bookedAt is not in the closed period; read after
+        // the leg locks, before the entry check.
+        if (loaded.Account.CustodyMode == CustodyMode.External)
+        {
+            await ClosedPeriodGuard.EnsureOpenAsync(db, tenant.Id, bookedAt, cancellationToken);
+        }
 
         var currency = loaded.Account.Currency;
         if (request.Currency is not null)

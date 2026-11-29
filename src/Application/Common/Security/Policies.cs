@@ -46,6 +46,7 @@ public static class Policies
     public const string RebalancesRead = "rebalances.read";
     public const string RebalancesConfirm = "rebalances.confirm";
     public const string MigrationBatchesManage = "migration-batches.manage";
+    public const string PeriodCloseManage = "period-close.manage";
 
     public const string InKindTransfersRead = "in-kind-transfers.read";
 

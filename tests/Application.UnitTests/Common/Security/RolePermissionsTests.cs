@@ -234,6 +234,17 @@ public class RolePermissionsTests
     }
 
     [Test]
+    public void PeriodCloseManage_IsTenantAdminOnly()
+    {
+        // Period-close R1: a SystemAdmin reads the close date on the Tenant item and cannot change it.
+        RolePermissions.Has(UserRole.TenantAdmin, Policies.PeriodCloseManage).ShouldBeTrue();
+        RolePermissions.Has(UserRole.Adviser, Policies.PeriodCloseManage).ShouldBeFalse();
+        RolePermissions.Has(UserRole.Customer, Policies.PeriodCloseManage).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SystemAdmin, Policies.PeriodCloseManage).ShouldBeFalse();
+        RolePermissions.Has(UserRole.SimulatorOperator, Policies.PeriodCloseManage).ShouldBeFalse();
+    }
+
+    [Test]
     public void InKindTransfersRead_IsTenantAdminAdviserAndCustomer()
     {
         RolePermissions.Has(UserRole.TenantAdmin, Policies.InKindTransfersRead).ShouldBeTrue();

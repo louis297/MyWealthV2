@@ -816,8 +816,18 @@ public class TenantCompositeKeysSchemaTests
         ("FK_LedgerReplayLegs_Transactions_TenantId_TransactionId", "Transactions",
             LedgerReplayRow() + LedgerReplayLegRow(transaction: "@{p}_buy")),
         ("FK_LedgerReplays_Transactions_TenantId_CauseTransactionId", "Transactions",
-            LedgerReplayRow(cause: "1", causeTransaction: "@{p}_buy"))
+            LedgerReplayRow(cause: "1", causeTransaction: "@{p}_buy")),
+        ("FK_CloseDateChanges_Users_TenantId_ChangedByUserId", "Users", CloseDateChangeRow(person: "@{p}_adviser"))
     ];
+
+    /// <summary>A close date change of tenant <c>a</c> by <paramref name="person"/> (script 0067).</summary>
+    private static string CloseDateChangeRow(string person = "@a_adviser") => $"""
+        INSERT INTO [CloseDateChanges]
+            ([PublicId], [TenantId], [Kind], [ClosedThroughBefore], [ClosedThroughAfter], [Note], [ChangedByUserId], [ChangedAt],
+             [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, 0, NULL, '2026-03-31', NULL, {person}, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+
+        """;
 
     /// <summary>A ledger replay record in <c>@{prefix}_replay</c> (scripts 0064, 0065); one argument names a row of the
     /// other tenant.</summary>
@@ -916,7 +926,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>

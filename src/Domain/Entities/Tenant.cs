@@ -6,6 +6,9 @@ namespace MyWealthV2.Domain.Entities;
 
 public class Tenant : BaseAuditableEntity
 {
+    /// <summary>Period-close R8: a note that is present is 1 to 200 characters once trimmed.</summary>
+    public const string NoteLengthMessage = "note must be 1 to 200 characters.";
+
     private Tenant()
     {
     }
@@ -26,6 +29,9 @@ public class Tenant : BaseAuditableEntity
 
     /// <summary>The configured broker connection the Tenant's orders go to, or null (orders R3).</summary>
     public string? BrokerConnection { get; private set; }
+
+    /// <summary>Period-close R4: the close date of the Tenant, or none.</summary>
+    public DateOnly? ClosedThrough { get; private set; }
 
     public byte[] RowVersion { get; private set; } = null!;
 
@@ -96,6 +102,51 @@ public class Tenant : BaseAuditableEntity
         BrokerConnection = name;
     }
 
+    /// <summary>
+    /// Period-close R7, R8, R9: moves the close date to <paramref name="closedThrough"/>, a date or none, and returns
+    /// the record of the change. A later date, or any date when there is none, is a close; an earlier date, or none,
+    /// is a reopening and needs a note. Throws <see cref="CloseDateChangeException"/> for the same value, a date after
+    /// <paramref name="lastFinalDay"/>, a reopening without a note, and a note that is blank or longer than 200.
+    /// </summary>
+    public CloseDateChange ChangeCloseDate(
+        DateOnly? closedThrough,
+        string? note,
+        DateOnly lastFinalDay,
+        int changedByUserId,
+        DateTimeOffset changedAt)
+    {
+        if (closedThrough == ClosedThrough)
+        {
+            throw new CloseDateChangeException(
+                CloseDateChangeException.ClosedThroughField,
+                closedThrough is { } same ? $"The period is already closed through {Format(same)}." : "No period is closed.");
+        }
+
+        if (closedThrough > lastFinalDay)
+        {
+            throw new CloseDateChangeException(
+                CloseDateChangeException.ClosedThroughField,
+                $"closedThrough cannot be later than {Format(lastFinalDay)} (UTC), the last final day.");
+        }
+
+        var kind = ClosedThrough is null || closedThrough > ClosedThrough ? CloseDateChangeKind.Close : CloseDateChangeKind.Reopen;
+        if (kind == CloseDateChangeKind.Reopen && string.IsNullOrWhiteSpace(note))
+        {
+            throw new CloseDateChangeException(
+                CloseDateChangeException.NoteField, "A note is required to move the close date back.");
+        }
+
+        var trimmed = note?.Trim();
+        if (trimmed is { Length: 0 or > 200 })
+        {
+            throw new CloseDateChangeException(CloseDateChangeException.NoteField, NoteLengthMessage);
+        }
+
+        var change = CloseDateChange.Record(Id, kind, ClosedThrough, closedThrough, trimmed, changedByUserId, changedAt);
+        ClosedThrough = closedThrough;
+        return change;
+    }
+
     /// <summary>The custody modes new Accounts of this Tenant may be opened with, External before Custodial.</summary>
     public IReadOnlyList<CustodyMode> AllowedCustodyModes =>
         Enum.GetValues<CustodyMode>().Where(Allows).ToList();
@@ -120,6 +171,8 @@ public class Tenant : BaseAuditableEntity
         CustodyMode.Custodial => AllowsCustodialAccounts,
         _ => false
     };
+
+    private static string Format(DateOnly day) => day.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
 
     private static void EnsureReportingCurrency(Currency currency)
     {

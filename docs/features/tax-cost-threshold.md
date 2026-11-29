@@ -31,6 +31,7 @@ related:
   - ../api-design.md
   - ../architecture.md
   - ../glossary.md
+  - period-close.md
 ---
 
 # Cost in NZD and the threshold test
@@ -513,7 +514,7 @@ Still open, not this slice:
 - The threshold of tax year 2027 and later, once the Bill is law (R15)
 - The deemed sale and purchase at market value when a treatment changes (R22), and the pre-2000 option (R23)
 - An NZD cost or several dated costs stated on an arrival, and tax lots
-- Ledger replay and period close (roadmap §1.2)
+- Ledger replay and period close (roadmap §1.2). Period close exists ([period-close](period-close.md), accepted 2026-11-30): a backdated entry and a reverse no longer reach a closed tax year. The printed statement about a later run is unchanged until a follow-up marks a closed tax year
 
 ---
 
@@ -573,3 +574,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [fif-report.md](fif-report.md) | §2 Out, R2, R18, §9, point 10 and "Still open": the report prints the highest total in New Zealand time (its R13) and a sentence per outcome (its §4.6); there is no run over every Customer (its R5). The two TR5 lines go |
 | 2026-11-28 | [income-summary.md](income-summary.md) | §2 Out: the income summary is that spec |
 | 2026-11-29 | [ledger-check.md](ledger-check.md) | R7, §5: the removed cost comes from `AverageCost.Release` |
+| 2026-11-30 | [period-close.md](period-close.md) | "Still open": period close exists; the printed statement about a later run is unchanged until its follow-up. No rule changed |

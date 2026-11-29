@@ -222,6 +222,13 @@ public class CreateFxConversionCommandHandler(
 
         // Custody modes R10, R11. Both accounts share one custody mode (R8, checked in LoadPairAsync).
         var bookedAt = BookedAtByCustody.Resolve(pair.From.CustodyMode, request.BookedAt, time);
+        // Period-close R14, R15: on an External pair the one bookedAt is not in the closed period; read after
+        // the leg locks, before the entry check.
+        if (pair.From.CustodyMode == CustodyMode.External)
+        {
+            await ClosedPeriodGuard.EnsureOpenAsync(db, tenant.Id, bookedAt, cancellationToken);
+        }
+
         var transaction = pair.From.CustodyMode == CustodyMode.External
             ? await PostExternalAsync(request, tenant, pair, bookedAt, cancellationToken)
             : await PostCustodialAsync(request, tenant, pair, bookedAt, cancellationToken);

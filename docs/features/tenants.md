@@ -20,6 +20,7 @@ related:
   - tenant-custody-modes.md
   - client-money-accounts.md
   - in-kind-transfers.md
+  - period-close.md
 ---
 
 # Tenants
@@ -113,6 +114,7 @@ Settings and sub-resources added by later specs. Disable and enable touch none o
 | R20 | **Broker connection.** `POST /tenants` and `PUT /tenants/{id}` take an optional `brokerConnection`, a name configured on `webapi`; unknown → 400 `errors.BrokerConnection` (`Unknown broker connection.`). Omitted or `null` on PUT leaves it unchanged; it cannot be cleared. The item carries `brokerConnection`, or `null`. A Tenant with no broker connection, or with one that is not configured on `webapi`, can place no order; changing it routes only new orders. `Tenant.BrokerConnection` and `SetBrokerConnection(name)`; `Create` sets none. Script `0051_orders.sql` adds the column and set `simulator` on every existing row. Field rules: [orders.md](orders.md) R3, R7. |
 | R21 | **Safekeeping accounts.** Sub-resource `/tenants/{tenantId}/safekeeping-accounts` (`tenants.manage`, SystemAdmin only): one active per currency, never edited, each naming a custodian connection. `GET /custodian-connections` lists the configured connections. Field rules: [in-kind-transfers.md](in-kind-transfers.md) R2–R7. |
 | R22 | **Ledger check.** `GET /tenants/{tenantId}/ledger-check` (`tenants.manage`, SystemAdmin only): a read of the Tenant's holdings and Accounts whose walk disagrees with the stored figures. It stores nothing and repairs nothing. Field rules: [ledger-check.md](ledger-check.md) R1, R24–R27. |
+| R23 | **Close date.** The item carries `closedThrough`, the close date of the Tenant as `yyyy-MM-dd`, or `null` for none ([period-close](period-close.md) R4, R29). It is read on `GET /tenants/by-code/{code}`, `GET /tenants/{id}` and `GET /tenants` with their access as it is (R1, R1a). `POST /tenants` and `PUT /tenants/{id}` do not take it; only `POST /period-close/changes` changes it (period-close R8), so changing it gives the Tenant a new `rowVersion`. `Tenant.ClosedThrough`; `Create` sets none. Script `0067_period_close.sql` adds the column, `NULL` on every existing row. |
 
 ---
 
@@ -205,6 +207,7 @@ Root path. `{id}` = PublicId.
   "allowedCustodyModes": ["External", "Custodial"],
   "clientMoneyCurrencies": ["NZD", "USD"],
   "brokerConnection": "simulator",
+  "closedThrough": null,
   "rowVersion": "<opaque>",
   "created": "2026-09-13T00:00:00+00:00"
 }
@@ -212,6 +215,7 @@ Root path. `{id}` = PublicId.
 
 - `reportingCurrency` is the three-letter code only. Names come from `GET /currencies`.
 - `created` is `datetimeoffset`. Do not return `createdBy` / `lastModified*`.
+- `closedThrough` is a date `yyyy-MM-dd` or `null` (R23). It is read only on these routes.
 
 ### 8.2 List
 
@@ -359,3 +363,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-27 | [demo-tenant-seed.md](demo-tenant-seed.md) | R17: the demo seed's report grants are its R8 (three reports), not "two". No rule changed |
 | 2026-11-29 | [ledger-check.md](ledger-check.md) | R22: the ledger check route |
+| 2026-11-30 | [period-close.md](period-close.md) | R23 and §8.1: `closedThrough` on the item, read only on these routes |

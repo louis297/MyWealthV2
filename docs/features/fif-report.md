@@ -31,6 +31,7 @@ related:
   - ../database-design.md
   - ../api-design.md
   - ../glossary.md
+  - period-close.md
 ---
 
 # The FIF report
@@ -661,7 +662,7 @@ Still open, not this slice:
 - The tax attributes of the demo catalog for tax year 2026
 - The foreign tax credit allowed, tax payable and the IR3 and IR1261 forms (roadmap §7)
 - Retention and purge of result files (reports, still open)
-- Ledger replay and period close (roadmap §1.2). Until then a stored report is the only record of what was reported
+- Ledger replay and period close (roadmap §1.2). Until then a stored report is the only record of what was reported. Period close exists ([period-close](period-close.md), accepted 2026-11-30): a backdated entry and a reverse no longer reach a closed tax year. The printed statement about a later run is unchanged until a follow-up marks a closed tax year
 
 ---
 
@@ -722,3 +723,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-11-28 | [income-summary.md](income-summary.md) | §2 Out, point 12 and "Still open": the income summary is that spec, no longer TR6. "Found while writing": the form and the return guide were read there. No rule and no word of the PDF changes |
+| 2026-11-30 | [period-close.md](period-close.md) | "Still open": period close exists; the printed statement about a later run is unchanged until its follow-up. No rule changed |

@@ -17,6 +17,7 @@ related:
   - ../domain-model.md
   - 0011-ledger-cash-holdings-reversal.md
   - 0020-account-custody-mode.md
+  - ../features/period-close.md
 ---
 
 # ADR 0022: Derived cost is restated in place
@@ -91,7 +92,7 @@ The Feature Spec of each slice holds the tables, the routes and the checks. This
 - The record tables are part of the ledger. An audit of a cost reads the legs and the records together.
 - A restated leg gets a new `LastModified`, `LastModifiedBy` and `RowVersion`. The header of its Transaction does not change.
 - A figure that was copied out before a restatement (a stored report file) can differ from the ledger after it. That is accepted (rule 14).
-- The gain of a sale becomes a read: proceeds less the released cost of the leg. It can change when a later ledger replay restates the leg. Period close (roadmap LR6) is what would bound that.
+- The gain of a sale becomes a read: proceeds less the released cost of the leg. It can change when a later ledger replay restates the leg. Period close (roadmap LR6) is what would bound that. [period-close](../features/period-close.md) R26 (accepted 2026-11-30) says how far: a releasing leg booked in the closed period is restated only when its stored cost already differed from the walk, once, and does not differ again while the period stays closed.
 - LR3 and LR4 call the same write inside the database transaction of the entry or the Reversal that causes it. Both have a spec: [backdated-entries](../features/backdated-entries.md) and [reverse-in-any-order](../features/reverse-in-any-order.md). LR5 reads the walk and needs no write.
 - No database trigger enforces either exception. The rule is held by the Domain, as posting R10 is today: one Domain member changes the cost of a posted leg.
 

@@ -32,6 +32,7 @@ related:
   - ../database-design.md
   - ../api-design.md
   - ../glossary.md
+  - period-close.md
 ---
 
 # Backdated entries on External accounts
@@ -203,7 +204,7 @@ What the examples show:
 - A write on a Custodial account. The server books it at its own time, and its checks of now stay (R3). Booking a flow at its outside date is roadmap LR7, which is not opened (Q11)
 - The reversal order rule. This slice left it as it was; it went with [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
 - A check of a reverse along a walk, and the `bookedAt` of a Reversal: [reverse-in-any-order](reverse-in-any-order.md) (R26, R27)
-- Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30). A date before which nothing is written (period close): LR6. Until then an entry can be dated any time in the past (R5)
+- Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30). A date before which nothing is written: [period-close](period-close.md) (LR6, accepted 2026-11-30), which bounds R5
 - Changing or removing a posted row that already fails the check (R34)
 - Restating a fact: the change a `Split` stored, a quantity, a cash amount, a fee, an FX rate, a tax amount (ledger-replay R3)
 - Restating a stored result of the past: a stored report execution keeps its file (ledger-replay R19)
@@ -239,7 +240,7 @@ What the examples show:
 | R2 | **Which writes.** The entry check covers every hand entry on an External account: `POST /transactions`, `POST /transactions/transfer`, `POST /transactions/fx` and `POST /transactions/dividend`. These are the create routes on which the caller sets `bookedAt` (custody-modes R11). It applies to every caller, a SystemAdmin too, and to every entry, backdated or not: for an entry with nothing booked after it, the check is the check of now (R8, R13). |
 | R3 | **Not covered.** A write on a Custodial account is not checked along a walk and causes no ledger replay: the server sets its `bookedAt` after the Account lock (custody-modes R10, R12), and posting R9 and holdings R13 hold for it as they are. The `Transaction` factories do not change and do not run the check: the seeds and the platform-side flows build Transactions directly (custody-modes R7, R13), as in [ledger-write-guards](../fixes/ledger-write-guards.md) Decision 7. |
 | R4 | **The place of an entry.** The order is that of the walks (ledger-check R4): `bookedAt`, then the internal Transaction id. A new Transaction gets the highest id. So an entry falls after every posted Transaction with the same or an earlier `bookedAt`, and before every posted Transaction with a later one. Of two entries of one instant, the one written later falls later. To fund an entry of the same instant, an earlier entry must be written first or dated earlier. |
-| R5 | **Backdated entry.** An entry is **backdated** on a holding, or on the cash of an Account, when a Transaction that the walk counts there is booked later than it. Nothing bounds how far back an entry is dated; a period close is roadmap LR6. An entry dated before its Account was created on the platform is accepted: an External account records an account held elsewhere, which can be older than its record here. `bookedAt` keeps the rules of posting R24. |
+| R5 | **Backdated entry.** An entry is **backdated** on a holding, or on the cash of an Account, when a Transaction that the walk counts there is booked later than it. How far back an entry is dated is bounded only by the close date of its Tenant: a `bookedAt` in the closed period → 400 `errors.BookedAt` ([period-close](period-close.md) R14, accepted 2026-11-30). An entry dated before its Account was created on the platform is accepted: an External account records an account held elsewhere, which can be older than its record here. `bookedAt` keeps the rules of posting R24. |
 
 ### 4.2 The cash check
 
@@ -613,7 +614,7 @@ Confirmed on 2026-11-29, every one as recommended. Each point states the choice,
 10. **A hand reverse on an External account is followed by a ledger replay; the order rule stays** (R25–R27). The roadmap gives the replay inside a reverse to LR4. Recommended: without it, target 1 of the roadmap fails at the simplest case, an entry that is made by mistake and reversed (example 6: the row would read 30 / 90). The method exists, and the order rule is not touched. Alternative: leave it to LR4; until then the ledger check lists the holding, and the next entry on it rebuilds it.
 11. **The response stays `201 { id }`; the Transaction item says what was restated** (R31, R32). This answers the open point of roadmap LR3 and of ledger-replay point 12. Recommended: the body of a create is stored for an idempotent replay and is the same for every type; a field on the item reaches every reader of the Transaction, also later. Alternatives: `201 { id, restatedLegs }`; or no mark at all, with the records for a SystemAdmin only; or the records readable by a TenantAdmin.
 12. **Posted rows that already fail the check stay** (R34). Recommended by roadmap LR3 and by ledger-write-guards Decision 8. The ledger check lists them, and R9 and example 4 give the way to repair each. Alternative: a script that reverses or marks them.
-13. **No bound on how far back** (R5). Recommended: the bound is the period close of roadmap LR6, with its own questions. An entry dated before the Account's own `Created` is accepted. Alternative: no entry before the Account was created, which would stop a firm from recording the history of an outside account it starts to track today.
+13. **No bound on how far back** (R5). Recommended: the bound is the period close of roadmap LR6, with its own questions. Closed by [period-close](period-close.md) (accepted 2026-11-30): the close date is that bound. An entry dated before the Account's own `Created` is accepted. Alternative: no entry before the Account was created, which would stop a firm from recording the history of an outside account it starts to track today.
 14. **The refusals are ordinary 400s with a sentence that names a UTC date** (R35). Recommended: every `≥ 0` refusal of the ledger is one today, and the forms already show the sentence. The server has no tenant time zone, so the date is marked UTC, as other messages do. Alternative: a problem `code` with the step as fields, for the portal to format.
 15. **Two entries of one instant fall in the order they were written** (R4). This is the first risk roadmap LR3 names. Recommended: it is the ordering key of every walk (roadmap W1), and no other key exists. Alternative: none.
 16. **A Transaction with legs on two Accounts is judged per Account, by its own leg** (R10). This answers the open point of roadmap LR3. Recommended: a walk never leaves its Account (roadmap W3), and only the side that gives cash can fall below 0.
@@ -626,7 +627,7 @@ Confirmed on 2026-11-29, every one as recommended. Each point states the choice,
 - **Tests build damaged holdings through the API today.** They change first (§10).
 - **A reverse of a deposit can leave a step below 0.** A deposit that was spent and earned back can be reversed: the balance of now holds (posting R11). With the pair left out, the step that spent it is below 0, and the ledger check then lists the Account (R33). Closed by [reverse-in-any-order](reverse-in-any-order.md) R13–R15 (accepted 2026-11-29): a hand reverse on an External account that takes cash is checked along the walk.
 - **A valuation of a past day still reads as booked.** A day between a mistaken entry and its Reversal shows the mistake (account-valuation R5). The entry check and the ledger check leave the pair out on an External account. The two readings were already apart for a quantity (ledger-check, "Found while writing").
-- **The position of a past day still changes on an External account.** A backdated entry changes the cash and the quantity of every day from its date on (account-valuation R8), and the tax year read with them. What changes is that a new entry can no longer leave a day below 0. A stored report execution keeps its file (roadmap W8); a reported tax year can still change until a period close (fif-roadmap Q15).
+- **The position of a past day still changes on an External account.** A backdated entry changes the cash and the quantity of every day from its date on (account-valuation R8), and the tax year read with them. What changes is that a new entry can no longer leave a day below 0. A stored report execution keeps its file (roadmap W8); a reported tax year can still change until a period close (fif-roadmap Q15). Since [period-close](period-close.md) (accepted 2026-11-30) a closed day and a closed tax year no longer change by an entry.
 - **"First" stays the order of writing in two rules.** A cash `Opening` and an `OpeningHoldings` must be the first Transaction written on the Account or the holding (posting R19, holdings R11). An entry can afterwards be dated before either. Nothing breaks: the walks take both as facts.
 - **A `CloseOut` can be backdated.** Its amount is the balance of now, and it is checked along the walk like any entry that takes cash. One that is dated before a later deposit is usually refused.
 - **A hand dividend cannot be refused by the check.** It has no security leg and never lowers cash (R7). The roadmap lists its route; the rule covers it and finds nothing to do.
@@ -639,7 +640,7 @@ Still open, not this slice:
 
 - Reverse in any order, a check of a reverse along the walks, and the `bookedAt` of a Reversal: [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
 - Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30)
-- Period close, which would bound how far back an entry and its restatements reach: LR6
+- Period close, which would bound how far back an entry and its restatements reach: LR6. Closed by [period-close](period-close.md) (accepted 2026-11-30)
 - A TenantAdmin reader of the ledger replay records, and a Back Office page
 - A ratio on a hand `Split`, if refusing an entry before one proves too strict
 - An index or a SQL sum for the cash check on a long Account
