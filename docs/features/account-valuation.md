@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-11-29
+last_updated: 2026-11-30
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -136,7 +136,7 @@ What the example shows:
 
 - A stored valuation, a valuation run, a series of days and funds under management per day: [valuation-run.md](valuation-run.md) (roadmap V3)
 - The funds under management series, a fold into the Tenant's reporting currency, the charts and the Adviser Balances Report for a past date: [valuation-history.md](valuation-history.md) (V4). `GET /net-worth` still counts a missing price as 0 (net-worth R7). Net worth on a past day with External accounts stays open
-- Cost, average cost and unrealised gain on a past day. They need ledger replay (roadmap §6)
+- Cost, average cost and unrealised gain on a past day. Closed by [cost-on-a-past-day.md](cost-on-a-past-day.md) (ledger replay roadmap LR5)
 - Income earned but not posted: daily accruals not yet posted, and a dividend between its ex-date and its payment (Q8)
 - A valuation of several Accounts in one call (a Customer, a Book, a Tenant)
 - A read of the position alone (`GET /accounts/{id}/holdings` for a date)
@@ -172,7 +172,7 @@ What the example shows:
 | --- | --- |
 | R2 | **Valuation day.** A day is a UTC date (roadmap Q1), as everywhere on the platform ([utc-instants](../fixes/utc-instants.md)). Day `d` ends at 00:00 UTC of `d + 1`. A Transaction counts in day `d` when its `bookedAt` is before that instant. The Tenant's local date is not used. |
 | R3 | **Cash of the day.** The sum of the cash legs on the Account, of every role, on Transactions booked before the day ended. This is the day balance of interest-run R16, now for every Account of either custody mode. It is not rounded. Reserved cash and unsettled cash count in full: the money is in the cash balance. |
-| R4 | **Quantity of the day.** For each Instrument, the sum of the signed quantities of the security legs on the Account, on Transactions booked before the day ended: the **ledger quantity**. An Instrument whose sum is 0 is left out. Reserved quantity and unsettled quantity count in full, because the ledger books a trade when it is filled, not when it settles. `Holdings` is not read: it is the quantity now. |
+| R4 | **Quantity of the day.** For each Instrument, the sum of the signed quantities of the security legs on the Account, on Transactions booked before the day ended: the **ledger quantity**. An Instrument whose sum is 0 is left out. Reserved quantity and unsettled quantity count in full, because the ledger books a trade when it is filled, not when it settles. `Holdings` is not read: it is the quantity now. The ledger quantity and the cost of the day of each line come from one read of the security legs booked before the day ended ([cost-on-a-past-day.md](cost-on-a-past-day.md) R19). |
 | R5 | **As booked.** Every Transaction counts from its own `bookedAt`, a Reversal too. `ReversedByTransactionId` is not read. A day between a Transaction and its Reversal shows the original, and stays so. The tax year read leaves a reversed Transaction and its Reversal out, on purpose ([tax-year-events.md](tax-year-events.md) R7): its quantity at an instant can differ from a valuation of the same instant. |
 | R6 | **What is not in the position.** Only posted legs count. Not counted: a daily accrual not yet posted, a dividend between its ex-date and its payment, an open order, a fill not posted yet, a withdrawal not paid yet, a bank statement line in suspense. So a valuation understates an account that has earned income not yet paid (roadmap Q8). |
 | R7 | **Any status.** The read does not look at the Account's status. An Account that is Closed today is valued for a day it was Open. For a day after it was closed the cash is 0 and there is no holding, because a close needs both (accounts R16). |
@@ -186,7 +186,7 @@ What the example shows:
 | R10 | **Rate.** Only when the Instrument's quote currency is not the Account's currency: `IFxRate.GetRateDetailAsync(quote currency, Account currency, d)`, the stored row of that directed pair with the latest `AsOfDate` on or before `d`, with its date and source. The rate reads "Account currency per 1 unit of the quote currency", the direction of a sell fill (buy-sell R12). The inverse pair is not used. The same currency needs no rate. |
 | R11 | **Age limit.** A price or a rate is **fresh** for day `d` when `d` minus its `AsOfDate` is at most 4 calendar days (`ValuationRules.MaxAgeDays`), the limit of orders R10 and fx-conversions R10 (roadmap Q4). One limit for prices and rates. It covers a weekend with a holiday on each side. A longer closure of a market leaves its holdings not valued from the fifth day. |
 | R12 | **No source.** The read uses stored rows only and never calls a price or rate source (instrument-prices R9, fx-rates R10). |
-| R13 | **When a valuation can still change.** A row dated today or yesterday may be updated (market-data-history R5), and more Transactions may be booked today. So the valuation of today or of yesterday may differ on the next read. For a day two or more days back the rows are final: the valuation of a Custodial account changes only when a missing price or rate row is inserted later, or when a corporate action with an earlier ex-date is posted (R18). The response carries no "final" mark. A stored valuation is made only for such a day: the day before yesterday or earlier ([valuation-run.md](valuation-run.md) R4). |
+| R13 | **When a valuation can still change.** A row dated today or yesterday may be updated (market-data-history R5), and more Transactions may be booked today. So the valuation of today or of yesterday may differ on the next read. For a day two or more days back the rows are final: the valuation of a Custodial account changes only when a missing price or rate row is inserted later, or when a corporate action with an earlier ex-date is posted (R18). The response carries no "final" mark. A stored valuation is made only for such a day: the day before yesterday or earlier ([valuation-run.md](valuation-run.md) R4). The cost of a past day of a Custodial account does not change, also after a later reverse or a ledger replay ([cost-on-a-past-day.md](cost-on-a-past-day.md) R12). |
 
 ### 4.4 Lines and totals
 
@@ -195,7 +195,7 @@ What the example shows:
 | R14 | **Status of a line.** Each Instrument of R4 is one line. Its status is the first row of the table below that applies. Only a `Valued` line has a `value`. |
 | R15 | **Amounts.** `marketValue = Round(quantity × price, dp of the quote currency, AwayFromZero)`. `value = Round(marketValue × rate, dp of the Account's currency, AwayFromZero)`; with the same currency `value = marketValue`. `dp` is the currency's `DecimalPlaces`. Each figure is worked out from the figures the response shows, so a reader can check it by hand: 0.33333333 × 92.50 = 30.83333303 gives a market value of 30.83, and 30.83 × 1.7200 = 53.0276 gives a value of 53.03. |
 | R16 | **Totals.** `holdingsValue` is the sum of the `value` of the `Valued` lines. `total = cash + holdingsValue`. `complete` is `true` when every line is `Valued`, and when there is no line. `unvaluedCount` is the number of lines that are not `Valued`. When `complete` is `false`, `holdingsValue` and `total` leave those lines out; they are not the value of the account. No line is given a value of 0. |
-| R17 | **No cost.** A line has no cost, average cost or unrealised gain, and no reserved, available, unsettled or transferable quantity. Those are figures of now (holdings §8.1). |
+| R17 | **Cost of the day.** A line carries `costStatus`, `cost`, `costCurrency`, `averageCost` and `unrealisedGain`, by [cost-on-a-past-day.md](cost-on-a-past-day.md) R9–R16: the holding walk cut at the end of the day, in the Instrument's quote currency. A cost that is not known changes no status, `complete` or `unvaluedCount`. A line has no reserved, available, unsettled or transferable quantity: those stay figures of now (holdings §8.1). |
 
 Statuses of R14, in the order they are tested:
 
@@ -225,7 +225,7 @@ Statuses of R14, in the order they are tested:
 | ID | Rule |
 | --- | --- |
 | R20 | **Route.** `GET /accounts/{id}/valuation?date=yyyy-MM-dd` → 200 with the item of R21. `date` is required and is the only query parameter. Missing, or not a date → 400 `errors.Date`. A date after the platform's UTC date → 400 `errors.Date` (`A valuation can be read only for today or a past day.`). There is no earliest date: a day before the Account's first Transaction answers cash 0, no holding and `complete` `true`; a day before the first stored price of an Instrument answers a `NoPrice` line. Today answers the position so far and the latest prices. |
-| R21 | **Item.** `{ accountId, date, currency, cash, holdings, holdingsValue, total, complete, unvaluedCount }`. `currency` is the Account's. A holding is `{ instrumentId, symbol, name, quantity, ledgerQuantity, status, price, marketValue, fx, value }`; `price` is `{ amount, currency, date, source }` and `fx` is `{ rate, date, source }`, each the stored row that was read. `holdings` is sorted by `symbol`, then `instrumentId`. Every caller who may read the Account sees every field. |
+| R21 | **Item.** `{ accountId, date, currency, cash, holdings, holdingsValue, total, complete, unvaluedCount }`. `currency` is the Account's. A holding is `{ instrumentId, symbol, name, quantity, ledgerQuantity, status, price, marketValue, fx, value, costStatus, cost, costCurrency, averageCost, unrealisedGain }` (the last five by [cost-on-a-past-day.md](cost-on-a-past-day.md) R18); `price` is `{ amount, currency, date, source }` and `fx` is `{ rate, date, source }`, each the stored row that was read. `holdings` is sorted by `symbol`, then `instrumentId`. Every caller who may read the Account sees every field. |
 | R22 | **A read only.** It writes nothing, takes no lock, raises no domain event and takes no `Idempotency-Key`. |
 
 Policies: none added. `accounts.read` reads the route.
@@ -237,12 +237,12 @@ Policies: none added. `accounts.read` reads the route.
 | Type | Kind | Change |
 | --- | --- | --- |
 | `LedgerDay` | Static rule (new, `src/Domain/Valuations`) | `End(day)`: 00:00 UTC of the next day. `Of(instant)`: the UTC date. The one place that says which day a `bookedAt` belongs to (R2) |
-| `AccountPosition`, `PositionLine` | Value (new) | A day, the cash, and one `PositionLine` (instrument, ledger quantity) per Instrument with a quantity other than 0 (R3, R4). `CutAt` is the instant the position was cut at, which R18 compares with: `LedgerDay.End(day)` for a position of a day (tax-year-events §5) |
+| `AccountPosition`, `PositionLine` | Value (new) | A day, the cash, and one `PositionLine` (instrument, ledger quantity, and the `PositionCost` of [cost-on-a-past-day.md](cost-on-a-past-day.md) §5) per Instrument with a quantity other than 0 (R3, R4). `CutAt` is the instant the position was cut at, which R18 compares with: `LedgerDay.End(day)` for a position of a day (tax-year-events §5) |
 | `StoredPrice`, `StoredRate` | Value (new) | The price row and the rate row a line reads, with their date and source (R9, R10) |
 | `ValuationRules` | Static (new) | `MaxAgeDays = 4`; `IsFresh(asOfDate, day)` (R11) |
 | `ValuationLineStatus` | Enum (new) | `Valued = 0`, `NoPrice = 1`, `StalePrice = 2`, `NoRate = 3`, `StaleRate = 4`, `PriceBeforeCorporateAction = 5`, `NegativeQuantity = 6` |
 | `BasisChange` | Value (new) | One entitlement posting of R18: Instrument, `ExDate`, `BookedAt`, kind, `RatioNew`, `RatioHeld`. `Ratio` is the `CorporateActionRatio` whose factor is that of corporate-actions R3 |
-| `AccountValuation` | Value (new) | The result: day, currency, cash, lines, `HoldingsValue`, `Total`, `Complete`, `UnvaluedCount`. `Compute(position, accountCurrency, decimalPlaces, prices, rates, basisChanges)` holds R11 and R14–R18. It reads no clock and no store |
+| `AccountValuation` | Value (new) | The result: day, currency, cash, lines, `HoldingsValue`, `Total`, `Complete`, `UnvaluedCount`. `Compute(position, accountCurrency, decimalPlaces, prices, rates, basisChanges)` holds R11 and R14–R18, and the cost fields of each line ([cost-on-a-past-day.md](cost-on-a-past-day.md) R9–R16). It reads no clock and no store |
 | `Account`, `Transaction`, `Holding`, `Instrument` | Existing | No change |
 
 ```text
@@ -273,7 +273,7 @@ Domain events: none. A valuation is not an entity and is not stored.
 
 None. No script.
 
-The position of a day is read from `Transactions` (`BookedAt`), `TransactionCashLegs` and `TransactionSecurityLegs` (`AccountId`). The read for one Account is one sum and one grouped sum. Whether a run over every account of a Tenant needs an index is a question for roadmap V3.
+The position of a day is read from `Transactions` (`BookedAt`), `TransactionCashLegs` and `TransactionSecurityLegs` (`AccountId`). The read for one Account is one sum of the cash legs and one read of the security legs, whose quantities are summed per Instrument and walked for the cost ([cost-on-a-past-day.md](cost-on-a-past-day.md) §6, R19). Whether a run over every account of a Tenant needs an index is a question for roadmap V3.
 
 ---
 
@@ -281,7 +281,7 @@ The position of a day is read from `Transactions` (`BookedAt`), `TransactionCash
 
 | Kind | Name | Change |
 | --- | --- | --- |
-| Service | `AccountPositions` (new) | `ReadAsync(account, day)` → `AccountPosition` (R3–R5), and the basis changes of the Account's lines (R18), which `BasisChangesAsync(account)` also gives alone. It names the Account and its Tenant itself and does not depend on the tenant query filter, so that a `worker` run can call it later |
+| Service | `AccountPositions` (new) | `ReadAsync(account, day)` → `AccountPosition` (R3–R5), the quantity and the cost of each line from one read of the security legs ([cost-on-a-past-day.md](cost-on-a-past-day.md) R19), and the basis changes of the Account's lines (R18), which `BasisChangesAsync(account)` also gives alone. It names the Account and its Tenant itself and does not depend on the tenant query filter, so that a `worker` run can call it later |
 | Service | `ValueAccount` (new) | `ForDayAsync(account, day)`: the position, `IMarketData.TryGetPriceDetail` per line, `IFxRate.GetRateDetailAsync` per quote currency, `ICurrencyCatalog` for the decimal places, then `AccountValuation.Compute`. A `FxRateNotFoundException` is caught and passed on as "no rate"; no number takes its place (fx-rates R7). The one place a valuation is worked out; roadmap V3 calls it. `ForPositionAsync(account, position, currency, basisChanges)` values a position it is given, in any currency: the tax year read values a position cut at an instant in NZD; `ForDayAsync` is the position of the day passed to it with the Account's currency (tax-year-events §7) |
 | Query | `GetAccountValuation` (new) | R1, R20–R22: finds the Account as `GetAccountHoldings` does, checks `date`, calls `ValueAccount`, maps the item |
 | Service | `AccountInterest` (existing) | Takes the end of a day from `LedgerDay`. Its query and its results do not change |
@@ -358,6 +358,8 @@ Where each rule lives:
   "unvaluedCount": 0
 }
 ```
+
+Each holding also has `costStatus`, `cost`, `costCurrency`, `averageCost` and `unrealisedGain` ([cost-on-a-past-day.md](cost-on-a-past-day.md) §8.1). They are left off the bodies here: the worked example states no cost for the holdings it opens with.
 
 `?date=2026-03-11` (Wednesday of §1.1), the `CCC` line and the totals:
 
@@ -468,7 +470,6 @@ Still open, not this slice:
 
 - Storing a valuation, the daily run, the order of that run after `corporate-action-apply`, and `TestSeed` history: [valuation-run.md](valuation-run.md) (roadmap V3)
 - Net worth on a past day with External accounts (the series of funds under management, the fold and the charts: [valuation-history.md](valuation-history.md))
-- Cost and unrealised gain on a past day (ledger replay)
 - Income earned but not posted as part of a value (roadmap step 5)
 - NZX and Tokyo prices ([known issue](../known-issues/eodhd-nz-jp-coverage.md))
 
@@ -491,3 +492,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [tax-year-events.md](tax-year-events.md) | R18, §5: a position carries the instant it was cut at. §7: `ValueAccount.ForPositionAsync`. R5: the tax year read leaves reversed Transactions out |
 | 2026-11-29 | [ledger-check.md](ledger-check.md) | R8: the Accounts and holdings a backdated entry left below 0 are listed for a Tenant by the ledger check |
 | 2026-11-29 | [backdated-entries.md](backdated-entries.md) | R8: a new entry can no longer leave the cash or a quantity of a past day below 0; rows posted before can |
+| 2026-11-30 | [cost-on-a-past-day.md](cost-on-a-past-day.md) | R17: a line carries the cost of the day, the average cost and the unrealised gain. R4, §6, §7: the quantity comes from the one read of the legs. R13: the cost of a past day of a Custodial account does not change. R21, §5, §8.1: the five fields. §2 Out and "Still open": closed |

@@ -12,7 +12,9 @@ public sealed record AccountValuationDto(
     bool Complete,
     int UnvaluedCount);
 
-/// <summary>One line of a valuation. Only a <c>Valued</c> line has a <c>value</c>.</summary>
+/// <summary>One line of a valuation. Only a <c>Valued</c> line has a <c>value</c>. The cost of the day, its currency,
+/// the average cost and the unrealised gain are in the Instrument's quote currency, set only when <c>costStatus</c> is
+/// <c>Known</c> (docs/features/cost-on-a-past-day.md R13–R18).</summary>
 public sealed record AccountValuationHoldingDto(
     Guid InstrumentId,
     string Symbol,
@@ -23,7 +25,12 @@ public sealed record AccountValuationHoldingDto(
     AccountValuationPriceDto? Price,
     decimal? MarketValue,
     AccountValuationFxDto? Fx,
-    decimal? Value);
+    decimal? Value,
+    string CostStatus,
+    decimal? Cost,
+    string? CostCurrency,
+    decimal? AverageCost,
+    decimal? UnrealisedGain);
 
 /// <summary>The stored price row a line read, in the Instrument's quote currency.</summary>
 public sealed record AccountValuationPriceDto(decimal Amount, string Currency, DateOnly Date, string Source);

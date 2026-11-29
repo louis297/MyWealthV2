@@ -14,6 +14,9 @@ public sealed record AccountValuation(
     bool Complete,
     int UnvaluedCount)
 {
+    /// <summary>Cost-on-a-past-day R14: the places of an average cost, those of a price.</summary>
+    public const int AverageCostDecimalPlaces = 8;
+
     /// <summary>
     /// Values <paramref name="position"/> in <paramref name="accountCurrency"/>. <paramref name="prices"/> holds the
     /// price row read for each Instrument (none: no row on or before the day); <paramref name="rates"/> holds the
@@ -30,7 +33,8 @@ public sealed record AccountValuation(
     {
         var currency = Code(accountCurrency);
         var lines = position.Lines
-            .Select(line => Value(position.Day, position.CutAt, line, currency, decimalPlaces, prices, rates, basisChanges))
+            .Select(line => WithCost(
+                Value(position.Day, position.CutAt, line, currency, decimalPlaces, prices, rates, basisChanges), line.Cost))
             .ToList();
 
         // R16: the totals add the Valued lines only; a line that is not valued is never counted as 0.
@@ -112,6 +116,32 @@ public sealed record AccountValuation(
             line.InstrumentId, quantity, line.LedgerQuantity, ValuationLineStatus.Valued, price, marketValue, rate, value);
     }
 
+    /// <summary>
+    /// Cost-on-a-past-day R9–R16: the cost of the day as the position gives it, the average on the quantity the line is
+    /// valued with, and the gain wherever the line has a market value. A cost that is not known changes no status.
+    /// </summary>
+    private static ValuationLine WithCost(ValuationLine line, PositionCost? cost)
+    {
+        if (cost is null)
+        {
+            return line with { CostStatus = ValuationCostStatus.NotRecorded };
+        }
+
+        if (cost.Amount is not { } amount)
+        {
+            return line with { CostStatus = ValuationCostStatus.WalkFault };
+        }
+
+        return line with
+        {
+            CostStatus = ValuationCostStatus.Known,
+            Cost = amount,
+            CostCurrency = Code(cost.Currency),
+            AverageCost = Round(amount / line.Quantity, AverageCostDecimalPlaces),
+            UnrealisedGain = line.MarketValue - amount
+        };
+    }
+
     private static ValuationLine NotValued(
         PositionLine line,
         decimal quantity,
@@ -134,7 +164,8 @@ public sealed record AccountValuation(
 /// <summary>
 /// One Instrument of a valuation (account-valuation R14, R15, R21). Only a <see cref="ValuationLineStatus.Valued"/>
 /// line has a <see cref="Value"/>. <see cref="Quantity"/> differs from <see cref="LedgerQuantity"/> only on a line
-/// R18 restated.
+/// R18 restated. The cost of the day, its currency, the average cost and the unrealised gain are those of
+/// cost-on-a-past-day R9–R16, in the Instrument's quote currency.
 /// </summary>
 public sealed record ValuationLine(
     int InstrumentId,
@@ -144,4 +175,9 @@ public sealed record ValuationLine(
     StoredPrice? Price,
     decimal? MarketValue,
     StoredRate? Fx,
-    decimal? Value);
+    decimal? Value,
+    ValuationCostStatus CostStatus = ValuationCostStatus.NotRecorded,
+    decimal? Cost = null,
+    string? CostCurrency = null,
+    decimal? AverageCost = null,
+    decimal? UnrealisedGain = null);

@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-29
-last_updated: 2026-11-29
+last_updated: 2026-11-30
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../adr/0022-derived-cost-restated-in-place.md
@@ -203,7 +203,7 @@ What the examples show:
 - A write on a Custodial account. The server books it at its own time, and its checks of now stay (R3). Booking a flow at its outside date is roadmap LR7, which is not opened (Q11)
 - The reversal order rule. This slice left it as it was; it went with [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
 - A check of a reverse along a walk, and the `bookedAt` of a Reversal: [reverse-in-any-order](reverse-in-any-order.md) (R26, R27)
-- Cost on a past day: LR5. A date before which nothing is written (period close): LR6. Until then an entry can be dated any time in the past (R5)
+- Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30). A date before which nothing is written (period close): LR6. Until then an entry can be dated any time in the past (R5)
 - Changing or removing a posted row that already fails the check (R34)
 - Restating a fact: the change a `Split` stored, a quantity, a cash amount, a fee, an FX rate, a tax amount (ledger-replay R3)
 - Restating a stored result of the past: a stored report execution keeps its file (ledger-replay R19)
@@ -638,7 +638,7 @@ Confirmed on 2026-11-29, every one as recommended. Each point states the choice,
 Still open, not this slice:
 
 - Reverse in any order, a check of a reverse along the walks, and the `bookedAt` of a Reversal: [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
-- Cost on a past day: LR5
+- Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30)
 - Period close, which would bound how far back an entry and its restatements reach: LR6
 - A TenantAdmin reader of the ledger replay records, and a Back Office page
 - A ratio on a hand `Split`, if refusing an entry before one proves too strict

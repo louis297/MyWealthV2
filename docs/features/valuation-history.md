@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-11-26
+last_updated: 2026-11-30
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -140,7 +140,7 @@ Subtotals, Custodial and All accounts: NZD cash 14,356.60, market value 3,915.00
 - A fold in either report. The Adviser Balances Report stays per currency
 - A relative date in a report schedule ("the last day of the previous month"). A schedule keeps reporting now (R20)
 - A past date for the Customer Transactions Report: it already has a date range
-- Cost, average cost and unrealised gain on a past day (ledger replay)
+- Cost, average cost and unrealised gain on a past day: on the valuation line since [cost-on-a-past-day.md](cost-on-a-past-day.md); a cost column on the report stays out
 - A second rate set, a rate entered by a caller, an inverse pair, a cross rate through a third currency
 - A reporting currency per Customer, or chosen by the reader
 - Changing a stored valuation (valuation-run R10)
@@ -210,7 +210,7 @@ Subtotals, Custodial and All accounts: NZD cash 14,356.60, market value 3,915.00
 | --- | --- |
 | R16 | **Parameter.** `adviser-balances` takes an optional `date` (`yyyy-MM-dd`) beside `adviserId` and `includeClosedAccounts`. Without it the report is the report of now, unchanged (reports R14, §9.2). Not a date → 400 with `errors` key `date`. A date after the last final day of the moment of the request → 400 `date` (`A report for a past date can be made up to the day before yesterday (UTC).`). `date` with `includeClosedAccounts` `true` → 400 `includeClosedAccounts` (`A report for a past date includes every account that held cash or holdings on that day.`). There is no earliest date. |
 | R17 | **Accounts.** With a `date`, every account of the Adviser's Customers (assigned now), of either custody mode and whatever its status. A Custodial account is read from its stored valuation of `date`. An External account is read from the valuation read of `date` (account-valuation §7, `ValueAccount.ForDayAsync`), worked out when the report is generated: the ledger as it stands then (account-valuation R8). A Custodial account expected on `date` (R6) with no stored valuation is listed as one line "Not valued yet" with no figures. An account with cash 0 and no holding on that day is left out, as reports R14 leaves out a zero-balance account. |
-| R18 | **Lines.** The cash line shows the cash of the day in the Account's currency (left out when 0). A holding line is one valuation line: the quantity of the day (with the ledger quantity in brackets when R18 of account-valuation restated it), the price with its date, the market value in the quote currency, and a status for a line that is not `Valued` (labels: NoPrice "No price", StalePrice "Price too old", PriceBeforeCorporateAction "Price from before a corporate action", NegativeQuantity "Quantity below 0", NoRate and StaleRate none). There is no cost column: cost on a past day is not available (account-valuation R17). The order is that of reports §9.2. |
+| R18 | **Lines.** The cash line shows the cash of the day in the Account's currency (left out when 0). A holding line is one valuation line: the quantity of the day (with the ledger quantity in brackets when R18 of account-valuation restated it), the price with its date, the market value in the quote currency, and a status for a line that is not `Valued` (labels: NoPrice "No price", StalePrice "Price too old", PriceBeforeCorporateAction "Price from before a corporate action", NegativeQuantity "Quantity below 0", NoRate and StaleRate none). There is no cost column: the cost of the day is on the valuation line ([cost-on-a-past-day.md](cost-on-a-past-day.md) R17), and the report does not show it yet. The order is that of reports §9.2. |
 | R19 | **Subtotals and header.** Subtotals per custody mode, then "All accounts", per currency, as custody-mode-grouping R12: the cash total, and the market value total of the lines that have a market value. A line with no market value (NoPrice, StalePrice, PriceBeforeCorporateAction, NegativeQuantity, "Not valued yet") is listed and left out. A line with `NoRate` or `StaleRate` has its market value in the quote currency and counts: the report converts nothing. The header shows "Balances at the end of <date> (UTC)", the generation time (`asOf`, unchanged, set by the server) and, when any line has no market value, "Incomplete: <n> holdings not valued, <m> accounts not valued yet. The subtotals leave them out." Under the subtotals: "Custodial accounts: the daily valuation of that day. External accounts: the ledger as it stood when this report was made." |
 | R20 | **Manual only.** `date` is refused on `POST /reports/schedules` and `PUT /reports/schedules/{id}` (400 `date`: `A schedule reports the balances at the time it runs.`). The parameter snapshot of an execution keeps `date`; the execution list shows it with the other parameters. The generator reads the stored valuation of `date` when the job runs; a stored valuation never changes (valuation-run R10), so a repeat of the same request gives the same Custodial figures. |
 
@@ -472,7 +472,7 @@ Still open, not this slice:
 - A series of one Customer on a staff route, and a chart on the Adviser Portal customer page
 - A relative date in a report schedule
 - A fold in a report; a fold of the breakdowns
-- Cost and unrealised gain on a past day (ledger replay)
+- A cost column on the Adviser Balances Report for a past date: the figure is on the valuation line ([cost-on-a-past-day.md](cost-on-a-past-day.md)); showing it is a change to the PDF layout
 - A history of Adviser assignments and of the reporting currency
 
 ---
@@ -482,3 +482,13 @@ Still open, not this slice:
 Made when this spec was accepted (2026-11-26):
 
 [net-worth.md](net-worth.md) (R6: the fold is `folded`, the arrays stay per currency; §2 Out and "Still open": the series and the fold point here; §8.1 `folded`; §9 charts point here), [custody-mode-grouping.md](custody-mode-grouping.md) (Out and "Still open": the history of funds under management is the series here; the fold of funds under management stays open), [valuation-run.md](valuation-run.md) (R26: the expected accounts of R6 here, and "no route reads it" becomes this route; §2 Out and "Still open": V4 points here), [account-valuation.md](account-valuation.md) (§2 Out and "Still open": V4 points here), [reports.md](reports.md) (R14 and §9.2: the optional `date`; §2 Out "Historical as-of snapshots" points here; §7.1 the `date` field; History row), [fx-rates.md](fx-rates.md) (Out: "Net-worth FX fold" points here; R7: a fold catches a missing pair as a valuation does), [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) (a section "Valuation history" with D107–D109; Out "Charts, historical comparison, FX fold" and "Still open: Daily snapshots and historical charts" point here), [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) (D110; Out "Historical as-of snapshots" points here), [customer-portal.md](../customer-portal/customer-portal.md) (a section "Valuation history" with C45–C47; Out and "Still open" charts point here), [bff-adviser-portal.md](bff-adviser-portal.md) and [bff-customer-portal.md](bff-customer-portal.md) (no change to the allow-list; a note that `/net-worth/funds-under-management` is under the existing prefix), [api-design.md](../api-design.md) (§6 the net-worth resource row; §7.18 the series; change log), [domain-model.md](../domain-model.md) (§8.22 `FxFold`), [architecture.md](../architecture.md) (none expected; checked on accept), [function-plan.md](../function-plan.md) (§5.4: the historical series), [glossary.md](../glossary.md) (the review terms become accepted; "Net worth" gains its folded total; "Funds under management" points at the series), [features/README.md](README.md) row status, [future-plans.md](../future-plans.md) §1 (no change: V4 is not a business roadmap step), and [valuation-roadmap.md](../roadmaps/valuation-roadmap.md) (§5 V4, §8; Q7 points here for the read half).
+
+---
+
+## 13. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/valuation-history.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-11-30 | [cost-on-a-past-day.md](cost-on-a-past-day.md) | R18: the report shows no cost column; the figure exists on the valuation line and the report does not show it yet. §2 Out and "Still open" |

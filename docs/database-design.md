@@ -393,6 +393,7 @@ Beyond PK / unique constraints already listed:
 0063_income_summary_report.sql              -- report customer-income-summary (one Reports row, manual only); no table, column or index
 0064_ledger_replays.sql                     -- LedgerReplays, LedgerReplayLegs (tenant composite FKs to Accounts, Instruments, Transactions); no change to TransactionSecurityLegs, Holdings or Transactions
 0065_ledger_replay_causes.sql               -- LedgerReplays.CauseTransactionId (tenant composite FK to Transactions); CK_LedgerReplays_Cause 0–2, CK_LedgerReplays_RanBy, CK_LedgerReplays_CauseTransaction
+0066_stored_valuation_cost.sql              -- StoredValuationLines.CostStatus (default 2), Cost, CostCurrency (FK to Currencies), AverageCost, UnrealisedGain + CHECKs
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -741,7 +742,7 @@ Feature spec: [features/valuation-run.md](features/valuation-run.md) (accepted 2
 
 - `ValuationRuns` — `Id`, `PublicId` (unique), `TenantId`, `ThroughDate date`, `Trigger` (CHECK 0–1), `RanByUserId NULL` (null iff `Trigger = 0`; FK → `Users (Id)`, no composite key because a SystemAdmin has no tenant), `StartedAt`, `CompletedAt NULL`, `AccountsProcessed`, `AccountsFailed`, `DaysValued`, `DaysIncomplete` (CHECK ≥ 0, `DaysIncomplete ≤ DaysValued`), audit. Unique `(TenantId, Id)`. Index `(TenantId, StartedAt DESC)`.
 - `StoredValuations` — `Id bigint`, `TenantId`, `AccountId`, `ValuationDate date`, `Currency char(3)`, `Cash`, `HoldingsValue`, `Total` (`decimal(18,4)`; CHECK `Total = Cash + HoldingsValue`), `Complete bit`, `UnvaluedCount` (CHECK complete iff the count is 0), `ValuationRunId`, `ValuedAt`. No audit columns. Unique `(AccountId, ValuationDate)` and `(TenantId, Id)`. FKs with `TenantId` to `Accounts` and `ValuationRuns`; `Currency` → `Currencies`; RESTRICT. Index `(TenantId, ValuationDate)` INCLUDE `(AccountId, Currency, Total, Complete)` for funds under management of a past day.
-- `StoredValuationLines` — `Id bigint`, `TenantId`, `StoredValuationId`, `InstrumentId`, `Quantity`, `LedgerQuantity` (`decimal(18,8)`), `Status` (CHECK 0–6), `PriceAmount decimal(18,8)`, `PriceCurrency char(3)`, `PriceDate date`, `PriceSource nvarchar(50)` (all four set or all null), `MarketValue decimal(18,4) NULL`, `FxRate decimal(18,8)`, `FxDate date`, `FxSource nvarchar(50)` (all three set or all null), `Value decimal(18,4) NULL` (set iff `Status = 0`). Unique `(StoredValuationId, InstrumentId)`. FKs with `TenantId` to `StoredValuations` and `Instruments`; `PriceCurrency` → `Currencies`; RESTRICT.
+- `StoredValuationLines` — `Id bigint`, `TenantId`, `StoredValuationId`, `InstrumentId`, `Quantity`, `LedgerQuantity` (`decimal(18,8)`), `Status` (CHECK 0–6), `PriceAmount decimal(18,8)`, `PriceCurrency char(3)`, `PriceDate date`, `PriceSource nvarchar(50)` (all four set or all null), `MarketValue decimal(18,4) NULL`, `FxRate decimal(18,8)`, `FxDate date`, `FxSource nvarchar(50)` (all three set or all null), `Value decimal(18,4) NULL` (set iff `Status = 0`); from script `0066`, `CostStatus int` (CHECK 0–2, default 2 `NotRecorded` for the rows that exist), `Cost decimal(18,4) NULL` (`≥ 0`), `CostCurrency char(3) NULL`, `AverageCost decimal(18,8) NULL` (the three set iff `CostStatus = 0`), `UnrealisedGain decimal(18,4) NULL` (set iff `Cost` and `MarketValue` are, and then `MarketValue − Cost`) ([features/cost-on-a-past-day.md](features/cost-on-a-past-day.md) §6.1). Unique `(StoredValuationId, InstrumentId)`. FKs with `TenantId` to `StoredValuations` and `Instruments`; `PriceCurrency` and `CostCurrency` → `Currencies`; RESTRICT.
 
 No back-fill: `ValuedThrough` starts null and the first run values the past. No row is updated or deleted by the platform.
 
@@ -793,6 +794,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-11-28 | `0063` | Tax year income summary (§14): the catalog row `customer-income-summary`; five demo grants ([features/income-summary.md](features/income-summary.md) §6) |
 | 2026-11-29 | `0064` | Ledger replays (§11.23): `LedgerReplays`, `LedgerReplayLegs`; the cost of a releasing leg may be updated by a ledger replay (§11.4, [ADR 0022](adr/0022-derived-cost-restated-in-place.md)) |
 | 2026-11-29 | `0065` | Backdated entries (§11.23): `LedgerReplays.CauseTransactionId`; the causes `Entry` and `Reversal` ([features/backdated-entries.md](features/backdated-entries.md) §6) |
+| 2026-11-30 | `0066` | Cost on a past day (§11.22): `StoredValuationLines.CostStatus`, `Cost`, `CostCurrency`, `AverageCost`, `UnrealisedGain` ([features/cost-on-a-past-day.md](features/cost-on-a-past-day.md) §6) |
 
 ---
 

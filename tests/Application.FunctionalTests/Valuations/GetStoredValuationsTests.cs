@@ -76,7 +76,8 @@ public class GetStoredValuationsTests : TestBase
         item.GetProperty("holdings").EnumerateArray().Select(line => line.GetProperty("symbol").GetString()).ShouldBe(["AAA", "BBB", "CCC"]);
         var ccc = ValuationHttp.Holding(item, "CCC");
         ccc.EnumerateObject().Select(property => property.Name).ShouldBe([
-            "instrumentId", "symbol", "name", "quantity", "ledgerQuantity", "status", "price", "marketValue", "fx", "value"
+            "instrumentId", "symbol", "name", "quantity", "ledgerQuantity", "status", "price", "marketValue", "fx", "value",
+            "costStatus", "cost", "costCurrency", "averageCost", "unrealisedGain"
         ]);
         ccc.GetProperty("instrumentId").GetGuid().ShouldBe(world.World.Ccc);
         ccc.GetProperty("status").GetString().ShouldBe("StalePrice");
@@ -88,6 +89,11 @@ public class GetStoredValuationsTests : TestBase
         ccc.GetProperty("marketValue").ValueKind.ShouldBe(JsonValueKind.Null);
         ccc.GetProperty("fx").ValueKind.ShouldBe(JsonValueKind.Null);
         ccc.GetProperty("value").ValueKind.ShouldBe(JsonValueKind.Null);
+        // Cost-on-a-past-day R16, R24: 200 at 7,600 less the 3,040 that the sale of 80 released; no market value, no gain.
+        ccc.GetProperty("costStatus").GetString().ShouldBe("Known");
+        (ccc.GetProperty("cost").GetDecimal(), ccc.GetProperty("costCurrency").GetString(), ccc.GetProperty("averageCost").GetDecimal())
+            .ShouldBe((4_560.00m, "USD", 38.00m));
+        ccc.GetProperty("unrealisedGain").ValueKind.ShouldBe(JsonValueKind.Null);
         var bbb = ValuationHttp.Holding(item, "BBB");
         bbb.GetProperty("fx").GetProperty("rate").GetDecimal().ShouldBe(1.7310m);
         bbb.GetProperty("fx").GetProperty("source").GetString().ShouldBe("Frankfurter");

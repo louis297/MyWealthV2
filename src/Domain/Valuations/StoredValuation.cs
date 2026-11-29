@@ -76,7 +76,8 @@ public class StoredValuation
 }
 
 /// <summary>One line of a stored valuation: a <see cref="ValuationLine"/> with the price row and the rate row it
-/// read (valuation-run R8). Symbol and name are not stored.</summary>
+/// read (valuation-run R8), and the cost of its day (cost-on-a-past-day R21). Symbol and name are not stored. A line
+/// stored before that slice is <see cref="ValuationCostStatus.NotRecorded"/> (R22).</summary>
 public class StoredValuationLine
 {
     private StoredValuationLine()
@@ -115,11 +116,34 @@ public class StoredValuationLine
 
     public decimal? Value { get; private set; }
 
+    public ValuationCostStatus CostStatus { get; private set; } = ValuationCostStatus.NotRecorded;
+
+    public decimal? Cost { get; private set; }
+
+    public string? CostCurrency { get; private set; }
+
+    public decimal? AverageCost { get; private set; }
+
+    public decimal? UnrealisedGain { get; private set; }
+
     internal static StoredValuationLine From(int tenantId, ValuationLine line)
     {
         if ((line.Status == ValuationLineStatus.Valued) != (line.Value is not null))
         {
             throw new DomainException("A line has a value if and only if it is Valued.");
+        }
+
+        // Cost-on-a-past-day §6.1: the invariants the CHECKs of script 0066 hold.
+        var known = line.CostStatus == ValuationCostStatus.Known;
+        if (known != (line.Cost is not null) || known != (line.CostCurrency is not null) || known != (line.AverageCost is not null)
+            || line.Cost < 0m)
+        {
+            throw new DomainException("A line has a cost, its currency and an average cost, not below 0, if and only if its cost is Known.");
+        }
+
+        if (line.UnrealisedGain != (line.Cost is { } cost && line.MarketValue is { } marketValue ? marketValue - cost : null))
+        {
+            throw new DomainException("A line's unrealised gain is its market value less its cost, when it has both.");
         }
 
         return new StoredValuationLine
@@ -137,7 +161,12 @@ public class StoredValuationLine
             FxRate = line.Fx?.Rate,
             FxDate = line.Fx?.AsOfDate,
             FxSource = line.Fx?.Source,
-            Value = line.Value
+            Value = line.Value,
+            CostStatus = line.CostStatus,
+            Cost = line.Cost,
+            CostCurrency = line.CostCurrency,
+            AverageCost = line.AverageCost,
+            UnrealisedGain = line.UnrealisedGain
         };
     }
 }

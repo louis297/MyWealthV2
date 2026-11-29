@@ -1,6 +1,7 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Ledger;
 using MyWealthV2.Domain.Valuations;
 
 namespace MyWealthV2.Application.Valuations;
@@ -19,7 +20,8 @@ public sealed record AccountPositionRead(AccountPosition Position, IReadOnlyList
 
 /// <summary>
 /// Account valuation R3–R5: the cash legs and the security legs on the Account booked before the day ended, each
-/// Transaction from its own <c>bookedAt</c>, a Reversal too. Reads ignore the tenant filter and name the Account's
+/// Transaction from its own <c>bookedAt</c>, a Reversal too. The ledger quantity and the cost of the day of each line come
+/// from one read of the security legs (cost-on-a-past-day R19). Reads ignore the tenant filter and name the Account's
 /// tenant themselves, so that a <c>worker</c> run can call this with no current tenant.
 /// </summary>
 public class AccountPositions(IApplicationDbContext db) : IAccountPositions
@@ -36,18 +38,47 @@ public class AccountPositions(IApplicationDbContext db) : IAccountPositions
                 select (decimal?)leg.Amount)
             .SumAsync(cancellationToken) ?? 0m;
 
-        // R4: the ledger quantity of each Instrument; a sum of 0 is left out.
-        var quantities = await (
-                from leg in db.TransactionSecurityLegs.IgnoreQueryFilters()
-                join transaction in db.Transactions.IgnoreQueryFilters() on leg.TransactionId equals transaction.Id
+        // R4, cost-on-a-past-day R19: one read of the security legs booked before the day ended, with what the holding
+        // walk needs and the bookedAt of the other Transaction of a reversed pair.
+        var legs = await (
+                from leg in db.TransactionSecurityLegs.IgnoreQueryFilters().AsNoTracking()
+                join transaction in db.Transactions.IgnoreQueryFilters().AsNoTracking() on leg.TransactionId equals transaction.Id
+                join instrument in db.Instruments.IgnoreQueryFilters().AsNoTracking() on leg.InstrumentId equals instrument.Id
+                join pair in db.Transactions.IgnoreQueryFilters().AsNoTracking()
+                    on transaction.ReversedByTransactionId ?? transaction.OriginalTransactionId equals (int?)pair.Id into pairs
+                from pair in pairs.DefaultIfEmpty()
                 where leg.TenantId == account.TenantId && leg.AccountId == account.Id && transaction.BookedAt < end
-                group leg by leg.InstrumentId into grouped
-                select new { InstrumentId = grouped.Key, Quantity = grouped.Sum(leg => leg.Quantity) })
+                select new
+                {
+                    leg.InstrumentId,
+                    instrument.QuoteCurrency,
+                    transaction.Id,
+                    transaction.PublicId,
+                    transaction.BookedAt,
+                    transaction.Type,
+                    Reversed = transaction.ReversedByTransactionId != null,
+                    leg.Quantity,
+                    leg.CostAmount,
+                    PairBookedAt = pair == null ? (DateTimeOffset?)null : pair.BookedAt
+                })
             .ToListAsync(cancellationToken);
-        var lines = quantities
-            .Where(row => row.Quantity != 0m)
-            .OrderBy(row => row.InstrumentId)
-            .Select(row => new PositionLine(row.InstrumentId, row.Quantity))
+
+        // R4: the ledger quantity of each Instrument is the sum of its legs; a sum of 0 is left out. Cost-on-a-past-day
+        // R3, R9, R10: the cost is the holding walk cut at the end of the day.
+        var lines = legs
+            .GroupBy(row => row.InstrumentId)
+            .Select(group => (InstrumentId: group.Key, Quantity: group.Sum(row => row.Quantity), Rows: group.ToList()))
+            .Where(group => group.Quantity != 0m)
+            .OrderBy(group => group.InstrumentId)
+            .Select(group =>
+            {
+                var walk = HoldingWalk.WalkAt(
+                    group.Rows.Select(row => new HoldingLeg(
+                        row.Id, row.PublicId, row.BookedAt, row.Type, row.Reversed, row.Quantity, row.CostAmount, row.PairBookedAt)),
+                    end);
+                return new PositionLine(
+                    group.InstrumentId, group.Quantity, new PositionCost(walk.Cost, group.Rows[0].QuoteCurrency.Trim()));
+            })
             .ToList();
 
         return new AccountPositionRead(new AccountPosition(day, cash, lines), await BasisChangesAsync(account, cancellationToken));

@@ -123,7 +123,12 @@ public class GetStoredValuationQueryHandler(IApplicationDbContext db, ICurrentUs
                     : null,
                 row.Line.MarketValue,
                 row.Line.FxRate is { } rate ? new AccountValuationFxDto(rate, row.Line.FxDate!.Value, row.Line.FxSource!) : null,
-                row.Line.Value))
+                row.Line.Value,
+                row.Line.CostStatus.ToString(),
+                row.Line.Cost,
+                row.Line.CostCurrency,
+                row.Line.AverageCost,
+                row.Line.UnrealisedGain))
             .ToList();
 
         return new StoredValuationDto(

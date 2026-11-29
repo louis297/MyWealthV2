@@ -71,7 +71,8 @@ public class GetAccountValuationTests : TestBase
 
         var aaa = Holding(valuation, "AAA");
         aaa.EnumerateObject().Select(property => property.Name).ShouldBe([
-            "instrumentId", "symbol", "name", "quantity", "ledgerQuantity", "status", "price", "marketValue", "fx", "value"
+            "instrumentId", "symbol", "name", "quantity", "ledgerQuantity", "status", "price", "marketValue", "fx", "value",
+            "costStatus", "cost", "costCurrency", "averageCost", "unrealisedGain"
         ]);
         aaa.GetProperty("instrumentId").GetGuid().ShouldBe(world.Aaa);
         aaa.GetProperty("name").GetString().ShouldBe("AAA fund");

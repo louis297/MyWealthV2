@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-29
-last_updated: 2026-11-29
+last_updated: 2026-11-30
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../adr/0022-derived-cost-restated-in-place.md
@@ -202,7 +202,7 @@ What the examples show:
 - Trying again a broken trade that already ended `NotApplied` (R25)
 - A fill broken after it settled (trade-settlement R27)
 - The cash of a reverse on a Custodial account along a walk. It stays the balance of now and available cash (R17)
-- Cost on a past day: roadmap LR5. A date before which nothing is reversed (period close): LR6, Q10. Until then a Transaction of any age can be reversed
+- Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (roadmap LR5, accepted 2026-11-30). A date before which nothing is reversed (period close): LR6, Q10. Until then a Transaction of any age can be reversed
 - Changing or removing a posted row that already fails a check (R29)
 - Restating a fact or a stored result of the past (ledger-replay R3, R19)
 - The valuation of a past day. It reads the ledger as booked: a day between a Transaction and its Reversal shows the original (account-valuation R5)
@@ -235,7 +235,7 @@ What the examples show:
 | R3 | **Who may reverse (roadmap Q6).** Nobody new. By hand: every source on an External account, source `Manual` on a Custodial account, and never an `Adjustment` (transaction-source R13, R15; adjustment-review R15). A flow reverses its own write through the Domain. Only the order rule goes. |
 | R4 | **The order rule goes.** [ledger-write-guards](../fixes/ledger-write-guards.md) Decision 1 is replaced. A Transaction with a security leg can be reversed whatever was written or booked after it on its holdings, when the reverse check holds: R8–R12 for each holding, and R13–R16 for the cash of a hand reverse on an External account. "Latest security activity" names no rule any more. |
 | R5 | **One Reversal; two requests (roadmap Q7).** A reverse posts one Reversal with one opposite leg per original leg. There is one Reversal per original, a Reversal is not reversed, and there is no partial reverse (posting R11, leg-accounts R12). "Cancel and rebook" is a reverse and a new entry, in the order that the checks allow (examples 4 and 5). |
-| R6 | **The `bookedAt` of a Reversal** is the platform time, read after the Account locks, on both custody modes, by hand and by a flow, as today. A Reversal is an event of the day it is made and is never placed in the past. The holding walk and the cash walk of an External account leave the pair out, so they do not read it. A read as booked shows the original from its own `bookedAt` to that of its Reversal (account-valuation R5, roadmap Q8). |
+| R6 | **The `bookedAt` of a Reversal** is the platform time, read after the Account locks, on both custody modes, by hand and by a flow, as today. A Reversal is an event of the day it is made and is never placed in the past. The holding walk and the cash walk of an External account leave the pair out, so they do not read it. A read as booked shows the original from its own `bookedAt` to that of its Reversal, with its quantity and its cost (account-valuation R5, [cost-on-a-past-day](cost-on-a-past-day.md) R5, roadmap Q8). |
 | R7 | **The place of the original.** The order is that of the walks (ledger-check R4): `bookedAt`, then the internal Transaction id. A leg or a step **after the original** is one that falls later in this order. |
 
 ### 4.2 The holding check
@@ -552,7 +552,7 @@ Confirmed on 2026-11-29, every one as recommended. Each point states the choice,
 
 Still open, not this slice:
 
-- Cost on a past day: LR5
+- Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30)
 - Period close, which would bound how far back a reverse reaches (roadmap Q10): LR6
 - One command for "cancel and rebook", when a portal page needs it (roadmap Q7)
 - A `reversible` field, if the sentence of the 400 proves not enough

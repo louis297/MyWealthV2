@@ -12,8 +12,14 @@ internal static class LedgerExamples
     internal static DateTimeOffset At(int month, int day, int hour = 1) => new(2026, month, day, hour, 0, 0, TimeSpan.Zero);
 
     internal static HoldingLeg Leg(
-        int id, DateTimeOffset bookedAt, TransactionType type, decimal quantity, decimal cost, bool reversed = false) =>
-        new(id, PublicId(id), bookedAt, type, reversed, quantity, cost);
+        int id,
+        DateTimeOffset bookedAt,
+        TransactionType type,
+        decimal quantity,
+        decimal cost,
+        bool reversed = false,
+        DateTimeOffset? pair = null) =>
+        new(id, PublicId(id), bookedAt, type, reversed, quantity, cost, pair);
 
     internal static Guid PublicId(int id) => new($"00000000-0000-0000-0000-{id:D12}");
 
@@ -173,6 +179,30 @@ internal static class LedgerExamples
         Leg(1, At(8, 3), TransactionType.Buy, 100m, 1000m),
         Leg(2, At(8, 4), TransactionType.Buy, 100m, 2000m),
         Leg(3, At(8, 5), TransactionType.Sell, -50m, -750m)
+    ];
+
+    /// <summary>Cost-on-a-past-day example 1: A1…A7 on L1 / PPP, in the order of their dates. A5 is reversed by A7 on
+    /// 27 March, after A6; <paramref name="a6Cost"/> is −585 as the ledger replay of the reverse left it, or −612 as
+    /// posted.</summary>
+    internal static IReadOnlyList<HoldingLeg> CostExample1(decimal a6Cost = -585m) =>
+    [
+        Leg(1, At(3, 2), TransactionType.Buy, 100m, 1000m),
+        Leg(2, At(3, 5), TransactionType.Buy, 100m, 1600m),
+        Leg(3, At(3, 10), TransactionType.Sell, -40m, -520m),
+        Leg(4, At(3, 16), TransactionType.Split, 160m, 0m),
+        Leg(5, At(3, 18), TransactionType.StockIn, 30m, 300m, reversed: true, pair: At(3, 27)),
+        Leg(6, At(3, 24), TransactionType.Sell, -90m, a6Cost),
+        Leg(7, At(3, 27), TransactionType.Reversal, -30m, -300m, pair: At(3, 18))
+    ];
+
+    /// <summary>Cost-on-a-past-day example 3: F1…F3 and X1 on M1 / RRR.SIM, after the break of F1 restated F3 to
+    /// −1,000.</summary>
+    internal static IReadOnlyList<HoldingLeg> CostExample3 =>
+    [
+        Leg(1, At(8, 3), TransactionType.Buy, 100m, 1000m, reversed: true, pair: At(8, 6)),
+        Leg(2, At(8, 4), TransactionType.Buy, 100m, 2000m),
+        Leg(3, At(8, 5), TransactionType.Sell, -50m, -1000m),
+        Leg(4, At(8, 6), TransactionType.Reversal, -100m, -1000m, pair: At(8, 3))
     ];
 
     /// <summary>The legs after <paramref name="transactionId"/> is reversed by a Reversal with the internal id

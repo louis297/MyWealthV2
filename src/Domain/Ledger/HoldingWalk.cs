@@ -3,6 +3,9 @@ namespace MyWealthV2.Domain.Ledger;
 /// <summary>
 /// What the holding walk needs of one security leg (ledger-check §5). <paramref name="TransactionId"/> is the internal
 /// <c>Transactions.Id</c>, which rises in the order of writing; it is the second ordering key (R4) and is not on the wire.
+/// <paramref name="PairBookedAt"/> is the <c>bookedAt</c> of the other Transaction of a reversed pair: of the Reversal
+/// when the Transaction is reversed, of the original when the leg is of a Reversal, or none. Only
+/// <see cref="HoldingWalk.WalkAt"/> reads it (cost-on-a-past-day §5).
 /// </summary>
 public sealed record HoldingLeg(
     int TransactionId,
@@ -11,7 +14,8 @@ public sealed record HoldingLeg(
     TransactionType Type,
     bool Reversed,
     decimal Quantity,
-    decimal Cost);
+    decimal Cost,
+    DateTimeOffset? PairBookedAt = null);
 
 /// <summary>
 /// One step of a holding walk (R13): the leg, whether it releases cost, the quantity and the cost after it, the cost it
@@ -84,11 +88,31 @@ public static class HoldingWalk
     public static bool IsLeftOut(HoldingLeg leg) => leg.Reversed || leg.Type == TransactionType.Reversal;
 
     /// <summary>R4–R13. The function sorts its input itself.</summary>
-    public static HoldingWalkResult Walk(IEnumerable<HoldingLeg> legs)
+    public static HoldingWalkResult Walk(IEnumerable<HoldingLeg> legs) => Walk(legs.ToList(), IsLeftOut);
+
+    /// <summary>
+    /// Cost-on-a-past-day R3–R8: the walk of the legs booked before <paramref name="cutAt"/>. A reversed Transaction and
+    /// its Reversal are left out only when both are booked before the cut; otherwise each is walked as its type says, so a
+    /// Reversal without its original is a fact leg (R6). Every reversed leg and every Reversal must carry
+    /// <see cref="HoldingLeg.PairBookedAt"/>. The steps, the release and the faults are those of <see cref="Walk(IEnumerable{HoldingLeg})"/>.
+    /// </summary>
+    public static HoldingWalkResult WalkAt(IEnumerable<HoldingLeg> legs, DateTimeOffset cutAt)
     {
-        var all = legs.ToList();
+        // R4: a leg booked at or after the cut is not read.
+        var inCut = legs.Where(leg => leg.BookedAt < cutAt).ToList();
+        if (inCut.Any(leg => IsLeftOut(leg) && leg.PairBookedAt is null))
+        {
+            throw new DomainException("A cut walk needs the bookedAt of the other Transaction of every reversed pair.");
+        }
+
+        // R5: a pair is left out only when both of its Transactions are booked before the cut.
+        return Walk(inCut, leg => IsLeftOut(leg) && leg.PairBookedAt < cutAt);
+    }
+
+    private static HoldingWalkResult Walk(List<HoldingLeg> all, Func<HoldingLeg, bool> leftOut)
+    {
         var walked = all
-            .Where(leg => !IsLeftOut(leg))
+            .Where(leg => !leftOut(leg))
             .OrderBy(leg => leg.BookedAt)
             .ThenBy(leg => leg.TransactionId)
             .ToList();
