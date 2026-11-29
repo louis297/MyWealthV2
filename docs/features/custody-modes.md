@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-17
-last_updated: 2026-11-26
+last_updated: 2026-11-29
 related:
   - account-custody-mode.md
   - tenant-custody-modes.md
@@ -97,7 +97,7 @@ Three invariants hold:
 **Out — not built**
 
 - Changing the custody mode of an existing account. Moving outside assets onto the platform is a migration batch or an in-kind transfer, not a change of mode (ADR 0020 item 2)
-- Checking a past `bookedAt` on an External account against the balance on that date (backdating; [ledger-write-guards](../fixes/ledger-write-guards.md) Out of scope)
+- Checking a past `bookedAt` on an External account against the balance on that date (backdating): closed by [backdated-entries](backdated-entries.md) (accepted 2026-11-29), which checks every hand entry on an External account at its own place
 - A database constraint for I2 or for "an Active assignment is on a Custodial account". Both are held in Domain and Application
 - Any change to `Other`, `Property` or `Credit`
 - A rule matrix or capability list on the account item. The portals keep their own copy of the matrix; the server is the authority
@@ -192,11 +192,11 @@ Money that leaves a Custodial account for the Customer's own outside bank accoun
 | ID | Rule |
 | --- | --- |
 | R10 | **Custodial: the server sets `bookedAt`.** When the leg accounts are Custodial, a body that includes `bookedAt` → 400 with `errors.BookedAt` and the message `bookedAt cannot be set on a Custodial account. The server sets it.` This holds for any value, including the current time. It applies to `POST /transactions`, `POST /transactions/transfer`, `POST /transactions/fx` and `POST /transactions/fx/quote`. `"bookedAt": null` is the same as leaving the field out. On `POST /transactions` the matrix runs first (R6). Every platform-side flow, and the approval of an adjustment request, books at the platform time when it posts (ADR 0021 rule 10, adjustment-review R9). |
-| R11 | **External: the caller sets `bookedAt`.** It is required on the three create routes, with `Z` or an offset, and not later than the server clock plus 5 minutes (posting R24). Missing → 400 with `errors.BookedAt`. The "required" check is in the handler, because it needs the Account; the future check is in the validators. The offset rule is [utc-instants](../fixes/utc-instants.md). |
+| R11 | **External: the caller sets `bookedAt`.** It is required on the three create routes, with `Z` or an offset, and not later than the server clock plus 5 minutes (posting R24). Missing → 400 with `errors.BookedAt`. The "required" check is in the handler, because it needs the Account; the future check is in the validators. The offset rule is [utc-instants](../fixes/utc-instants.md). Every hand entry on an External account then gets the entry check of [backdated-entries](backdated-entries.md) R2–R19 at its own place, and one with a security leg ends with a ledger replay of its holding (R18). |
 | R12 | **The server's time.** For a Custodial write the handler reads the clock once from `TimeProvider`, after every leg account is locked (leg-accounts R11). That instant is the stored `BookedAt`, and it is the date for every lookup the write makes, such as the FX rate and its staleness on a conversion (fx-conversions R9, R10). An idempotent replay returns the original id and does not read the clock again. The request hash does not include it. The ledger check walks a Custodial account by `bookedAt` like any other and expects no holding to differ, since the order of writing is the order of its walk ([ledger-check.md](ledger-check.md) R21). |
 | R13 | **Domain.** The `Transaction` factories keep their `bookedAt` parameter and do not read the custody mode. R10–R12 are request rules in Application, the same split as [ledger-write-guards](../fixes/ledger-write-guards.md) Decision 7. Only the test seed builds dated history on a Custodial account. |
 
-Why the server sets the time: a caller who can choose `bookedAt` on a Custodial account can post a withdrawal dated before the deposit that funds it, and can choose the price date of a trade. The ledger cannot check a balance as of a date. Taking the choice away closes this on Custodial accounts without that check. The cost is that nothing on a Custodial account can be dated in the past, and that history there can be built only by the seed.
+Why the server sets the time: a caller who can choose `bookedAt` on a Custodial account can post a withdrawal dated before the deposit that funds it, and can choose the price date of a trade. On an External account the ledger checks a balance and a quantity as of a date ([backdated-entries](backdated-entries.md) R6–R19). A Custodial account keeps the server's time all the same (ledger-replay roadmap Q11): its flows book at the time they process their record, and taking the choice away closes this there without the check. The cost is that nothing on a Custodial account can be dated in the past, and that history there can be built only by the seed.
 
 ### 4.5 Portfolios
 
@@ -453,3 +453,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-11-26 | [valuation-run.md](valuation-run.md) | §9.1: the demo Custodial account gains a Sell and a TransferIn and is opened on the day of its funding |
 | 2026-11-27 | [external-income.md](external-income.md) | R5: `Dividend` allowed by hand on an External account on its own route. §4.2.1: the Custodial `Dividend` message on that route |
 | 2026-11-29 | [ledger-check.md](ledger-check.md) | R12: the ledger check walks Custodial accounts by `bookedAt` and expects no difference |
+| 2026-11-29 | [backdated-entries.md](backdated-entries.md) | R11: the entry check on a hand entry of an External account. §2: the backdating line is closed. Under R13: the ledger checks a balance as of a date on an External account; a Custodial account keeps the server's time |

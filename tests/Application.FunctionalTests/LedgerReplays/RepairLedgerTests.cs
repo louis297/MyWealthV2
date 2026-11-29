@@ -10,6 +10,7 @@ using MyWealthV2.Infrastructure.Data;
 using static MyWealthV2.Application.FunctionalTests.LedgerChecks.LedgerCheckHttp;
 using static MyWealthV2.Application.FunctionalTests.LedgerReplays.LedgerReplayHttp;
 using static MyWealthV2.Application.FunctionalTests.Valuations.ValuationHttp;
+using static MyWealthV2.Application.FunctionalTests.LedgerChecks.PostedBeforeTheEntryCheck;
 
 namespace MyWealthV2.Application.FunctionalTests.LedgerReplays;
 
@@ -139,16 +140,15 @@ public class RepairLedgerTests : TestBase
     }
 
     [Test]
-    public async Task Example4_ACostBelow0_IsRepaired_AndTheRefusedStockInIsThenAccepted()
+    public async Task Example4_ACostBelow0_IsRepaired_AndAStockInIsThenAccepted()
     {
+        // Before the entry check this StockIn was refused ("Holding cost cannot be negative."); it now ends with a
+        // ledger replay of its own (backdated-entries R18, R21), so the repair runs first.
         var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
         var token = tokens.AccessToken;
         var world = await Example4Async(token, customer.PublicId);
         (await HoldingAsync(world.AccountId, world.InstrumentId)).ShouldBeNull();
         var stockIn = Security(world.AccountId, "StockIn", world.InstrumentId, 10m, "2026-02-06T01:00:00Z", cost: 100m);
-        var refused = await CustodialHttp.PostAsync(token, stockIn);
-        refused.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await refused.Content.ReadAsStringAsync()).ShouldContain("Holding cost cannot be negative.");
 
         var result = await RepairAsync(tenant.PublicId);
 
@@ -170,7 +170,8 @@ public class RepairLedgerTests : TestBase
         var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
         var world = await Example2Async(tokens.AccessToken, customer.PublicId);
         await RepairAsync(tenant.PublicId);
-        await PostAsync(tokens.AccessToken, Trade(world.AccountId, "Buy", world.InstrumentId, 100m, 12.00m, "2026-03-22T01:00:00Z"));
+        // Written as before the entry check: through the route it would be placed by date and rebuild the holding.
+        await InsertSecurityAsync(world.AccountId, "Buy", world.InstrumentId, 100m, "2026-03-22T01:00:00Z", price: 12.00m);
         (await HoldingAsync(world.AccountId, world.InstrumentId)).ShouldBe((330m, 2695m));
 
         var result = await RepairAsync(tenant.PublicId);

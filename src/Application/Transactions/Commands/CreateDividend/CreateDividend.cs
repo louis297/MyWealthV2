@@ -388,6 +388,10 @@ public class CreateDividendCommandHandler(
             body,
             DateTimeOffset.UtcNow));
         await db.SaveChangesAsync(cancellationToken);
+
+        // Backdated entries R2, R7: a hand dividend is covered by the entry check; its net is at least 0, so the check
+        // finds nothing to refuse.
+        await EntryCashCheck.EnsureAsync(db, tenant.Id, account.Id, transaction.Id, cancellationToken);
         return new IdempotentResult(201, body);
     }
 

@@ -23,7 +23,16 @@ public sealed record CashStep(
     decimal BalanceAfter);
 
 /// <summary>The result of a cash walk (R16): the steps, the balance at the end and the first step below 0, or none.</summary>
-public sealed record CashWalkResult(IReadOnlyList<CashStep> Steps, decimal Balance, CashStep? FirstBelowZero);
+public sealed record CashWalkResult(IReadOnlyList<CashStep> Steps, decimal Balance, CashStep? FirstBelowZero)
+{
+    /// <summary>Backdated-entries R8: the first step at or after the step of <paramref name="transactionId"/> whose
+    /// balance is below 0, or none.</summary>
+    public CashStep? FirstBelowZeroFrom(int transactionId)
+    {
+        var from = Steps.ToList().FindIndex(step => step.TransactionId == transactionId);
+        return from < 0 ? null : Steps.Skip(from).FirstOrDefault(step => step.BalanceAfter < 0m);
+    }
+}
 
 /// <summary>
 /// The cash walk (ledger-check R14–R16): the cash legs of one Account, one step per Transaction, in the order

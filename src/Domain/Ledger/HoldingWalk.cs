@@ -44,6 +44,19 @@ public sealed record HoldingWalkResult(
     public int DifferingLegs => Steps.Count(step => step.Differs);
 }
 
+/// <summary>
+/// Backdated-entries R12: the position of a holding at the place of an entry. <see cref="Cost"/> is <c>null</c> when the
+/// walk has a fault before the place (<see cref="FaultBefore"/>, R17). <see cref="LaterStatedQuantity"/> is the first
+/// walked <c>Split</c>, <c>Bonus</c> or <c>Scrip</c> leg after the place (R16). <see cref="Backdated"/> says whether a
+/// walked leg falls after the place (R5).
+/// </summary>
+public sealed record HoldingPosition(
+    decimal Quantity,
+    decimal? Cost,
+    HoldingWalkFault? FaultBefore,
+    HoldingLeg? LaterStatedQuantity,
+    bool Backdated);
+
 /// <summary>The faults of a holding walk, in the order they are tested at a step (R11).</summary>
 public enum HoldingWalkFaultKind
 {
@@ -124,6 +137,28 @@ public static class HoldingWalk
         return new HoldingWalkResult(
             steps, quantity, fault is null ? cost : null, all.Count - walked.Count, fault);
     }
+
+    /// <summary>Backdated-entries R4, R12: the walk cut after every leg whose <c>BookedAt</c> is not later than
+    /// <paramref name="bookedAt"/>.</summary>
+    public static HoldingPosition PositionAt(IEnumerable<HoldingLeg> legs, DateTimeOffset bookedAt)
+    {
+        var all = legs.ToList();
+
+        // R4: a new entry has the highest id, so a leg of the same instant falls before its place.
+        var before = Walk(all.Where(leg => leg.BookedAt <= bookedAt));
+        var later = all
+            .Where(leg => leg.BookedAt > bookedAt && !IsLeftOut(leg))
+            .OrderBy(leg => leg.BookedAt)
+            .ThenBy(leg => leg.TransactionId)
+            .ToList();
+        var stated = later.FirstOrDefault(leg => IsStatedQuantity(leg.Type));
+        return new HoldingPosition(before.Quantity, before.Cost, before.Fault, stated, later.Count > 0);
+    }
+
+    /// <summary>Backdated-entries R16: a <c>Split</c>, <c>Bonus</c> or <c>Scrip</c> leg stores a change worked out from
+    /// a stated total.</summary>
+    public static bool IsStatedQuantity(TransactionType type) =>
+        type is TransactionType.Split or TransactionType.Bonus or TransactionType.Scrip;
 
     /// <summary>R11, after <c>ReleaseFromNothing</c>: the faults of the state after a leg, in their order.</summary>
     private static HoldingWalkFaultKind? Fault(decimal quantity, decimal cost) =>

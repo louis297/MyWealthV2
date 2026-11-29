@@ -21,6 +21,12 @@ import { InterestPostingBlock } from "@/features/interest/InterestPostingBlock";
 import { useGetTransactionQuery } from "@/features/transactions/transactionsApi";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 
+/** backdated-entries D115: the legs a ledger replay caused by this entry or reversal restated. */
+function laterSalesSentence(type: string, restatedLegs: number) {
+  const subject = type === "Reversal" ? "This reversal" : "This entry";
+  return `${subject} changed the cost of ${restatedLegs} later ${restatedLegs === 1 ? "sale" : "sales"}.`;
+}
+
 function isNotFound(error: unknown) {
   return typeof error === "object" && error !== null && "status" in error && error.status === 404;
 }
@@ -143,6 +149,10 @@ export function TransactionDetailPage() {
             {data.adjustment ? (
               <p className="text-muted-foreground text-sm">{`Reason: ${adjustmentReasonLabel(data.adjustment.reason)}`}</p>
             ) : null}
+            {data.ledgerReplay ? (
+              // backdated-entries D115.
+              <p className="text-muted-foreground text-sm">{laterSalesSentence(data.type, data.ledgerReplay.restatedLegs)}</p>
+            ) : null}
             {canReverse(data) ? <ReverseTransactionButton id={data.id} /> : null}
             {data.cash.length > 0 ? (
               <Table aria-label="Cash legs">
@@ -180,6 +190,40 @@ export function TransactionDetailPage() {
                         ) : null}
                       </TableCell>
                       <TableCell>{leg.currency}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            ) : null}
+            {data.security.length > 0 ? (
+              // backdated-entries D114: the security legs, with the posted cost of a restated one.
+              <Table aria-label="Security legs">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Account</TableHead>
+                    <TableHead>Quantity</TableHead>
+                    <TableHead>Cost</TableHead>
+                    <TableHead>Currency</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.security.map((leg, index) => (
+                    <TableRow key={`${leg.accountId}-${leg.instrumentId}-${index}`}>
+                      <TableCell>
+                        <Link to={`/accounts/${leg.accountId}`} className={recordLinkClass}>
+                          {leg.accountId}
+                        </Link>
+                      </TableCell>
+                      <TableCell>{leg.quantity}</TableCell>
+                      <TableCell>
+                        <p>{formatAmount(leg.cost, 2)}</p>
+                        {leg.restated ? (
+                          <p className="text-muted-foreground text-xs">
+                            {`Cost restated. Posted as ${formatAmount(Math.abs(leg.restated.postedCost), 2)}.`}
+                          </p>
+                        ) : null}
+                      </TableCell>
+                      <TableCell>{leg.costCurrency}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

@@ -48,8 +48,11 @@ export type TransactionSecurity = {
   customerId: string;
   instrumentId: string;
   quantity: number;
+  /** The cost the leg stores now. */
   cost: number;
   costCurrency: string;
+  /** backdated-entries R31: on a leg a ledger replay restated, the cost it was posted with and the last restatement. */
+  restated?: { postedCost: number; restatedAt: string } | null;
 };
 
 export type TransactionFx = {
@@ -107,6 +110,8 @@ export type Transaction = {
   dividend?: TransactionDividend | null;
   /** in-kind-transfers R38: on a posting of an in-kind transfer and its Reversal; otherwise null. */
   inKindTransfer?: TransactionInKindTransfer | null;
+  /** backdated-entries R31: on a Transaction that caused a ledger replay, the legs it restated; otherwise null. */
+  ledgerReplay?: { restatedLegs: number } | null;
 };
 
 /** in-kind-transfers R38: the transfer behind a StockIn or StockOut. The counterparty account is masked. */

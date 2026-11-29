@@ -656,3 +656,58 @@ describe("TransactionDetailPage payout (withdrawals D48)", () => {
     expect(screen.queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
   });
 });
+
+
+describe("TransactionDetailPage restated legs (backdated-entries D114, D115)", () => {
+  const path = `/transactions/${originalId}`;
+  const routes = [{ path: "/transactions/:id", element: <TransactionDetailPage /> }];
+  const leg = original.security[0];
+
+  function serve(item: object): Handler {
+    return (request) => (request.method === "GET" && request.url.endsWith(path) ? json({ ...original, ...item }) : undefined);
+  }
+
+  beforeEach(() => {
+    stubBrowser(path);
+  });
+
+  it("lists each security leg with its quantity, cost and cost currency", async () => {
+    renderFees(user(), routes, path, serve({ security: [{ ...leg, restated: null }], ledgerReplay: null }));
+
+    const legs = within(await screen.findByRole("table", { name: "Security legs" }));
+    const row = within(legs.getByText("50").closest("tr") as HTMLElement);
+    expect(row.getByText("750.00")).toBeInTheDocument();
+    expect(row.getByText("USD")).toBeInTheDocument();
+    expect(screen.queryByText(/Cost restated/)).not.toBeInTheDocument();
+    expect(screen.queryByText(/changed the cost of/)).not.toBeInTheDocument();
+  });
+
+  it("shows the posted cost under the cost of a restated leg", async () => {
+    renderFees(
+      user(),
+      routes,
+      path,
+      serve({
+        type: "Sell",
+        security: [{ ...leg, quantity: -40, cost: -520, restated: { postedCost: -400, restatedAt: "2026-11-30T02:10:00Z" } }],
+        ledgerReplay: null,
+      }),
+    );
+
+    const legs = within(await screen.findByRole("table", { name: "Security legs" }));
+    expect(legs.getByText("-520.00")).toBeInTheDocument();
+    expect(legs.getByText("Cost restated. Posted as 400.00.")).toBeInTheDocument();
+  });
+
+  it("says how many later sales an entry changed", async () => {
+    renderFees(user(), routes, path, serve({ ledgerReplay: { restatedLegs: 2 } }));
+
+    expect(await screen.findByText("This entry changed the cost of 2 later sales.")).toBeInTheDocument();
+  });
+
+  it("says it of a reversal, with one sale", async () => {
+    renderFees(user(), routes, path, serve({ type: "Reversal", ledgerReplay: { restatedLegs: 1 } }));
+
+    expect(await screen.findByText("This reversal changed the cost of 1 later sale.")).toBeInTheDocument();
+  });
+});

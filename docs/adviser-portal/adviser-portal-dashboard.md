@@ -158,7 +158,7 @@ Unchanged from the BFF cut. Probe is still `GET /api/users/me`. 401 does not ref
 | D9 | Missing / dead session → authorize flow. Wrong-role leftover → `/forbidden`. |
 | D10 | Adviser posts a Buy on an Open External Brokerage account with the price it was executed at (D22); cash and quantity update. A 400 is shown on the form. On a Custodial account a trade is an order (D69). |
 | D11 | Adviser posts a Sell that would take quantity or cash negative → 400; original stays. Successful Sell reduces quantity at average cost and increases cash. |
-| D12 | Adviser posts StockIn / StockOut (no cash) and Split / Bonus / Scrip (new total quantity, cost unchanged). Wrong body fields → 400. |
+| D12 | Adviser posts StockIn / StockOut (no cash) and Split / Bonus / Scrip (new total quantity, cost unchanged). The Split / Bonus / Scrip quantity is labelled "New total quantity from the booked date", with the help text "The quantity the holding had after this event, on the date you book it."; the form does not compare it with the quantity held now ([backdated-entries](../features/backdated-entries.md) R14). Wrong body fields → 400. |
 | D13 | Adviser reverses a posted Buy / Sell / Split. Original remains; new reverse transaction appears. The Reverse button is hidden when `reversedByTransactionId` is not null or `type` is `Reversal`. Already reversed → 400. A security transaction that is not the latest security activity on its holding → 400; the page shows the sentence the same way ([ledger-write-guards](../fixes/ledger-write-guards.md)). Idempotency-Key required; replay returns the same id. |
 | D14 | Forms omit `tenantId` for TenantAdmin / Adviser. Closed account or Disabled Customer on create / reverse → 400. Bank / Cash refuse security types. |
 
@@ -490,6 +490,15 @@ Field rules: [external-income](../features/external-income.md). Calls: `POST /tr
 | D112 | On an External account the type selector of D18 offers "Interest", whose form has an "Amount (<Account currency>)" input (posting R20: either sign without tax), "Booked at", Memo, Reference and the "Tax withheld" list of D111, with amounts in the Account currency and Kind "RWT", "NRWT" or "Foreign tax". With at least one row the amount input is labelled "Gross interest" and must be above 0, and "Net <amount>" is shown under the list. The POST carries `taxes` only when the list has a row. |
 | D113 | `/transactions/:id` of a hand-entered dividend shows what D100 shows for a Custodial one, with these differences: the Source line (D26) reads "Entered by hand"; there is no link to a corporate action; the shares line reads "<quantity> shares × <amountPerShare>" or, with no amount per share, "<quantity> shares"; a date that was not entered is not shown; Reverse is offered by D27. A hand-entered `Interest` with tax shows Gross, each tax as "<kind label> <rate> %" with its amount, and Net. The transactions list and account activity show "Dividend <symbol>" or "Interest" with the net and "incl. tax <amount>" under it, as D61. |
 
+### Backdated entries on External accounts
+
+Field rules: [backdated-entries](../features/backdated-entries.md). Calls: `GET /transactions/{id}`, whose item has `security[].restated` and `ledgerReplay` (R31). The forms already show the sentence of a 400 under the empty `errors` key, so the new refusals need no change. On a Custodial account nothing changes.
+
+| ID | Behaviour |
+| --- | --- |
+| D114 | `/transactions/:id` lists the security legs of the item, each with its quantity and its cost in the cost currency. A leg with `restated` shows "Cost restated. Posted as <postedCost>." under its cost, the posted cost without its sign and with 2 decimal places ("Posted as 400.00."). |
+| D115 | `/transactions/:id` of a Transaction with `ledgerReplay` shows "This entry changed the cost of <restatedLegs> later sales." ("1 later sale" for one), or "This reversal changed the cost of …" on a `Reversal`. The transactions list shows no mark. |
+
 ## Tests
 
 Portal tests assert routes, role visibility, and that the Dashboard consumes the net-worth shape. Do not re-prove backend isolation or net-worth aggregation rules here.
@@ -538,3 +547,4 @@ What changed in this file after it was accepted. Each row is a subsection of "Ac
 | 2026-11-26 | [valuation-history](../features/valuation-history.md) | Valuation history |
 | 2026-11-26 | — | The amendments became the subsections above, and the rows they changed (D10, D15, D18, D26, D27, D29, D31, D39, D44, D53, D69) now state the current behaviour. No behaviour changed |
 | 2026-11-27 | [external-income](../features/external-income.md) | Income on External accounts |
+| 2026-11-29 | [backdated-entries](../features/backdated-entries.md) | D12: the label of the split form. Backdated entries on External accounts (D114, D115) |

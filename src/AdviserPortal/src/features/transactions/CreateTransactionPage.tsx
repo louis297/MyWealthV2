@@ -3,6 +3,7 @@ import { Link, useNavigate, useParams, useSearchParams } from "react-router";
 import { Messages, Muted, Page, PageHeading, recordLinkClass, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { FieldDescription } from "@/components/ui/field";
 import { SelectItem } from "@/components/ui/select";
 import { useGetAccountHoldingsQuery, useGetAccountQuery } from "@/features/accounts/accountsApi";
 import { allowsManualEntry, isCustodial, transferSentence } from "@/features/accounts/custodyRules";
@@ -151,6 +152,7 @@ export function CreateTransactionPage() {
   const [type, setType] = useState(() => initialType(params.get("type")));
   const [instrumentId, setInstrumentId] = useState("");
   const [quantity, setQuantity] = useState("");
+  const statedQuantity = type === "Split" || type === "Bonus" || type === "Scrip";
   const [cost, setCost] = useState("");
   const [price, setPrice] = useState("");
   const [fee, setFee] = useState("");
@@ -485,11 +487,18 @@ export function CreateTransactionPage() {
                     </SelectField>
                     <TextField
                       id="transaction-quantity"
-                      label={type === "Split" || type === "Bonus" || type === "Scrip" ? "New total quantity" : "Quantity"}
+                      label={statedQuantity ? "New total quantity from the booked date" : "Quantity"}
                       value={quantity}
                       onChange={(event) => setQuantity(event.target.value)}
+                      aria-describedby={statedQuantity ? "transaction-quantity-help" : undefined}
                       required
                     />
+                    {statedQuantity ? (
+                      // backdated-entries D12: the total from the booked date; not compared with the quantity held now.
+                      <FieldDescription id="transaction-quantity-help">
+                        The quantity the holding had after this event, on the date you book it.
+                      </FieldDescription>
+                    ) : null}
                     {callerNumbers ? (
                       <>
                         <TextField

@@ -4,8 +4,8 @@ using MyWealthV2.Domain.Entities;
 
 namespace MyWealthV2.Infrastructure.Data.Configurations;
 
-/// <summary>Ledger replay §6.1: one record per ledger replay of one holding (script 0064). No RowVersion: a record never
-/// changes.</summary>
+/// <summary>Ledger replay §6.1: one record per ledger replay of one holding (scripts 0064, 0065). No RowVersion: a record
+/// never changes.</summary>
 public class LedgerReplayConfiguration : IEntityTypeConfiguration<LedgerReplay>
 {
     public void Configure(EntityTypeBuilder<LedgerReplay> builder)
@@ -38,6 +38,13 @@ public class LedgerReplayConfiguration : IEntityTypeConfiguration<LedgerReplay>
             .WithMany()
             .HasForeignKey(replay => replay.RanByUserId)
             .OnDelete(DeleteBehavior.Restrict);
+        // Backdated-entries §6.1 (script 0065): the entry or the Reversal that caused the record.
+        builder.HasIndex(replay => replay.CauseTransactionId).HasFilter("[CauseTransactionId] IS NOT NULL");
+        builder.HasOne<Transaction>()
+            .WithMany()
+            .HasForeignKey(replay => replay.CauseTransactionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_LedgerReplays_Transactions_TenantId_CauseTransactionId");
         builder.HasMany(replay => replay.Legs)
             .WithOne()
             .HasForeignKey(leg => leg.LedgerReplayId)

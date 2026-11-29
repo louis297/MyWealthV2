@@ -392,6 +392,7 @@ Beyond PK / unique constraints already listed:
 0062_fif_report.sql                         -- report customer-fif (one Reports row, manual only); no table, column or index
 0063_income_summary_report.sql              -- report customer-income-summary (one Reports row, manual only); no table, column or index
 0064_ledger_replays.sql                     -- LedgerReplays, LedgerReplayLegs (tenant composite FKs to Accounts, Instruments, Transactions); no change to TransactionSecurityLegs, Holdings or Transactions
+0065_ledger_replay_causes.sql               -- LedgerReplays.CauseTransactionId (tenant composite FK to Transactions); CK_LedgerReplays_Cause 0–2, CK_LedgerReplays_RanBy, CK_LedgerReplays_CauseTransaction
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -748,7 +749,7 @@ No back-fill: `ValuedThrough` starts null and the first run values the past. No 
 
 Feature spec: [features/ledger-replay.md](features/ledger-replay.md) (accepted 2026-11-29) §6, [ADR 0022](adr/0022-derived-cost-restated-in-place.md). Script `0064_ledger_replays.sql`:
 
-- `LedgerReplays` — `Id`, `PublicId` (unique), `TenantId`, `AccountId`, `InstrumentId` (tenant composite FKs to `Accounts` and `Instruments`; `UNIQUE (TenantId, Id)`), `Cause` (CHECK 0–0, widened by a later script), `RanByUserId NULL` (not null when `Cause = 0`; FK → `Users (Id)`, no composite key because a SystemAdmin has no tenant), `ReplayedAt`, `Quantity decimal(18,8)` (CHECK `≥ 0`), `CostCurrency char(3)` (FK → `Currencies`), `CostBefore`, `CostAfter` (`decimal(18,4)`; CHECK `CostAfter ≥ 0` and `Quantity > 0 OR CostAfter = 0`), `ProjectionQuantityBefore NULL`, `ProjectionCostBefore NULL` (both set or both null), `RestatedLegs` (CHECK `≥ 0`), audit columns. No `RowVersion`. Indexes `(TenantId, ReplayedAt DESC)` and `(AccountId, InstrumentId, ReplayedAt DESC)`.
+- `LedgerReplays` — `Id`, `PublicId` (unique), `TenantId`, `AccountId`, `InstrumentId` (tenant composite FKs to `Accounts` and `Instruments`; `UNIQUE (TenantId, Id)`), `Cause` (CHECK 0–0, widened to 0–2 by `0065`), `RanByUserId NULL` (not null when `Cause = 0`; FK → `Users (Id)`, no composite key because a SystemAdmin has no tenant), `ReplayedAt`, `Quantity decimal(18,8)` (CHECK `≥ 0`), `CostCurrency char(3)` (FK → `Currencies`), `CostBefore`, `CostAfter` (`decimal(18,4)`; CHECK `CostAfter ≥ 0` and `Quantity > 0 OR CostAfter = 0`), `ProjectionQuantityBefore NULL`, `ProjectionCostBefore NULL` (both set or both null), `RestatedLegs` (CHECK `≥ 0`), audit columns. No `RowVersion`. Indexes `(TenantId, ReplayedAt DESC)` and `(AccountId, InstrumentId, ReplayedAt DESC)`. Script `0065_ledger_replay_causes.sql` ([features/backdated-entries.md](features/backdated-entries.md) §6.1, accepted 2026-11-29) adds `CauseTransactionId int NULL` (tenant composite FK `(TenantId, CauseTransactionId)` → `Transactions (TenantId, Id)`; filtered index `(CauseTransactionId)` where it is set), widens `Cause` to 0–2 (`Repair`, `Entry`, `Reversal`), requires `RanByUserId` when `Cause` is 0 or 1, and adds `CK_LedgerReplays_CauseTransaction`: `CauseTransactionId` is null when `Cause = 0` and not null when it is 1 or 2. No back-fill.
 - `LedgerReplayLegs` — `Id bigint`, `TenantId`, `LedgerReplayId`, `TransactionId` (tenant composite FKs to `LedgerReplays` and `Transactions`), `CostBefore`, `CostAfter` (`decimal(18,4)`; CHECK `CostAfter ≤ 0` and `CostBefore <> CostAfter`). Unique `(LedgerReplayId, TransactionId)`; index `(TransactionId)`. No audit columns, `PublicId` or `RowVersion`.
 
 All FKs RESTRICT. No back-fill. No row of either table is updated or deleted by the platform. `TransactionSecurityLegs`, `Holdings` and `Transactions` get no column, constraint, index or trigger.
@@ -791,6 +792,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-11-28 | `0062` | FIF report (§14): the catalog row `customer-fif` ([features/fif-report.md](features/fif-report.md) §6) |
 | 2026-11-28 | `0063` | Tax year income summary (§14): the catalog row `customer-income-summary`; five demo grants ([features/income-summary.md](features/income-summary.md) §6) |
 | 2026-11-29 | `0064` | Ledger replays (§11.23): `LedgerReplays`, `LedgerReplayLegs`; the cost of a releasing leg may be updated by a ledger replay (§11.4, [ADR 0022](adr/0022-derived-cost-restated-in-place.md)) |
+| 2026-11-29 | `0065` | Backdated entries (§11.23): `LedgerReplays.CauseTransactionId`; the causes `Entry` and `Reversal` ([features/backdated-entries.md](features/backdated-entries.md) §6) |
 
 ---
 

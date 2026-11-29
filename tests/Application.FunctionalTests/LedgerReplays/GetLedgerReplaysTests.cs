@@ -3,6 +3,7 @@ using MyWealthV2.Application.FunctionalTests.Accounts;
 using static MyWealthV2.Application.FunctionalTests.LedgerChecks.LedgerCheckHttp;
 using static MyWealthV2.Application.FunctionalTests.LedgerReplays.LedgerReplayHttp;
 using static MyWealthV2.Application.FunctionalTests.Valuations.ValuationHttp;
+using static MyWealthV2.Application.FunctionalTests.LedgerChecks.PostedBeforeTheEntryCheck;
 
 namespace MyWealthV2.Application.FunctionalTests.LedgerReplays;
 
@@ -36,6 +37,7 @@ public class GetLedgerReplaysTests : TestBase
         instrument.GetProperty("name").GetString().ShouldBe("BBB fund");
         instrument.GetProperty("quoteCurrency").GetString().ShouldBe("USD");
         item.GetProperty("cause").GetString().ShouldBe("Repair");
+        item.GetProperty("causeTransactionId").ValueKind.ShouldBe(JsonValueKind.Null);
         item.GetProperty("replayedAt").GetDateTimeOffset().ShouldBeInRange(before, after);
         item.GetProperty("ranBy").GetProperty("id").GetGuid().ShouldBe(person.Id);
         item.GetProperty("ranBy").GetProperty("name").GetString().ShouldBe(person.Name);
@@ -65,8 +67,9 @@ public class GetLedgerReplaysTests : TestBase
         var aaa = await Custody.CustodialHttp.CreateInstrumentAsync(token, "AAA", "USD", price: null);
         await PostAsync(token, Security(account, "StockIn", aaa, 100m, "2026-01-01T01:00:00Z", cost: 1000m));
         var late = await PostAsync(token, Security(account, "StockOut", aaa, 50m, "2026-01-20T01:00:00Z"));
-        await PostAsync(token, Security(account, "StockIn", aaa, 100m, "2026-01-05T01:00:00Z", cost: 3000m));
-        var early = await PostAsync(token, Security(account, "StockOut", aaa, 10m, "2026-01-10T01:00:00Z"));
+        // Written as before the entry check, which places these two by date.
+        await InsertSecurityAsync(account, "StockIn", aaa, 100m, "2026-01-05T01:00:00Z", cost: 3000m);
+        var early = await InsertSecurityAsync(account, "StockOut", aaa, 10m, "2026-01-10T01:00:00Z");
         var id = Rebuilt(await RepairAsync(tenant.PublicId)).Single().GetProperty("id").GetGuid();
 
         var item = await ItemAsync(id);
@@ -109,7 +112,7 @@ public class GetLedgerReplaysTests : TestBase
         items.Select(AccountOf).ShouldBe([newer.AccountId, older.AccountId]);
         items.Select(item => item.TryGetProperty("legs", out var legs)).ShouldAllBe(hasLegs => !hasLegs);
         var itemOfFirst = await ItemAsync(first);
-        foreach (var name in new[] { "id", "tenantId", "account", "instrument", "cause", "replayedAt", "ranBy", "quantity", "costCurrency", "costBefore", "costAfter", "projectionBefore", "restatedLegs" })
+        foreach (var name in new[] { "id", "tenantId", "account", "instrument", "cause", "causeTransactionId", "replayedAt", "ranBy", "quantity", "costCurrency", "costBefore", "costAfter", "projectionBefore", "restatedLegs" })
         {
             items[1].GetProperty(name).GetRawText().ShouldBe(itemOfFirst.GetProperty(name).GetRawText(), name);
         }
@@ -154,4 +157,26 @@ public class GetLedgerReplaysTests : TestBase
     }
 
     private static List<Guid> Ids(JsonElement list) => Items(list).Select(item => item.GetProperty("id").GetGuid()).ToList();
+
+    [Test]
+    public async Task AnEntryAndAReversal_NameTheTransactionThatCausedThem_OnTheListAndTheItem()
+    {
+        var world = await Transactions.BackdatedHttp.BackdatedExample1Async();
+        var t5 = await Valuations.ValuationHttp.PostAsync(world.Token, Transactions.BackdatedHttp.T5(world));
+        var x1 = await Transactions.BackdatedHttp.CreatedAsync(await Custody.CustodialHttp.ReverseAsync(world.Token, t5));
+
+        var items = Items(await ListAsync(world.TenantPublicId));
+
+        items.Select(item => item.GetProperty("causeTransactionId").ValueKind).ShouldBe([JsonValueKind.String, JsonValueKind.String]);
+        items.Select(item => (item.GetProperty("cause").GetString(), item.GetProperty("causeTransactionId").GetGuid()))
+            .ShouldBe([("Reversal", x1), ("Entry", t5)]);
+        var entry = await ItemAsync(items[1].GetProperty("id").GetGuid());
+        entry.GetProperty("cause").GetString().ShouldBe("Entry");
+        entry.GetProperty("causeTransactionId").GetGuid().ShouldBe(t5);
+        entry.GetProperty("legs").EnumerateArray().Select(leg => (leg.GetProperty("costBefore").GetDecimal(), leg.GetProperty("costAfter").GetDecimal()))
+            .ShouldBe([(-400m, -520m), (-300m, -390m)]);
+        var reversal = await ItemAsync(items[0].GetProperty("id").GetGuid());
+        reversal.GetProperty("causeTransactionId").GetGuid().ShouldBe(x1);
+        reversal.GetProperty("projectionBefore").GetProperty("quantity").GetDecimal().ShouldBe(130m);
+    }
 }

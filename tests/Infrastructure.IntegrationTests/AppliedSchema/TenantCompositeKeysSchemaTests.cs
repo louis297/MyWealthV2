@@ -814,18 +814,26 @@ public class TenantCompositeKeysSchemaTests
         ("FK_LedgerReplayLegs_LedgerReplays_TenantId_LedgerReplayId", "LedgerReplays",
             LedgerReplayRow("{p}", "@{p}_tenant", "@{p}_brokerage", "@{p}_instrument") + LedgerReplayLegRow(replay: "@{p}_replay")),
         ("FK_LedgerReplayLegs_Transactions_TenantId_TransactionId", "Transactions",
-            LedgerReplayRow() + LedgerReplayLegRow(transaction: "@{p}_buy"))
+            LedgerReplayRow() + LedgerReplayLegRow(transaction: "@{p}_buy")),
+        ("FK_LedgerReplays_Transactions_TenantId_CauseTransactionId", "Transactions",
+            LedgerReplayRow(cause: "1", causeTransaction: "@{p}_buy"))
     ];
 
-    /// <summary>A ledger replay record in <c>@{prefix}_replay</c> (script 0064); one argument names a row of the other
-    /// tenant.</summary>
+    /// <summary>A ledger replay record in <c>@{prefix}_replay</c> (scripts 0064, 0065); one argument names a row of the
+    /// other tenant.</summary>
     private static string LedgerReplayRow(
-        string prefix = "a", string tenant = "@a_tenant", string account = "@a_brokerage", string instrument = "@a_instrument") => $"""
+        string prefix = "a",
+        string tenant = "@a_tenant",
+        string account = "@a_brokerage",
+        string instrument = "@a_instrument",
+        string cause = "0",
+        string causeTransaction = "NULL") => $"""
         INSERT INTO [LedgerReplays]
-            ([PublicId], [TenantId], [AccountId], [InstrumentId], [Cause], [RanByUserId], [ReplayedAt], [Quantity], [CostCurrency],
-             [CostBefore], [CostAfter], [ProjectionQuantityBefore], [ProjectionCostBefore], [RestatedLegs], [Created], [CreatedBy])
-        VALUES (NEWID(), {tenant}, {account}, {instrument}, 0, @a_adviser, SYSDATETIMEOFFSET(), 1, 'USD', 20, 10, 1, 20, 1,
-                SYSDATETIMEOFFSET(), N'test');
+            ([PublicId], [TenantId], [AccountId], [InstrumentId], [Cause], [RanByUserId], [CauseTransactionId], [ReplayedAt], [Quantity],
+             [CostCurrency], [CostBefore], [CostAfter], [ProjectionQuantityBefore], [ProjectionCostBefore], [RestatedLegs], [Created],
+             [CreatedBy])
+        VALUES (NEWID(), {tenant}, {account}, {instrument}, {cause}, @a_adviser, {causeTransaction}, SYSDATETIMEOFFSET(), 1, 'USD', 20,
+                10, 1, 20, 1, SYSDATETIMEOFFSET(), N'test');
         DECLARE @{prefix}_replay int = SCOPE_IDENTITY();
 
         """;

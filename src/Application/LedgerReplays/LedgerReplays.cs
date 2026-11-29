@@ -10,8 +10,8 @@ namespace MyWealthV2.Application.LedgerReplays;
 public sealed record LedgerReplayResult(HoldingRebuildPlan Plan, LedgerReplay? Record);
 
 /// <summary>
-/// Replays one holding (ledger-replay §7). Roadmap LR3 and LR4 call the same method inside the database transaction of
-/// the entry or the Reversal that causes the replay.
+/// Replays one holding (ledger-replay §7). A hand entry and a hand reverse on an External account call the same method
+/// inside their own database transaction (backdated-entries R18, R25).
 /// </summary>
 public interface ILedgerReplays
 {
@@ -19,6 +19,10 @@ public interface ILedgerReplays
     /// R15, R16, R20–R22: must be called inside a database transaction that already holds the lock on the Account row.
     /// Reads the legs and the <c>Holdings</c> row, plans, and on <c>Rebuilt</c> restates the legs, writes the row and
     /// adds the record. It does not commit.
+    /// Backdated-entries R18–R21, R29: with <paramref name="causeTransactionId"/>, the entry or the Reversal whose legs
+    /// were just saved, the row is stale, so the plan is made as if it agreed: <c>Unchanged</c> writes the row from the
+    /// legs and no record, <c>Rebuilt</c> records the row as read as <c>projectionBefore</c>, and <c>Fault</c> or
+    /// <c>Unbalanced</c> write nothing and leave the decision to the caller.
     /// </summary>
     Task<LedgerReplayResult> ReplayHoldingAsync(
         int tenantId,
@@ -26,7 +30,8 @@ public interface ILedgerReplays
         int instrumentId,
         LedgerReplayCause cause,
         int? ranByUserId,
-        CancellationToken cancellationToken);
+        CancellationToken cancellationToken,
+        int? causeTransactionId = null);
 }
 
 /// <summary>
@@ -43,36 +48,31 @@ public sealed class LedgerReplays(IApplicationDbContext db, TimeProvider time) :
         int instrumentId,
         LedgerReplayCause cause,
         int? ranByUserId,
-        CancellationToken cancellationToken)
+        CancellationToken cancellationToken,
+        int? causeTransactionId = null)
     {
         // R16: the plan is made from what is read here, after the lock.
-        var rows = await (
-                from leg in db.TransactionSecurityLegs.IgnoreQueryFilters().AsNoTracking()
-                join transaction in db.Transactions.IgnoreQueryFilters().AsNoTracking() on leg.TransactionId equals transaction.Id
-                where leg.TenantId == tenantId && transaction.TenantId == tenantId
-                                               && leg.AccountId == accountId && leg.InstrumentId == instrumentId
-                select new
-                {
-                    transaction.Id,
-                    transaction.PublicId,
-                    transaction.BookedAt,
-                    transaction.Type,
-                    Reversed = transaction.ReversedByTransactionId != null,
-                    leg.Quantity,
-                    leg.CostAmount
-                })
-            .ToListAsync(cancellationToken);
-        var legs = rows
-            .Select(row => new HoldingLeg(row.Id, row.PublicId, row.BookedAt, row.Type, row.Reversed, row.Quantity, row.CostAmount))
-            .ToList();
+        var legs = await HoldingPositions.ReadLegsAsync(db, tenantId, accountId, instrumentId, cancellationToken);
         var projection = await db.Holdings.IgnoreQueryFilters().AsNoTracking()
             .Where(row => row.TenantId == tenantId && row.AccountId == accountId && row.InstrumentId == instrumentId)
             .Select(row => new HoldingFigure(row.Quantity, row.CostAmount))
             .SingleOrDefaultAsync(cancellationToken);
 
-        var plan = HoldingRebuild.Plan(legs, projection);
+        // Backdated-entries R18, R29: the new leg has made the row stale, so the plan takes the row as agreeing and the
+        // record keeps the row as it was read.
+        var planned = causeTransactionId is null
+            ? projection
+            : new HoldingFigure(legs.Sum(leg => leg.Quantity), legs.Sum(leg => leg.Cost));
+        var plan = HoldingRebuild.Plan(legs, planned) with { ProjectionBefore = projection };
         if (plan.Outcome != HoldingRebuildOutcome.Rebuilt)
         {
+            // Backdated-entries R20: nothing to restate, so the row is written from the legs, with no record.
+            if (causeTransactionId is not null && plan.Outcome == HoldingRebuildOutcome.Unchanged)
+            {
+                await HoldingProjection.SyncAsync(db, tenantId, accountId, [instrumentId], cancellationToken);
+                await db.SaveChangesAsync(cancellationToken);
+            }
+
             // R25: nothing is written when nothing is rebuilt.
             return new LedgerReplayResult(plan, null);
         }
@@ -99,7 +99,7 @@ public sealed class LedgerReplays(IApplicationDbContext db, TimeProvider time) :
             .Select(row => row.QuoteCurrency)
             .SingleAsync(cancellationToken);
         var record = LedgerReplay.Record(
-            plan, tenantId, accountId, instrumentId, cause, ranByUserId, time.GetUtcNow(), costCurrency.Trim());
+            plan, tenantId, accountId, instrumentId, cause, ranByUserId, time.GetUtcNow(), costCurrency.Trim(), causeTransactionId);
         db.LedgerReplays.Add(record);
 
         // R22: the legs, the row and the record are saved in the caller's database transaction.

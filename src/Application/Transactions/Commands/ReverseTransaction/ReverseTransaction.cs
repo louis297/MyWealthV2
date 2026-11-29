@@ -5,10 +5,12 @@ using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.LedgerReplays;
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Exceptions;
+using MyWealthV2.Domain.Ledger;
 using MyWealthV2.Domain.ValueObjects;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
@@ -42,7 +44,8 @@ public class ReverseTransactionCommandHandler(
     IApplicationDbContext db,
     ICurrentUser currentUser,
     TimeProvider time,
-    ICurrencyCatalog currencies)
+    ICurrencyCatalog currencies,
+    ILedgerReplays ledgerReplays)
     : IRequestHandler<ReverseTransactionCommand, IdempotentResult>
 {
     public async Task<IdempotentResult> Handle(ReverseTransactionCommand request, CancellationToken cancellationToken)
@@ -187,14 +190,33 @@ public class ReverseTransactionCommandHandler(
         {
             try
             {
+                // Custody modes R9: every leg account has the same custody mode, so the first one decides.
+                var external = loaded.LegAccounts[0].Account.CustodyMode == CustodyMode.External;
                 foreach (var account in reversal.SecurityLegs.GroupBy(leg => leg.AccountId))
                 {
-                    await HoldingProjection.SyncAsync(
-                        db,
-                        loaded.Transaction.TenantId,
-                        account.Key,
-                        account.Select(leg => leg.InstrumentId),
-                        cancellationToken);
+                    foreach (var instrumentId in account.Select(leg => leg.InstrumentId).Distinct())
+                    {
+                        if (external)
+                        {
+                            // Backdated entries R25, R26: a ledger replay of the holding with the pair left out; on
+                            // Fault or Unbalanced the Reversal stands and the row is written from the legs, as before.
+                            var replay = await ledgerReplays.ReplayHoldingAsync(
+                                loaded.Transaction.TenantId,
+                                account.Key,
+                                instrumentId,
+                                LedgerReplayCause.Reversal,
+                                currentUser.Person?.Id,
+                                cancellationToken,
+                                reversal.Id);
+                            if (replay.Plan.Outcome is not (HoldingRebuildOutcome.Fault or HoldingRebuildOutcome.Unbalanced))
+                            {
+                                continue;
+                            }
+                        }
+
+                        await HoldingProjection.SyncAsync(
+                            db, loaded.Transaction.TenantId, account.Key, [instrumentId], cancellationToken);
+                    }
                 }
 
                 await db.SaveChangesAsync(cancellationToken);

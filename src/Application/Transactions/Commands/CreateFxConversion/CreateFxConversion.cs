@@ -239,6 +239,12 @@ public class CreateFxConversionCommandHandler(
             DateTimeOffset.UtcNow));
         await db.SaveChangesAsync(cancellationToken);
 
+        // Backdated entries R10: between two External accounts the from Account is checked; the to Account receives.
+        if (pair.From.CustodyMode == CustodyMode.External)
+        {
+            await EntryCashCheck.EnsureAsync(db, tenant.Id, pair.From.Id, transaction.Id, cancellationToken);
+        }
+
         var fromSumAfter = await TransactionCash.SumAsync(db, pair.From.Id, cancellationToken);
         if (fromSumAfter < 0)
         {
