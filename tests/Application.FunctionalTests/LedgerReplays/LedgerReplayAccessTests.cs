@@ -234,6 +234,42 @@ public class LedgerReplayAccessTests : TestBase
         (await GetListAsync(tokens.AccessToken, null)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
+    [Test]
+    public async Task Item_ATenantAdmin_ReadsARecordOfTheOwnTenant_AndAnotherTenantsOrAMissingOneIs404()
+    {
+        // tenant-admin-ledger-reads example 1 row 8; R10.
+        var (acme, _, acmeCustomer, tara) = await AccountHttp.SignInTenantAdmin();
+        var (birch, _, birchCustomer, ben) = await AccountHttp.SignInTenantAdmin(
+            "Birch Advisory", "birch-advisory", "ben@birch.example",
+            adviserEmail: "ann@birch.example", customerEmail: "ned@birch.example");
+        await Example2Async(tara.AccessToken, acmeCustomer.PublicId);
+        await Example2Async(ben.AccessToken, birchCustomer.PublicId, "Birch E2");
+        var acmeId = Rebuilt(await RepairAsync(acme.PublicId)).Single().GetProperty("id").GetGuid();
+        var birchId = Rebuilt(await RepairAsync(birch.PublicId)).Single().GetProperty("id").GetGuid();
+
+        var own = await ReadOkAsync(await GetItemAsync(tara.AccessToken, acmeId));
+
+        own.GetRawText().ShouldBe((await ItemAsync(acmeId)).GetRawText());
+        (await GetItemAsync(tara.AccessToken, birchId)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await GetItemAsync(ben.AccessToken, acmeId)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await GetItemAsync(tara.AccessToken, Guid.NewGuid())).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ReadOkAsync(await GetItemAsync(ben.AccessToken, birchId))).GetProperty("tenantId").GetGuid().ShouldBe(birch.PublicId);
+    }
+
+    [Test]
+    public async Task Item_ATenantAdminOfADisabledTenant_Returns403()
+    {
+        // tenant-admin-ledger-reads R3.
+        var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        await Example2Async(tokens.AccessToken, customer.PublicId);
+        var id = Rebuilt(await RepairAsync(tenant.PublicId)).Single().GetProperty("id").GetGuid();
+        (await GetItemAsync(tokens.AccessToken, id)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await BankFeed.TenantDisabler.DisableAsync(tenant.Id);
+
+        (await GetItemAsync(tokens.AccessToken, id)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
     [TestCase(null)]
     [TestCase("")]
     [TestCase("not-a-guid")]

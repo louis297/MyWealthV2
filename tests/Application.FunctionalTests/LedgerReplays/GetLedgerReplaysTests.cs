@@ -249,6 +249,23 @@ public class GetLedgerReplaysTests : TestBase
         Ids(page).ShouldBe([all[2]]);
     }
 
+    [Test]
+    public async Task ARecordReadByATenantAdmin_EqualsTheOneASystemAdminReads_WithItsLegsInTheOrderOfTheWalk()
+    {
+        // tenant-admin-ledger-reads R10, R11; ledger-replay R38: the item of example 2, with the SystemAdmin as ranBy.
+        var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        var world = await Example2Async(tokens.AccessToken, customer.PublicId);
+        var id = Rebuilt(await RepairAsync(tenant.PublicId)).Single().GetProperty("id").GetGuid();
+        var system = await SystemAdminAsync();
+
+        var asTenantAdmin = await ReadOkAsync(await GetItemAsync(tokens.AccessToken, id));
+
+        asTenantAdmin.GetRawText().ShouldBe((await ItemAsync(id)).GetRawText());
+        asTenantAdmin.GetProperty("ranBy").GetProperty("name").GetString().ShouldBe(system.Name);
+        asTenantAdmin.GetProperty("legs").EnumerateArray().Select(leg => leg.GetProperty("transactionId").GetGuid())
+            .ShouldBe([world.B["B2"], world.B["B7"]]);
+    }
+
     private static List<Guid> Ids(JsonElement list) => Items(list).Select(item => item.GetProperty("id").GetGuid()).ToList();
 
     [Test]
