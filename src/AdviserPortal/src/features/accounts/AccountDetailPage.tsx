@@ -55,6 +55,7 @@ import { type TransactionCash, useGetTransactionsQuery } from "@/features/transa
 import { formatMoney, sumAmounts } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 import { BookedAtCell } from "@/features/transactions/BookedAtCell";
+import { accruedInterestNote } from "@/features/interest/interestText";
 import { cn } from "cn";
 
 function isStatus(error: unknown, status: number) {
@@ -443,6 +444,7 @@ export function AccountDetailPage() {
               // interest-run D62: interest accrued and not yet paid, to 4 decimals.
               <DetailItem label="Interest accrued, not yet paid">
                 {`${(data.accruedInterest ?? 0).toFixed(4)} ${data.currency}${data.interestAccruedThrough ? ` up to ${data.interestAccruedThrough}` : ""}`}
+                <span className="text-muted-foreground mt-1 block text-xs">{accruedInterestNote}</span>
               </DetailItem>
             ) : null}
           </DetailGrid>

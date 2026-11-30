@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { type InterestRun, useGetInterestRunsQuery } from "@/features/interest/interestApi";
-import { runsForbiddenSentence, triggerLabel } from "@/features/interest/interestText";
+import { runsForbiddenSentence, runsNote, triggerLabel } from "@/features/interest/interestText";
 import { problemStatus } from "@/features/statementLines/statementLineLabels";
 import { Pager } from "@/shared/components/Pager";
 import { formatMoney } from "@/shared/format/money";
@@ -35,6 +35,7 @@ export function InterestRunsPage() {
         <Muted>{runsForbiddenSentence}</Muted>
       ) : (
         <>
+          <Muted>{runsNote}</Muted>
           <Card className="gap-0 py-0">
             <CardContent className="px-0">
               <Table aria-label="Interest runs">
