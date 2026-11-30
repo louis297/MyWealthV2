@@ -72,6 +72,6 @@ export function notValuedReason(status: string, quoteCurrency: string, accountCu
 }
 
 /** VD12: the note under the table for the lines whose cost is not known (cost-on-a-past-day R10). */
-export function faultNote(_symbols: string[]): string {
-  return "";
+export function faultNote(symbols: string[]): string {
+  return `The cost of ${symbols.join(", ")} is not known: the history of the holding cannot be followed in date order. Ask the platform team to run the ledger check.`;
 }

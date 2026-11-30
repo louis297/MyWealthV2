@@ -12,7 +12,7 @@ import {
   useGetAccountValuationOfDayQuery,
   useGetStoredValuationOfDayQuery,
 } from "@/features/accounts/accountsApi";
-import { dayEndText, dayRefusal, notValuedReason, pageDay, unvaluedSentence, whichRead } from "@/features/accountValuation/valuationDay";
+import { dayEndText, dayRefusal, faultNote, notValuedReason, pageDay, unvaluedSentence, whichRead } from "@/features/accountValuation/valuationDay";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { rateLine } from "@/features/transactions/fxFormat";
 import { formatMoney } from "@/shared/format/money";
@@ -179,6 +179,20 @@ function Under({ children }: { children: string }) {
   return <p className="text-muted-foreground text-xs whitespace-normal">{children}</p>;
 }
 
+/** VD12: the cost by `costStatus`. */
+function costText(item: ValuationHolding, costCurrency: string, places: (code: string) => number | undefined) {
+  switch (item.costStatus) {
+    case "Known":
+      return item.cost !== null ? figure(item.cost, costCurrency, places(costCurrency), 4) : "—";
+    case "WalkFault":
+      return "Not known";
+    case "NotRecorded":
+      return "Not stored";
+    default:
+      return "—";
+  }
+}
+
 /** VD9–VD11: one line of the day, as the server gives it. The page works out no figure. */
 function Line({
   item,
@@ -236,7 +250,7 @@ function Line({
         {marketValue && (item.status !== "Valued" || item.fx) ? <Under>{marketValue}</Under> : null}
         {rate ? <Under>{rate}</Under> : null}
       </TableCell>
-      <TableCell>{item.costStatus === "Known" && item.cost !== null ? figure(item.cost, costCurrency, places(costCurrency), 4) : "—"}</TableCell>
+      <TableCell>{costText(item, costCurrency, places)}</TableCell>
       <TableCell>{item.averageCost !== null ? figure(item.averageCost, costCurrency, places(costCurrency), 8) : "—"}</TableCell>
       <TableCell>
         {item.unrealisedGain !== null ? figure(item.unrealisedGain, costCurrency, places(costCurrency), 4) : "—"}
@@ -245,7 +259,7 @@ function Line({
   );
 }
 
-/** VD9: one row per holding of the day, in the order the server gives. */
+/** VD9: one row per holding of the day, in the order the server gives; VD12, VD13: the notes under the table. */
 function Lines({
   valuation,
   places,
@@ -253,29 +267,47 @@ function Lines({
   valuation: AccountValuation;
   places: (code: string) => number | undefined;
 }) {
+  const faults = valuation.holdings.filter((item) => item.costStatus === "WalkFault").map((item) => item.symbol);
+  const notStored = valuation.holdings.some((item) => item.costStatus === "NotRecorded");
   return (
-    <Card className="gap-0 py-0">
-      <CardContent className="px-0">
-        <Table aria-label="Holdings">
-          <TableHeader>
-            <TableRow>
-              <TableHead>Instrument</TableHead>
-              <TableHead>Quantity</TableHead>
-              <TableHead>Price</TableHead>
-              <TableHead>{`Value (${valuation.currency})`}</TableHead>
-              <TableHead>Cost</TableHead>
-              <TableHead>Average cost</TableHead>
-              <TableHead>Unrealised gain</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {valuation.holdings.map((item) => (
-              <Line key={item.instrumentId} item={item} day={valuation.date} currency={valuation.currency} places={places} />
-            ))}
-          </TableBody>
-        </Table>
-      </CardContent>
-    </Card>
+    <>
+      <Card className="gap-0 py-0">
+        <CardContent className="px-0">
+          <Table aria-label="Holdings">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Instrument</TableHead>
+                <TableHead>Quantity</TableHead>
+                <TableHead>Price</TableHead>
+                <TableHead>{`Value (${valuation.currency})`}</TableHead>
+                <TableHead>Cost</TableHead>
+                <TableHead>Average cost</TableHead>
+                <TableHead>Unrealised gain</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {valuation.holdings.map((item) => (
+                <Line key={item.instrumentId} item={item} day={valuation.date} currency={valuation.currency} places={places} />
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+        <p>
+          {`Cost, average cost and unrealised gain are in the currency each instrument is quoted in. They are not converted into ${valuation.currency}, and they have no total.`}
+        </p>
+        {faults.length > 0 ? <p>{faultNote(faults)}</p> : null}
+        {notStored ? (
+          <div>
+            <p>The cost was not stored with this day: the day was stored before the platform kept cost.</p>
+            <Link to={`?date=${valuation.date}&read=ledger`} className="underline underline-offset-4">
+              Work this day out from the ledger now
+            </Link>
+          </div>
+        ) : null}
+      </div>
+    </>
   );
 }
 
