@@ -1,6 +1,6 @@
 ---
 title: Back Office — Ledger check and repair
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-11-30
@@ -30,7 +30,7 @@ Today a SystemAdmin calls the ledger check and the ledger repair from Scalar and
 
 This cut needs **no server change**: no route, field, permission or problem code. The Back Office client reads one field it ignores today, `closedThrough` on the Tenant item. So it is a portal spec and not a Feature Spec (point 1).
 
-**Status is `review`.** It is not a build contract. The fourteen points of "Points to confirm" are recommendations. The changes listed in "Changes to other docs" are a plan; they are made when this file is accepted.
+**Status is `accepted`** (2026-11-30). It is the build contract of this cut. The fourteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
 
 Backend prerequisites (landed):
 
@@ -322,11 +322,11 @@ Do not re-prove here what the server decides: the walk, the status of a holding,
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative.
+Accepted 2026-11-30 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
-1. **A portal spec of the Back Office, not a Feature Spec and not rows in the page contract.** Recommended: the cut changes no route, field, permission or table, so there is nothing for a Feature Spec to hold (roadmap §10.3). A file of its own, as the instruments pages have, can stay in `review` until it is confirmed; rows added to the accepted [back-office.md](back-office.md) would be a build contract at once. Alternative: write the rows straight into back-office.md as `BO36` and on.
+1. **A portal spec of the Back Office, not a Feature Spec and not rows in the page contract.** Recommended: the cut changes no route, field, permission or table, so there is nothing for a Feature Spec to hold (roadmap §10.3). A file of its own, as the instruments pages have, could stay in `review` until it was confirmed; rows added to the accepted [back-office.md](back-office.md) would have been a build contract at once. Alternative: write the rows straight into back-office.md as `BO36` and on.
 2. **Pages of their own under the Tenant, not a section of `/tenants/{id}/config`.** This refines roadmap PB1, which names a section of the configuration page. Recommended: the check reads every security leg and every cash leg of the Tenant on each call (ledger-check §6), and the configuration page loads every section when it opens and again after each write, so a report grant would run a ledger check. The routes follow the API: the check under the Tenant, the records as their own resource. Alternative: a section of the configuration page behind a "Run the check" button.
 3. **The check runs when the page opens, and nothing is kept.** Recommended: the page exists to show the check, the read changes nothing, and "Check again" is the page's own address. It is also what the tests of this host can see. Alternative: an empty page with a "Run" button.
 4. **One Account by a link.** Recommended: `?accountId=`, reached from the group heading. ledger-check R24 has the parameter, one Account is the natural first repair before a whole Tenant (ledger-replay point 3), and a narrowed check is the preview of the Account's repair. Alternative: the whole Tenant only.
@@ -365,7 +365,7 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-11-30). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |

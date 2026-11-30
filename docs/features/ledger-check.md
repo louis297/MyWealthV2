@@ -464,7 +464,9 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. A SystemAdmin calls the route from Scalar. No Back Office, Adviser Portal or Customer Portal page shows a check. The two portals serve roles that get 403 on the route.
+None in this slice. A SystemAdmin calls the route from Scalar. No Adviser Portal or Customer Portal page shows a check. The two portals serve roles that get 403 on the route.
+
+The Back Office page of the check, `/tenants/{id}/ledger-check`, is page contract work, not part of this slice. It is [back-office-ledger](../backoffice/back-office-ledger.md) (accepted 2026-11-30).
 
 ### 9.1 Seeds and hosting
 
@@ -533,7 +535,7 @@ Still open, not this slice:
 - The check of a backdated entry, and a `Split` before which an entry is dated: [backdated-entries](backdated-entries.md) (accepted 2026-11-29)
 - Reverse in any order: [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
 - A walk cut at the end of a day (roadmap Q8): `HoldingWalk.WalkAt` of [cost-on-a-past-day](cost-on-a-past-day.md) (accepted 2026-11-30)
-- A stored run, a job, a TenantAdmin reader and a Back Office page, if the check stays in use after LR2
+- A stored run, a job and a TenantAdmin reader, if the check stays in use after LR2. The Back Office page: [back-office-ledger](../backoffice/back-office-ledger.md) (accepted 2026-11-30)
 - An index for the read on a large Tenant
 
 ---

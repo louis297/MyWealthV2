@@ -556,7 +556,9 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. A SystemAdmin calls the routes from Scalar. No Back Office, Adviser Portal or Customer Portal page shows a ledger replay. The two portals serve roles that get 403 on the routes. A Transaction page of a portal shows the cost of a restated leg as it is now, with no mark (§11, point 12).
+None in this slice. A SystemAdmin calls the routes from Scalar. No Adviser Portal or Customer Portal page shows a ledger replay. The two portals serve roles that get 403 on the routes. A Transaction page of a portal shows the cost of a restated leg as it is now, with no mark (§11, point 12).
+
+The Back Office pages of a repair and of the records, the Repair action on `/tenants/{id}/ledger-check`, `/tenants/{id}/ledger-replays` and `/ledger-replays/{id}`, are page contract work, not part of this slice. They are [back-office-ledger](../backoffice/back-office-ledger.md) (accepted 2026-11-30).
 
 ### 9.1 Seeds and hosting
 
@@ -636,7 +638,7 @@ Still open, not this slice:
 
 - The check of a backdated entry, a ledger replay inside a create and inside a hand reverse on an External account, the Transaction that causes it on the record, and what the Transaction item and the Adviser Portal show for a restated leg: [backdated-entries](backdated-entries.md) (accepted 2026-11-29)
 - Reverse in any order: [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
-- A TenantAdmin reader, a Back Office page, a stored run and a job, if a repair stays in use after LR4
+- A TenantAdmin reader, a stored run and a job, if a repair stays in use after LR4. The Back Office pages: [back-office-ledger](../backoffice/back-office-ledger.md) (accepted 2026-11-30)
 - Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30). Period close, which would bound how far back a restatement reaches: LR6. Accepted as [period-close](period-close.md) (2026-11-30): a closed leg is restated only when it already differed (its R26)
 
 ---

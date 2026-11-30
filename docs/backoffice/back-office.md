@@ -4,7 +4,7 @@ status: accepted
 phase: 1
 language: en
 created: 2026-10-24
-updated: 2026-11-26
+updated: 2026-11-30
 related:
   - README.md
   - ../function-plan.md
@@ -24,6 +24,10 @@ related:
   - ../features/trade-settlement.md
   - ../features/in-kind-transfers.md
   - ../features/dividends.md
+  - back-office-ledger.md
+  - ../features/ledger-check.md
+  - ../features/ledger-replay.md
+  - ../features/period-close.md
 ---
 
 # Back Office
@@ -47,6 +51,7 @@ Accepted 2026-10-25. SystemAdmin still uses Scalar for the same verbs. The Back 
 - Tenant configuration: report grants for active catalog rows only (enable / disable a report for a tenant). A platform-inactive report is not shown
 - Report catalog page `/reports`: platform IsActive (disable cascades revoke of every tenant grant for that report) and AllowedTriggers (removing `"scheduled"` disables existing schedules for that report). List is `GET /reports/catalog`
 - Instruments catalog management for a chosen tenant: list / create / rename / disable / enable, and the tax attributes of an instrument. Contract: [back-office-instruments.md](back-office-instruments.md)
+- The ledger check of a Tenant with the Repair action, the ledger replay records, and the close date on the Tenant page, read only. Contract: [back-office-ledger.md](back-office-ledger.md)
 - Direct calls to existing `webapi` endpoints under policy `tenants.manage` (and `tenant-admins.manage`) and the instrument policies (`instruments.read` / `instruments.create` / `instruments.manage`)
 
 **Out**
@@ -95,6 +100,9 @@ Redirect URI and post-logout follow the same pattern as the Adviser Portal BFF (
 | `/instruments/{id}` | SystemAdmin | Detail + rename / disable / enable, and the tax attributes section |
 | `/market-data` | SystemAdmin | Market data connections and the state of each price feed. `GET /market-data-connections`. See "Simulated instruments" below (BO22, BO23); the corporate action feed and the newest announcements are in "Corporate actions" (BO24, BO25) |
 | `/broker` | SystemAdmin | Broker connections, the state of each execution report feed and the newest execution reports. `GET /broker-connections`, `GET /execution-reports`. See "Orders and settlement" below (BO26–BO28) |
+| `/tenants/{id}/ledger-check` | SystemAdmin | The ledger check of the Tenant and the Repair action. Optional query `accountId`. See [back-office-ledger.md](back-office-ledger.md) |
+| `/tenants/{id}/ledger-replays` | SystemAdmin | The ledger replay records of the Tenant. Optional queries `accountId`, `instrumentId`, `page`. See [back-office-ledger.md](back-office-ledger.md) |
+| `/ledger-replays/{id}` | SystemAdmin | One ledger replay record with its restated legs. See [back-office-ledger.md](back-office-ledger.md) |
 | `/tenant-admins` | SystemAdmin | List (filter by tenant, search); links to create / detail |
 | `/tenant-admins/new` | SystemAdmin | Create (tenant, name, email, password) |
 | `/tenant-admins/{id}` | SystemAdmin | Detail + rename / disable / enable |
@@ -115,6 +123,7 @@ Consumes existing endpoints plus the catalog IsActive write. Field rules and val
 - Update: `PUT /tenants/{id}` — name and/or reportingCurrency (Code immutable)
 - Disable / Enable: existing disable/enable verbs
 - Display `isActive` / `status` as returned
+- The detail page shows the close date (`closedThrough` of the item), read only, and has the buttons Ledger check and Ledger replays ([back-office-ledger.md](back-office-ledger.md) BO-L1, BO-L2). `PUT /tenants/{id}` does not carry the date
 
 ### TenantAdmins
 
@@ -327,6 +336,12 @@ Field rules: [valuation-run.md](../features/valuation-run.md). The tenant config
 
 ---
 
+### Ledger check, ledger repair and the close date
+
+Field rules: [ledger-check.md](../features/ledger-check.md), [ledger-replay.md](../features/ledger-replay.md) and [period-close.md](../features/period-close.md). The routes, the field bindings, the messages and the acceptance (BO-L1 to BO-L18) are in [back-office-ledger.md](back-office-ledger.md). Calls: `GET /tenants/{tenantId}/ledger-check`, `POST /ledger-replays`, `GET /ledger-replays`, `GET /ledger-replays/{id}` and `closedThrough` on `GET /tenants/{id}`, all `tenants.manage`. No nav item; the Tenant page links to the two list pages. The Back Office does not change the close date and has no ledger write but a repair.
+
+---
+
 ## Tests
 
 Back Office tests assert routes, role gate, and that the UI client sends the shapes expected by the existing Feature Specs. Do not re-prove backend isolation or dual-write here.
@@ -363,3 +378,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-24 | [dividends](../features/dividends.md) | Dividends |
 | 2026-11-26 | — | The amendments became the sections above. No behaviour changed |
 | 2026-11-26 | [valuation-run](../features/valuation-run.md) | Valuation runs |
+| 2026-11-30 | [back-office-ledger](back-office-ledger.md) | Ledger check, ledger repair and the close date |
