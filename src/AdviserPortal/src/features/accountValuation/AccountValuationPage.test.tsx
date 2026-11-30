@@ -243,6 +243,93 @@ describe("AccountValuationPage", () => {
     });
   });
 
+  describe("the read line (VD6, VD7)", () => {
+    const worked = "Worked out now from the ledger.";
+    const notStored = "There is no stored valuation of this day.";
+    const external = "A transaction entered later with an earlier booked time changes this day.";
+    const todaySoFar = "Today so far: the day ends at 2026-12-01 13:00.";
+    const notFinal = "Prices and exchange rates of this day are not final yet.";
+    const storedLine = "Stored valuation, stored 2026-08-08 01:00. It is what the platform keeps for this day, and it does not change.";
+    const answers = (item: unknown): Answers => ({
+      account: item,
+      live: (date) => json(valuation({ date, currency: "NZD" })),
+      // 01:00 on 8 August 2026 in New Zealand.
+      stored: (date) => json(stored({ date, valuedAt: "2026-08-07T13:00:00Z" })),
+    });
+
+    function expectOnly(present: string[], absent: string[]) {
+      for (const text of present) {
+        expect(screen.getByText(text)).toBeInTheDocument();
+      }
+      for (const text of absent) {
+        expect(screen.queryByText(text)).not.toBeInTheDocument();
+      }
+    }
+
+    it("says a stored day is the stored valuation, with valuedAt in local time and a link to the ledger", async () => {
+      renderPage(`${pagePath}?date=2026-08-05`, server(answers(custodial())));
+
+      expect(await screen.findByText(storedLine)).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Work this day out from the ledger now" })).toHaveAttribute(
+        "href",
+        `${pagePath}?date=2026-08-05&read=ledger`,
+      );
+      expectOnly([], [worked, notStored]);
+    });
+
+    it("works a stored day out from the ledger and goes back to the stored valuation", async () => {
+      const { router, requests } = renderPage(`${pagePath}?date=2026-08-05`, server(answers(custodial())));
+
+      fireEvent.click(await screen.findByRole("link", { name: "Work this day out from the ledger now" }));
+
+      expect(await screen.findByText(worked)).toBeInTheDocument();
+      expect(screen.getByText("It is not the stored valuation of this day.")).toBeInTheDocument();
+      expect(router.state.location.search).toBe("?date=2026-08-05&read=ledger");
+      expect(readsOf(requests)).toContain("/valuation?date=2026-08-05");
+      expectOnly([], [storedLine, notStored]);
+
+      fireEvent.click(screen.getByRole("link", { name: "Show the stored valuation" }));
+
+      expect(await screen.findByText(storedLine)).toBeInTheDocument();
+      expect(router.state.location.search).toBe("?date=2026-08-05");
+    });
+
+    it("says a past day of an External account can change", async () => {
+      renderPage(`${pagePath}?date=2026-03-25`, server(answers(account())));
+
+      expect(await screen.findByText(worked)).toBeInTheDocument();
+      expectOnly([external], [notStored, todaySoFar, notFinal, storedLine]);
+    });
+
+    it("says today is so far, with the end of the day in local time, and not final", async () => {
+      renderPage(pagePath, server(answers(account())));
+
+      expect(await screen.findByText(worked)).toBeInTheDocument();
+      expectOnly([external, todaySoFar, notFinal], [notStored]);
+    });
+
+    it("says a day after the last final day is not final on a Custodial account", async () => {
+      renderPage(`${pagePath}?date=2026-11-29`, server(answers(custodial())));
+
+      expect(await screen.findByText(worked)).toBeInTheDocument();
+      expectOnly([notFinal], [notStored, external, todaySoFar]);
+    });
+
+    it("says a Custodial day on or before the last final day has no stored valuation", async () => {
+      renderPage(`${pagePath}?date=2026-08-20`, server(answers(custodial())));
+
+      expect(await screen.findByText(worked)).toBeInTheDocument();
+      expectOnly([notStored], [notFinal, external, todaySoFar]);
+    });
+
+    it("says there is no stored valuation when the stored read answers 404 (VD5)", async () => {
+      renderPage(`${pagePath}?date=2026-01-10`, server({ ...answers(custodial()), stored: notFound }));
+
+      expect(await screen.findByText(worked)).toBeInTheDocument();
+      expectOnly([notStored], [storedLine, "It is not the stored valuation of this day."]);
+    });
+  });
+
   describe("the day picker (VD2, VD3)", () => {
     const external = () => server({ account: account(), live: (date) => json(valuation({ date })) });
     const dayInput = () => screen.getByLabelText("Day (UTC)");
