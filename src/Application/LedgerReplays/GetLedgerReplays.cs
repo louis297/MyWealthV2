@@ -109,18 +109,25 @@ public class GetLedgerReplaysQueryHandler(IApplicationDbContext db, ICurrentUser
     }
 }
 
-/// <summary>Ledger-replay R38, R39: one record of any Tenant, with its restated legs.</summary>
-[Authorize(Policy = Policies.TenantsManage)]
+/// <summary>Ledger-replay R38, R39: one record with its restated legs; a SystemAdmin reads any Tenant's, a TenantAdmin
+/// the own Tenant's (tenant-admin-ledger-reads R10).</summary>
+[Authorize(Policy = Policies.LedgerReplaysRead)]
 public record GetLedgerReplayByIdQuery(Guid Id) : IRequest<LedgerReplayItemDto>;
 
-public class GetLedgerReplayByIdQueryHandler(IApplicationDbContext db)
+public class GetLedgerReplayByIdQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetLedgerReplayByIdQuery, LedgerReplayItemDto>
 {
     public async Task<LedgerReplayItemDto> Handle(GetLedgerReplayByIdQuery request, CancellationToken cancellationToken)
     {
-        // R38: the caller is a SystemAdmin, who reads the record of any Tenant by its id.
-        var record = await db.LedgerReplays.IgnoreQueryFilters().AsNoTracking()
-                         .SingleOrDefaultAsync(row => row.PublicId == request.Id, cancellationToken)
+        // R38: a SystemAdmin reads the record of any Tenant by its id. Tenant-admin-ledger-reads R10: any other caller
+        // reads a record of the own Tenant, and another Tenant's record is a 404, as a missing one is.
+        var records = db.LedgerReplays.IgnoreQueryFilters().AsNoTracking().Where(row => row.PublicId == request.Id);
+        if (currentUser.Role != UserRole.SystemAdmin)
+        {
+            records = records.Where(row => row.TenantId == currentUser.TenantId);
+        }
+
+        var record = await records.SingleOrDefaultAsync(cancellationToken)
                      ?? throw new NotFoundException("LedgerReplay", request.Id);
         var tenant = await db.Tenants.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == record.TenantId, cancellationToken);
         var item = (await LedgerReplayReader.ItemsAsync(db, tenant, [record], cancellationToken)).Single();
