@@ -68,3 +68,15 @@ export function splitBookedAtErrors<T>(error: T): { error: T; bookedAt: string[]
   }
   return bookedAt.length === 0 ? { error, bookedAt } : { error: { ...error, data: { ...data, errors: rest } }, bookedAt };
 }
+
+/**
+ * A Transaction is booked in the closed period when the Tenant has a close date and its `bookedAt` is before the
+ * first open instant. The portal works it out from the item and the Tenant item (period-close R31).
+ */
+export function isBookedInClosedPeriod(bookedAt: string, closedThrough: string | null | undefined): boolean {
+  if (!closedThrough) {
+    return false;
+  }
+  const booked = new Date(bookedAt).getTime();
+  return !Number.isNaN(booked) && booked < new Date(opensAt(closedThrough)).getTime();
+}

@@ -4,7 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   canReverse,
-  ReverseTransactionButton,
+  ListReverseAction,
   transactionTypeLabel,
 } from "@/features/transactions/ReverseTransactionButton";
 import {
@@ -161,7 +161,7 @@ export function TransactionsListPage() {
                       <TableCell>{securityText(item.security)}</TableCell>
                       <TableCell>{item.memo ?? ""}</TableCell>
                       <TableCell className="whitespace-normal">
-                        {canReverse(item) ? <ReverseTransactionButton id={item.id} /> : null}
+                        {canReverse(item) ? <ListReverseAction item={item} /> : null}
                       </TableCell>
                     </TableRow>
                   );

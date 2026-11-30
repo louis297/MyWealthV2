@@ -50,7 +50,7 @@ import {
 } from "@/features/portfolios/portfoliosApi";
 import { shortDay } from "@/features/orders/orderLabels";
 import { rateLine } from "@/features/transactions/fxFormat";
-import { canReverse, ReverseTransactionButton, transactionTypeLabel } from "@/features/transactions/ReverseTransactionButton";
+import { canReverse, ListReverseAction, transactionTypeLabel } from "@/features/transactions/ReverseTransactionButton";
 import { type TransactionCash, useGetTransactionsQuery } from "@/features/transactions/transactionsApi";
 import { formatMoney, sumAmounts } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
@@ -609,7 +609,7 @@ export function AccountDetailPage() {
                           <p className="text-muted-foreground text-xs">{`Settles ${shortDay(item.execution.settlementDate)}`}</p>
                         ) : null}
                       </TableCell>
-                      <TableCell>{canReverse(item) && !closing ? <ReverseTransactionButton id={item.id} /> : null}</TableCell>
+                      <TableCell>{canReverse(item) && !closing ? <ListReverseAction item={item} /> : null}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
