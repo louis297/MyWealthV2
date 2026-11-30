@@ -1,6 +1,6 @@
 ---
 title: Ledger check and ledger replay records for a TenantAdmin
-status: review
+status: accepted
 phase: 2
 language: en
 owner: ""
@@ -42,7 +42,7 @@ This slice gives a TenantAdmin the three reads for the caller's own Tenant. It c
 
 New: the permissions `ledger-check.read` and `ledger-replays.read` (SystemAdmin and TenantAdmin); the prefix `/ledger-replays` on the allow-list of the Adviser Portal BFF. Changed: the policy of `GET /tenants/{tenantId}/ledger-check`, `GET /ledger-replays` and `GET /ledger-replays/{id}`, and how each of the three finds its Tenant. No script, table, route, field, problem code, domain event, `TransactionType`, port, job or setting. Nothing is stored. No portal page: the page is [adviser-portal-ledger-check](../adviser-portal/adviser-portal-ledger-check.md) (roadmap PA7).
 
-**Status is `review` (2026-11-30).** It is not a build contract. The fourteen points of §11 wait for confirmation. The docs listed in §12 are changed when it is accepted.
+**Status is `accepted` (2026-11-30).** The fourteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
 
 ---
 
@@ -335,9 +335,9 @@ No new ADR.
 | BFF | The prefix `/ledger-replays` on the Adviser Portal list |
 | Script, routes, fields, problem codes, events, ports, jobs, settings, stored results | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Confirmed on 2026-11-30, every one as recommended. Each point states the recommendation, written into the rules above, and the alternative that was not taken.
 
 1. **A Feature Spec of its own.** Roadmap §10.1 words LF4 as "an amendment to ledger-check and ledger-replay, with a permission". Recommended: this file, as roadmap §10.3 answers for every server change: it adds permissions and changes the access rule of two accepted specs, and a change to an accepted spec is made in place only when the spec that causes it is accepted. Alternative: edit ledger-check R1 and ledger-replay R1 directly.
 2. **Two permissions, named after the two resources, and the POST keeps `tenants.manage`** (R1). Recommended: a permission follows a resource here (`valuation-runs.read`, `interest-runs.read`), ledger-check point 1 and ledger-replay point 1 looked ahead to these two names, and a repair by nobody new needs no new permission. Alternative: one permission `ledger.read` for the three reads; or a third, `ledger-replays.run`, for the POST, as `valuation-runs.start` is.
@@ -380,7 +380,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted.
+Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 
 | Doc | Change |
 | --- | --- |

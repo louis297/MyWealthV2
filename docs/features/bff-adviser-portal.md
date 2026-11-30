@@ -245,7 +245,7 @@ The same mapping, `/api{prefix}` → `{prefix}`, holds for every prefix on the a
 
 | Prefix | Methods | Who has a permission under it | Routes of |
 | --- | --- | --- | --- |
-| `/users`, `/tenants`, `/currencies`, `/accounts`, `/instruments`, `/transactions` | As the routes | TenantAdmin, Adviser | The Phase 1 and ledger specs |
+| `/users`, `/tenants`, `/currencies`, `/accounts`, `/instruments`, `/transactions` | As the routes | TenantAdmin, Adviser | The Phase 1 and ledger specs. `GET /tenants/{tenantId}/ledger-check` is under `/tenants` (TenantAdmin; [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md)), no change to the list |
 | `/net-worth` | GET | TenantAdmin, Adviser | [net-worth.md](net-worth.md); `GET /net-worth/funds-under-management` is under the same prefix ([valuation-history.md](valuation-history.md)), no change to the list |
 | `/reports` | GET, POST, PUT, DELETE | TenantAdmin, Adviser | [reports.md](reports.md) |
 | `/portfolios` | GET, POST, PUT, DELETE | TenantAdmin, Adviser | [portfolios.md](portfolios.md) |
@@ -263,6 +263,7 @@ The same mapping, `/api{prefix}` → `{prefix}`, holds for every prefix on the a
 | `/custody-movements`, `/custodian-reconciliations` | GET, POST | TenantAdmin | [in-kind-transfers.md](in-kind-transfers.md) |
 | `/adjustment-requests` | GET, POST | TenantAdmin | [adjustment-review.md](adjustment-review.md) |
 | `/period-close` | GET, POST | TenantAdmin | [period-close.md](period-close.md) |
+| `/ledger-replays` | GET (the POST is a SystemAdmin's: 403 from `webapi`) | TenantAdmin | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md), [ledger-replay.md](ledger-replay.md) |
 
 R20. There is no open `/api/{**path}` catch-all.
 
@@ -409,3 +410,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | [valuation-history.md](valuation-history.md) | §8.3: `/net-worth/funds-under-management` is under the existing prefix. The allow-list does not change |
 | 2026-11-27 | — | R17: a return URL with a control character or a character outside ASCII is rejected |
 | 2026-11-30 | [period-close.md](period-close.md) | §8.3: the prefix `/period-close` |
+| 2026-11-30 | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md) | §8.3: the prefix `/ledger-replays`, and the ledger check under `/tenants` |

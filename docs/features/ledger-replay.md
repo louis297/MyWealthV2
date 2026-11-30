@@ -36,6 +36,7 @@ related:
   - ../glossary.md
   - period-close.md
   - outside-date-booking.md
+  - tenant-admin-ledger-reads.md
 ---
 
 # Ledger replay: rebuild and repair
@@ -168,7 +169,7 @@ What the examples show:
 - Restating a stored result of the past: a stored valuation, an interest accrual, an entitlement, a stored report execution (R19)
 - Undoing a ledger replay. The record says what changed; no route puts a cost back
 - A scheduled or automatic repair, a job, and a stored run for a repair request (§11, points 4 and 5)
-- A mark on the Transaction item, a TenantAdmin reader of the records, and a notice to anybody (§11, point 12)
+- A mark on the Transaction item, a TenantAdmin reader of the records, and a notice to anybody (§11, point 12). The TenantAdmin reader of the records is [tenant-admin-ledger-reads](tenant-admin-ledger-reads.md) (accepted 2026-11-30); a ledger repair stays a SystemAdmin's
 - The tax cost in NZD. It is its own walk per Customer and reads no releasing leg ([tax-cost-threshold.md](tax-cost-threshold.md))
 - Tax lots and any cost rule other than the average (roadmap §6)
 - Any portal or Back Office page
@@ -183,7 +184,7 @@ What the examples show:
 4. As a developer I work a holding out by hand on a worksheet and get the cost of every leg the repair stores.
 5. As an auditor I read the cost a leg was posted with, and every figure it carried since, from the records.
 6. As roadmap items LR3 and LR4 I call one method that replays one holding inside my own database transaction, with my own cause.
-7. As a TenantAdmin, an Adviser or a Customer I cannot call the routes (403), and a repair or a list for one Tenant never changes or shows a holding of another.
+7. As a TenantAdmin I read the records of my own Tenant and cannot run a repair (403) ([tenant-admin-ledger-reads](tenant-admin-ledger-reads.md)). As an Adviser or a Customer I cannot call the routes (403). A repair or a list for one Tenant never changes or shows a holding of another.
 
 ---
 
@@ -193,7 +194,7 @@ What the examples show:
 
 | ID | Rule |
 | --- | --- |
-| R1 | **Access.** The three routes take `tenants.manage`, which only a SystemAdmin holds. Missing / dead Bearer → 401, never 302. Any other role → 403. The routes are top-level, as `/valuation-runs` is: a SystemAdmin has no Tenant, so the POST and the list name one with `tenantId` (the Tenant `PublicId`), in the body and in the query. Missing or not a GUID → 400 `errors.TenantId`; an unknown Tenant → 404. A disabled Tenant is repaired and read like any other. |
+| R1 | **Access.** `POST /ledger-replays` takes `tenants.manage`, which only a SystemAdmin holds. `GET /ledger-replays` and `GET /ledger-replays/{id}` take `ledger-replays.read`, which a SystemAdmin and a TenantAdmin hold ([tenant-admin-ledger-reads](tenant-admin-ledger-reads.md) R1). Missing / dead Bearer → 401, never 302. An Adviser or a Customer → 403 on the three routes; a TenantAdmin → 403 on the POST. The routes are top-level, as `/valuation-runs` is: a SystemAdmin has no Tenant, so the POST and a SystemAdmin's list name one with `tenantId` (the Tenant `PublicId`), in the body and in the query. Missing or not a GUID → 400 `errors.TenantId`; an unknown Tenant → 404. A disabled Tenant is repaired and read by a SystemAdmin like any other. A TenantAdmin reads the caller's own Tenant and never names one (R37, R38); a TenantAdmin of a disabled Tenant → 403. |
 | R2 | **Ids.** Path `{id}`, `tenantId`, `accountId`, `instrumentId`, `transactionId` and every JSON `id` are `PublicId`. Internal ints never appear. |
 
 ### 4.2 What a ledger replay may change
@@ -268,11 +269,11 @@ Outcomes of R8, in the order they are tested:
 
 | ID | Rule |
 | --- | --- |
-| R37 | **List.** `GET /ledger-replays?tenantId=` → the list envelope of `{ id, tenantId, account, instrument, cause, replayedAt, ranBy, quantity, costCurrency, costBefore, costAfter, projectionBefore, restatedLegs }`, newest `replayedAt` first, then the newest record. `tenantId` is required (R1). Optional filters `accountId` and `instrumentId` (each a `PublicId`; not a GUID → 400 at its field; missing or not of that Tenant → 404); either may be sent alone. `ranBy` is `{ id, name }`, or `null` on a record that a flow caused (reverse-in-any-order R28). `projectionBefore` is `{ quantity, cost }` or `null`. The item also has `causeTransactionId`: the Transaction that caused the record, or `null` for a `Repair` ([backdated-entries](backdated-entries.md) R30). |
-| R38 | **Item.** `GET /ledger-replays/{id}` → the list item with `legs`: each restated leg as `{ transactionId, bookedAt, type, quantity, costBefore, costAfter }`, in the order of the walk (ledger-check R4). The route names no Tenant: the caller is a SystemAdmin, who reads the record of any Tenant by its id, as a Transaction is read (posting R1). The item says which Tenant it is in. A missing record → 404. With `causeTransactionId` (R37). |
+| R37 | **List.** `GET /ledger-replays?tenantId=` → the list envelope of `{ id, tenantId, account, instrument, cause, replayedAt, ranBy, quantity, costCurrency, costBefore, costAfter, projectionBefore, restatedLegs }`, newest `replayedAt` first, then the newest record. `tenantId` is required from a SystemAdmin (R1). A TenantAdmin sends no `tenantId` and reads the records of the caller's Tenant; `tenantId` from a TenantAdmin → 400 `errors.TenantId`, also when it is the caller's own (tenant-admin-ledger-reads R9). Records of every cause are listed for both readers. Optional filters `accountId` and `instrumentId` (each a `PublicId`; not a GUID → 400 at its field; missing or not of that Tenant → 404); either may be sent alone. `ranBy` is `{ id, name }`, or `null` on a record that a flow caused (reverse-in-any-order R28). `projectionBefore` is `{ quantity, cost }` or `null`. The item also has `causeTransactionId`: the Transaction that caused the record, or `null` for a `Repair` ([backdated-entries](backdated-entries.md) R30). |
+| R38 | **Item.** `GET /ledger-replays/{id}` → the list item with `legs`: each restated leg as `{ transactionId, bookedAt, type, quantity, costBefore, costAfter }`, in the order of the walk (ledger-check R4). The route names no Tenant: a SystemAdmin reads the record of any Tenant by its id, as a Transaction is read (posting R1), and a TenantAdmin reads a record of the caller's Tenant; a record of another Tenant → 404 for a TenantAdmin (tenant-admin-ledger-reads R10). The item says which Tenant it is in, and is the same for both readers. A missing record → 404. With `causeTransactionId` (R37). |
 | R39 | **Reads only.** R37 and R38 write nothing, take no lock and take no `Idempotency-Key`. They read the records as stored and walk nothing. |
 
-Policies: none added. `tenants.manage` covers the three routes.
+Policies: `tenants.manage` covers the POST. `ledger-replays.read` (SystemAdmin and TenantAdmin; added by [tenant-admin-ledger-reads](tenant-admin-ledger-reads.md)) covers the two reads.
 
 ---
 
@@ -414,8 +415,8 @@ Where each rule lives:
 | Method | Route | Policy | Success | Failure |
 | --- | --- | --- | --- | --- |
 | POST | `/ledger-replays` | `tenants.manage` | 200 result | 400 / 401 / 403 / 404 |
-| GET | `/ledger-replays` | `tenants.manage` | 200 envelope | 400 / 401 / 403 / 404 |
-| GET | `/ledger-replays/{id}` | `tenants.manage` | 200 item | 401 / 403 / 404 |
+| GET | `/ledger-replays` | `ledger-replays.read` | 200 envelope | 400 / 401 / 403 / 404 |
+| GET | `/ledger-replays/{id}` | `ledger-replays.read` | 200 item | 401 / 403 / 404 |
 
 List envelope: `{ items, page, pageSize, totalCount }`; page default 1, pageSize default 20, max 100.
 
@@ -542,9 +543,10 @@ All refusals are ordinary validation (400 with `errors`, no problem `code`).
 | Case | Response |
 | --- | --- |
 | No Bearer, or a dead one | 401, never 302 |
-| A TenantAdmin, an Adviser or a Customer | 403 |
-| An unknown `tenantId`; an `accountId` or an `instrumentId` that is missing or does not belong to that Tenant; a record `{id}` that is missing | 404 |
-| `tenantId` missing or not a GUID, on the POST and on the list | 400 `errors.TenantId` |
+| An Adviser or a Customer; a TenantAdmin on the POST; a TenantAdmin of a disabled Tenant | 403 |
+| An unknown `tenantId`; an `accountId` or an `instrumentId` that is missing or does not belong to that Tenant; a record `{id}` that is missing, or for a TenantAdmin of another Tenant | 404 |
+| `tenantId` missing or not a GUID, on the POST and on a SystemAdmin's list | 400 `errors.TenantId` |
+| `tenantId` on a TenantAdmin's list | 400 `errors.TenantId` |
 | `accountId` or `instrumentId` not a GUID | 400 `errors.AccountId` / `errors.InstrumentId` |
 | `instrumentId` without `accountId` on the POST | 400 `errors.AccountId` |
 
@@ -556,7 +558,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. A SystemAdmin calls the routes from Scalar. No Adviser Portal or Customer Portal page shows a ledger replay. The two portals serve roles that get 403 on the routes. A Transaction page of a portal shows the cost of a restated leg as it is now, with no mark (§11, point 12).
+None in this slice. A SystemAdmin calls the routes from Scalar. No Customer Portal page shows a ledger replay. A TenantAdmin reads the records of the firm through the Adviser Portal BFF ([tenant-admin-ledger-reads](tenant-admin-ledger-reads.md)); the pages are [adviser-portal-ledger-check](../adviser-portal/adviser-portal-ledger-check.md). A Transaction page of a portal shows the cost of a restated leg as it is now, with no mark (§11, point 12).
 
 The Back Office pages of a repair and of the records, the Repair action on `/tenants/{id}/ledger-check`, `/tenants/{id}/ledger-replays` and `/ledger-replays/{id}`, are page contract work, not part of this slice. They are [back-office-ledger](../backoffice/back-office-ledger.md) (accepted 2026-11-30).
 
@@ -596,7 +598,7 @@ New ADR: [adr/0022-derived-cost-restated-in-place.md](../adr/0022-derived-cost-r
 | Write | One holding; under the Account lock; the legs, the row and the record in one database transaction; both custody modes; no status checked |
 | Record | `LedgerReplays`: one row per ledger replay with its cause, the person, the cost before and after and the row before. `LedgerReplayLegs`: one row per restated leg with the cost before and after. Never changed |
 | Ledger repair | `POST /ledger-replays` (`tenants.manage`) with `tenantId` in the body; a Tenant, an Account or one holding; candidates from the ledger check; one database transaction per Account; 200 with the result; a repeat changes nothing |
-| Reads | `GET /ledger-replays?tenantId=` and `GET /ledger-replays/{id}` (`tenants.manage`) |
+| Reads | `GET /ledger-replays?tenantId=` and `GET /ledger-replays/{id}` (`ledger-replays.read`, a SystemAdmin and a TenantAdmin of the Tenant, since [tenant-admin-ledger-reads](tenant-admin-ledger-reads.md); a TenantAdmin sends no `tenantId`) |
 | Script | `0064_ledger_replays.sql`; no change to `TransactionSecurityLegs`, `Holdings` or `Transactions` |
 | Transactions posted, permissions, problem codes, events, ports, jobs, settings | None |
 
@@ -638,7 +640,7 @@ Still open, not this slice:
 
 - The check of a backdated entry, a ledger replay inside a create and inside a hand reverse on an External account, the Transaction that causes it on the record, and what the Transaction item and the Adviser Portal show for a restated leg: [backdated-entries](backdated-entries.md) (accepted 2026-11-29)
 - Reverse in any order: [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
-- A TenantAdmin reader, a stored run and a job, if a repair stays in use after LR4. The Back Office pages: [back-office-ledger](../backoffice/back-office-ledger.md) (accepted 2026-11-30)
+- A stored run and a job, if a repair stays in use after LR4. The TenantAdmin reader is [tenant-admin-ledger-reads](tenant-admin-ledger-reads.md) (accepted 2026-11-30); a repair by a TenantAdmin is still open there. The Back Office pages: [back-office-ledger](../backoffice/back-office-ledger.md) (accepted 2026-11-30)
 - Cost on a past day: [cost-on-a-past-day](cost-on-a-past-day.md) (LR5, accepted 2026-11-30). Period close, which would bound how far back a restatement reaches: LR6. Accepted as [period-close](period-close.md) (2026-11-30): a closed leg is restated only when it already differed (its R26)
 
 ---
@@ -668,3 +670,13 @@ Each doc was changed in place when this spec was accepted (2026-11-29).
 ## 13. Suggested commits
 
 Removed when the slice landed (2026-11-29). The commits are in git. The Domain steps (2 to 4) came before the script (1), so that the EF round trip of the script could build a record from a plan.
+
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/ledger-replay.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-11-30 | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md) | R1, R37, R38, story 7, §2 Out, §8, §8.2, §9, "Locked" and "Still open": the two reads take `ledger-replays.read`, and a TenantAdmin reads the records of the caller's own Tenant with no `tenantId`. The POST keeps `tenants.manage` |

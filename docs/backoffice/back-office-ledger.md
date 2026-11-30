@@ -357,16 +357,16 @@ Accepted 2026-11-30 as recommended. Each point states the choice, written into t
 - **The check does not show `Unbalanced`.** Such a holding is listed as `CostDiffers`, and only the answer of a repair names the reason (ledger-replay R10). So the result table is the only place the page can say it.
 - **`costDifference` can be 0 for a holding that differs** (ledger-check, "Found while writing"). The row then reads "Cost differs" with a difference of "0.00 USD", and "Legs that differ" says why it is listed.
 - **A repair runs inside the request** (ledger-replay R32), and the API client of this host has the default timeout of 100 seconds. A large first repair of a Tenant can pass it. The Accounts done stay done, and "Repair this account" is the smaller request.
-- **The person who can reopen cannot see the fault.** period-close R27 gives the way out of a fault in a closed period: a reopening, the correction, a new close. All three are a TenantAdmin's, and the check is a SystemAdmin's read, until roadmap LF4.
+- **The person who can reopen cannot see the fault.** period-close R27 gives the way out of a fault in a closed period: a reopening, the correction, a new close. All three are a TenantAdmin's. Since [tenant-admin-ledger-reads](../features/tenant-admin-ledger-reads.md) (roadmap LF4, accepted 2026-11-30) a TenantAdmin reads the check and the records of the firm too; a repair stays a SystemAdmin's.
 - **[back-office.md](back-office.md) and the host disagree in two places.** Its Routes table has no row for `/custodian`, a page that BO31 describes and the host serves. BO30 says the Tenant page gains "Safekeeping accounts"; the section is on the configuration page. Reported here; this cut changes neither.
 
 ---
 
 ## Still open
 
-- The same reads for a TenantAdmin in the Adviser Portal (roadmap LF4, PA7). The sentences of point 13 get shorter when the firm can read its own check.
+- The same reads for a TenantAdmin in the Adviser Portal (roadmap PA7). The server half is [tenant-admin-ledger-reads](../features/tenant-admin-ledger-reads.md) (roadmap LF4, accepted 2026-11-30), and the firm reads its own check. The sentences of point 13 can get shorter; this cut does not change them.
 - Links from an Account and a Transaction id, when the Back Office gets its cross-tenant ledger pages.
-- A check of every Tenant, and a mark on the `/tenants` list for a Tenant that does not agree. Both need a stored result (roadmap LF4).
+- A check of every Tenant, and a mark on the `/tenants` list for a Tenant that does not agree. Both need a stored result, which [tenant-admin-ledger-reads](../features/tenant-admin-ledger-reads.md) does not add.
 - Keeping the prerendered state of a page of this host, so that a page loads its data once.
 
 ---
