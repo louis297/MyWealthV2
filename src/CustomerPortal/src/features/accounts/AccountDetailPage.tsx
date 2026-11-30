@@ -354,6 +354,12 @@ export function AccountDetailPage() {
               <DetailItem label="Interest">
                 {`Interest earned so far this period: ${formatDown(account.data.accruedInterest ?? 0, account.data.currency)}`}
                 <span className="mt-1 block text-xs text-muted-foreground">Paid after the end of the month.</span>
+                {account.data.interestAccruedThrough ? (
+                  // C58: the interest is counted up to the last final day.
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {`Counted up to ${shortDay(account.data.interestAccruedThrough)}. Each day is added two days later.`}
+                  </span>
+                ) : null}
               </DetailItem>
             ) : null}
             {custodial ? (
