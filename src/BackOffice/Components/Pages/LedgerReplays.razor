@@ -1,0 +1,158 @@
+@page "/tenants/{Id:guid}/ledger-replays"
+@inject IPlatformApi Api
+
+<PageTitle>Ledger replays</PageTitle>
+
+<MudText Typo="Typo.h4">Ledger replays</MudText>
+@if (tenant is not null)
+{
+    <MudText Typo="Typo.h6" Class="mb-2">@tenant.Name</MudText>
+}
+
+<MudStack Row="true" Spacing="2" Class="mb-4">
+    <MudButton Variant="Variant.Outlined" Href="@($"/tenants/{Id}")">Back to tenant</MudButton>
+    <MudButton Variant="Variant.Outlined" Href="@($"/tenants/{Id}/ledger-check")">Ledger check</MudButton>
+</MudStack>
+
+@if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+else if (list is not null)
+{
+    @if (Filtered)
+    {
+        <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center" Class="mb-2">
+            @if (FilterTitle() is { } title)
+            {
+                <MudText Typo="Typo.body1">@title</MudText>
+            }
+            <MudLink Href="@($"/tenants/{Id}/ledger-replays")">All records</MudLink>
+        </MudStack>
+    }
+
+    @if (list.Items.Count == 0)
+    {
+        <MudText>@(Filtered ? LedgerText.NoRecordForFilter : LedgerText.NoRecord)</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Dense="true" Bordered="true">
+            <thead>
+                <tr><th>Replayed</th><th>Cause</th><th>By</th><th>Account</th><th>Instrument</th><th>Quantity</th><th>Cost before</th><th>Cost after</th><th>Restated legs</th><th></th></tr>
+            </thead>
+            <tbody>
+                @foreach (var record in list.Items)
+                {
+                    <tr data-ledger-replay="@record.Id">
+                        <td>@LedgerText.Instant(record.ReplayedAt)</td>
+                        <td>@LedgerText.Cause(record.Cause)</td>
+                        <td>@LedgerText.RanBy(record.RanBy)</td>
+                        <td><MudLink Href="@($"/tenants/{Id}/ledger-replays?accountId={record.Account.Id}")">@record.Account.Name</MudLink></td>
+                        <td>@record.Instrument.Symbol</td>
+                        <td>@LedgerText.Quantity(record.Quantity)</td>
+                        <td>@LedgerText.Money(record.CostBefore, record.CostCurrency)</td>
+                        <td>@LedgerText.Money(record.CostAfter, record.CostCurrency)</td>
+                        <td>@record.RestatedLegs</td>
+                        <td><MudLink Href="@($"/ledger-replays/{record.Id}")">Open</MudLink></td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+
+        @if (list.TotalCount > PageSize)
+        {
+            var pages = (list.TotalCount + PageSize - 1) / PageSize;
+            <MudStack Row="true" Spacing="3" AlignItems="AlignItems.Center" Class="mt-2">
+                @if (page > 1)
+                {
+                    <MudLink Href="@PageAddress(page - 1)">Previous</MudLink>
+                }
+                <MudText Typo="Typo.body2">@($"Page {page} of {pages}")</MudText>
+                @if (page < pages)
+                {
+                    <MudLink Href="@PageAddress(page + 1)">Next</MudLink>
+                }
+            </MudStack>
+        }
+    }
+}
+
+@code {
+    private const int PageSize = 20;
+
+    [Parameter]
+    public Guid Id { get; set; }
+
+    [SupplyParameterFromQuery(Name = "accountId")]
+    public string? AccountId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "instrumentId")]
+    public string? InstrumentId { get; set; }
+
+    [SupplyParameterFromQuery(Name = "page")]
+    public string? Page { get; set; }
+
+    private TenantItem? tenant;
+    private LedgerReplayPage? list;
+    private string? error;
+    private Guid? accountId;
+    private Guid? instrumentId;
+    private int page = 1;
+
+    private bool Filtered => accountId is not null || instrumentId is not null;
+
+    /// <summary>BO-L15, BO-L16: a value of accountId, instrumentId or page that cannot be read is left out.</summary>
+    protected override async Task OnParametersSetAsync()
+    {
+        accountId = Guid.TryParse(AccountId, out var account) ? account : null;
+        instrumentId = Guid.TryParse(InstrumentId, out var instrument) ? instrument : null;
+        page = int.TryParse(Page, out var number) && number >= 1 ? number : 1;
+        error = null;
+        list = null;
+        try
+        {
+            tenant = await Api.GetTenantAsync(Id);
+            list = await Api.ListLedgerReplaysAsync(Id, page, PageSize, accountId, instrumentId);
+        }
+        catch (PlatformApiException exception)
+        {
+            error = exception.Status == 404 ? LedgerText.RecordsNotFound : exception.Message;
+        }
+    }
+
+    /// <summary>"Records of E2", "Records of BBB in E2" or "Records of BBB", from the first row.</summary>
+    private string? FilterTitle()
+    {
+        if (list is not { Items.Count: > 0 })
+        {
+            return null;
+        }
+
+        var first = list.Items[0];
+        return (accountId, instrumentId) switch
+        {
+            (not null, not null) => $"Records of {first.Instrument.Symbol} in {first.Account.Name}",
+            (not null, null) => $"Records of {first.Account.Name}",
+            _ => $"Records of {first.Instrument.Symbol}"
+        };
+    }
+
+    /// <summary>A link of the pager keeps the filter.</summary>
+    private string PageAddress(int number)
+    {
+        var query = new List<string>();
+        if (accountId is { } account)
+        {
+            query.Add($"accountId={account}");
+        }
+
+        if (instrumentId is { } instrument)
+        {
+            query.Add($"instrumentId={instrument}");
+        }
+
+        query.Add($"page={number}");
+        return $"/tenants/{Id}/ledger-replays?{string.Join("&", query)}";
+    }
+}

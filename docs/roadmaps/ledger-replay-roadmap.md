@@ -44,6 +44,7 @@ related:
   - ../adviser-portal/adviser-portal-dashboard.md
   - ../adviser-portal/adviser-portal-period-close.md
   - ../backoffice/back-office.md
+  - ../backoffice/back-office-ledger.md
   - ../customer-portal/customer-portal.md
 ---
 
@@ -59,7 +60,7 @@ How to use this document:
 - Names in this file are working names. They become glossary terms only when a spec adopts them. "Ledger replay" and "Latest security activity" are glossary terms already; the spec of LR1 added "Holding walk", "Cash walk", "Releasing leg", "Walk fault" and "Ledger check" (accepted 2026-11-29); the spec of LR2 added "Restatement" and "Ledger repair" (accepted 2026-11-29); the spec of LR3 added "Backdated entry" and "Entry check" (accepted 2026-11-29); the spec of LR4 added "Reverse check" (accepted 2026-11-29), and "Latest security activity" names no rule since then; the spec of LR5 added "Cost of a day", "Average cost" and "Unrealised gain" (accepted 2026-11-30); the spec of LR6 added "Period close", "Close date" and "Closed period" (accepted 2026-11-30); the spec of LR7 added "Outside date" and "Open day" (accepted 2026-11-30).
 - The decisions in §7 were confirmed in discussion on 2026-11-29, every one as recommended. The first spec that needs one writes it as a rule and may refine it.
 - The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29; its spec was accepted and landed the same day. LR2 was opened on 2026-11-29; its spec and ADR 0022 were accepted and landed the same day. LR3 was opened on 2026-11-29; its spec was accepted and landed the same day. LR4 was opened on 2026-11-29; its spec was accepted and landed the same day. LR5 was opened on 2026-11-30; its spec was accepted and landed the same day. LR6 was opened on 2026-11-30; its spec, [period-close](../features/period-close.md), was accepted and landed the same day. LR7 was opened by choice on 2026-11-30, against the answer of Q11; its spec, [outside-date-booking](../features/outside-date-booking.md), was accepted and landed the same day and covers the first half of the item. No step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
-- §10 lists what is left once LR7 has landed: the follow-ups that the seven specs name and did not build, and the portal pages. §10.3 says which kind of document each step needs. Step 1 (PA1 to PA3) was opened on 2026-11-30: its portal spec, [adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md), is accepted and landed (2026-11-30). Nothing else in it is opened.
+- §10 lists what is left once LR7 has landed: the follow-ups that the seven specs name and did not build, and the portal pages. §10.3 says which kind of document each step needs. Step 1 (PA1 to PA3) was opened on 2026-11-30: its portal spec, [adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md), is accepted and landed (2026-11-30). Step 2 (PB1 to PB3) was opened on 2026-11-30: its portal spec, [back-office-ledger](../backoffice/back-office-ledger.md), is accepted and landed (2026-11-30). Nothing else in it is opened.
 
 ---
 
@@ -322,7 +323,7 @@ What is left after the seven items is in §10.
 
 What is left is of two kinds. The seven specs each name things they did not build ("Still open, not this slice"); §10.1 collects them. And the items shipped almost no page: a SystemAdmin calls the ledger check and the ledger repair from Scalar, and a TenantAdmin sets the close date through the BFF with no page; §10.2 is the plan for the portals.
 
-Nothing here is opened but step 1 of §10.3 (2026-11-30). A row of §10.1 needs a Feature Spec of its own, or an amendment to the spec named in its last column, before any work starts. A row of §10.2 needs a portal spec, or its rows in the page contract of its portal; it needs no Feature Spec while its last column says "None" (§10.3). The ids are working ids of this section. Do not create tables, routes, handlers or pages from this section.
+Nothing here is opened but steps 1 and 2 of §10.3 (2026-11-30). A row of §10.1 needs a Feature Spec of its own, or an amendment to the spec named in its last column, before any work starts. A row of §10.2 needs a portal spec, or its rows in the page contract of its portal; it needs no Feature Spec while its last column says "None" (§10.3). The ids are working ids of this section. Do not create tables, routes, handlers or pages from this section.
 
 ### 10.1 Follow-ups on the server
 
@@ -376,6 +377,8 @@ PA1 to PA3 are written as a portal spec: [adviser-portal-period-close](../advise
 | PB2 | **Ledger repair.** A "Repair" action for the Tenant, one Account or one holding, and the list of ledger replay records with the cause, the person or "the platform", the cost before and after and the restated legs | SystemAdmin | `POST /ledger-replays`, `GET /ledger-replays`, `GET /ledger-replays/{id}` (ledger-replay R27–R38) | None |
 | PB3 | **The close date on the Tenant page**, read only, with the note that a fault in the closed period waits for a reopening by a TenantAdmin (period-close R27) | SystemAdmin | `closedThrough` on the Tenant item | None |
 
+PB1 to PB3 are written as a portal spec: [back-office-ledger](../backoffice/back-office-ledger.md) (accepted and landed 2026-11-30; acceptance ids `BO-L`). It refines PB1 in one place: the check is a page of its own under the Tenant, `/tenants/{id}/ledger-check`, and not a section of `/tenants/{id}/config`, because the check reads every leg of the Tenant on each call and the configuration page loads every section when it opens and after each write. It refines PB3 in one place: the Tenant page shows the date, and the note sits on the Ledger check page, at the fault or the cash step that is booked in the closed period. It adds a check of one Account by a link, a confirm step before a repair, the result of a repair with the holdings that were not rebuilt, and a page for one record with its restated legs.
+
 **Customer Portal**
 
 | # | Page work | Who | Reads and writes | Server change |
@@ -402,7 +405,7 @@ A recommendation, as §8 is. Every step can be skipped.
 | Step | Rows | Document it needs | Status |
 | --- | --- | --- | --- |
 | 1 | PA1, PA2, PA3 | A portal spec of the Adviser Portal. No Feature Spec | [adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md) landed (2026-11-30) |
-| 2 | PB1, PB2, PB3 | A portal spec of the Back Office, or rows in [back-office.md](../backoffice/back-office.md). No Feature Spec | not opened |
+| 2 | PB1, PB2, PB3 | A portal spec of the Back Office, or rows in [back-office.md](../backoffice/back-office.md). No Feature Spec | [back-office-ledger](../backoffice/back-office-ledger.md) landed (2026-11-30) |
 | 3 | PA4, PC1 | A portal spec of the Adviser Portal for PA4; rows in [customer-portal.md](../customer-portal/customer-portal.md) for PC1. No Feature Spec | not opened |
 | 4 | PA5, PA6, PC2 | Rows in the two page contracts. No Feature Spec, unless PA5 is to name the rule: then LF11, which changes the Transaction item | not opened; LR7 has landed (2026-11-30) |
 | 5 | LF1, LF2 | A Feature Spec each | not opened |

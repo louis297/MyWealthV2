@@ -40,6 +40,9 @@ public class BackOfficeForbiddenTests
     [TestCase("/tenants")]
     [TestCase("/instruments")]
     [TestCase("/instruments/new")]
+    [TestCase("/tenants/11111111-1111-1111-1111-111111111111/ledger-check")]
+    [TestCase("/tenants/11111111-1111-1111-1111-111111111111/ledger-replays")]
+    [TestCase("/ledger-replays/abababab-0000-0000-0000-000000000001")]
     public async Task OtherRole_IsSentToForbidden(string path)
     {
         using var request = new HttpRequestMessage(HttpMethod.Get, path);

@@ -441,6 +441,45 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
             JsonSerializer.Serialize(new { issuerCountry, fifTreatments, rowVersion }, Json),
             cancellationToken);
 
+    public Task<LedgerCheckItem> GetLedgerCheckAsync(Guid tenantId, Guid? accountId, CancellationToken cancellationToken = default) =>
+        ReadAsync<LedgerCheckItem>(
+            HttpMethod.Get,
+            Query($"/tenants/{tenantId}/ledger-check", new Dictionary<string, string?> { ["accountId"] = accountId?.ToString() }),
+            json: null,
+            cancellationToken);
+
+    /// <summary>ledger-replay R31: no <c>Idempotency-Key</c>; a member outside the scope is sent as null.</summary>
+    public Task<RepairLedgerResult> RepairLedgerAsync(
+        Guid tenantId, Guid? accountId, Guid? instrumentId, CancellationToken cancellationToken = default) =>
+        ReadAsync<RepairLedgerResult>(
+            HttpMethod.Post,
+            "/ledger-replays",
+            JsonSerializer.Serialize(new { tenantId, accountId, instrumentId }, Json),
+            cancellationToken);
+
+    public Task<LedgerReplayPage> ListLedgerReplaysAsync(
+        Guid tenantId,
+        int page,
+        int pageSize,
+        Guid? accountId,
+        Guid? instrumentId,
+        CancellationToken cancellationToken = default) =>
+        ReadAsync<LedgerReplayPage>(
+            HttpMethod.Get,
+            Query("/ledger-replays", new Dictionary<string, string?>
+            {
+                ["tenantId"] = tenantId.ToString(),
+                ["page"] = page.ToString(),
+                ["pageSize"] = pageSize.ToString(),
+                ["accountId"] = accountId?.ToString(),
+                ["instrumentId"] = instrumentId?.ToString()
+            }),
+            json: null,
+            cancellationToken);
+
+    public Task<LedgerReplayItem> GetLedgerReplayAsync(Guid id, CancellationToken cancellationToken = default) =>
+        ReadAsync<LedgerReplayItem>(HttpMethod.Get, $"/ledger-replays/{id}", json: null, cancellationToken);
+
     private static string RowVersion(string rowVersion) =>
         JsonSerializer.Serialize(new { rowVersion }, Json);
 

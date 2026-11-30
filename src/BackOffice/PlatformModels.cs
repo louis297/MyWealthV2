@@ -8,7 +8,8 @@ public sealed record TenantItem(
     IReadOnlyList<string> AllowedCustodyModes,
     bool IsActive,
     string RowVersion,
-    string? BrokerConnection = null);
+    string? BrokerConnection = null,
+    DateOnly? ClosedThrough = null);
 
 public sealed record TenantPage(
     IReadOnlyList<TenantItem> Items,
@@ -228,6 +229,121 @@ public sealed record ValuationRunItem(
     int DaysIncomplete);
 
 public sealed record ValuationRunPage(IReadOnlyList<ValuationRunItem> Items, int Page, int PageSize, int TotalCount);
+
+/// <summary>The item of <c>GET /tenants/{tenantId}/ledger-check</c> (ledger-check R25).</summary>
+public sealed record LedgerCheckItem(
+    Guid TenantId,
+    Guid? AccountId,
+    DateTimeOffset LedgerReadAt,
+    LedgerCheckCounts Checked,
+    bool Agrees,
+    IReadOnlyList<LedgerCheckHolding> Holdings,
+    IReadOnlyList<LedgerCheckAccount> Accounts);
+
+public sealed record LedgerCheckCounts(int Holdings, int Accounts);
+
+/// <summary>An Account as the ledger check and the ledger replay records name it.</summary>
+public sealed record LedgerAccountRef(Guid Id, string Name, Guid CustomerId, string CustodyMode, string Currency);
+
+public sealed record LedgerInstrumentRef(Guid Id, string Symbol, string Name, string QuoteCurrency);
+
+/// <summary>A quantity and a cost; the cost of a walk is null after a fault.</summary>
+public sealed record LedgerFigure(decimal Quantity, decimal? Cost);
+
+public sealed record LedgerCheckHolding(
+    LedgerAccountRef Account,
+    LedgerInstrumentRef Instrument,
+    string Status,
+    LedgerFigure Legs,
+    LedgerFigure? Projection,
+    bool ProjectionAgrees,
+    LedgerFigure Walk,
+    decimal? CostDifference,
+    int DifferingLegs,
+    int LeftOutLegs,
+    LedgerWalkFault? Fault,
+    IReadOnlyList<LedgerWalkStep> Steps);
+
+public sealed record LedgerWalkFault(string Kind, int Sequence, Guid TransactionId, DateTimeOffset BookedAt);
+
+public sealed record LedgerWalkStep(
+    int Sequence,
+    Guid TransactionId,
+    DateTimeOffset BookedAt,
+    string Type,
+    bool Releases,
+    decimal Quantity,
+    decimal Cost,
+    decimal? ExpectedCost,
+    bool Differs,
+    decimal QuantityAfter,
+    decimal? CostAfter);
+
+public sealed record LedgerCheckAccount(LedgerAccountRef Account, decimal Balance, LedgerCashStep FirstBelowZero);
+
+public sealed record LedgerCashStep(Guid TransactionId, DateTimeOffset BookedAt, string Type, decimal Amount, decimal BalanceAfter);
+
+/// <summary>The result of <c>POST /ledger-replays</c> (ledger-replay R33).</summary>
+public sealed record RepairLedgerResult(
+    Guid TenantId,
+    Guid? AccountId,
+    Guid? InstrumentId,
+    int Checked,
+    int Unchanged,
+    IReadOnlyList<RebuiltHolding> Rebuilt,
+    IReadOnlyList<NotRebuiltHolding> NotRebuilt);
+
+/// <summary>A rebuilt holding; <paramref name="Id"/> is its ledger replay record.</summary>
+public sealed record RebuiltHolding(
+    Guid Id,
+    LedgerAccountRef Account,
+    LedgerInstrumentRef Instrument,
+    decimal Quantity,
+    string CostCurrency,
+    decimal CostBefore,
+    decimal CostAfter,
+    int RestatedLegs);
+
+/// <summary>A holding that was not rebuilt: <c>Fault</c> with its fault, or <c>Unbalanced</c>.</summary>
+public sealed record NotRebuiltHolding(
+    LedgerAccountRef Account,
+    LedgerInstrumentRef Instrument,
+    string Reason,
+    LedgerWalkFault? Fault);
+
+/// <summary>An item of <c>GET /ledger-replays</c> (ledger-replay R37).</summary>
+public sealed record LedgerReplayItem(
+    Guid Id,
+    Guid TenantId,
+    LedgerAccountRef Account,
+    LedgerInstrumentRef Instrument,
+    string Cause,
+    Guid? CauseTransactionId,
+    DateTimeOffset ReplayedAt,
+    LedgerReplayPerson? RanBy,
+    decimal Quantity,
+    string CostCurrency,
+    decimal CostBefore,
+    decimal CostAfter,
+    LedgerReplayFigure? ProjectionBefore,
+    int RestatedLegs,
+    IReadOnlyList<LedgerReplayLeg>? Legs = null);
+
+public sealed record LedgerReplayPerson(Guid Id, string Name);
+
+/// <summary>The <c>Holdings</c> row before a ledger replay.</summary>
+public sealed record LedgerReplayFigure(decimal Quantity, decimal Cost);
+
+/// <summary>One restated leg of a record (ledger-replay R38).</summary>
+public sealed record LedgerReplayLeg(
+    Guid TransactionId,
+    DateTimeOffset BookedAt,
+    string Type,
+    decimal Quantity,
+    decimal CostBefore,
+    decimal CostAfter);
+
+public sealed record LedgerReplayPage(IReadOnlyList<LedgerReplayItem> Items, int Page, int PageSize, int TotalCount);
 
 public sealed class PlatformApiException(int status, string body) : Exception(body)
 {

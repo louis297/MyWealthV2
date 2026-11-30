@@ -204,7 +204,7 @@ What the examples show:
 - Review of a close or of a reopening by a second person
 - A `closed` field on the Transaction item, and a problem code for a refusal (§11, points 14 and 15)
 - A hand entry on a Custodial account dated in the past, and a flow that books at an outside date: roadmap LR7, not planned
-- An Adviser Portal page to set the date, and the Reverse button of a closed Transaction (§9). Back Office and Customer Portal pages
+- An Adviser Portal page to set the date, and the Reverse button of a closed Transaction (§9). Customer Portal pages. The Back Office close date, read only: [back-office-ledger](../backoffice/back-office-ledger.md) (accepted 2026-11-30)
 
 ---
 
@@ -520,7 +520,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 None in this slice. No Adviser Portal page sets the close date; a TenantAdmin calls the routes through the Adviser Portal BFF, which gets the prefix `/period-close` on its allow-list ([bff-adviser-portal](bff-adviser-portal.md) R20). The entry forms and the Reverse button do not change: a refused request shows the message of R34, as every other 400 of these routes does. `closedThrough` is on the Tenant item the portal shell already reads.
 
-A settings page for the close date, a hint under the `bookedAt` field, and a Reverse button that is hidden for a closed Transaction are page contract work, not part of this slice. They are [adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md) (accepted 2026-11-30). The Customer Portal and the Back Office do not change.
+A settings page for the close date, a hint under the `bookedAt` field, and a Reverse button that is hidden for a closed Transaction are page contract work, not part of this slice. They are [adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md) (accepted 2026-11-30). The Customer Portal does not change. The Back Office shows the close date on the Tenant page, read only, and marks a fault or a cash step below 0 that is booked in the closed period on its Ledger check page: [back-office-ledger](../backoffice/back-office-ledger.md) (accepted 2026-11-30).
 
 ### 9.1 Seeds and hosting
 
