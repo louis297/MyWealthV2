@@ -320,11 +320,149 @@ public partial class BackOfficePageTests
         body.ShouldNotContain("Repair this");
     }
 
+    [Test]
+    public async Task LedgerCheck_EachHolding_LinksToItsRecords()
+    {
+        var body = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-check");
+
+        foreach (var (account, instrument) in new[] { (E1, Aaa), (E3, Ccc), (E4, Ddd) })
+        {
+            Regex.IsMatch(
+                    HoldingRow(body, account, instrument),
+                    $"<a[^>]*href=\"/tenants/{TenantId}/ledger-replays\\?accountId={account.Id}&instrumentId={instrument.Id}\"[^>]*>Records<",
+                    RegexOptions.Singleline)
+                .ShouldBeTrue($"Records for {instrument.Symbol}");
+        }
+    }
+
+    [Test]
+    public async Task LedgerReplays_ListsTheRecordsOfTheTenant_TwentyToAPage_WithTheColumns()
+    {
+        var before = _api.LedgerReplayLists.Count;
+
+        var body = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-replays");
+
+        _api.LedgerReplayLists.Skip(before).ShouldAllBe(call =>
+            call.TenantId == TenantId && call.Page == 1 && call.PageSize == 20 && call.AccountId == null && call.InstrumentId == null);
+        _api.LedgerReplayLists.Count.ShouldBeGreaterThan(before);
+        body.ShouldContain("Ledger replays");
+        body.ShouldContain("North Advisory");
+        Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}\"[^>]*>.*?Back to tenant", RegexOptions.Singleline).ShouldBeTrue();
+        Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}/ledger-check\"[^>]*>.*?Ledger check", RegexOptions.Singleline).ShouldBeTrue();
+        foreach (var header in new[] { "Replayed", "Cause", "By", "Account", "Instrument", "Quantity", "Cost before", "Cost after", "Restated legs" })
+        {
+            body.ShouldContain($"<th>{header}</th>");
+        }
+
+        var repair = RecordRow(body, RepairRecordId);
+        repair.ShouldContain("2026-11-29 02:15 UTC");
+        repair.ShouldContain("<td>Ledger repair</td>");
+        repair.ShouldContain("<td>Platform Admin</td>");
+        Regex.IsMatch(repair, $"<a[^>]*href=\"/tenants/{TenantId}/ledger-replays\\?accountId={E2.Id}\"[^>]*>E2<").ShouldBeTrue("the account links to its records");
+        repair.ShouldContain("<td>BBB</td>");
+        repair.ShouldContain("<td>160</td>");
+        repair.ShouldContain("<td>1630.00 USD</td>");
+        repair.ShouldContain("<td>2080.00 USD</td>");
+        repair.ShouldContain("<td>2</td>");
+        Regex.IsMatch(repair, $"<a[^>]*href=\"/ledger-replays/{RepairRecordId}\"[^>]*>Open<").ShouldBeTrue("Open links to the record");
+        RecordRow(body, EntryRecordId).ShouldContain("<td>Entry</td>");
+        RecordRow(body, EntryRecordId).ShouldContain("<td>The platform</td>");
+        RecordRow(body, ReversalRecordId).ShouldContain("<td>Reversal</td>");
+        body.IndexOf(RecordMarker(RepairRecordId), StringComparison.Ordinal)
+            .ShouldBeLessThan(body.IndexOf(RecordMarker(EntryRecordId), StringComparison.Ordinal), "the order of the answer");
+
+        body.ShouldContain("Page 1 of 3");
+        Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}/ledger-replays\\?page=2\"[^>]*>.*?Next", RegexOptions.Singleline).ShouldBeTrue();
+        body.ShouldNotContain("Previous");
+        body.ShouldNotContain("All records");
+    }
+
+    [Test]
+    public async Task LedgerReplays_SendsTheFilters_SaysWhichRecordsItShows_AndThePagerKeepsThem()
+    {
+        var before = _api.LedgerReplayLists.Count;
+        var account = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-replays?accountId={E2.Id}");
+        var both = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-replays?accountId={E2.Id}&instrumentId={Bbb.Id}&page=2");
+        var instrument = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-replays?instrumentId={Bbb.Id}");
+
+        var calls = _api.LedgerReplayLists.Skip(before).ToList();
+        calls.ShouldContain((TenantId, 1, 20, (Guid?)E2.Id, (Guid?)null));
+        calls.ShouldContain((TenantId, 2, 20, (Guid?)E2.Id, (Guid?)Bbb.Id));
+        calls.ShouldContain((TenantId, 1, 20, (Guid?)null, (Guid?)Bbb.Id));
+        account.ShouldContain("Records of E2");
+        both.ShouldContain("Records of BBB in E2");
+        instrument.ShouldContain("Records of BBB");
+        foreach (var body in new[] { account, both, instrument })
+        {
+            Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}/ledger-replays\"[^>]*>.*?All records", RegexOptions.Singleline)
+                .ShouldBeTrue("a link that drops the filter");
+        }
+
+        both.ShouldContain("Page 2 of 2");
+        Regex.IsMatch(
+                both,
+                $"<a[^>]*href=\"/tenants/{TenantId}/ledger-replays\\?accountId={E2.Id}&instrumentId={Bbb.Id}&page=1\"[^>]*>.*?Previous",
+                RegexOptions.Singleline)
+            .ShouldBeTrue("Previous keeps the filter");
+        both.ShouldNotContain("Next");
+        Regex.IsMatch(
+                account,
+                $"<a[^>]*href=\"/tenants/{TenantId}/ledger-replays\\?accountId={E2.Id}&page=2\"[^>]*>.*?Next",
+                RegexOptions.Singleline)
+            .ShouldBeTrue("Next keeps the filter");
+    }
+
+    [Test]
+    public async Task LedgerReplays_WithNoRecord_SaysSo()
+    {
+        var none = await GetLedgerPageAsync($"/tenants/{AgreeTenantId}/ledger-replays");
+        var filtered = await GetLedgerPageAsync($"/tenants/{AgreeTenantId}/ledger-replays?accountId={E2.Id}");
+
+        none.ShouldContain("No ledger replay has changed the ledger of this tenant.");
+        none.ShouldNotContain("<table");
+        none.ShouldNotContain("Page 1");
+        filtered.ShouldContain("No ledger replay for this filter.");
+        filtered.ShouldNotContain("No ledger replay has changed");
+    }
+
+    [Test]
+    public async Task LedgerReplays_LeavesOutAValueThatCannotBeRead()
+    {
+        var before = _api.LedgerReplayLists.Count;
+
+        var body = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-replays?accountId=x&instrumentId=y&page=abc");
+
+        _api.LedgerReplayLists.Count.ShouldBeGreaterThan(before);
+        _api.LedgerReplayLists.Skip(before).ShouldAllBe(call => call.Page == 1 && call.AccountId == null && call.InstrumentId == null);
+        body.ShouldNotContain("Records of");
+    }
+
+    [Test]
+    public async Task LedgerReplays_ThatAreNotFound_SayWhich()
+    {
+        var body = await GetLedgerPageAsync($"/tenants/{MissingTenantId}/ledger-replays");
+
+        body.ShouldContain("The tenant, the account or the instrument was not found.");
+    }
+
+    private static string RecordMarker(Guid id) => $"data-ledger-replay=\"{id}\"";
+
+    private static string RecordRow(string body, Guid id)
+    {
+        var match = Regex.Match(body, $"<tr {RecordMarker(id)}.*?</tr>", RegexOptions.Singleline);
+        match.Success.ShouldBeTrue($"no row for record {id}");
+        return match.Value;
+    }
+
     private static List<string> RepairActions(string body, string scope) =>
         Regex.Matches(body, $"<button[^>]*data-ledger-repair=\"{scope}\"").Select(match => match.Value).ToList();
 
     /// <summary>A ledger page with its character references decoded, so that "—" reads as it is shown.</summary>
     private async Task<string> GetLedgerPageAsync(string path) => WebUtility.HtmlDecode(await GetAsync(path));
+
+    private static readonly Guid RepairRecordId = Guid.Parse("abababab-0000-0000-0000-000000000001");
+    private static readonly Guid EntryRecordId = Guid.Parse("abababab-0000-0000-0000-000000000002");
+    private static readonly Guid ReversalRecordId = Guid.Parse("abababab-0000-0000-0000-000000000003");
 
     private static readonly Guid AaaBuyId = Guid.Parse("dededede-0000-0000-0000-0000000000a1");
     private static readonly Guid AaaSaleId = Guid.Parse("dededede-0000-0000-0000-0000000000a2");
@@ -475,11 +613,45 @@ public partial class BackOfficePageTests
             Guid tenantId, Guid? accountId, Guid? instrumentId, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
 
+        public List<(Guid TenantId, int Page, int PageSize, Guid? AccountId, Guid? InstrumentId)> LedgerReplayLists { get; } = [];
+
+        /// <summary>TenantId has 45 records, 21 for a filter; AgreeTenantId has none.</summary>
         public Task<LedgerReplayPage> ListLedgerReplaysAsync(
-            Guid tenantId, int page, int pageSize, Guid? accountId, Guid? instrumentId, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+            Guid tenantId, int page, int pageSize, Guid? accountId, Guid? instrumentId, CancellationToken cancellationToken = default)
+        {
+            LedgerReplayLists.Add((tenantId, page, pageSize, accountId, instrumentId));
+            if (tenantId == MissingTenantId)
+            {
+                throw new PlatformApiException(404, """{"title":"The specified resource was not found.","status":404}""");
+            }
+
+            if (tenantId == AgreeTenantId)
+            {
+                return Task.FromResult(new LedgerReplayPage([], page, pageSize, 0));
+            }
+
+            IReadOnlyList<LedgerReplayItem> items = [RepairRecord(), EntryRecord(), ReversalRecord()];
+            items = items
+                .Where(item => accountId is not { } account || item.Account.Id == account)
+                .Where(item => instrumentId is not { } instrument || item.Instrument.Id == instrument)
+                .ToList();
+            var filtered = accountId is not null || instrumentId is not null;
+            return Task.FromResult(new LedgerReplayPage(items, page, pageSize, filtered ? 21 : 45));
+        }
 
         public Task<LedgerReplayItem> GetLedgerReplayAsync(Guid id, CancellationToken cancellationToken = default) =>
             throw new NotSupportedException();
+
+        private static LedgerReplayItem RepairRecord() =>
+            new(RepairRecordId, TenantId, E2, Bbb, "Repair", null, new DateTimeOffset(2026, 11, 29, 2, 15, 0, TimeSpan.Zero),
+                new LedgerReplayPerson(PersonId, "Platform Admin"), 160m, "USD", 1630.00m, 2080.00m, new LedgerReplayFigure(160m, 1630.00m), 2);
+
+        private static LedgerReplayItem EntryRecord() =>
+            new(EntryRecordId, TenantId, E1, Aaa, "Entry", AaaBuyId, new DateTimeOffset(2026, 11, 28, 1, 0, 0, TimeSpan.Zero),
+                null, 230m, "USD", 1581.25m, 1495.00m, new LedgerReplayFigure(230m, 1581.25m), 1);
+
+        private static LedgerReplayItem ReversalRecord() =>
+            new(ReversalRecordId, TenantId, E4, Ddd, "Reversal", AaaSaleId, new DateTimeOffset(2026, 11, 27, 1, 0, 0, TimeSpan.Zero),
+                null, 10m, "USD", 100.00m, 100.00m, null, 0);
     }
 }

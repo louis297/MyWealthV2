@@ -135,5 +135,9 @@ public static class LedgerText
         return exception.Message;
     }
 
+    public static string Cause(string cause) => "";
+
+    public static string RanBy(LedgerReplayPerson? person) => "";
+
     private static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 }

@@ -97,6 +97,18 @@ public class LedgerTextTests
             "In the closed period. It cannot be corrected until a firm administrator moves the close date back.");
     }
 
+    [TestCase("Repair", "Ledger repair")]
+    [TestCase("Entry", "Entry")]
+    [TestCase("Reversal", "Reversal")]
+    public void Cause_HasItsLabel(string cause, string label) => LedgerText.Cause(cause).ShouldBe(label);
+
+    [Test]
+    public void RanBy_IsThePerson_OrThePlatform()
+    {
+        LedgerText.RanBy(new LedgerReplayPerson(Guid.NewGuid(), "Platform Admin")).ShouldBe("Platform Admin");
+        LedgerText.RanBy(null).ShouldBe("The platform");
+    }
+
     [Test]
     public void FaultSentence_DependsOnTheCustodyMode()
     {
