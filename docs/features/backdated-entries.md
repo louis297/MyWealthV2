@@ -542,7 +542,7 @@ Page contract: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-da
 
 - The transaction, transfer and convert forms of an External account already show the sentence of a 400 under the empty `errors` key. The new refusals need no change there.
 - The `Split`, `Bonus` and `Scrip` form (D12) labels its quantity "New total quantity from the booked date", with the help text "The quantity the holding had after this event, on the date you book it." The form does not compare the value with the quantity held now.
-- `/transactions/:id`: a security leg with `restated` shows "Cost restated. Posted as 400.00." under its cost. A Transaction with `ledgerReplay` shows "This entry changed the cost of 2 later sales." (or "This reversal changed …" on a Reversal). The transactions list shows no mark.
+- `/transactions/:id`: a security leg with `restated` shows "Cost restated. Posted as 400.00." under its cost. A Transaction with `ledgerReplay` shows "This entry changed the cost of 2 later sales." (or "This reversal changed …" on a Reversal). The transactions list shows no mark. For a TenantAdmin a restated leg, and each security leg of a Transaction with `ledgerReplay`, has a link "Ledger replay records" to the records of its holding ([adviser-portal-ledger-check](../adviser-portal/adviser-portal-ledger-check.md) LC17, accepted 2026-11-30).
 - Both rows apply on a Custodial account too: a fill or an in-kind transfer booked on its outside date can restate a later sale ([outside-date-booking](outside-date-booking.md) R22, R23). The sentence names the flow: "This trade" on a Transaction with `execution`, "This transfer" on one with `inKindTransfer` ([adviser-portal-outside-date](../adviser-portal/adviser-portal-outside-date.md), accepted 2026-11-30).
 
 **Customer Portal**
@@ -689,3 +689,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-11-30 | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md) | R30, R31: the ledger replay records are read by a SystemAdmin and by a TenantAdmin of the Tenant. The two fields of the Transaction item do not change |
+| 2026-11-30 | [adviser-portal-ledger-check.md](../adviser-portal/adviser-portal-ledger-check.md) | §9: a TenantAdmin gets a link from a restated leg to the records of its holding |

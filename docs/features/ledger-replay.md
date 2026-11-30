@@ -558,7 +558,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. A SystemAdmin calls the routes from Scalar. No Customer Portal page shows a ledger replay. A TenantAdmin reads the records of the firm through the Adviser Portal BFF ([tenant-admin-ledger-reads](tenant-admin-ledger-reads.md)); the pages are [adviser-portal-ledger-check](../adviser-portal/adviser-portal-ledger-check.md). A Transaction page of a portal shows the cost of a restated leg as it is now, with no mark (§11, point 12).
+None in this slice. A SystemAdmin calls the routes from Scalar. No Customer Portal page shows a ledger replay. A TenantAdmin reads the records of the firm through the Adviser Portal BFF ([tenant-admin-ledger-reads](tenant-admin-ledger-reads.md)); the pages are [adviser-portal-ledger-check](../adviser-portal/adviser-portal-ledger-check.md) (accepted 2026-11-30). A Transaction page of a portal shows the cost of a restated leg as it is now, with no mark (§11, point 12).
 
 The Back Office pages of a repair and of the records, the Repair action on `/tenants/{id}/ledger-check`, `/tenants/{id}/ledger-replays` and `/ledger-replays/{id}`, are page contract work, not part of this slice. They are [back-office-ledger](../backoffice/back-office-ledger.md) (accepted 2026-11-30).
 

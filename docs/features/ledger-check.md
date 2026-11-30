@@ -465,7 +465,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. A SystemAdmin calls the route from Scalar. No Customer Portal page shows a check. A TenantAdmin reads the check of the firm through the Adviser Portal BFF ([tenant-admin-ledger-reads](tenant-admin-ledger-reads.md)); its page is [adviser-portal-ledger-check](../adviser-portal/adviser-portal-ledger-check.md).
+None in this slice. A SystemAdmin calls the route from Scalar. No Customer Portal page shows a check. A TenantAdmin reads the check of the firm through the Adviser Portal BFF ([tenant-admin-ledger-reads](tenant-admin-ledger-reads.md)); its page is [adviser-portal-ledger-check](../adviser-portal/adviser-portal-ledger-check.md) (accepted 2026-11-30).
 
 The Back Office page of the check, `/tenants/{id}/ledger-check`, is page contract work, not part of this slice. It is [back-office-ledger](../backoffice/back-office-ledger.md) (accepted 2026-11-30).
 

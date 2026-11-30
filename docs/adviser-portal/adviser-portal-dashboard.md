@@ -134,6 +134,8 @@ Routes added by the Custodial flows. Each is described by its acceptance rows:
 | `/rebalances`, `/rebalances/:id` | TenantAdmin, Adviser | [adviser-portal-portfolios.md](adviser-portal-portfolios.md) P14–P20 |
 | `/period-close` | TenantAdmin | [adviser-portal-period-close.md](adviser-portal-period-close.md) CL1–CL9 |
 | `/accounts/:id/valuation` | TenantAdmin, Adviser | [adviser-portal-valuation-of-a-day.md](adviser-portal-valuation-of-a-day.md) VD1–VD15 |
+| `/ledger-check` | TenantAdmin | [adviser-portal-ledger-check.md](adviser-portal-ledger-check.md) LC1–LC12 |
+| `/ledger-replays`, `/ledger-replays/:id` | TenantAdmin | [adviser-portal-ledger-check.md](adviser-portal-ledger-check.md) LC1, LC13–LC15 |
 
 TransferIn and TransferOut reuse `/accounts/:id/transactions/new`. The route set does not change for external cash in and cash out. An internal transfer has its own page because its body names two Accounts.
 
@@ -498,8 +500,8 @@ Field rules: [backdated-entries](../features/backdated-entries.md). Calls: `GET 
 
 | ID | Behaviour |
 | --- | --- |
-| D114 | `/transactions/:id` lists the security legs of the item, each with its quantity and its cost in the cost currency. A leg with `restated` shows "Cost restated. Posted as <postedCost>." under its cost, the posted cost without its sign and with 2 decimal places ("Posted as 400.00."). |
-| D115 | `/transactions/:id` of a Transaction with `ledgerReplay` shows "<subject> changed the cost of <restatedLegs> later sales." ("1 later sale" for one). The subject is "This reversal" on a `Reversal`, "This trade" on a Transaction with `execution`, "This transfer" on one with `inKindTransfer`, and "This entry" on every other. The transactions list shows no mark. |
+| D114 | `/transactions/:id` lists the security legs of the item, each with its quantity and its cost in the cost currency. A leg with `restated` shows "Cost restated. Posted as <postedCost>." under its cost, the posted cost without its sign and with 2 decimal places ("Posted as 400.00."). For a TenantAdmin a leg with `restated` has a link "Ledger replay records" to the records of its holding (ledger check, LC17). |
+| D115 | `/transactions/:id` of a Transaction with `ledgerReplay` shows "<subject> changed the cost of <restatedLegs> later sales." ("1 later sale" for one). The subject is "This reversal" on a `Reversal`, "This trade" on a Transaction with `execution`, "This transfer" on one with `inKindTransfer`, and "This entry" on every other. The transactions list shows no mark. For a TenantAdmin each security leg of such a Transaction has the link "Ledger replay records" of D114 (ledger check, LC17). |
 
 ### Period close
 
@@ -512,6 +514,10 @@ Field rules: [account-valuation](../features/account-valuation.md), [valuation-r
 ### Outside date booking
 
 Field rules: [outside-date-booking](../features/outside-date-booking.md). Page scope, bindings and acceptance: [adviser-portal-outside-date.md](adviser-portal-outside-date.md) (OD1–OD10). It changes the "Booked at" cell of `/accounts/:id` and `/transactions` for a Transaction booked on its outside date, adds a "Booked at" line to `/transactions/:id`, gives D115 its subject, and adds the sentence of D59 and the notes of D60 and D62. It adds no route. The rows here are not repeated there.
+
+### Ledger check
+
+Field rules: [ledger-check](../features/ledger-check.md), [ledger-replay](../features/ledger-replay.md) and [tenant-admin-ledger-reads](../features/tenant-admin-ledger-reads.md). Page scope, bindings and acceptance: [adviser-portal-ledger-check.md](adviser-portal-ledger-check.md) (LC1–LC18). It adds the routes `/ledger-check`, `/ledger-replays` and `/ledger-replays/:id` (TenantAdmin), the nav item "Ledger check" after Period close, a link from the Period close page, and the link of D114 and D115 to the records of a holding. It has no Repair action. The rows here are not repeated there.
 
 ## Tests
 
@@ -566,3 +572,4 @@ What changed in this file after it was accepted. Each row is a subsection of "Ac
 | 2026-11-30 | [adviser-portal-period-close](adviser-portal-period-close.md) | Routes: `/period-close`. D13, D27: not offered in the closed period. D19: the hint and the lower bound of "Booked at". D77: `PeriodClosed`. Period close |
 | 2026-11-30 | [adviser-portal-valuation-of-a-day](adviser-portal-valuation-of-a-day.md) | Routes: `/accounts/:id/valuation`. D109: the dates of the figures table link to the day. Valuation of a day |
 | 2026-11-30 | [adviser-portal-outside-date](adviser-portal-outside-date.md) | Routes: "Booked at" on `/accounts/:id`, `/transactions` and `/transactions/:id`. D59: the sentence. D60, D62: the notes. D114, D115: both custody modes; D115 names the flow. Outside date booking |
+| 2026-11-30 | [adviser-portal-ledger-check](adviser-portal-ledger-check.md) | Routes: `/ledger-check`, `/ledger-replays`, `/ledger-replays/:id`. D114, D115: the link to the records for a TenantAdmin. Ledger check |

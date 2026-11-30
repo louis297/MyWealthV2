@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Ledger check
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-11-30
@@ -35,11 +35,11 @@ Today a TenantAdmin closes a period without a look at the ledger: the Period clo
 
 This cut needs **one server change, and it is not in this file**: the reads of tenant-admin-ledger-reads, with its BFF prefix. This file adds no route, field, permission or problem code of its own. So it is a portal spec and not a Feature Spec (roadmap §10.3).
 
-**Status is `review`.** It is not a build contract. The thirteen points of "Points to confirm" are recommendations. The changes listed in "Changes to other docs" are a plan; they are made when this file is accepted. It cannot be accepted before tenant-admin-ledger-reads is, and it is not built before that spec has landed.
+**Status is `accepted`** (2026-11-30). It is the build contract of this cut. The thirteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. It is built after tenant-admin-ledger-reads has landed. It has not landed.
 
 Backend prerequisites:
 
-- **Not landed, in `review`:** `GET /tenants/{tenantId}/ledger-check` for a TenantAdmin of the Tenant, with the optional query `accountId` (tenant-admin-ledger-reads R6–R8; ledger-check R24, R25). `GET /ledger-replays` with no `tenantId`, the filters `accountId` and `instrumentId` and paging, and `GET /ledger-replays/{id}` (tenant-admin-ledger-reads R9–R11; ledger-replay R37, R38). The BFF prefix `/ledger-replays` (tenant-admin-ledger-reads R16).
+- **Accepted, not landed:** `GET /tenants/{tenantId}/ledger-check` for a TenantAdmin of the Tenant, with the optional query `accountId` (tenant-admin-ledger-reads R6–R8; ledger-check R24, R25). `GET /ledger-replays` with no `tenantId`, the filters `accountId` and `instrumentId` and paging, and `GET /ledger-replays/{id}` (tenant-admin-ledger-reads R9–R11; ledger-replay R37, R38). The BFF prefix `/ledger-replays` (tenant-admin-ledger-reads R16).
 - Landed: `id` and `closedThrough` on the Tenant item of `GET /tenants/by-code/{code}` (period-close R29). The shell already loads that item.
 - Landed: `security[].restated` and `ledgerReplay` on the Transaction item, and `accountId` and `instrumentId` on each of its security legs (backdated-entries R31, leg-accounts §8.1).
 - A TenantAdmin gets 403 on `POST /ledger-replays` (tenant-admin-ledger-reads R12). No page of this cut calls it.
@@ -330,9 +330,9 @@ Do not re-prove here what the server decides: the walk, the status of a holding,
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative.
+Accepted 2026-11-30 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
 1. **A portal spec that waits for a Feature Spec.** Recommended: roadmap §10.3 asks a Feature Spec for LF4 and a portal spec for PA7. The two are written together so that the server change is judged with the page it is for; this file is accepted after [tenant-admin-ledger-reads](../features/tenant-admin-ledger-reads.md) and built after it has landed. Alternative: write the pages into the Feature Spec's §9, which [features/README.md](../features/README.md) does not allow for the Adviser Portal.
 2. **The page is called "Ledger check", not "Ledger health".** This refines roadmap PA7. Recommended: "Ledger check" is the glossary term, the name of the read and the name of the Back Office page, so the firm and the platform team use one word. Alternative: "Ledger health", with a glossary term for it.
@@ -375,7 +375,7 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-The plan. Each doc is changed in place when this file is accepted.
+Made when this file was accepted (2026-11-30). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |

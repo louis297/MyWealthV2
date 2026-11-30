@@ -71,7 +71,7 @@ Session is the Back Office cookie. Calls go to `webapi` with Bearer. No BFF. No 
 - A page for an Account, a holding or a Transaction. Their ids are shown as text. "Cross-tenant ledger pages" stays a later slice of [back-office.md](back-office.md).
 - A check of every Tenant at once, and a nav item.
 - A picker for the Account or the Instrument of a filter. A filter is reached by a link.
-- The Adviser Portal page of the same reads (roadmap PA7).
+- The Adviser Portal page of the same reads (roadmap PA7): [adviser-portal-ledger-check](../adviser-portal/adviser-portal-ledger-check.md) (accepted 2026-11-30).
 
 ---
 
@@ -364,7 +364,7 @@ Accepted 2026-11-30 as recommended. Each point states the choice, written into t
 
 ## Still open
 
-- The same reads for a TenantAdmin in the Adviser Portal (roadmap PA7). The server half is [tenant-admin-ledger-reads](../features/tenant-admin-ledger-reads.md) (roadmap LF4, accepted 2026-11-30), and the firm reads its own check. The sentences of point 13 can get shorter; this cut does not change them.
+- The same reads for a TenantAdmin in the Adviser Portal (roadmap PA7): [adviser-portal-ledger-check](../adviser-portal/adviser-portal-ledger-check.md) (accepted 2026-11-30). The server half is [tenant-admin-ledger-reads](../features/tenant-admin-ledger-reads.md) (roadmap LF4, accepted 2026-11-30), and the firm reads its own check. The sentences of point 13 can get shorter; this cut does not change them.
 - Links from an Account and a Transaction id, when the Back Office gets its cross-tenant ledger pages.
 - A check of every Tenant, and a mark on the `/tenants` list for a Tenant that does not agree. Both need a stored result, which [tenant-admin-ledger-reads](../features/tenant-admin-ledger-reads.md) does not add.
 - Keeping the prerendered state of a page of this host, so that a page loads its data once.

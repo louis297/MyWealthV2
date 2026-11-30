@@ -294,7 +294,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 None in this slice.
 
-- **Adviser Portal.** The pages are [adviser-portal-ledger-check](../adviser-portal/adviser-portal-ledger-check.md) (roadmap PA7; in `review`): a Ledger check page, the list of ledger replay records and a page for one record, for a TenantAdmin. That spec waits for this one. This slice adds the BFF prefix it needs.
+- **Adviser Portal.** The pages are [adviser-portal-ledger-check](../adviser-portal/adviser-portal-ledger-check.md) (roadmap PA7; accepted 2026-11-30): a Ledger check page, the list of ledger replay records and a page for one record, for a TenantAdmin. That spec is built after this one has landed. This slice adds the BFF prefix it needs.
 - **Back Office.** No change. The pages of [back-office-ledger](../backoffice/back-office-ledger.md) call the same routes with the same requests (R2).
 - **Customer Portal.** No change. A Customer has no read of either.
 
