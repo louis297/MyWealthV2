@@ -1806,3 +1806,80 @@ describe("Customer Portal income on External accounts (external-income C48, C49)
     expect(row).not.toHaveTextContent("Gross");
   });
 });
+
+describe("Customer Portal value on a day (C53)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-03-13T10:00:00Z"));
+    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("location", {
+      origin: "http://localhost:3000",
+      pathname: "/",
+      search: "",
+      href: "http://localhost:3000/",
+      assign: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  it.each([
+    ["an Open External account", "External", {}],
+    ["an Open Custodial account", "Custodial", {}],
+    ["a Closed External account", "External", { status: "Closed" }],
+    ["a Closed Custodial account", "Custodial", { status: "Closed" }],
+  ])("links the Holdings heading to the value of a day on %s", async (_case, custodyMode, account) => {
+    renderAt("/accounts/account-1", me, [], custodyMode, { account: { valuedThrough: null, ...account } });
+
+    const section = (await screen.findByRole("heading", { name: "Holdings" })).closest("section")!;
+    expect(within(section).getByRole("link", { name: "Value on a day" })).toHaveAttribute(
+      "href",
+      "/accounts/account-1/valuation",
+    );
+  });
+
+  it("links each date of the figures table of the chart to that day", async () => {
+    renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: { valuedThrough: "2026-03-11" },
+      valuations: {
+        items: [
+          { date: "2026-03-11", currency: "NZD", cash: 10, holdingsValue: 20, total: 30, complete: true, unvaluedCount: 0 },
+          { date: "2026-03-10", currency: "NZD", cash: 10, holdingsValue: 10, total: 20, complete: true, unvaluedCount: 0 },
+        ],
+        page: 1,
+        pageSize: 100,
+        totalCount: 2,
+      },
+    });
+
+    const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
+    await within(section).findAllByRole("button", { name: /^2026-03-1/ });
+    fireEvent.click(within(section).getByText("Show figures"));
+    const figures = within(section).getByRole("table", { name: "Value over the last 90 days" });
+
+    expect(
+      within(figures)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["2026-03-10", "/accounts/account-1/valuation?date=2026-03-10"],
+      ["2026-03-11", "/accounts/account-1/valuation?date=2026-03-11"],
+    ]);
+  });
+
+  it("opens the value of a day of an own account", async () => {
+    renderAt("/accounts/account-1/valuation", me, [], "External");
+
+    expect(await screen.findByRole("heading", { name: "Value on a day" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Everyday" })).toHaveAttribute("href", "/accounts/account-1");
+  });
+
+  it("shows Not found for another Customer's account", async () => {
+    renderAt("/accounts/missing/valuation");
+
+    expect(await screen.findByText("Not found")).toBeInTheDocument();
+  });
+});
