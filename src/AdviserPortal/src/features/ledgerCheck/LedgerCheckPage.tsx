@@ -9,10 +9,22 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import {
   useGetLedgerCheckQuery,
   type LedgerAccountRef,
+  type LedgerCheckAccount,
   type LedgerCheckHolding,
 } from "@/features/ledgerCheck/ledgerApi";
 import {
   agreesSentence,
+  beforeYouClose,
+  cashClosed,
+  cashCustodial,
+  cashOpen,
+  costDiffersSentence,
+  faultClosed,
+  faultCustodial,
+  faultOpen,
+  firstStepOnly,
+  noCashBelowZero,
+  rowDiffersSentence,
   checkFailed,
   checkForbidden,
   checking,
@@ -32,6 +44,7 @@ import {
   stepsButton,
   typeLabel,
 } from "@/features/ledgerCheck/ledgerText";
+import { isBookedInClosedPeriod } from "@/features/periodClose/closedPeriod";
 import { problemStatus } from "@/features/statementLines/statementLineLabels";
 import { useGetTenantByCodeQuery } from "@/shared/api/api";
 import { formatInstant } from "@/shared/time/instant";
@@ -73,6 +86,105 @@ function StatusCell({ holding }: { holding: LedgerCheckHolding }) {
       {holding.status === "CostDiffers" ? <p>Cost differs</p> : null}
       {!holding.projectionAgrees ? <p>{rowDiffers}</p> : null}
     </div>
+  );
+}
+
+const custodial = (account: LedgerAccountRef) => account.custodyMode === "Custodial";
+
+/** LC6: what to do about a holding; the first row of the table that applies. */
+function HoldingSentence({ holding, closedThrough }: { holding: LedgerCheckHolding; closedThrough: string | null }) {
+  if (holding.status === "Fault" && holding.fault) {
+    if (custodial(holding.account)) {
+      return <p className="text-sm">{faultCustodial}</p>;
+    }
+    if (closedThrough && isBookedInClosedPeriod(holding.fault.bookedAt, closedThrough)) {
+      return (
+        <p className="text-sm">
+          {faultClosed(closedThrough)}{" "}
+          <Link to="/period-close" className={recordLinkClass}>
+            Period close
+          </Link>
+        </p>
+      );
+    }
+    return <p className="text-sm">{faultOpen(holding.fault.bookedAt)}</p>;
+  }
+  if (!holding.projectionAgrees) {
+    return <p className="text-sm">{rowDiffersSentence}</p>;
+  }
+  if (holding.status === "CostDiffers") {
+    return <p className="text-sm">{costDiffersSentence}</p>;
+  }
+  return null;
+}
+
+/** LC8: what to do about cash below 0; the first row of the table that applies. */
+function cashSentence(row: LedgerCheckAccount, closedThrough: string | null) {
+  if (custodial(row.account)) {
+    return cashCustodial;
+  }
+  if (closedThrough && isBookedInClosedPeriod(row.firstBelowZero.bookedAt, closedThrough)) {
+    return cashClosed(closedThrough);
+  }
+  return cashOpen(row.firstBelowZero.bookedAt);
+}
+
+/** LC8: the Accounts whose cash was below 0, in the order of the answer. */
+function CashBelowZero({ accounts, closedThrough }: { accounts: LedgerCheckAccount[]; closedThrough: string | null }) {
+  return (
+    <section className="flex flex-col gap-3">
+      <h2 className="text-lg font-semibold">Cash below 0</h2>
+      {accounts.length === 0 ? (
+        <Muted>{noCashBelowZero}</Muted>
+      ) : (
+        <>
+          <Card className="gap-0 py-0">
+            <CardContent className="px-0">
+              <Table aria-label="Cash below 0">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Account</TableHead>
+                    <TableHead>Balance now</TableHead>
+                    <TableHead>First step below 0</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>Balance after</TableHead>
+                    <TableHead>What to do</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {accounts.map((row) => (
+                    <TableRow key={row.account.id}>
+                      <TableCell>
+                        <Link to={`/accounts/${row.account.id}`} className={recordLinkClass}>
+                          {row.account.name}
+                        </Link>
+                        <span className="block text-xs text-muted-foreground">{row.account.custodyMode}</span>
+                      </TableCell>
+                      <TableCell>{money(row.balance, row.account.currency)}</TableCell>
+                      <TableCell>
+                        <span className="block">{formatInstant(row.firstBelowZero.bookedAt)}</span>
+                        <span className="block">{typeLabel(row.firstBelowZero.type)}</span>
+                        <Link to={`/transactions/${row.firstBelowZero.transactionId}`} className={recordLinkClass}>
+                          Open
+                        </Link>
+                      </TableCell>
+                      <TableCell>{money(row.firstBelowZero.amount, row.account.currency)}</TableCell>
+                      <TableCell>
+                        <span className="text-destructive">
+                          {money(row.firstBelowZero.balanceAfter, row.account.currency)}
+                        </span>
+                      </TableCell>
+                      <TableCell className="whitespace-normal">{cashSentence(row, closedThrough)}</TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+          <Muted>{firstStepOnly}</Muted>
+        </>
+      )}
+    </section>
   );
 }
 
@@ -132,7 +244,15 @@ function Steps({ holding }: { holding: LedgerCheckHolding }) {
   );
 }
 
-function HoldingGroup({ account, holdings }: { account: LedgerAccountRef; holdings: LedgerCheckHolding[] }) {
+function HoldingGroup({
+  account,
+  holdings,
+  closedThrough,
+}: {
+  account: LedgerAccountRef;
+  holdings: LedgerCheckHolding[];
+  closedThrough: string | null;
+}) {
   return (
     <Card>
       <CardContent className="flex flex-col gap-4">
@@ -200,12 +320,39 @@ function HoldingGroup({ account, holdings }: { account: LedgerAccountRef; holdin
         {holdings.map((holding) => (
           <div key={holding.instrument.id} className="flex flex-col gap-2 border-t pt-3">
             <p className="text-sm font-medium">{`${holding.instrument.symbol} in ${account.name}`}</p>
+            <HoldingSentence holding={holding} closedThrough={closedThrough} />
             <Steps holding={holding} />
           </div>
         ))}
       </CardContent>
     </Card>
   );
+}
+
+/**
+ * LC10: the faults and the cash steps that are not booked in the closed period. A cost that differs is not counted:
+ * a ledger repair is not stopped by a close date (period-close R26).
+ */
+function BeforeYouClose({
+  holdings,
+  accounts,
+  closedThrough,
+}: {
+  holdings: LedgerCheckHolding[];
+  accounts: LedgerCheckAccount[];
+  closedThrough: string | null;
+}) {
+  const faults = holdings.filter(
+    (holding) => holding.fault !== null && !isBookedInClosedPeriod(holding.fault.bookedAt, closedThrough),
+  ).length;
+  const cash = accounts.filter((row) => !isBookedInClosedPeriod(row.firstBelowZero.bookedAt, closedThrough)).length;
+  const sentence = beforeYouClose(faults, cash);
+  return sentence ? (
+    <div className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+      <p className="font-medium">Before you close</p>
+      <p>{sentence}</p>
+    </div>
+  ) : null;
 }
 
 /** adviser-portal-ledger-check LC2–LC12: the ledger check of the firm. TenantAdmin. */
@@ -219,6 +366,7 @@ export function LedgerCheckPage() {
   const data = query.isFetching ? undefined : query.data;
   const status = problemStatus(query.error);
   const scopeName = data?.holdings[0]?.account.name ?? data?.accounts[0]?.account.name;
+  const closedThrough = tenant?.closedThrough ?? null;
 
   return (
     <Page>
@@ -258,9 +406,18 @@ export function LedgerCheckPage() {
           {data.agrees ? (
             <p className="text-sm">{agreesSentence}</p>
           ) : (
-            groupsOf(data.holdings).map((group) => (
-              <HoldingGroup key={group.account.id} account={group.account} holdings={group.holdings} />
-            ))
+            <>
+              <BeforeYouClose holdings={data.holdings} accounts={data.accounts} closedThrough={closedThrough} />
+              {groupsOf(data.holdings).map((group) => (
+                <HoldingGroup
+                  key={group.account.id}
+                  account={group.account}
+                  holdings={group.holdings}
+                  closedThrough={closedThrough}
+                />
+              ))}
+              <CashBelowZero accounts={data.accounts} closedThrough={closedThrough} />
+            </>
           )}
         </>
       ) : null}

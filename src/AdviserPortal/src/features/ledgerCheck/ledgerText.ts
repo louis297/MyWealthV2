@@ -88,3 +88,51 @@ export function guidOrUndefined(value: string | null) {
   return value && guid.test(value) ? value : undefined;
 }
 
+/** The UTC date of an instant, `yyyy-MM-dd`: the UTC day of a step. */
+export function utcDay(iso: string) {
+  return new Date(iso).toISOString().slice(0, 10);
+}
+
+const reach = (day: string) => `Correct it before you close through ${day} UTC or a later day.`;
+const notKnownAndRefused = "The cost of this holding is not known, and new entries on it are refused.";
+
+export const faultCustodial = "A fault on a Custodial account is not expected. Report it to the platform team.";
+export const rowDiffersSentence =
+  "The Holdings row is not the sum of its legs. This is not expected. Report it to the platform team.";
+export const costDiffersSentence =
+  "The stored cost of a sale or a transfer out is not its cost in date order. No quantity and no cash is wrong. The platform team puts it right with a ledger repair: ask them, and name this account and this instrument.";
+export const cashCustodial = "Not expected on a Custodial account. Report it to the platform team.";
+export const noCashBelowZero = "No cash balance was below 0.";
+export const firstStepOnly = "Only the first step below 0 of each account is shown. Check again after a correction.";
+
+export function faultClosed(closedThrough: string) {
+  return `${notKnownAndRefused} The fault is in the closed period (closed through ${closedThrough} UTC). It cannot be corrected until the close date is moved back.`;
+}
+
+export function faultOpen(bookedAt: string) {
+  return `${notKnownAndRefused} Reverse the transaction at the fault and enter it again with the right date, or enter the transaction that is missing before it. ${reach(utcDay(bookedAt))}`;
+}
+
+export function cashClosed(closedThrough: string) {
+  return `In the closed period (closed through ${closedThrough} UTC). It cannot be corrected until the close date is moved back.`;
+}
+
+export function cashOpen(bookedAt: string) {
+  return `Enter the deposit or the transfer in that is missing before this step, or reverse this transaction and enter it again with the right date. ${reach(utcDay(bookedAt))}`;
+}
+
+/** LC10: the faults and the cash steps of the open period; a count of 0 is left out. */
+export function beforeYouClose(faults: number, cash: number) {
+  const parts = [
+    faults > 0 ? `${faults} ${faults === 1 ? "fault" : "faults"}` : null,
+    cash > 0 ? `${cash} ${cash === 1 ? "cash balance" : "cash balances"} below 0` : null,
+  ].filter((part): part is string => part !== null);
+  if (parts.length === 0) {
+    return null;
+  }
+  const many = parts.length > 1 || faults > 1 || cash > 1;
+  return many
+    ? `${parts.join(" and ")} are in the open period. Correct them before you close a period that holds them. After a close they cannot be corrected until the close date is moved back, and the date cannot always be moved back.`
+    : `${parts[0]} is in the open period. Correct it before you close a period that holds it. After a close it cannot be corrected until the close date is moved back, and the date cannot always be moved back.`;
+}
+
