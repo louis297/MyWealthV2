@@ -34,9 +34,12 @@ export type DayRead = "stored" | "ledger";
 
 /** VD4: the stored valuation for a stored day of a Custodial account with no `read=ledger`; else the valuation read. */
 export function whichRead(
-  _account: { custodyMode: string; valuedThrough?: string | null },
-  _day: string,
-  _ledger: boolean,
+  account: { custodyMode: string; valuedThrough?: string | null },
+  day: string,
+  ledger: boolean,
 ): DayRead {
-  return "ledger";
+  const valuedThrough = account.valuedThrough ?? null;
+  return account.custodyMode === "Custodial" && !ledger && valuedThrough !== null && day <= valuedThrough
+    ? "stored"
+    : "ledger";
 }

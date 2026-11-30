@@ -1,10 +1,14 @@
 import { useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
+import { Messages, Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { useGetAccountQuery, useGetAccountValuationOfDayQuery } from "@/features/accounts/accountsApi";
-import { dayEndText, dayRefusal, pageDay } from "@/features/accountValuation/valuationDay";
+import {
+  useGetAccountQuery,
+  useGetAccountValuationOfDayQuery,
+  useGetStoredValuationOfDayQuery,
+} from "@/features/accounts/accountsApi";
+import { dayEndText, dayRefusal, pageDay, whichRead } from "@/features/accountValuation/valuationDay";
 import { addDays, utcDate } from "@/shared/time/days";
 import { cn } from "cn";
 
@@ -87,10 +91,16 @@ export function AccountValuationPage() {
   const today = utcDate();
   const day = pageDay(search.get("date"));
   const refused = dayRefusal(day);
+  const ledger = search.get("read") === "ledger";
   const account = useGetAccountQuery(id);
+  const read = account.data ? whichRead(account.data, day, ledger) : null;
+  const stored = useGetStoredValuationOfDayQuery({ id, date: day }, { skip: read !== "stored" || refused !== null });
+  // VD5: a stored day that answers 404 is before the account was opened; the valuation read answers it.
+  const fellBack = read === "stored" && isNotFound(stored.error);
+  // VD15: the valuation read is asked again each time the page opens and each time the day changes.
   const live = useGetAccountValuationOfDayQuery(
     { id, date: day },
-    { skip: !account.data || refused !== null, refetchOnMountOrArgChange: true },
+    { skip: !(read === "ledger" || fellBack) || refused !== null, refetchOnMountOrArgChange: true },
   );
 
   if (isNotFound(account.error)) {
@@ -99,6 +109,7 @@ export function AccountValuationPage() {
 
   const data = account.data;
   const errors = refused ? [refused] : dateErrors(live.error);
+  const failed = (live.isError && errors.length === 0) || (stored.isError && !fellBack);
 
   return (
     <Page>
@@ -122,6 +133,7 @@ export function AccountValuationPage() {
           </CardContent>
         </Card>
       </Section>
+      {failed ? <Messages messages={["The valuation could not be loaded."]} /> : null}
     </Page>
   );
 }
