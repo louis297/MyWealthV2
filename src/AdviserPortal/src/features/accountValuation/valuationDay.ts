@@ -50,3 +50,8 @@ export function unvaluedSentence(count: number): string {
     ? "1 holding is not valued. Holdings and Total leave it out."
     : `${count} holdings are not valued. Holdings and Total leave them out.`;
 }
+
+/** VD10: the reason under "Not valued" for a line that is not `Valued`; a status the portal does not know is shown as received. */
+export function notValuedReason(status: string, _quoteCurrency: string, _accountCurrency: string): string {
+  return status;
+}

@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountValuationPage } from "@/features/accountValuation/AccountValuationPage";
 import type { AccountValuation, StoredValuationOfDay, ValuationHolding } from "@/features/accounts/accountsApi";
@@ -384,6 +384,171 @@ describe("AccountValuationPage", () => {
       await waitFor(() => expect(total("Cash")).toBe("500.00 USD"));
       expect(total("Total")).toBe("500.00 USD");
       expect(screen.queryByText(/not valued/)).not.toBeInTheDocument();
+    });
+  });
+
+  describe("the lines (VD9, VD10, VD11)", () => {
+    function rows() {
+      return within(screen.getByRole("table", { name: "Holdings" })).getAllByRole("row").slice(1);
+    }
+
+    function cells(row: HTMLElement) {
+      return within(row).getAllByRole("cell").map((cell) => cell.textContent);
+    }
+
+    async function renderLines(holdings: ValuationHolding[], item: unknown = account(), date = "2026-03-25") {
+      renderPage(
+        `${pagePath}?date=${date}`,
+        server({ account: item, live: (day) => json(valuation({ date: day, currency: (item as { currency: string }).currency, holdings })) }),
+      );
+      await screen.findByRole("table", { name: "Holdings" });
+      await waitFor(() => expect(screen.getAllByText(/\.00 /).length).toBeGreaterThan(0));
+    }
+
+    it("has the seven columns, the value in the Account's currency", async () => {
+      await renderLines([line()]);
+
+      const headers = within(screen.getByRole("table", { name: "Holdings" }))
+        .getAllByRole("columnheader")
+        .map((header) => header.textContent);
+      expect(headers).toEqual(["Instrument", "Quantity", "Price", "Value (USD)", "Cost", "Average cost", "Unrealised gain"]);
+    });
+
+    it("shows the line of L1 on 2026-03-25", async () => {
+      await renderLines([line()]);
+
+      expect(cells(rows()[0])).toEqual(["PPPPPP Holdings", "260", "8.00 USD", "2,080.00 USD", "1,768.00 USD", "6.80 USD", "312.00 USD"]);
+    });
+
+    it("shows the stored line of M1 on 2026-08-05, with the market value and the rate under the value", async () => {
+      renderPage(
+        `${pagePath}?date=2026-08-05`,
+        server({
+          account: custodial(),
+          stored: (date) =>
+            json(
+              stored({
+                date,
+                holdings: [
+                  line({
+                    symbol: "RRR.SIM",
+                    name: "RRR Simulated",
+                    quantity: 150,
+                    ledgerQuantity: 150,
+                    price: { amount: 22, currency: "USD", date: "2026-08-05", source: "Simulator" },
+                    marketValue: 3300,
+                    fx: { rate: 1.7, date: "2026-08-05", source: "Frankfurter" },
+                    value: 5610,
+                    cost: 2250,
+                    averageCost: 15,
+                    unrealisedGain: 1050,
+                  }),
+                ],
+              }),
+            ),
+        }),
+      );
+      await screen.findByRole("table", { name: "Holdings" });
+
+      await waitFor(() =>
+        expect(cells(rows()[0])).toEqual([
+          "RRR.SIMRRR Simulated",
+          "150",
+          "22.00 USD",
+          "5,610.00 NZD3,300.00 USD1 USD = 1.7 NZD (as of 2026-08-05)",
+          "2,250.00 USD",
+          "15.00 USD",
+          "1,050.00 USD",
+        ]),
+      );
+      expect(screen.queryByText("Simulator")).not.toBeInTheDocument();
+      expect(screen.queryByText(/Frankfurter/)).not.toBeInTheDocument();
+    });
+
+    it("shows the date of a price that is not of the day", async () => {
+      await renderLines([line({ price: { amount: 8, currency: "USD", date: "2026-03-06", source: "EODHD" } })]);
+
+      expect(within(rows()[0]).getByText("as of 2026-03-06")).toBeInTheDocument();
+    });
+
+    it("shows the lines in the order the server gives", async () => {
+      await renderLines([line({ symbol: "ZZZ", name: "Zed" }), line({ instrumentId: "ffffffff-ffff-ffff-ffff-ffffffffffff", symbol: "AAA", name: "Ay" })]);
+
+      expect(rows().map((row) => cells(row)[0])).toEqual(["ZZZZed", "AAAAy"]);
+    });
+
+    it("groups a quantity and shows up to 8 decimal places, and a loss with a minus sign", async () => {
+      await renderLines([
+        line({ quantity: 1500, ledgerQuantity: 1500, unrealisedGain: -120 }),
+        line({ instrumentId: "ffffffff-ffff-ffff-ffff-ffffffffffff", quantity: 0.33333333, ledgerQuantity: 0.33333333, averageCost: 333.33333333 }),
+      ]);
+
+      expect(cells(rows()[0])[1]).toBe("1,500");
+      expect(cells(rows()[0])[6]).toBe("-120.00 USD");
+      expect(cells(rows()[1])[1]).toBe("0.33333333");
+      expect(cells(rows()[1])[5]).toBe("333.33333333 USD");
+    });
+
+    const priced = { amount: 8, currency: "USD", date: "2026-03-06", source: "EODHD" };
+
+    it.each([
+      ["NoPrice", { price: null, marketValue: null }, "No price on or before this day.", "—", []],
+      ["StalePrice", { price: priced, marketValue: null }, "The latest price is more than 4 days old.", "8.00 USDas of 2026-03-06", []],
+      [
+        "PriceBeforeCorporateAction",
+        { price: priced, marketValue: null },
+        "The latest price is from before a share split or bonus issue that the quantity already follows.",
+        "8.00 USDas of 2026-03-06",
+        [],
+      ],
+      ["NegativeQuantity", { quantity: -5, ledgerQuantity: -5, price: null, marketValue: null }, "The quantity is below 0 on this day.", "—", []],
+      [
+        "NoRate",
+        { price: { ...priced, date: "2026-03-25" }, marketValue: 2080 },
+        "No USD to NZD exchange rate on or before this day.",
+        "8.00 USD",
+        ["2,080.00 USD"],
+      ],
+      [
+        "StaleRate",
+        { price: { ...priced, date: "2026-03-25" }, marketValue: 2080, fx: { rate: 1.7, date: "2026-03-18", source: "Frankfurter" } },
+        "The latest exchange rate is more than 4 days old.",
+        "8.00 USD",
+        ["2,080.00 USD", "1 USD = 1.7 NZD (as of 2026-03-18)"],
+      ],
+      ["Halted", { price: null, marketValue: null }, "Halted", "—", []],
+    ] as const)("shows a %s line as not valued with its reason", async (status, overrides, reason, price, also) => {
+      await renderLines(
+        [line({ status, value: null, fx: null, unrealisedGain: null, ...overrides })],
+        custodial({ valuedThrough: null }),
+      );
+
+      const row = rows()[0];
+      const value = within(row).getAllByRole("cell")[3];
+      expect(within(value).getByText("Not valued")).toBeInTheDocument();
+      expect(within(value).getByText(reason)).toBeInTheDocument();
+      expect(cells(row)[2]).toBe(price);
+      for (const text of also) {
+        expect(within(value).getByText(text)).toBeInTheDocument();
+      }
+      expect(within(value).queryByText("5,610.00 NZD")).not.toBeInTheDocument();
+    });
+
+    it("shows the ledger quantity of a restated line with the sentence under it", async () => {
+      await renderLines([line({ quantity: 100, ledgerQuantity: 50 })]);
+
+      const quantity = within(rows()[0]).getAllByRole("cell")[1];
+      expect(within(quantity).getByText("100")).toBeInTheDocument();
+      expect(
+        within(quantity).getByText("50 in the ledger. Restated for a share split or bonus issue that the price already follows."),
+      ).toBeInTheDocument();
+    });
+
+    it("shows one figure when the two quantities are equal", async () => {
+      await renderLines([line()]);
+
+      expect(cells(rows()[0])[1]).toBe("260");
+      expect(screen.queryByText(/in the ledger/)).not.toBeInTheDocument();
     });
   });
 

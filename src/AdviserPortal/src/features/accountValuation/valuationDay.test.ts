@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayEndText, dayRefusal, pageDay, unvaluedSentence, whichRead } from "@/features/accountValuation/valuationDay";
+import { dayEndText, dayRefusal, notValuedReason, pageDay, unvaluedSentence, whichRead } from "@/features/accountValuation/valuationDay";
 
 // 16:00 on 30 November 2026 in New Zealand; 2026-11-30 in UTC.
 const now = new Date("2026-11-30T03:00:00Z");
@@ -70,5 +70,19 @@ describe("unvaluedSentence (VD8)", () => {
   it("is singular for one holding and plural for more", () => {
     expect(unvaluedSentence(1)).toBe("1 holding is not valued. Holdings and Total leave it out.");
     expect(unvaluedSentence(3)).toBe("3 holdings are not valued. Holdings and Total leave them out.");
+  });
+});
+
+describe("notValuedReason (VD10)", () => {
+  it.each([
+    ["NoPrice", "No price on or before this day."],
+    ["StalePrice", "The latest price is more than 4 days old."],
+    ["PriceBeforeCorporateAction", "The latest price is from before a share split or bonus issue that the quantity already follows."],
+    ["NegativeQuantity", "The quantity is below 0 on this day."],
+    ["NoRate", "No USD to NZD exchange rate on or before this day."],
+    ["StaleRate", "The latest exchange rate is more than 4 days old."],
+    ["Halted", "Halted"],
+  ])("gives the reason of %s", (status, reason) => {
+    expect(notValuedReason(status, "USD", "NZD")).toBe(reason);
   });
 });
