@@ -52,6 +52,21 @@ export function unvaluedSentence(count: number): string {
 }
 
 /** VD10: the reason under "Not valued" for a line that is not `Valued`; a status the portal does not know is shown as received. */
-export function notValuedReason(status: string, _quoteCurrency: string, _accountCurrency: string): string {
-  return status;
+export function notValuedReason(status: string, quoteCurrency: string, accountCurrency: string): string {
+  switch (status) {
+    case "NoPrice":
+      return "No price on or before this day.";
+    case "StalePrice":
+      return "The latest price is more than 4 days old.";
+    case "PriceBeforeCorporateAction":
+      return "The latest price is from before a share split or bonus issue that the quantity already follows.";
+    case "NegativeQuantity":
+      return "The quantity is below 0 on this day.";
+    case "NoRate":
+      return `No ${quoteCurrency} to ${accountCurrency} exchange rate on or before this day.`;
+    case "StaleRate":
+      return "The latest exchange rate is more than 4 days old.";
+    default:
+      return status;
+  }
 }

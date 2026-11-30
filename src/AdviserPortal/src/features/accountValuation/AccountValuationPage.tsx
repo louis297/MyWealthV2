@@ -3,15 +3,18 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { DetailGrid, DetailItem, Messages, Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   type Account,
   type AccountValuation,
+  type ValuationHolding,
   useGetAccountQuery,
   useGetAccountValuationOfDayQuery,
   useGetStoredValuationOfDayQuery,
 } from "@/features/accounts/accountsApi";
-import { dayEndText, dayRefusal, pageDay, unvaluedSentence, whichRead } from "@/features/accountValuation/valuationDay";
+import { dayEndText, dayRefusal, notValuedReason, pageDay, unvaluedSentence, whichRead } from "@/features/accountValuation/valuationDay";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
+import { rateLine } from "@/features/transactions/fxFormat";
 import { formatMoney } from "@/shared/format/money";
 import { addDays, lastFinalDay, utcDate } from "@/shared/time/days";
 import { formatInstant } from "@/shared/time/instant";
@@ -157,6 +160,125 @@ function Totals({ valuation, places }: { valuation: AccountValuation; places?: n
   );
 }
 
+/** "Numbers": at least the places of the currency, and up to `most`. */
+function figure(value: number, currency: string, places: number | undefined, most: number) {
+  const least = places ?? 0;
+  const text = new Intl.NumberFormat("en-US", {
+    minimumFractionDigits: least,
+    maximumFractionDigits: Math.max(least, most),
+  }).format(value);
+  return `${text} ${currency}`;
+}
+
+/** "Numbers": a quantity as sent, grouped, up to 8 decimal places. */
+function quantityText(value: number) {
+  return new Intl.NumberFormat("en-US", { maximumFractionDigits: 8 }).format(value);
+}
+
+function Under({ children }: { children: string }) {
+  return <p className="text-muted-foreground text-xs whitespace-normal">{children}</p>;
+}
+
+/** VD9–VD11: one line of the day, as the server gives it. The page works out no figure. */
+function Line({
+  item,
+  day,
+  currency,
+  places,
+}: {
+  item: ValuationHolding;
+  day: string;
+  currency: string;
+  places: (code: string) => number | undefined;
+}) {
+  const quote = item.price?.currency ?? item.costCurrency ?? "";
+  const costCurrency = item.costCurrency ?? quote;
+  const rate =
+    item.fx && item.price
+      ? rateLine({ baseCurrency: item.price.currency, quoteCurrency: currency, rate: item.fx.rate, rateAsOfDate: item.fx.date })
+      : null;
+  const marketValue = item.marketValue !== null ? formatMoney(item.marketValue, quote, places(quote)) : null;
+  return (
+    <TableRow>
+      <TableCell>
+        <p>{item.symbol}</p>
+        <Under>{item.name}</Under>
+      </TableCell>
+      <TableCell>
+        <p>{quantityText(item.quantity)}</p>
+        {/* account-valuation R18: the quantity restated for an action that the price already follows. */}
+        {item.ledgerQuantity !== item.quantity ? (
+          <Under>
+            {`${quantityText(item.ledgerQuantity)} in the ledger. Restated for a share split or bonus issue that the price already follows.`}
+          </Under>
+        ) : null}
+      </TableCell>
+      <TableCell>
+        {item.price ? (
+          <>
+            <p>{formatMoney(item.price.amount, item.price.currency, places(item.price.currency))}</p>
+            {item.price.date !== day ? <Under>{`as of ${item.price.date}`}</Under> : null}
+          </>
+        ) : (
+          "—"
+        )}
+      </TableCell>
+      <TableCell>
+        {item.status === "Valued" && item.value !== null ? (
+          <p>{formatMoney(item.value, currency, places(currency))}</p>
+        ) : (
+          <>
+            <p>Not valued</p>
+            <Under>{notValuedReason(item.status, quote, currency)}</Under>
+          </>
+        )}
+        {/* The market value in the quote currency where a value was converted or none was made. */}
+        {marketValue && (item.status !== "Valued" || item.fx) ? <Under>{marketValue}</Under> : null}
+        {rate ? <Under>{rate}</Under> : null}
+      </TableCell>
+      <TableCell>{item.costStatus === "Known" && item.cost !== null ? figure(item.cost, costCurrency, places(costCurrency), 4) : "—"}</TableCell>
+      <TableCell>{item.averageCost !== null ? figure(item.averageCost, costCurrency, places(costCurrency), 8) : "—"}</TableCell>
+      <TableCell>
+        {item.unrealisedGain !== null ? figure(item.unrealisedGain, costCurrency, places(costCurrency), 4) : "—"}
+      </TableCell>
+    </TableRow>
+  );
+}
+
+/** VD9: one row per holding of the day, in the order the server gives. */
+function Lines({
+  valuation,
+  places,
+}: {
+  valuation: AccountValuation;
+  places: (code: string) => number | undefined;
+}) {
+  return (
+    <Card className="gap-0 py-0">
+      <CardContent className="px-0">
+        <Table aria-label="Holdings">
+          <TableHeader>
+            <TableRow>
+              <TableHead>Instrument</TableHead>
+              <TableHead>Quantity</TableHead>
+              <TableHead>Price</TableHead>
+              <TableHead>{`Value (${valuation.currency})`}</TableHead>
+              <TableHead>Cost</TableHead>
+              <TableHead>Average cost</TableHead>
+              <TableHead>Unrealised gain</TableHead>
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {valuation.holdings.map((item) => (
+              <Line key={item.instrumentId} item={item} day={valuation.date} currency={valuation.currency} places={places} />
+            ))}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
+
 /** adviser-portal-valuation-of-a-day VD1–VD15: the valuation of one day of an account. */
 export function AccountValuationPage() {
   const { id = "" } = useParams();
@@ -182,6 +304,7 @@ export function AccountValuationPage() {
   }
 
   const data = account.data;
+  const places = (code: string) => currencies.data?.find((currency) => currency.code === code)?.decimalPlaces;
   const errors = refused ? [refused] : dateErrors(live.error);
   const failed = (live.isError && errors.length === 0) || (stored.isError && !fellBack);
   // Every figure on the page comes from one read (adviser-portal-valuation-of-a-day "Which read").
@@ -218,12 +341,14 @@ export function AccountValuationPage() {
         <Section title="Totals">
           <Card>
             <CardContent>
-              <Totals
-                valuation={shown}
-                places={currencies.data?.find((currency) => currency.code === shown.currency)?.decimalPlaces}
-              />
+              <Totals valuation={shown} places={places(shown.currency)} />
             </CardContent>
           </Card>
+        </Section>
+      ) : null}
+      {shown && !refused && shown.holdings.length > 0 ? (
+        <Section title="Holdings">
+          <Lines valuation={shown} places={places} />
         </Section>
       ) : null}
       {failed ? <Messages messages={["The valuation could not be loaded."]} /> : null}
