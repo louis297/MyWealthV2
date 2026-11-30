@@ -788,7 +788,7 @@ describe("TransactionDetailPage Booked at (adviser-portal-outside-date OD4, OD5)
 describe("TransactionDetailPage restated cost on a Custodial account (adviser-portal-outside-date OD6, OD7)", () => {
   const routes = [{ path: "/transactions/:id", element: <TransactionDetailPage /> }];
 
-  function open(item: { id: string }) {
+  function open(item: { id: string } & Record<string, unknown>) {
     const path = `/transactions/${item.id}`;
     stubBrowser(path);
     renderFees(feeUser(), routes, path, (request) =>

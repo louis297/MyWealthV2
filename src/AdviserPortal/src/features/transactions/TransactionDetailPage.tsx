@@ -18,16 +18,26 @@ import { CorporateActionPostingBlock } from "@/features/corporateActions/Corpora
 import { DividendPostingBlock } from "@/features/corporateActions/DividendPostingBlock";
 import { EnteredInterestBlock } from "@/features/interest/EnteredInterestBlock";
 import { InterestPostingBlock } from "@/features/interest/InterestPostingBlock";
-import { useGetTransactionQuery } from "@/features/transactions/transactionsApi";
+import { useGetTransactionQuery, type Transaction } from "@/features/transactions/transactionsApi";
 import { isBookedInClosedPeriod } from "@/features/periodClose/closedPeriod";
 import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 import { outsideDateOf, outsideDayEndText, type OutsideDateItem } from "@/features/transactions/outsideDate";
 import { formatInstant } from "@/shared/time/instant";
 
-/** backdated-entries D115: the legs a ledger replay caused by this entry or reversal restated. */
-function laterSalesSentence(type: string, restatedLegs: number) {
-  const subject = type === "Reversal" ? "This reversal" : "This entry";
+/**
+ * backdated-entries D115: the legs a ledger replay caused by this Transaction restated. The subject names the flow
+ * (adviser-portal-outside-date OD7).
+ */
+function laterSalesSentence(item: Pick<Transaction, "type" | "execution" | "inKindTransfer">, restatedLegs: number) {
+  const subject =
+    item.type === "Reversal"
+      ? "This reversal"
+      : item.execution
+        ? "This trade"
+        : item.inKindTransfer
+          ? "This transfer"
+          : "This entry";
   return `${subject} changed the cost of ${restatedLegs} later ${restatedLegs === 1 ? "sale" : "sales"}.`;
 }
 
@@ -177,7 +187,7 @@ export function TransactionDetailPage() {
             ) : null}
             {data.ledgerReplay ? (
               // backdated-entries D115.
-              <p className="text-muted-foreground text-sm">{laterSalesSentence(data.type, data.ledgerReplay.restatedLegs)}</p>
+              <p className="text-muted-foreground text-sm">{laterSalesSentence(data, data.ledgerReplay.restatedLegs)}</p>
             ) : null}
             {canReverse(data) ? (
               isBookedInClosedPeriod(data.bookedAt, closedThrough) ? (
