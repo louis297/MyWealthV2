@@ -36,7 +36,16 @@ Since outside-date-booking a deposit, a payout, an order fill and an in-kind tra
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (roadmap §10.3). It adds no route and no request.
 
-**Status is `accepted`** (2026-11-30). It is the build contract of this cut. The twelve points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
+**Status is `accepted`** (2026-11-30). It is the build contract of this cut. The twelve points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. Landed 2026-11-30.
+
+Notes from landing:
+
+- The rule of "Booked on its outside date" is `outsideDateOf` in `src/AdviserPortal/src/features/transactions/outsideDate.ts`, with `outsideDayEndText` for the end of the day in local time. It compares `Date.parse(bookedAt)` with 1 ms before 00:00 UTC of the next date (point 3).
+- The cell of both lists is `BookedAtCell` next to it, used by `TransactionsListPage.tsx` and the activity of `features/accounts/AccountDetailPage.tsx`. The line of the transaction page is `BookedAtLine` in `TransactionDetailPage.tsx`, under the Source line. `laterSalesSentence` there now takes the item, so the subject follows `execution` and `inKindTransfer`.
+- The interest words are `ratesHelp`, `runsNote` and `accruedInterestNote` in `features/interest/interestText.ts`. `ratesHelp` is the description of the Interest rates page and of its form, which holds the effective-from field.
+- The Customer Portal has its own copy of the rule, `bookedOnOutsideDate` in `src/CustomerPortal/src/features/accounts/outsideDate.ts` (the two portals share no package), and `Activity.inKindTransfer` in its `accountsApi.ts` gained `settlementDate`, which the wire already carried (in-kind-transfers R42). C58 reuses the page's `shortDay` ("7 Dec").
+- Tests: Adviser Portal `features/transactions/outsideDate.test.ts`, the "Booked at" cases (OD1–OD3) in `TransactionsListPage.test.tsx` and `features/accounts/AccountDetailPage.test.tsx`, OD4–OD7 in `TransactionDetailPage.test.tsx`, and OD8–OD10 in `features/interest/InterestPortal.test.tsx`; the records of outside-date-booking §1.1 are in `src/test/outsideDate.ts`. Customer Portal: `features/accounts/outsideDate.test.ts` and the C57, C58 cases in `portal.test.tsx`.
+- The test "puts the chosen day in the address, and moves a day back and forward" of the Customer Portal `AccountValuationPage.test.tsx` can fail on its own when run alone with `-t`, on `master` too: its reads race the change of the day. It is not changed here.
 
 Backend prerequisites (landed):
 
