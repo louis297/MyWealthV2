@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayEndText, dayRefusal, pageDay } from "@/features/accountValuation/valuationDay";
+import { dayEndText, dayRefusal, pageDay, whichRead } from "@/features/accountValuation/valuationDay";
 
 // 16:00 on 30 November 2026 in New Zealand; 2026-11-30 in UTC.
 const now = new Date("2026-11-30T03:00:00Z");
@@ -43,5 +43,25 @@ describe("dayRefusal (VD3)", () => {
   it("takes today and a past day", () => {
     expect(dayRefusal("2026-11-30", now)).toBeNull();
     expect(dayRefusal("2026-03-25", now)).toBeNull();
+  });
+});
+
+describe("whichRead (VD4)", () => {
+  const custodial = { custodyMode: "Custodial", valuedThrough: "2026-08-06" };
+
+  it("reads the stored valuation of a stored day of a Custodial account", () => {
+    expect(whichRead(custodial, "2026-08-05", false)).toBe("stored");
+    expect(whichRead(custodial, "2026-08-06", false)).toBe("stored");
+  });
+
+  it("reads the ledger after the valued-through date, with read=ledger, or with no valued-through date", () => {
+    expect(whichRead(custodial, "2026-08-07", false)).toBe("ledger");
+    expect(whichRead(custodial, "2026-08-05", true)).toBe("ledger");
+    expect(whichRead({ custodyMode: "Custodial", valuedThrough: null }, "2026-08-05", false)).toBe("ledger");
+  });
+
+  it("reads the ledger on an External account every day", () => {
+    expect(whichRead({ custodyMode: "External", valuedThrough: "2026-08-06" }, "2026-08-05", false)).toBe("ledger");
+    expect(whichRead({ custodyMode: "External", valuedThrough: null }, "2026-08-05", true)).toBe("ledger");
   });
 });

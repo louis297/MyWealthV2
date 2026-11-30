@@ -28,3 +28,15 @@ export function dayRefusal(date: string, now: Date = new Date()): string | null 
   const today = utcDate(now);
   return date > today ? `Choose ${today} or earlier. Days are UTC days, and it is ${today} in UTC now.` : null;
 }
+
+/** VD4: which read shows a day. */
+export type DayRead = "stored" | "ledger";
+
+/** VD4: the stored valuation for a stored day of a Custodial account with no `read=ledger`; else the valuation read. */
+export function whichRead(
+  _account: { custodyMode: string; valuedThrough?: string | null },
+  _day: string,
+  _ledger: boolean,
+): DayRead {
+  return "ledger";
+}

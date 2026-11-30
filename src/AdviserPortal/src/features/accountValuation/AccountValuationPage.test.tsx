@@ -1,7 +1,7 @@
 import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountValuationPage } from "@/features/accountValuation/AccountValuationPage";
-import type { AccountValuation, ValuationHolding } from "@/features/accounts/accountsApi";
+import type { AccountValuation, StoredValuationOfDay, ValuationHolding } from "@/features/accounts/accountsApi";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 import type { CurrentUser } from "@/features/session/sessionSlice";
 
@@ -25,6 +25,10 @@ function account(overrides: Record<string, unknown> = {}) {
     ...overrides,
   };
 }
+
+/** A Custodial account in NZD, stored through 2026-08-06 (M1 of cost-on-a-past-day §1.1). */
+const custodial = (overrides: Record<string, unknown> = {}) =>
+  account({ name: "Managed growth", custodyMode: "Custodial", currency: "NZD", valuedThrough: "2026-08-06", ...overrides });
 
 function line(overrides: Partial<ValuationHolding> = {}): ValuationHolding {
   return {
@@ -60,6 +64,24 @@ function valuation(overrides: Partial<AccountValuation> = {}): AccountValuation 
     unvaluedCount: 0,
     ...overrides,
   };
+}
+
+function stored(overrides: Partial<StoredValuationOfDay> = {}): StoredValuationOfDay {
+  return {
+    ...valuation({ currency: "NZD" }),
+    runId: "99999999-9999-9999-9999-999999999999",
+    valuedAt: "2026-08-07T12:00:00Z",
+    ...overrides,
+  };
+}
+
+const notFound = () => new Response("", { status: 404 });
+
+function readsOf(requests: Request[]) {
+  return requests
+    .map((request) => new URL(request.url))
+    .filter((url) => url.pathname.startsWith(`/api/accounts/${accountId}/valuation`))
+    .map((url) => `${url.pathname.replace(`/api/accounts/${accountId}`, "")}${url.search}`);
 }
 
 type Answers = {
@@ -133,6 +155,91 @@ describe("AccountValuationPage", () => {
 
       expect(await screen.findByText("Not found")).toBeInTheDocument();
       expect(requestsTo(requests, "GET", `/accounts/${accountId}/valuation`)).toEqual([]);
+    });
+  });
+
+  describe("which read (VD4, VD5, VD15)", () => {
+    const answers = (item: unknown): Answers => ({
+      account: item,
+      live: (date) => json(valuation({ date, currency: "NZD" })),
+      stored: (date) => json(stored({ date })),
+    });
+
+    it("reads a stored day of a Custodial account from the stored valuation", async () => {
+      const { requests } = renderPage(`${pagePath}?date=2026-08-05`, server(answers(custodial())));
+
+      await waitFor(() => expect(readsOf(requests)).toEqual(["/valuations/2026-08-05"]));
+    });
+
+    it("reads a day after the valued-through date with the valuation read", async () => {
+      const { requests } = renderPage(`${pagePath}?date=2026-08-07`, server(answers(custodial())));
+
+      await waitFor(() => expect(readsOf(requests)).toEqual(["/valuation?date=2026-08-07"]));
+    });
+
+    it("reads every day with the valuation read when nothing is stored yet", async () => {
+      const { requests } = renderPage(`${pagePath}?date=2026-08-05`, server(answers(custodial({ valuedThrough: null }))));
+
+      await waitFor(() => expect(readsOf(requests)).toEqual(["/valuation?date=2026-08-05"]));
+    });
+
+    it("reads a stored day with the valuation read for read=ledger", async () => {
+      const { requests } = renderPage(`${pagePath}?date=2026-08-05&read=ledger`, server(answers(custodial())));
+
+      await waitFor(() => expect(readsOf(requests)).toEqual(["/valuation?date=2026-08-05"]));
+    });
+
+    it("reads every day of an External account with the valuation read", async () => {
+      const { requests } = renderPage(
+        `${pagePath}?date=2026-03-25`,
+        server(answers(account({ valuedThrough: "2026-08-06" }))),
+      );
+
+      await waitFor(() => expect(readsOf(requests)).toEqual(["/valuation?date=2026-03-25"]));
+    });
+
+    it("asks the valuation read of the same day when the stored read answers 404", async () => {
+      const { requests } = renderPage(
+        `${pagePath}?date=2026-01-10`,
+        server({ ...answers(custodial()), stored: notFound }),
+      );
+
+      await waitFor(() =>
+        expect(readsOf(requests)).toEqual(["/valuations/2026-01-10", "/valuation?date=2026-01-10"]),
+      );
+    });
+
+    it("asks the valuation read again when the day changes and comes back", async () => {
+      const { requests } = renderPage(`${pagePath}?date=2026-03-25`, server(answers(account())));
+      await waitFor(() => expect(readsOf(requests)).toEqual(["/valuation?date=2026-03-25"]));
+
+      fireEvent.click(screen.getByRole("link", { name: "Previous day" }));
+      await waitFor(() => expect(readsOf(requests)).toHaveLength(2));
+      fireEvent.click(screen.getByRole("link", { name: "Next day" }));
+
+      await waitFor(() =>
+        expect(readsOf(requests)).toEqual([
+          "/valuation?date=2026-03-25",
+          "/valuation?date=2026-03-24",
+          "/valuation?date=2026-03-25",
+        ]),
+      );
+    });
+
+    it("says when the valuation could not be loaded", async () => {
+      renderPage(
+        `${pagePath}?date=2026-03-25`,
+        server({ account: account(), live: () => new Response("", { status: 500 }) }),
+      );
+
+      expect(await screen.findByText("The valuation could not be loaded.")).toBeInTheDocument();
+    });
+
+    it("goes through the BFF /api prefix", async () => {
+      const { requests } = renderPage(`${pagePath}?date=2026-08-05`, server(answers(custodial())));
+
+      await waitFor(() => expect(readsOf(requests)).toHaveLength(1));
+      expect(requests.every((request) => new URL(request.url).pathname.startsWith("/api/"))).toBe(true);
     });
   });
 
