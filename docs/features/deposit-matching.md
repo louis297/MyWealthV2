@@ -36,6 +36,7 @@ related:
   - migration-batches.md
   - dividends.md
   - period-close.md
+  - outside-date-booking.md
 ---
 
 # Bank feed and deposit matching
@@ -212,7 +213,7 @@ The rule that distinguishes this slice: a Custodial account's cash now comes in 
 
 | ID | Rule |
 | --- | --- |
-| R32 | **Deposit.** A Transaction of type `TransferIn` with one `Principal` cash leg on the Account, amount = the line's amount; source `BankFeed` (3) with the line's PublicId as source id (transaction-source R2, R3); `bookedAt` = platform time when it is posted (ADR 0021 rule 10); memo `Bank deposit`; `reference` `null`; and a **bank receipt detail**: the line's value date, reference text, payer name and masked payer account. Built by `Transaction.PostBankDeposit` without the manual entry matrix (custody-modes R7), with the Account row locked as on every posting. `CreatedBy` is the worker's system name for a match by `Reference`, the TenantAdmin for a match by hand. |
+| R32 | **Deposit.** A Transaction of type `TransferIn` with one `Principal` cash leg on the Account, amount = the line's amount; source `BankFeed` (3) with the line's PublicId as source id (transaction-source R2, R3); `bookedAt` = platform time when it is posted (ADR 0021 rule 10), or the last instant of the line's value date when the line is late and that day is open for the Account ([outside-date-booking](outside-date-booking.md) R11, R33, accepted 2026-11-30); memo `Bank deposit`; `reference` `null`; and a **bank receipt detail**: the line's value date, reference text, payer name and masked payer account. Built by `Transaction.PostBankDeposit` without the manual entry matrix (custody-modes R7), with the Account row locked as on every posting. `CreatedBy` is the worker's system name for a match by `Reference`, the TenantAdmin for a match by hand. |
 | R33 | **Reversal by the flow.** An undo (R30) posts `Transaction.Reverse` with source `BankFeed` and the same line PublicId (transaction-source R7). The Reversal copies the bank receipt detail. `CreatedBy` is the TenantAdmin. A line matched again after an undo gets a new deposit with the same source id. |
 | R34 | **No hand reverse.** `BankFeed` is not a hand-reversible source (transaction-source R12). `POST /transactions/{id}/reverse` of a deposit → 400 by transaction-source R13. Only R30 undoes it. |
 | R35 | **Hand `TransferIn` refused on a Custodial account.** The manual entry matrix (custody-modes R5) cell `TransferIn` / Custodial becomes **refused**: `POST /transactions` → 400 `errors.Type` with the message `Deposits to a Custodial account come from the bank statement. The customer pays in with the account's deposit instructions.`, for every caller, SystemAdmin included. External accounts unchanged. A `TransferIn` entered by hand before this slice keeps source `Manual` and can still be reversed by hand. `TransferOut` and `CloseOut` stay allowed until B6 and B8. |
@@ -699,3 +700,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-24 | [dividends.md](dividends.md) | R13, R18, R23: a dividend receipt |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-30 | [period-close.md](period-close.md) | R30: a note that the close date does not bound it. No rule changed |
+| 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R32: `bookedAt` of the deposit by R11 there |

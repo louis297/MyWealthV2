@@ -49,8 +49,9 @@ public class LedgerReplay : BaseAuditableEntity
     public IReadOnlyList<LedgerReplayLeg> Legs => _legs;
 
     /// <summary>R20, R21: the record of a <see cref="HoldingRebuildOutcome.Rebuilt"/> plan; any other outcome is
-    /// refused (R25). Backdated-entries R28: an <c>Entry</c> or a <c>Reversal</c> names the Transaction that caused it,
-    /// and an <c>Entry</c> its person.</summary>
+    /// refused (R25). Backdated-entries R28: an <c>Entry</c> or a <c>Reversal</c> names the Transaction that caused it.
+    /// Only a <c>Repair</c> must name a person: a flow's reverse and a flow's Transaction booked on its outside date
+    /// have none (reverse-in-any-order R20, outside-date-booking R23).</summary>
     public static LedgerReplay Record(
         HoldingRebuildPlan plan,
         int tenantId,
@@ -84,11 +85,6 @@ public class LedgerReplay : BaseAuditableEntity
             throw new DomainException(cause == LedgerReplayCause.Repair
                 ? "A ledger repair names no Transaction."
                 : "A ledger replay caused by an entry or a reverse names its Transaction.");
-        }
-
-        if (cause == LedgerReplayCause.Entry && ranByUserId is null)
-        {
-            throw new DomainException("A ledger replay caused by an entry names the person who entered it.");
         }
 
         var record = new LedgerReplay

@@ -49,10 +49,11 @@ internal sealed class InMemoryCustodianFeed : ICustodianFeed
         string? corporateActionId = null,
         string? id = null,
         string? counterpartyName = "Harbour Brokers",
-        string? counterpartyAccount = "HB-0044172") =>
+        string? counterpartyAccount = "HB-0044172",
+        DateOnly? settlementDate = null) =>
         Add(accountNumber, new CustodianFeedMovement(
             id ?? "fake-M" + Guid.NewGuid().ToString("N"), direction, kind, symbol, currency, quantity,
-            DateOnly.FromDateTime(DateTime.UtcNow), instructionId, tradeReference, corporateActionId, counterpartyName,
+            settlementDate ?? DateOnly.FromDateTime(DateTime.UtcNow), instructionId, tradeReference, corporateActionId, counterpartyName,
             counterpartyAccount, null));
 
     /// <summary>Every call for <paramref name="accountNumber"/> fails with <paramref name="failure"/> until cleared.</summary>

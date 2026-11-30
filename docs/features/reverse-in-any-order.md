@@ -33,6 +33,7 @@ related:
   - ../api-design.md
   - ../glossary.md
   - period-close.md
+  - outside-date-booking.md
 ---
 
 # Reverse in any order
@@ -236,7 +237,7 @@ What the examples show:
 | R3 | **Who may reverse (roadmap Q6).** Nobody new. By hand: every source on an External account, source `Manual` on a Custodial account, and never an `Adjustment` (transaction-source R13, R15; adjustment-review R15). A flow reverses its own write through the Domain. Only the order rule goes. |
 | R4 | **The order rule goes.** [ledger-write-guards](../fixes/ledger-write-guards.md) Decision 1 is replaced. A Transaction with a security leg can be reversed whatever was written or booked after it on its holdings, when the reverse check holds: R8–R12 for each holding, and R13–R16 for the cash of a hand reverse on an External account. "Latest security activity" names no rule any more. A Transaction booked in the closed period of its Tenant is not reversed by hand, whatever the reverse check says ([period-close](period-close.md) R20). |
 | R5 | **One Reversal; two requests (roadmap Q7).** A reverse posts one Reversal with one opposite leg per original leg. There is one Reversal per original, a Reversal is not reversed, and there is no partial reverse (posting R11, leg-accounts R12). "Cancel and rebook" is a reverse and a new entry, in the order that the checks allow (examples 4 and 5). |
-| R6 | **The `bookedAt` of a Reversal** is the platform time, read after the Account locks, on both custody modes, by hand and by a flow, as today. A Reversal is an event of the day it is made and is never placed in the past. The holding walk and the cash walk of an External account leave the pair out, so they do not read it. A read as booked shows the original from its own `bookedAt` to that of its Reversal, with its quantity and its cost (account-valuation R5, [cost-on-a-past-day](cost-on-a-past-day.md) R5, roadmap Q8). |
+| R6 | **The `bookedAt` of a Reversal** is the platform time, read after the Account locks, on both custody modes, by hand and by a flow, as today. A Reversal is an event of the day it is made and is never placed in the past. The holding walk and the cash walk of an External account leave the pair out, so they do not read it. A read as booked shows the original from its own `bookedAt` to that of its Reversal, with its quantity and its cost (account-valuation R5, [cost-on-a-past-day](cost-on-a-past-day.md) R5, roadmap Q8). Unchanged by [outside-date-booking](outside-date-booking.md) (accepted 2026-11-30): the original can be booked on its outside date, and its Reversal still takes the platform time (its R37). |
 | R7 | **The place of the original.** The order is that of the walks (ledger-check R4): `bookedAt`, then the internal Transaction id. A leg or a step **after the original** is one that falls later in this order. |
 
 ### 4.2 The holding check
@@ -257,7 +258,7 @@ What the examples show:
 | R14 | **What is walked.** The cash of the Account in the order of R7, one step per Transaction, with every reversed pair left out (backdated-entries R6) and the original left out too. |
 | R15 | **The check.** The balance after every step that falls after the original is `≥ 0`. Else 400, and nothing is written. A step before the original keeps its balance and is not read. A later step that was already below 0 refuses the reverse too: the reverse would lower it further. With no step after the original, the check is the balance of now (posting R11). |
 | R16 | **Two Accounts.** A transfer and a conversion have a cash leg on two Accounts. Each Account has its own walk and is judged by its own leg: the Account that received is checked, the Account that gave is not. Both are External (custody-modes R8) and both are locked (leg-accounts R11). |
-| R17 | **What stays.** The balance of now is `≥ 0` after every reverse (posting R9, R11). On a Custodial account the cash of a reverse is checked as today and no walk is read: the balance of now and available cash (withdrawals R36), by hand and by a flow. A Custodial account is read as booked (ledger-check R15), so a Reversal there is an event of its own day. |
+| R17 | **What stays.** The balance of now is `≥ 0` after every reverse (posting R9, R11). On a Custodial account the cash of a reverse is checked as today and no walk is read: the balance of now and available cash (withdrawals R36), by hand and by a flow. A Custodial account is read as booked (ledger-check R15), so a Reversal there is an event of its own day. An original that a flow booked on its outside date is reversed the same way ([outside-date-booking](outside-date-booking.md) R37). |
 
 ### 4.4 The ledger replay
 

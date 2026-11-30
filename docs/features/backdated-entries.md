@@ -33,6 +33,7 @@ related:
   - ../api-design.md
   - ../glossary.md
   - period-close.md
+  - outside-date-booking.md
 ---
 
 # Backdated entries on External accounts
@@ -238,7 +239,7 @@ What the examples show:
 | --- | --- |
 | R1 | **Access.** No route, policy or permission is added. The create routes and reverse keep every rule of the specs that own them (posting R1–R7, R21–R24; leg-accounts R6–R8; custody-modes R5–R11). The checks of this spec run in the handler, inside the database transaction, after every leg account is locked (leg-accounts R11) and after the checks that exist today. An Account the caller cannot see is still 404. |
 | R2 | **Which writes.** The entry check covers every hand entry on an External account: `POST /transactions`, `POST /transactions/transfer`, `POST /transactions/fx` and `POST /transactions/dividend`. These are the create routes on which the caller sets `bookedAt` (custody-modes R11). It applies to every caller, a SystemAdmin too, and to every entry, backdated or not: for an entry with nothing booked after it, the check is the check of now (R8, R13). |
-| R3 | **Not covered.** A write on a Custodial account is not checked along a walk and causes no ledger replay: the server sets its `bookedAt` after the Account lock (custody-modes R10, R12), and posting R9 and holdings R13 hold for it as they are. The `Transaction` factories do not change and do not run the check: the seeds and the platform-side flows build Transactions directly (custody-modes R7, R13), as in [ledger-write-guards](../fixes/ledger-write-guards.md) Decision 7. |
+| R3 | **Not covered.** A write on a Custodial account is not checked along a walk and causes no ledger replay: the server sets its `bookedAt` after the Account lock (custody-modes R10, R12), and posting R9 and holdings R13 hold for it as they are. The `Transaction` factories do not change and do not run the check: the seeds and the platform-side flows build Transactions directly (custody-modes R7, R13), as in [ledger-write-guards](../fixes/ledger-write-guards.md) Decision 7. Since [outside-date-booking](outside-date-booking.md) (accepted 2026-11-30) one case is covered on a Custodial account: a flow's Transaction booked on its outside date is checked along the cash as booked and the walk of its holding before it is placed, and a fill or an in-kind transfer booked there ends with a ledger replay of its holding (its R16–R22). |
 | R4 | **The place of an entry.** The order is that of the walks (ledger-check R4): `bookedAt`, then the internal Transaction id. A new Transaction gets the highest id. So an entry falls after every posted Transaction with the same or an earlier `bookedAt`, and before every posted Transaction with a later one. Of two entries of one instant, the one written later falls later. To fund an entry of the same instant, an earlier entry must be written first or dated earlier. |
 | R5 | **Backdated entry.** An entry is **backdated** on a holding, or on the cash of an Account, when a Transaction that the walk counts there is booked later than it. How far back an entry is dated is bounded only by the close date of its Tenant: a `bookedAt` in the closed period → 400 `errors.BookedAt` ([period-close](period-close.md) R14, accepted 2026-11-30). An entry dated before its Account was created on the platform is accepted: an External account records an account held elsewhere, which can be older than its record here. `bookedAt` keeps the rules of posting R24. |
 
@@ -288,7 +289,7 @@ What the examples show:
 
 | ID | Rule |
 | --- | --- |
-| R28 | **Cause.** `LedgerReplayCause` gains `Entry` (a hand entry, R21) and `Reversal` (a hand reverse, R25). A record with one of them names the Transaction that caused it, `CauseTransactionId`: the entry, or the Reversal. A `Repair` names none (ledger-replay R26). The person is the caller of the entry or the reverse. |
+| R28 | **Cause.** `LedgerReplayCause` gains `Entry` (a hand entry, R21) and `Reversal` (a hand reverse, R25). A record with one of them names the Transaction that caused it, `CauseTransactionId`: the entry, or the Reversal. A `Repair` names none (ledger-replay R26). The person is the caller of the entry or the reverse. Since [outside-date-booking](outside-date-booking.md) (accepted 2026-11-30) `Entry` also names a flow's Transaction booked on its outside date on a Custodial account; such a record has no person (its R23). |
 | R29 | **The figures of the record** are those of ledger-replay R20, read after the legs of the cause were written. `quantity` and `costBefore` are the sums over the legs, the new leg included, each at the cost it stored before the replay. `costAfter` is the cost of the walk. `projectionBefore` is the `Holdings` row before the entry or the Reversal was written, or none: it does not count the new leg. `replayedAt` is the platform time. |
 | R30 | **Ledger replay reads.** The item of `GET /ledger-replays` and `GET /ledger-replays/{id}` gains `causeTransactionId`: the `PublicId` of the Transaction, or `null` for a `Repair`. `cause` is `Repair`, `Entry` or `Reversal`. The routes, their access and their filters are unchanged (ledger-replay R37, R38). |
 | R31 | **Transaction item.** Two fields, on `GET /transactions` and `GET /transactions/{id}`, for every caller who can read the Transaction. `security[].restated` is `null`, or `{ postedCost, restatedAt }` on a leg that a ledger replay of any cause has restated: the cost the leg was posted with, and the time of its last restatement (ledger-replay R24). `cost` is the cost the leg stores now. `ledgerReplay` is `null`, or `{ restatedLegs }` on a Transaction that caused a ledger replay: the number of legs it restated. Neither field carries the id of a record; the records stay a SystemAdmin's read. |
@@ -644,6 +645,7 @@ Still open, not this slice:
 - A TenantAdmin reader of the ledger replay records, and a Back Office page
 - A ratio on a hand `Split`, if refusing an entry before one proves too strict
 - An index or a SQL sum for the cash check on a long Account
+- A check on a Custodial account: a flow booked on its outside date is checked by [outside-date-booking](outside-date-booking.md) (LR7, accepted 2026-11-30)
 
 ---
 

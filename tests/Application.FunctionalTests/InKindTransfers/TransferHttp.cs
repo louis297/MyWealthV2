@@ -262,11 +262,16 @@ internal sealed record TransferWorld(OrderWorld Orders, SafekeepingAccount Safek
     }
 
     /// <summary>The custodian's movement that confirms <paramref name="transferId"/>, added to the fake feed.</summary>
-    public string AddConfirmation(Guid transferId, string direction = "In", decimal quantity = 100m, string symbol = "ACME")
+    public string AddConfirmation(
+        Guid transferId,
+        string direction = "In",
+        decimal quantity = 100m,
+        string symbol = "ACME",
+        DateOnly? settlementDate = null)
     {
         var movement = TransferHttp.Feed.AddMovement(Safekeeping.AccountNumber,
             direction == "In" ? CustodyMovementDirection.In : CustodyMovementDirection.Out, symbol, quantity,
-            instructionId: transferId.ToString());
+            instructionId: transferId.ToString(), settlementDate: settlementDate);
         return movement.Id!;
     }
 

@@ -35,6 +35,7 @@ related:
   - ../architecture.md
   - ../glossary.md
   - period-close.md
+  - outside-date-booking.md
 ---
 
 # Ledger replay: rebuild and repair
@@ -240,13 +241,13 @@ Outcomes of R8, in the order they are tested:
 
 | ID | Rule |
 | --- | --- |
-| R20 | **One record per ledger replay (roadmap Q4, W9).** A `Rebuilt` holding gets one `LedgerReplay`: the Tenant, the Account, the Instrument, the cause (R26), `replayedAt` (the platform time, read after the lock), the person who caused it, the quantity of the holding, the cost currency, `costBefore` and `costAfter` (the cost of `before` and of `after`, R12), the `Holdings` row before (its quantity and cost, or none), and the number of restated legs. A record caused by a hand entry or a hand reverse also names that Transaction, `CauseTransactionId` ([backdated-entries](backdated-entries.md) R28, R29). A record that a flow's reverse caused has no person (reverse-in-any-order R20). |
+| R20 | **One record per ledger replay (roadmap Q4, W9).** A `Rebuilt` holding gets one `LedgerReplay`: the Tenant, the Account, the Instrument, the cause (R26), `replayedAt` (the platform time, read after the lock), the person who caused it, the quantity of the holding, the cost currency, `costBefore` and `costAfter` (the cost of `before` and of `after`, R12), the `Holdings` row before (its quantity and cost, or none), and the number of restated legs. A record caused by a hand entry or a hand reverse also names that Transaction, `CauseTransactionId` ([backdated-entries](backdated-entries.md) R28, R29). A record that a flow's reverse caused has no person (reverse-in-any-order R20). A record caused by a flow's Transaction booked on its outside date has no person either ([outside-date-booking](outside-date-booking.md) R23, accepted 2026-11-30). |
 | R21 | **One row per restated leg.** A `LedgerReplayLeg`: the Transaction of the leg, `costBefore` and `costAfter`. The two differ. A leg that was not restated has no row. A Transaction has at most one security leg on a holding (holdings §6), so the Transaction names the leg. |
 | R22 | **Written with the change.** The record and the restated legs are written in the same database transaction (R15). There is no restated leg without a row, and no row without a restated leg. |
 | R23 | **Never changed.** A `LedgerReplay` and its legs are not updated or deleted. No route changes one. |
 | R24 | **The posted figure is never lost (ADR 0022 rule 13).** For one leg, the `costBefore` of each row equals the `costAfter` of the row before it, in the order of `replayedAt`. The first `costBefore` is the cost the leg was posted with. The last `costAfter` is the cost the leg stores now. |
 | R25 | **Nothing is recorded when nothing changes.** `Unchanged`, `Fault` and `Unbalanced` write no record. |
-| R26 | **Cause.** `LedgerReplayCause` has one value in this slice: `Repair`, a ledger repair by a person (R27). Roadmap LR3 and LR4 add their own causes, with the Transaction that caused the replay. [backdated-entries](backdated-entries.md) R28 adds `Entry` (a hand entry on an External account) and `Reversal` (a hand reverse there), each with the Transaction that caused it; a `Repair` names none. `Reversal` is also the cause of a reverse on a Custodial account and of a flow's reverse (reverse-in-any-order R20). |
+| R26 | **Cause.** `LedgerReplayCause` has one value in this slice: `Repair`, a ledger repair by a person (R27). Roadmap LR3 and LR4 add their own causes, with the Transaction that caused the replay. [backdated-entries](backdated-entries.md) R28 adds `Entry` (a hand entry on an External account) and `Reversal` (a hand reverse there), each with the Transaction that caused it; a `Repair` names none. `Reversal` is also the cause of a reverse on a Custodial account and of a flow's reverse (reverse-in-any-order R20). `Entry` is also the cause of a flow's Transaction booked on its outside date on a Custodial account, with no person ([outside-date-booking](outside-date-booking.md) R23, accepted 2026-11-30); `CK_LedgerReplays_RanBy` then asks a person only of a `Repair` (script `0068`). |
 
 ### 4.6 The ledger repair
 
@@ -379,6 +380,8 @@ No back-fill: no leg was restated before this script. No row of either table is 
 [database-design.md](../database-design.md) holds the two tables and the script.
 
 ---
+
+Since [outside-date-booking](outside-date-booking.md) (accepted 2026-11-30, script `0068_flow_ledger_replays.sql`), `CK_LedgerReplays_RanBy` is `[Cause] <> 0 OR [RanByUserId] IS NOT NULL`: only a `Repair` must name a person.
 
 ## 7. Application use cases
 

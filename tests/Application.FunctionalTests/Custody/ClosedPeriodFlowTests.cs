@@ -9,6 +9,7 @@ using MyWealthV2.Application.FunctionalTests.Valuations;
 using MyWealthV2.Application.FunctionalTests.Withdrawals;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Valuations;
 using MyWealthV2.Infrastructure.Data;
 
 namespace MyWealthV2.Application.FunctionalTests.Custody;
@@ -21,6 +22,26 @@ public class ClosedPeriodFlowTests : TestBase
 {
     private static readonly DateTimeOffset March23 = new(2026, 3, 23, 1, 0, 0, TimeSpan.Zero);
     private static readonly DateTimeOffset March24 = new(2026, 3, 24, 1, 0, 0, TimeSpan.Zero);
+
+    /// <summary>Outside-date booking R30 (example 5): a close date is at most the last final day, so a line valued
+    /// yesterday is still booked yesterday with the close date on the last final day.</summary>
+    [Test]
+    public async Task WithTheCloseDateOnTheLastFinalDay_ALineValuedYesterday_IsBookedYesterday()
+    {
+        var world = await DepositMatchingWorld.CreateAsync();
+        var lastFinalDay = PeriodCloseHttp.LastFinalDay();
+        await Interest.InterestDb.BackdateAsync(world.AccountId, lastFinalDay.AddDays(-3));
+        await PeriodCloseHttp.CloseAsync(world.TenantAdmin.AccessToken, lastFinalDay.ToString("yyyy-MM-dd"));
+        var yesterday = lastFinalDay.AddDays(1);
+
+        var sent = BankFeedHttp.Feed.AddReceipt(
+            world.ClientMoney.AccountNumber, 700m, "USD", world.DepositReference, valueDate: yesterday);
+        await BankFeedHttp.RunAsync();
+
+        var line = await BankFeedHttp.LineAsync(sent.Id!);
+        (await BankFeedHttp.TransactionsOfLineAsync(line.PublicId)).ShouldHaveSingleItem().BookedAt
+            .ShouldBe(LedgerDay.Last(yesterday));
+    }
 
     [Test]
     public async Task Example4_TheRecallOfD2_PostsItsReversal_AndTheValuationOf31MarchStillCountsThe500()

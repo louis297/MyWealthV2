@@ -55,6 +55,32 @@ public class CustodialBookedAtTests : TestBase
         (await CashBalanceAsync(tokens.AccessToken, toId)).ShouldBe(59.12m);
     }
 
+    /// <summary>Outside-date booking R39: a hand transfer and a conversion between Custodial accounts keep the platform
+    /// time, also when yesterday is an open day of both accounts.</summary>
+    [Test]
+    public async Task Custodial_HandTransferAndConversion_KeepThePlatformTime_WhenYesterdayIsOpen()
+    {
+        var (_, _, customer, tokens) = await AccountHttp.SignInAdviser();
+        var (fromId, toId) = await CustodialConversionPairAsync(tokens.AccessToken, customer.PublicId);
+        var other = await OpenCustodialAsync(tokens.AccessToken, customer.PublicId, "Other NZD", "NZD");
+        var fiveDaysAgo = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-5);
+        foreach (var account in new[] { fromId, toId, other })
+        {
+            await Interest.InterestDb.BackdateAsync(account, fiveDaysAgo);
+        }
+
+        var before = DateTimeOffset.UtcNow;
+
+        var transfer = await ReadIdAsync(await PostAsync(tokens.AccessToken, TransferBody(fromId, other), TransferPath));
+        var conversion = await ReadIdAsync(await PostAsync(tokens.AccessToken, ConversionBody(fromId, toId), FxPath));
+
+        foreach (var id in new[] { transfer, conversion })
+        {
+            using var item = await GetTransactionAsync(tokens.AccessToken, id);
+            item.RootElement.GetProperty("bookedAt").GetDateTimeOffset().ShouldBeGreaterThanOrEqualTo(before.AddSeconds(-1));
+        }
+    }
+
     [Test]
     public async Task Custodial_QuoteWithBookedAt_Returns400_WithoutReturns200()
     {

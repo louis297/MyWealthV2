@@ -12,6 +12,7 @@ using MyWealthV2.Application.FunctionalTests.Hosting;
 using MyWealthV2.Application.FunctionalTests.NominatedBankAccounts;
 using MyWealthV2.Application.Interest.Runs;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Valuations;
 using MyWealthV2.Infrastructure.Data;
 using static MyWealthV2.Application.FunctionalTests.Interest.InterestDb;
 using static MyWealthV2.Application.FunctionalTests.Interest.InterestHttp;
@@ -120,6 +121,23 @@ public class InterestRunTests : TestBase
         item.GetProperty("accountId").ValueKind.ShouldBe(JsonValueKind.Null);
         item.GetProperty("completedAt").ValueKind.ShouldNotBe(JsonValueKind.Null);
         item.GetProperty("postingCount").GetInt32().ShouldBe(0);
+    }
+
+    /// <summary>Outside-date booking R28, R43: the daily job now runs for the last final day; an account a manual run
+    /// already accrued through yesterday is left as it is (R19).</summary>
+    [Test]
+    public async Task AnAccountAccruedThroughYesterday_IsLeftAsItIs_ByARunForTheLastFinalDay()
+    {
+        var (world, account) = await FundedAsync();
+        var today = LedgerDay.Of(DateTimeOffset.UtcNow);
+        await BackdateAsync(account, today.AddDays(-5));
+        await InterestDb.RunAsync(world.Tenant.Id, today.AddDays(-1));
+        var rows = (await RowsAsync(account)).Count;
+
+        await InterestDb.RunAsync(world.Tenant.Id, ValuationRules.LastFinalDay(today));
+
+        (await AccruedThroughAsync(account)).ShouldBe(today.AddDays(-1));
+        (await RowsAsync(account)).Count.ShouldBe(rows);
     }
 
     [Test]

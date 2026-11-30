@@ -32,6 +32,7 @@ related:
   - ../api-design.md
   - ../glossary.md
   - period-close.md
+  - outside-date-booking.md
 ---
 
 # Cost on a past day
@@ -222,7 +223,7 @@ What the examples show:
 | R9 | **The cost of a day** is the cost at the end of the cut walk, when the walk has no fault. It is in the Instrument's quote currency, with 4 decimal places (holdings R10, R13). The line has `costStatus` `Known`. It is `≥ 0`. |
 | R10 | **A fault.** When the cut walk has a fault (ledger-check R11), at any step, the line has `costStatus` `WalkFault` and no cost, average cost or unrealised gain. No cost is worked out after a fault (ledger-check R12), also when the quantity is above 0 again on that day. A line with the status `NegativeQuantity` always has `WalkFault`. Which fault it is and where is not on the line; the ledger check shows it to a SystemAdmin (ledger-check R25). |
 | R11 | **Today.** For today's date the cut is after now, so the walk is the walk of now. Its cost equals the cost of the `Holdings` row whenever the ledger check answers `Agrees` for the holding. The row is not read. A holding that the ledger check lists as `CostDiffers` shows the cost of the walk here and the stored cost on `GET /accounts/{id}/holdings`, until a ledger repair (ledger-replay R27). |
-| R12 | **The past of each custody mode.** On a Custodial account the server sets `bookedAt` (custody-modes R10), a Reversal counts from its own `bookedAt` (R5), and a restatement is not read (R7): the cost of a past day does not change. On an External account the cost of a past day is the ledger as it stands when it is read, as the quantity is (account-valuation R8): a hand entry with an earlier `bookedAt` changes the cost of every day from that date on (example 2). The cost of a closed day of an External account no longer changes ([period-close](period-close.md) R25, accepted 2026-11-30). |
+| R12 | **The past of each custody mode.** On a Custodial account the server sets `bookedAt` (custody-modes R10), a Reversal counts from its own `bookedAt` (R5), and a restatement is not read (R7): the cost of a day does not change once the day is not an open day of the Account; while it is, a flow can book a late record on it ([outside-date-booking](outside-date-booking.md) R32, accepted 2026-11-30). On an External account the cost of a past day is the ledger as it stands when it is read, as the quantity is (account-valuation R8): a hand entry with an earlier `bookedAt` changes the cost of every day from that date on (example 2). The cost of a closed day of an External account no longer changes ([period-close](period-close.md) R25, accepted 2026-11-30). |
 
 ### 4.3 The figures of a line
 
