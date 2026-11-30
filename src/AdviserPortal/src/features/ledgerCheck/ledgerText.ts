@@ -136,3 +136,32 @@ export function beforeYouClose(faults: number, cash: number) {
     : `${parts[0]} is in the open period. Correct it before you close a period that holds it. After a close it cannot be corrected until the close date is moved back, and the date cannot always be moved back.`;
 }
 
+export const recordsNote =
+  "A ledger replay works the cost of one holding out again in date order and restates the cost of the sales and transfers out that differ. Each row is one replay. No quantity and no cash is changed by it.";
+export const noRecord = "No ledger replay has changed the ledger of your firm.";
+export const noRecordForFilter = "No ledger replay for this filter.";
+export const recordsNotFound = "The account or the instrument was not found.";
+export const recordsForbidden = "Only a firm administrator can see ledger replay records.";
+export const noLegRestated = "No leg was restated. The Holdings row was written again from the legs.";
+export const recordNotFound = "This record was not found.";
+
+export function causeLabel(cause: string) {
+  switch (cause) {
+    case "Repair":
+      return "Ledger repair";
+    case "Entry":
+      return "Entry";
+    case "Reversal":
+      return "Reversal";
+    default:
+      return cause;
+  }
+}
+
+/** LC13: a repair is the platform team's whatever `ranBy` holds; an entry or a reverse names its person. */
+export function byText(record: { cause: string; ranBy: { name: string } | null }) {
+  if (record.cause === "Repair") {
+    return "The platform team";
+  }
+  return record.ranBy?.name ?? "The platform";
+}
