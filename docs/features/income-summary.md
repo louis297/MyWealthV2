@@ -225,7 +225,7 @@ What the example shows:
 | ID | Rule |
 | --- | --- |
 | R20 | **What is read.** The generator calls `CustomerTaxLedger.ReadAsync` once, for the Customer and the tax year of the snapshot, and takes the platform time just before the call as `ledgerReadAt`. It also reads the Tenant's name, the Customer's name and tax residency, and the names of the Customer's Accounts. Every figure of the PDF is a figure of `interest`, of `income` or of a `Dividend` event of that one read. The report computes no figure of its own, not a sum and not a count. |
-| R21 | **A read, and one stored copy.** As fif-report R10 and R11: generation writes the result file and the status of its execution and nothing else; the PDF is the only stored copy and prints what it used (R29, R30); the execution has no `asOf`; a later request is a new execution and can differ (roadmap Q15, T9). |
+| R21 | **A read, and one stored copy.** As fif-report R10 and R11: generation writes the result file and the status of its execution and nothing else; the PDF is the only stored copy and prints what it used (R29, R30); the execution has no `asOf`; a later request is a new execution and can differ (roadmap Q15, T9). For a closed tax year only a rate added later, a holding classified differently and a reopening make it differ ([closed-tax-year.md](closed-tax-year.md) R7). |
 | R22 | **Complete.** The report is complete when `income.complete` is `true` (R11). An incomplete report is still made, and its execution is `Succeeded`. The first page says "Incomplete", section 7 says what is missing, and every page says "Incomplete" in its footer. Whether the tax year or the FIF report of the same year is complete does not matter here. |
 | R23 | **Times and figures.** As fif-report R13 and R14: every instant is printed in New Zealand time as `yyyy-MM-dd HH:mm` by `NewZealandTime`; a date with no zone (the date of a rate, the days of a period) is printed as it is; an NZD figure has NZD's decimal places and no currency code; a figure in another currency has its decimal places and its code; no thousands separator; a rate has up to 8 decimal places and no trailing zeros; a figure that is `null` is printed as "not available", never as 0 and never as an empty cell. |
 
@@ -235,7 +235,7 @@ The PDF is built in code with QuestPDF, A4 landscape, as reports §9.3 says. It 
 
 | ID | Rule |
 | --- | --- |
-| R24 | **Header.** The report name; "Tenant: {name}"; "Customer: {name}"; "Tax year: {Y} (1 April {Y − 1} to 31 March {Y}, New Zealand time)"; "Tax year in UTC: {from} to {to}"; "Generated: {New Zealand time} New Zealand time ({UTC} UTC)"; "Ledger read at:" in the same form; "Tax residency on file: New Zealand" or "Tax residency on file: Overseas"; "All amounts are in New Zealand dollars (NZD). All times are New Zealand time."; and "Status: Complete" or "Status: Incomplete. See section 7." |
+| R24 | **Header.** The report name; "Tenant: {name}"; "Customer: {name}"; "Tax year: {Y} (1 April {Y − 1} to 31 March {Y}, New Zealand time)"; "Tax year in UTC: {from} to {to}"; "Generated: {New Zealand time} New Zealand time ({UTC} UTC)"; "Ledger read at:" in the same form; the line of the close date, as fif-report R15 ([closed-tax-year.md](closed-tax-year.md) R10); "Tax residency on file: New Zealand" or "Tax residency on file: Overseas"; "All amounts are in New Zealand dollars (NZD). All times are New Zealand time."; and "Status: Complete" or "Status: Incomplete. See section 7." |
 | R25 | **Section 2, "About this report".** The statements of the table below, each printed as written. |
 | R26 | **Section 1, "Summary".** A table with one row per group of R6 that has a dividend, then "All dividends", "Interest received" and "Tax taken and credits": the columns Payments, Amount, Imputation credits, Gross dividends, Foreign tax, RWT and NRWT. "Amount" is `gross` of a dividend sum and `received` of the interest total; the two credit columns are empty on the interest row; the last row has `taxWithheld` and `imputationCredit` and an empty Amount. With interest charged: "Interest charged: {charged}. It is not taken off the interest received." Under the table: "RWT and imputation credits are credits against New Zealand tax. Overseas tax paid may give a foreign tax credit. The credit is limited, and this report does not work it out." With no dividend and no interest item, R32 replaces all of it. Sources: S3 p.16, RWT "you can claim a credit for this"; p.22, the credit "is the lesser of the actual amount of tax paid on the overseas income or the amount of tax you would pay in New Zealand on the foreign income". |
 | R27 | **Section 3, "Dividends".** The four groups in the order of R6, each with its title and its sentence (§4.6). A group has a table with one row per holding row: the symbol, the name, the issuer country by its name (instrument-tax-attributes R6; "not stated" when there is none), the label of the treatment (fif-report §4.6), and the sum of R7 in the columns Payments, Dividends, Imputation credits, Gross dividends, Foreign tax, RWT and NRWT; then, in the two foreign groups, one row per country row, "Country not stated" last; then the row "Total". A group with no dividend prints its title and "None.", and no sentence. Under the last group: "Dividends are before any tax was taken. Gross dividends are the dividends with their imputation credits." With no dividend in the year, the section prints "No dividends in this tax year." |
@@ -258,7 +258,7 @@ Statements of R25, in this order:
 | 5 | "A payment is in the tax year in which it reached your account. Interest earned in March and paid in April is in the next tax year." | Always |
 | 6 | "Amounts in another currency are converted to New Zealand dollars at the exchange rate of their day. Section 6 lists every rate used." | Always |
 | 7 | "This report is not a form of Inland Revenue and not a withholding tax certificate. The payer of a dividend or of interest may send you a statement of its own." | Always |
-| 8 | "This report shows the ledger as it was read at the time above. A report made later for the same tax year can differ, when a payment is entered, changed in date or reversed after that time, or when a rate is added." | Always |
+| 8 | "This report shows the ledger as it was read at the time above. A report made later for the same tax year can differ, when a payment is entered, changed in date or reversed after that time, or when a rate is added." | The tax year is not closed. For a closed tax year, the sentence of [closed-tax-year.md](closed-tax-year.md) R10 in its place, with the close date of the one read |
 
 Sources for the statements: S3 p.23 for the transitional resident in 2; S6 for the different return in 2; R4 for 5; R5 for 6; S3 p.16, "The interest payer will usually send you a RWT withholding certificate or similar statement", and p.17, "will send you a dividend statement", for 7; roadmap Q15 for 8.
 
@@ -629,7 +629,7 @@ Still open, not this slice:
 - An RWT withholding certificate, the investment income report a payer files, and paying the withheld tax to Inland Revenue (interest-run, dividends)
 - The foreign tax credit allowed, tax payable and the IR3 and IR1261 forms (roadmap §7)
 - A data file beside the PDF, a page that shows the figures on screen, and a run over every Customer
-- Ledger replay and period close (roadmap §1.2). Period close exists ([period-close](period-close.md), accepted 2026-11-30): a backdated entry and a reverse no longer reach a closed tax year. The printed statement about a later run is unchanged until a follow-up marks a closed tax year
+- Ledger replay and period close (roadmap §1.2). Period close exists ([period-close](period-close.md), accepted 2026-11-30): a backdated entry and a reverse no longer reach a closed tax year. Since [closed-tax-year](closed-tax-year.md) (accepted 2026-11-30) the header says whether the tax year is closed, and statement 8 has a second form for a closed one
 
 ---
 
@@ -685,3 +685,13 @@ Read on 2026-11-28. S1 and S2 are the codes of [fif-roadmap.md](../roadmaps/fif-
 | — | Income Tax Act 2007 | The rules behind the guides, in the Act's own words | Not read, as in every spec of this roadmap |
 
 What follows: this slice computes no tax figure. Its rules that rest on a tax source are four: a payment is in the tax year it was received (R4), an amount is converted at the rate of its day (R5), the gross dividend includes the imputation credits (R7), and interest charged is not netted (R8). Each rests on the return guide. The grouping of R6 rests on the classification of tax-year-events and instrument-tax-attributes. Every other tax statement is a sentence the report prints, which is the platform's summary of the pages above.
+
+---
+
+## 15. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/income-summary.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-11-30 | [closed-tax-year.md](closed-tax-year.md) | R21: a later request can differ, by its R7 for a closed tax year. R24: the header line. R25: the two forms of statement 8 and their source. "Still open" |

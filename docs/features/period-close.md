@@ -194,7 +194,7 @@ What the examples show:
 **Out**
 
 - Stored valuations of External accounts for closed days ([valuation-roadmap.md](../roadmaps/valuation-roadmap.md) Q6). A follow-up to [valuation-run](valuation-run.md), with its own floor on a reopening (R11): [closed-day-valuations](closed-day-valuations.md), accepted 2026-11-30
-- A tax year that is marked closed or final on the tax year read or on a report ([fif-roadmap.md](../roadmaps/fif-roadmap.md) Q15). A follow-up to [tax-year-events](tax-year-events.md) and [fif-report](fif-report.md). R6 says when a tax year is closed; nothing reads it yet
+- A tax year that is marked closed or final on the tax year read or on a report ([fif-roadmap.md](../roadmaps/fif-roadmap.md) Q15). A follow-up to [tax-year-events](tax-year-events.md) and [fif-report](fif-report.md). R6 says when a tax year is closed: [closed-tax-year](closed-tax-year.md), accepted 2026-11-30, marks it closed, not final
 - A guard on a price or an FX rate row inserted later for a closed day. Such a row still changes a valuation and a tax year that is read (tax-year-events R32; roadmap §6)
 - A close date per Account, per Customer or per custody mode (R5)
 - A month end or a tax year as the unit (R6)
@@ -240,7 +240,7 @@ What the examples show:
 | --- | --- |
 | R4 | **Close date.** Each Tenant has a **close date**, `closedThrough`: a date, or none. With none, nothing is closed. A new Tenant has none, and so does every Tenant that exists when this slice is deployed. |
 | R5 | **Closed period.** The closed period is every instant before the end of the close date: before `LedgerDay.End(closedThrough)`, 00:00 UTC of the day after it. The **open period** is every instant from there on. A Transaction is **booked in the closed period** when its `bookedAt` is before that instant. A valuation day `d` ([account-valuation](account-valuation.md) R2) is **closed** when `d ≤ closedThrough`. The date holds for the whole Tenant: every Account of both custody modes, of every Customer and of any status. There is no close per Account, per Customer or per custody mode. |
-| R6 | **The unit is a UTC date.** Any date can be a close date; it need not be a month end or the end of a tax year. A tax year `Y` is **closed** when all of it is in the closed period: `TaxYear.End(Y)`, 11:00 UTC on 31 March `Y` (tax-year-events R3), is not after the end of the closed period. That is so when `closedThrough` is 31 March `Y` or later. Closing through 31 March `Y` also closes the first 13 hours of tax year `Y + 1` (example 2). This rule is a definition: no read uses it in this slice (R32). |
+| R6 | **The unit is a UTC date.** Any date can be a close date; it need not be a month end or the end of a tax year. A tax year `Y` is **closed** when all of it is in the closed period: `TaxYear.End(Y)`, 11:00 UTC on 31 March `Y` (tax-year-events R3), is not after the end of the closed period. That is so when `closedThrough` is 31 March `Y` or later. Closing through 31 March `Y` also closes the first 13 hours of tax year `Y + 1` (example 2). This rule is a definition. The tax year read uses it: `ClosedPeriod.CoversTaxYear` ([closed-tax-year.md](closed-tax-year.md) R3). |
 | R7 | **Not later than the last final day.** A close date is at most the last final day, the platform's UTC date minus 2 days ([valuation-run](valuation-run.md) R4, `ValuationRules.LastFinalDay`). A later date → 400 (R8). So a closed day is a day whose price and rate rows are final, and the closed period ends at least one full day before the platform time. There is no lower bound: a close date may be earlier than the first Transaction of the Tenant. |
 
 ### 4.3 Changing the close date
@@ -291,7 +291,7 @@ What the examples show:
 | R29 | **The Tenant item** gains `closedThrough`: the close date as `yyyy-MM-dd`, or `null`. It is on `GET /tenants/by-code/{code}`, `GET /tenants/{id}` and each item of `GET /tenants`, with their access as it is ([tenants](tenants.md) R1, R1a): a TenantAdmin and an Adviser read it for their own Tenant, a SystemAdmin for any. `POST /tenants` and `PUT /tenants/{id}` do not take it: only R8 changes the date. A Customer has no read of it and no write that it bounds. |
 | R30 | **The records.** `GET /period-close/changes` → the list envelope of `{ id, kind, closedThroughBefore, closedThroughAfter, note, changedBy, changedAt }`, newest `changedAt` first, then the newest record. `kind` is `Close` or `Reopen`; the two dates are `yyyy-MM-dd` or `null`; `changedBy` is `{ id, name }` of the TenantAdmin. `GET /period-close/changes/{id}` → the same item; a missing record or one of another Tenant → 404. Both reads write nothing. |
 | R31 | **The Transaction item does not change.** It has no field that says it is booked in the closed period. A client compares its `bookedAt` with the `closedThrough` of the Tenant item. |
-| R32 | **Other reads do not change.** The valuation read, the tax year read, the threshold test, FIF income, the reports and the ledger check answer as before and mark nothing as closed or final. What they do with a closed day or a closed tax year is for a follow-up to each (§2 Out). The stored valuations answer the closed days of External accounts since [closed-day-valuations](closed-day-valuations.md) (R19). |
+| R32 | **Other reads do not change.** The valuation read, the threshold test, FIF income, the reports and the ledger check answer as before and mark nothing as final. The tax year read and the two tax reports mark a closed tax year since [closed-tax-year](closed-tax-year.md) (its R4, R9, R10); nothing marks one as final. What the other reads do with a closed day is for a follow-up to each (§2 Out). The stored valuations answer the closed days of External accounts since [closed-day-valuations](closed-day-valuations.md) (R19). |
 | R33 | **Existing data.** No posted row is changed by this slice. The script adds a nullable column, a table and one more value to a CHECK. Every Tenant starts with no close date, so nothing is refused until a TenantAdmin closes. A fill that ended `NotApplied` keeps its reason. |
 | R34 | **Refusals.** Every refusal of this spec is a 400 with the message of the table below, under the key shown. No problem code. Nothing is written. A date in a message is a UTC date. When this spec and another rule both refuse one request, which message the response carries is not fixed. |
 
@@ -602,7 +602,7 @@ Confirmed on 2026-11-30, every one as recommended. Each point states the recomme
 
 Still open, not this slice:
 
-- A closed tax year on the tax year read and on the FIF report and the income summary ([tax-year-events](tax-year-events.md), [fif-report](fif-report.md); fif-roadmap Q15)
+- A closed tax year on the tax year read and on the FIF report and the income summary ([tax-year-events](tax-year-events.md), [fif-report](fif-report.md); fif-roadmap Q15): [closed-tax-year](closed-tax-year.md) (accepted 2026-11-30)
 - A guard on price and rate rows of a closed day
 - An Adviser Portal page for the close date, the hint at `bookedAt`, and the Reverse button of a closed Transaction: [adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md) (accepted 2026-11-30)
 - A read of the ledger check for a TenantAdmin before a close
@@ -657,3 +657,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | R11: replaced by the floor of the stored-through date. R8 and R34: the new 400. R25: a closed day of an External account is stored. R27: a fault in a closed and stored period stays. R28, R32: a close stores nothing, the run does. §2 Out, point 7 and "Still open": closed. §5, §7: `ChangeCloseDate` |
+| 2026-11-30 | [closed-tax-year.md](closed-tax-year.md) | R6: the tax year read uses the definition. R32: the tax year read and the two reports mark a closed tax year. §2 Out and "Still open": closed by that spec |

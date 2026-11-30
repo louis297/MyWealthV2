@@ -238,7 +238,7 @@ Reasons of R20:
 | --- | --- |
 | R24 | **Fields.** The item gains `threshold`: `{ amount, opening, peak, closing, outcome, complete, incomplete, steps }`. `amount` is the threshold of the year or `null`; `opening` and `closing` are the totals of R17; `peak` is `{ total, at, instrumentId, transactionId }`, the last two `null` when the peak is the opening; `incomplete` is a list of `{ reason, instrumentId }`; `steps` lists each event of the year that changed the total or made a cost unknown, in order, as `{ at, instrumentId, eventSequence, transactionId, kind, change, total }`, so that the peak can be checked from the figures shown. A tax holding gains `cost`: `{ status, opening, closing, unknown }` with `status` `Known`, `Unknown` or `NotRequired`, and `unknown` `{ cause, at, transactionId }` or `null`. An event gains `cost`: `{ change, after, fx }`, where `fx` is the rate row of a carried cost or a correction (`null` otherwise: an acquisition's rate is the event's own `fx`); the whole object is `null` when the status of the tax holding is `NotRequired`. Every figure is in NZD with NZD's decimal places. §8.1 shows each shape. Every caller who may read the Customer sees every field. |
 | R25 | **Notice.** `CarriedCost` joins the notices of tax-year-events R28: an arrival that R9 costed is in the walk of the tax holding in this tax year, or in an earlier one after the instant its quantity last left 0 before the opening when it is held at the opening (the window of R22). It does not make anything incomplete. |
-| R26 | **Still a ledger read.** tax-year-events R32 holds, and reaches further here: an entry backdated on an External account into any earlier tax year changes the tax cost of every later one (roadmap Q15), and so does a rate row inserted later for the date of an old purchase. |
+| R26 | **Still a ledger read.** tax-year-events R32 holds, and reaches further here: an entry backdated on an External account into any earlier tax year changes the tax cost of every later one (roadmap Q15), and so does a rate row inserted later for the date of an old purchase. For a closed tax year only a price or a rate inserted later, a change of an Instrument's classification and a reopening change the answer, since every earlier tax year is closed too ([closed-tax-year.md](closed-tax-year.md) R6, R7). |
 
 Policies: none added.
 
@@ -514,7 +514,7 @@ Still open, not this slice:
 - The threshold of tax year 2027 and later, once the Bill is law (R15)
 - The deemed sale and purchase at market value when a treatment changes (R22), and the pre-2000 option (R23)
 - An NZD cost or several dated costs stated on an arrival, and tax lots
-- Ledger replay and period close (roadmap §1.2). Period close exists ([period-close](period-close.md), accepted 2026-11-30): a backdated entry and a reverse no longer reach a closed tax year. The printed statement about a later run is unchanged until a follow-up marks a closed tax year
+- Ledger replay and period close (roadmap §1.2). Period close exists ([period-close](period-close.md), accepted 2026-11-30): a backdated entry and a reverse no longer reach a closed tax year. Since [closed-tax-year](closed-tax-year.md) (accepted 2026-11-30) the tax year read and the two reports mark a closed tax year
 
 ---
 
@@ -575,3 +575,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [income-summary.md](income-summary.md) | §2 Out: the income summary is that spec |
 | 2026-11-29 | [ledger-check.md](ledger-check.md) | R7, §5: the removed cost comes from `AverageCost.Release` |
 | 2026-11-30 | [period-close.md](period-close.md) | "Still open": period close exists; the printed statement about a later run is unchanged until its follow-up. No rule changed |
+| 2026-11-30 | [closed-tax-year.md](closed-tax-year.md) | R26: for a closed tax year only a price or a rate, a classification and a reopening change the answer. "Still open" |

@@ -32,6 +32,7 @@ public class CustomerFifReportTests
             "Tax year in UTC: 2025-03-31 11:00 to 2026-03-31 11:00",
             "Generated: 2026-11-28 16:12 New Zealand time (2026-11-28 03:12:45 UTC)",
             "Ledger read at: 2026-11-28 16:12 New Zealand time (2026-11-28 03:12:45 UTC)",
+            "Ledger not closed: this tax year is not closed.",
             "Tax residency on file: New Zealand",
             "All amounts are in New Zealand dollars (NZD). All times are New Zealand time.",
             "Status: Complete"
@@ -83,6 +84,65 @@ public class CustomerFifReportTests
             "This report shows the ledger as it was read at the time above. A report made later for the same tax year can differ, when a transaction is entered, changed in date or reversed after that time, or when a price or a rate is added."
         ]);
     }
+
+    // Closed-tax-year R9: the line after "Ledger read at:", by the close date of the one read.
+    [TestCase(null, "Ledger not closed: this tax year is not closed.")]
+    [TestCase("2026-02-28", "Ledger closed through 2026-02-28 (UTC): this tax year is not closed.")]
+    [TestCase("2026-03-30", "Ledger closed through 2026-03-30 (UTC): this tax year is not closed.")]
+    [TestCase("2026-03-31", "Ledger closed through 2026-03-31 (UTC): this tax year is closed.")]
+    [TestCase("2026-11-27", "Ledger closed through 2026-11-27 (UTC): this tax year is closed.")]
+    public void Header_TheLineOfTheCloseDate_FollowsLedgerReadAt(string? closedThrough, string line)
+    {
+        var header = Build(Example with { ClosedThrough = Date(closedThrough) }).Header.ToList();
+
+        header[header.FindIndex(text => text.StartsWith("Ledger read at: ", StringComparison.Ordinal)) + 1].ShouldBe(line);
+        header.Count.ShouldBe(10);
+    }
+
+    [TestCase(null)]
+    [TestCase("2026-02-28")]
+    [TestCase("2026-03-30")]
+    public void AboutThisReport_ATaxYearThatIsNotClosed_HasTheStatementOfToday_WordForWord(string? closedThrough)
+    {
+        Build(Example with { ClosedThrough = Date(closedThrough) }).Section(2).Texts().Last().ShouldBe(
+            "This report shows the ledger as it was read at the time above. A report made later for the same tax year can differ, when a transaction is entered, changed in date or reversed after that time, or when a price or a rate is added.");
+    }
+
+    [TestCase("2026-03-31")]
+    [TestCase("2026-11-27")]
+    public void AboutThisReport_AClosedTaxYear_HasTheStatementOfAClosedTaxYear_WithTheCloseDate(string closedThrough)
+    {
+        var texts = Build(Example with { ClosedThrough = Date(closedThrough) }).Section(2).Texts();
+
+        texts.Count.ShouldBe(7);
+        texts.Last().ShouldBe(
+            $"This report shows the ledger as it was read at the time above. The ledger is closed through {closedThrough} (UTC), which covers this tax year. While it stays closed, no transaction of this tax year or of an earlier one can be entered, changed in date or reversed. A report made later for the same tax year can still differ when a price or a rate is added, when a holding is classified differently, or when the period is opened again.");
+    }
+
+    [Test]
+    public void AClosedTaxYear_ChangesNoOtherLineOfTheReport()
+    {
+        var open = Build(Example);
+        var closed = Build(Example with { ClosedThrough = new DateOnly(2026, 3, 31) });
+
+        closed.Header[6].ShouldBe("Ledger closed through 2026-03-31 (UTC): this tax year is closed.");
+        closed.Header.Where((_, index) => index != 6).ShouldBe(open.Header.Where((_, index) => index != 6));
+        foreach (var (closedSection, openSection) in closed.Sections.Zip(open.Sections))
+        {
+            closedSection.Title.ShouldBe(openSection.Title);
+            if (closedSection.Title.StartsWith("2. ", StringComparison.Ordinal))
+            {
+                closedSection.Texts().SkipLast(1).ShouldBe(openSection.Texts().SkipLast(1));
+                continue;
+            }
+
+            closedSection.Texts().ShouldBe(openSection.Texts());
+            closedSection.Tables().Select(table => table.Rows.SelectMany(row => row)).SelectMany(cells => cells)
+                .ShouldBe(openSection.Tables().Select(table => table.Rows.SelectMany(row => row)).SelectMany(cells => cells));
+        }
+    }
+
+    private static DateOnly? Date(string? value) => value is null ? null : DateOnly.Parse(value);
 
     [Test]
     public void AboutThisReport_WithoutExternalFigures_HasNoStatement4()

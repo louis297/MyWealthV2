@@ -2,7 +2,7 @@ using MyWealthV2.Application.Valuations;
 
 namespace MyWealthV2.Application.TaxYears;
 
-/// <summary>The item of <c>GET /users/customers/{customerId}/tax-years/{taxYear}</c> (tax-year-events R31).</summary>
+/// <summary>The item of <c>GET /users/customers/{customerId}/tax-years/{taxYear}</c> (tax-year-events R31; closed-tax-year R4).</summary>
 public sealed record CustomerTaxYearDto(
     Guid CustomerId,
     int TaxYear,
@@ -10,6 +10,8 @@ public sealed record CustomerTaxYearDto(
     DateTimeOffset To,
     string Currency,
     DateTimeOffset LedgerReadAt,
+    bool Closed,
+    DateOnly? ClosedThrough,
     IReadOnlyList<TaxHoldingDto> Holdings,
     bool Complete,
     int IncompleteCount,

@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.Tax;
 using MyWealthV2.Domain.Valuations;
 
 namespace MyWealthV2.Domain.Ledger;
@@ -11,6 +12,13 @@ public static class ClosedPeriod
     /// <summary>Whether <paramref name="instant"/> is in the closed period of <paramref name="closedThrough"/>.</summary>
     public static bool Contains(DateOnly? closedThrough, DateTimeOffset instant) =>
         closedThrough is { } day && instant < LedgerDay.End(day);
+
+    /// <summary>
+    /// Closed-tax-year R3: whether all of tax year <paramref name="taxYear"/> is in the closed period of
+    /// <paramref name="closedThrough"/>, that is, the close date is 31 March of the tax year or later.
+    /// </summary>
+    public static bool CoversTaxYear(DateOnly? closedThrough, int taxYear) =>
+        closedThrough is { } day && TaxYear.End(taxYear) <= LedgerDay.End(day);
 
     /// <summary>The first instant of the open period: 00:00 UTC of the day after <paramref name="closedThrough"/>.</summary>
     public static DateTimeOffset OpensAt(DateOnly closedThrough) => LedgerDay.End(closedThrough);

@@ -1,6 +1,6 @@
 ---
 title: Closed tax year
-status: review
+status: accepted
 phase: 2
 language: en
 owner: ""
@@ -38,7 +38,16 @@ This slice marks a closed tax year in three places. The tax year read gains `clo
 
 New: two fields on the item of `GET /users/customers/{customerId}/tax-years/{taxYear}`; `ClosedPeriod.CoversTaxYear`; one header line and one statement variant on each of the two PDFs. Changed: the tax year read takes the close date and the ledger at one instant. No script, route, permission, problem code, domain event, port, job, setting or portal page. Nothing is stored.
 
-**Status is `review` (2026-11-30).** It is not a build contract. The twelve points of §11 wait for confirmation. The docs listed in §12 are changed when it is accepted.
+**Status is `accepted` (2026-11-30).** The twelve points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. Landed 2026-11-30.
+
+Notes from landing:
+
+- §5: `ClosedPeriod.CoversTaxYear(closedThrough, taxYear)` is in `src/Domain/Ledger/ClosedPeriod.cs`. `CustomerTaxYear` carries the close date as an init property `ClosedThrough`, set by a trailing optional parameter `closedThrough` of `Compute`, so every earlier caller of `Compute` is unchanged; `Closed` is computed from it and is not stored on the value.
+- §7: `CustomerTaxLedger.ReadAsync` runs the whole read through `IApplicationDbContext.ExecuteInTransactionAsync(IsolationLevel.Snapshot, …)`. The close date is a plain query of `Tenants.ClosedThrough` by key in that transaction, not `ReadClosedThroughAsync`, which takes `HOLDLOCK`. The services the read calls (`AccountPositions`, `ValueAccount`, the stored prices and rates) use the same scoped database context, so their queries are in the same snapshot. Neither caller holds a transaction of its own.
+- R9, R10: the header line is `TaxReportFormat.ClosedLine(year)`, shared by the two reports. Each statement chooses its form from `Closed` and `ClosedThrough` of the one read.
+- §8.1: the two fields are between `ledgerReadAt` and `holdings`. The item shape test of tax-year-events (`TaxYears/GetCustomerTaxYearTests`) names them.
+- §10: the domain cases are `Ledger/ClosedPeriodTests` and `Tax/CustomerTaxYearClosedTests`. The functional cases of the read are `TaxYears/ClosedTaxYearTests`, with a world of its own: one External NZD account holding `TTT`. The report cases are in `Reports/CustomerFifReportTests` and `Reports/CustomerIncomeSummaryReportTests` (Application.UnitTests), and in `Reports/GenerateCustomerFifTests` and `Reports/GenerateCustomerIncomeSummaryTests` (functional), which close the ledger of the worked examples through `POST /period-close/changes`.
+- Not tested: a change of the close date between two queries of one read. The snapshot is the guarantee; the functional tests cannot interleave a write inside one read.
 
 ---
 
@@ -105,7 +114,7 @@ What the examples show:
 
 - A tax year marked as final or as reported. Nothing is stored: not on the Tenant, not on a report execution, not in a table of tax years (R7)
 - Refusing or warning about a report of a tax year that is not closed (R11)
-- A floor on a reopening because a report was made (period-close point 7). A reopening is bounded only by stored valuations ([closed-day-valuations](closed-day-valuations.md) R15, in review)
+- A floor on a reopening because a report was made (period-close point 7). A reopening is bounded only by stored valuations ([closed-day-valuations](closed-day-valuations.md) R15, landed)
 - A guard on a price or a rate row inserted later (roadmap LF3), and a guard on a change of an Instrument's classification
 - A close date per Customer, or a close by tax year (period-close R5, R6)
 - A change to the statement of a tax year that is not closed (§11 point 8)
@@ -219,7 +228,7 @@ Invariants:
 
 Domain events: none.
 
-[domain-model.md](../domain-model.md) gets the two members when this spec is accepted (§12).
+[domain-model.md](../domain-model.md) has the two members (§12).
 
 ---
 
@@ -342,9 +351,9 @@ No new ADR.
 | A report of a tax year that is not closed | Made, as before |
 | Script, routes, permissions, problem codes, events, ports, jobs, settings | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Confirmed on 2026-11-30, every one as recommended. Each point states the recommendation, written into the rules above, and the alternative that was not taken.
 
 1. **Two fields at the top of the tax year read: `closed` and `closedThrough`** (R4). Recommended: `closed` is the answer a client wants, and the date is what a report prints and what explains a `false`. period-close point 16 named `closed: true` as the field. Alternative: `closed` only; or a block `ledger: { closedThrough, closed }` beside `ledgerReadAt`.
 2. **A Customer sees the close date of the firm** (R1, R14). Recommended: it is printed on the Customer's own reports, and it says nothing about another Customer. Alternative: `closed` for a Customer and the date for staff only, which gives two shapes of one item.
@@ -366,7 +375,7 @@ Each point states the recommendation, written into the rules above, and the alte
 - **The threshold and the fair dividend rate of a tax year are constants in Domain.** They change only with an amendment to their spec (tax-cost-threshold R15, fif-income R7). A report made after such an amendment can differ. No statement names it, and this slice does not add it: it is a change of the platform, not of the ledger.
 - **A tax year can be closed on the first day it can be read.** The read answers from 2 April `Y` (tax-year-events R4), and on that day the last final day is 31 March `Y`, the earliest close date that closes `Y` (period-close R7).
 - **Closing a tax year closes the first 13 hours of the next one** (period-close R6). A Transaction booked between 11:00 and 24:00 UTC on 31 March belongs to tax year `Y + 1`, which is not closed, and it can no longer be entered or reversed.
-- **With stored valuations of External accounts, a closed tax year can no longer be opened again.** [closed-day-valuations](closed-day-valuations.md) (in review) refuses a reopening to before a stored day. For a Tenant with External accounts, "or when the period is opened again" then describes something that is possible only until the next valuation run. The sentence stays true and is not changed for it.
+- **With stored valuations of External accounts, a closed tax year can no longer be opened again.** [closed-day-valuations](closed-day-valuations.md) (landed) refuses a reopening to before a stored day. For a Tenant with External accounts, "or when the period is opened again" then describes something that is possible only until the next valuation run. The sentence stays true and is not changed for it.
 - **The interest of March is in the next tax year** on a Custodial account (income-summary R4), so a closed tax year `Y` says nothing about it.
 
 Still open, not this slice:
@@ -381,7 +390,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted.
+Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 
 | Doc | Change |
 | --- | --- |
@@ -403,10 +412,4 @@ The plan. Each doc is changed in place when this spec is accepted.
 
 ## 13. Suggested commits
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. `ClosedPeriod.CoversTaxYear` (example 1).
-2. `closed` and `closedThrough` on the tax year read, read at one instant (example 2; R4, R5).
-3. The FIF report: the header line and the two forms of statement 7.
-4. The income summary: the header line and the two forms of statement 8.
-5. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap rows, the indexes and the root README.
+Removed when the slice landed (2026-11-30). The commits are in git.

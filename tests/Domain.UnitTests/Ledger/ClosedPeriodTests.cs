@@ -54,6 +54,43 @@ public class ClosedPeriodTests
         ClosedPeriod.OpensAt(new DateOnly(2026, 12, 31)).ShouldBe(At(2027, 1, 1, 0, 0, 0));
     }
 
+    // Closed-tax-year R3, example 1: the fifteen cells of five close dates and three tax years.
+    [TestCase(2025, 3, 31, true, false, false)]
+    [TestCase(2026, 3, 30, true, false, false)]
+    [TestCase(2026, 3, 31, true, true, false)]
+    [TestCase(2026, 12, 31, true, true, false)]
+    public void CoversTaxYear_Example1(int year, int month, int day, bool covers2025, bool covers2026, bool covers2027)
+    {
+        var closedThrough = new DateOnly(year, month, day);
+
+        (ClosedPeriod.CoversTaxYear(closedThrough, 2025),
+                ClosedPeriod.CoversTaxYear(closedThrough, 2026),
+                ClosedPeriod.CoversTaxYear(closedThrough, 2027))
+            .ShouldBe((covers2025, covers2026, covers2027));
+    }
+
+    [TestCase(2009)]
+    [TestCase(2025)]
+    [TestCase(2026)]
+    [TestCase(2027)]
+    public void CoversTaxYear_NoCloseDate_CoversNoTaxYear(int taxYear)
+    {
+        ClosedPeriod.CoversTaxYear(null, taxYear).ShouldBeFalse();
+    }
+
+    [Test]
+    public void CoversTaxYear_TheThirtyFirstOfMarch_CoversItsTaxYearAndEveryEarlierOne_AndNotTheNext()
+    {
+        for (var taxYear = 2009; taxYear <= 2026; taxYear++)
+        {
+            ClosedPeriod.CoversTaxYear(March31, taxYear).ShouldBeTrue($"tax year {taxYear}");
+        }
+
+        ClosedPeriod.CoversTaxYear(March31, 2027).ShouldBeFalse();
+        ClosedPeriod.CoversTaxYear(March30, 2026).ShouldBeFalse();
+        ClosedPeriod.CoversTaxYear(March30, 2025).ShouldBeTrue();
+    }
+
     private static DateTimeOffset At(int year, int month, int day, int hour, int minute, int second) =>
         new(year, month, day, hour, minute, second, TimeSpan.Zero);
 }

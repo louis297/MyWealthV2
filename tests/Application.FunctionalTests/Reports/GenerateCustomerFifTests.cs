@@ -5,6 +5,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.FunctionalTests.Accounts;
 using MyWealthV2.Application.FunctionalTests.Custody;
 using MyWealthV2.Application.FunctionalTests.Interest;
+using MyWealthV2.Application.FunctionalTests.PeriodClose;
 using MyWealthV2.Application.FunctionalTests.Tenants;
 using MyWealthV2.Application.FunctionalTests.TaxYears;
 using MyWealthV2.Application.Reports;
@@ -142,6 +143,48 @@ public class GenerateCustomerFifTests : TestBase
         text.ShouldNotContain("ZZZ");
         text.ShouldNotContain("South broker");
         text.ShouldNotContain("South Advisory");
+    }
+
+    [Test]
+    public async Task AClosedTaxYear_Succeeds_AndThePdfHasTheClosedLine_WithTheCloseDateOfTheTenant()
+    {
+        var world = await TaxYearWorld.CreateAsync();
+        await GrantAsync(world.Tenant.PublicId);
+        await PeriodCloseHttp.CloseAsync(world.Token, "2026-03-31");
+
+        var executionId = await RequestAsync(world.Token, world.Customer.PublicId, 2026);
+        await RunAsync(executionId);
+
+        var row = await ReadExecutionAsync(executionId);
+        row.Status.ShouldBe("Succeeded", row.ErrorMessage);
+        var text = Text(await ReadFileAsync(world.Tenant.PublicId, executionId));
+        text.ShouldContain("Ledger closed through 2026-03-31 (UTC): this tax year is closed.");
+        text.ShouldContain("The ledger is closed through 2026-03-31 (UTC), which covers this tax year.");
+        text.ShouldContain("or when the period is opened again.");
+        text.ShouldNotContain("reversed after that time");
+        text.ShouldContain("FIF income, comparative value method: 1740.87");
+    }
+
+    [Test]
+    public async Task ATaxYearThatIsNotClosed_IsAccepted_AndSucceeds_WithTheLineOfATaxYearThatIsNotClosed()
+    {
+        var world = await TaxYearWorld.CreateAsync();
+        await GrantAsync(world.Tenant.PublicId);
+        var first = await RequestAsync(world.Token, world.Customer.PublicId, 2026);
+        await RunAsync(first);
+        await PeriodCloseHttp.CloseAsync(world.Token, "2026-03-30");
+        var second = await RequestAsync(world.Token, world.Customer.PublicId, 2026);
+        await RunAsync(second);
+
+        (await ReadExecutionAsync(first)).Status.ShouldBe("Succeeded");
+        (await ReadExecutionAsync(second)).Status.ShouldBe("Succeeded");
+        var firstText = Text(await ReadFileAsync(world.Tenant.PublicId, first));
+        firstText.ShouldContain("Ledger not closed: this tax year is not closed.");
+        firstText.ShouldContain("reversed after that time, or when a price or a rate is added.");
+        var secondText = Text(await ReadFileAsync(world.Tenant.PublicId, second));
+        secondText.ShouldContain("Ledger closed through 2026-03-30 (UTC): this tax year is not closed.");
+        secondText.ShouldContain("reversed after that time, or when a price or a rate is added.");
+        secondText.ShouldNotContain("which covers this tax year");
     }
 
     private static async Task<Guid> RequestAsync(string token, Guid customerId, int taxYear)

@@ -1,3 +1,4 @@
+using System.Data;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Valuations;
@@ -26,6 +27,7 @@ public sealed record CustomerTaxLedgerRead(
 /// (tax-cost-threshold §7), the treatments of earlier tax years, the values of the opening, the closing and each arrival or departure through
 /// <see cref="IValueAccount.ForPositionAsync"/>, the treatments, then <see cref="CustomerTaxYear.Compute"/>. Reads ignore
 /// the tenant filter and name the Tenant themselves, so that a <c>worker</c> run can call this later.
+/// Closed-tax-year R5: all of it, with the close date of the Tenant, in one SNAPSHOT database transaction.
 /// </summary>
 public class CustomerTaxLedger(
     IApplicationDbContext db,
@@ -36,6 +38,24 @@ public class CustomerTaxLedger(
 {
     public async Task<CustomerTaxLedgerRead> ReadAsync(int tenantId, int customerId, int taxYear, CancellationToken cancellationToken)
     {
+        // Closed-tax-year R5: the close date and the whole ledger of the read in one SNAPSHOT database transaction, so the
+        // answer is the ledger of one instant and the mark belongs to it. SNAPSHOT takes no lock (tax-year-events R2).
+        CustomerTaxLedgerRead? read = null;
+        await db.ExecuteInTransactionAsync(
+            IsolationLevel.Snapshot,
+            async token => read = await ReadInSnapshotAsync(tenantId, customerId, taxYear, token),
+            cancellationToken);
+        return read!;
+    }
+
+    private async Task<CustomerTaxLedgerRead> ReadInSnapshotAsync(int tenantId, int customerId, int taxYear, CancellationToken cancellationToken)
+    {
+        // Closed-tax-year R4: the close date of the Tenant, read with no lock hint.
+        var closedThrough = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
+            .Where(tenant => tenant.Id == tenantId)
+            .Select(tenant => tenant.ClosedThrough)
+            .SingleAsync(cancellationToken);
+
         var from = TaxYear.Start(taxYear);
         var to = TaxYear.End(taxYear);
 
@@ -77,7 +97,7 @@ public class CustomerTaxLedger(
             await MarketValuesAsync(ofYear, byId, cancellationToken));
 
         var year = CustomerTaxYear.Compute(
-            taxYear, events, treatments, rates, values, Places(CustomerTaxYear.Nzd), earlierTreatments, interest);
+            taxYear, events, treatments, rates, values, Places(CustomerTaxYear.Nzd), earlierTreatments, interest, closedThrough);
         return new CustomerTaxLedgerRead(
             year,
             accounts.ToDictionary(account => account.Id, account => account.PublicId),

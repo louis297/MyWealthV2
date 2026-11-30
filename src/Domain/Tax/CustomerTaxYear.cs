@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.Ledger;
 using MyWealthV2.Domain.Valuations;
 
 namespace MyWealthV2.Domain.Tax;
@@ -20,6 +21,14 @@ public sealed record CustomerTaxYear(
     TaxYearIncome Income)
 {
     /// <summary>
+    /// Closed-tax-year R4: the close date of the Tenant at the instant the ledger was read, or none. No figure reads it.
+    /// </summary>
+    public DateOnly? ClosedThrough { get; init; }
+
+    /// <summary>Closed-tax-year R3: all of the tax year is in the closed period of <see cref="ClosedThrough"/>.</summary>
+    public bool Closed => ClosedPeriod.CoversTaxYear(ClosedThrough, TaxYear);
+
+    /// <summary>
     /// R18, R21–R29 over the events of <see cref="TaxLedger.Build"/>. <paramref name="treatments"/> holds the treatment
     /// of each Instrument for the year (none: not classified); <paramref name="rates"/> the rate row into NZD read for a
     /// currency and the UTC date of a <c>bookedAt</c> (none: no row of the pair); <paramref name="values"/> the lines
@@ -28,6 +37,7 @@ public sealed record CustomerTaxYear(
     /// <paramref name="earlierTreatments"/> the treatment of an Instrument for an earlier tax year (none: not classified).
     /// Income-summary §5: <paramref name="interest"/> holds the interest of the Customer from
     /// <see cref="TaxLedger.BuildInterest"/>, and <paramref name="rates"/> the rows its UTC dates need.
+    /// Closed-tax-year §5: <paramref name="closedThrough"/> is the close date the ledger was read with.
     /// </summary>
     public static CustomerTaxYear Compute(
         int taxYear,
@@ -37,7 +47,8 @@ public sealed record CustomerTaxYear(
         TaxYearValues values,
         int decimalPlaces,
         IReadOnlyDictionary<(int InstrumentId, int TaxYear), FifTreatment>? earlierTreatments = null,
-        IReadOnlyList<TaxInterest>? interest = null)
+        IReadOnlyList<TaxInterest>? interest = null,
+        DateOnly? closedThrough = null)
     {
         var from = Tax.TaxYear.Start(taxYear);
         var to = Tax.TaxYear.End(taxYear);
@@ -112,7 +123,10 @@ public sealed record CustomerTaxYear(
         // Income-summary R6–R12: the income summary, from the tax holdings and the interest items; it changes no complete.
         var income = TaxYearIncome.Compute(withIncome, interestOfYear, decimalPlaces);
         return new CustomerTaxYear(
-            taxYear, from, to, withIncome, incomplete == 0, incomplete, threshold, fifIncome, interestOfYear, income);
+            taxYear, from, to, withIncome, incomplete == 0, incomplete, threshold, fifIncome, interestOfYear, income)
+        {
+            ClosedThrough = closedThrough
+        };
     }
 
     /// <summary>
