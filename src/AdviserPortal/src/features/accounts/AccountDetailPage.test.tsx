@@ -1918,6 +1918,24 @@ describe("AccountDetailPage value over time (D109)", () => {
     expect(points[1]).toHaveAttribute("fill", "none");
   });
 
+  it("links each date of the figures table to the value of that day (valuation of a day VD14)", async () => {
+    renderDetail(serve({ ...custodialAccount, valuedThrough: "2026-03-11" }));
+
+    const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
+    await within(section).findAllByRole("button", { name: /^2026-03-1/ });
+    fireEvent.click(within(section).getByText("Show figures"));
+    const figures = within(section).getByRole("table", { name: "Value over the last 90 days" });
+
+    expect(
+      within(figures)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["2026-03-10", `/accounts/${accountId}/valuation?date=2026-03-10`],
+      ["2026-03-11", `/accounts/${accountId}/valuation?date=2026-03-11`],
+    ]);
+  });
+
   it("says when a Custodial account has no stored valuation yet", async () => {
     const { fetchMock } = renderDetail(serve({ ...custodialAccount, valuedThrough: null }));
 
