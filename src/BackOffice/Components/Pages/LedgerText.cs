@@ -1,4 +1,5 @@
 using System.Globalization;
+using System.Text.Json;
 
 namespace MyWealthV2.BackOffice.Components.Pages;
 
@@ -103,7 +104,36 @@ public static class LedgerText
     public static string FaultInClosedPeriod(DateOnly closedThrough) =>
         $"The fault is in the closed period (closed through {Date(closedThrough)} UTC). It cannot be corrected until a firm administrator moves the close date back.";
 
-    public static string Problem(PlatformApiException exception) => "";
+    /// <summary>The message of a 400 or a 404: the first validation error, else the detail, else the title, else the body.</summary>
+    public static string Problem(PlatformApiException exception)
+    {
+        var first = ValidationErrors.From(exception).Values.FirstOrDefault();
+        if (first is not null)
+        {
+            return first;
+        }
+
+        try
+        {
+            using var document = JsonDocument.Parse(exception.Message);
+            if (document.RootElement.ValueKind == JsonValueKind.Object)
+            {
+                foreach (var name in new[] { "detail", "title" })
+                {
+                    if (document.RootElement.TryGetProperty(name, out var value) && value.ValueKind == JsonValueKind.String
+                        && value.GetString() is { Length: > 0 } text)
+                    {
+                        return text;
+                    }
+                }
+            }
+        }
+        catch (JsonException)
+        {
+        }
+
+        return exception.Message;
+    }
 
     private static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 }

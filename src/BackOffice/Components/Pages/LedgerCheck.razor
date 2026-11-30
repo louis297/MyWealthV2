@@ -22,6 +22,79 @@
     <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
 }
 
+@if (pending is not null && check is not null)
+{
+    <MudAlert Severity="Severity.Warning" Class="mb-4" data-ledger-confirm>
+        <MudText>@LedgerRepair.Confirm(pending, tenant?.Name ?? "", check.Holdings)</MudText>
+        <MudStack Row="true" Spacing="2" Class="mt-2">
+            <MudButton Variant="Variant.Filled" Color="Color.Warning" Disabled="@busy" OnClick="ConfirmRepair">Repair</MudButton>
+            <MudButton Variant="Variant.Outlined" Disabled="@busy" OnClick="CancelRepair">Cancel</MudButton>
+        </MudStack>
+    </MudAlert>
+}
+
+@if (repairError is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@repairError</MudAlert>
+}
+
+@if (result is not null)
+{
+    <MudPaper Class="pa-4 mb-4" Outlined="true" data-ledger-result>
+        <MudText Typo="Typo.h6">Repair</MudText>
+        @if (LedgerRepair.IsNothing(result))
+        {
+            <MudText>@LedgerRepair.NothingToRepair</MudText>
+        }
+        else
+        {
+            <MudText>@LedgerRepair.Counts(result)</MudText>
+            @if (result.Rebuilt.Count > 0)
+            {
+                <MudText Typo="Typo.subtitle1" Class="mt-2">Rebuilt</MudText>
+                <MudSimpleTable Dense="true" Bordered="true">
+                    <thead>
+                        <tr><th>Account</th><th>Instrument</th><th>Quantity</th><th>Cost before</th><th>Cost after</th><th>Restated legs</th><th></th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var rebuilt in result.Rebuilt)
+                        {
+                            <tr>
+                                <td>@rebuilt.Account.Name</td>
+                                <td>@rebuilt.Instrument.Symbol</td>
+                                <td>@LedgerText.Quantity(rebuilt.Quantity)</td>
+                                <td>@LedgerText.Money(rebuilt.CostBefore, rebuilt.CostCurrency)</td>
+                                <td>@LedgerText.Money(rebuilt.CostAfter, rebuilt.CostCurrency)</td>
+                                <td>@rebuilt.RestatedLegs</td>
+                                <td><MudLink Href="@($"/ledger-replays/{rebuilt.Id}")">Record</MudLink></td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+            @if (result.NotRebuilt.Count > 0)
+            {
+                <MudText Typo="Typo.subtitle1" Class="mt-2">Not rebuilt</MudText>
+                <MudSimpleTable Dense="true" Bordered="true">
+                    <thead>
+                        <tr><th>Account</th><th>Instrument</th><th>Reason</th></tr>
+                    </thead>
+                    <tbody>
+                        @foreach (var notRebuilt in result.NotRebuilt)
+                        {
+                            <tr>
+                                <td>@notRebuilt.Account.Name</td>
+                                <td>@notRebuilt.Instrument.Symbol</td>
+                                <td>@LedgerRepair.Reason(notRebuilt)</td>
+                            </tr>
+                        }
+                    </tbody>
+                </MudSimpleTable>
+            }
+        }
+    </MudPaper>
+}
+
 @if (check is not null)
 {
     <MudStack Spacing="1" Class="mb-4">
@@ -41,6 +114,13 @@
         {
             <MudText Typo="Typo.body2">@LedgerText.CloseDateLine(closedThrough)</MudText>
         }
+        @if (accountId is null && LedgerRepair.Candidates(check.Holdings, new RepairScope(Id)).Count > 0)
+        {
+            <div>
+                <MudButton Variant="Variant.Filled" Color="Color.Warning" Disabled="@busy" data-ledger-repair="tenant"
+                           OnClick="@(() => Ask(new RepairScope(Id)))">Repair this tenant</MudButton>
+            </div>
+        }
     </MudStack>
 
     @if (check.Agrees)
@@ -57,10 +137,17 @@
                 <MudText Typo="Typo.h6">@account.Name</MudText>
                 <MudText Typo="Typo.body2">@($"{account.CustodyMode} · {account.Currency}")</MudText>
                 <MudText Typo="Typo.caption">@account.Id</MudText>
-                <MudLink Href="@($"/tenants/{Id}/ledger-check?accountId={account.Id}")">Only this account</MudLink>
+                <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                    <MudLink Href="@($"/tenants/{Id}/ledger-check?accountId={account.Id}")">Only this account</MudLink>
+                    @if (LedgerRepair.Candidates(group, new RepairScope(Id, account.Id)).Count > 0)
+                    {
+                        <MudButton Variant="Variant.Outlined" Color="Color.Warning" Size="Size.Small" Disabled="@busy" data-ledger-repair="account"
+                                   OnClick="@(() => Ask(new RepairScope(Id, account.Id)))">Repair this account</MudButton>
+                    }
+                </MudStack>
                 <MudSimpleTable Dense="true" Bordered="true" Class="mt-2">
                     <thead>
-                        <tr><th>Instrument</th><th>Status</th><th>Stored</th><th>Holdings row</th><th>Walk</th><th>Difference</th><th>Legs that differ</th></tr>
+                        <tr><th>Instrument</th><th>Status</th><th>Stored</th><th>Holdings row</th><th>Walk</th><th>Difference</th><th>Legs that differ</th><th>Actions</th></tr>
                     </thead>
                     <tbody>
                         @foreach (var holding in group)
@@ -87,11 +174,18 @@
                                 <td>@LedgerText.Figure(holding.Walk, currency)</td>
                                 <td>@LedgerText.Difference(holding.CostDifference, currency)</td>
                                 <td>@holding.DifferingLegs</td>
+                                <td>
+                                    @if (LedgerRepair.CanRebuild(holding))
+                                    {
+                                        <MudButton Variant="Variant.Text" Color="Color.Warning" Size="Size.Small" Disabled="@busy" data-ledger-repair="holding"
+                                                   OnClick="@(() => Ask(new RepairScope(Id, holding.Account.Id, holding.Instrument.Id)))">Repair</MudButton>
+                                    }
+                                </td>
                             </tr>
                             @if (holding.Fault is { } heldFault)
                             {
                                 <tr>
-                                    <td colspan="7">
+                                    <td colspan="8">
                                         @LedgerText.FaultSentence(holding.Account.CustodyMode)
                                         @if (tenant?.ClosedThrough is { } faultClosedThrough && LedgerText.IsInClosedPeriod(heldFault.BookedAt, faultClosedThrough))
                                         {
@@ -101,7 +195,7 @@
                                 </tr>
                             }
                             <tr>
-                                <td colspan="7">
+                                <td colspan="8">
                                     <details data-ledger-steps="@($"{holding.Account.Id}/{holding.Instrument.Id}")">
                                         <summary>@($"Steps ({holding.Steps.Count})")</summary>
                                         <MudSimpleTable Dense="true" Bordered="true">
@@ -182,6 +276,10 @@
 
     private Guid? accountId;
     private TenantItem? tenant;
+    private RepairScope? pending;
+    private RepairLedgerResult? result;
+    private string? repairError;
+    private bool busy;
     private LedgerCheckItem? check;
     private string? error;
     private string? lastLocation;
@@ -194,7 +292,14 @@
         Navigation.LocationChanged += OnLocationChanged;
     }
 
-    protected override async Task OnParametersSetAsync() => await LoadAsync();
+    protected override async Task OnParametersSetAsync()
+    {
+        // A new address is a new scope: the result of an earlier repair and an open confirm step do not carry over.
+        pending = null;
+        result = null;
+        repairError = null;
+        await LoadAsync();
+    }
 
     /// <summary>"Check again" is the page's own address: a click on it reads the check again (ledger-check R23). A new
     /// address is read by <see cref="OnParametersSetAsync"/>.</summary>
@@ -225,6 +330,50 @@
         {
             check = null;
             error = exception.Status == 404 ? LedgerText.CheckNotFound : exception.Message;
+        }
+    }
+
+    /// <summary>BO-L11: a Repair action opens the confirm step; nothing is sent yet.</summary>
+    private void Ask(RepairScope scope)
+    {
+        pending = scope;
+        repairError = null;
+    }
+
+    private void CancelRepair() => pending = null;
+
+    /// <summary>BO-L12 to BO-L14: the request, then the result and a second read of the check with the same scope.</summary>
+    private async Task ConfirmRepair()
+    {
+        if (pending is not { } scope || busy)
+        {
+            return;
+        }
+
+        busy = true;
+        result = null;
+        repairError = null;
+        try
+        {
+            result = await Api.RepairLedgerAsync(scope.TenantId, scope.AccountId, scope.InstrumentId);
+            pending = null;
+            await LoadAsync();
+        }
+        catch (PlatformApiException exception) when (exception.Status is 400 or 404)
+        {
+            pending = null;
+            repairError = LedgerText.Problem(exception);
+        }
+        catch (Exception exception) when (exception is PlatformApiException or HttpRequestException or TaskCanceledException)
+        {
+            // ledger-replay R30: the Accounts done before the failure stay done.
+            pending = null;
+            repairError = LedgerRepair.Failed;
+            await LoadAsync();
+        }
+        finally
+        {
+            busy = false;
         }
     }
 
