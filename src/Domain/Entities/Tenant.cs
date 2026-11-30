@@ -112,6 +112,7 @@ public class Tenant : BaseAuditableEntity
         DateOnly? closedThrough,
         string? note,
         DateOnly lastFinalDay,
+        DateOnly? storedThrough,
         int changedByUserId,
         DateTimeOffset changedAt)
     {

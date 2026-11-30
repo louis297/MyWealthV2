@@ -84,7 +84,7 @@ public class ChangeCloseDateCommandHandler(IApplicationDbContext db, ICurrentUse
             try
             {
                 change = tenant.ChangeCloseDate(
-                    closedThrough, request.Note, ValuationRules.LastFinalDay(LedgerDay.Of(now)), person, now);
+                    closedThrough, request.Note, ValuationRules.LastFinalDay(LedgerDay.Of(now)), null, person, now);
             }
             catch (CloseDateChangeException exception)
             {
