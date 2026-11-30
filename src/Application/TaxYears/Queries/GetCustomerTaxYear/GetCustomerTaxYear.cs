@@ -51,7 +51,7 @@ public class GetCustomerTaxYearQueryHandler(
             .ThenBy(holding => holding.Instrument.Id)
             .ToList();
         return new CustomerTaxYearDto(
-            customer.PublicId, year.TaxYear, year.From, year.To, CustomerTaxYear.Nzd, readAt, holdings, year.Complete, year.IncompleteCount,
+            customer.PublicId, year.TaxYear, year.From, year.To, CustomerTaxYear.Nzd, readAt, false, null, holdings, year.Complete, year.IncompleteCount,
             Threshold(year.Threshold, read),
             Income(year.FifIncome, read),
             year.Interest.Select(item => InterestItem(item, read)).ToList(),
