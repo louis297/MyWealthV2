@@ -1874,7 +1874,7 @@ describe("Customer Portal value on a day (C53)", () => {
     renderAt("/accounts/account-1/valuation", me, [], "External");
 
     expect(await screen.findByRole("heading", { name: "Value on a day" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Everyday" })).toHaveAttribute("href", "/accounts/account-1");
+    expect(await screen.findByRole("link", { name: "Everyday" })).toHaveAttribute("href", "/accounts/account-1");
   });
 
   it("shows Not found for another Customer's account", async () => {
