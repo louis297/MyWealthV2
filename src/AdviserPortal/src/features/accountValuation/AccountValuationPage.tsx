@@ -1,15 +1,18 @@
 import { useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { Messages, Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
+import { DetailGrid, DetailItem, Messages, Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
   type Account,
+  type AccountValuation,
   useGetAccountQuery,
   useGetAccountValuationOfDayQuery,
   useGetStoredValuationOfDayQuery,
 } from "@/features/accounts/accountsApi";
-import { dayEndText, dayRefusal, pageDay, whichRead } from "@/features/accountValuation/valuationDay";
+import { dayEndText, dayRefusal, pageDay, unvaluedSentence, whichRead } from "@/features/accountValuation/valuationDay";
+import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
+import { formatMoney } from "@/shared/format/money";
 import { addDays, lastFinalDay, utcDate } from "@/shared/time/days";
 import { formatInstant } from "@/shared/time/instant";
 import { cn } from "cn";
@@ -139,6 +142,21 @@ function ReadLine({
   );
 }
 
+/** VD8: the cash, the holdings value and the total of the day, in the Account's currency. */
+function Totals({ valuation, places }: { valuation: AccountValuation; places?: number }) {
+  return (
+    <div className="flex flex-col gap-3">
+      <DetailGrid>
+        <DetailItem label="Cash">{formatMoney(valuation.cash, valuation.currency, places)}</DetailItem>
+        <DetailItem label="Holdings">{formatMoney(valuation.holdingsValue, valuation.currency, places)}</DetailItem>
+        <DetailItem label="Total">{formatMoney(valuation.total, valuation.currency, places)}</DetailItem>
+      </DetailGrid>
+      {!valuation.complete ? <p className="text-sm">{unvaluedSentence(valuation.unvaluedCount)}</p> : null}
+      {valuation.holdings.length === 0 ? <Muted>No holdings on this day.</Muted> : null}
+    </div>
+  );
+}
+
 /** adviser-portal-valuation-of-a-day VD1–VD15: the valuation of one day of an account. */
 export function AccountValuationPage() {
   const { id = "" } = useParams();
@@ -148,6 +166,7 @@ export function AccountValuationPage() {
   const refused = dayRefusal(day);
   const ledger = search.get("read") === "ledger";
   const account = useGetAccountQuery(id);
+  const currencies = useGetCurrenciesQuery();
   const read = account.data ? whichRead(account.data, day, ledger) : null;
   const stored = useGetStoredValuationOfDayQuery({ id, date: day }, { skip: read !== "stored" || refused !== null });
   // VD5: a stored day that answers 404 is before the account was opened; the valuation read answers it.
@@ -195,6 +214,18 @@ export function AccountValuationPage() {
           </CardContent>
         </Card>
       </Section>
+      {shown && !refused ? (
+        <Section title="Totals">
+          <Card>
+            <CardContent>
+              <Totals
+                valuation={shown}
+                places={currencies.data?.find((currency) => currency.code === shown.currency)?.decimalPlaces}
+              />
+            </CardContent>
+          </Card>
+        </Section>
+      ) : null}
       {failed ? <Messages messages={["The valuation could not be loaded."]} /> : null}
     </Page>
   );

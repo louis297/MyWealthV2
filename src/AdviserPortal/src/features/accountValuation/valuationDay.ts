@@ -45,6 +45,8 @@ export function whichRead(
 }
 
 /** VD8: the sentence under the totals when `complete` is false. */
-export function unvaluedSentence(_count: number): string {
-  return "";
+export function unvaluedSentence(count: number): string {
+  return count === 1
+    ? "1 holding is not valued. Holdings and Total leave it out."
+    : `${count} holdings are not valued. Holdings and Total leave them out.`;
 }
