@@ -284,6 +284,17 @@ describe("A broken trade on the order page (trade-settlement D77)", () => {
     expect(await body(requestsTo(requests, "POST", path)[0])).toEqual({ note: "Corrected with adjustment 2026-11-24", rowVersion: "AAAC" });
   });
 
+  it.each([
+    ["a TenantAdmin", true],
+    ["an Adviser", false],
+  ])("labels the hold reason PeriodClosed for %s (period close CL14)", async (_who, tenantAdmin) => {
+    renderFees(tenantAdmin ? me : adviser(), routes, `/orders/${orderId}`, serve(brokenFill("NotApplied", { holdReason: "PeriodClosed" })));
+
+    expect(await screen.findByText("Could not be reversed: The trade is in a closed period")).toBeInTheDocument();
+    expect(screen.queryAllByText("Moving the close date back does not reverse this trade.")).toHaveLength(tenantAdmin ? 1 : 0);
+    expect(screen.queryAllByText("Correct the account with an adjustment, then mark this resolved.")).toHaveLength(tenantAdmin ? 1 : 0);
+  });
+
   it("does not offer Mark resolved to an Adviser", async () => {
     renderFees(adviser(), routes, `/orders/${orderId}`, serve(brokenFill("NotApplied", { holdReason: "LaterActivity" })));
 
