@@ -134,6 +134,20 @@ describe("app routes", () => {
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
   });
 
+  it("lets TenantAdmin open /period-close (period close CL1)", async () => {
+    renderApp(user(), "/period-close");
+
+    expect(await screen.findByRole("heading", { name: "Period close" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+  });
+
+  it("sends an Adviser on /period-close to /forbidden (period close CL1)", async () => {
+    renderApp(user({ role: "adviser", name: "Sam Reed" }), "/period-close");
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Period close" })).not.toBeInTheDocument();
+  });
+
   it("lets TenantAdmin open /dashboard", async () => {
     renderApp(user(), "/dashboard");
 
