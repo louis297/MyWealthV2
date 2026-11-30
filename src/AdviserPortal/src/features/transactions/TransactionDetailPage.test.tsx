@@ -784,3 +784,48 @@ describe("TransactionDetailPage Booked at (adviser-portal-outside-date OD4, OD5)
     expect([...paths].sort()).toEqual(["/api/currencies", "/api/tenants/by-code/north-advisory", `/api/transactions/${depositOnOutsideDate.id}`].sort());
   });
 });
+
+describe("TransactionDetailPage restated cost on a Custodial account (adviser-portal-outside-date OD6, OD7)", () => {
+  const routes = [{ path: "/transactions/:id", element: <TransactionDetailPage /> }];
+
+  function open(item: { id: string }) {
+    const path = `/transactions/${item.id}`;
+    stubBrowser(path);
+    renderFees(feeUser(), routes, path, (request) =>
+      request.method === "GET" && request.url.endsWith(path) ? json(item) : undefined);
+  }
+
+  it("shows the restated line on the page of F2, a later sale on a Custodial account (OD6)", async () => {
+    const leg = sellFillOnOutsideDate.security[0] as object;
+    open({
+      ...sellFillOnOutsideDate,
+      bookedAt: "2026-12-08T01:00:00Z",
+      security: [{ ...leg, quantity: -40, cost: -520, restated: { postedCost: -400, restatedAt: "2026-12-08T00:31:00Z" } }],
+    });
+
+    const legs = within(await screen.findByRole("table", { name: "Security legs" }));
+    expect(legs.getByText("-520.00")).toBeInTheDocument();
+    expect(legs.getByText("Cost restated. Posted as 400.00.")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the transfer T1", { ...transferInOnOutsideDate, ledgerReplay: { restatedLegs: 1 } }, "This transfer changed the cost of 1 later sale."],
+    ["a fill", { ...sellFillOnOutsideDate, ledgerReplay: { restatedLegs: 1 } }, "This trade changed the cost of 1 later sale."],
+    ["a fill, with two sales", { ...sellFillOnOutsideDate, ledgerReplay: { restatedLegs: 2 } }, "This trade changed the cost of 2 later sales."],
+    [
+      "the Reversal of a fill",
+      { ...sellFillOnOutsideDate, type: "Reversal", bookedAt: "2026-12-09T02:00:00Z", ledgerReplay: { restatedLegs: 1 } },
+      "This reversal changed the cost of 1 later sale.",
+    ],
+    [
+      "the Reversal of a transfer",
+      { ...transferInOnOutsideDate, type: "Reversal", bookedAt: "2026-12-09T02:00:00Z", ledgerReplay: { restatedLegs: 3 } },
+      "This reversal changed the cost of 3 later sales.",
+    ],
+    ["a hand entry", { ...original, ledgerReplay: { restatedLegs: 1 } }, "This entry changed the cost of 1 later sale."],
+  ])("names the subject of the sentence about later sales for %s (OD7)", async (_name, item, sentence) => {
+    open(item);
+
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
+  });
+});
