@@ -59,7 +59,7 @@ How to use this document:
 - Names in this file are working names. They become glossary terms only when a spec adopts them. "Ledger replay" and "Latest security activity" are glossary terms already; the spec of LR1 added "Holding walk", "Cash walk", "Releasing leg", "Walk fault" and "Ledger check" (accepted 2026-11-29); the spec of LR2 added "Restatement" and "Ledger repair" (accepted 2026-11-29); the spec of LR3 added "Backdated entry" and "Entry check" (accepted 2026-11-29); the spec of LR4 added "Reverse check" (accepted 2026-11-29), and "Latest security activity" names no rule since then; the spec of LR5 added "Cost of a day", "Average cost" and "Unrealised gain" (accepted 2026-11-30); the spec of LR6 added "Period close", "Close date" and "Closed period" (accepted 2026-11-30); the spec of LR7 added "Outside date" and "Open day" (accepted 2026-11-30).
 - The decisions in §7 were confirmed in discussion on 2026-11-29, every one as recommended. The first spec that needs one writes it as a rule and may refine it.
 - The order in §8 is a recommendation. LR1 was opened by choice on 2026-11-29; its spec was accepted and landed the same day. LR2 was opened on 2026-11-29; its spec and ADR 0022 were accepted and landed the same day. LR3 was opened on 2026-11-29; its spec was accepted and landed the same day. LR4 was opened on 2026-11-29; its spec was accepted and landed the same day. LR5 was opened on 2026-11-30; its spec was accepted and landed the same day. LR6 was opened on 2026-11-30; its spec, [period-close](../features/period-close.md), was accepted and landed the same day. LR7 was opened by choice on 2026-11-30, against the answer of Q11; its spec, [outside-date-booking](../features/outside-date-booking.md), was accepted and landed the same day and covers the first half of the item. No step of the business roadmap needs any of it (§1.3). When an item gets a spec, or lands, update its row in §8.
-- §10 lists what is left once LR7 has landed: the follow-ups that the seven specs name and did not build, and the portal pages. §10.3 says which kind of document each step needs. Step 1 (PA1 to PA3) was opened on 2026-11-30: its portal spec, [adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md), is accepted (2026-11-30). Nothing else in it is opened.
+- §10 lists what is left once LR7 has landed: the follow-ups that the seven specs name and did not build, and the portal pages. §10.3 says which kind of document each step needs. Step 1 (PA1 to PA3) was opened on 2026-11-30: its portal spec, [adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md), is accepted and landed (2026-11-30). Nothing else in it is opened.
 
 ---
 
@@ -366,7 +366,7 @@ The page contracts are [adviser-portal-dashboard.md](../adviser-portal/adviser-p
 | PA8 | **"Correct this transaction"**: reverse and enter again in one step | TenantAdmin, Adviser | — | LF13 |
 | PA9 | **Gains.** A total unrealised gain on the account page, and the realised gain of a sale on `/transactions/:id` | TenantAdmin, Adviser | — | LF12 |
 
-PA1 to PA3 are written as a portal spec: [adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md) (accepted 2026-11-30; acceptance ids `CL`). It refines PA2 in one place: a close date is a UTC date and `bookedAt` is typed in local time, so the hint and the lower bound of the input name the first open instant in local time (13:00 on 1 April in New Zealand for a close through 31 March), not "the day after". It adds a check of `bookedAt` in the form, an action that removes the close date, and a second read of the Tenant item when a page that uses the date opens.
+PA1 to PA3 are written as a portal spec: [adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md) (accepted and landed 2026-11-30; acceptance ids `CL`). It refines PA2 in one place: a close date is a UTC date and `bookedAt` is typed in local time, so the hint and the lower bound of the input name the first open instant in local time (13:00 on 1 April in New Zealand for a close through 31 March), not "the day after". It adds a check of `bookedAt` in the form, an action that removes the close date, and a second read of the Tenant item when a page that uses the date opens.
 
 **Back Office**
 
@@ -401,7 +401,7 @@ A recommendation, as §8 is. Every step can be skipped.
 
 | Step | Rows | Document it needs | Status |
 | --- | --- | --- | --- |
-| 1 | PA1, PA2, PA3 | A portal spec of the Adviser Portal. No Feature Spec | [adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md) accepted (2026-11-30) |
+| 1 | PA1, PA2, PA3 | A portal spec of the Adviser Portal. No Feature Spec | [adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md) landed (2026-11-30) |
 | 2 | PB1, PB2, PB3 | A portal spec of the Back Office, or rows in [back-office.md](../backoffice/back-office.md). No Feature Spec | not opened |
 | 3 | PA4, PC1 | A portal spec of the Adviser Portal for PA4; rows in [customer-portal.md](../customer-portal/customer-portal.md) for PC1. No Feature Spec | not opened |
 | 4 | PA5, PA6, PC2 | Rows in the two page contracts. No Feature Spec, unless PA5 is to name the rule: then LF11, which changes the Transaction item | not opened; LR7 has landed (2026-11-30) |

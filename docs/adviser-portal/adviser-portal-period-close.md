@@ -35,7 +35,16 @@ Today a TenantAdmin can change the close date only by calling the routes by hand
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (point 1).
 
-**Status is `accepted`** (2026-11-30). It is the build contract of this cut. The twelve points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
+**Status is `accepted`** (2026-11-30). It is the build contract of this cut. The twelve points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. Landed 2026-11-30.
+
+Notes from landing:
+
+- The page is `src/AdviserPortal/src/features/periodClose/PeriodClosePage.tsx`; the two routes are in `periodCloseApi.ts` next to it (tag `CloseDateChange`; a change invalidates it and `Tenant`). `canManagePeriodClose` is in `features/session/roles.ts`. "Remove the close date" reuses the note dialog of the bank receipts (`features/statementLines/NoteDialog.tsx`), which gained a `label` for "Why".
+- `closedPeriod.ts` holds the rules of "Dates and times": `opensAt`, `opensAtText`, `changeKind`, `localInputValue` (the `min`, built from the instant), `bookedAtRefusal`, `splitBookedAtErrors` and `isBookedInClosedPeriod`. `useClosedThrough(fresh)` reads the Tenant item again with `refetchOnMountOrArgChange` when `fresh`; the shell's `RequireSession` uses the same cache entry, so its copy follows. The two lists call it with `fresh` false.
+- `BookedAtInput.tsx` is the "Booked at" input of the three forms on an External account. The transaction form is an HTML form, so the browser checks the `min` before the submit handler: the input takes the `invalid` event of a value in the closed period, keeps the browser's bubble away and shows the message of CL11, as the transfer and convert forms do at Review.
+- `ListReverseAction` in `features/transactions/ReverseTransactionButton.tsx` is the Reverse cell of `/transactions` and of the account activity. The account activity still hides it while the account is closing.
+- `Tenant.closedThrough` is optional in `shared/types/tenant.ts`, so that the fixtures written before it stay valid; a missing value reads as no close date.
+- Tests: `features/periodClose/PeriodClosePage.test.tsx` (CL2–CL9, CL15), `closedPeriod.test.ts`, `BookedAtBound.test.tsx` (CL10, CL11, CL15 on each form), `ClosedReverse.test.tsx` (CL12, CL13, CL15 on each page), the nav and route cases in `ShellLayout.test.tsx` and `router.test.tsx` (CL1), and the `PeriodClosed` cases in `tradeSettlements/TradeSettlements.test.tsx` (CL14).
 
 Backend prerequisites (landed):
 
