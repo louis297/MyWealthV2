@@ -25,6 +25,7 @@ import {
   PencilLineIcon,
   PackageSearchIcon,
   CalendarCheckIcon,
+  ListChecksIcon,
 } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useAppSelector } from "@/app/hooks";
@@ -73,6 +74,7 @@ import {
   canManageCustodyMovements,
   canManageCustodianReconciliations,
   canManagePeriodClose,
+  canReadLedgerCheck,
 } from "@/features/session/roles";
 import { useGetCustodyMovementsQuery } from "@/features/custodyMovements/custodyMovementsApi";
 import { useGetAdjustmentRequestsQuery } from "@/features/adjustmentRequests/adjustmentRequestsApi";
@@ -157,6 +159,13 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
       label: "Period close",
       icon: CalendarCheckIcon,
       visible: canManagePeriodClose(role),
+    },
+    {
+      // adviser-portal-ledger-check LC1: after Period close, TenantAdmin only. The records have no item.
+      to: "/ledger-check",
+      label: "Ledger check",
+      icon: ListChecksIcon,
+      visible: canReadLedgerCheck(role),
     },
     {
       to: "/statement-lines",

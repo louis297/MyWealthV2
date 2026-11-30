@@ -72,6 +72,9 @@ import { StatementLineDetailPage } from "@/features/statementLines/StatementLine
 import { StatementLinesListPage } from "@/features/statementLines/StatementLinesListPage";
 import { AccountValuationPage } from "@/features/accountValuation/AccountValuationPage";
 import { PeriodClosePage } from "@/features/periodClose/PeriodClosePage";
+import { LedgerCheckPage } from "@/features/ledgerCheck/LedgerCheckPage";
+import { LedgerReplayPage } from "@/features/ledgerCheck/LedgerReplayPage";
+import { LedgerReplaysPage } from "@/features/ledgerCheck/LedgerReplaysPage";
 import { ShellLayout } from "@/layouts/ShellLayout";
 
 export const appRoutes: RouteObject[] = [
@@ -192,6 +195,21 @@ export const appRoutes: RouteObject[] = [
             path: "/period-close",
             element: <RoleGate allow={[roles.tenantAdmin]} />,
             children: [{ index: true, element: <PeriodClosePage /> }],
+          },
+          {
+            // adviser-portal-ledger-check LC1: TenantAdmin only.
+            path: "/ledger-check",
+            element: <RoleGate allow={[roles.tenantAdmin]} />,
+            children: [{ index: true, element: <LedgerCheckPage /> }],
+          },
+          {
+            // adviser-portal-ledger-check LC1: TenantAdmin only; reached from the Ledger check page.
+            path: "/ledger-replays",
+            element: <RoleGate allow={[roles.tenantAdmin]} />,
+            children: [
+              { index: true, element: <LedgerReplaysPage /> },
+              { path: ":id", element: <LedgerReplayPage /> },
+            ],
           },
           {
             // D34: an Adviser who opens the route gets the firm administrator sentence from the 403.
