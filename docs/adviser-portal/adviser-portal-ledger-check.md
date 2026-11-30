@@ -35,11 +35,22 @@ Today a TenantAdmin closes a period without a look at the ledger: the Period clo
 
 This cut needs **one server change, and it is not in this file**: the reads of tenant-admin-ledger-reads, with its BFF prefix. This file adds no route, field, permission or problem code of its own. So it is a portal spec and not a Feature Spec (roadmap §10.3).
 
-**Status is `accepted`** (2026-11-30). It is the build contract of this cut. The thirteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. It is built after tenant-admin-ledger-reads has landed. It has not landed.
+**Status is `accepted`** (2026-11-30). It is the build contract of this cut. The thirteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. It was built after tenant-admin-ledger-reads landed. Landed 2026-12-01.
+
+Notes from landing:
+
+- The pages are in `src/AdviserPortal/src/features/ledgerCheck/`: `LedgerCheckPage.tsx`, `LedgerReplaysPage.tsx` and `LedgerReplayPage.tsx`. The three reads are in `ledgerApi.ts` next to them; the check has `keepUnusedDataFor: 0` and every page open asks it again (`refetchOnMountOrArgChange`), so no answer is reused (LC3). The list path is built by `ledgerReplaysPath`, which never adds `tenantId`. The words, the labels, the sentences and the counts of "Before you close" are in `ledgerText.ts`. `canReadLedgerCheck` is in `features/session/roles.ts`.
+- LC2: the page reads the Tenant item with `useGetTenantByCodeQuery` and `refetchOnMountOrArgChange`, and asks the check only when that read is done, with the `id` it answered. It does not use `useClosedThrough`, which falls back to the item the shell holds while the read runs.
+- The closed period uses `isBookedInClosedPeriod` of `features/periodClose/closedPeriod.ts`; the UTC day of a step is `utcDay` in `ledgerText.ts`. A fault on a Custodial account is counted in "Before you close" like any other; its sentence says to report it.
+- "Before you close" uses the singular for one fault or one cash step ("1 fault is in the open period. Correct it …"), and the plural of the Messages table otherwise.
+- The label of a step's `type` is the type as it is, which is what the transactions list shows for a Transaction with no corporate action and no dividend.
+- With an `accountId` scope the page names the Account from the first listed holding or Account; when nothing is listed it says "One account only". With a filter and no record, the records page says "Records of this filter".
+- Tests: `LedgerCheckPage.test.tsx` (LC2–LC5, LC7, LC11, LC12, LC18), `LedgerCheckGuidance.test.tsx` (LC6, LC8–LC10), `LedgerReplaysPage.test.tsx` (LC13, LC14), `LedgerReplayPage.test.tsx` (LC15), with the examples of ledger-check and ledger-replay §1.1 in `ledgerFixtures.ts`; the nav and route cases in `ShellLayout.test.tsx` and `router.test.tsx` (LC1); LC16 in `PeriodClosePage.test.tsx`; LC17 in `TransactionDetailPage.test.tsx`.
+- Found while landing: `router.test.tsx` "sends an Adviser on /advisers to /forbidden" fails now and then on a full run, and a jsdom `requestAnimationFrame` error is reported from another file now and then. Both happen on the commit before this cut too; neither is touched here.
 
 Backend prerequisites:
 
-- **Accepted, not landed:** `GET /tenants/{tenantId}/ledger-check` for a TenantAdmin of the Tenant, with the optional query `accountId` (tenant-admin-ledger-reads R6–R8; ledger-check R24, R25). `GET /ledger-replays` with no `tenantId`, the filters `accountId` and `instrumentId` and paging, and `GET /ledger-replays/{id}` (tenant-admin-ledger-reads R9–R11; ledger-replay R37, R38). The BFF prefix `/ledger-replays` (tenant-admin-ledger-reads R16).
+- **Landed 2026-12-01:** `GET /tenants/{tenantId}/ledger-check` for a TenantAdmin of the Tenant, with the optional query `accountId` (tenant-admin-ledger-reads R6–R8; ledger-check R24, R25). `GET /ledger-replays` with no `tenantId`, the filters `accountId` and `instrumentId` and paging, and `GET /ledger-replays/{id}` (tenant-admin-ledger-reads R9–R11; ledger-replay R37, R38). The BFF prefix `/ledger-replays` (tenant-admin-ledger-reads R16).
 - Landed: `id` and `closedThrough` on the Tenant item of `GET /tenants/by-code/{code}` (period-close R29). The shell already loads that item.
 - Landed: `security[].restated` and `ledgerReplay` on the Transaction item, and `accountId` and `instrumentId` on each of its security legs (backdated-entries R31, leg-accounts §8.1).
 - A TenantAdmin gets 403 on `POST /ledger-replays` (tenant-admin-ledger-reads R12). No page of this cut calls it.
