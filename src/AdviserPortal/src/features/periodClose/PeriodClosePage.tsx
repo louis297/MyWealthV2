@@ -5,6 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { changeKind, opensAtText } from "@/features/periodClose/closedPeriod";
 import { useChangeCloseDateMutation } from "@/features/periodClose/periodCloseApi";
+import { NoteDialog } from "@/features/statementLines/NoteDialog";
 import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
 import { lastFinalDay } from "@/shared/time/days";
 
@@ -73,6 +74,7 @@ export function PeriodClosePage() {
   const [fieldErrors, setFieldErrors] = useState<FieldErrors>({});
   const [messages, setMessages] = useState<string[]>([]);
   const [done, setDone] = useState<string | null>(null);
+  const [removing, setRemoving] = useState(false);
   const [changeCloseDate, { isLoading }] = useChangeCloseDateMutation();
 
   const latest = lastFinalDay();
@@ -124,6 +126,20 @@ export function PeriodClosePage() {
     }
   }
 
+  /** CL8: `closedThrough` null opens every period; the note is required. */
+  async function onRemove(why: string) {
+    try {
+      await changeCloseDate({ closedThrough: null, note: why }).unwrap();
+      setDone("The close date was removed.");
+      setMessages([]);
+    } catch (error: unknown) {
+      const result = problemOf(error);
+      setDone(null);
+      setMessages([...result.messages, ...(result.fields.closedThrough ?? []), ...(result.fields.note ?? [])]);
+    }
+    setRemoving(false);
+  }
+
   return (
     <Page className="max-w-3xl">
       <PageHeading title="Period close" />
@@ -131,6 +147,11 @@ export function PeriodClosePage() {
         <Card>
           <CardContent className="flex flex-col gap-3">
             {loaded ? <CloseDateLine closedThrough={current} /> : <Muted>Loading…</Muted>}
+            {current ? (
+              <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setRemoving(true)}>
+                Remove the close date
+              </Button>
+            ) : null}
           </CardContent>
         </Card>
       </Section>
@@ -212,6 +233,15 @@ export function PeriodClosePage() {
           </CardContent>
         </Card>
       </Section>
+      <NoteDialog
+        open={removing}
+        title="Remove the close date?"
+        warning="Every period is open again: a transaction of any date can be entered and reversed. The change is recorded with your name and your note."
+        label="Why"
+        busy={isLoading}
+        onConfirm={(why) => void onRemove(why)}
+        onClose={() => setRemoving(false)}
+      />
     </Page>
   );
 }
