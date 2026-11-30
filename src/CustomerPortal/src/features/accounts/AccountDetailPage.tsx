@@ -17,6 +17,7 @@ import {
 } from "@/features/accounts/accountsApi";
 import { custodyLabel, externalNote } from "@/features/accounts/custodyLabel";
 import { formatInstant } from "@/shared/time/instant";
+import { bookedOnOutsideDate } from "@/features/accounts/outsideDate";
 
 const typeLabels: Record<string, string> = {
   InternalTransfer: "Transfer",
@@ -593,7 +594,10 @@ export function AccountDetailPage() {
                           <p className="text-muted-foreground text-xs">{row.memo}</p>
                         ) : null}
                       </TableCell>
-                      <TableCell>{formatInstant(row.bookedAt)}</TableCell>
+                      <TableCell>
+                        {/* C57: a row booked on its outside date shows that date alone. */}
+                        {bookedOnOutsideDate(row) ?? formatInstant(row.bookedAt)}
+                      </TableCell>
                       <TableCell>
                         {row.interest || row.dividend || isTaxedHandInterest(row)
                           ? formatPayout(
