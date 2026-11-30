@@ -30,7 +30,15 @@ Today a SystemAdmin calls the ledger check and the ledger repair from Scalar and
 
 This cut needs **no server change**: no route, field, permission or problem code. The Back Office client reads one field it ignores today, `closedThrough` on the Tenant item. So it is a portal spec and not a Feature Spec (point 1).
 
-**Status is `accepted`** (2026-11-30). It is the build contract of this cut. The fourteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
+**Status is `accepted`** (2026-11-30). It is the build contract of this cut. The fourteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. Landed 2026-11-30.
+
+Notes from landing:
+
+- The pages are `src/BackOffice/Components/Pages/LedgerCheck.razor` (`/tenants/{id}/ledger-check`), `LedgerReplays.razor` (`/tenants/{id}/ledger-replays`) and `LedgerReplayDetail.razor` (`/ledger-replays/{id}`). The Tenant page is `TenantDetail.razor`. The four calls are on `IPlatformApi` / `PlatformApi`; the records mirror the server DTOs in `PlatformModels.cs`, and `TenantItem` gained `ClosedThrough`.
+- `LedgerText.cs` holds the numbers, times, labels and sentences, the closed period rule (`IsInClosedPeriod`) and the message of a 400 or a 404 (`Problem`: the first validation error, else `detail`, else `title`). `LedgerRepair.cs` holds `CanRebuild`, the candidates of a `RepairScope`, the confirm sentence, the result counts and reasons, and the sentence of a failed request.
+- The steps of a holding are an HTML `<details>`, so they are in the rendered page and closed until opened. The confirm step is a panel above the lists, not a dialog. "Check again" is a link to the page's own address; the page reads the check again when the address it is on is opened again, and a new address (another scope) reads it through its parameters.
+- The confirm sentence of "Repair this account" names the Account ("Repair 1 holding of E1?"); that of the Tenant names the Tenant. A request that fails other than with a 400 or a 404, a time-out included, shows the sentence of a failed request and reads the check again.
+- Tests: `tests/Application.FunctionalTests/BackOffice/BackOfficeLedgerPageTests.cs` (BO-L3 to BO-L10, BO-L15 to BO-L17; a partial of `BackOfficePageTests`, which has BO-L1 and BO-L2), `LedgerTextTests.cs` and `LedgerRepairTests.cs` (the wording, BO-L9, BO-L11, BO-L13, BO-L14), the four calls in `BackOfficeApiTests.cs` (BO-L12, BO-L15 to BO-L17), and the three routes in `BackOfficeLoginTests.cs` and `BackOfficeForbiddenTests.cs` (BO-L18).
 
 Backend prerequisites (landed):
 
