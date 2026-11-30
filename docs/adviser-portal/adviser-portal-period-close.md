@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Period close
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-11-30
@@ -35,7 +35,7 @@ Today a TenantAdmin can change the close date only by calling the routes by hand
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (point 1).
 
-**Status is `review`.** It is not a build contract. The twelve points of "Points to confirm" are recommendations. The changes listed in "Changes to other docs" are a plan; they are made when this file is accepted.
+**Status is `accepted`** (2026-11-30). It is the build contract of this cut. The twelve points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
 
 Backend prerequisites (landed):
 
@@ -239,11 +239,11 @@ Do not re-prove here what the server decides: the last final day, the kind of a 
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative.
+Accepted 2026-11-30 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
-1. **A portal spec, not a Feature Spec.** Recommended: the cut changes no route, field, permission or table, and [features/README.md](../features/README.md) says the Adviser Portal is not a backend slice. A file of its own, as the fees and the portfolios pages have, can stay in `review` until it is confirmed; rows added to the accepted page contract would be a build contract at once. Alternative: write the rows straight into [adviser-portal-dashboard.md](adviser-portal-dashboard.md) as `D116` and on, as roadmap §10.2 words it.
+1. **A portal spec, not a Feature Spec.** Recommended: the cut changes no route, field, permission or table, and [features/README.md](../features/README.md) says the Adviser Portal is not a backend slice. A file of its own, as the fees and the portfolios pages have, could stay in `review` until it was confirmed; rows added to the accepted page contract would have been a build contract at once. Alternative: write the rows straight into [adviser-portal-dashboard.md](adviser-portal-dashboard.md) as `D116` and on, as roadmap §10.2 words it.
 2. **The page is for a TenantAdmin only.** Recommended: the change and the records are `period-close.manage`, so an Adviser gets a 403 from both. An Adviser reads the date where it matters, on the entry forms and on a Transaction (period-close story 6). Alternative: a read-only page for an Adviser that shows the date and no list.
 3. **One form for a close and a reopening, and a separate action to remove the date.** Recommended: the server has one command and the kind follows from the direction (period-close R8); the form says which kind it is before Review. Removing the date opens everything, so it is its own action with its own dialog. Alternative: two forms, "Close" and "Move back".
 4. **A Review step before the request.** Recommended: a close stops every Adviser of the firm from entering into the period, and the transfer and convert forms already use Review. Alternative: post from the form.
@@ -277,7 +277,7 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-11-30). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
