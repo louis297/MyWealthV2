@@ -13,7 +13,7 @@ public class LedgerReplays : IEndpointGroup
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        groupBuilder.MapGet(GetLedgerReplays).RequireAuthorization(Policies.TenantsManage);
+        groupBuilder.MapGet(GetLedgerReplays).RequireAuthorization(Policies.LedgerReplaysRead);
         groupBuilder.MapGet(GetLedgerReplay, "{id:guid}").RequireAuthorization(Policies.TenantsManage);
         groupBuilder.MapPost(RepairLedger).RequireAuthorization(Policies.TenantsManage);
     }
@@ -21,7 +21,8 @@ public class LedgerReplays : IEndpointGroup
     [EndpointSummary("List ledger replays")]
     [EndpointDescription(
         "The records of the ledger replays of a tenant, newest first, with the cost before and after. Filters " +
-        "accountId and instrumentId. SystemAdmin only.")]
+        "accountId and instrumentId. A SystemAdmin sends tenantId; a TenantAdmin reads the own tenant and sends no " +
+        "tenantId.")]
     public static async Task<Ok<PagedList<LedgerReplayDto>>> GetLedgerReplays(
         ISender sender,
         int page = 1,
