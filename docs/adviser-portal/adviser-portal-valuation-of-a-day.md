@@ -48,7 +48,7 @@ Notes from landing:
 Backend prerequisites (landed):
 
 - `GET /accounts/{id}/valuation?date=`, policy `accounts.read` with the Account's scope (account-valuation R1, R20, R21): the valuation read, for an Account of either custody mode and any day up to today.
-- `GET /accounts/{id}/valuations/{date}` (valuation-run R18): the stored valuation of one day of a Custodial account, or 404.
+- `GET /accounts/{id}/valuations/{date}` (valuation-run R18): the stored valuation of one day, or 404. Since [closed-day-valuations](../features/closed-day-valuations.md) (accepted 2026-11-30) an External account has stored days too, for its closed days, and `valuedThrough` is set on it. VD4 still uses the valuation read for every day of an External account, so the page does not show those rows.
 - `costStatus`, `cost`, `costCurrency`, `averageCost` and `unrealisedGain` on each holding of both reads (cost-on-a-past-day R18, R24).
 - `valuedThrough` on the account item (valuation-run R20).
 - The BFF prefix `/accounts` on both BFFs, and `/currencies` on the Adviser Portal BFF ([bff-adviser-portal.md](../features/bff-adviser-portal.md) §8.3, [bff-customer-portal.md](../features/bff-customer-portal.md) R20).
@@ -331,7 +331,7 @@ Accepted 2026-11-30 as recommended. Each point states the choice, written into t
 ## Still open
 
 - A total unrealised gain of an account, and the gain in the Account's currency (roadmap LF12, PA9).
-- A closed mark on a day (roadmap LF2), and a stored valuation of a closed day of an External account (roadmap LF1).
+- A closed mark on a day (roadmap LF2), and the stored valuation of a closed day of an External account on this page and in the chart of D109 (roadmap PA10, PC3). The rows exist since closed-day-valuations.
 - The transactions of one holding up to the day, from a line.
 - The value of every account of a Customer on one day.
 - The source of a price or a rate.

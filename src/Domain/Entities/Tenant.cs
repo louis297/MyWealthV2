@@ -106,12 +106,15 @@ public class Tenant : BaseAuditableEntity
     /// Period-close R7, R8, R9: moves the close date to <paramref name="closedThrough"/>, a date or none, and returns
     /// the record of the change. A later date, or any date when there is none, is a close; an earlier date, or none,
     /// is a reopening and needs a note. Throws <see cref="CloseDateChangeException"/> for the same value, a date after
-    /// <paramref name="lastFinalDay"/>, a reopening without a note, and a note that is blank or longer than 200.
+    /// <paramref name="lastFinalDay"/>, a reopening to before <paramref name="storedThrough"/> or to none while it is set
+    /// (closed-day-valuations R15: the latest valued-through date of the Tenant's External accounts), a reopening without
+    /// a note, and a note that is blank or longer than 200. A close does not read <paramref name="storedThrough"/>.
     /// </summary>
     public CloseDateChange ChangeCloseDate(
         DateOnly? closedThrough,
         string? note,
         DateOnly lastFinalDay,
+        DateOnly? storedThrough,
         int changedByUserId,
         DateTimeOffset changedAt)
     {
@@ -130,6 +133,14 @@ public class Tenant : BaseAuditableEntity
         }
 
         var kind = ClosedThrough is null || closedThrough > ClosedThrough ? CloseDateChangeKind.Close : CloseDateChangeKind.Reopen;
+
+        // Closed-day valuations R15: a stored valuation of an External account relies on its day staying closed.
+        if (kind == CloseDateChangeKind.Reopen && storedThrough is { } floor && (closedThrough is not { } to || to < floor))
+        {
+            throw new CloseDateChangeException(
+                CloseDateChangeException.ClosedThroughField,
+                $"The close date cannot move back before {Format(floor)} (UTC): valuations of External accounts are stored through that day.");
+        }
         if (kind == CloseDateChangeKind.Reopen && string.IsNullOrWhiteSpace(note))
         {
             throw new CloseDateChangeException(

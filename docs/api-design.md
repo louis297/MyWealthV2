@@ -564,7 +564,7 @@ Rules:
 - **Deposit instructions.** 404 for an External or Closed account, or when the currency has no active client money account.
 - **Holdings.** The item of `GET /accounts/{id}/holdings` carries `reservedQuantity`, `availableQuantity`, `unsettledQuantity` and `transferableQuantity` ([features/orders.md](features/orders.md) R40, R41; [features/in-kind-transfers.md](features/in-kind-transfers.md) R43–R45).
 - **Valuation.** `GET /accounts/{id}/valuation?date=yyyy-MM-dd` values the Account for one UTC day: `{ accountId, date, currency, cash, holdings, holdingsValue, total, complete, unvaluedCount }`. `date` is required and not after today (else 400 `errors.Date`). A holding that cannot be valued has a status and no value, and the valuation is incomplete; it is never an error. Each holding carries `costStatus` (`Known`, `WalkFault`), `cost`, `costCurrency`, `averageCost` and `unrealisedGain`, in the quote currency: the holding walk cut at the end of the day ([features/cost-on-a-past-day.md](features/cost-on-a-past-day.md)). A cost that is not known is not an error and does not make the valuation incomplete. A read only, no `Idempotency-Key`. Field rules: [features/account-valuation.md](features/account-valuation.md).
-- **Stored valuations.** `GET /accounts/{id}/valuations` and `GET /accounts/{id}/valuations/{date}` read what the valuation run stored for a Custodial account (§7.18). The account item carries `valuedThrough`, the last day stored (`null` before the first and on an External account).
+- **Stored valuations.** `GET /accounts/{id}/valuations` and `GET /accounts/{id}/valuations/{date}` read what the valuation run stored: every final day of a Custodial account, and the closed days of an External account (§7.18; [features/closed-day-valuations.md](features/closed-day-valuations.md)). The account item carries `valuedThrough`, the last day stored, on either custody mode (`null` before the first).
 - **Portfolio.** `POST /accounts/{id}/portfolio` and `POST /accounts/{id}/rebalance` require a Custodial account, else 400 `account_not_eligible`. Both answer 200 `{ status, rebalanceId }` with `status` `Proposed` or `NoChange`; a failed plan is 400 with its problem code. `GET /accounts/{id}/portfolio` carries `rebalance` (`{ id, status, failure, proposedAt, endedAt }`) ([features/rebalances.md](features/rebalances.md) R10, R25).
 
 ### 7.7 Transactions
@@ -844,7 +844,7 @@ Resource `/statement-lines` (`statement-lines.manage`, TenantAdmin only). Field 
 
 ### 7.18 Valuations
 
-Field rules: [features/valuation-run.md](features/valuation-run.md).
+Field rules: [features/valuation-run.md](features/valuation-run.md) and, for External accounts, [features/closed-day-valuations.md](features/closed-day-valuations.md).
 
 | Method | Route | Policy | Success |
 | --- | --- | --- | --- |
@@ -854,8 +854,8 @@ Field rules: [features/valuation-run.md](features/valuation-run.md).
 | GET | `/valuation-runs/{id}` | `valuation-runs.read` | 200 item |
 | POST | `/valuation-runs` | `valuation-runs.start` | 201 `{ id }` (`{ tenantId, throughDate }`; runs at once) |
 
-- A stored valuation is written only by the valuation run and never changes; no route writes or deletes one.
-- `from` and `to` (`yyyy-MM-dd`, inclusive) on the account series filter the day; on the runs they filter the through date. Not a date, or `from` after `to` → 400 `errors.From` / `errors.To`. `{date}` not a date → 400 `errors.Date`; a day not stored → 404. An External account, or one not valued yet, answers an empty page.
+- A stored valuation is written only by the valuation run and never changes; no route writes or deletes one. A run stores a Custodial account through its through date, and an External account only through the close date of its Tenant (none with no close date); its counts cover both custody modes.
+- `from` and `to` (`yyyy-MM-dd`, inclusive) on the account series filter the day; on the runs they filter the through date. Not a date, or `from` after `to` → 400 `errors.From` / `errors.To`. `{date}` not a date → 400 `errors.Date`; a day not stored → 404. An account not valued yet answers an empty page; an External account answers its stored closed days.
 - `throughDate` missing, not a date, or after the last final day (today minus two days, UTC) → 400 `errors.ThroughDate`; there is no option for a later date. An unknown `trigger` → 400 `errors.Trigger`. A TenantAdmin never sends `tenantId` (400).
 - No `Idempotency-Key`: a repeated run stores nothing twice and answers a run with zero counts. No problem code of its own.
 
@@ -889,7 +889,7 @@ Field rules: [features/ledger-replay.md](features/ledger-replay.md) R1, R27–R3
 
 ### 7.20 Period close
 
-Field rules: [features/period-close.md](features/period-close.md) R1, R8–R12, R29, R30.
+Field rules: [features/period-close.md](features/period-close.md) R1, R8–R12, R29, R30; the floor on a reopening is [features/closed-day-valuations.md](features/closed-day-valuations.md) R15, R25.
 
 | Method | Route | Policy | Success |
 | --- | --- | --- | --- |
@@ -898,7 +898,7 @@ Field rules: [features/period-close.md](features/period-close.md) R1, R8–R12, 
 | GET | `/period-close/changes/{id}` | `period-close.manage` | 200 item `{ id, kind, closedThroughBefore, closedThroughAfter, note, changedBy, changedAt }` |
 
 - TenantAdmin only; a SystemAdmin → 403. The Tenant is the caller's; a body or a query that names `tenantId` → 400. Another Tenant's record → 404.
-- `closedThrough` is a date `yyyy-MM-dd` or `null`. A later date is a close, an earlier one or `null` a reopening, which needs a `note`. The same value, or a date after the last final day → 400 `errors.ClosedThrough`. No `Idempotency-Key`: a repeat gets that 400. No problem code.
+- `closedThrough` is a date `yyyy-MM-dd` or `null`. A later date is a close, an earlier one or `null` a reopening, which needs a `note`. The same value, a date after the last final day, or a reopening to before the stored-through date (the latest `valuedThrough` of the Tenant's External accounts) or to `null` while there is one → 400 `errors.ClosedThrough`. No `Idempotency-Key`: a repeat gets that 400. No problem code.
 - The Tenant item carries `closedThrough` (§7.3). The refusals on the create routes, the quote and reverse are in §7.7.
 
 ---
@@ -965,4 +965,5 @@ One row per change. The text of each change is in git (`git log -p -- docs/api-d
 | 2026-11-29 | Reverse in any order (§4, §7.7, §7.19): the rule that only the latest security activity is reversed is replaced by the reverse check, refused with a 400 and no problem code; every reverse with a security leg ends with a ledger replay, on both custody modes; `ranBy` of a ledger replay record is `null` when a flow caused it. No route, permission or problem code |
 | 2026-11-30 | Cost on a past day (§7.6, §7.18): `costStatus`, `cost`, `costCurrency`, `averageCost` and `unrealisedGain` on a holding of `GET /accounts/{id}/valuation` and of `GET /accounts/{id}/valuations/{date}`. No route, permission or problem code |
 | 2026-11-30 | Period close (§3.1, §6, §7.3, §7.7, §7.20): `period-close.manage` (TenantAdmin); `POST /period-close/changes` (201 `{ id }`), `GET /period-close/changes` and `GET /period-close/changes/{id}`; `closedThrough` on the Tenant item; a `bookedAt` in the closed period → 400 `errors.BookedAt` on the four create routes and the quote, and a reverse of a Transaction booked there → 400, no problem code. See [features/period-close.md](features/period-close.md) |
+| 2026-11-30 | Stored valuations of closed days (§7.6, §7.18, §7.20): the valuation run stores the closed days of External accounts; `GET /accounts/{id}/valuations[/{date}]` and `valuedThrough` answer for an External account; a reopening to before the stored-through date, or to `null` while there is one, → 400 `errors.ClosedThrough` on `POST /period-close/changes` ([features/closed-day-valuations.md](features/closed-day-valuations.md)). No route, permission, body or problem code |
 | 2026-11-30 | Booking on the outside date (§4, §7.7, §7.19): the `bookedAt` of a deposit, a payout, a fill and an in-kind transfer on a Custodial account can be the last instant of its outside date; a ledger replay record can have `cause` `Entry` with `ranBy` `null`; `accruedInterest` and `interestAccruedThrough` follow the daily job two days behind ([features/outside-date-booking.md](features/outside-date-booking.md)). No route, permission, body or problem code |

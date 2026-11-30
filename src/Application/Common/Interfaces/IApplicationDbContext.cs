@@ -144,8 +144,9 @@ public interface IApplicationDbContext
 
     Task LockAccountAsync(int accountId, CancellationToken cancellationToken);
 
-    /// <summary>Period-close R12, R15: an update lock on the Tenant row, held to the end of the database transaction, so
-    /// that two changes of the close date run one after the other and an entry that read the date is committed first.</summary>
+    /// <summary>Period-close R12, R15 and closed-day-valuations R16: an exclusive lock on the Tenant row, held to the end
+    /// of the database transaction, so that two changes of the close date run one after the other, and an entry or a
+    /// stored valuation that read the date under the shared lock is committed first and no later one passes.</summary>
     Task LockTenantAsync(int tenantId, CancellationToken cancellationToken);
 
     /// <summary>Period-close R15: the close date of the Tenant, read with a shared lock on its row that is held to the end

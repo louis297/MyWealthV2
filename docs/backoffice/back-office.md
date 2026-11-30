@@ -327,7 +327,7 @@ Field rules: [dividends](../features/dividends.md). Field rules live there (R10)
 
 ### Valuation runs
 
-Field rules: [valuation-run.md](../features/valuation-run.md). The tenant configuration page gains the Tenant's valuation runs and the manual trigger of valuation-run R15. Calls: `GET /valuation-runs?tenantId=` (`valuation-runs.read`) and `POST /valuation-runs` (`valuation-runs.start`). No page shows a stored valuation.
+Field rules: [valuation-run.md](../features/valuation-run.md). The tenant configuration page gains the Tenant's valuation runs and the manual trigger of valuation-run R15. Calls: `GET /valuation-runs?tenantId=` (`valuation-runs.read`) and `POST /valuation-runs` (`valuation-runs.start`). No page shows a stored valuation. Since [closed-day-valuations](../features/closed-day-valuations.md) (accepted 2026-11-30) a run also stores the closed days of External accounts, and its counts cover both custody modes; the section does not change.
 
 | ID | Behaviour |
 | --- | --- |
@@ -379,3 +379,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-26 | — | The amendments became the sections above. No behaviour changed |
 | 2026-11-26 | [valuation-run](../features/valuation-run.md) | Valuation runs |
 | 2026-11-30 | [back-office-ledger](back-office-ledger.md) | Ledger check, ledger repair and the close date |
+| 2026-11-30 | [closed-day-valuations](../features/closed-day-valuations.md) | Valuation runs: the counts cover both custody modes |

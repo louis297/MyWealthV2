@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-09-21
-last_updated: 2026-11-26
+last_updated: 2026-11-30
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -141,7 +141,7 @@ Confirmed 2026-09-21: (1) Adviser may read / open / rename / close / reopen acco
 | `closure` | The latest account closure as `{ id, status, payoutAmount, withdrawalId, requestedAt, completedAt }`, or `null` | `null` | account-closure §4.6 |
 | `accruedInterest` | The sum of the account's daily accrual rows not yet posted, 8 decimals | `0` | interest-run R35 |
 | `interestAccruedThrough` | The last UTC day its daily accrual was worked out for; `null` before the first time. It only moves forward | `null` | interest-run R19 |
-| `valuedThrough` | The last UTC day a stored valuation exists for; `null` before the first, and always `null` on an External account. It only moves forward, one day at a time | `null` | valuation-run R5, R20 |
+| `valuedThrough` | The last UTC day a stored valuation exists for, on either custody mode; `null` before the first. On an External account it is never after the close date of the Tenant. It only moves forward, one day at a time | `null` | valuation-run R5, R20; closed-day-valuations R6, R20 |
 | `reinvestDividends` | `false` when opened; set by `PUT /accounts/{accountId}/dividend-reinvestment`, with who last changed it and when | `false` | dividends R17 |
 | `pendingDividends` | The number of `Pending` dividend entitlements | `0` | dividends R52 |
 
@@ -458,3 +458,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-23 | [orders.md](orders.md) | R23: unsettled and withdrawable cash; reserved cash counts buy orders |
 | 2026-11-24 | [dividends.md](dividends.md) | R23: `reinvestDividends`, `pendingDividends`. §8: dividend reinvestment |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
+| 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | The account item: `valuedThrough` on either custody mode |

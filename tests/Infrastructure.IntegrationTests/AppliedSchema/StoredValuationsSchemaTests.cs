@@ -11,11 +11,18 @@ using Shouldly;
 namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 
 /// <summary>Valuation run §6.1: the stored valuations, their lines, the runs and <c>Accounts.ValuedThrough</c>
-/// (script 0059).</summary>
+/// (script 0059), which an External account also takes since script 0069 (closed-day-valuations §6.1).</summary>
 [Parallelizable]
 public class StoredValuationsSchemaTests
 {
     private const string Script = "0059_stored_valuations.sql";
+
+    private const string ClosedDayScript = "0069_closed_day_valuations.sql";
+
+    private const string ValuedThroughCheck = """
+        SELECT COUNT(*) FROM sys.check_constraints
+        WHERE [parent_object_id] = OBJECT_ID(N'Accounts') AND [name] = N'CK_Accounts_ValuedThrough'
+        """;
 
     [Test]
     public void SchemaDirectory_Includes0059Script()
@@ -36,15 +43,35 @@ public class StoredValuationsSchemaTests
     }
 
     [Test]
-    public async Task AnExternalAccount_HasNoValuedThroughDate()
+    public void SchemaDirectory_Includes0069Script()
     {
-        var exception = await Should.ThrowAsync<SqlException>(() => RunAsync($"""
+        new FileSchemaScriptSource(ScratchSchemaDatabase.SchemaDirectory()).GetScripts()
+            .Select(script => script.Name)
+            .ShouldContain(ClosedDayScript);
+    }
+
+    /// <summary>Closed-day valuations §6.1: an External account is valued through its closed days (script 0069).</summary>
+    [Test]
+    public async Task AnExternalAccount_TakesAValuedThroughDate()
+    {
+        (await RunAsync($"""
             {World()}
             UPDATE [Accounts] SET [ValuedThrough] = '2026-11-24' WHERE [Id] = @a_bank;
-            """));
+            SELECT CONVERT(nvarchar(10), [ValuedThrough], 23) FROM [Accounts] WHERE [Id] = @a_bank AND [CustodyMode] = 0;
+            """)).ShouldBe("2026-11-24");
+    }
 
-        exception.Number.ShouldBe(547);
-        exception.Message.ShouldContain("CK_Accounts_ValuedThrough");
+    [Test]
+    public async Task Script0069_DropsTheCheck_AndRunsAgainWithNoChange()
+    {
+        await using var db = await ScratchSchemaDatabase.CreateAsync("ClosedDayValuationsApply");
+        await db.ApplyBeforeAsync(ClosedDayScript);
+        (await db.ReadAsync(ValuedThroughCheck)).Single().ShouldBe(new object[] { 1 });
+
+        await db.ApplyAllAsync();
+        await db.ApplyAllAsync();
+
+        (await db.ReadAsync(ValuedThroughCheck)).Single().ShouldBe(new object[] { 0 });
     }
 
     [TestCase(0, false)]

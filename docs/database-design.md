@@ -398,6 +398,8 @@ Beyond PK / unique constraints already listed:
 0065_ledger_replay_causes.sql               -- LedgerReplays.CauseTransactionId (tenant composite FK to Transactions); CK_LedgerReplays_Cause 0–2, CK_LedgerReplays_RanBy, CK_LedgerReplays_CauseTransaction
 0066_stored_valuation_cost.sql              -- StoredValuationLines.CostStatus (default 2), Cost, CostCurrency (FK to Currencies), AverageCost, UnrealisedGain + CHECKs
 0067_period_close.sql                       -- Tenants.ClosedThrough; CloseDateChanges + CHECKs; CK_OrderFills_BreakHoldReason widened to 0-3
+0068_flow_ledger_replays.sql                -- CK_LedgerReplays_RanBy asks a person only of a Repair
+0069_closed_day_valuations.sql              -- drops CK_Accounts_ValuedThrough, so that an External account has ValuedThrough for its closed days
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -465,7 +467,7 @@ Columns added by later scripts, each forward only (`0012` is not edited):
 | `DepositReference char(9) NULL` | `0039` | `CK_Accounts_DepositReference`: not null iff `CustodyMode = 1`. Unique `UX_Accounts_DepositReference` WHERE not null. The script gave every existing Custodial row a reference (random, Luhn mod 32 check symbol, redrawn while used). [features/client-money-accounts.md](features/client-money-accounts.md) §6.2 |
 | `InterestAccruedThrough date NULL` | `0048` | The last UTC day the account was accrued through, set under the Account lock (§11.14). No index, no back-fill. [features/interest-run.md](features/interest-run.md) §6.2 |
 | `ReinvestDividends bit NOT NULL` | `0057` | Default 0. `CK_Accounts_ReinvestDividends`: 1 only on a Custodial account. With `ReinvestDividendsChangedByUserId` (tenant composite FK → `Users`) and `ReinvestDividendsChangedAt`. [features/dividends.md](features/dividends.md) §6.1 |
-| `ValuedThrough date NULL` | `0059` | The last UTC day a stored valuation exists for, set under the Account lock one day at a time (§11.22). `CK_Accounts_ValuedThrough`: null unless `CustodyMode = 1`. No index, no back-fill. [features/valuation-run.md](features/valuation-run.md) §6.1 |
+| `ValuedThrough date NULL` | `0059` | The last UTC day a stored valuation exists for, set under the Account lock one day at a time (§11.22). Since `0069` on either custody mode: `CK_Accounts_ValuedThrough` (null unless `CustodyMode = 1`) is dropped, and on an External account the date is never after the close date of the Tenant, held by the application ([features/closed-day-valuations.md](features/closed-day-valuations.md) §6.1). No index, no back-fill. [features/valuation-run.md](features/valuation-run.md) §6.1 |
 
 The closures of an Account are rows of `AccountClosures` (§11.13), not a column; the account item's `closure` is the latest of them.
 
@@ -748,7 +750,7 @@ Feature spec: [features/valuation-run.md](features/valuation-run.md) (accepted 2
 - `StoredValuations` — `Id bigint`, `TenantId`, `AccountId`, `ValuationDate date`, `Currency char(3)`, `Cash`, `HoldingsValue`, `Total` (`decimal(18,4)`; CHECK `Total = Cash + HoldingsValue`), `Complete bit`, `UnvaluedCount` (CHECK complete iff the count is 0), `ValuationRunId`, `ValuedAt`. No audit columns. Unique `(AccountId, ValuationDate)` and `(TenantId, Id)`. FKs with `TenantId` to `Accounts` and `ValuationRuns`; `Currency` → `Currencies`; RESTRICT. Index `(TenantId, ValuationDate)` INCLUDE `(AccountId, Currency, Total, Complete)` for funds under management of a past day.
 - `StoredValuationLines` — `Id bigint`, `TenantId`, `StoredValuationId`, `InstrumentId`, `Quantity`, `LedgerQuantity` (`decimal(18,8)`), `Status` (CHECK 0–6), `PriceAmount decimal(18,8)`, `PriceCurrency char(3)`, `PriceDate date`, `PriceSource nvarchar(50)` (all four set or all null), `MarketValue decimal(18,4) NULL`, `FxRate decimal(18,8)`, `FxDate date`, `FxSource nvarchar(50)` (all three set or all null), `Value decimal(18,4) NULL` (set iff `Status = 0`); from script `0066`, `CostStatus int` (CHECK 0–2, default 2 `NotRecorded` for the rows that exist), `Cost decimal(18,4) NULL` (`≥ 0`), `CostCurrency char(3) NULL`, `AverageCost decimal(18,8) NULL` (the three set iff `CostStatus = 0`), `UnrealisedGain decimal(18,4) NULL` (set iff `Cost` and `MarketValue` are, and then `MarketValue − Cost`) ([features/cost-on-a-past-day.md](features/cost-on-a-past-day.md) §6.1). Unique `(StoredValuationId, InstrumentId)`. FKs with `TenantId` to `StoredValuations` and `Instruments`; `PriceCurrency` and `CostCurrency` → `Currencies`; RESTRICT.
 
-No back-fill: `ValuedThrough` starts null and the first run values the past. No row is updated or deleted by the platform.
+No back-fill: `ValuedThrough` starts null and the first run values the past. No row is updated or deleted by the platform. Since script `0069_closed_day_valuations.sql` ([features/closed-day-valuations.md](features/closed-day-valuations.md), accepted 2026-11-30) a row can be of an External account, for a closed day of its Tenant; no table changes shape.
 
 ### 11.23 Ledger replays (accepted)
 
@@ -811,6 +813,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-11-30 | `0066` | Cost on a past day (§11.22): `StoredValuationLines.CostStatus`, `Cost`, `CostCurrency`, `AverageCost`, `UnrealisedGain` ([features/cost-on-a-past-day.md](features/cost-on-a-past-day.md) §6) |
 | 2026-11-30 | `0067` | Period close (§6.5, §11.24): `Tenants.ClosedThrough`, `CloseDateChanges`, `CK_OrderFills_BreakHoldReason` 0–3 ([features/period-close.md](features/period-close.md)) |
 | 2026-11-30 | `0068` | Booking on the outside date (§11.23): `CK_LedgerReplays_RanBy` asks a person only of a `Repair` ([features/outside-date-booking.md](features/outside-date-booking.md)) |
+| 2026-11-30 | `0069` | Stored valuations of closed days (§11.3, §11.22): `CK_Accounts_ValuedThrough` is dropped ([features/closed-day-valuations.md](features/closed-day-valuations.md)) |
 
 ---
 

@@ -300,7 +300,7 @@ What the examples show:
 
 | ID | Rule |
 | --- | --- |
-| R34 | **Existing data.** No posted row is changed or removed by this slice, and the script touches no Transaction. An Account whose cash was below 0 at a step, and a holding whose walk has a fault, stay as they are ([ledger-write-guards](../fixes/ledger-write-guards.md) Decision 8) and stay listed by the ledger check. A holding that differs is rebuilt by a ledger repair or by the next entry on it (R21). Existing records keep the cause `Repair` and no Transaction. |
+| R34 | **Existing data.** No posted row is changed or removed by this slice, and the script touches no Transaction. An Account whose cash was below 0 at a step, and a holding whose walk has a fault, stay as they are ([ledger-write-guards](../fixes/ledger-write-guards.md) Decision 8) and stay listed by the ledger check. A holding that differs is rebuilt by a ledger repair or by the next entry on it (R21). Existing records keep the cause `Repair` and no Transaction. A fault or a cash balance below 0 in a period that is closed and stored for an External account stays for good: the close date cannot move back before a stored day ([closed-day-valuations](closed-day-valuations.md) R18). |
 | R35 | **Refusals.** Every refusal of this spec is a 400 with the message of the table below under the empty `errors` key, as the `≥ 0` refusals of posting are. No problem code. Nothing is written. A date in a message is the UTC date of the `bookedAt` of the step it names. When two rules refuse one entry, which message the response carries is not fixed. |
 
 Messages of R35:

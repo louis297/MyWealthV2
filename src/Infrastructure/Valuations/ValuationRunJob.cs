@@ -16,7 +16,8 @@ public sealed class ValuationRunFailedException(IReadOnlyList<Guid> tenants)
 
 /// <summary>
 /// One execution of <c>valuation-run</c> (valuation-run R14): a run with trigger <c>Scheduled</c> through the last final
-/// day for every Tenant that has at least one Custodial account, in <c>Id</c> order, a disabled Tenant included, each in
+/// day for every Tenant that has at least one Custodial account, or a close date and at least one External account
+/// (closed-day-valuations R12), in <c>Id</c> order, a disabled Tenant included, each in
 /// its own scope. A failed Tenant is logged and does not stop the others; the job then fails once every Tenant was
 /// tried. No automatic retries: the next day's run takes up what is left (R6).
 /// </summary>
@@ -36,7 +37,8 @@ public sealed class ValuationRunJob(
         var throughDate = ValuationRules.LastFinalDay(LedgerDay.Of(time.GetUtcNow()));
         var tenants = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
             .Where(tenant => db.Accounts.IgnoreQueryFilters()
-                .Any(account => account.TenantId == tenant.Id && account.CustodyMode == CustodyMode.Custodial))
+                .Any(account => account.TenantId == tenant.Id
+                                && (account.CustodyMode == CustodyMode.Custodial || tenant.ClosedThrough != null)))
             .OrderBy(tenant => tenant.Id)
             .Select(tenant => new { tenant.Id, tenant.PublicId })
             .ToListAsync(cancellationToken);

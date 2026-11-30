@@ -53,6 +53,7 @@ Backend prerequisites (landed):
 - The 400 of a hand entry dated in the closed period, under `errors.BookedAt`, and the 400 of a reverse of a Transaction booked there, under the empty key (period-close R14, R20, R34).
 - `break.holdReason` `PeriodClosed` on the fill item (period-close R22).
 - The BFF prefix `/period-close` ([bff-adviser-portal.md](../features/bff-adviser-portal.md) §8.3).
+- Since [closed-day-valuations](../features/closed-day-valuations.md) (accepted 2026-11-30): a reopening to before the stored-through date, the latest `valuedThrough` of the Tenant's External accounts, or to `null` while there is one, → 400 `errors.ClosedThrough` (its R15, R25). The page shows the message under the date, as every 400 with that key (CL7), and does not name the floor before the click.
 
 Session stays the BFF cookie. All calls go through `/api`.
 
@@ -281,6 +282,7 @@ Accepted 2026-11-30 as recommended. Each point states the choice, written into t
 - The ledger check and the ledger replay records for a TenantAdmin (roadmap LF4, PA7). The help sentence of point 10 goes when that page exists.
 - A list of the tax years a close date closes (roadmap LF2).
 - A closed mark on a Transaction that D27 would not let a person reverse anyway.
+- The earliest date a reopening can choose, and that a close can be undone only until the next valuation run has stored its days (roadmap PA10; closed-day-valuations R15, R17). The Review step still says that transactions can be entered and reversed again, which stays true for an accepted reopening.
 
 ---
 

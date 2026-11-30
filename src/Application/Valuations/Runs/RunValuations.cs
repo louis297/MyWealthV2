@@ -8,8 +8,9 @@ using MyWealthV2.Domain.Valuations;
 namespace MyWealthV2.Application.Valuations.Runs;
 
 /// <summary>
-/// Valuation-run R2, R13: stores the run, then values every Custodial account of the Tenant, any status, in
-/// <c>Id</c> order through the through date. A failure on one account is logged and does not stop the others.
+/// Valuation-run R2, R13 and closed-day-valuations R11: stores the run, then values every Account of the Tenant, any
+/// status and either custody mode, in <c>Id</c> order through the through date; an External account only through the
+/// close date of the Tenant. A failure on one account is logged and does not stop the others.
 /// Reads ignore the tenant filter and name the Tenant themselves. It reads local tables only.
 /// </summary>
 public class RunValuations(
@@ -40,7 +41,7 @@ public class RunValuations(
         var runId = run.Id;
 
         var accountIds = await db.Accounts.IgnoreQueryFilters()
-            .Where(account => account.TenantId == tenantId && account.CustodyMode == CustodyMode.Custodial)
+            .Where(account => account.TenantId == tenantId)
             .OrderBy(account => account.Id)
             .Select(account => account.Id)
             .ToListAsync(cancellationToken);

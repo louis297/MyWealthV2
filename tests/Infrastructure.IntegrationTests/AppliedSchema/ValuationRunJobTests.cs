@@ -21,7 +21,7 @@ using Shouldly;
 namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 
 /// <summary>
-/// Valuation-run R14: the daily recurring job <c>valuation-run</c>. The schema test database is shared, so the run of a
+/// Valuation-run R14 and closed-day-valuations R12: the daily recurring job <c>valuation-run</c>. The schema test database is shared, so the run of a
 /// Tenant that is not part of a test's world is recorded and not executed.
 /// </summary>
 public class ValuationRunJobTests
@@ -58,7 +58,7 @@ public class ValuationRunJobTests
     }
 
     [Test]
-    public async Task Run_RunsEveryTenantWithACustodialAccount_ThroughTheLastFinalDay_ADisabledOneIncluded()
+    public async Task Run_RunsEveryTenantWithACustodialAccount_OrACloseDateAndAnExternalAccount_ThroughTheLastFinalDay_ADisabledOneIncluded()
     {
         var world = await InsertWorldAsync();
         var calls = new List<int>();
@@ -69,10 +69,10 @@ public class ValuationRunJobTests
             await scope.ServiceProvider.GetRequiredService<ValuationRunJob>().Run(CancellationToken.None);
         }
 
-        calls.Where(world.All.Contains).ShouldBe([world.Custodial, world.Disabled]);
+        calls.Where(world.All.Contains).ShouldBe([world.Custodial, world.Disabled, world.ExternalClosed]);
         await using var db = OpenDb();
         var runs = await db.ValuationRuns.AsNoTracking().Where(row => world.All.Contains(row.TenantId)).ToListAsync();
-        runs.Select(row => row.TenantId).OrderBy(id => id).ShouldBe([world.Custodial, world.Disabled]);
+        runs.Select(row => row.TenantId).OrderBy(id => id).ShouldBe([world.Custodial, world.Disabled, world.ExternalClosed]);
         runs.ShouldAllBe(row => row.Trigger == ValuationRunTrigger.Scheduled && row.RanByUserId == null
                                 && row.ThroughDate == LastFinalDay && row.CompletedAt != null
                                 && row.CreatedBy == SystemActor.Name);
@@ -92,8 +92,8 @@ public class ValuationRunJobTests
         }
 
         await using var db = OpenDb();
-        (await db.ValuationRuns.AsNoTracking().Where(row => world.All.Contains(row.TenantId)).Select(row => row.TenantId).ToListAsync())
-            .ShouldBe([world.Disabled]);
+        (await db.ValuationRuns.AsNoTracking().Where(row => world.All.Contains(row.TenantId)).Select(row => row.TenantId).OrderBy(id => id).ToListAsync())
+            .ShouldBe([world.Disabled, world.ExternalClosed]);
     }
 
     [Test]
@@ -110,17 +110,17 @@ public class ValuationRunJobTests
         }
 
         await using var db = OpenDb();
-        (await db.ValuationRuns.AsNoTracking().Where(row => world.All.Contains(row.TenantId)).Select(row => row.TenantId).ToListAsync())
-            .ShouldBe([world.Disabled]);
+        (await db.ValuationRuns.AsNoTracking().Where(row => world.All.Contains(row.TenantId)).Select(row => row.TenantId).OrderBy(id => id).ToListAsync())
+            .ShouldBe([world.Disabled, world.ExternalClosed]);
     }
 
-    private sealed record World(int Custodial, Guid CustodialPublicId, int Disabled, int ExternalOnly)
+    private sealed record World(int Custodial, Guid CustodialPublicId, int Disabled, int ExternalOnly, int ExternalClosed)
     {
-        public int[] All => [Custodial, Disabled, ExternalOnly];
+        public int[] All => [Custodial, Disabled, ExternalOnly, ExternalClosed];
     }
 
     /// <summary>Tenant A and disabled tenant B with a Custodial account opened today; tenant C with an External account
-    /// only. A has the lowest Id.</summary>
+    /// only and no close date; tenant D with an External account only and a close date. A has the lowest Id.</summary>
     private static async Task<World> InsertWorldAsync()
     {
         await using var db = OpenDb();
@@ -129,11 +129,12 @@ public class ValuationRunJobTests
         var (adviserA, adviserB) = await TwoTenantFixture.InsertAdvisersAsync(db, a, b);
         var (customerA, customerB) = await TwoTenantFixture.InsertCustomersAsync(db, a, b, adviserA, adviserB);
         var (adviserC, adviserD) = await TwoTenantFixture.InsertAdvisersAsync(db, c, d);
-        var (customerC, _) = await TwoTenantFixture.InsertCustomersAsync(db, c, d, adviserC, adviserD);
+        var (customerC, customerD) = await TwoTenantFixture.InsertCustomersAsync(db, c, d, adviserC, adviserD);
         var nzd = await db.Set<Currency>().AsNoTracking().SingleAsync(row => row.Code == "NZD");
         foreach (var (tenant, customer, mode) in new[]
                  {
-                     (a, customerA, CustodyMode.Custodial), (b, customerB, CustodyMode.Custodial), (c, customerC, CustodyMode.External)
+                     (a, customerA, CustodyMode.Custodial), (b, customerB, CustodyMode.Custodial), (c, customerC, CustodyMode.External),
+                     (d, customerD, CustodyMode.External)
                  })
         {
             var account = Account.Create(tenant.Id, customer.Id, "Managed", AccountType.Brokerage, mode, nzd,
@@ -145,7 +146,8 @@ public class ValuationRunJobTests
 
         (await db.Tenants.SingleAsync(row => row.Id == b.Id)).Disable();
         await db.SaveChangesAsync();
-        return new World(a.Id, a.PublicId, b.Id, c.Id);
+        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE [Tenants] SET [ClosedThrough] = '2026-03-31' WHERE [Id] = {d.Id}");
+        return new World(a.Id, a.PublicId, b.Id, c.Id, d.Id);
     }
 
     private static IHost HangfireHost()

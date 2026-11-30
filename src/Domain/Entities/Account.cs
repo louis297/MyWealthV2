@@ -21,8 +21,8 @@ public class Account : BaseAuditableEntity
     /// <summary>Interest-run R19: the last UTC day this account was accrued through; null before the first time.</summary>
     public DateOnly? InterestAccruedThrough { get; private set; }
 
-    /// <summary>Valuation-run R5: the last UTC day a stored valuation exists for; null before the first and on an
-    /// External account.</summary>
+    /// <summary>Valuation-run R5: the last UTC day a stored valuation exists for; null before the first. On an External
+    /// account never after the close date of its Tenant (closed-day-valuations R6).</summary>
     public DateOnly? ValuedThrough { get; private set; }
 
     /// <summary>Dividends R17: the standing election to reinvest dividends under a plan; only on a Custodial account.</summary>
@@ -113,13 +113,15 @@ public class Account : BaseAuditableEntity
         InterestAccruedThrough = through;
     }
 
-    /// <summary>Valuation-run R5: a stored valuation of <paramref name="day"/> was written. Only on a Custodial account,
-    /// and only to the day after <see cref="ValuedThrough"/>; the first day is checked by the caller, which knows it.</summary>
-    public void MarkValued(DateOnly day)
+    /// <summary>Valuation-run R5, closed-day-valuations R6: a stored valuation of <paramref name="day"/> was written. Only
+    /// to the day after <see cref="ValuedThrough"/>; the first day is checked by the caller, which knows it. On an
+    /// External account only to a closed day: <paramref name="closedThrough"/>, the close date of the Tenant, is set and
+    /// not before <paramref name="day"/>. A Custodial account does not read it.</summary>
+    public void MarkValued(DateOnly day, DateOnly? closedThrough)
     {
-        if (CustodyMode != CustodyMode.Custodial)
+        if (CustodyMode == CustodyMode.External && (closedThrough is not { } closed || day > closed))
         {
-            throw new DomainException("Only a Custodial account has stored valuations.");
+            throw new DomainException("An External account is valued only for a closed day.");
         }
 
         if (ValuedThrough is { } current && day != current.AddDays(1))
