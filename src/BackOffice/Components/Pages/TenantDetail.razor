@@ -17,6 +17,8 @@
     <MudStack Row="true" Spacing="2" Class="mb-4">
         <MudButton Variant="Variant.Outlined" Color="Color.Primary" Href="@($"/tenants/{Id}/config")">Configuration</MudButton>
         <MudButton Variant="Variant.Outlined" Href="@($"/tenant-admins?tenantId={Id}")">Tenant admins</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="@($"/tenants/{Id}/ledger-check")">Ledger check</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="@($"/tenants/{Id}/ledger-replays")">Ledger replays</MudButton>
     </MudStack>
 
     <MudPaper Class="pa-4 mb-4" Outlined="true">
@@ -32,6 +34,11 @@
             <div>
                 <MudText Typo="Typo.caption">Broker connection</MudText>
                 <MudText Typo="Typo.body1">@BrokerConnectionChoice.Label(item.BrokerConnection)</MudText>
+            </div>
+            <div>
+                <MudText Typo="Typo.caption">Close date</MudText>
+                <MudText Typo="Typo.body1">@LedgerText.CloseDate(item.ClosedThrough)</MudText>
+                <MudText Typo="Typo.caption">@LedgerText.WhoSetsTheCloseDate</MudText>
             </div>
             <EditForm Model="form" OnValidSubmit="Save" FormName="edit-tenant">
                 <MudStack Spacing="3">
