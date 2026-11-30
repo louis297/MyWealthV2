@@ -3,13 +3,17 @@ import { Messages, Muted, Page, PageHeading, Section, TextField } from "@/compon
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { changeKind, opensAtText } from "@/features/periodClose/closedPeriod";
-import { useChangeCloseDateMutation } from "@/features/periodClose/periodCloseApi";
+import { useChangeCloseDateMutation, useGetCloseDateChangesQuery } from "@/features/periodClose/periodCloseApi";
 import { NoteDialog } from "@/features/statementLines/NoteDialog";
 import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
+import { Pager } from "@/shared/components/Pager";
 import { lastFinalDay } from "@/shared/time/days";
+import { formatInstant } from "@/shared/time/instant";
 
 const noteLimit = 200;
+const pageSize = 20;
 
 type FieldErrors = { closedThrough?: string[]; note?: string[] };
 
@@ -65,6 +69,56 @@ function CloseDateLine({ closedThrough }: { closedThrough: string | null }) {
   );
 }
 
+function utcDateText(date: string | null) {
+  return date ? `${date} UTC` : "None";
+}
+
+/** CL9: the changes, the newest first as the server gives them, 20 to a page. */
+function ChangesList({ page, onPage }: { page: number; onPage: (page: number) => void }) {
+  const { data, isLoading } = useGetCloseDateChangesQuery({ page, pageSize });
+  if (isLoading || !data) {
+    return <Muted>Loading…</Muted>;
+  }
+  if (data.totalCount === 0) {
+    return <Muted>The close date has never been changed.</Muted>;
+  }
+  return (
+    <>
+      <Card className="gap-0 py-0">
+        <CardContent className="px-0">
+          <Table aria-label="Changes">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Changed</TableHead>
+                <TableHead>Change</TableHead>
+                <TableHead>From</TableHead>
+                <TableHead>To</TableHead>
+                <TableHead>Note</TableHead>
+                <TableHead>By</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {data.items.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>{formatInstant(item.changedAt)}</TableCell>
+                  <TableCell>{item.kind === "Reopen" ? "Reopening" : "Close"}</TableCell>
+                  <TableCell>{utcDateText(item.closedThroughBefore)}</TableCell>
+                  <TableCell>{utcDateText(item.closedThroughAfter)}</TableCell>
+                  <TableCell className="whitespace-normal">{item.note ?? "—"}</TableCell>
+                  <TableCell>{item.changedBy.name}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      {data.totalCount > pageSize ? (
+        <Pager page={page} pageSize={pageSize} totalCount={data.totalCount} onPage={onPage} />
+      ) : null}
+    </>
+  );
+}
+
 /** adviser-portal-period-close CL1–CL9: the close date, the change form and the list of changes. TenantAdmin. */
 export function PeriodClosePage() {
   const { closedThrough: current, loaded } = useClosedThrough(true);
@@ -75,6 +129,7 @@ export function PeriodClosePage() {
   const [messages, setMessages] = useState<string[]>([]);
   const [done, setDone] = useState<string | null>(null);
   const [removing, setRemoving] = useState(false);
+  const [page, setPage] = useState(1);
   const [changeCloseDate, { isLoading }] = useChangeCloseDateMutation();
 
   const latest = lastFinalDay();
@@ -113,6 +168,7 @@ export function PeriodClosePage() {
     try {
       await changeCloseDate({ closedThrough: date, note: trimmed.length === 0 ? null : trimmed }).unwrap();
       setDone(kind === "Close" ? `Closed through ${date} UTC.` : `The close date is now ${date} UTC.`);
+      setPage(1);
       setDate("");
       setNote("");
       setFieldErrors({});
@@ -131,6 +187,7 @@ export function PeriodClosePage() {
     try {
       await changeCloseDate({ closedThrough: null, note: why }).unwrap();
       setDone("The close date was removed.");
+      setPage(1);
       setMessages([]);
     } catch (error: unknown) {
       const result = problemOf(error);
@@ -232,6 +289,9 @@ export function PeriodClosePage() {
             </Muted>
           </CardContent>
         </Card>
+      </Section>
+      <Section title="Changes">
+        <ChangesList page={page} onPage={setPage} />
       </Section>
       <NoteDialog
         open={removing}
