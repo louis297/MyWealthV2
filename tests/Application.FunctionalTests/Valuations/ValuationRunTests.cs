@@ -178,7 +178,7 @@ public class ValuationRunTests : TestBase
     }
 
     [Test]
-    public async Task AnExternalAccount_IsNeverStored()
+    public async Task AnExternalAccount_InATenantWithNoCloseDate_IsNotStored()
     {
         var world = await CreateAsync();
 
