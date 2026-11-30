@@ -330,6 +330,63 @@ describe("AccountValuationPage", () => {
     });
   });
 
+  describe("the totals (VD8)", () => {
+    function total(label: string) {
+      return screen.getByText(label, { selector: "dt" }).parentElement!.querySelector("dd")!.textContent;
+    }
+
+    it("shows Cash, Holdings and Total in the Account's currency", async () => {
+      renderPage(`${pagePath}?date=2026-03-25`, server({ account: account(), live: (date) => json(valuation({ date })) }));
+
+      await screen.findByText("Total", { selector: "dt" });
+      await waitFor(() => expect(total("Cash")).toBe("500.00 USD"));
+      expect(total("Holdings")).toBe("2,080.00 USD");
+      expect(total("Total")).toBe("2,580.00 USD");
+    });
+
+    it("shows the stored totals of a stored day in the Account's currency", async () => {
+      renderPage(
+        `${pagePath}?date=2026-08-05`,
+        server({
+          account: custodial(),
+          stored: (date) => json(stored({ date, cash: 1000, holdingsValue: 5610, total: 6610 })),
+        }),
+      );
+
+      await screen.findByText("Total", { selector: "dt" });
+      await waitFor(() => expect(total("Total")).toBe("6,610.00 NZD"));
+      expect(total("Holdings")).toBe("5,610.00 NZD");
+      expect(total("Cash")).toBe("1,000.00 NZD");
+    });
+
+    it.each([
+      [1, "1 holding is not valued. Holdings and Total leave it out."],
+      [3, "3 holdings are not valued. Holdings and Total leave them out."],
+    ])("says how many holdings are not valued (%i)", async (count, sentence) => {
+      renderPage(
+        `${pagePath}?date=2026-03-25`,
+        server({ account: account(), live: (date) => json(valuation({ date, complete: false, unvaluedCount: count })) }),
+      );
+
+      expect(await screen.findByText(sentence)).toBeInTheDocument();
+    });
+
+    it("says there are no holdings, and still shows the cash and the total", async () => {
+      renderPage(
+        `${pagePath}?date=2026-03-25`,
+        server({
+          account: account(),
+          live: (date) => json(valuation({ date, holdings: [], holdingsValue: 0, total: 500 })),
+        }),
+      );
+
+      expect(await screen.findByText("No holdings on this day.")).toBeInTheDocument();
+      await waitFor(() => expect(total("Cash")).toBe("500.00 USD"));
+      expect(total("Total")).toBe("500.00 USD");
+      expect(screen.queryByText(/not valued/)).not.toBeInTheDocument();
+    });
+  });
+
   describe("the day picker (VD2, VD3)", () => {
     const external = () => server({ account: account(), live: (date) => json(valuation({ date })) });
     const dayInput = () => screen.getByLabelText("Day (UTC)");

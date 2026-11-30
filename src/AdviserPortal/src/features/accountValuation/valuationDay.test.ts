@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayEndText, dayRefusal, pageDay, whichRead } from "@/features/accountValuation/valuationDay";
+import { dayEndText, dayRefusal, pageDay, unvaluedSentence, whichRead } from "@/features/accountValuation/valuationDay";
 
 // 16:00 on 30 November 2026 in New Zealand; 2026-11-30 in UTC.
 const now = new Date("2026-11-30T03:00:00Z");
@@ -63,5 +63,12 @@ describe("whichRead (VD4)", () => {
   it("reads the ledger on an External account every day", () => {
     expect(whichRead({ custodyMode: "External", valuedThrough: "2026-08-06" }, "2026-08-05", false)).toBe("ledger");
     expect(whichRead({ custodyMode: "External", valuedThrough: null }, "2026-08-05", true)).toBe("ledger");
+  });
+});
+
+describe("unvaluedSentence (VD8)", () => {
+  it("is singular for one holding and plural for more", () => {
+    expect(unvaluedSentence(1)).toBe("1 holding is not valued. Holdings and Total leave it out.");
+    expect(unvaluedSentence(3)).toBe("3 holdings are not valued. Holdings and Total leave them out.");
   });
 });

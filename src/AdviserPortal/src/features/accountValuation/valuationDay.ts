@@ -43,3 +43,8 @@ export function whichRead(
     ? "stored"
     : "ledger";
 }
+
+/** VD8: the sentence under the totals when `complete` is false. */
+export function unvaluedSentence(_count: number): string {
+  return "";
+}
