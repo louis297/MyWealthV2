@@ -282,6 +282,83 @@ public class GetLedgerCheckTests : TestBase
     }
 
     [Test]
+    public async Task ATenantAdmin_GetsTheBodyASystemAdminGets_ForEveryAccountOfTheTenant_AndTheReadWritesNothing()
+    {
+        // tenant-admin-ledger-reads R4, R8: the whole Tenant, both custody modes, two Customers, a Closed Account.
+        var world = await MigrationWorld.CreateAsync();
+        await MigrationBatchHttp.PostedAsync(world);
+        var tenant = world.Tenant;
+        var pat = await TestApp.CreatePersonAsync(
+            UserRole.Customer, "Pat", "pat@north-advisory.example", "Password1!", tenant.Id, world.Bank.Adviser.Id);
+        var e1 = await AccountHttp.OpenAccountAsync(world.TenantAdmin, world.Bank.Customer.PublicId, "E1", "Brokerage", "USD");
+        var aaa = await CustodialHttp.CreateInstrumentAsync(world.TenantAdmin, "AAA", "USD", price: null);
+        var s1 = await PostAsync(world.TenantAdmin, Security(e1, "StockIn", aaa, 100m, "2026-02-02T01:00:00Z", cost: 1000m));
+        await PostAsync(world.TenantAdmin, Security(e1, "StockIn", aaa, 100m, "2026-02-03T01:00:00Z", cost: 2000m));
+        await PostAsync(world.TenantAdmin, Security(e1, "StockOut", aaa, 100m, "2026-02-04T01:00:00Z"));
+        await InsertReversalBeforeTheGuardAsync(s1, new DateTimeOffset(2026, 2, 5, 1, 0, 0, TimeSpan.Zero));
+        await Example2Async(world.TenantAdmin, world.Bank.Customer.PublicId);
+        var e3 = await Example3Async(world.TenantAdmin, pat.PublicId);
+        await TaxYears.TaxYearHttp.CloseAccountAsync(e3.AccountId);
+        var before = await LedgerStateAsync(tenant.Id);
+
+        var response = await GetAsync(world.TenantAdmin, tenant.PublicId);
+        var content = await response.Content.ReadAsStringAsync();
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.OK, content);
+        using var json = JsonDocument.Parse(content);
+        var asTenantAdmin = json.RootElement.Clone();
+        var asSystemAdmin = await ReadAsync(tenant.PublicId);
+
+        (await LedgerStateAsync(tenant.Id)).ShouldBe(before);
+        WithoutReadAt(asTenantAdmin).ShouldBe(WithoutReadAt(asSystemAdmin));
+        asTenantAdmin.GetProperty("tenantId").GetGuid().ShouldBe(tenant.PublicId);
+        Checked(asTenantAdmin).ShouldBe((5, 4));
+        HoldingRows(asTenantAdmin).Count.ShouldBe(3);
+        AccountRows(asTenantAdmin).ShouldHaveSingleItem().GetProperty("account").GetProperty("id").GetGuid().ShouldBe(e3.AccountId);
+    }
+
+    [Test]
+    public async Task Example2OfTheTenantAdminReads_ALookBeforeAClose()
+    {
+        // tenant-admin-ledger-reads example 2: Tara reads the check, corrects the fault and the cash step with the writes
+        // she has, and the cost that differs agrees after a SystemAdmin's repair.
+        var (acme, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        var tara = tokens.AccessToken;
+        var e3 = await Example3Async(tara, customer.PublicId);
+        var e2 = await Example2Async(tara, customer.PublicId);
+
+        var first = await ReadAsTenantAdminAsync(tara, acme.PublicId);
+        HoldingRows(first).Select(row => (row.GetProperty("account").GetProperty("id").GetGuid(), row.GetProperty("status").GetString()))
+            .ShouldBe([(e2.AccountId, "CostDiffers"), (e3.AccountId, "Fault")]);
+        AccountRows(first).ShouldHaveSingleItem().GetProperty("account").GetProperty("id").GetGuid().ShouldBe(e3.AccountId);
+
+        (await CustodialHttp.ReverseAsync(tara, e3.C2)).StatusCode.ShouldBe(System.Net.HttpStatusCode.Created);
+        await PostAsync(tara, Security(e3.AccountId, "StockOut", e3.InstrumentId, 20m, "2026-06-11T01:00:00Z"));
+        (await CustodialHttp.ReverseAsync(tara, e3.K2)).StatusCode.ShouldBe(System.Net.HttpStatusCode.Created);
+        await PostAsync(tara, Cash(e3.AccountId, "TransferOut", -400m, "2026-06-11T02:00:00Z"));
+
+        var second = await ReadAsTenantAdminAsync(tara, acme.PublicId);
+        HoldingRows(second).ShouldHaveSingleItem().GetProperty("account").GetProperty("id").GetGuid().ShouldBe(e2.AccountId);
+        AccountRows(second).ShouldBeEmpty();
+
+        await LedgerReplays.LedgerReplayHttp.RepairAsync(acme.PublicId, e2.AccountId);
+
+        var third = await ReadAsTenantAdminAsync(tara, acme.PublicId);
+        third.GetProperty("agrees").GetBoolean().ShouldBeTrue();
+    }
+
+    private static async Task<JsonElement> ReadAsTenantAdminAsync(string token, Guid tenantId)
+    {
+        var response = await GetAsync(token, tenantId);
+        var content = await response.Content.ReadAsStringAsync();
+        response.StatusCode.ShouldBe(System.Net.HttpStatusCode.OK, content);
+        using var json = JsonDocument.Parse(content);
+        return json.RootElement.Clone();
+    }
+
+    private static string WithoutReadAt(JsonElement check) =>
+        string.Join("\n", check.EnumerateObject().Where(property => property.Name != "ledgerReadAt").Select(property => property.ToString()));
+
+    [Test]
     public async Task AnExternalAccountWithAReversedMistakeAndItsCorrection_IsNotListed()
     {
         // Backdated entries example 7 and R33: on an External account the cash walk leaves a reversed pair out.

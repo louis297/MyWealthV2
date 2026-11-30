@@ -6,7 +6,10 @@ using static MyWealthV2.Application.FunctionalTests.LedgerChecks.LedgerCheckHttp
 
 namespace MyWealthV2.Application.FunctionalTests.LedgerChecks;
 
-/// <summary>Ledger-check R1, R24 and §8.2: who may read the check, the 404 and 400 cases, and two tenants.</summary>
+/// <summary>
+/// Ledger-check R1, R24 and §8.2, and tenant-admin-ledger-reads R1–R3, R6, R7 (example 1 rows 1 to 4): who may read
+/// the check, the 404 and 400 cases, and two tenants.
+/// </summary>
 [Parallelizable]
 public class GetLedgerCheckAccessTests : TestBase
 {
@@ -26,12 +29,12 @@ public class GetLedgerCheckAccessTests : TestBase
     }
 
     [Test]
-    public async Task TenantAdminAdviserAndCustomer_Return403()
+    public async Task AdviserAndCustomer_Return403()
     {
-        var (tenant, adviser, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        // tenant-admin-ledger-reads R1: an Adviser and a Customer still cannot read the check.
+        var (tenant, adviser, customer, _) = await AccountHttp.SignInTenantAdmin();
         var tokensOfOthers = new[]
         {
-            tokens.AccessToken,
             (await TestApp.IssueAccessTokenAsync(adviser)).AccessToken,
             (await TestApp.IssueAccessTokenAsync(customer)).AccessToken
         };
@@ -40,6 +43,68 @@ public class GetLedgerCheckAccessTests : TestBase
         {
             (await GetAsync(token, tenant.PublicId)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         }
+    }
+
+    [Test]
+    public async Task ATenantAdmin_ReadsTheCheckOfTheOwnTenant_AndAnyOtherIdIs404()
+    {
+        // tenant-admin-ledger-reads example 1 rows 1 and 3; R3, R6.
+        var (acme, _, acmeCustomer, tara) = await AccountHttp.SignInTenantAdmin();
+        var (birch, _, _, ben) = await AccountHttp.SignInTenantAdmin(
+            "Birch Advisory", "birch-advisory", "ben@birch.example",
+            adviserEmail: "ann@birch.example", customerEmail: "ned@birch.example");
+        await Example3Async(tara.AccessToken, acmeCustomer.PublicId);
+        var system = await TenantHttp.SignInSystemAdmin();
+
+        var own = await GetAsync(tara.AccessToken, acme.PublicId);
+        own.StatusCode.ShouldBe(HttpStatusCode.OK, await own.Content.ReadAsStringAsync());
+        var birchOwn = await GetAsync(ben.AccessToken, birch.PublicId);
+        birchOwn.StatusCode.ShouldBe(HttpStatusCode.OK, await birchOwn.Content.ReadAsStringAsync());
+
+        var otherTenant = await GetAsync(tara.AccessToken, birch.PublicId);
+        var noTenant = await GetAsync(tara.AccessToken, Guid.NewGuid());
+        var acmeForBen = await GetAsync(ben.AccessToken, acme.PublicId);
+
+        otherTenant.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        noTenant.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        acmeForBen.StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await GetAsync(system.AccessToken, acme.PublicId)).StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await GetAsync(system.AccessToken, birch.PublicId)).StatusCode.ShouldBe(HttpStatusCode.OK);
+    }
+
+    [Test]
+    public async Task ATenantAdmin_WithAnAccountId_OfTheOwnTenantIs200_OfAnotherTenant404_AndNotAGuid400()
+    {
+        // tenant-admin-ledger-reads example 1 rows 2 and 4; R7.
+        var (acme, _, acmeCustomer, tara) = await AccountHttp.SignInTenantAdmin();
+        var (birch, _, _, ben) = await AccountHttp.SignInTenantAdmin(
+            "Birch Advisory", "birch-advisory", "ben@birch.example",
+            adviserEmail: "ann@birch.example", customerEmail: "ned@birch.example");
+        var e2 = await Example2Async(tara.AccessToken, acmeCustomer.PublicId);
+
+        var own = await GetAsync(tara.AccessToken, acme.PublicId, e2.AccountId.ToString());
+        own.StatusCode.ShouldBe(HttpStatusCode.OK, await own.Content.ReadAsStringAsync());
+        (await GetAsync(tara.AccessToken, birch.PublicId, e2.AccountId.ToString())).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await GetAsync(ben.AccessToken, birch.PublicId, e2.AccountId.ToString())).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await GetAsync(tara.AccessToken, acme.PublicId, Guid.NewGuid().ToString())).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+
+        var notAGuid = await GetAsync(tara.AccessToken, acme.PublicId, "not-a-guid");
+        notAGuid.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CustodialHttp.ErrorsAsync(notAGuid)).ShouldContainKey("AccountId");
+    }
+
+    [Test]
+    public async Task ATenantAdminOfADisabledTenant_Returns403_AndASystemAdminStillReadsIt()
+    {
+        // tenant-admin-ledger-reads R2, R3; ledger-check R1: a disabled Tenant is read by a SystemAdmin like any other.
+        var (tenant, _, _, tokens) = await AccountHttp.SignInTenantAdmin();
+        var system = await TenantHttp.SignInSystemAdmin();
+        (await GetAsync(tokens.AccessToken, tenant.PublicId)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await BankFeed.TenantDisabler.DisableAsync(tenant.Id);
+
+        (await GetAsync(tokens.AccessToken, tenant.PublicId)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+        (await GetAsync(system.AccessToken, tenant.PublicId)).StatusCode.ShouldBe(HttpStatusCode.OK);
     }
 
     [Test]
