@@ -3,7 +3,7 @@ title: Adviser Portal
 status: review
 language: en
 created: 2026-09-12
-updated: 2026-11-15
+updated: 2026-11-30
 related:
   - ../README.md
   - ../function-plan.md
@@ -25,6 +25,7 @@ Phase 1 frontend lives here. Customer Portal lives in [../customer-portal/](../c
 | [adviser-portal-reports.md](adviser-portal-reports.md) | Phase 3 Reports UI (accepted). Detailed page contract for Customer page section + Reports tab (routes, field bindings, states, polling, acceptance). |
 | [adviser-portal-portfolios.md](adviser-portal-portfolios.md) | Phase 2 Portfolios UI (accepted). List / create / edit / disable, assign / unassign, manual and bulk rebalance, trade lock. Consumes landed portfolios feature. |
 | [adviser-portal-fees.md](adviser-portal-fees.md) | Fees UI (accepted, landed 2026-11-15). Trade fee schedules list / create / edit / delete, and fee display on the transaction and account pages. Consumes [trade-fees](../features/trade-fees.md). |
+| [adviser-portal-period-close.md](adviser-portal-period-close.md) | Period close UI (accepted, landed 2026-11-30). The close date page, the closed period on the entry forms and on Reverse, and the hold reason `PeriodClosed`. Consumes [period-close](../features/period-close.md); no server change. Step 1 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §10.3. |
 | [../features/bff-adviser-portal.md](../features/bff-adviser-portal.md) | Session edge (accepted, landed `5e85e9c`). Not a page spec |
 | [frontend-conventions.md](frontend-conventions.md) | Folder layout, naming, session state, API client |
 | [frontend-implementation-notes.md](frontend-implementation-notes.md) | Page-by-page construction for the current pages cut |

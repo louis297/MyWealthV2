@@ -2,6 +2,8 @@ import { useState } from "react";
 import { Messages } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { kindLabel, ratioText } from "@/features/corporateActions/corporateActionText";
+import { isBookedInClosedPeriod } from "@/features/periodClose/closedPeriod";
+import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
 import { useReverseTransactionMutation } from "@/features/transactions/transactionsApi";
 
 /**
@@ -99,6 +101,18 @@ function problemMessages(error: unknown): string[] {
     return [data.detail];
   }
   return [];
+}
+
+/**
+ * adviser-portal-period-close CL12, CL13: on `/transactions` and the account activity, where D27 offers Reverse, a
+ * Transaction booked in the closed period shows "Closed period" in place of the button. The lists use the copy of the
+ * Tenant item the shell holds; a click on a stale button gets the 400 of period-close R20.
+ */
+export function ListReverseAction({ item }: { item: { id: string; bookedAt: string } }) {
+  const { closedThrough } = useClosedThrough(false);
+  return isBookedInClosedPeriod(item.bookedAt, closedThrough)
+    ? <span className="text-muted-foreground text-sm">Closed period</span>
+    : <ReverseTransactionButton id={item.id} />;
 }
 
 export function ReverseTransactionButton({ id }: { id: string }) {

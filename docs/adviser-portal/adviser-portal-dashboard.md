@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-10-12
-updated: 2026-11-29
+updated: 2026-11-30
 related:
   - ../features/client-money-accounts.md
   - README.md
@@ -132,6 +132,7 @@ Routes added by the Custodial flows. Each is described by its acceptance rows:
 | `/custody-movements` | TenantAdmin | D90 |
 | `/custodian-reconciliations`, `/custodian-reconciliations/:id` | TenantAdmin | D91, D92 |
 | `/rebalances`, `/rebalances/:id` | TenantAdmin, Adviser | [adviser-portal-portfolios.md](adviser-portal-portfolios.md) P14–P20 |
+| `/period-close` | TenantAdmin | [adviser-portal-period-close.md](adviser-portal-period-close.md) CL1–CL9 |
 
 TransferIn and TransferOut reuse `/accounts/:id/transactions/new`. The route set does not change for external cash in and cash out. An internal transfer has its own page because its body names two Accounts.
 
@@ -159,7 +160,7 @@ Unchanged from the BFF cut. Probe is still `GET /api/users/me`. 401 does not ref
 | D10 | Adviser posts a Buy on an Open External Brokerage account with the price it was executed at (D22); cash and quantity update. A 400 is shown on the form. On a Custodial account a trade is an order (D69). |
 | D11 | Adviser posts a Sell that would take quantity or cash negative → 400; original stays. Successful Sell reduces quantity at average cost and increases cash. |
 | D12 | Adviser posts StockIn / StockOut (no cash) and Split / Bonus / Scrip (new total quantity, cost unchanged). The Split / Bonus / Scrip quantity is labelled "New total quantity from the booked date", with the help text "The quantity the holding had after this event, on the date you book it."; the form does not compare it with the quantity held now ([backdated-entries](../features/backdated-entries.md) R14). Wrong body fields → 400. |
-| D13 | Adviser reverses a posted Buy / Sell / Split. Original remains; new reverse transaction appears. The Reverse button is hidden when `reversedByTransactionId` is not null or `type` is `Reversal`. Already reversed → 400. A transaction can be reversed whatever was posted after it. A reverse that the reverse check refuses → 400 (a later transaction needs its shares or its cash, or a later split counted it); the page shows the sentence the same way ([reverse-in-any-order](../features/reverse-in-any-order.md) R30). Idempotency-Key required; replay returns the same id. |
+| D13 | Adviser reverses a posted Buy / Sell / Split. Original remains; new reverse transaction appears. The Reverse button is hidden when `reversedByTransactionId` is not null or `type` is `Reversal`. Already reversed → 400. A transaction can be reversed whatever was posted after it. A reverse that the reverse check refuses → 400 (a later transaction needs its shares or its cash, or a later split counted it); the page shows the sentence the same way ([reverse-in-any-order](../features/reverse-in-any-order.md) R30). Reverse is not offered for a Transaction booked in the closed period (period close, CL12, CL13). Idempotency-Key required; replay returns the same id. |
 | D14 | Forms omit `tenantId` for TenantAdmin / Adviser. Closed account or Disabled Customer on create / reverse → 400. Bank / Cash refuse security types. |
 
 ---
@@ -191,7 +192,7 @@ A Custodial account can be opened, and the write forms follow the account's cust
 | --- | --- |
 | D17 | The New account form (`/customers/:id/accounts/new`) has a required "Custody" choice with two options: "External — held elsewhere" and "Custodial — held on the platform". Nothing is preselected, and the form cannot be submitted until one is chosen. Choosing Custodial sets Type to Brokerage and disables the Type control; choosing External enables it again. `POST /accounts` carries the chosen `custodyMode`. |
 | D18 | The action buttons on `/accounts/:id` and the type selector on `/accounts/:id/transactions/new` offer only what the manual entry matrix allows for the account's custody mode (custody-modes §4.2). An External account offers every hand type. A Custodial account offers none of them: its actions are Transfer and Convert (D19, D20), Withdraw (D44), Place order (D69), Transfer securities (D86), Adjust for a TenantAdmin (D28) and Close (D53). The portal keeps its own copy of the matrix with the refusal messages of custody-modes §4.2.1; when the server still refuses a type, the form shows the sentence of the 400. |
-| D19 | On a Custodial account the transaction form, the transfer form and the convert form have no "Booked at" input and send no `bookedAt`. The quote request of the convert form sends none either. The forms show "Booked when posted." where the input was. On an External account the input stays and is required. |
+| D19 | On a Custodial account the transaction form, the transfer form and the convert form have no "Booked at" input and send no `bookedAt`. The quote request of the convert form sends none either. The forms show "Booked when posted." where the input was. On an External account the input stays and is required; when the Tenant has a close date it has a hint and a lower bound, the first open instant (period close, CL10, CL11). |
 | D20 | On `/accounts/:id/transfer` and `/accounts/:id/convert`, an Account whose custody mode differs from the source Account's stays listed, greyed out, with the reason "Different custody mode", like the existing Closed and currency reasons. |
 
 Portfolio controls on the account page: [adviser-portal-portfolios](adviser-portal-portfolios.md) P13.
@@ -241,7 +242,7 @@ Field rules: [transaction-source](../features/transaction-source.md). D27 narrow
 | ID | Behaviour |
 | --- | --- |
 | D26 | `/transactions/:id` shows a "Source" line under the type, from the item's `source.kind`: "Entered by hand" for `Manual`, "Rebalance" for `Rebalance`, "Test seed" for `Seed`. The source id is not shown. No other page shows the source. Labels of the kinds added later: `BankFeed` "Bank feed" (D38), `Payment` "Withdrawal" (D48), `AccountClosure` "Account closure" (D57), `InterestRun` "Interest run" (D61), `CorporateAction` "Corporate action" (D68, D100), `OrderFill` "Order" (D74), `Migration` "Migration batch" (D85), `InKindTransfer` "In-kind transfer" (D93), `AdjustmentRequest` "Adjustment request" (D106). |
-| D27 | Reverse is offered on `/transactions`, `/transactions/:id` and the recent activity of `/accounts/:id` only when the item is not a `Reversal`, has no `reversedByTransactionId`, its `source.kind` is `Manual`, and its type is not `Adjustment`. The portal does not read the custody mode for this rule, so it also hides Reverse on a `Seed` or `Rebalance` Transaction of an External account, which the server would accept. A 400 from reverse shows its sentence. |
+| D27 | Reverse is offered on `/transactions`, `/transactions/:id` and the recent activity of `/accounts/:id` only when the item is not a `Reversal`, has no `reversedByTransactionId`, its `source.kind` is `Manual`, its type is not `Adjustment`, and it is not booked in the closed period (period close, CL12, CL13). The portal does not read the custody mode for this rule, so it also hides Reverse on a `Seed` or `Rebalance` Transaction of an External account, which the server would accept. A 400 from reverse shows its sentence. |
 
 ---
 
@@ -390,7 +391,7 @@ Field rules: [trade-settlement](../features/trade-settlement.md).
 | ID | Behaviour |
 | --- | --- |
 | D76 | A TenantAdmin sees a nav item "Trade settlements" (`/trade-settlements`); an Adviser does not. The list: Settled date, Broker reference, Currency, Trades, Net ("Pay broker 1,001.50" or "Receive 2,340.00"), Status, with a status filter, default "Open". Labels: AwaitingPayment "Paying the broker", AwaitingReceipt "Waiting for the broker's payment", Completed "Completed", PaymentFailed "Payment failed", Disputed "Figures differ", SetAside "Set aside". `/trade-settlements/:id` shows the platform's and the broker's figures side by side (a difference in red), the fills with links to their orders, the payments with the labels of D46, the failure ("The bank refused the payment: <reason>", "The bank returned the payment: <reason>", "The broker connection has no bank account in <currency>"), the matched statement line as a link, and the set-aside note. "Pay again" on `PaymentFailed`; "Set aside" with a required note and the sentence "The platform stops waiting for this settlement. Its trades are then shown in the bank reconciliation as not settled through the trust account." |
-| D77 | The fills table of `/orders/:id` (D72) shows a broken fill struck through with "Cancelled by the broker <date>: <reason>" and, by outcome: Reversed "Reversed" with a link to the Reversal; NotPosted "Was not booked"; NotApplied "Could not be reversed" with the reason (AccountClosed "The account is closed", LaterActivity "Later activity on this holding", InsufficientCash "The proceeds have been spent") and, for a TenantAdmin, "Correct the account with an adjustment, then mark this resolved." with a "Mark resolved" action that takes a note; ResolvedByHand "Resolved by <name>". "Needs attention" (D71) also marks an order with a NotApplied break. `/transactions/:id` of a broken fill shows "Cancelled by the broker" in the Trade section (D74). The Close account page shows the new refusal. |
+| D77 | The fills table of `/orders/:id` (D72) shows a broken fill struck through with "Cancelled by the broker <date>: <reason>" and, by outcome: Reversed "Reversed" with a link to the Reversal; NotPosted "Was not booked"; NotApplied "Could not be reversed" with the reason (AccountClosed "The account is closed", LaterActivity "Later activity on this holding", InsufficientCash "The proceeds have been spent", PeriodClosed "The trade is in a closed period") and, for a TenantAdmin, "Correct the account with an adjustment, then mark this resolved." with a "Mark resolved" action that takes a note, and for PeriodClosed also "Moving the close date back does not reverse this trade." (period close, CL14); ResolvedByHand "Resolved by <name>". "Needs attention" (D71) also marks an order with a NotApplied break. `/transactions/:id` of a broken fill shows "Cancelled by the broker" in the Trade section (D74). The Close account page shows the new refusal. |
 | D78 | Bank receipts pages (D34, D50): method label Settlement "Trade settlement" with a link to it for a TenantAdmin; reason label SettlementMismatch "Does not match the trade settlement", with the sentence "Return it to the broker, or ignore it with a note." Bank reconciliation (D51): kind labels UnsettledTrades "Trades waiting for settlement", TradesNeedingAction "Trades that need action" (linking to `/trade-settlements?open=true`), UnbookedFills "Settled trades not booked yet", TradeFees "Trade fees held in the trust account"; Trades becomes "Trades not settled through the trust account"; under the items, "Open trade settlements: <n>, net <amount>". |
 
 ---
@@ -499,6 +500,10 @@ Field rules: [backdated-entries](../features/backdated-entries.md). Calls: `GET 
 | D114 | `/transactions/:id` lists the security legs of the item, each with its quantity and its cost in the cost currency. A leg with `restated` shows "Cost restated. Posted as <postedCost>." under its cost, the posted cost without its sign and with 2 decimal places ("Posted as 400.00."). |
 | D115 | `/transactions/:id` of a Transaction with `ledgerReplay` shows "This entry changed the cost of <restatedLegs> later sales." ("1 later sale" for one), or "This reversal changed the cost of …" on a `Reversal`. The transactions list shows no mark. |
 
+### Period close
+
+Field rules: [period-close](../features/period-close.md). Page scope, bindings and acceptance: [adviser-portal-period-close.md](adviser-portal-period-close.md) (CL1–CL15). It adds the route `/period-close` (TenantAdmin), the hint and the lower bound of "Booked at" on an External account (D19), the closed period in the Reverse conditions (D13, D27) and the label of the hold reason `PeriodClosed` (D77). The rows here are not repeated there.
+
 ## Tests
 
 Portal tests assert routes, role visibility, and that the Dashboard consumes the net-worth shape. Do not re-prove backend isolation or net-worth aggregation rules here.
@@ -549,3 +554,4 @@ What changed in this file after it was accepted. Each row is a subsection of "Ac
 | 2026-11-27 | [external-income](../features/external-income.md) | Income on External accounts |
 | 2026-11-29 | [backdated-entries](../features/backdated-entries.md) | D12: the label of the split form. Backdated entries on External accounts (D114, D115) |
 | 2026-11-29 | [reverse-in-any-order](../features/reverse-in-any-order.md) | D13: the refusals of a reverse |
+| 2026-11-30 | [adviser-portal-period-close](adviser-portal-period-close.md) | Routes: `/period-close`. D13, D27: not offered in the closed period. D19: the hint and the lower bound of "Booked at". D77: `PeriodClosed`. Period close |

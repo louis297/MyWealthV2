@@ -520,7 +520,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 None in this slice. No Adviser Portal page sets the close date; a TenantAdmin calls the routes through the Adviser Portal BFF, which gets the prefix `/period-close` on its allow-list ([bff-adviser-portal](bff-adviser-portal.md) R20). The entry forms and the Reverse button do not change: a refused request shows the message of R34, as every other 400 of these routes does. `closedThrough` is on the Tenant item the portal shell already reads.
 
-A settings page for the close date, a hint under the `bookedAt` field, and a Reverse button that is hidden for a closed Transaction are page contract work under [docs/adviser-portal/](../adviser-portal/), not part of this slice. The Customer Portal and the Back Office do not change.
+A settings page for the close date, a hint under the `bookedAt` field, and a Reverse button that is hidden for a closed Transaction are page contract work, not part of this slice. They are [adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md) (accepted 2026-11-30). The Customer Portal and the Back Office do not change.
 
 ### 9.1 Seeds and hosting
 
@@ -603,7 +603,7 @@ Still open, not this slice:
 - Stored valuations of External accounts for closed days, with a floor on a reopening ([valuation-run](valuation-run.md); valuation-roadmap Q6)
 - A closed tax year on the tax year read and on the FIF report and the income summary ([tax-year-events](tax-year-events.md), [fif-report](fif-report.md); fif-roadmap Q15)
 - A guard on price and rate rows of a closed day
-- An Adviser Portal page for the close date, the hint at `bookedAt`, and the Reverse button of a closed Transaction
+- An Adviser Portal page for the close date, the hint at `bookedAt`, and the Reverse button of a closed Transaction: [adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md) (accepted 2026-11-30)
 - A read of the ledger check for a TenantAdmin before a close
 - A checkpoint at the close date for the walks
 - Review of a close or a reopening by a second person

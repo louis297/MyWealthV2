@@ -153,3 +153,8 @@ export function canManageCustodyMovements(role: string | null | undefined) {
 export function canManageCustodianReconciliations(role: string | null | undefined) {
   return role === roles.tenantAdmin;
 }
+
+/** period-close.manage: the Period close page (adviser-portal-period-close CL1). */
+export function canManagePeriodClose(role: string | null | undefined) {
+  return role === roles.tenantAdmin;
+}

@@ -74,11 +74,13 @@ export function fillHoldReasonLabel(reason: string | null) {
   }
 }
 
-/** D77: why the platform could not reverse a broken fill (trade-settlement R30). */
+/** D77: why the platform could not reverse a broken fill (trade-settlement R30; period-close R22). */
 export function breakHoldReasonLabel(reason: string | null) {
   switch (reason) {
     case "AccountClosed":
       return "The account is closed";
+    case "PeriodClosed":
+      return "The trade is in a closed period";
     case "LaterActivity":
       return "Later activity on this holding";
     case "InsufficientCash":

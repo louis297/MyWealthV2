@@ -7,6 +7,7 @@ import { Textarea } from "@/components/ui/textarea";
 export function NoteDialog({
   open,
   title,
+  label = "Note",
   warning,
   busy,
   onConfirm,
@@ -14,6 +15,8 @@ export function NoteDialog({
 }: {
   open: boolean;
   title: string;
+  /** The label of the note input; adviser-portal-period-close CL8 asks "Why". */
+  label?: string;
   warning?: string;
   busy?: boolean;
   onConfirm: (note: string) => void;
@@ -49,7 +52,7 @@ export function NoteDialog({
         </DialogHeader>
         <div className="flex flex-col gap-2">
           <label htmlFor="statement-line-note" className="text-sm font-medium">
-            Note
+            {label}
           </label>
           <Textarea
             id="statement-line-note"

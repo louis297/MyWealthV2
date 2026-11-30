@@ -70,6 +70,7 @@ import { BankReconciliationHistoryPage } from "@/features/bankReconciliations/Ba
 import { BankReconciliationOverviewPage } from "@/features/bankReconciliations/BankReconciliationOverviewPage";
 import { StatementLineDetailPage } from "@/features/statementLines/StatementLineDetailPage";
 import { StatementLinesListPage } from "@/features/statementLines/StatementLinesListPage";
+import { PeriodClosePage } from "@/features/periodClose/PeriodClosePage";
 import { ShellLayout } from "@/layouts/ShellLayout";
 
 export const appRoutes: RouteObject[] = [
@@ -182,6 +183,12 @@ export const appRoutes: RouteObject[] = [
               { index: true, element: <TransactionsListPage /> },
               { path: ":id", element: <TransactionDetailPage /> },
             ],
+          },
+          {
+            // adviser-portal-period-close CL1: TenantAdmin only.
+            path: "/period-close",
+            element: <RoleGate allow={[roles.tenantAdmin]} />,
+            children: [{ index: true, element: <PeriodClosePage /> }],
           },
           {
             // D34: an Adviser who opens the route gets the firm administrator sentence from the 403.

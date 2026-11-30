@@ -17,6 +17,9 @@ import { rateLine } from "@/features/transactions/fxFormat";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { WithdrawableCash } from "@/features/accounts/WithdrawableCash";
 import { bookedWhenPosted, differentCustodyMode, isCustodial } from "@/features/accounts/custodyRules";
+import { BookedAtInput } from "@/features/periodClose/BookedAtInput";
+import { bookedAtRefusal, splitBookedAtErrors } from "@/features/periodClose/closedPeriod";
+import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
 import { toUtcIso } from "@/shared/time/instant";
 import { cn } from "cn";
 
@@ -94,6 +97,9 @@ export function CreateFxConversionPage() {
   const [sellText, setSellText] = useState("");
   const [buyText, setBuyText] = useState("");
   const [bookedAt, setBookedAt] = useState("");
+  const [bookedAtErrors, setBookedAtErrors] = useState<string[]>([]);
+  // adviser-portal-period-close CL10, CL15: the form reads the Tenant item again when it opens.
+  const closedPeriod = useClosedThrough(true);
   const [memo, setMemo] = useState("");
   const [reference, setReference] = useState("");
   const [reviewing, setReviewing] = useState(false);
@@ -173,8 +179,11 @@ export function CreateFxConversionPage() {
       if (!bookedAt) {
         problems.push("Booked at is required.");
       }
+      // CL11: a "Booked at" in the closed period is refused at the input and no request is sent.
+      const refused = bookedAtRefusal(bookedAt, closedPeriod.closedThrough);
+      setBookedAtErrors(refused ? [refused] : []);
       setMessages(problems);
-      setReviewing(problems.length === 0);
+      setReviewing(problems.length === 0 && !refused);
       return;
     }
     if (!amountValid) {
@@ -220,10 +229,20 @@ export function CreateFxConversionPage() {
             },
       }).unwrap();
       navigate(`/accounts/${from.id}`);
-    } catch (error: unknown) {
+    } catch (caught: unknown) {
       setReviewing(false);
+      // CL11: a 400 under `errors.BookedAt` is shown at the input, and the Tenant item is read again for the hint.
+      const { error, bookedAt: bookedAtProblems } = splitBookedAtErrors(caught);
+      setBookedAtErrors(bookedAtProblems);
+      if (bookedAtProblems.length > 0) {
+        closedPeriod.refetch();
+      }
       const problems = problemMessages(error);
-      setMessages(problems.length > 0 ? problems : ["Conversion failed. Check the details and try again."]);
+      setMessages(
+        problems.length > 0 || bookedAtProblems.length > 0
+          ? problems
+          : ["Conversion failed. Check the details and try again."],
+      );
       if (isRateChanged(error)) {
         void quote.refetch();
       }
@@ -347,15 +366,15 @@ export function CreateFxConversionPage() {
             {custodial ? (
               <Muted>{bookedWhenPosted}</Muted>
             ) : (
-              <TextField
+              <BookedAtInput
                 id="convert-booked-at"
-                label="Booked at"
-                type="datetime-local"
                 value={bookedAt}
                 onChange={(event) => {
                   setBookedAt(event.target.value);
                   resetReview();
                 }}
+                closedThrough={closedPeriod.closedThrough}
+                errors={bookedAtErrors}
               />
             )}
             <TextField

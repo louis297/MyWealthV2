@@ -7,6 +7,9 @@ import { FieldDescription } from "@/components/ui/field";
 import { SelectItem } from "@/components/ui/select";
 import { useGetAccountHoldingsQuery, useGetAccountQuery } from "@/features/accounts/accountsApi";
 import { allowsManualEntry, isCustodial, transferSentence } from "@/features/accounts/custodyRules";
+import { BookedAtInput } from "@/features/periodClose/BookedAtInput";
+import { bookedAtRefusal, splitBookedAtErrors } from "@/features/periodClose/closedPeriod";
+import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
 import { useGetAccountPortfolioQuery } from "@/features/portfolios/portfoliosApi";
 import { useGetInstrumentsQuery } from "@/features/instruments/instrumentsApi";
 import { useCreateDividendMutation, useCreateTransactionMutation } from "@/features/transactions/transactionsApi";
@@ -161,6 +164,9 @@ export function CreateTransactionPage() {
   const [amount, setAmount] = useState("");
   const [memo, setMemo] = useState("");
   const [bookedAt, setBookedAt] = useState("");
+  const [bookedAtErrors, setBookedAtErrors] = useState<string[]>([]);
+  // adviser-portal-period-close CL10, CL15: the form reads the Tenant item again when it opens.
+  const closedPeriod = useClosedThrough(true);
   const [messages, setMessages] = useState<string[]>([]);
   const [reference, setReference] = useState("");
   const [taxRows, setTaxRows] = useState<TaxRow[]>([]);
@@ -228,7 +234,9 @@ export function CreateTransactionPage() {
         },
       }).unwrap();
       void navigate(`/accounts/${accountId}`);
-    } catch (error: unknown) {
+    } catch (caught: unknown) {
+      const { error, bookedAt: bookedAtProblems } = splitBookedAtErrors(caught);
+      showBookedAtProblems(bookedAtProblems);
       const result = dividendProblem(error);
       setMessages(result.messages);
       setDividendErrors(result.fields);
@@ -237,9 +245,23 @@ export function CreateTransactionPage() {
     }
   }
 
+  /** CL11: a 400 under `errors.BookedAt` is shown at the input, and the Tenant item is read again for the hint. */
+  function showBookedAtProblems(problems: string[]) {
+    setBookedAtErrors(problems);
+    if (problems.length > 0) {
+      closedPeriod.refetch();
+    }
+  }
+
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
     if (!accountId) {
+      return;
+    }
+    // CL11: a "Booked at" in the closed period is refused at the input and no request is sent.
+    const refused = bookedAtRefusal(bookedAt, closedPeriod.closedThrough);
+    setBookedAtErrors(refused ? [refused] : []);
+    if (refused) {
       return;
     }
     if (dividend) {
@@ -310,7 +332,9 @@ export function CreateTransactionPage() {
         }).unwrap();
       }
       void navigate(`/accounts/${accountId}`);
-    } catch (error: unknown) {
+    } catch (caught: unknown) {
+      const { error, bookedAt: bookedAtProblems } = splitBookedAtErrors(caught);
+      showBookedAtProblems(bookedAtProblems);
       const data = typeof error === "object" && error !== null && "data" in error
         ? (error as { data?: { errors?: Record<string, string[]> } }).data
         : undefined;
@@ -544,12 +568,13 @@ export function CreateTransactionPage() {
                     ) : null}
                   </>
                 )}
-                <TextField
+                <BookedAtInput
                   id="transaction-booked-at"
-                  label="Booked at"
-                  type="datetime-local"
                   value={bookedAt}
                   onChange={(event) => setBookedAt(event.target.value)}
+                  closedThrough={closedPeriod.closedThrough}
+                  errors={bookedAtErrors}
+                  onRefused={(message) => setBookedAtErrors([message])}
                   required
                 />
                 <Button type="submit">Post transaction</Button>

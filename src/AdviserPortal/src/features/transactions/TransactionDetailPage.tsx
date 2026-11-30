@@ -19,6 +19,8 @@ import { DividendPostingBlock } from "@/features/corporateActions/DividendPostin
 import { EnteredInterestBlock } from "@/features/interest/EnteredInterestBlock";
 import { InterestPostingBlock } from "@/features/interest/InterestPostingBlock";
 import { useGetTransactionQuery } from "@/features/transactions/transactionsApi";
+import { isBookedInClosedPeriod } from "@/features/periodClose/closedPeriod";
+import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 
 /** backdated-entries D115: the legs a ledger replay caused by this entry or reversal restated. */
@@ -35,6 +37,8 @@ export function TransactionDetailPage() {
   const { id } = useParams();
   const { data, error } = useGetTransactionQuery(id ?? "", { skip: !id });
   const role = useAppSelector((state) => state.session.currentUser?.role);
+  // adviser-portal-period-close CL15: the page reads the Tenant item again when it opens.
+  const { closedThrough } = useClosedThrough(true);
   const currencies = useGetCurrenciesQuery();
   const places = (code: string) => currencies.data?.find((item) => item.code === code)?.decimalPlaces;
 
@@ -153,7 +157,23 @@ export function TransactionDetailPage() {
               // backdated-entries D115.
               <p className="text-muted-foreground text-sm">{laterSalesSentence(data.type, data.ledgerReplay.restatedLegs)}</p>
             ) : null}
-            {canReverse(data) ? <ReverseTransactionButton id={data.id} /> : null}
+            {canReverse(data) ? (
+              isBookedInClosedPeriod(data.bookedAt, closedThrough) ? (
+                // adviser-portal-period-close CL13.
+                <div className="flex flex-col items-start gap-1">
+                  <p className="text-muted-foreground text-sm">
+                    {`Booked in a period that is closed through ${closedThrough} UTC, so it cannot be reversed. Enter the correction as a new transaction.`}
+                  </p>
+                  {role === roles.tenantAdmin ? (
+                    <Link to="/period-close" className={recordLinkClass}>
+                      Period close
+                    </Link>
+                  ) : null}
+                </div>
+              ) : (
+                <ReverseTransactionButton id={data.id} />
+              )
+            ) : null}
             {data.cash.length > 0 ? (
               <Table aria-label="Cash legs">
                 <TableHeader>

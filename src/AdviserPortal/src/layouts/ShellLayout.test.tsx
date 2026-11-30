@@ -122,6 +122,21 @@ describe("ShellLayout", () => {
     expect(screen.queryByRole("link", { name: "Advisers" })).not.toBeInTheDocument();
   });
 
+  it("shows Period close right after Transactions for a TenantAdmin only (period close CL1)", () => {
+    renderShell(user());
+
+    const labels = screen.getAllByRole("link").map((link) => link.textContent);
+    expect(labels.indexOf("Period close")).toBe(labels.indexOf("Transactions") + 1);
+    expect(screen.getByRole("link", { name: "Period close" })).toHaveAttribute("href", "/period-close");
+  });
+
+  it("hides Period close for an Adviser (period close CL1)", () => {
+    renderShell(user({ role: "adviser", name: "Sam Reed" }));
+
+    expect(screen.getByRole("link", { name: "Transactions" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Period close" })).not.toBeInTheDocument();
+  });
+
   it.each([
     ["TenantAdmin", "tenantAdmin"],
     ["Adviser", "adviser"],

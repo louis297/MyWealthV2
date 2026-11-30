@@ -24,6 +24,7 @@ import {
   PackageIcon,
   PencilLineIcon,
   PackageSearchIcon,
+  CalendarCheckIcon,
 } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useAppSelector } from "@/app/hooks";
@@ -71,6 +72,7 @@ import {
   canManageAdjustments,
   canManageCustodyMovements,
   canManageCustodianReconciliations,
+  canManagePeriodClose,
 } from "@/features/session/roles";
 import { useGetCustodyMovementsQuery } from "@/features/custodyMovements/custodyMovementsApi";
 import { useGetAdjustmentRequestsQuery } from "@/features/adjustmentRequests/adjustmentRequestsApi";
@@ -148,6 +150,13 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
       label: "Transactions",
       icon: ArrowLeftRightIcon,
       visible: canAccessTransactions(role),
+    },
+    {
+      // adviser-portal-period-close CL1: after Transactions, TenantAdmin only.
+      to: "/period-close",
+      label: "Period close",
+      icon: CalendarCheckIcon,
+      visible: canManagePeriodClose(role),
     },
     {
       to: "/statement-lines",
