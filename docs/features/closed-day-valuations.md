@@ -42,7 +42,16 @@ This slice does two things. The valuation run stores each closed day of each Ext
 
 New: script `0069_closed_day_valuations.sql`, which drops one CHECK. Changed: the valuation run and its daily job; `Account.MarkValued`; `Tenant.ChangeCloseDate` and `POST /period-close/changes`, which gets one more 400; the two stored valuation reads and `valuedThrough` on the account item, which now answer for an External account. No route, permission, problem code, domain event, `TransactionType`, port, job, setting or portal page. No posted row is changed.
 
-**Status is `accepted` (2026-11-30).** The fourteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
+**Status is `accepted` (2026-11-30).** The fourteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. Landed 2026-11-30.
+
+Notes from landing:
+
+- §5: `ValuationRules.FirstDay(custodyMode, created, earliestBookedAt)` and `ValuationRules.LastDay(custodyMode, status, throughDate, closedThrough, closureCompletedAt, firstDay, latestBookedAt)` are in `src/Domain/Valuations/ValuationRules.cs`. `LastDay` takes the first day as well, which a Closed External account with no Transaction ends on (R5); it answers none for an External account with no close date. `Account.MarkValued(day, closedThrough)` takes the close date; a Custodial account passes none and does not read it. `Tenant.ChangeCloseDate(closedThrough, note, lastFinalDay, storedThrough, changedBy, changedAt)`: the floor is checked after the same-date and last-final-day checks and before the note check. When a reopening has no note and is under the floor, the floor's message is the one sent (period-close R34 leaves the order open).
+- §6.1: the script drops `CK_Accounts_ValuedThrough` only while it exists, so a second apply changes nothing.
+- §7: `StoreAccountValuations` works out the first and the last day of an External account from a plain read of the close date and the least and greatest `BookedAt` of the Transactions with a cash or a security leg on the Account. Each day's database transaction then reads the close date again with `ClosedPeriodGuard.ReadAsync` after `LockAccountAsync`, and a day after it stops the account without a failure (R7). `RunValuations` takes every Account of the Tenant. `ValuationRunJob` takes a Tenant with an Account that is Custodial, or any Account when the Tenant has a close date. `ChangeCloseDate` reads the stored-through date as the greatest `ValuedThrough` of the Tenant's External accounts with a query on `IApplicationDbContext.Accounts`, so the port gains no member. `LockTenantAsync` takes `XLOCK, ROWLOCK, HOLDLOCK` in place of `UPDLOCK, ROWLOCK`; only `ChangeCloseDate` calls it.
+- §10: the domain cases are `Valuations/ValuationDaysTests`, `Valuations/AccountValuedThroughTests` and `Entities/TenantCloseDateTests`. The functional cases are `Valuations/ClosedDayValuationRunTests` (examples 1 and 3, the manual run, the `NegativeQuantity` day), `Valuations/GetStoredValuationsTests` and `Valuations/StoredValuationAccessTests` (R19, R20), `PeriodClose/ReopenFloorTests` (example 2) and `Valuations/ClosedDayStoredEqualsReadTests` (R9, R10). They share the world `Valuations/ClosedDayWorld`. The job cases are in `Infrastructure.IntegrationTests` `AppliedSchema/ValuationRunJobTests`, and the schema cases in `AppliedSchema/StoredValuationsSchemaTests`.
+- The tests of the reads (R19, R20) and of R9, R10 were green as written: the reads have no branch on the custody mode, and the guards of period close already held. The read tests failed before the run stored External accounts. The late price row of R10 is inserted for Saturday 21 March, which has no bar and was valued with the bar of 20 March. The `NegativeQuantity` day is made by a direct update of the quantity of the sale of 20 March, as a row posted before the entry check.
+- Not tested: a store and a reopening at the same time ("Found while writing"). The lock order is the one every entry uses, the Account row first and then the Tenant row.
 
 ---
 
@@ -516,12 +525,4 @@ Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 
 ## 13. Suggested commits
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. Script `0069_closed_day_valuations.sql`: the CHECK on `Accounts.ValuedThrough` is dropped.
-2. `ValuationRules.FirstDay` and `LastDay`, and `Account.MarkValued` on an External account (R4–R6; example 3).
-3. The run stores the closed days of an External account, under the two locks, and the job starts a run for a Tenant with a close date and an External account (example 1).
-4. The stored valuation reads and `valuedThrough` for an External account (R19, R20).
-5. The floor: `Tenant.ChangeCloseDate`, the exclusive lock and the 400 (example 2).
-6. A stored day equals the read (R9, R10): tests only, if they are green as written.
-7. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap rows, the indexes and the root README.
+Removed when the slice landed (2026-11-30). The commits are in git.
