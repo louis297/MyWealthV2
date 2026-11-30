@@ -3,13 +3,15 @@ using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.LedgerChecks;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
 namespace MyWealthV2.Application.LedgerReplays;
 
 /// <summary>Ledger-replay R37, R39: the records of one Tenant, newest first. The ids are the raw query values, so that a
-/// value that is not a GUID is a 400 at its field.</summary>
-[Authorize(Policy = Policies.TenantsManage)]
+/// value that is not a GUID is a 400 at its field. Tenant-admin-ledger-reads R9: a TenantAdmin reads the own Tenant
+/// and names none.</summary>
+[Authorize(Policy = Policies.LedgerReplaysRead)]
 public record GetLedgerReplaysQuery(
     int Page = 1,
     int PageSize = 20,
@@ -17,17 +19,27 @@ public record GetLedgerReplaysQuery(
     string? AccountId = null,
     string? InstrumentId = null) : IRequest<PagedList<LedgerReplayDto>>;
 
-/// <summary>R1, R37: <c>tenantId</c> is required; each id is a GUID; the page size is at most 100.</summary>
+/// <summary>R1, R37: <c>tenantId</c> is required of a SystemAdmin; each id is a GUID; the page size is at most 100.
+/// Tenant-admin-ledger-reads R9: any other caller may not send <c>tenantId</c>, not even the own Tenant's.</summary>
 public class GetLedgerReplaysQueryValidator : AbstractValidator<GetLedgerReplaysQuery>
 {
-    public GetLedgerReplaysQueryValidator()
+    public GetLedgerReplaysQueryValidator(ICurrentUser currentUser)
     {
         RuleFor(query => query.Page).GreaterThanOrEqualTo(1);
         RuleFor(query => query.PageSize).InclusiveBetween(1, 100);
-        RuleFor(query => query.TenantId)
-            .Cascade(CascadeMode.Stop)
-            .NotEmpty().WithMessage("tenantId is required.")
-            .Must(IsGuid).WithMessage("tenantId must be a GUID.");
+        When(_ => currentUser.Role == UserRole.SystemAdmin, () =>
+        {
+            RuleFor(query => query.TenantId)
+                .Cascade(CascadeMode.Stop)
+                .NotEmpty().WithMessage("tenantId is required.")
+                .Must(IsGuid).WithMessage("tenantId must be a GUID.");
+        });
+        When(_ => currentUser.Role != UserRole.SystemAdmin, () =>
+        {
+            RuleFor(query => query.TenantId)
+                .Must(tenantId => tenantId is null)
+                .WithMessage("tenantId cannot be set; the tenant is the caller's.");
+        });
         RuleFor(query => query.AccountId)
             .Must(value => value is null || IsGuid(value)).WithMessage("accountId must be a GUID.");
         RuleFor(query => query.InstrumentId)
@@ -37,16 +49,12 @@ public class GetLedgerReplaysQueryValidator : AbstractValidator<GetLedgerReplays
     private static bool IsGuid(string? value) => Guid.TryParse(value, out _);
 }
 
-public class GetLedgerReplaysQueryHandler(IApplicationDbContext db)
+public class GetLedgerReplaysQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetLedgerReplaysQuery, PagedList<LedgerReplayDto>>
 {
     public async Task<PagedList<LedgerReplayDto>> Handle(GetLedgerReplaysQuery request, CancellationToken cancellationToken)
     {
-        // R1: a disabled Tenant is read like any other.
-        var tenantPublicId = Guid.Parse(request.TenantId!);
-        var tenant = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
-                         .SingleOrDefaultAsync(row => row.PublicId == tenantPublicId, cancellationToken)
-                     ?? throw new NotFoundException("Tenant", tenantPublicId);
+        var tenant = await TenantAsync(request, cancellationToken);
         var query = db.LedgerReplays.IgnoreQueryFilters().AsNoTracking().Where(row => row.TenantId == tenant.Id);
 
         // R37: an Account or an Instrument of another Tenant is a 404, as a missing one is.
@@ -83,20 +91,43 @@ public class GetLedgerReplaysQueryHandler(IApplicationDbContext db)
             TotalCount = totalCount
         };
     }
+
+    /// <summary>R1: a SystemAdmin names the Tenant, a disabled one too. Tenant-admin-ledger-reads R9: any other caller
+    /// reads the own Tenant.</summary>
+    private async Task<Tenant> TenantAsync(GetLedgerReplaysQuery request, CancellationToken cancellationToken)
+    {
+        var tenants = db.Tenants.IgnoreQueryFilters().AsNoTracking();
+        if (currentUser.Role != UserRole.SystemAdmin)
+        {
+            return await tenants.SingleOrDefaultAsync(row => row.Id == currentUser.TenantId, cancellationToken)
+                   ?? throw new NotFoundException("Tenant", "current");
+        }
+
+        var tenantPublicId = Guid.Parse(request.TenantId!);
+        return await tenants.SingleOrDefaultAsync(row => row.PublicId == tenantPublicId, cancellationToken)
+               ?? throw new NotFoundException("Tenant", tenantPublicId);
+    }
 }
 
-/// <summary>Ledger-replay R38, R39: one record of any Tenant, with its restated legs.</summary>
-[Authorize(Policy = Policies.TenantsManage)]
+/// <summary>Ledger-replay R38, R39: one record with its restated legs; a SystemAdmin reads any Tenant's, a TenantAdmin
+/// the own Tenant's (tenant-admin-ledger-reads R10).</summary>
+[Authorize(Policy = Policies.LedgerReplaysRead)]
 public record GetLedgerReplayByIdQuery(Guid Id) : IRequest<LedgerReplayItemDto>;
 
-public class GetLedgerReplayByIdQueryHandler(IApplicationDbContext db)
+public class GetLedgerReplayByIdQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetLedgerReplayByIdQuery, LedgerReplayItemDto>
 {
     public async Task<LedgerReplayItemDto> Handle(GetLedgerReplayByIdQuery request, CancellationToken cancellationToken)
     {
-        // R38: the caller is a SystemAdmin, who reads the record of any Tenant by its id.
-        var record = await db.LedgerReplays.IgnoreQueryFilters().AsNoTracking()
-                         .SingleOrDefaultAsync(row => row.PublicId == request.Id, cancellationToken)
+        // R38: a SystemAdmin reads the record of any Tenant by its id. Tenant-admin-ledger-reads R10: any other caller
+        // reads a record of the own Tenant, and another Tenant's record is a 404, as a missing one is.
+        var records = db.LedgerReplays.IgnoreQueryFilters().AsNoTracking().Where(row => row.PublicId == request.Id);
+        if (currentUser.Role != UserRole.SystemAdmin)
+        {
+            records = records.Where(row => row.TenantId == currentUser.TenantId);
+        }
+
+        var record = await records.SingleOrDefaultAsync(cancellationToken)
                      ?? throw new NotFoundException("LedgerReplay", request.Id);
         var tenant = await db.Tenants.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == record.TenantId, cancellationToken);
         var item = (await LedgerReplayReader.ItemsAsync(db, tenant, [record], cancellationToken)).Single();

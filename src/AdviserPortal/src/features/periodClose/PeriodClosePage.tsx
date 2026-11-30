@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Messages, Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
+import { Link } from "react-router";
+import { Messages, Muted, Page, PageHeading, recordLinkClass, Section, TextField } from "@/components/portal";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -283,9 +284,12 @@ export function PeriodClosePage() {
               </Button>
             )}
             <Muted>
-              Closing does not check the ledger. If you are not sure the period is right, ask the platform team to run
-              the ledger check first: a holding with a fault in a closed period cannot be repaired until the date is
-              moved back.
+              {/* adviser-portal-ledger-check LC16: a link to the check; the page reads no check. */}
+              Closing does not check the ledger.{" "}
+              <Link to="/ledger-check" className={recordLinkClass}>
+                Run the ledger check
+              </Link>{" "}
+              first: a holding with a fault in a closed period cannot be corrected until the close date is moved back.
             </Muted>
           </CardContent>
         </Card>

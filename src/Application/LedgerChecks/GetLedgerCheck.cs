@@ -1,13 +1,14 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Ledger;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
 namespace MyWealthV2.Application.LedgerChecks;
 
-/// <summary>Ledger-check R1, R24–R27. <paramref name="AccountId"/> is the raw query value, so that a value that is not
-/// a GUID is a 400 on <c>errors.AccountId</c>.</summary>
-[Authorize(Policy = Policies.TenantsManage)]
+/// <summary>Ledger-check R1, R24–R27; tenant-admin-ledger-reads R1, R6–R8. <paramref name="AccountId"/> is the raw
+/// query value, so that a value that is not a GUID is a 400 on <c>errors.AccountId</c>.</summary>
+[Authorize(Policy = Policies.LedgerCheckRead)]
 public record GetLedgerCheckQuery(Guid TenantId, string? AccountId) : IRequest<LedgerCheckDto>;
 
 public class GetLedgerCheckQueryValidator : AbstractValidator<GetLedgerCheckQuery>
@@ -20,14 +21,20 @@ public class GetLedgerCheckQueryValidator : AbstractValidator<GetLedgerCheckQuer
     }
 }
 
-public class GetLedgerCheckQueryHandler(IApplicationDbContext db, ILedgerChecks checks)
+public class GetLedgerCheckQueryHandler(IApplicationDbContext db, ILedgerChecks checks, ICurrentUser currentUser)
     : IRequestHandler<GetLedgerCheckQuery, LedgerCheckDto>
 {
     public async Task<LedgerCheckDto> Handle(GetLedgerCheckQuery request, CancellationToken cancellationToken)
     {
-        // R1: a disabled Tenant is read like any other.
-        var tenant = await db.Tenants.IgnoreQueryFilters().AsNoTracking()
-                         .SingleOrDefaultAsync(row => row.PublicId == request.TenantId, cancellationToken)
+        // R1: a SystemAdmin reads any Tenant, a disabled one too. Tenant-admin-ledger-reads R6: any other caller reads
+        // the own Tenant only, and another Tenant's id is answered as one that does not exist.
+        var tenants = db.Tenants.IgnoreQueryFilters().AsNoTracking().Where(row => row.PublicId == request.TenantId);
+        if (currentUser.Role != UserRole.SystemAdmin)
+        {
+            tenants = tenants.Where(row => row.Id == currentUser.TenantId);
+        }
+
+        var tenant = await tenants.SingleOrDefaultAsync(cancellationToken)
                      ?? throw new NotFoundException("Tenant", request.TenantId);
 
         // R24: an Account of another Tenant is a 404, as a missing one is.

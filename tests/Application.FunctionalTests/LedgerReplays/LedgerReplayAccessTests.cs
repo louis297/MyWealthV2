@@ -7,8 +7,8 @@ using static MyWealthV2.Application.FunctionalTests.LedgerReplays.LedgerReplayHt
 
 namespace MyWealthV2.Application.FunctionalTests.LedgerReplays;
 
-/// <summary>Ledger-replay R1, R2, R27, R37, R38 and §8.2: who may repair and read, the 400 and 404 cases, and two
-/// tenants.</summary>
+/// <summary>Ledger-replay R1, R2, R27, R37, R38 and §8.2, and tenant-admin-ledger-reads R1–R3, R9, R10, R12 (example 1
+/// rows 5 to 9): who may repair and read, the 400 and 404 cases, and two tenants.</summary>
 [Parallelizable]
 public class LedgerReplayAccessTests : TestBase
 {
@@ -149,14 +149,14 @@ public class LedgerReplayAccessTests : TestBase
     }
 
     [Test]
-    public async Task Get_TenantAdminAdviserAndCustomer_Return403()
+    public async Task Get_AdviserAndCustomer_Return403()
     {
+        // tenant-admin-ledger-reads R1: an Adviser and a Customer still cannot read the records.
         var (tenant, adviser, customer, tokens) = await AccountHttp.SignInTenantAdmin();
         await Example2Async(tokens.AccessToken, customer.PublicId);
         var id = Rebuilt(await RepairAsync(tenant.PublicId)).Single().GetProperty("id").GetGuid();
         var tokensOfOthers = new[]
         {
-            tokens.AccessToken,
             (await TestApp.IssueAccessTokenAsync(adviser)).AccessToken,
             (await TestApp.IssueAccessTokenAsync(customer)).AccessToken
         };
@@ -164,8 +164,110 @@ public class LedgerReplayAccessTests : TestBase
         foreach (var token in tokensOfOthers)
         {
             (await GetListAsync(token, tenant.PublicId.ToString())).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+            (await GetListAsync(token, null)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
             (await GetItemAsync(token, id)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         }
+    }
+
+    [Test]
+    public async Task List_ATenantAdmin_NamesNoTenant_AndReadsTheRecordsOfTheOwnTenantOnly()
+    {
+        // tenant-admin-ledger-reads example 1 rows 6 and 7; R3, R9.
+        var (acme, _, acmeCustomer, tara) = await AccountHttp.SignInTenantAdmin();
+        var (birch, _, birchCustomer, ben) = await AccountHttp.SignInTenantAdmin(
+            "Birch Advisory", "birch-advisory", "ben@birch.example",
+            adviserEmail: "ann@birch.example", customerEmail: "ned@birch.example");
+        var e2 = await Example2Async(tara.AccessToken, acmeCustomer.PublicId);
+        var acmeId = Rebuilt(await RepairAsync(acme.PublicId)).Single().GetProperty("id").GetGuid();
+
+        var taraList = await ReadOkAsync(await GetListAsync(tara.AccessToken, null));
+        var taraOfE2 = await ReadOkAsync(await GetListAsync(tara.AccessToken, null, e2.AccountId.ToString()));
+        var benList = await ReadOkAsync(await GetListAsync(ben.AccessToken, null));
+
+        Items(taraList).Select(item => item.GetProperty("id").GetGuid()).ShouldBe([acmeId]);
+        Items(taraList).Single().GetProperty("tenantId").GetGuid().ShouldBe(acme.PublicId);
+        Items(taraOfE2).Select(item => item.GetProperty("id").GetGuid()).ShouldBe([acmeId]);
+        Items(benList).ShouldBeEmpty();
+        benList.GetProperty("totalCount").GetInt32().ShouldBe(0);
+        (await GetListAsync(ben.AccessToken, null, e2.AccountId.ToString())).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await GetListAsync(ben.AccessToken, null, instrumentId: e2.InstrumentId.ToString())).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        var birchWorld = await Example2Async(ben.AccessToken, birchCustomer.PublicId, "Birch E2");
+        (await GetListAsync(tara.AccessToken, null, birchWorld.AccountId.ToString())).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await GetListAsync(tara.AccessToken, null, instrumentId: birchWorld.InstrumentId.ToString())).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await GetListAsync(tara.AccessToken, null, Guid.NewGuid().ToString())).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        _ = birch;
+    }
+
+    [TestCase("own")]
+    [TestCase("other")]
+    [TestCase("")]
+    [TestCase("not-a-guid")]
+    public async Task List_ATenantAdmin_WithATenantId_Returns400OnTenantId(string sent)
+    {
+        // tenant-admin-ledger-reads example 1 row 5; R9: a TenantAdmin never names a Tenant, not even the own one.
+        var (acme, _, _, tara) = await AccountHttp.SignInTenantAdmin();
+        var (birch, _, _, _) = await AccountHttp.SignInTenantAdmin(
+            "Birch Advisory", "birch-advisory", "ben@birch.example",
+            adviserEmail: "ann@birch.example", customerEmail: "ned@birch.example");
+        var tenantId = sent switch
+        {
+            "own" => acme.PublicId.ToString(),
+            "other" => birch.PublicId.ToString(),
+            _ => sent
+        };
+
+        var errors = await CustodialHttp.ErrorsAsync(await GetListAsync(tara.AccessToken, tenantId));
+
+        errors.ShouldContainKey("TenantId");
+        errors["TenantId"].ShouldBe(["tenantId cannot be set; the tenant is the caller's."]);
+    }
+
+    [Test]
+    public async Task List_ATenantAdminOfADisabledTenant_Returns403()
+    {
+        // tenant-admin-ledger-reads R3.
+        var (tenant, _, _, tokens) = await AccountHttp.SignInTenantAdmin();
+        (await GetListAsync(tokens.AccessToken, null)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await BankFeed.TenantDisabler.DisableAsync(tenant.Id);
+
+        (await GetListAsync(tokens.AccessToken, null)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Test]
+    public async Task Item_ATenantAdmin_ReadsARecordOfTheOwnTenant_AndAnotherTenantsOrAMissingOneIs404()
+    {
+        // tenant-admin-ledger-reads example 1 row 8; R10.
+        var (acme, _, acmeCustomer, tara) = await AccountHttp.SignInTenantAdmin();
+        var (birch, _, birchCustomer, ben) = await AccountHttp.SignInTenantAdmin(
+            "Birch Advisory", "birch-advisory", "ben@birch.example",
+            adviserEmail: "ann@birch.example", customerEmail: "ned@birch.example");
+        await Example2Async(tara.AccessToken, acmeCustomer.PublicId);
+        await Example2Async(ben.AccessToken, birchCustomer.PublicId, "Birch E2");
+        var acmeId = Rebuilt(await RepairAsync(acme.PublicId)).Single().GetProperty("id").GetGuid();
+        var birchId = Rebuilt(await RepairAsync(birch.PublicId)).Single().GetProperty("id").GetGuid();
+
+        var own = await ReadOkAsync(await GetItemAsync(tara.AccessToken, acmeId));
+
+        own.GetRawText().ShouldBe((await ItemAsync(acmeId)).GetRawText());
+        (await GetItemAsync(tara.AccessToken, birchId)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await GetItemAsync(ben.AccessToken, acmeId)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await GetItemAsync(tara.AccessToken, Guid.NewGuid())).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ReadOkAsync(await GetItemAsync(ben.AccessToken, birchId))).GetProperty("tenantId").GetGuid().ShouldBe(birch.PublicId);
+    }
+
+    [Test]
+    public async Task Item_ATenantAdminOfADisabledTenant_Returns403()
+    {
+        // tenant-admin-ledger-reads R3.
+        var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        await Example2Async(tokens.AccessToken, customer.PublicId);
+        var id = Rebuilt(await RepairAsync(tenant.PublicId)).Single().GetProperty("id").GetGuid();
+        (await GetItemAsync(tokens.AccessToken, id)).StatusCode.ShouldBe(HttpStatusCode.OK);
+
+        await BankFeed.TenantDisabler.DisableAsync(tenant.Id);
+
+        (await GetItemAsync(tokens.AccessToken, id)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [TestCase(null)]

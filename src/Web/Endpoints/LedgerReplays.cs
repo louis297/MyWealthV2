@@ -5,23 +5,24 @@ using MyWealthV2.Application.LedgerReplays;
 
 namespace MyWealthV2.Web.Endpoints;
 
-/// <summary>Ledger replays (docs/features/ledger-replay.md §8). Top-level, as <c>/valuation-runs</c> is: the Tenant is
-/// in the body or the query.</summary>
+/// <summary>Ledger replays (docs/features/ledger-replay.md §8, tenant-admin-ledger-reads.md §8). Top-level, as
+/// <c>/valuation-runs</c> is: a SystemAdmin names the Tenant in the body or the query; a TenantAdmin reads the own.</summary>
 public class LedgerReplays : IEndpointGroup
 {
     public static string RoutePrefix => "/ledger-replays";
 
     public static void Map(RouteGroupBuilder groupBuilder)
     {
-        groupBuilder.MapGet(GetLedgerReplays).RequireAuthorization(Policies.TenantsManage);
-        groupBuilder.MapGet(GetLedgerReplay, "{id:guid}").RequireAuthorization(Policies.TenantsManage);
+        groupBuilder.MapGet(GetLedgerReplays).RequireAuthorization(Policies.LedgerReplaysRead);
+        groupBuilder.MapGet(GetLedgerReplay, "{id:guid}").RequireAuthorization(Policies.LedgerReplaysRead);
         groupBuilder.MapPost(RepairLedger).RequireAuthorization(Policies.TenantsManage);
     }
 
     [EndpointSummary("List ledger replays")]
     [EndpointDescription(
         "The records of the ledger replays of a tenant, newest first, with the cost before and after. Filters " +
-        "accountId and instrumentId. SystemAdmin only.")]
+        "accountId and instrumentId. A SystemAdmin sends tenantId; a TenantAdmin reads the own tenant and sends no " +
+        "tenantId.")]
     public static async Task<Ok<PagedList<LedgerReplayDto>>> GetLedgerReplays(
         ISender sender,
         int page = 1,
@@ -32,7 +33,9 @@ public class LedgerReplays : IEndpointGroup
         TypedResults.Ok(await sender.Send(new GetLedgerReplaysQuery(page, pageSize, tenantId, accountId, instrumentId)));
 
     [EndpointSummary("Get a ledger replay")]
-    [EndpointDescription("One record with each restated leg and its cost before and after, in the order of the walk.")]
+    [EndpointDescription(
+        "One record with each restated leg and its cost before and after, in the order of the walk. A TenantAdmin " +
+        "reads a record of the own tenant; another tenant's record is a 404.")]
     public static async Task<Ok<LedgerReplayItemDto>> GetLedgerReplay(ISender sender, Guid id) =>
         TypedResults.Ok(await sender.Send(new GetLedgerReplayByIdQuery(id)));
 

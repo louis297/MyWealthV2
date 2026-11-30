@@ -158,3 +158,8 @@ export function canManageCustodianReconciliations(role: string | null | undefine
 export function canManagePeriodClose(role: string | null | undefined) {
   return role === roles.tenantAdmin;
 }
+
+/** ledger-check.read and ledger-replays.read: the Ledger check pages (adviser-portal-ledger-check LC1). */
+export function canReadLedgerCheck(role: string | null | undefined) {
+  return role === roles.tenantAdmin;
+}

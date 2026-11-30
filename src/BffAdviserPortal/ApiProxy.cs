@@ -38,7 +38,8 @@ public static class ApiProxy
         "/custody-movements",
         "/custodian-reconciliations",
         "/adjustment-requests",
-        "/period-close"
+        "/period-close",
+        "/ledger-replays"
     ];
 
     public static WebApplication MapBffApi(this WebApplication app)

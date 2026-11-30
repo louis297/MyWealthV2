@@ -130,6 +130,21 @@ describe("ShellLayout", () => {
     expect(screen.getByRole("link", { name: "Period close" })).toHaveAttribute("href", "/period-close");
   });
 
+  it("shows Ledger check right after Period close for a TenantAdmin, and no item for the records (ledger check LC1)", () => {
+    renderShell(user());
+
+    const labels = screen.getAllByRole("link").map((link) => link.textContent);
+    expect(labels.indexOf("Ledger check")).toBe(labels.indexOf("Period close") + 1);
+    expect(screen.getByRole("link", { name: "Ledger check" })).toHaveAttribute("href", "/ledger-check");
+    expect(screen.queryByRole("link", { name: /ledger replay/i })).not.toBeInTheDocument();
+  });
+
+  it("hides Ledger check for an Adviser (ledger check LC1)", () => {
+    renderShell(user({ role: "adviser", name: "Sam Reed" }));
+
+    expect(screen.queryByRole("link", { name: "Ledger check" })).not.toBeInTheDocument();
+  });
+
   it("hides Period close for an Adviser (period close CL1)", () => {
     renderShell(user({ role: "adviser", name: "Sam Reed" }));
 

@@ -33,6 +33,7 @@ related:
   - ../glossary.md
   - period-close.md
   - outside-date-booking.md
+  - tenant-admin-ledger-reads.md
 ---
 
 # Holding walk and ledger check
@@ -175,7 +176,7 @@ What the examples show:
 3. As a developer I work a holding out by hand on a worksheet from its legs and get the figures of every step the read returns.
 4. As roadmap item LR2 I get, for each leg that releases cost, the cost it should carry, from a function that was accepted before any posted leg is changed.
 5. As roadmap items LR3 and LR4 I get the quantity and the cash balance after every step, to check a write against.
-6. As a TenantAdmin, an Adviser or a Customer I cannot call the read (403), and the check of one Tenant never shows a holding or an Account of another.
+6. As a TenantAdmin I read the check of my own Tenant, and get 404 for any other ([tenant-admin-ledger-reads](tenant-admin-ledger-reads.md)). As an Adviser or a Customer I cannot call the read (403). The check of one Tenant never shows a holding or an Account of another.
 
 ---
 
@@ -185,7 +186,7 @@ What the examples show:
 
 | ID | Rule |
 | --- | --- |
-| R1 | **Access.** `GET /tenants/{tenantId}/ledger-check` takes `tenants.manage`, which only a SystemAdmin holds. Missing / dead Bearer → 401, never 302. Any other role → 403. `{tenantId}` is the Tenant `PublicId`; a missing Tenant → 404. A disabled Tenant is read like any other. |
+| R1 | **Access.** `GET /tenants/{tenantId}/ledger-check` takes `ledger-check.read`, which a SystemAdmin and a TenantAdmin hold ([tenant-admin-ledger-reads](tenant-admin-ledger-reads.md) R1). Missing / dead Bearer → 401, never 302. An Adviser or a Customer → 403. `{tenantId}` is the Tenant `PublicId`; a missing Tenant → 404. A SystemAdmin reads any Tenant, and a disabled Tenant is read like any other. A TenantAdmin reads the caller's own Tenant only: any other id → 404 (tenant-admin-ledger-reads R6); a TenantAdmin of a disabled Tenant → 403. |
 | R2 | **A read only.** It writes nothing, takes no lock, raises no domain event and takes no `Idempotency-Key`. No posted leg, no `Holdings` row and no Account is changed or marked. posting R10 and holdings R14 hold as they are. |
 
 ### 4.2 The holding walk
@@ -243,7 +244,7 @@ Faults of R11, in the order they are tested at a step:
 | R20 | **The projection is compared too.** `projectionAgrees` is `true` when the row's quantity and cost equal those of `legs`, or when there is no row and the quantity of `legs` is 0. holdings R14 says it always holds; `false` would be a defect of the projection and not of the order. It is apart from the status. |
 | R21 | **A Custodial account.** The server sets `bookedAt` after the Account lock (custody-modes R10, R12), so on a Custodial account the order of writing and the order of R4 are expected to be the same, and no holding is expected to differ. The check walks them all the same. A Custodial holding that differs is listed like any other; it means that something wrote out of the order of its dates (§11, "Found while writing"). A reverse of a Transaction that is not the last one on its holding ends with a ledger replay, so it does not make a Custodial holding differ ([reverse-in-any-order](reverse-in-any-order.md) R18). Since [outside-date-booking](outside-date-booking.md) (accepted 2026-11-30) a flow can book on its outside date, so the order of writing can differ from the order of R4 on a Custodial account; the flow's sale takes its released cost from its own place and a fill or a transfer booked there ends with a ledger replay, so the stored cost still agrees and no holding is expected to differ (its R19, R22, R42). |
 | R22 | **An Account with cash below 0.** An Account is listed when its cash walk has a step below 0 (R16), with its balance now and that first step. On an External account the walk leaves a reversed pair out (R15). |
-| R23 | **Nothing is stored and nothing is repaired.** The check is worked out on each call from the ledger as it stands. A listed holding stays as it is (ledger-write-guards Decision 8) until a SystemAdmin runs a ledger repair, `POST /ledger-replays` ([ledger-replay](ledger-replay.md) R27, R28), which takes its candidates from this check. No other read, write or report looks at the result of a check. On an External account a hand entry is checked along the same walks before it is written, and one with a security leg ends with a ledger replay of its holding ([backdated-entries](backdated-entries.md) R2, R18), so a holding written through the routes there does not come to differ. A reverse on either custody mode is judged along the same walks and ends with a ledger replay ([reverse-in-any-order](reverse-in-any-order.md) R8–R18). A holding whose walk has a fault at a leg booked in the closed period cannot be repaired while the period is closed, and an Account whose cash was below 0 at a closed step stays listed: the way out is to move the close date back, repair, and close again ([period-close](period-close.md) R27). Once a day of that period is stored for an External account the close date cannot move back before it, so the fault stays ([closed-day-valuations](closed-day-valuations.md) R18); a person runs the check before a close for this reason. The check says nothing about the close date (period-close R28). |
+| R23 | **Nothing is stored and nothing is repaired.** The check is worked out on each call from the ledger as it stands. A listed holding stays as it is (ledger-write-guards Decision 8) until a SystemAdmin runs a ledger repair, `POST /ledger-replays` ([ledger-replay](ledger-replay.md) R27, R28), which takes its candidates from this check. No other read, write or report looks at the result of a check. On an External account a hand entry is checked along the same walks before it is written, and one with a security leg ends with a ledger replay of its holding ([backdated-entries](backdated-entries.md) R2, R18), so a holding written through the routes there does not come to differ. A reverse on either custody mode is judged along the same walks and ends with a ledger replay ([reverse-in-any-order](reverse-in-any-order.md) R8–R18). A holding whose walk has a fault at a leg booked in the closed period cannot be repaired while the period is closed, and an Account whose cash was below 0 at a closed step stays listed: the way out is to move the close date back, repair, and close again ([period-close](period-close.md) R27). Once a day of that period is stored for an External account the close date cannot move back before it, so the fault stays ([closed-day-valuations](closed-day-valuations.md) R18); a person runs the check before a close for this reason. A TenantAdmin of the Tenant can read the check, so the person who closes a period runs it first ([tenant-admin-ledger-reads](tenant-admin-ledger-reads.md) R13). The check says nothing about the close date (period-close R28). |
 
 Statuses of R19, in the order they are tested:
 
@@ -257,12 +258,12 @@ Statuses of R19, in the order they are tested:
 
 | ID | Rule |
 | --- | --- |
-| R24 | **Route.** `GET /tenants/{tenantId}/ledger-check` → 200 with the item of R25. One optional query parameter, `accountId` (Account `PublicId`): only that Account and its holdings are checked. Not a GUID → 400 `errors.AccountId`. An Account that is missing or belongs to another Tenant → 404. |
+| R24 | **Route.** `GET /tenants/{tenantId}/ledger-check` → 200 with the item of R25. One optional query parameter, `accountId` (Account `PublicId`): only that Account and its holdings are checked. Not a GUID → 400 `errors.AccountId`. An Account that is missing or belongs to another Tenant → 404. The `{tenantId}` of a TenantAdmin that is not the caller's own Tenant → 404, the same answer as a missing Tenant (tenant-admin-ledger-reads R6). |
 | R25 | **Item.** `{ tenantId, accountId, ledgerReadAt, checked, agrees, holdings, accounts }`. `checked` is `{ holdings, accounts }`: how many holdings and how many Accounts were walked. `holdings` lists each holding whose status is not `Agrees` or whose `projectionAgrees` is `false`; `accounts` lists each Account of R22. `agrees` is `true` when both lists are empty. A holding is `{ account, instrument, status, legs, projection, projectionAgrees, walk, costDifference, differingLegs, leftOutLegs, fault, steps }`; `steps` is every step of its walk, so each figure can be checked from the figures shown; `leftOutLegs` counts the legs of R5. An Account of `accounts` is `{ account, balance, firstBelowZero }`. §8.1 shows each shape. |
 | R26 | **One state of the ledger.** Every input is read in one database transaction at `SNAPSHOT` isolation, as a bank reconciliation is (bank-reconciliation R6), so the legs and the `Holdings` rows are seen together or not at all. `ledgerReadAt` is the platform time of the read. |
 | R27 | **Order, and no paging.** `holdings` is sorted by the Account's name, then its id, then the Instrument's symbol, then its id. `accounts` is sorted by the Account's name, then its id. The lists are not paged: they hold only what does not agree. |
 
-Policies: none added. `tenants.manage` reads the route.
+Policies: `ledger-check.read` reads the route (SystemAdmin and TenantAdmin; added by [tenant-admin-ledger-reads](tenant-admin-ledger-reads.md)).
 
 ---
 
@@ -357,7 +358,7 @@ Where each rule lives:
 
 | Method | Route | Policy | Success | Failure |
 | --- | --- | --- | --- | --- |
-| GET | `/tenants/{tenantId}/ledger-check` | `tenants.manage` | 200 item | 400 / 401 / 403 / 404 |
+| GET | `/tenants/{tenantId}/ledger-check` | `ledger-check.read` | 200 item | 400 / 401 / 403 / 404 |
 
 ### 8.1 Bodies
 
@@ -452,8 +453,8 @@ All refusals are ordinary validation (400 with `errors`, no problem `code`).
 | Case | Response |
 | --- | --- |
 | No Bearer, or a dead one | 401, never 302 |
-| A TenantAdmin, an Adviser or a Customer | 403 |
-| A missing Tenant; an `accountId` that is missing or belongs to another Tenant | 404 |
+| An Adviser or a Customer; a TenantAdmin of a disabled Tenant | 403 |
+| A missing Tenant; for a TenantAdmin, any Tenant but the caller's; an `accountId` that is missing or belongs to another Tenant | 404 |
 | `accountId` not a GUID | 400 `errors.AccountId` |
 
 A holding that differs, a fault and cash below 0 are not errors: the answer is 200 with `agrees` `false`.
@@ -464,7 +465,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. A SystemAdmin calls the route from Scalar. No Adviser Portal or Customer Portal page shows a check. The two portals serve roles that get 403 on the route.
+None in this slice. A SystemAdmin calls the route from Scalar. No Customer Portal page shows a check. A TenantAdmin reads the check of the firm through the Adviser Portal BFF ([tenant-admin-ledger-reads](tenant-admin-ledger-reads.md)); its page is [adviser-portal-ledger-check](../adviser-portal/adviser-portal-ledger-check.md) (accepted 2026-11-30).
 
 The Back Office page of the check, `/tenants/{id}/ledger-check`, is page contract work, not part of this slice. It is [back-office-ledger](../backoffice/back-office-ledger.md) (accepted 2026-11-30).
 
@@ -497,7 +498,7 @@ No new ADR. The ADR on derived cost is roadmap LR2's (Q3).
 | Faults | `ReleaseFromNothing`, `NegativeQuantity`, `NegativeCost`, `CostWithoutQuantity`; the first one only; no cost after it |
 | Cash walk | One Account; a step is one Transaction; as booked, reversed pairs included; the first step below 0 |
 | Check | Every holding with a leg and every Account with a cash leg of one Tenant; both custody modes; `Fault`, `CostDiffers` or `Agrees`; the projection compared apart |
-| Read | `GET /tenants/{tenantId}/ledger-check` (`tenants.manage`); optional `accountId`; read at `SNAPSHOT`; only what does not agree, with every step; not paged |
+| Read | `GET /tenants/{tenantId}/ledger-check` (`ledger-check.read`, a SystemAdmin and a TenantAdmin of the Tenant, since [tenant-admin-ledger-reads](tenant-admin-ledger-reads.md)); optional `accountId`; read at `SNAPSHOT`; only what does not agree, with every step; not paged |
 | Writes, stored results, scripts, permissions, problem codes, events, ports, jobs, settings | None |
 
 ### Points confirmed
@@ -535,7 +536,7 @@ Still open, not this slice:
 - The check of a backdated entry, and a `Split` before which an entry is dated: [backdated-entries](backdated-entries.md) (accepted 2026-11-29)
 - Reverse in any order: [reverse-in-any-order](reverse-in-any-order.md) (accepted 2026-11-29)
 - A walk cut at the end of a day (roadmap Q8): `HoldingWalk.WalkAt` of [cost-on-a-past-day](cost-on-a-past-day.md) (accepted 2026-11-30)
-- A stored run, a job and a TenantAdmin reader, if the check stays in use after LR2. The Back Office page: [back-office-ledger](../backoffice/back-office-ledger.md) (accepted 2026-11-30)
+- A stored run and a job, if the check stays in use after LR2. The TenantAdmin reader is [tenant-admin-ledger-reads](tenant-admin-ledger-reads.md) (accepted 2026-11-30), which answers no to the stored run and the job for now. The Back Office page: [back-office-ledger](../backoffice/back-office-ledger.md) (accepted 2026-11-30)
 - An index for the read on a large Tenant
 
 ---
@@ -577,3 +578,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [cost-on-a-past-day.md](cost-on-a-past-day.md) | §2 Out and "Still open": a walk cut at a day is `HoldingWalk.WalkAt` there. §5: `HoldingLeg.PairBookedAt` |
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R21: the order of writing can differ on a Custodial account, and the cost still agrees |
 | 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | R23: a fault in a closed and stored period stays. No rule changes |
+| 2026-11-30 | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md) | R1, R24, story 6, §8, §8.2, §9, "Locked" and "Still open": the route takes `ledger-check.read`, and a TenantAdmin reads the check of the caller's own Tenant. R23: the person who closes runs the check first |

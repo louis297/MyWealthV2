@@ -71,7 +71,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 **Out**
 
 - Any server change. The Transaction item gets no `closed` and no `reversible` field (roadmap LF11); the portal compares two values it already has (period-close R31).
-- A read of the ledger check for a TenantAdmin before a close (roadmap LF4, PA7).
+- Reading the ledger check on this page. The check is a page of its own, [adviser-portal-ledger-check](adviser-portal-ledger-check.md), linked from the sentence under the form.
 - A page for an Adviser. The records are `period-close.manage` only; an Adviser sees the date on the entry forms and on a Transaction.
 - A page for one change. `GET /period-close/changes/{id}` is not called; the list shows every field.
 - Which tax years are closed, and a closed day on a valuation or a report (roadmap LF1, LF2).
@@ -147,7 +147,7 @@ The page works out the kind from the current close date and the date typed (peri
 | Later than the current close date, or there is none | A close | Under the date: "Closes everything booked before 2026-04-01 13:00." The note is labelled "Note (optional)". |
 | Earlier than the current close date | A reopening | Under the date: "Moves the close date back. Transactions booked from 2026-03-01 13:00 on can be entered and reversed again." The note is labelled "Why (required)". |
 
-Help text under the date: "Dates are UTC days. The latest day you can close is 2026-04-08: a day can be closed two days after it ends. To close a New Zealand tax year, close through its 31 March." Under the form: "Closing does not check the ledger. If you are not sure the period is right, ask the platform team to run the ledger check first: a holding with a fault in a closed period cannot be repaired until the date is moved back."
+Help text under the date: "Dates are UTC days. The latest day you can close is 2026-04-08: a day can be closed two days after it ends. To close a New Zealand tax year, close through its 31 March." Under the form: "Closing does not check the ledger. Run the ledger check first: a holding with a fault in a closed period cannot be corrected until the close date is moved back." "Run the ledger check" is a link to `/ledger-check` ([adviser-portal-ledger-check](adviser-portal-ledger-check.md) LC16). The page reads no check.
 
 The page checks these rules before Review, and still shows any server `errors` at the same fields.
 
@@ -262,7 +262,7 @@ Accepted 2026-11-30 as recommended. Each point states the choice, written into t
 7. **Reverse is not offered, with a sentence on the transaction page and two words in the lists.** Recommended: it is how D27 treats every other Transaction that cannot be reversed, and the sentence tells the person what to do instead. Alternative: a disabled button with a tooltip.
 8. **The portal works out "booked in the closed period" itself.** Recommended: period-close R31 says a client compares `bookedAt` with `closedThrough`; one comparison, with no server field. Roadmap LF11 stays not opened. Alternative: open LF11 first and read a `closed` field.
 9. **The Tenant item is read again when a page that uses the date opens.** Recommended: the shell loads the item once at sign-in, so an Adviser who stays signed in would not see a close made by the TenantAdmin. One small `GET` per page open. The two lists use the copy the shell holds; a click on a stale Reverse button gets the 400. Alternative: read it at sign-in only.
-10. **One help sentence about the ledger check.** Recommended: a TenantAdmin cannot read the ledger check, and a fault in a closed period is locked in until a reopening (period-close R27). The sentence says so until PA7 gives the read. Alternative: say nothing on the page.
+10. **One help sentence about the ledger check.** Recommended: a TenantAdmin cannot read the ledger check, and a fault in a closed period is locked in until a reopening (period-close R27). The sentence says so until PA7 gives the read. Alternative: say nothing on the page. Since [adviser-portal-ledger-check](adviser-portal-ledger-check.md) (accepted 2026-11-30) the sentence links to the Ledger check page and no longer names the platform team (its LC16).
 11. **The label of `PeriodClosed`, and one more sentence for a TenantAdmin.** Recommended: "The trade is in a closed period", and "Moving the close date back does not reverse this trade.", because a held break is not tried again (period-close R22). Alternative: the label alone.
 12. **The nav item sits after Transactions, the acceptance ids are `CL`, and no glossary term is added.** Recommended: the date bounds what the Transactions page can enter and reverse. "Close date", "Closed period", "Period close" and "Last final day" are glossary terms already; "first open instant" is a phrase of this file for `ClosedPeriod.OpensAt`. Alternative: the item at the end of the TenantAdmin items; a glossary term "First open instant".
 
@@ -279,7 +279,7 @@ Accepted 2026-11-30 as recommended. Each point states the choice, written into t
 
 ## Still open
 
-- The ledger check and the ledger replay records for a TenantAdmin (roadmap LF4, PA7). The help sentence of point 10 goes when that page exists.
+- The ledger check and the ledger replay records for a TenantAdmin (roadmap LF4, PA7): [adviser-portal-ledger-check](adviser-portal-ledger-check.md) (accepted 2026-11-30). The help sentence of point 10 links to that page.
 - A list of the tax years a close date closes (roadmap LF2).
 - A closed mark on a Transaction that D27 would not let a person reverse anyway.
 - The earliest date a reopening can choose, and that a close can be undone only until the next valuation run has stored its days (roadmap PA10; closed-day-valuations R15, R17). The Review step still says that transactions can be entered and reversed again, which stays true for an accepted reopening.

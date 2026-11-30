@@ -291,8 +291,8 @@ What the examples show:
 | --- | --- |
 | R28 | **Cause.** `LedgerReplayCause` gains `Entry` (a hand entry, R21) and `Reversal` (a hand reverse, R25). A record with one of them names the Transaction that caused it, `CauseTransactionId`: the entry, or the Reversal. A `Repair` names none (ledger-replay R26). The person is the caller of the entry or the reverse. Since [outside-date-booking](outside-date-booking.md) (accepted 2026-11-30) `Entry` also names a flow's Transaction booked on its outside date on a Custodial account; such a record has no person (its R23). |
 | R29 | **The figures of the record** are those of ledger-replay R20, read after the legs of the cause were written. `quantity` and `costBefore` are the sums over the legs, the new leg included, each at the cost it stored before the replay. `costAfter` is the cost of the walk. `projectionBefore` is the `Holdings` row before the entry or the Reversal was written, or none: it does not count the new leg. `replayedAt` is the platform time. |
-| R30 | **Ledger replay reads.** The item of `GET /ledger-replays` and `GET /ledger-replays/{id}` gains `causeTransactionId`: the `PublicId` of the Transaction, or `null` for a `Repair`. `cause` is `Repair`, `Entry` or `Reversal`. The routes, their access and their filters are unchanged (ledger-replay R37, R38). |
-| R31 | **Transaction item.** Two fields, on `GET /transactions` and `GET /transactions/{id}`, for every caller who can read the Transaction. `security[].restated` is `null`, or `{ postedCost, restatedAt }` on a leg that a ledger replay of any cause has restated: the cost the leg was posted with, and the time of its last restatement (ledger-replay R24). `cost` is the cost the leg stores now. `ledgerReplay` is `null`, or `{ restatedLegs }` on a Transaction that caused a ledger replay: the number of legs it restated. Neither field carries the id of a record; the records stay a SystemAdmin's read. |
+| R30 | **Ledger replay reads.** The item of `GET /ledger-replays` and `GET /ledger-replays/{id}` gains `causeTransactionId`: the `PublicId` of the Transaction, or `null` for a `Repair`. `cause` is `Repair`, `Entry` or `Reversal`. The routes and their filters are unchanged (ledger-replay R37, R38). The two reads are read by a SystemAdmin and by a TenantAdmin of the Tenant ([tenant-admin-ledger-reads](tenant-admin-ledger-reads.md) R1, R9, R10). |
+| R31 | **Transaction item.** Two fields, on `GET /transactions` and `GET /transactions/{id}`, for every caller who can read the Transaction. `security[].restated` is `null`, or `{ postedCost, restatedAt }` on a leg that a ledger replay of any cause has restated: the cost the leg was posted with, and the time of its last restatement (ledger-replay R24). `cost` is the cost the leg stores now. `ledgerReplay` is `null`, or `{ restatedLegs }` on a Transaction that caused a ledger replay: the number of legs it restated. Neither field carries the id of a record. The records are read by a SystemAdmin and by a TenantAdmin of the Tenant, who finds the records of a holding with the filters `accountId` and `instrumentId` ([tenant-admin-ledger-reads](tenant-admin-ledger-reads.md) R14). |
 | R32 | **Response and idempotency.** Create and reverse still answer `201 { "id" }` (posting R2). The response does not say that legs were restated; the item does (R31). A replay of the same `Idempotency-Key` returns the original id and runs no check and no ledger replay again. A refused request stores no idempotency record, as every 400 of these routes. |
 | R33 | **The ledger check.** On an External account the cash walk of the ledger check leaves a reversed pair out, as R6 does. On a Custodial account it stays as booked (ledger-check R15), where a flow reverses its own write as an event of its own day. The entry check and the ledger check then read the cash of an External account the same way. |
 
@@ -542,7 +542,7 @@ Page contract: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-da
 
 - The transaction, transfer and convert forms of an External account already show the sentence of a 400 under the empty `errors` key. The new refusals need no change there.
 - The `Split`, `Bonus` and `Scrip` form (D12) labels its quantity "New total quantity from the booked date", with the help text "The quantity the holding had after this event, on the date you book it." The form does not compare the value with the quantity held now.
-- `/transactions/:id`: a security leg with `restated` shows "Cost restated. Posted as 400.00." under its cost. A Transaction with `ledgerReplay` shows "This entry changed the cost of 2 later sales." (or "This reversal changed …" on a Reversal). The transactions list shows no mark.
+- `/transactions/:id`: a security leg with `restated` shows "Cost restated. Posted as 400.00." under its cost. A Transaction with `ledgerReplay` shows "This entry changed the cost of 2 later sales." (or "This reversal changed …" on a Reversal). The transactions list shows no mark. For a TenantAdmin a restated leg, and each security leg of a Transaction with `ledgerReplay`, has a link "Ledger replay records" to the records of its holding ([adviser-portal-ledger-check](../adviser-portal/adviser-portal-ledger-check.md) LC17, accepted 2026-11-30).
 - Both rows apply on a Custodial account too: a fill or an in-kind transfer booked on its outside date can restate a later sale ([outside-date-booking](outside-date-booking.md) R22, R23). The sentence names the flow: "This trade" on a Transaction with `execution`, "This transfer" on one with `inKindTransfer` ([adviser-portal-outside-date](../adviser-portal/adviser-portal-outside-date.md), accepted 2026-11-30).
 
 **Customer Portal**
@@ -679,3 +679,14 @@ Made when this spec was accepted (2026-11-29). Each doc was changed in place.
 ## 13. Suggested commits
 
 Removed when the slice landed (2026-11-29). The commits are in git. The domain record and its causes came before the script, with the new property left unmapped until the script added its column.
+
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/backdated-entries.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-11-30 | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md) | R30, R31: the ledger replay records are read by a SystemAdmin and by a TenantAdmin of the Tenant. The two fields of the Transaction item do not change |
+| 2026-11-30 | [adviser-portal-ledger-check.md](../adviser-portal/adviser-portal-ledger-check.md) | §9: a TenantAdmin gets a link from a restated leg to the records of its holding |

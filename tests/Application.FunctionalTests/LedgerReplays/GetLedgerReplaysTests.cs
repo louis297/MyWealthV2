@@ -181,6 +181,91 @@ public class GetLedgerReplaysTests : TestBase
         Ids(page).ShouldBe([all[2]]);
     }
 
+    [Test]
+    public async Task ATenantAdminsList_HoldsARecordOfEachCause_WithItsPerson_AndEqualsTheListOfASystemAdmin()
+    {
+        // tenant-admin-ledger-reads R9, R11: Entry and Reversal by the person of the firm, Repair by the SystemAdmin.
+        var world = await Transactions.BackdatedHttp.BackdatedExample1Async();
+        var t5 = await Valuations.ValuationHttp.PostAsync(world.Token, Transactions.BackdatedHttp.T5(world));
+        var x1 = await Transactions.BackdatedHttp.CreatedAsync(await Custody.CustodialHttp.ReverseAsync(world.Token, t5));
+        var e2 = await Example2Async(world.Token, world.CustomerId);
+        await RepairAsync(world.TenantPublicId, e2.AccountId);
+        var system = await SystemAdminAsync();
+
+        var asTenantAdmin = await ReadOkAsync(await GetListAsync(world.Token, null));
+        var asSystemAdmin = await ListAsync(world.TenantPublicId);
+
+        var items = Items(asTenantAdmin);
+        items.Select(item => item.GetProperty("cause").GetString()).ShouldBe(["Repair", "Reversal", "Entry"]);
+        items[0].GetProperty("ranBy").GetProperty("id").GetGuid().ShouldBe(system.Id);
+        items[0].GetProperty("ranBy").GetProperty("name").GetString().ShouldBe(system.Name);
+        items[1].GetProperty("causeTransactionId").GetGuid().ShouldBe(x1);
+        items[2].GetProperty("causeTransactionId").GetGuid().ShouldBe(t5);
+        items[1].GetProperty("ranBy").GetProperty("id").GetGuid().ShouldNotBe(system.Id);
+        items[2].GetProperty("ranBy").GetProperty("id").GetGuid().ShouldBe(items[1].GetProperty("ranBy").GetProperty("id").GetGuid());
+        asTenantAdmin.GetRawText().ShouldBe(asSystemAdmin.GetRawText());
+    }
+
+    [Test]
+    public async Task ATenantAdminsList_HoldsARecordThatAFlowCaused_WithNoRanBy()
+    {
+        // tenant-admin-ledger-reads R11; reverse-in-any-order R28: the break of a fill on a Custodial account.
+        var world = await BrokenTradeDecisionTests.Example6Async();
+        BrokerHttp.Feed.AddBroken(world.F1, world.F1Fill);
+        await BrokerHttp.RunReportsAsync();
+
+        var row = Items(await ReadOkAsync(await GetListAsync(world.Orders.TenantAdmin, null))).ShouldHaveSingleItem();
+
+        row.GetProperty("cause").GetString().ShouldBe("Reversal");
+        row.GetProperty("ranBy").ValueKind.ShouldBe(JsonValueKind.Null);
+        row.GetProperty("account").GetProperty("custodyMode").GetString().ShouldBe("Custodial");
+    }
+
+    [Test]
+    public async Task ATenantAdminsList_TakesTheFiltersAloneAndTogether_AndIsPaged()
+    {
+        // tenant-admin-ledger-reads R9: the filters, the paging and the order of ledger-replay R37.
+        var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        var token = tokens.AccessToken;
+        var bbb = await Example2Async(token, customer.PublicId, "Both");
+        var aaa = await Example1Async(token, customer.PublicId, accountId: bbb.AccountId);
+        var other = await Example1Async(token, customer.PublicId, "Other", "OTH");
+        var rebuilt = Rebuilt(await RepairAsync(tenant.PublicId));
+        rebuilt.Count.ShouldBe(3);
+        Guid IdOf(Guid account, Guid instrument) =>
+            rebuilt.Single(row => AccountOf(row) == account && InstrumentOf(row) == instrument).GetProperty("id").GetGuid();
+        async Task<JsonElement> Read(Guid? accountId = null, Guid? instrumentId = null, int? page = null, int? pageSize = null) =>
+            await ReadOkAsync(await GetListAsync(token, null, accountId?.ToString(), instrumentId?.ToString(), page, pageSize));
+
+        Ids(await Read(bbb.AccountId))
+            .ShouldBe([IdOf(bbb.AccountId, aaa.InstrumentId), IdOf(bbb.AccountId, bbb.InstrumentId)], ignoreOrder: true);
+        Ids(await Read(instrumentId: other.InstrumentId)).ShouldBe([IdOf(other.AccountId, other.InstrumentId)]);
+        Ids(await Read(bbb.AccountId, bbb.InstrumentId)).ShouldBe([IdOf(bbb.AccountId, bbb.InstrumentId)]);
+        Ids(await Read(other.AccountId, bbb.InstrumentId)).ShouldBeEmpty();
+        var all = Ids(await Read());
+        all.ShouldBe(Ids(await ListAsync(tenant.PublicId)));
+        var page = await Read(page: 2, pageSize: 2);
+        page.GetProperty("totalCount").GetInt32().ShouldBe(3);
+        Ids(page).ShouldBe([all[2]]);
+    }
+
+    [Test]
+    public async Task ARecordReadByATenantAdmin_EqualsTheOneASystemAdminReads_WithItsLegsInTheOrderOfTheWalk()
+    {
+        // tenant-admin-ledger-reads R10, R11; ledger-replay R38: the item of example 2, with the SystemAdmin as ranBy.
+        var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        var world = await Example2Async(tokens.AccessToken, customer.PublicId);
+        var id = Rebuilt(await RepairAsync(tenant.PublicId)).Single().GetProperty("id").GetGuid();
+        var system = await SystemAdminAsync();
+
+        var asTenantAdmin = await ReadOkAsync(await GetItemAsync(tokens.AccessToken, id));
+
+        asTenantAdmin.GetRawText().ShouldBe((await ItemAsync(id)).GetRawText());
+        asTenantAdmin.GetProperty("ranBy").GetProperty("name").GetString().ShouldBe(system.Name);
+        asTenantAdmin.GetProperty("legs").EnumerateArray().Select(leg => leg.GetProperty("transactionId").GetGuid())
+            .ShouldBe([world.B["B2"], world.B["B7"]]);
+    }
+
     private static List<Guid> Ids(JsonElement list) => Items(list).Select(item => item.GetProperty("id").GetGuid()).ToList();
 
     [Test]

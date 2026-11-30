@@ -102,7 +102,7 @@ Protocol scopes (not permissions): `openid`, `profile`, `offline_access`, `api`.
 | Role | How tokens are obtained | Phase 1 resource scope |
 | --- | --- | --- |
 | SystemAdmin | Hosted login on `back-office`, no tenantCode. `adviser-portal` issues no code (identity-auth §4.2) | `/tenants` manage + `GET /tenants/by-code/{code}`, `/users/tenant-admins`, `/users/me`, `/currencies` |
-| TenantAdmin | Hosted login on `adviser-portal` + tenantCode | `/users/advisers`, tenant `/users/customers`, `GET /tenants/by-code/{own}`, `/users/me`, `/currencies` |
+| TenantAdmin | Hosted login on `adviser-portal` + tenantCode | `/users/advisers`, tenant `/users/customers`, `GET /tenants/by-code/{own}`, `GET /tenants/{own}/ledger-check` (another Tenant's id → 404), `/users/me`, `/currencies` |
 | Adviser | Hosted login on `adviser-portal` + tenantCode | Assigned `/users/customers`, `GET /tenants/by-code/{own}`, `/users/me`, `/currencies` |
 | Customer | Hosted login on `customer-portal` + tenantCode. `adviser-portal` issues no code | The routes §3.1 grants a Customer, for the caller's own data only. `/users/advisers`, `/users/customers`, `/users/tenant-admins`, `/tenants` including by-code → 403 |
 
@@ -154,6 +154,8 @@ The fifth role `SimulatorOperator` ([ADR 0013](adr/0013-roles-authorization-sing
 | `interest-runs.start` | ✓ | | | | [interest-run](features/interest-run.md) (accepted 2026-11-22) |
 | `valuation-runs.read` | ✓ | ✓ | | | [valuation-run](features/valuation-run.md) (accepted 2026-11-26) |
 | `valuation-runs.start` | ✓ | | | | [valuation-run](features/valuation-run.md) (accepted 2026-11-26) |
+| `ledger-check.read` | ✓ | ✓ | | | [tenant-admin-ledger-reads](features/tenant-admin-ledger-reads.md) (accepted 2026-11-30); the read is [ledger-check](features/ledger-check.md) |
+| `ledger-replays.read` | ✓ | ✓ | | | [tenant-admin-ledger-reads](features/tenant-admin-ledger-reads.md) (accepted 2026-11-30); the reads are [ledger-replay](features/ledger-replay.md). A ledger repair stays `tenants.manage` |
 | `corporate-actions.read` | | ✓ | ✓ | | [corporate-actions](features/corporate-actions.md) (accepted 2026-11-22) |
 | `corporate-actions.manage` | | ✓ | | | [corporate-actions](features/corporate-actions.md) (accepted 2026-11-22) |
 | `orders.read` | | ✓ | ✓ | ✓ | [orders](features/orders.md) (accepted 2026-11-23) |
@@ -343,7 +345,7 @@ This is not “a User with child collections”. Do not use `/users/{id}/adviser
 | FX rates | `/fx-rates` | GET (the stored rates of one directed pair; platform data). See features/market-data-history.md | Authenticated |
 | Tenants | `/tenants` | list / get / create / update / disable / enable | `tenants.manage` |
 | Client money accounts | `/tenants/{tenantId}/client-money-accounts` | list / get / create / disable / enable. See features/client-money-accounts.md; `bankConnection`, `bankFeed` in features/deposit-matching.md | `tenants.manage` |
-| Ledger check | `/tenants/{tenantId}/ledger-check` | GET (a read of the Tenant's holdings and Accounts whose walk disagrees with the stored figures; optional `accountId`; nothing stored). See features/ledger-check.md | `tenants.manage` |
+| Ledger check | `/tenants/{tenantId}/ledger-check` | GET (a read of the Tenant's holdings and Accounts whose walk disagrees with the stored figures; optional `accountId`; nothing stored). See features/ledger-check.md; a TenantAdmin reads the caller's own Tenant, features/tenant-admin-ledger-reads.md | `ledger-check.read` |
 | Bank connections | `/bank-connections` | list (names and adapters from configuration). See features/deposit-matching.md | `tenants.manage` |
 | Market data connections | `/market-data-connections` | list (names, adapters, symbol suffixes from configuration, and the state of each price feed and corporate action feed). See features/simulated-instruments.md and features/corporate-actions.md | `tenants.manage` |
 | Corporate action announcements | `/corporate-action-announcements` | list (platform data, newest first; filters `connection`, `status`). See features/corporate-actions.md | `tenants.manage` |
@@ -361,7 +363,7 @@ This is not “a User with child collections”. Do not use `/users/{id}/adviser
 | Fees | `/fees/trade-schedules` (namespace `/fees`) | list / get / create / update / delete. See features/trade-fees.md | `fees.read` / `fees.manage` |
 | Interest | `/interest/rate-schedules`, `/interest/runs` (namespace `/interest`) | rate schedules: list / get / create / update / delete; runs: list / get / create (start a run). See features/interest-run.md | `interest-rates.read` / `.manage`; `interest-runs.read` / `.start` |
 | Valuation runs | `/valuation-runs` | list / get / create (start a run through a date). No PUT or DELETE: a run never changes. See features/valuation-run.md | `valuation-runs.read` / `.start` |
-| Ledger replays | `/ledger-replays` | list / get the records of ledger replays; POST runs a ledger repair of a Tenant, an Account or one holding (200 result, not 201). No PUT or DELETE: a record never changes. See features/ledger-replay.md | `tenants.manage` |
+| Ledger replays | `/ledger-replays` | list / get the records of ledger replays; POST runs a ledger repair of a Tenant, an Account or one holding (200 result, not 201). No PUT or DELETE: a record never changes. See features/ledger-replay.md; a TenantAdmin reads the records of the caller's Tenant, features/tenant-admin-ledger-reads.md | `ledger-replays.read` (GET), `tenants.manage` (POST) |
 | Corporate actions | `/corporate-actions` | list / get / create / update; cancel / apply; entitlements. See features/corporate-actions.md | `corporate-actions.read` / `corporate-actions.manage` |
 | Orders | `/orders` | list / get / create (`Idempotency-Key`) / preview; cancel; resolve the break of a fill (`transactions.adjust`). No PUT: an order never changes. See features/orders.md and features/trade-settlement.md | `orders.read` / `orders.place` |
 | Trade settlements | `/trade-settlements` | list / get; pay again / set aside. No create: the `worker` creates them from the broker's `Settlement` report. See features/trade-settlement.md | `trade-settlements.manage` |
@@ -438,13 +440,13 @@ Lookup: `GET /tenants/by-code/{code}` uses `tenants.read` (SystemAdmin, TenantAd
 - After disable, that Code must not complete login; existing refresh fails once the outbox delivers `TenantDisabled`. Its people get 403 from `webapi` at once. Person `Status` is not bulk-updated.
 - Field rules: [features/tenants.md](features/tenants.md), [features/tenant-custody-modes.md](features/tenant-custody-modes.md), [features/orders.md](features/orders.md) R3, R4.
 
-Sub-resources and configuration lists of a Tenant, all `tenants.manage`, with no problem code of their own:
+Sub-resources and configuration lists of a Tenant, all `tenants.manage` but the ledger check (`ledger-check.read`), with no problem code of their own:
 
 | Route | Verbs | Notes |
 | --- | --- | --- |
 | `/tenants/{tenantId}/client-money-accounts` | list, get, create (201 `{ id }`), `POST …/{id}/disable`, `POST …/{id}/enable` (`rowVersion`). No PUT | One active row per currency and an account number active on one row only, else 400 `errors.Currency` / `errors.AccountNumber`. Create requires `bankConnection`, a name from configuration (else 400 `errors.BankConnection`). The item carries `bankConnection` and `bankFeed` (`{ lastSucceededAt, lastFailedAt, lastFailure }` or `null`). [features/client-money-accounts.md](features/client-money-accounts.md), [features/deposit-matching.md](features/deposit-matching.md) |
 | `/tenants/{tenantId}/safekeeping-accounts` | list, get, create, disable, enable. No PUT | One active per currency. [features/in-kind-transfers.md](features/in-kind-transfers.md) R2–R7 |
-| `GET /tenants/{tenantId}/ledger-check` | get (200 item) | Optional `accountId` (Account `PublicId`; not a GUID → 400 `errors.AccountId`; missing or another Tenant's → 404). Lists only what does not agree, with every step; not paged; read at `SNAPSHOT`; stores nothing. [features/ledger-check.md](features/ledger-check.md) R24–R27 |
+| `GET /tenants/{tenantId}/ledger-check` | get (200 item) | Optional `accountId` (Account `PublicId`; not a GUID → 400 `errors.AccountId`; missing or another Tenant's → 404). Lists only what does not agree, with every step; not paged; read at `SNAPSHOT`; stores nothing. `ledger-check.read`: a SystemAdmin reads any Tenant; a TenantAdmin reads the caller's own Tenant, any other id → 404. [features/ledger-check.md](features/ledger-check.md) R24–R27, [features/tenant-admin-ledger-reads.md](features/tenant-admin-ledger-reads.md) R6–R8 |
 | `GET /bank-connections` | list | The configured bank connections, without secrets |
 | `GET /broker-connections` | list | The configured names with the state of each execution report feed and `settlementCurrencies` |
 | `GET /execution-reports` | list | The stored reports (filters `connection`, `status`) |
@@ -873,15 +875,16 @@ Field rules: [features/valuation-run.md](features/valuation-run.md) and, for Ext
 
 ### 7.19 Ledger replays
 
-Field rules: [features/ledger-replay.md](features/ledger-replay.md) R1, R27–R39.
+Field rules: [features/ledger-replay.md](features/ledger-replay.md) R1, R27–R39. Who reads: [features/tenant-admin-ledger-reads.md](features/tenant-admin-ledger-reads.md).
 
 | Method | Route | Policy | Success |
 | --- | --- | --- | --- |
 | POST | `/ledger-replays` | `tenants.manage` | 200 result `{ tenantId, accountId, instrumentId, checked, unchanged, rebuilt, notRebuilt }` (`{ tenantId, accountId, instrumentId }`; runs at once) |
-| GET | `/ledger-replays` | `tenants.manage` | 200 envelope of records, newest `replayedAt` first (`tenantId` required; filters `accountId`, `instrumentId`) |
-| GET | `/ledger-replays/{id}` | `tenants.manage` | 200 item: the record with its restated `legs` |
+| GET | `/ledger-replays` | `ledger-replays.read` | 200 envelope of records, newest `replayedAt` first (`tenantId` required from a SystemAdmin and refused from a TenantAdmin; filters `accountId`, `instrumentId`) |
+| GET | `/ledger-replays/{id}` | `ledger-replays.read` | 200 item: the record with its restated `legs` |
 
-- SystemAdmin only. The routes are top-level, as `/valuation-runs` is: the POST names the Tenant in the body and the list in the query. `tenantId` missing or not a GUID → 400 `errors.TenantId`; an unknown Tenant → 404. A disabled Tenant is repaired and read like any other.
+- The POST is a SystemAdmin's; a TenantAdmin → 403. The two reads are a SystemAdmin's and a TenantAdmin's. The routes are top-level, as `/valuation-runs` is: the POST names the Tenant in the body and a SystemAdmin's list in the query. `tenantId` missing or not a GUID → 400 `errors.TenantId`; an unknown Tenant → 404. A disabled Tenant is repaired and read by a SystemAdmin like any other.
+- A TenantAdmin reads the records of the caller's Tenant and names none: `tenantId` on the list → 400 `errors.TenantId` (`tenantId cannot be set; the tenant is the caller's.`), also the caller's own. A record, an `accountId` or an `instrumentId` of another Tenant → 404. The items are the same for both readers, `ranBy` included.
 - `accountId` or `instrumentId` not a GUID → 400 at its field; missing or not of that Tenant → 404. On the POST, `instrumentId` without `accountId` → 400 `errors.AccountId`.
 - The POST answers 200 and not 201: a request makes no record, one or many. A holding with a walk fault, or whose left-out legs do not sum to 0, is in `notRebuilt`, never an error. A repeat changes nothing. No `Idempotency-Key`. The ledger check is the preview; there is no dry run.
 - A record never changes; no route writes or deletes one. No problem code of its own.
@@ -968,3 +971,4 @@ One row per change. The text of each change is in git (`git log -p -- docs/api-d
 | 2026-11-30 | Stored valuations of closed days (§7.6, §7.18, §7.20): the valuation run stores the closed days of External accounts; `GET /accounts/{id}/valuations[/{date}]` and `valuedThrough` answer for an External account; a reopening to before the stored-through date, or to `null` while there is one, → 400 `errors.ClosedThrough` on `POST /period-close/changes` ([features/closed-day-valuations.md](features/closed-day-valuations.md)). No route, permission, body or problem code |
 | 2026-11-30 | Booking on the outside date (§4, §7.7, §7.19): the `bookedAt` of a deposit, a payout, a fill and an in-kind transfer on a Custodial account can be the last instant of its outside date; a ledger replay record can have `cause` `Entry` with `ranBy` `null`; `accruedInterest` and `interestAccruedThrough` follow the daily job two days behind ([features/outside-date-booking.md](features/outside-date-booking.md)). No route, permission, body or problem code |
 | 2026-11-30 | Closed tax year (§7.4, §7.8): `closed` and `closedThrough` on the item of `GET /users/customers/{customerId}/tax-years/{taxYear}`; the PDFs of `customer-fif` and `customer-income-summary` gain a header line about the close date and a second form of the statement about a later run ([features/closed-tax-year.md](features/closed-tax-year.md)). No route, permission or problem code |
+| 2026-11-30 | TenantAdmin ledger reads (§3, §3.1, §6, §7.3, §7.19): `ledger-check.read` and `ledger-replays.read` (SystemAdmin and TenantAdmin); `GET /tenants/{tenantId}/ledger-check`, `GET /ledger-replays` and `GET /ledger-replays/{id}` take them, and a TenantAdmin reads the caller's own Tenant, with no `tenantId` on the records; `POST /ledger-replays` stays `tenants.manage` ([features/tenant-admin-ledger-reads.md](features/tenant-admin-ledger-reads.md)). No route, body or problem code |

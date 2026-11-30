@@ -274,6 +274,15 @@ export function TransactionDetailPage() {
                             {`Cost restated. Posted as ${formatAmount(Math.abs(leg.restated.postedCost), 2)}.`}
                           </p>
                         ) : null}
+                        {role === roles.tenantAdmin && (leg.restated || data.ledgerReplay) ? (
+                          // adviser-portal-ledger-check LC17: the records of the holding; the item names no record.
+                          <Link
+                            to={`/ledger-replays?accountId=${leg.accountId}&instrumentId=${leg.instrumentId}`}
+                            className={`${recordLinkClass} text-xs`}
+                          >
+                            Ledger replay records
+                          </Link>
+                        ) : null}
                       </TableCell>
                       <TableCell>{leg.costCurrency}</TableCell>
                     </TableRow>
