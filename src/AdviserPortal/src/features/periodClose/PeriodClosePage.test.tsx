@@ -250,4 +250,34 @@ describe("PeriodClosePage", () => {
 
     expect(await screen.findByText("Only a firm administrator can change the close date.")).toBeInTheDocument();
   });
+
+  it("offers no removal when no period is closed (CL8)", async () => {
+    renderPage(server(null));
+    await screen.findByText("No period is closed.");
+
+    expect(screen.queryByRole("button", { name: "Remove the close date" })).not.toBeInTheDocument();
+  });
+
+  it("removes the close date with a required note (CL8)", async () => {
+    const { requests } = renderPage(server("2026-03-31"));
+    await screen.findByText("Closed through 2026-03-31 UTC.");
+
+    fireEvent.click(screen.getByRole("button", { name: "Remove the close date" }));
+    const dialog = await screen.findByRole("dialog");
+    expect(dialog).toHaveTextContent("Remove the close date?");
+    expect(dialog).toHaveTextContent(
+      "Every period is open again: a transaction of any date can be entered and reversed. The change is recorded with your name and your note.",
+    );
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+    expect(requestsTo(requests, "POST", "/period-close/changes")).toHaveLength(0);
+
+    fireEvent.change(screen.getByLabelText("Why"), { target: { value: "Opening the year again" } });
+    fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+    expect(await screen.findByText("The close date was removed.")).toBeInTheDocument();
+    const [post] = requestsTo(requests, "POST", "/period-close/changes");
+    expect(await post.json()).toEqual({ closedThrough: null, note: "Opening the year again" });
+    expect(await screen.findByText("No period is closed.")).toBeInTheDocument();
+    expect(requestsTo(requests, "GET", tenantPath)).toHaveLength(2);
+  });
 });
