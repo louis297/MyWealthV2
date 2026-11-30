@@ -148,6 +148,26 @@ describe("app routes", () => {
     expect(screen.queryByRole("heading", { name: "Period close" })).not.toBeInTheDocument();
   });
 
+  it.each([
+    ["/ledger-check", "Ledger check"],
+    ["/ledger-replays", "Ledger replay records"],
+    ["/ledger-replays/99999999-9999-9999-9999-999999999999", "Ledger replay record"],
+  ])("lets a TenantAdmin open %s (ledger check LC1)", async (path, heading) => {
+    renderApp(user(), path);
+
+    expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+  });
+
+  it.each(["/ledger-check", "/ledger-replays", "/ledger-replays/99999999-9999-9999-9999-999999999999"])(
+    "sends an Adviser on %s to /forbidden (ledger check LC1)",
+    async (path) => {
+      renderApp(user({ role: "adviser", name: "Sam Reed" }), path);
+
+      expect(await screen.findByRole("heading", { name: "Forbidden" })).toBeInTheDocument();
+    },
+  );
+
   it("lets TenantAdmin open the value of a day of an account (valuation of a day VD1)", async () => {
     renderApp(user(), "/accounts/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/valuation");
 
