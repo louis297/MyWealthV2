@@ -148,6 +148,14 @@ public static class LedgerText
         _ => cause
     };
 
+    public const string RecordNotFound = "This record was not found.";
+
+    public const string NoLegRestated = "No leg was restated. The Holdings row was written again from the legs.";
+
+    /// <summary>The cause of a record, with the Transaction that caused it: "Entry, transaction &lt;id&gt;".</summary>
+    public static string Cause(string cause, Guid? causeTransactionId) =>
+        causeTransactionId is { } transaction ? $"{Cause(cause)}, transaction {transaction}" : Cause(cause);
+
     /// <summary>A record with no person is one that a flow caused.</summary>
     public static string RanBy(LedgerReplayPerson? person) => person?.Name ?? "The platform";
 

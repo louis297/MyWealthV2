@@ -1,8 +1,80 @@
 @page "/ledger-replays/{Id:guid}"
+@inject IPlatformApi Api
 
 <PageTitle>Ledger replay</PageTitle>
+
+<MudText Typo="Typo.h4" Class="mb-2">Ledger replay</MudText>
+
+@if (error is not null)
+{
+    <MudAlert Severity="Severity.Error" Class="mb-4">@error</MudAlert>
+}
+else if (record is not null)
+{
+    <MudStack Row="true" Spacing="2" Class="mb-4">
+        <MudButton Variant="Variant.Outlined" Href="@($"/tenants/{record.TenantId}/ledger-replays")">Ledger replays</MudButton>
+        <MudButton Variant="Variant.Outlined" Href="@($"/tenants/{record.TenantId}")">Tenant</MudButton>
+    </MudStack>
+
+    <MudSimpleTable Dense="true" Bordered="true" Class="mb-4" Style="max-width: 48rem;">
+        <tbody>
+            <tr><th>Replayed</th><td>@LedgerText.Instant(record.ReplayedAt)</td></tr>
+            <tr><th>Cause</th><td>@LedgerText.Cause(record.Cause, record.CauseTransactionId)</td></tr>
+            <tr><th>By</th><td>@LedgerText.RanBy(record.RanBy)</td></tr>
+            <tr><th>Account</th><td>@record.Account.Name<br />@record.Account.CustodyMode<br /><span class="mud-typography-caption">@record.Account.Id</span></td></tr>
+            <tr><th>Instrument</th><td>@record.Instrument.Symbol<br />@record.Instrument.Name</td></tr>
+            <tr><th>Quantity</th><td>@LedgerText.Quantity(record.Quantity)</td></tr>
+            <tr><th>Cost</th><td>@($"{LedgerText.Money(record.CostBefore, record.CostCurrency)} before, {LedgerText.Money(record.CostAfter, record.CostCurrency)} after")</td></tr>
+            <tr><th>Holdings row before</th><td>@(record.ProjectionBefore is { } before ? LedgerText.Figure(new LedgerFigure(before.Quantity, before.Cost), record.CostCurrency) : LedgerText.NoRow)</td></tr>
+            <tr><th>Restated legs</th><td>@record.RestatedLegs</td></tr>
+        </tbody>
+    </MudSimpleTable>
+
+    @if (record.Legs is not { Count: > 0 } legs)
+    {
+        <MudText>@LedgerText.NoLegRestated</MudText>
+    }
+    else
+    {
+        <MudSimpleTable Dense="true" Bordered="true">
+            <thead>
+                <tr><th>Booked</th><th>Type</th><th>Transaction</th><th>Quantity</th><th>Cost before</th><th>Cost after</th></tr>
+            </thead>
+            <tbody>
+                @foreach (var leg in legs)
+                {
+                    <tr data-ledger-leg="@leg.TransactionId">
+                        <td>@LedgerText.Instant(leg.BookedAt)</td>
+                        <td>@leg.Type</td>
+                        <td>@leg.TransactionId</td>
+                        <td>@LedgerText.Quantity(leg.Quantity)</td>
+                        <td>@LedgerText.Money(leg.CostBefore, record.CostCurrency)</td>
+                        <td>@LedgerText.Money(leg.CostAfter, record.CostCurrency)</td>
+                    </tr>
+                }
+            </tbody>
+        </MudSimpleTable>
+    }
+}
 
 @code {
     [Parameter]
     public Guid Id { get; set; }
+
+    private LedgerReplayItem? record;
+    private string? error;
+
+    protected override async Task OnParametersSetAsync()
+    {
+        error = null;
+        record = null;
+        try
+        {
+            record = await Api.GetLedgerReplayAsync(Id);
+        }
+        catch (PlatformApiException exception)
+        {
+            error = exception.Status == 404 ? LedgerText.RecordNotFound : exception.Message;
+        }
+    }
 }
