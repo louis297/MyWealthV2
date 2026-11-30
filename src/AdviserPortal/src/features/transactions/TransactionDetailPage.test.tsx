@@ -714,6 +714,69 @@ describe("TransactionDetailPage restated legs (backdated-entries D114, D115)", (
     expect(await screen.findByText("This entry changed the cost of 2 later sales.")).toBeInTheDocument();
   });
 
+  it("links a restated leg to the records of its holding for a TenantAdmin (ledger check LC17)", async () => {
+    renderFees(
+      feeUser(),
+      routes,
+      path,
+      serve({
+        type: "Sell",
+        security: [
+          { ...leg, quantity: -40, cost: -520, restated: { postedCost: -400, restatedAt: "2026-11-30T02:10:00Z" } },
+          { ...leg, instrumentId: "dddddddd-dddd-dddd-dddd-dddddddddddd", restated: null },
+        ],
+        ledgerReplay: null,
+      }),
+    );
+
+    const legs = within(await screen.findByRole("table", { name: "Security legs" }));
+    const links = legs.getAllByRole("link", { name: "Ledger replay records" });
+    expect(links).toHaveLength(1);
+    expect(links[0]).toHaveAttribute("href", `/ledger-replays?accountId=${leg.accountId}&instrumentId=${leg.instrumentId}`);
+  });
+
+  it("links every security leg of a Transaction that caused a ledger replay, for a TenantAdmin (ledger check LC17)", async () => {
+    renderFees(
+      feeUser(),
+      routes,
+      path,
+      serve({
+        security: [
+          { ...leg, restated: null },
+          { ...leg, instrumentId: "dddddddd-dddd-dddd-dddd-dddddddddddd", restated: null },
+        ],
+        ledgerReplay: { restatedLegs: 2 },
+      }),
+    );
+
+    const legs = within(await screen.findByRole("table", { name: "Security legs" }));
+    expect(legs.getAllByRole("link", { name: "Ledger replay records" }).map((link) => link.getAttribute("href"))).toEqual([
+      `/ledger-replays?accountId=${leg.accountId}&instrumentId=${leg.instrumentId}`,
+      `/ledger-replays?accountId=${leg.accountId}&instrumentId=dddddddd-dddd-dddd-dddd-dddddddddddd`,
+    ]);
+  });
+
+  it("gives an Adviser no link to the records, and a Transaction with neither field none (ledger check LC17)", async () => {
+    renderFees(
+      user(),
+      routes,
+      path,
+      serve({
+        security: [{ ...leg, restated: { postedCost: -400, restatedAt: "2026-11-30T02:10:00Z" } }],
+        ledgerReplay: { restatedLegs: 1 },
+      }),
+    );
+    await screen.findByRole("table", { name: "Security legs" });
+    expect(screen.queryByRole("link", { name: "Ledger replay records" })).not.toBeInTheDocument();
+  });
+
+  it("gives a TenantAdmin no link on a Transaction with neither field (ledger check LC17)", async () => {
+    renderFees(feeUser(), routes, path, serve({ security: [{ ...leg, restated: null }], ledgerReplay: null }));
+
+    await screen.findByRole("table", { name: "Security legs" });
+    expect(screen.queryByRole("link", { name: "Ledger replay records" })).not.toBeInTheDocument();
+  });
+
   it("says it of a reversal, with one sale", async () => {
     renderFees(user(), routes, path, serve({ type: "Reversal", ledgerReplay: { restatedLegs: 1 } }));
 
