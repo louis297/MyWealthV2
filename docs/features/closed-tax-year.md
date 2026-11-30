@@ -38,7 +38,16 @@ This slice marks a closed tax year in three places. The tax year read gains `clo
 
 New: two fields on the item of `GET /users/customers/{customerId}/tax-years/{taxYear}`; `ClosedPeriod.CoversTaxYear`; one header line and one statement variant on each of the two PDFs. Changed: the tax year read takes the close date and the ledger at one instant. No script, route, permission, problem code, domain event, port, job, setting or portal page. Nothing is stored.
 
-**Status is `accepted` (2026-11-30).** The twelve points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
+**Status is `accepted` (2026-11-30).** The twelve points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. Landed 2026-11-30.
+
+Notes from landing:
+
+- §5: `ClosedPeriod.CoversTaxYear(closedThrough, taxYear)` is in `src/Domain/Ledger/ClosedPeriod.cs`. `CustomerTaxYear` carries the close date as an init property `ClosedThrough`, set by a trailing optional parameter `closedThrough` of `Compute`, so every earlier caller of `Compute` is unchanged; `Closed` is computed from it and is not stored on the value.
+- §7: `CustomerTaxLedger.ReadAsync` runs the whole read through `IApplicationDbContext.ExecuteInTransactionAsync(IsolationLevel.Snapshot, …)`. The close date is a plain query of `Tenants.ClosedThrough` by key in that transaction, not `ReadClosedThroughAsync`, which takes `HOLDLOCK`. The services the read calls (`AccountPositions`, `ValueAccount`, the stored prices and rates) use the same scoped database context, so their queries are in the same snapshot. Neither caller holds a transaction of its own.
+- R9, R10: the header line is `TaxReportFormat.ClosedLine(year)`, shared by the two reports. Each statement chooses its form from `Closed` and `ClosedThrough` of the one read.
+- §8.1: the two fields are between `ledgerReadAt` and `holdings`. The item shape test of tax-year-events (`TaxYears/GetCustomerTaxYearTests`) names them.
+- §10: the domain cases are `Ledger/ClosedPeriodTests` and `Tax/CustomerTaxYearClosedTests`. The functional cases of the read are `TaxYears/ClosedTaxYearTests`, with a world of its own: one External NZD account holding `TTT`. The report cases are in `Reports/CustomerFifReportTests` and `Reports/CustomerIncomeSummaryReportTests` (Application.UnitTests), and in `Reports/GenerateCustomerFifTests` and `Reports/GenerateCustomerIncomeSummaryTests` (functional), which close the ledger of the worked examples through `POST /period-close/changes`.
+- Not tested: a change of the close date between two queries of one read. The snapshot is the guarantee; the functional tests cannot interleave a write inside one read.
 
 ---
 
@@ -403,10 +412,4 @@ Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 
 ## 13. Suggested commits
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. `ClosedPeriod.CoversTaxYear` (example 1).
-2. `closed` and `closedThrough` on the tax year read, read at one instant (example 2; R4, R5).
-3. The FIF report: the header line and the two forms of statement 7.
-4. The income summary: the header line and the two forms of statement 8.
-5. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap rows, the indexes and the root README.
+Removed when the slice landed (2026-11-30). The commits are in git.
