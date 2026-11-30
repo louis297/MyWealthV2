@@ -9,7 +9,7 @@ using MyWealthV2.Domain.Valuations;
 namespace MyWealthV2.Application.TaxYears.Queries.GetCustomerTaxYear;
 
 /// <summary>Tax-year-events R1, R4, R30–R32: one Customer's tax events and holdings of one tax year, in NZD; with the
-/// interest items and the income summary (income-summary R1, R13).</summary>
+/// interest items and the income summary (income-summary R1, R13), and whether the tax year is closed (closed-tax-year R4).</summary>
 [Authorize(Policy = Policies.AccountsRead)]
 public record GetCustomerTaxYearQuery(Guid CustomerId, string? TaxYear) : IRequest<CustomerTaxYearDto>;
 
@@ -51,7 +51,7 @@ public class GetCustomerTaxYearQueryHandler(
             .ThenBy(holding => holding.Instrument.Id)
             .ToList();
         return new CustomerTaxYearDto(
-            customer.PublicId, year.TaxYear, year.From, year.To, CustomerTaxYear.Nzd, readAt, false, null, holdings, year.Complete, year.IncompleteCount,
+            customer.PublicId, year.TaxYear, year.From, year.To, CustomerTaxYear.Nzd, readAt, year.Closed, year.ClosedThrough, holdings, year.Complete, year.IncompleteCount,
             Threshold(year.Threshold, read),
             Income(year.FifIncome, read),
             year.Interest.Select(item => InterestItem(item, read)).ToList(),

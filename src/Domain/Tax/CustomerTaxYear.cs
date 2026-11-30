@@ -123,7 +123,10 @@ public sealed record CustomerTaxYear(
         // Income-summary R6–R12: the income summary, from the tax holdings and the interest items; it changes no complete.
         var income = TaxYearIncome.Compute(withIncome, interestOfYear, decimalPlaces);
         return new CustomerTaxYear(
-            taxYear, from, to, withIncome, incomplete == 0, incomplete, threshold, fifIncome, interestOfYear, income);
+            taxYear, from, to, withIncome, incomplete == 0, incomplete, threshold, fifIncome, interestOfYear, income)
+        {
+            ClosedThrough = closedThrough
+        };
     }
 
     /// <summary>
