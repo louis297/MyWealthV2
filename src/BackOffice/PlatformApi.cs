@@ -441,6 +441,25 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
             JsonSerializer.Serialize(new { issuerCountry, fifTreatments, rowVersion }, Json),
             cancellationToken);
 
+    public Task<LedgerCheckItem> GetLedgerCheckAsync(Guid tenantId, Guid? accountId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<LedgerCheckItem>(null!);
+
+    public Task<RepairLedgerResult> RepairLedgerAsync(
+        Guid tenantId, Guid? accountId, Guid? instrumentId, CancellationToken cancellationToken = default) =>
+        Task.FromResult<RepairLedgerResult>(null!);
+
+    public Task<LedgerReplayPage> ListLedgerReplaysAsync(
+        Guid tenantId,
+        int page,
+        int pageSize,
+        Guid? accountId,
+        Guid? instrumentId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<LedgerReplayPage>(null!);
+
+    public Task<LedgerReplayItem> GetLedgerReplayAsync(Guid id, CancellationToken cancellationToken = default) =>
+        Task.FromResult<LedgerReplayItem>(null!);
+
     private static string RowVersion(string rowVersion) =>
         JsonSerializer.Serialize(new { rowVersion }, Json);
 

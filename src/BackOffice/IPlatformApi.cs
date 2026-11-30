@@ -152,4 +152,22 @@ public interface IPlatformApi
         IReadOnlyList<FifTreatmentItem> fifTreatments,
         string rowVersion,
         CancellationToken cancellationToken = default);
+
+    /// <summary>Back-office-ledger BO-L3, BO-L8: the ledger check of the tenant, or of one Account.</summary>
+    Task<LedgerCheckItem> GetLedgerCheckAsync(Guid tenantId, Guid? accountId, CancellationToken cancellationToken = default);
+
+    /// <summary>Back-office-ledger BO-L12: a ledger repair of the tenant, an Account or one holding.</summary>
+    Task<RepairLedgerResult> RepairLedgerAsync(Guid tenantId, Guid? accountId, Guid? instrumentId, CancellationToken cancellationToken = default);
+
+    /// <summary>Back-office-ledger BO-L15, BO-L16: the ledger replay records of the tenant, newest first.</summary>
+    Task<LedgerReplayPage> ListLedgerReplaysAsync(
+        Guid tenantId,
+        int page,
+        int pageSize,
+        Guid? accountId,
+        Guid? instrumentId,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Back-office-ledger BO-L17: one record with its restated legs.</summary>
+    Task<LedgerReplayItem> GetLedgerReplayAsync(Guid id, CancellationToken cancellationToken = default);
 }

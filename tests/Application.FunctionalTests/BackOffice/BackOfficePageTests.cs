@@ -1360,5 +1360,19 @@ public class BackOfficePageTests
 
         public Task<Guid> StartValuationRunAsync(Guid tenantId, DateOnly throughDate, CancellationToken cancellationToken = default) =>
             Task.FromResult(Guid.NewGuid());
+
+        public Task<LedgerCheckItem> GetLedgerCheckAsync(Guid tenantId, Guid? accountId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<RepairLedgerResult> RepairLedgerAsync(
+            Guid tenantId, Guid? accountId, Guid? instrumentId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<LedgerReplayPage> ListLedgerReplaysAsync(
+            Guid tenantId, int page, int pageSize, Guid? accountId, Guid? instrumentId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<LedgerReplayItem> GetLedgerReplayAsync(Guid id, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
     }
 }

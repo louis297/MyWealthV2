@@ -600,6 +600,183 @@ public class BackOfficeApiTests
                 BackOfficeTestSecret.Value,
                 TimeProvider.System));
 
+    [Test]
+    public async Task TenantItem_ReadsClosedThrough()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, TenantJson().Replace("\"isActive\":true", "\"isActive\":true,\"closedThrough\":\"2026-03-31\""));
+        api.Enqueue(HttpStatusCode.OK, TenantJson().Replace("\"isActive\":true", "\"isActive\":true,\"closedThrough\":null"));
+        var platform = Create(api);
+
+        var closed = await platform.GetTenantAsync(TenantId);
+        var open = await platform.GetTenantAsync(TenantId);
+
+        closed.ClosedThrough.ShouldBe(new DateOnly(2026, 3, 31));
+        open.ClosedThrough.ShouldBeNull();
+    }
+
+    [Test]
+    public async Task LedgerCheck_IsReadForTheTenant_OrForOneAccount()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, LedgerCheckJson(accountId: null));
+        api.Enqueue(HttpStatusCode.OK, LedgerCheckJson(LedgerAccountId));
+        var platform = Create(api);
+
+        var whole = await platform.GetLedgerCheckAsync(TenantId, null);
+        var one = await platform.GetLedgerCheckAsync(TenantId, LedgerAccountId);
+
+        api.Requests.Select(request => $"{request.Method} {request.Path}").ShouldBe([
+            $"GET /tenants/{TenantId}/ledger-check",
+            $"GET /tenants/{TenantId}/ledger-check?accountId={LedgerAccountId}"
+        ]);
+        whole.AccountId.ShouldBeNull();
+        whole.LedgerReadAt.ShouldBe(new DateTimeOffset(2026, 11, 29, 2, 10, 0, TimeSpan.Zero));
+        whole.Checked.ShouldBe(new LedgerCheckCounts(4, 4));
+        whole.Agrees.ShouldBeFalse();
+        var holding = whole.Holdings.ShouldHaveSingleItem();
+        holding.Account.Name.ShouldBe("E3");
+        holding.Account.CustodyMode.ShouldBe("External");
+        holding.Account.Currency.ShouldBe("USD");
+        holding.Instrument.Symbol.ShouldBe("CCC");
+        holding.Status.ShouldBe("Fault");
+        holding.Walk.ShouldBe(new LedgerFigure(30m, null));
+        holding.Projection.ShouldBeNull();
+        holding.Fault!.Kind.ShouldBe("ReleaseFromNothing");
+        holding.Fault.Sequence.ShouldBe(1);
+        var step = holding.Steps.ShouldHaveSingleItem();
+        step.ExpectedCost.ShouldBeNull();
+        step.CostAfter.ShouldBeNull();
+        step.Quantity.ShouldBe(-30m);
+        var cash = whole.Accounts.ShouldHaveSingleItem();
+        cash.Balance.ShouldBe(-400m);
+        cash.FirstBelowZero.BalanceAfter.ShouldBe(-400m);
+        one.AccountId.ShouldBe(LedgerAccountId);
+    }
+
+    [Test]
+    public async Task RepairLedger_PostsTheThreeScopes_WithNullMembers_AndNoIdempotencyKey()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, RepairJson());
+        api.Enqueue(HttpStatusCode.OK, RepairJson());
+        api.Enqueue(HttpStatusCode.OK, RepairJson());
+        var platform = Create(api);
+
+        var result = await platform.RepairLedgerAsync(TenantId, null, null);
+        await platform.RepairLedgerAsync(TenantId, LedgerAccountId, null);
+        await platform.RepairLedgerAsync(TenantId, LedgerAccountId, LedgerInstrumentId);
+
+        api.Requests.Select(request => $"{request.Method} {request.Path}").ShouldBe([
+            "POST /ledger-replays", "POST /ledger-replays", "POST /ledger-replays"
+        ]);
+        api.Requests.ShouldAllBe(request => !request.Headers.Contains("Idempotency-Key"));
+        var tenant = Body(api.Requests[0]);
+        tenant.GetProperty("tenantId").GetGuid().ShouldBe(TenantId);
+        tenant.GetProperty("accountId").ValueKind.ShouldBe(JsonValueKind.Null);
+        tenant.GetProperty("instrumentId").ValueKind.ShouldBe(JsonValueKind.Null);
+        var account = Body(api.Requests[1]);
+        account.GetProperty("accountId").GetGuid().ShouldBe(LedgerAccountId);
+        account.GetProperty("instrumentId").ValueKind.ShouldBe(JsonValueKind.Null);
+        var holding = Body(api.Requests[2]);
+        holding.GetProperty("accountId").GetGuid().ShouldBe(LedgerAccountId);
+        holding.GetProperty("instrumentId").GetGuid().ShouldBe(LedgerInstrumentId);
+        result.Checked.ShouldBe(4);
+        result.Unchanged.ShouldBe(0);
+        var rebuilt = result.Rebuilt.ShouldHaveSingleItem();
+        rebuilt.Id.ShouldBe(LedgerReplayId);
+        rebuilt.CostCurrency.ShouldBe("USD");
+        rebuilt.CostBefore.ShouldBe(1581.25m);
+        rebuilt.CostAfter.ShouldBe(1495m);
+        rebuilt.RestatedLegs.ShouldBe(2);
+        var notRebuilt = result.NotRebuilt.ShouldHaveSingleItem();
+        notRebuilt.Reason.ShouldBe("Fault");
+        notRebuilt.Fault!.Kind.ShouldBe("ReleaseFromNothing");
+    }
+
+    [Test]
+    public async Task LedgerReplays_AreListedWithTheirFiltersAndPaging_AndReadOneByOne()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, $$"""{"items":[{{ReplayJson(legs: false)}}],"page":1,"pageSize":20,"totalCount":1}""");
+        api.Enqueue(HttpStatusCode.OK, """{"items":[],"page":2,"pageSize":20,"totalCount":21}""");
+        api.Enqueue(HttpStatusCode.OK, """{"items":[],"page":1,"pageSize":20,"totalCount":0}""");
+        api.Enqueue(HttpStatusCode.OK, ReplayJson(legs: true));
+        var platform = Create(api);
+
+        var listed = await platform.ListLedgerReplaysAsync(TenantId, 1, 20, null, null);
+        await platform.ListLedgerReplaysAsync(TenantId, 2, 20, LedgerAccountId, LedgerInstrumentId);
+        await platform.ListLedgerReplaysAsync(TenantId, 1, 20, null, LedgerInstrumentId);
+        var item = await platform.GetLedgerReplayAsync(LedgerReplayId);
+
+        api.Requests.Select(request => $"{request.Method} {request.Path}").ShouldBe([
+            $"GET /ledger-replays?tenantId={TenantId}&page=1&pageSize=20",
+            $"GET /ledger-replays?tenantId={TenantId}&page=2&pageSize=20&accountId={LedgerAccountId}&instrumentId={LedgerInstrumentId}",
+            $"GET /ledger-replays?tenantId={TenantId}&page=1&pageSize=20&instrumentId={LedgerInstrumentId}",
+            $"GET /ledger-replays/{LedgerReplayId}"
+        ]);
+        var row = listed.Items.ShouldHaveSingleItem();
+        row.Cause.ShouldBe("Repair");
+        row.RanBy!.Name.ShouldBe("Platform Admin");
+        row.ProjectionBefore.ShouldBe(new LedgerReplayFigure(230m, 1581.25m));
+        row.Legs.ShouldBeNull();
+        listed.TotalCount.ShouldBe(1);
+        item.TenantId.ShouldBe(TenantId);
+        item.CauseTransactionId.ShouldBeNull();
+        var leg = item.Legs.ShouldNotBeNull().ShouldHaveSingleItem();
+        leg.Type.ShouldBe("Sell");
+        leg.CostBefore.ShouldBe(-400m);
+        leg.CostAfter.ShouldBe(-520m);
+    }
+
+    private static readonly Guid LedgerAccountId = Guid.Parse("e3e3e3e3-0000-0000-0000-000000000003");
+    private static readonly Guid LedgerInstrumentId = Guid.Parse("cccccccc-0000-0000-0000-000000000003");
+    private static readonly Guid LedgerReplayId = Guid.Parse("abababab-0000-0000-0000-000000000001");
+    private static readonly Guid LedgerTransactionId = Guid.Parse("dededede-0000-0000-0000-000000000001");
+
+    private static string AccountRefJson() =>
+        $$"""{"id":"{{LedgerAccountId}}","name":"E3","customerId":"{{PersonId}}","custodyMode":"External","currency":"USD"}""";
+
+    private static string InstrumentRefJson() =>
+        $$"""{"id":"{{LedgerInstrumentId}}","symbol":"CCC","name":"Charlie","quoteCurrency":"USD"}""";
+
+    private static string FaultJson() =>
+        $$"""{"kind":"ReleaseFromNothing","sequence":1,"transactionId":"{{LedgerTransactionId}}","bookedAt":"2026-06-01T01:00:00Z"}""";
+
+    private static string LedgerCheckJson(Guid? accountId) =>
+        $$"""
+        {"tenantId":"{{TenantId}}","accountId":{{(accountId is null ? "null" : $"\"{accountId}\"")}},"ledgerReadAt":"2026-11-29T02:10:00Z",
+         "checked":{"holdings":4,"accounts":4},"agrees":false,
+         "holdings":[{"account":{{AccountRefJson()}},"instrument":{{InstrumentRefJson()}},"status":"Fault",
+           "legs":{"quantity":0,"cost":0},"projection":null,"projectionAgrees":true,"walk":{"quantity":30,"cost":null},
+           "costDifference":null,"differingLegs":0,"leftOutLegs":0,"fault":{{FaultJson()}},
+           "steps":[{"sequence":1,"transactionId":"{{LedgerTransactionId}}","bookedAt":"2026-06-01T01:00:00Z","type":"Sell","releases":true,
+             "quantity":-30,"cost":-300,"expectedCost":null,"differs":false,"quantityAfter":-30,"costAfter":null}]}],
+         "accounts":[{"account":{{AccountRefJson()}},"balance":-400,
+           "firstBelowZero":{"transactionId":"{{LedgerTransactionId}}","bookedAt":"2026-06-01T01:00:00Z","type":"Buy","amount":-400,"balanceAfter":-400} }]}
+        """;
+
+    private static string RepairJson() =>
+        $$"""
+        {"tenantId":"{{TenantId}}","accountId":null,"instrumentId":null,"checked":4,"unchanged":0,
+         "rebuilt":[{"id":"{{LedgerReplayId}}","account":{{AccountRefJson()}},"instrument":{{InstrumentRefJson()}},"quantity":230,
+           "costCurrency":"USD","costBefore":1581.25,"costAfter":1495.00,"restatedLegs":2}],
+         "notRebuilt":[{"account":{{AccountRefJson()}},"instrument":{{InstrumentRefJson()}},"reason":"Fault","fault":{{FaultJson()}} }]}
+        """;
+
+    private static string ReplayJson(bool legs)
+    {
+        var legList = legs
+            ? $$""","legs":[{"transactionId":"{{LedgerTransactionId}}","bookedAt":"2026-03-10T01:00:00Z","type":"Sell","quantity":-40,"costBefore":-400.00,"costAfter":-520.00}]"""
+            : "";
+        return $$"""
+            {"id":"{{LedgerReplayId}}","tenantId":"{{TenantId}}","account":{{AccountRefJson()}},"instrument":{{InstrumentRefJson()}},
+             "cause":"Repair","causeTransactionId":null,"replayedAt":"2026-11-29T02:15:00Z","ranBy":{"id":"{{PersonId}}","name":"Platform Admin"},
+             "quantity":230,"costCurrency":"USD","costBefore":1581.25,"costAfter":1495.00,"projectionBefore":{"quantity":230,"cost":1581.25},
+             "restatedLegs":2{{legList}} }
+            """;
+    }
+
     private static void AssertRequest(CapturedRequest request, string method, string path)
     {
         request.Method.ShouldBe(method);
@@ -646,7 +823,10 @@ public class BackOfficeApiTests
         }
     }
 
-    private sealed record CapturedRequest(string Method, string Path, string Body);
+    private sealed record CapturedRequest(string Method, string Path, string Body, IReadOnlyList<string>? HeaderNames = null)
+    {
+        public IReadOnlyList<string> Headers => HeaderNames ?? [];
+    }
 
     private sealed class ScriptedHandler : HttpMessageHandler
     {
@@ -663,7 +843,11 @@ public class BackOfficeApiTests
             var body = request.Content is null
                 ? ""
                 : await request.Content.ReadAsStringAsync(cancellationToken);
-            Requests.Add(new CapturedRequest(request.Method.Method, request.RequestUri!.PathAndQuery, body));
+            Requests.Add(new CapturedRequest(
+                request.Method.Method,
+                request.RequestUri!.PathAndQuery,
+                body,
+                request.Headers.Select(header => header.Key).ToList()));
             if (_responses.Count == 0)
             {
                 return new HttpResponseMessage(HttpStatusCode.OK)
