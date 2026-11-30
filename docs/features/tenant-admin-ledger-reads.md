@@ -42,7 +42,15 @@ This slice gives a TenantAdmin the three reads for the caller's own Tenant. It c
 
 New: the permissions `ledger-check.read` and `ledger-replays.read` (SystemAdmin and TenantAdmin); the prefix `/ledger-replays` on the allow-list of the Adviser Portal BFF. Changed: the policy of `GET /tenants/{tenantId}/ledger-check`, `GET /ledger-replays` and `GET /ledger-replays/{id}`, and how each of the three finds its Tenant. No script, table, route, field, problem code, domain event, `TransactionType`, port, job or setting. Nothing is stored. No portal page: the page is [adviser-portal-ledger-check](../adviser-portal/adviser-portal-ledger-check.md) (roadmap PA7).
 
-**Status is `accepted` (2026-11-30).** The fourteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
+**Status is `accepted` (2026-11-30).** The fourteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. Landed 2026-12-01.
+
+Notes from landing:
+
+- §7: the permissions are `Policies.LedgerCheckRead` and `Policies.LedgerReplaysRead`, granted in `RolePermissions` and registered as policies in `src/Web/DependencyInjection.cs`. The three handlers take `ICurrentUser` and ask the role, as the valuation run reads do. `GetLedgerCheck` adds `Id == currentUser.TenantId` to the lookup of the Tenant in the path for a caller who is not a SystemAdmin, so another Tenant's id and an unknown id find nothing and give the same 404. `GetLedgerReplays` takes the caller's Tenant in `TenantAsync`; its validator has two `When` branches, today's rules for a SystemAdmin and `tenantId is null` for any other caller. `GetLedgerReplayById` adds the caller's Tenant to the lookup of the record. `RepairLedger` and `POST /ledger-replays` are unchanged.
+- R3: no code. A TenantAdmin of a disabled Tenant resolves to no user (`LoginEligibility`), so the permission check fails and `webapi` answers 403, as on every other route.
+- R9: an empty `tenantId` from a TenantAdmin (`?tenantId=`) counts as sent: 400 `errors.TenantId` with the same message.
+- §10: the access cases are in `LedgerChecks/GetLedgerCheckAccessTests` and `LedgerReplays/LedgerReplayAccessTests`, with a two-tenant fixture named after example 1 (Acme and Birch). The same item for both readers is `LedgerChecks/GetLedgerCheckTests.ATenantAdmin_GetsTheBodyASystemAdminGets_…`, on a Tenant with a posted migration batch on two Custodial accounts, three External accounts of two Customers and a Closed one; and `LedgerReplays/GetLedgerReplaysTests.ATenantAdminsList_…` and `ARecordReadByATenantAdmin_…`. Example 2 is `GetLedgerCheckTests.Example2OfTheTenantAdminReads_ALookBeforeAClose`, with the dates of the example 3 world of ledger-check (the fault on 1 June, the new `StockOut` and `TransferOut` on 11 June).
+- §10, BFF: `BffAllowListTests` has no list of prefixes. The prefix is proved by `Bff/BffApiTests.Session_ProxiesLedgerReplaysAndTheLedgerCheck_AndPassesTheForbiddenOfWebApiThrough`, against a recording `webapi`: the list, a record and the check are proxied, and the POST gets the 403 of `webapi`. That a real `webapi` answers 403 to an Adviser is proved by the access tests.
 
 ---
 
@@ -401,11 +409,4 @@ Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 
 ## 13. Suggested commits
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. The permissions `ledger-check.read` and `ledger-replays.read` with their grants (R1).
-2. The ledger check for a TenantAdmin of the Tenant: the policy, the 404 of another Tenant, the same item (R6–R8; example 1 rows 1 to 4, example 2).
-3. The list of records for a TenantAdmin: the policy, no `tenantId`, the filters (R9, R11; example 1 rows 5 to 7).
-4. One record for a TenantAdmin, and the POST still a SystemAdmin's (R10, R12; example 1 rows 8 and 9).
-5. The BFF prefix `/ledger-replays` (R16).
-6. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap rows, the indexes and the root README.
+Removed when the slice landed (2026-12-01). The commits are in git.
