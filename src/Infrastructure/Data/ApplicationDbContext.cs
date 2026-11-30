@@ -212,7 +212,7 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     public void ClearTrackedChanges() => ChangeTracker.Clear();
 
     public Task LockTenantAsync(int tenantId, CancellationToken cancellationToken) =>
-        ExecuteLockAsync("SELECT 1 FROM [Tenants] WITH (UPDLOCK, ROWLOCK) WHERE [Id] = @id", tenantId, cancellationToken);
+        ExecuteLockAsync("SELECT 1 FROM [Tenants] WITH (XLOCK, ROWLOCK, HOLDLOCK) WHERE [Id] = @id", tenantId, cancellationToken);
 
     public async Task<DateOnly?> ReadClosedThroughAsync(int tenantId, CancellationToken cancellationToken) =>
         await ExecuteLockAsync(

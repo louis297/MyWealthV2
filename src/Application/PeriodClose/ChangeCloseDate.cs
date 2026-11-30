@@ -7,6 +7,7 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Exceptions;
 using MyWealthV2.Domain.Valuations;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
@@ -62,8 +63,9 @@ public class ChangeCloseDateCommandValidator : AbstractValidator<ChangeCloseDate
 }
 
 /// <summary>
-/// R7–R12: reads the clock once and, under an update lock on the Tenant row, changes the date and adds its record in
-/// one database transaction. Two changes at once run one after the other, each judged against the date it finds.
+/// R7–R12 and closed-day-valuations R15, R16: reads the clock once and, under an exclusive lock on the Tenant row,
+/// reads the stored-through date, changes the date and adds its record in one database transaction. Two changes at
+/// once run one after the other, each judged against the date it finds.
 /// </summary>
 public class ChangeCloseDateCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
     : IRequestHandler<ChangeCloseDateCommand, CreatedIdDto>
@@ -80,11 +82,17 @@ public class ChangeCloseDateCommandHandler(IApplicationDbContext db, ICurrentUse
             db.ClearTrackedChanges();
             await db.LockTenantAsync(tenantId, token);
             var tenant = await db.Tenants.SingleAsync(row => row.Id == tenantId, token);
+
+            // Closed-day valuations R15, R16: read under the exclusive lock, so no day after the new date is stored
+            // while this change decides; a store holds the shared lock on the Tenant row until it commits.
+            var storedThrough = await db.Accounts.IgnoreQueryFilters()
+                .Where(account => account.TenantId == tenantId && account.CustodyMode == CustodyMode.External)
+                .MaxAsync(account => account.ValuedThrough, token);
             var now = time.GetUtcNow();
             try
             {
                 change = tenant.ChangeCloseDate(
-                    closedThrough, request.Note, ValuationRules.LastFinalDay(LedgerDay.Of(now)), null, person, now);
+                    closedThrough, request.Note, ValuationRules.LastFinalDay(LedgerDay.Of(now)), storedThrough, person, now);
             }
             catch (CloseDateChangeException exception)
             {
