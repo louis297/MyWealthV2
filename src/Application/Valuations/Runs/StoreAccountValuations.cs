@@ -56,7 +56,7 @@ public class StoreAccountValuations(IApplicationDbContext db, IValueAccount valu
                     var read = await valueAccount.ForDayAsync(locked, day, token);
                     var row = StoredValuation.From(locked.TenantId, locked.Id, read.Valuation, run.Id, time.GetUtcNow());
                     db.StoredValuations.Add(row);
-                    locked.MarkValued(day);
+                    locked.MarkValued(day, null);
                     await db.SaveChangesAsync(token);
                     stored = true;
                     complete = row.Complete;

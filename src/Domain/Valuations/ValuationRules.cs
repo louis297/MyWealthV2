@@ -13,4 +13,20 @@ public static class ValuationRules
 
     /// <summary>Valuation-run R4: the latest day a stored valuation may be made for on <paramref name="today"/> (UTC).</summary>
     public static DateOnly LastFinalDay(DateOnly today) => today.AddDays(-2);
+
+    /// <summary>Closed-day valuations R4 (valuation-run R3): the first day of an Account.</summary>
+    public static DateOnly FirstDay(CustodyMode custodyMode, DateTimeOffset created, DateTimeOffset? earliestBookedAt) =>
+        default;
+
+    /// <summary>Closed-day valuations R5 (valuation-run R3): the last day of an Account for a run through
+    /// <paramref name="throughDate"/>, or none.</summary>
+    public static DateOnly? LastDay(
+        CustodyMode custodyMode,
+        AccountStatus status,
+        DateOnly throughDate,
+        DateOnly? closedThrough,
+        DateTimeOffset? closureCompletedAt,
+        DateOnly firstDay,
+        DateTimeOffset? latestBookedAt) =>
+        null;
 }
