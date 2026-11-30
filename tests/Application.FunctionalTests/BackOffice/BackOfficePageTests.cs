@@ -32,6 +32,7 @@ public class BackOfficePageTests
     private static readonly Guid ClientMoneyNzdId = Guid.Parse("99999999-9999-9999-9999-999999999999");
     private static readonly Guid SafekeepingUsdId = Guid.Parse("aaaaaaaa-8888-8888-8888-888888888888");
     private static readonly Guid SafekeepingNzdId = Guid.Parse("aaaaaaaa-9999-9999-9999-999999999999");
+    private static readonly Guid ClosedTenantId = Guid.Parse("c1c1c1c1-0000-0000-0000-000000000001");
 
     private BackOfficeFactory _factory = null!;
     private HttpClient _client = null!;
@@ -92,6 +93,38 @@ public class BackOfficePageTests
         body.ShouldContain("north-advisory");
         body.ShouldNotContain("name=\"code\"");
         body.ShouldNotContain(">Delete<");
+    }
+
+    [Test]
+    public async Task TenantDetail_LinksToTheLedgerCheckAndTheLedgerReplays_AndTheNavHasNoLedgerItem()
+    {
+        var body = await GetAsync($"/tenants/{TenantId}");
+
+        Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}/ledger-check\"[^>]*>.*?Ledger check", RegexOptions.Singleline)
+            .ShouldBeTrue("a Ledger check button");
+        Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}/ledger-replays\"[^>]*>.*?Ledger replays", RegexOptions.Singleline)
+            .ShouldBeTrue("a Ledger replays button");
+        Nav(body).ShouldNotContain("Ledger");
+        Nav(body).ShouldNotContain("ledger");
+    }
+
+    [Test]
+    public async Task TenantDetail_ShowsTheCloseDateReadOnly_WithWhoSetsIt()
+    {
+        var closed = await GetAsync($"/tenants/{ClosedTenantId}");
+        var open = await GetAsync($"/tenants/{TenantId}");
+
+        closed.ShouldContain("Close date");
+        closed.ShouldContain("Closed through 2026-03-31 UTC.");
+        closed.ShouldNotContain("No period is closed.");
+        open.ShouldContain("Close date");
+        open.ShouldContain("No period is closed.");
+        foreach (var body in new[] { closed, open })
+        {
+            body.ShouldContain("A firm administrator sets the close date in the Adviser Portal. It cannot be changed here.");
+            Regex.IsMatch(body, "<label[^>]*>Close date").ShouldBeFalse("the close date has no input");
+            body.ShouldNotContain("type=\"date\"");
+        }
     }
 
     [Test]
@@ -948,6 +981,14 @@ public class BackOfficePageTests
         return match.Value;
     }
 
+    /// <summary>The navigation drawer of the layout.</summary>
+    private static string Nav(string body)
+    {
+        var match = Regex.Match(body, "<nav[^>]*mud-navmenu.*?</nav>", RegexOptions.Singleline);
+        match.Success.ShouldBeTrue("no nav menu");
+        return match.Value;
+    }
+
     private static string SubmitButton(string body, string label)
     {
         var match = Regex.Match(body, $"<button[^>]*type=\"submit\"[^>]*><span class=\"mud-button-label\">{label}<");
@@ -1045,7 +1086,8 @@ public class BackOfficePageTests
         }
 
         public Task<TenantItem> GetTenantAsync(Guid id, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TenantItem(id, "North Advisory", "north-advisory", "NZD", ["External"], true, "rv1", "simulator"));
+            Task.FromResult(new TenantItem(id, "North Advisory", "north-advisory", "NZD", ["External"], true, "rv1", "simulator",
+                id == ClosedTenantId ? new DateOnly(2026, 3, 31) : null));
 
         public Task<Guid> CreateTenantAsync(string name, string code, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string? brokerConnection = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(TenantId);
