@@ -24,3 +24,47 @@ export function changeKind(current: string | null | undefined, typed: string | n
   }
   return from === null || typed > from ? "Close" : "Reopen";
 }
+
+/** An instant as an `<input type="datetime-local">` value in browser local time, `yyyy-MM-ddTHH:mm` (the `min`). */
+export function localInputValue(iso: string): string {
+  return formatInstant(iso).replace(" ", "T");
+}
+
+/**
+ * CL11: a "Booked at" before the first open instant is refused at the input before a request is sent. The input works
+ * in minutes, so the check is exact. The server still decides (period-close R14).
+ */
+export function bookedAtRefusal(value: string, closedThrough: string | null | undefined): string | null {
+  if (!closedThrough || !value) {
+    return null;
+  }
+  const booked = new Date(value);
+  if (Number.isNaN(booked.getTime()) || booked.getTime() >= new Date(opensAt(closedThrough)).getTime()) {
+    return null;
+  }
+  return `Booked at must be ${opensAtText(closedThrough)} or later. The period is closed through ${closedThrough} UTC.`;
+}
+
+/**
+ * CL11: the messages of a 400 under `errors.BookedAt` (period-close R14), and the error without them, so that a form
+ * shows them under its input and everything else as before.
+ */
+export function splitBookedAtErrors<T>(error: T): { error: T; bookedAt: string[] } {
+  if (typeof error !== "object" || error === null || !("data" in error)) {
+    return { error, bookedAt: [] };
+  }
+  const data = (error as { data?: { errors?: Record<string, string[]> } }).data;
+  if (!data?.errors) {
+    return { error, bookedAt: [] };
+  }
+  const bookedAt: string[] = [];
+  const rest: Record<string, string[]> = {};
+  for (const [key, values] of Object.entries(data.errors)) {
+    if (key.toLowerCase() === "bookedat") {
+      bookedAt.push(...values);
+    } else {
+      rest[key] = values;
+    }
+  }
+  return bookedAt.length === 0 ? { error, bookedAt } : { error: { ...error, data: { ...data, errors: rest } }, bookedAt };
+}

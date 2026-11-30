@@ -11,6 +11,9 @@ import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { WithdrawableCash } from "@/features/accounts/WithdrawableCash";
 import { anotherCustomer, bookedWhenPosted, differentCustodyMode, isCustodial } from "@/features/accounts/custodyRules";
 import { toUtcIso } from "@/shared/time/instant";
+import { BookedAtInput } from "@/features/periodClose/BookedAtInput";
+import { bookedAtRefusal, splitBookedAtErrors } from "@/features/periodClose/closedPeriod";
+import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
 import { cn } from "cn";
 
 type ChosenCustomer = { id: string; name: string };
@@ -75,6 +78,9 @@ export function CreateInternalTransferPage() {
   const [toAccountId, setToAccountId] = useState("");
   const [amount, setAmount] = useState("");
   const [bookedAt, setBookedAt] = useState("");
+  const [bookedAtErrors, setBookedAtErrors] = useState<string[]>([]);
+  // adviser-portal-period-close CL10, CL15: the form reads the Tenant item again when it opens.
+  const closedPeriod = useClosedThrough(true);
   const [memo, setMemo] = useState("");
   const [reference, setReference] = useState("");
   const [reviewing, setReviewing] = useState(false);
@@ -123,8 +129,11 @@ export function CreateInternalTransferPage() {
     if (!custodial && !bookedAt) {
       problems.push("Booked at is required.");
     }
+    // CL11: a "Booked at" in the closed period is refused at the input and no request is sent.
+    const refused = custodial ? null : bookedAtRefusal(bookedAt, closedPeriod.closedThrough);
+    setBookedAtErrors(refused ? [refused] : []);
     setMessages(problems);
-    setReviewing(problems.length === 0);
+    setReviewing(problems.length === 0 && !refused);
   }
 
   async function onConfirm() {
@@ -144,10 +153,18 @@ export function CreateInternalTransferPage() {
         },
       }).unwrap();
       navigate(`/accounts/${from.id}`);
-    } catch (error: unknown) {
+    } catch (caught: unknown) {
       setReviewing(false);
+      // CL11: a 400 under `errors.BookedAt` is shown at the input, and the Tenant item is read again for the hint.
+      const { error, bookedAt: bookedAtProblems } = splitBookedAtErrors(caught);
+      setBookedAtErrors(bookedAtProblems);
+      if (bookedAtProblems.length > 0) {
+        closedPeriod.refetch();
+      }
       const problems = problemMessages(error);
-      setMessages(problems.length > 0 ? problems : ["Transfer failed. Check the details and try again."]);
+      setMessages(
+        problems.length > 0 || bookedAtProblems.length > 0 ? problems : ["Transfer failed. Check the details and try again."],
+      );
     }
   }
 
@@ -230,15 +247,15 @@ export function CreateInternalTransferPage() {
             {custodial ? (
               <Muted>{bookedWhenPosted}</Muted>
             ) : (
-              <TextField
+              <BookedAtInput
                 id="transfer-booked-at"
-                label="Booked at"
-                type="datetime-local"
                 value={bookedAt}
                 onChange={(event) => {
                   setBookedAt(event.target.value);
                   setReviewing(false);
                 }}
+                closedThrough={closedPeriod.closedThrough}
+                errors={bookedAtErrors}
               />
             )}
             <TextField
