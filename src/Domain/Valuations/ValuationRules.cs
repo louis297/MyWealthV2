@@ -1,6 +1,7 @@
 namespace MyWealthV2.Domain.Valuations;
 
-/// <summary>The age limit of a price or a rate in a valuation (docs/features/account-valuation.md R11).</summary>
+/// <summary>The age limit of a price or a rate in a valuation (docs/features/account-valuation.md R11), the last final
+/// day, and the days of an Account a valuation run stores (valuation-run R3, closed-day-valuations R4, R5).</summary>
 public static class ValuationRules
 {
     /// <summary>The most calendar days a price or rate row may be older than the day, the limit of orders R10 and
@@ -15,8 +16,16 @@ public static class ValuationRules
     public static DateOnly LastFinalDay(DateOnly today) => today.AddDays(-2);
 
     /// <summary>Closed-day valuations R4 (valuation-run R3): the first day of an Account.</summary>
-    public static DateOnly FirstDay(CustodyMode custodyMode, DateTimeOffset created, DateTimeOffset? earliestBookedAt) =>
-        default;
+    /// <remarks>A Custodial account starts on the UTC day it was created. An External account starts on the earlier of
+    /// that day and the UTC day of the earliest <c>bookedAt</c> of a Transaction with a leg on it, a reversed one and a
+    /// Reversal too, because a caller can date an entry before the Account was created (backdated-entries R5).</remarks>
+    public static DateOnly FirstDay(CustodyMode custodyMode, DateTimeOffset created, DateTimeOffset? earliestBookedAt)
+    {
+        var createdDay = LedgerDay.Of(created);
+        return custodyMode == CustodyMode.External && earliestBookedAt is { } earliest && LedgerDay.Of(earliest) < createdDay
+            ? LedgerDay.Of(earliest)
+            : createdDay;
+    }
 
     /// <summary>Closed-day valuations R5 (valuation-run R3): the last day of an Account for a run through
     /// <paramref name="throughDate"/>, or none.</summary>
@@ -27,6 +36,31 @@ public static class ValuationRules
         DateOnly? closedThrough,
         DateTimeOffset? closureCompletedAt,
         DateOnly firstDay,
-        DateTimeOffset? latestBookedAt) =>
-        null;
+        DateTimeOffset? latestBookedAt)
+    {
+        if (custodyMode == CustodyMode.Custodial)
+        {
+            // Valuation-run R3: a Closed account ends on the day its latest completed closure completed.
+            return status == AccountStatus.Closed && closureCompletedAt is { } completed && LedgerDay.Of(completed) < throughDate
+                ? LedgerDay.Of(completed)
+                : throughDate;
+        }
+
+        // R3: an External account is stored only for a closed day, so with no close date it has no last day.
+        if (closedThrough is not { } closed)
+        {
+            return null;
+        }
+
+        var last = Earlier(throughDate, closed);
+        if (status == AccountStatus.Closed)
+        {
+            // A Closed account takes no Transaction, so every day after its latest one is empty.
+            last = Earlier(last, latestBookedAt is { } latest ? LedgerDay.Of(latest) : firstDay);
+        }
+
+        return last;
+    }
+
+    private static DateOnly Earlier(DateOnly first, DateOnly second) => first < second ? first : second;
 }
