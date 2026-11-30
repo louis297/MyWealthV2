@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Outside date booking
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-11-30
@@ -30,13 +30,13 @@ related:
 
 # Adviser Portal — Outside date booking
 
-Portal cut for a Transaction that a flow booked on its outside date, and for interest that is accrued through the last final day. It is step 4 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §10.3: the rows **PA5** (a Transaction booked on its outside date, in the Adviser Portal), **PA6** (the interest pages, in the Adviser Portal) and **PC2** (an activity row booked on its outside date, in the Customer Portal) of its §10.2. It consumes [features/outside-date-booking.md](../features/outside-date-booking.md) (accepted and landed). Backend contracts live in that Feature Spec. This file owns the field bindings, the words and the acceptance in the Adviser Portal, and it carries the rows that [customer-portal.md](../customer-portal/customer-portal.md) gets (point 1).
+Portal cut for a Transaction that a flow booked on its outside date, and for interest that is accrued through the last final day. It is step 4 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §10.3: the rows **PA5** (a Transaction booked on its outside date, in the Adviser Portal), **PA6** (the interest pages, in the Adviser Portal) and **PC2** (an activity row booked on its outside date, in the Customer Portal) of its §10.2. It consumes [features/outside-date-booking.md](../features/outside-date-booking.md) (accepted and landed). Backend contracts live in that Feature Spec. This file owns the field bindings, the words and the acceptance in the Adviser Portal, and it wrote the rows that [customer-portal.md](../customer-portal/customer-portal.md) got (point 1).
 
 Since outside-date-booking a deposit, a payout, an order fill and an in-kind transfer of a Custodial account can be booked at the last instant of the outside date of their record, `23:59:59.9999999Z` of that day. The portals print every `bookedAt` in browser local time, so such a row shows a time at which nothing happened: `2026-12-08 12:59` in New Zealand for a deposit with the value date 7 December. The daily interest job now accrues through the last final day, and no page says that the accrued figure is two days behind.
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (roadmap §10.3). It adds no route and no request.
 
-**Status is `review`.** It is not a build contract. The twelve points of "Points to confirm" are recommendations. The changes listed in "Changes to other docs" are a plan; they are made when this file is accepted.
+**Status is `accepted`** (2026-11-30). It is the build contract of this cut. The twelve points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
 
 Backend prerequisites (landed):
 
@@ -209,14 +209,7 @@ The "Daily interest" table of an interest posting (D61) and the Close account pa
 
 ## Customer Portal rows (PC2)
 
-A plan while this file is in `review`. When it is accepted, the text below becomes a section "Outside date booking" of [customer-portal.md](../customer-portal/customer-portal.md), C29 and the "Instants" section change, and this section keeps only the pointer.
-
-"Instants" gains one exception: the `bookedAt` of a Transaction booked on its outside date is shown as that date (C57).
-
-| ID | Given | When | Then |
-| --- | --- | --- | --- |
-| C57 | A Customer with a deposit, a payout, a fill or a share transfer that is booked on its outside date (OD1) | Account page activity | The "Booked at" cell shows the outside date alone, `2026-12-07`: no time, no "UTC" and no second line. The lines under the label are as before (C21, C25, C34, C40). Every other row shows `bookedAt` in local time, its Reversal too. The rows stay in the order of the server. |
-| C58 | A Customer with a Custodial account whose `accruedInterest` is above 0 | Account page | Under "Paid after the end of the month." (C29): "Counted up to 7 Dec. Each day is added two days later.", with the day of `interestAccruedThrough`. |
+The rows of PC2 are C57 and C58, in the section "Outside date booking" of [customer-portal.md](../customer-portal/customer-portal.md#outside-date-booking). "Instants" there has one exception: the `bookedAt` of a Transaction booked on its outside date is shown as that date (C57). C29 gains the line of C58.
 
 ---
 
@@ -245,9 +238,9 @@ Do not re-prove here what the server decides: when a record is late, which day i
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative.
+Accepted as recommended on 2026-11-30. Each point states the decision, written into the sections above, and the alternative that was not taken.
 
 1. **A short portal spec carries the rows.** Roadmap §10.3 says step 4 needs "rows in the two page contracts". Recommended: the rows are written here first, because both contracts are accepted and a row added there is a build contract at once. When this file is accepted, [adviser-portal-dashboard.md](adviser-portal-dashboard.md) gets a section that points here, as for steps 1 and 3, and [customer-portal.md](../customer-portal/customer-portal.md) gets its two rows. The file is in the Adviser Portal folder and carries the Customer Portal rows, as the valuation of a day does. Alternative: the rows straight into the two contracts, with no `review`.
 2. **The portal reads the rule from the item, and no field is added.** Recommended: outside-date-booking R40 says that a `bookedAt` at the last instant of the outside date is the case, and the detail with that date is on the item for every caller. Roadmap LF11 (`bookingBasis`) stays not opened. Alternative: LF11 first, which is a server change and a Feature Spec.
@@ -289,7 +282,7 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-11-30). Each doc was changed in place.
 
 | Doc | Change |
 | --- | --- |
