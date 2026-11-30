@@ -25,8 +25,22 @@
 @if (check is not null)
 {
     <MudStack Spacing="1" Class="mb-4">
-        <MudText Typo="Typo.body1">Whole tenant</MudText>
+        @if (accountId is { } only)
+        {
+            <MudStack Row="true" Spacing="2" AlignItems="AlignItems.Center">
+                <MudText Typo="Typo.body1">@($"Account {AccountName(only)} only")</MudText>
+                <MudLink Href="@($"/tenants/{Id}/ledger-check")">Whole tenant</MudLink>
+            </MudStack>
+        }
+        else
+        {
+            <MudText Typo="Typo.body1">Whole tenant</MudText>
+        }
         <MudText Typo="Typo.body2">@LedgerText.ReadLine(check.LedgerReadAt, check.Checked)</MudText>
+        @if (tenant?.ClosedThrough is { } closedThrough)
+        {
+            <MudText Typo="Typo.body2">@LedgerText.CloseDateLine(closedThrough)</MudText>
+        }
     </MudStack>
 
     @if (check.Agrees)
@@ -43,6 +57,7 @@
                 <MudText Typo="Typo.h6">@account.Name</MudText>
                 <MudText Typo="Typo.body2">@($"{account.CustodyMode} · {account.Currency}")</MudText>
                 <MudText Typo="Typo.caption">@account.Id</MudText>
+                <MudLink Href="@($"/tenants/{Id}/ledger-check?accountId={account.Id}")">Only this account</MudLink>
                 <MudSimpleTable Dense="true" Bordered="true" Class="mt-2">
                     <thead>
                         <tr><th>Instrument</th><th>Status</th><th>Stored</th><th>Holdings row</th><th>Walk</th><th>Difference</th><th>Legs that differ</th></tr>
@@ -73,9 +88,17 @@
                                 <td>@LedgerText.Difference(holding.CostDifference, currency)</td>
                                 <td>@holding.DifferingLegs</td>
                             </tr>
-                            @if (holding.Fault is not null)
+                            @if (holding.Fault is { } heldFault)
                             {
-                                <tr><td colspan="7">@LedgerText.FaultSentence(holding.Account.CustodyMode)</td></tr>
+                                <tr>
+                                    <td colspan="7">
+                                        @LedgerText.FaultSentence(holding.Account.CustodyMode)
+                                        @if (tenant?.ClosedThrough is { } faultClosedThrough && LedgerText.IsInClosedPeriod(heldFault.BookedAt, faultClosedThrough))
+                                        {
+                                            @(" " + LedgerText.FaultInClosedPeriod(faultClosedThrough))
+                                        }
+                                    </td>
+                                </tr>
                             }
                             <tr>
                                 <td colspan="7">
@@ -138,7 +161,7 @@
                                 <td>@LedgerText.Instant(cash.FirstBelowZero.BookedAt)<br />@cash.FirstBelowZero.Type<br /><span class="mud-typography-caption">@cash.FirstBelowZero.TransactionId</span></td>
                                 <td>@LedgerText.Money(cash.FirstBelowZero.Amount, currency)</td>
                                 <td class="mud-error-text">@LedgerText.Money(cash.FirstBelowZero.BalanceAfter, currency)</td>
-                                <td></td>
+                                <td>@(LedgerText.IsInClosedPeriod(cash.FirstBelowZero.BookedAt, tenant?.ClosedThrough) ? LedgerText.CashInClosedPeriod : "")</td>
                             </tr>
                         }
                     </tbody>
@@ -153,21 +176,33 @@
     [Parameter]
     public Guid Id { get; set; }
 
+    /// <summary>BO-L8: one Account; a value that is not a GUID is left out.</summary>
+    [SupplyParameterFromQuery(Name = "accountId")]
+    public string? AccountId { get; set; }
+
+    private Guid? accountId;
     private TenantItem? tenant;
     private LedgerCheckItem? check;
     private string? error;
-    private string? loadedAddress;
+    private string? lastLocation;
 
-    private string OwnAddress => $"/tenants/{Id}/ledger-check";
+    private string OwnAddress => accountId is { } only ? $"/tenants/{Id}/ledger-check?accountId={only}" : $"/tenants/{Id}/ledger-check";
 
-    protected override void OnInitialized() => Navigation.LocationChanged += OnLocationChanged;
+    protected override void OnInitialized()
+    {
+        lastLocation = Navigation.Uri;
+        Navigation.LocationChanged += OnLocationChanged;
+    }
 
     protected override async Task OnParametersSetAsync() => await LoadAsync();
 
-    /// <summary>"Check again" is the page's own address: a click on it reads the check again (ledger-check R23).</summary>
+    /// <summary>"Check again" is the page's own address: a click on it reads the check again (ledger-check R23). A new
+    /// address is read by <see cref="OnParametersSetAsync"/>.</summary>
     private void OnLocationChanged(object? sender, LocationChangedEventArgs args)
     {
-        if (args.Location == loadedAddress)
+        var previous = lastLocation;
+        lastLocation = args.Location;
+        if (args.Location == previous)
         {
             _ = InvokeAsync(async () =>
             {
@@ -179,17 +214,17 @@
 
     private async Task LoadAsync()
     {
-        loadedAddress = Navigation.Uri;
+        accountId = Guid.TryParse(AccountId, out var parsed) ? parsed : null;
         error = null;
         try
         {
             tenant = await Api.GetTenantAsync(Id);
-            check = await Api.GetLedgerCheckAsync(Id, null);
+            check = await Api.GetLedgerCheckAsync(Id, accountId);
         }
         catch (PlatformApiException exception)
         {
             check = null;
-            error = exception.Message;
+            error = exception.Status == 404 ? LedgerText.CheckNotFound : exception.Message;
         }
     }
 
@@ -209,6 +244,11 @@
 
         return groups;
     }
+
+    /// <summary>The name of the Account of a narrowed check, from the answer; its id when the answer names it nowhere.</summary>
+    private string AccountName(Guid id) =>
+        check?.Holdings.Select(holding => holding.Account).Concat(check.Accounts.Select(cash => cash.Account))
+            .FirstOrDefault(account => account.Id == id)?.Name ?? id.ToString();
 
     private static string StepNote(LedgerCheckHolding holding, LedgerWalkStep step) =>
         holding.Fault?.Sequence == step.Sequence ? "Fault" : step.Differs ? "Differs" : "";

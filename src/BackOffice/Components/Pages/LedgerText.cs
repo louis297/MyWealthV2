@@ -84,13 +84,24 @@ public static class LedgerText
             ? "1 leg of a reversed transaction and its reversal is left out of the walk."
             : $"{legs} legs of a reversed transaction and its reversal are left out of the walk.";
 
-    public static bool IsInClosedPeriod(DateTimeOffset bookedAt, DateOnly? closedThrough) => false;
+    public const string CheckNotFound = "The tenant or the account was not found.";
 
-    public static string CloseDateLine(DateOnly closedThrough) => "";
+    public const string CashInClosedPeriod =
+        "In the closed period. It cannot be corrected until a firm administrator moves the close date back.";
 
-    public static string FaultInClosedPeriod(DateOnly closedThrough) => "";
+    /// <summary>A step is booked in the closed period when it is before 00:00 UTC of the day after the close date
+    /// (period-close R5, R31).</summary>
+    public static bool IsInClosedPeriod(DateTimeOffset bookedAt, DateOnly? closedThrough) =>
+        closedThrough is { } date
+        && bookedAt < new DateTimeOffset(date.AddDays(1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
 
-    public const string CashInClosedPeriod = "";
+    /// <summary>The close date line of the Ledger check page (period-close R26).</summary>
+    public static string CloseDateLine(DateOnly closedThrough) =>
+        $"{CloseDate(closedThrough)} A ledger repair is not stopped by the close date: a sale in the closed period whose stored cost already differs is restated too.";
+
+    /// <summary>A fault booked in the closed period (period-close R27).</summary>
+    public static string FaultInClosedPeriod(DateOnly closedThrough) =>
+        $"The fault is in the closed period (closed through {Date(closedThrough)} UTC). It cannot be corrected until a firm administrator moves the close date back.";
 
     private static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 }
