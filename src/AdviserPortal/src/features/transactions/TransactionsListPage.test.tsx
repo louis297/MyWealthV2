@@ -6,6 +6,13 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { TransactionsListPage } from "@/features/transactions/TransactionsListPage";
 import { api } from "@/shared/api/api";
+import {
+  bookedAtExamples,
+  depositOnOutsideDate,
+  handEntryAtDayEnd,
+  payoutOnOutsideDate,
+  reversalOfDepositOnOutsideDate,
+} from "@/test/outsideDate";
 
 const transactionId = "dddddddd-dddd-dddd-dddd-dddddddddddd";
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -366,5 +373,71 @@ describe("TransactionsListPage", () => {
     ]);
 
     expect(await screen.findByText("-1250 NZD, fee -10 NZD")).toBeInTheDocument();
+  });
+});
+
+describe("TransactionsListPage Booked at (adviser-portal-outside-date OD1–OD3)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("location", {
+      origin: "http://localhost:3000",
+      pathname: "/transactions",
+      search: "",
+      href: "http://localhost:3000/transactions",
+      assign: vi.fn(),
+    });
+  });
+
+  /** The "Booked at" cell of each body row, in the order shown. */
+  async function bookedAtCells(count: number) {
+    await waitFor(() => expect(screen.getAllByRole("row")).toHaveLength(count + 1));
+    return screen.getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[1]);
+  }
+
+  function lines(cell: HTMLElement) {
+    return Array.from(cell.querySelectorAll("p, span")).map((node) => node.textContent);
+  }
+
+  it("shows the outside date with UTC and the end of that day in local time, in the order of the server (OD1, OD3)", async () => {
+    renderList(user(), "/transactions", 200, bookedAtExamples);
+
+    const cells = await bookedAtCells(bookedAtExamples.length);
+    expect(cells.map((cell) => cell.textContent)).toEqual([
+      "2026-12-08 10:00",
+      "2026-12-08 12:50",
+      "2026-12-07 UTCEnd of the value date, 2026-12-08 13:00",
+      "2026-12-07 UTCEnd of the trade date, 2026-12-08 13:00",
+      "2026-12-07 UTCEnd of the settlement date, 2026-12-08 13:00",
+      "2026-12-08 13:05",
+      "2026-12-09 15:00",
+    ]);
+    expect(lines(cells[2])).toEqual(["2026-12-07 UTC", "End of the value date, 2026-12-08 13:00"]);
+    expect(within(cells[2]).getByText("End of the value date, 2026-12-08 13:00")).toHaveClass("text-muted-foreground", "text-xs");
+  });
+
+  it("shows a payout booked on its value date with the value date (OD1)", async () => {
+    renderList(user(), "/transactions", 200, [payoutOnOutsideDate]);
+
+    const [cell] = await bookedAtCells(1);
+    expect(lines(cell)).toEqual(["2026-12-07 UTC", "End of the value date, 2026-12-08 13:00"]);
+  });
+
+  it("shows bookedAt in local time for a Reversal and a Transaction with none of the four details, and keeps Reverse (OD2, OD3)", async () => {
+    renderList(user(), "/transactions", 200, [
+      { ...depositOnOutsideDate, reversedByTransactionId: reversalOfDepositOnOutsideDate.id },
+      reversalOfDepositOnOutsideDate,
+      handEntryAtDayEnd,
+    ]);
+
+    const cells = await bookedAtCells(3);
+    expect(cells.map((cell) => cell.textContent)).toEqual([
+      "2026-12-07 UTCEnd of the value date, 2026-12-08 13:00",
+      "2026-12-08 12:59",
+      "2026-12-08 12:59",
+    ]);
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(within(rows[2]).getByRole("button", { name: "Reverse" })).toBeInTheDocument();
+    expect(within(rows[1]).queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
   });
 });

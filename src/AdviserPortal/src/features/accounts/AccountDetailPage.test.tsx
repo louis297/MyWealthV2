@@ -8,6 +8,7 @@ import { CreateTransactionPage } from "@/features/transactions/CreateTransaction
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
+import { bookedAtExamples, handEntryAtDayEnd, reversalOfDepositOnOutsideDate } from "@/test/outsideDate";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const customerId = "cccccccccccccccc-cccc-cccc-cccc-cccccccccccc";
@@ -2011,5 +2012,57 @@ describe("AccountDetailPage link to the value of a day (valuation of a day VD1)"
 
     const section = (await screen.findByRole("heading", { name: "Holdings" })).closest("section")!;
     expect(within(section).getByRole("link", { name: "Value on a day" })).toBeInTheDocument();
+  });
+});
+
+describe("AccountDetailPage activity Booked at (adviser-portal-outside-date OD1–OD3)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  function serve(items: unknown[]) {
+    renderDetail((url, method) => {
+      if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
+        return json({ items: [] });
+      }
+      if (url.includes("/transactions") && method === "GET") {
+        return json({ items, page: 1, pageSize: 20, totalCount: items.length });
+      }
+      if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
+        return json(custodialAccount);
+      }
+      return new Response("", { status: 404 });
+    });
+  }
+
+  async function bookedAtCells() {
+    const table = await screen.findByRole("table", { name: "Activity" });
+    return within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[2]);
+  }
+
+  it("shows the outside date with UTC and the end of that day in local time, in the order of the server (OD1, OD3)", async () => {
+    serve(bookedAtExamples);
+
+    const cells = await bookedAtCells();
+    expect(cells.map((cell) => cell.textContent)).toEqual([
+      "2026-12-08 10:00",
+      "2026-12-08 12:50",
+      "2026-12-07 UTCEnd of the value date, 2026-12-08 13:00",
+      "2026-12-07 UTCEnd of the trade date, 2026-12-08 13:00",
+      "2026-12-07 UTCEnd of the settlement date, 2026-12-08 13:00",
+      "2026-12-08 13:05",
+      "2026-12-09 15:00",
+    ]);
+    expect(within(cells[3]).getByText("End of the trade date, 2026-12-08 13:00")).toHaveClass("text-muted-foreground", "text-xs");
+  });
+
+  it("shows bookedAt in local time for a Reversal and a Transaction with none of the four details, and keeps Reverse (OD2, OD3)", async () => {
+    serve([reversalOfDepositOnOutsideDate, handEntryAtDayEnd]);
+
+    const cells = await bookedAtCells();
+    expect(cells.map((cell) => cell.textContent)).toEqual(["2026-12-08 12:59", "2026-12-08 12:59"]);
+    const row = within(screen.getByRole("link", { name: handEntryAtDayEnd.id }).closest("tr") as HTMLElement);
+    expect(row.getByRole("button", { name: "Reverse" })).toBeInTheDocument();
   });
 });
