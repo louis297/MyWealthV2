@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Valuation of a day
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-11-30
@@ -29,13 +29,13 @@ related:
 
 # Adviser Portal — Valuation of a day
 
-Portal cut for the valuation of a day with its cost. It is step 3 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §10.3: the rows **PA4** (the valuation of a day, in the Adviser Portal) and **PC1** (the cost and the unrealised gain of a holding on a day, in the Customer Portal) of its §10.2. It consumes [features/account-valuation.md](../features/account-valuation.md), [features/valuation-run.md](../features/valuation-run.md) and [features/cost-on-a-past-day.md](../features/cost-on-a-past-day.md) (all accepted and landed). Backend contracts live in those Feature Specs. This file owns the route, the page scope, the field bindings and the acceptance in the Adviser Portal, and it carries the rows that PC1 adds to [customer-portal.md](../customer-portal/customer-portal.md) (point 1).
+Portal cut for the valuation of a day with its cost. It is step 3 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §10.3: the rows **PA4** (the valuation of a day, in the Adviser Portal) and **PC1** (the cost and the unrealised gain of a holding on a day, in the Customer Portal) of its §10.2. It consumes [features/account-valuation.md](../features/account-valuation.md), [features/valuation-run.md](../features/valuation-run.md) and [features/cost-on-a-past-day.md](../features/cost-on-a-past-day.md) (all accepted and landed). Backend contracts live in those Feature Specs. This file owns the route, the page scope, the field bindings and the acceptance in the Adviser Portal, and it wrote the rows that PC1 added to [customer-portal.md](../customer-portal/customer-portal.md) (point 1).
 
 Today no page shows a valuation of a day line by line. The account page lists the holdings of now with the cost of the `Holdings` row, and no price, value or gain. The chart of a Custodial account shows the total of each stored day and not what it is made of. The cost of a day, the average cost and the unrealised gain are on the wire since cost-on-a-past-day and on no page.
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (roadmap §10.3).
 
-**Status is `review`.** It is not a build contract. The fifteen points of "Points to confirm" are recommendations. The changes listed in "Changes to other docs" are a plan; they are made when this file is accepted.
+**Status is `accepted`** (2026-11-30). It is the build contract of this cut. The fifteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
 
 Backend prerequisites (landed):
 
@@ -261,18 +261,7 @@ The page of a day shows the account name as a link back to `/accounts/:id`, with
 
 ## Customer Portal rows (PC1)
 
-A plan while this file is in `review`. When it is accepted, the text below becomes a section "Value on a day" of [customer-portal.md](../customer-portal/customer-portal.md), with its route and its two calls, and this section keeps only the pointer. The page is the page of this file with the Customer's words, as C47 is the chart of D109.
-
-Route: `/accounts/:id/valuation`, Customer, read only: the value of one day of an own account.
-
-Calls, both under the existing `/accounts` prefix: `GET /accounts/{id}/valuation?date=` and `GET /accounts/{id}/valuations/{date}`. An own account, or 404.
-
-| ID | Given | When | Then |
-| --- | --- | --- | --- |
-| C53 | A Customer | Account page | A link "Value on a day" at the Holdings heading, on a Custodial and an External account, Open or Closed, opens `/accounts/:id/valuation`. In the "Show figures" table of the chart (C47) each date links to that day. |
-| C54 | A Customer | `/accounts/:id/valuation` | The day picker, the day line and the checks of VD2 and VD3, and the choice of the read of VD4 and VD5: a stored day of a Custodial account shows its stored valuation, every other day the valuation read. There is no read line and no link to the other read (VD6, VD7). An External account shows the "Held elsewhere" note of C14, word for word. A day after the last final day shows "The prices of the last two days can still change." Another Customer's account id shows "Not found". |
-| C55 | A Customer | The page, the figures | "Cash", "Holdings" and "Total" in the account's currency, and a table: Holding (symbol and name), Quantity (`quantity` alone), Price and Value as VD9, Cost, Average cost, and "Gain or loss" (`unrealisedGain`; a loss has a minus sign). A line that is not `Valued` shows "Could not be valued on this day." whatever its status. With `complete` `false` the page says "Some holdings could not be valued on this day. The total leaves them out." With no line: "No holdings on this day." |
-| C56 | A Customer | The page, the cost | A line with `costStatus` `WalkFault` or `NotRecorded` shows "Not available" under Cost, and the page says once "The cost of some holdings is not available for this day. Contact your adviser." Under a table with at least one line: "Cost and gain or loss are in the currency each holding is priced in. A gain or loss is the value less the cost on this day; nothing has been sold." Amounts are shown as sent, grouped, as on the chart of C47. |
+The rows of PC1 are C53 to C56, in the section "Value on a day" of [customer-portal.md](../customer-portal/customer-portal.md#value-on-a-day), with its route and its two calls. The page is the page of this file with the Customer's words, as C47 is the chart of D109.
 
 ---
 
@@ -298,11 +287,11 @@ Do not re-prove here what the server decides: the position of a day, the cut, a 
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative.
+Accepted 2026-11-30 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
-1. **One portal spec, in the Adviser Portal folder, and rows in the Customer Portal contract.** Recommended: this is what roadmap §10.3 says for step 3. The page is the same in both portals but for its words, so the bindings are written once, here, and [customer-portal.md](../customer-portal/customer-portal.md) gets four rows that point here, as C47 points to D109. The rows are a plan in this file until it is accepted: rows added to the accepted contract now would be a build contract at once. Alternative: a second portal spec under `customer-portal/`.
+1. **One portal spec, in the Adviser Portal folder, and rows in the Customer Portal contract.** Recommended: this is what roadmap §10.3 says for step 3. The page is the same in both portals but for its words, so the bindings are written once, here, and [customer-portal.md](../customer-portal/customer-portal.md) gets four rows that point here, as C47 points to D109. The rows were a plan in this file until it was accepted: rows added to the accepted contract then would have been a build contract at once. Alternative: a second portal spec under `customer-portal/`.
 2. **A page of its own, not a section of the account page.** Recommended: the day is in the address, so a day can be linked from the chart and passed to a colleague. The account page of a Custodial account already asks ten or more reads when it opens, and the valuation read walks every security leg of the account. This refines roadmap PA4, which says "on `/accounts/:id`": the account page gets the link. Alternative: a "Value on a day" section on the account page with its own date input.
 3. **The default day is today (UTC).** Recommended: it is the position so far at the latest prices, the first place a person sees the value and the unrealised gain of each holding now. A past day is one choice away. Alternative: the last final day, or `valuedThrough` on a Custodial account, so that the first view is a final one.
 4. **A stored day of a Custodial account shows the stored valuation.** Recommended: it is what roadmap PA4 says, it is the figure the chart and the funds under management series show for that day, and it does not change. Every other day uses the valuation read. A 404 of the stored read falls back to the valuation read, so the page needs no rule of its own for the day an account was opened. Alternative: the valuation read for every day, which can differ from the chart.
@@ -343,7 +332,7 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-11-30). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |

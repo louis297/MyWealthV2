@@ -4,7 +4,7 @@ status: accepted
 phase: 3
 language: en
 created: 2026-11-02
-updated: 2026-11-28
+updated: 2026-11-30
 related:
   - README.md
   - ../adviser-portal/frontend-conventions.md
@@ -34,6 +34,9 @@ related:
   - ../features/valuation-history.md
   - ../features/fif-report.md
   - ../features/income-summary.md
+  - ../features/account-valuation.md
+  - ../features/cost-on-a-past-day.md
+  - ../adviser-portal/adviser-portal-valuation-of-a-day.md
 ---
 
 # Customer Portal
@@ -70,6 +73,7 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 - Profile: `PUT /users/me`, `PUT /users/me/password`.
 - Dashboard: own current net worth (per-currency totals, byAccountType, topHoldings). Reuse `GET /users/customers/{id}/net-worth` or `GET /net-worth` (self).
 - Accounts: list of own accounts (`GET /accounts`). Detail (`GET /accounts/{id}`) shows cash balance, holdings (`GET /accounts/{id}/holdings`), and activity (`GET /transactions?accountId=`).
+- Value on a day: the cash, each holding with its price, value, cost, average cost and gain or loss, and the total of one day of an own account. See [Value on a day](#value-on-a-day).
 - Reports: list Customer-scoped reports granted to the tenant and active (`GET /reports?scope=Customer`). Generate now (`POST /reports/request` with `customerId` = self). History of own executions (`GET /reports/executions?scope=Customer`). Download PDF when status is `Succeeded`. Poll until terminal. No SignalR.
 - After `/users/me`, the shell may show the person’s name. Firm name is optional (Customer has no `tenants.read` in this slice).
 
@@ -98,6 +102,7 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 | `/dashboard` | Customer | Own net worth. Widgets: per-currency totals, byAccountType, topHoldings. |
 | `/accounts` | Customer | List of own accounts. |
 | `/accounts/:id` | Customer | Read-only detail: cash balance, holdings, activity. Activity shows the amount of the cash leg on this account (the sum of its `Principal` and `Fee` legs when a trade has a fee, [features/trade-fees.md](../features/trade-fees.md) R22). An `InternalTransfer` is labelled "Transfer"; no counterparty is shown ([internal-transfers](../features/internal-transfers.md) §9). An `FxConversion` is labelled "Currency exchange" on each of the Customer's two Accounts, with that Account's leg and the rate line ([fx-conversions](../features/fx-conversions.md) §9). |
+| `/accounts/:id/valuation` | Customer | Read only: the value of one day of an own account. Query `date` (`yyyy-MM-dd`). See [Value on a day](#value-on-a-day). |
 | `/reports` | Customer | Customer-scoped reports: list, generate, history, download. |
 | `/profile` | Customer | Name + password. |
 | `/forbidden` | leftover wrong-role | Second line only. Non-Customer must not obtain a cookie. |
@@ -146,6 +151,8 @@ All routes are under `/api`. Policy and self-scope are enforced by the backend.
 | `GET /accounts/{id}/holdings` | Account detail | Own account or 404. |
 | `GET /accounts/{id}/cash-balance` | Account detail | Own account or 404. |
 | `GET /transactions?accountId=` | Account detail activity | Own account or 404. |
+| `GET /accounts/{id}/valuations/{date}` | Value on a day | The stored valuation of a stored day of a Custodial account. Own account or 404; a day not stored → 404. |
+| `GET /accounts/{id}/valuation?date=` | Value on a day | Every other day, and a stored day that answers 404. Own account or 404. |
 | `GET /reports?scope=Customer` | Reports page | Granted + active only. |
 | `POST /reports/request` | Generate now | Body: `{ reportId, parameters }`. `parameters.customerId` = self. 202 `{ id }`. |
 | `GET /reports/executions?scope=Customer` | History | Own executions only. Optional `reportId`. |
@@ -389,7 +396,7 @@ Field rules: [valuation-history](../features/valuation-history.md). No new BFF p
 | --- | --- | --- | --- |
 | C45 | Customer with a Custodial account | Dashboard | Under "Held on platform and elsewhere" (C14), a chart "Held on platform over time" from `GET /net-worth/funds-under-management` (self scope), 90 days, with the choice of 1 year. Above it: "In <reportingCurrency>, at each day's exchange rate. The latest two days are added once their prices are final." An incomplete day's point says "Some holdings could not be valued on this day." No Custodial account in the range → the chart is not shown. External accounts are not in it, and the "Held elsewhere" note (C14) is not repeated. |
 | C46 | Customer | Dashboard | Under the per-currency totals, "Total in <folded.currency>: <folded.total> at today's exchange rates", as D108, with "Not counted: <currency>" when a line is not folded. With one currency only, which is the reporting currency, the line is not shown. |
-| C47 | Customer with a Custodial account | Account page | The chart of D109, with the Customer's words for an incomplete day ("Some holdings could not be valued on this day.") and "Not valued yet. The first value appears two days after the account was opened." An External account shows no chart. |
+| C47 | Customer with a Custodial account | Account page | The chart of D109, with the Customer's words for an incomplete day ("Some holdings could not be valued on this day.") and "Not valued yet. The first value appears two days after the account was opened." An External account shows no chart. Each date of the "Show figures" table links to that day (C53). |
 
 ---
 
@@ -418,6 +425,20 @@ Field rules: [income-summary](../features/income-summary.md) R18, R19, R35 (repo
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
 | C52 | A Customer, the report granted, whatever their tax residency | Reports page, "Tax Year Income Summary" selected | The form of C50: one field, "Tax year", the same select. Generate sends `{ reportId, parameters: { customerId: <self>, taxYear: <Y> } }`. No schedule controls. A Customer whose tax residency is `Overseas` gets the report like any other. A 400 is shown at the form with the server's message. |
+
+
+### Value on a day
+
+Page scope, field bindings and the Adviser's words: [adviser-portal-valuation-of-a-day](../adviser-portal/adviser-portal-valuation-of-a-day.md) (VD1–VD15). Field rules: [account-valuation](../features/account-valuation.md), [valuation-run](../features/valuation-run.md) and [cost-on-a-past-day](../features/cost-on-a-past-day.md). No new BFF prefix: both reads are under the existing `/accounts` prefix. The page is the page of that file with the Customer's words, as C47 is the chart of D109.
+
+Route: `/accounts/:id/valuation`, Customer, read only: the value of one day of an own account.
+
+| ID | Given | When | Then |
+| --- | --- | --- | --- |
+| C53 | A Customer | Account page | A link "Value on a day" at the Holdings heading, on a Custodial and an External account, Open or Closed, opens `/accounts/:id/valuation`. In the "Show figures" table of the chart (C47) each date links to that day. |
+| C54 | A Customer | `/accounts/:id/valuation` | The day picker, the day line and the checks of VD2 and VD3, and the choice of the read of VD4 and VD5: a stored day of a Custodial account shows its stored valuation, every other day the valuation read. There is no read line and no link to the other read (VD6, VD7). An External account shows the "Held elsewhere" note of C14, word for word. A day after the last final day shows "The prices of the last two days can still change." Another Customer's account id shows "Not found". |
+| C55 | A Customer | The page, the figures | "Cash", "Holdings" and "Total" in the account's currency, and a table: Holding (symbol and name), Quantity (`quantity` alone), Price and Value as VD9, Cost, Average cost, and "Gain or loss" (`unrealisedGain`; a loss has a minus sign). A line that is not `Valued` shows "Could not be valued on this day." whatever its status. With `complete` `false` the page says "Some holdings could not be valued on this day. The total leaves them out." With no line: "No holdings on this day." |
+| C56 | A Customer | The page, the cost | A line with `costStatus` `WalkFault` or `NotRecorded` shows "Not available" under Cost, and the page says once "The cost of some holdings is not available for this day. Contact your adviser." Under a table with at least one line: "Cost and gain or loss are in the currency each holding is priced in. A gain or loss is the value less the cost on this day; nothing has been sold." Amounts are shown as sent, grouped, as on the chart of C47. |
 
 ## Tests
 
@@ -461,3 +482,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-27 | [external-income](../features/external-income.md) | Income on External accounts |
 | 2026-11-28 | [fif-report](../features/fif-report.md) | Reports page (field bindings), FIF Report (C50, C51), Still open |
 | 2026-11-28 | [income-summary](../features/income-summary.md) | Reports page (field bindings): the tax year form serves two reports. Tax Year Income Summary (C52). Still open |
+| 2026-11-30 | [adviser-portal-valuation-of-a-day](../adviser-portal/adviser-portal-valuation-of-a-day.md) | Current slice, Routes: `/accounts/:id/valuation`. API calls used by the portal: the two reads. C47: the dates of the figures table link to the day. Value on a day (C53–C56) |

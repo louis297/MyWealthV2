@@ -133,6 +133,7 @@ Routes added by the Custodial flows. Each is described by its acceptance rows:
 | `/custodian-reconciliations`, `/custodian-reconciliations/:id` | TenantAdmin | D91, D92 |
 | `/rebalances`, `/rebalances/:id` | TenantAdmin, Adviser | [adviser-portal-portfolios.md](adviser-portal-portfolios.md) P14–P20 |
 | `/period-close` | TenantAdmin | [adviser-portal-period-close.md](adviser-portal-period-close.md) CL1–CL9 |
+| `/accounts/:id/valuation` | TenantAdmin, Adviser | [adviser-portal-valuation-of-a-day.md](adviser-portal-valuation-of-a-day.md) VD1–VD15 |
 
 TransferIn and TransferOut reuse `/accounts/:id/transactions/new`. The route set does not change for external cash in and cash out. An internal transfer has its own page because its body names two Accounts.
 
@@ -477,7 +478,7 @@ Field rules: [valuation-history](../features/valuation-history.md). Calls: `GET 
 | --- | --- |
 | D107 | `/dashboard`: under the "Funds under management" and "External assets" figures (D24), a chart "Funds under management over time" from `GET /net-worth/funds-under-management` with a range choice of 30 days, 90 days (the default) and 1 year, sent as `from` with no `to`. Above it: "In <reportingCurrency>, at each day's exchange rate. Up to <to>; a day is added once its prices are final." The line starts at the first day with `accounts` above 0; with none in the range the chart shows "No funds under management in this period." The point of an incomplete day says "Incomplete:" with the parts that apply: "<n> accounts not fully valued", "<n> accounts not valued yet", "<currency> not converted (no exchange rate)" or "(exchange rate too old)". |
 | D108 | `/dashboard`: under the per-currency totals (D2), one line "Total in <folded.currency>: <folded.total> at today's exchange rates". When `folded.complete` is `false` it adds "Not counted: <currency> (no exchange rate)" or "(exchange rate too old)" for each such line. With one currency only, which is the reporting currency, the line is not shown. |
-| D109 | `/accounts/:id` of a Custodial account: a chart "Value over the last 90 days" from `GET /accounts/{id}/valuations?from=&to=&pageSize=100` (`to` the account's `valuedThrough`, `from` 89 days before it), in the account's currency, oldest day first, with the hollow marker for `complete` `false` ("Some holdings were not valued on this day."). With `valuedThrough` `null`: "Not valued yet. The first value appears two days after the account was opened." An External account shows no chart. |
+| D109 | `/accounts/:id` of a Custodial account: a chart "Value over the last 90 days" from `GET /accounts/{id}/valuations?from=&to=&pageSize=100` (`to` the account's `valuedThrough`, `from` 89 days before it), in the account's currency, oldest day first, with the hollow marker for `complete` `false` ("Some holdings were not valued on this day."). With `valuedThrough` `null`: "Not valued yet. The first value appears two days after the account was opened." An External account shows no chart. Each date of the "Show figures" table links to `/accounts/:id/valuation?date=<date>` ([adviser-portal-valuation-of-a-day.md](adviser-portal-valuation-of-a-day.md) VD14). |
 
 ---
 
@@ -503,6 +504,10 @@ Field rules: [backdated-entries](../features/backdated-entries.md). Calls: `GET 
 ### Period close
 
 Field rules: [period-close](../features/period-close.md). Page scope, bindings and acceptance: [adviser-portal-period-close.md](adviser-portal-period-close.md) (CL1–CL15). It adds the route `/period-close` (TenantAdmin), the hint and the lower bound of "Booked at" on an External account (D19), the closed period in the Reverse conditions (D13, D27) and the label of the hold reason `PeriodClosed` (D77). The rows here are not repeated there.
+
+### Valuation of a day
+
+Field rules: [account-valuation](../features/account-valuation.md), [valuation-run](../features/valuation-run.md) and [cost-on-a-past-day](../features/cost-on-a-past-day.md). Page scope, bindings and acceptance: [adviser-portal-valuation-of-a-day.md](adviser-portal-valuation-of-a-day.md) (VD1–VD15). It adds the route `/accounts/:id/valuation` (TenantAdmin, Adviser), the link "Value on a day" at the head of the Holdings section of `/accounts/:id`, and a link from each date of the figures table of the account chart (D109). The Holdings table of `/accounts/:id` does not change. The rows here are not repeated there.
 
 ## Tests
 
@@ -555,3 +560,4 @@ What changed in this file after it was accepted. Each row is a subsection of "Ac
 | 2026-11-29 | [backdated-entries](../features/backdated-entries.md) | D12: the label of the split form. Backdated entries on External accounts (D114, D115) |
 | 2026-11-29 | [reverse-in-any-order](../features/reverse-in-any-order.md) | D13: the refusals of a reverse |
 | 2026-11-30 | [adviser-portal-period-close](adviser-portal-period-close.md) | Routes: `/period-close`. D13, D27: not offered in the closed period. D19: the hint and the lower bound of "Booked at". D77: `PeriodClosed`. Period close |
+| 2026-11-30 | [adviser-portal-valuation-of-a-day](adviser-portal-valuation-of-a-day.md) | Routes: `/accounts/:id/valuation`. D109: the dates of the figures table link to the day. Valuation of a day |

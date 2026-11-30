@@ -382,7 +382,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 Page contracts amended when this spec was accepted: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) (D107–D109), [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) (D110) and [customer-portal.md](../customer-portal/customer-portal.md) (C45–C47). Neither BFF changes: `/net-worth` and `/accounts` are on both allow-lists.
 
-Both portals draw the charts as plain SVG with no chart library (§11 point 9): a line of the daily total, a vertical axis in the currency's major units, the dates on the horizontal axis. An incomplete day is drawn with a hollow marker. Hovering or focusing a point shows the date, the total and, for an incomplete day, the reason. The figures of the chart are also in a table under it ("Show figures"), so that every figure can be read without the chart.
+Both portals draw the charts as plain SVG with no chart library (§11 point 9): a line of the daily total, a vertical axis in the currency's major units, the dates on the horizontal axis. An incomplete day is drawn with a hollow marker. Hovering or focusing a point shows the date, the total and, for an incomplete day, the reason. The figures of the chart are also in a table under it ("Show figures"), so that every figure can be read without the chart. On the account chart (D109, C47) each date of that table links to the "Value on a day" page of that day: [adviser-portal-valuation-of-a-day](../adviser-portal/adviser-portal-valuation-of-a-day.md) (accepted 2026-11-30).
 
 **Adviser Portal**
 
