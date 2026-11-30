@@ -20,6 +20,13 @@ const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const postingId = "dddddddd-dddd-dddd-dddd-dddddddddddd";
 const runId = "77777777-7777-7777-7777-777777777777";
 
+// adviser-portal-outside-date OD8–OD10: interest is accrued through the last final day.
+const ratesSentence =
+  "Rates are per year. Interest is worked out on each day's closing balance, two days later, when the day is final. A month is paid by the daily run of the 2nd of the next month (UTC).";
+const runsNote =
+  "The daily run works out interest up to the last final day, two days before the day it runs. The run of the 2nd pays the month before.";
+const accruedNote = "The daily run adds each day two days later, when the day is final. Days are UTC days.";
+
 function profile(overrides: Partial<TaxProfile> = {}): TaxProfile {
   return {
     taxResidency: "NewZealand",
@@ -258,7 +265,7 @@ describe("Interest (interest-run D58–D63)", () => {
       expect(within(usd).getByText("3 % up to 100,000.00, then 2 %")).toBeInTheDocument();
       expect(within(usd).getByText("In effect")).toBeInTheDocument();
       expect(within(usd).getByText("Starts 2027-02-01")).toBeInTheDocument();
-      expect(screen.getByText("Rates are per year. Interest is worked out on each day's closing balance and paid after the end of each month.")).toBeInTheDocument();
+      expect(screen.getByText(ratesSentence)).toBeInTheDocument();
     });
 
     it("gives a TenantAdmin New, and Edit and Delete on a pending row; an Adviser sees none", async () => {
@@ -476,6 +483,78 @@ describe("Interest (interest-run D58–D63)", () => {
       expect(kindLabel("BankInterest")).toBe("Interest paid by the bank");
       expect(kindLabel("InterestCredited")).toBe("Interest credited to customers");
       expect(kindLabel("TaxWithheld")).toBe("Tax withheld from customers' interest");
+    });
+  });
+
+  describe("interest through the last final day (adviser-portal-outside-date OD8–OD10)", () => {
+    const accountRoutes = [{ path: "/accounts/:id", element: <AccountDetailPage /> }];
+
+    it("shows the note under the accrued interest of a Custodial account (OD8)", async () => {
+      renderFees(feeUser(), accountRoutes, `/accounts/${accountId}`, (request) =>
+        path(request) === `/api/accounts/${accountId}`
+          ? json(account({ currency: "NZD", accruedInterest: 2.4, interestAccruedThrough: "2026-12-07" }))
+          : accountPages(request));
+
+      expect(await screen.findByText("2.4000 NZD up to 2026-12-07")).toBeInTheDocument();
+      expect(screen.getByText(accruedNote)).toBeInTheDocument();
+    });
+
+    it.each([
+      ["no accrued interest", account({ accruedInterest: 0, interestAccruedThrough: null })],
+      ["an External account", account({ custodyMode: "External", depositReference: null, accruedInterest: null, interestAccruedThrough: null })],
+    ])("shows neither the figure nor the note on an account with %s (OD8)", async (_name, item) => {
+      renderFees(feeUser(), accountRoutes, `/accounts/${accountId}`, (request) =>
+        path(request) === `/api/accounts/${accountId}` ? json(item) : accountPages(request));
+
+      expect(await screen.findByText("Managed")).toBeInTheDocument();
+      expect(screen.queryByText("Interest accrued, not yet paid")).not.toBeInTheDocument();
+      expect(screen.queryByText(accruedNote)).not.toBeInTheDocument();
+    });
+
+    it("shows the sentence on the Interest rates page and at the effective-from field (OD9)", async () => {
+      const rates = (request: Request) =>
+        path(request) === "/api/interest/rate-schedules" && request.method === "GET"
+          ? json({ items: [rate({ id: "usd-1", currency: "USD", inEffect: true })], page: 1, pageSize: 100, totalCount: 1 })
+          : undefined;
+      renderFees(feeUser(), [{ path: "/interest/rates", element: <InterestRatesPage /> }], "/interest/rates", rates);
+      expect(await screen.findByText(ratesSentence)).toBeInTheDocument();
+    });
+
+    it("shows the sentence on the form with the effective-from field (OD9)", async () => {
+      renderFees(feeUser(), [{ path: "/interest/rates/new", element: <InterestRateFormPage /> }], "/interest/rates/new");
+
+      expect(await screen.findByLabelText("Effective from")).toBeInTheDocument();
+      expect(screen.getByText(ratesSentence)).toBeInTheDocument();
+    });
+
+    const runRoutes = [
+      { path: "/interest/runs", element: <InterestRunsPage /> },
+      { path: "/interest/runs/:id", element: <InterestRunPage /> },
+    ];
+
+    it("shows the note above the table of the Interest runs page (OD10)", async () => {
+      renderFees(feeUser(), runRoutes, "/interest/runs", (request) =>
+        path(request) === "/api/interest/runs" ? json({ items: [run()], page: 1, pageSize: 20, totalCount: 1 }) : undefined);
+
+      const table = await screen.findByRole("table", { name: "Interest runs" });
+      const note = screen.getByText(runsNote);
+      expect(note.compareDocumentPosition(table) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    });
+
+    it("shows the note on the page of a run (OD10)", async () => {
+      renderFees(feeUser(), runRoutes, `/interest/runs/${runId}`, (request) =>
+        path(request) === `/api/interest/runs/${runId}` ? json(run()) : undefined);
+
+      expect(await screen.findByText("Posting date")).toBeInTheDocument();
+      expect(screen.getByText(runsNote)).toBeInTheDocument();
+    });
+
+    it("still shows an Adviser neither page, and no note (OD10)", async () => {
+      renderFees(adviser(), runRoutes, "/interest/runs", (request) =>
+        path(request).startsWith("/api/interest/runs") ? problem(403, {}) : undefined);
+
+      expect(await screen.findByText("Only a firm administrator can see interest runs.")).toBeInTheDocument();
+      expect(screen.queryByText(runsNote)).not.toBeInTheDocument();
     });
   });
 });
