@@ -35,7 +35,15 @@ Today no page shows a valuation of a day line by line. The account page lists th
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (roadmap §10.3).
 
-**Status is `accepted`** (2026-11-30). It is the build contract of this cut. The fifteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
+**Status is `accepted`** (2026-11-30). It is the build contract of this cut. The fifteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. Landed 2026-11-30.
+
+Notes from landing:
+
+- The Adviser Portal page is `src/AdviserPortal/src/features/accountValuation/AccountValuationPage.tsx`, routed as `:id/valuation` in the TenantAdmin and Adviser `/accounts` group. `valuationDay.ts` next to it holds the rules of "Dates and times" and "Which read": `pageDay`, `dayEndText`, `dayRefusal`, `whichRead`, `unvaluedSentence`, `notValuedReason` and `faultNote`. The two reads are `getAccountValuationOfDay` (with `refetchOnMountOrArgChange`, VD15) and `getStoredValuationOfDay` in `features/accounts/accountsApi.ts`.
+- The page shows the `currentData` of the read of the day, so a figure of the day before is never shown while the next day loads. The input is a form with `noValidate`, so the check of VD3 is the page's and not the browser's. The rate line reuses `rateLine` of `features/transactions/fxFormat.ts`, with the quote currency from `price.currency`: `fx` carries no currencies.
+- The figures table links come from an optional `dateHref` on `ValueChart` (`shared/components/ValueChart.tsx` in each portal); only `AccountValueSection` passes it, so the Dashboard chart is unchanged.
+- The Customer Portal page is `src/CustomerPortal/src/features/accounts/AccountValuationPage.tsx`, with its own copy of the day rules in `valuationDay.ts` (the two portals share no package, as with `days.ts` and `ValueChart.tsx`). It ignores `read` in the address (C54). Its Value column is headed "Value (<currency>)", as VD9.
+- Tests: Adviser Portal `features/accountValuation/AccountValuationPage.test.tsx` (VD1–VD13, VD15) and `valuationDay.test.ts`, the link cases and VD14 in `features/accounts/AccountDetailPage.test.tsx`, the Dashboard table without links in `features/dashboard/DashboardPage.test.tsx`, and the route cases in `app/router.test.tsx` (VD1). Customer Portal: `features/accounts/AccountValuationPage.test.tsx` (C54–C56) and `valuationDay.test.ts`, and the C53 cases in `portal.test.tsx`.
 
 Backend prerequisites (landed):
 
