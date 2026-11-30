@@ -3,15 +3,17 @@ import { Link, useParams, useSearchParams } from "react-router";
 import { DetailGrid, DetailItem, Messages, Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   type AccountValuation,
+  type ValuationHolding,
   useGetAccountQuery,
   useGetAccountValuationOfDayQuery,
   useGetStoredValuationOfDayQuery,
 } from "@/features/accounts/accountsApi";
 import { custodyLabel, externalNote } from "@/features/accounts/custodyLabel";
 import { dayEndText, dayRefusal, pageDay, readsStored } from "@/features/accounts/valuationDay";
-import { formatMoney } from "@/shared/format/money";
+import { formatAmount, formatMoney } from "@/shared/format/money";
 import { addDays, lastFinalDay, utcDate } from "@/shared/time/days";
 import { cn } from "cn";
 
@@ -90,11 +92,104 @@ function DayPicker({ day, today, errors }: { day: string; today: string; errors:
 /** C55: the cash, the holdings value and the total of the day, as sent, grouped. */
 function Totals({ valuation }: { valuation: AccountValuation }) {
   return (
-    <DetailGrid>
-      <DetailItem label="Cash">{formatMoney(valuation.cash, valuation.currency)}</DetailItem>
-      <DetailItem label="Holdings">{formatMoney(valuation.holdingsValue, valuation.currency)}</DetailItem>
-      <DetailItem label="Total">{formatMoney(valuation.total, valuation.currency)}</DetailItem>
-    </DetailGrid>
+    <div className="flex flex-col gap-3">
+      <DetailGrid>
+        <DetailItem label="Cash">{formatMoney(valuation.cash, valuation.currency)}</DetailItem>
+        <DetailItem label="Holdings">{formatMoney(valuation.holdingsValue, valuation.currency)}</DetailItem>
+        <DetailItem label="Total">{formatMoney(valuation.total, valuation.currency)}</DetailItem>
+      </DetailGrid>
+      {!valuation.complete ? (
+        <p className="text-sm">Some holdings could not be valued on this day. The total leaves them out.</p>
+      ) : null}
+      {valuation.holdings.length === 0 ? <Muted>No holdings on this day.</Muted> : null}
+    </div>
+  );
+}
+
+function Under({ children }: { children: string }) {
+  return <p className="text-muted-foreground text-xs whitespace-normal">{children}</p>;
+}
+
+/** C55, C56: one line of the day in the Customer's words, as the server gives it. */
+function Line({ item, day, currency }: { item: ValuationHolding; day: string; currency: string }) {
+  const costCurrency = item.costCurrency ?? item.price?.currency ?? "";
+  const valued = item.status === "Valued" && item.value !== null;
+  return (
+    <TableRow>
+      <TableCell>
+        <p>{item.symbol}</p>
+        <Under>{item.name}</Under>
+      </TableCell>
+      <TableCell>{formatAmount(item.quantity)}</TableCell>
+      <TableCell>
+        {item.price ? (
+          <>
+            <p>{formatMoney(item.price.amount, item.price.currency)}</p>
+            {item.price.date !== day ? <Under>{`as of ${item.price.date}`}</Under> : null}
+          </>
+        ) : (
+          "—"
+        )}
+      </TableCell>
+      <TableCell>
+        {valued ? (
+          <>
+            <p>{formatMoney(item.value ?? 0, currency)}</p>
+            {item.fx && item.price && item.marketValue !== null ? (
+              <>
+                <Under>{formatMoney(item.marketValue, item.price.currency)}</Under>
+                <Under>{`1 ${item.price.currency} = ${Number(item.fx.rate)} ${currency} (as of ${item.fx.date})`}</Under>
+              </>
+            ) : null}
+          </>
+        ) : (
+          "Could not be valued on this day."
+        )}
+      </TableCell>
+      <TableCell>
+        {item.costStatus === "Known" && item.cost !== null ? formatMoney(item.cost, costCurrency) : "Not available"}
+      </TableCell>
+      <TableCell>{item.averageCost !== null ? formatMoney(item.averageCost, costCurrency) : "—"}</TableCell>
+      <TableCell>{item.unrealisedGain !== null ? formatMoney(item.unrealisedGain, costCurrency) : "—"}</TableCell>
+    </TableRow>
+  );
+}
+
+/** C55, C56: one row per holding of the day, in the order the server gives, and the notes under the table. */
+function Lines({ valuation }: { valuation: AccountValuation }) {
+  const missing = valuation.holdings.some((item) => item.costStatus !== "Known");
+  return (
+    <>
+      <Card className="gap-0 py-0">
+        <CardContent className="px-0">
+          <Table aria-label="Holdings">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Holding</TableHead>
+                <TableHead>Quantity</TableHead>
+                <TableHead>Price</TableHead>
+                <TableHead>{`Value (${valuation.currency})`}</TableHead>
+                <TableHead>Cost</TableHead>
+                <TableHead>Average cost</TableHead>
+                <TableHead>Gain or loss</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {valuation.holdings.map((item) => (
+                <Line key={item.instrumentId} item={item} day={valuation.date} currency={valuation.currency} />
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      <div className="flex flex-col gap-1 text-sm text-muted-foreground">
+        {missing ? <p>The cost of some holdings is not available for this day. Contact your adviser.</p> : null}
+        <p>
+          Cost and gain or loss are in the currency each holding is priced in. A gain or loss is the value less the cost
+          on this day; nothing has been sold.
+        </p>
+      </div>
+    </>
   );
 }
 
@@ -157,6 +252,11 @@ export function AccountValuationPage() {
               <Totals valuation={shown} />
             </CardContent>
           </Card>
+        </Section>
+      ) : null}
+      {shown && !refused && shown.holdings.length > 0 ? (
+        <Section title="Holdings">
+          <Lines valuation={shown} />
         </Section>
       ) : null}
       {failed ? <Messages messages={["The valuation could not be loaded."]} /> : null}
