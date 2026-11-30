@@ -4,12 +4,14 @@ import { Messages, Muted, Page, PageHeading, Section, TextField } from "@/compon
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import {
+  type Account,
   useGetAccountQuery,
   useGetAccountValuationOfDayQuery,
   useGetStoredValuationOfDayQuery,
 } from "@/features/accounts/accountsApi";
 import { dayEndText, dayRefusal, pageDay, whichRead } from "@/features/accountValuation/valuationDay";
-import { addDays, utcDate } from "@/shared/time/days";
+import { addDays, lastFinalDay, utcDate } from "@/shared/time/days";
+import { formatInstant } from "@/shared/time/instant";
 import { cn } from "cn";
 
 function isNotFound(error: unknown) {
@@ -84,6 +86,59 @@ function DayPicker({ day, today, errors }: { day: string; today: string; errors:
   );
 }
 
+/** VD6, VD7: which read the page shows, and what that read is. */
+function ReadLine({
+  account,
+  day,
+  today,
+  ledger,
+  valuedAt,
+}: {
+  account: Account;
+  day: string;
+  today: string;
+  ledger: boolean;
+  valuedAt: string | null;
+}) {
+  const linkClass = "text-sm underline underline-offset-4";
+  if (valuedAt !== null) {
+    return (
+      <div className="flex flex-col gap-1">
+        <p className="text-sm">
+          {`Stored valuation, stored ${formatInstant(valuedAt)}. It is what the platform keeps for this day, and it does not change.`}
+        </p>
+        <Link to={`?date=${day}&read=ledger`} className={linkClass}>
+          Work this day out from the ledger now
+        </Link>
+      </div>
+    );
+  }
+  const custodial = account.custodyMode === "Custodial";
+  const storedDay = custodial && ledger && whichRead(account, day, false) === "stored";
+  const lines = [
+    storedDay ? "It is not the stored valuation of this day." : null,
+    custodial && !storedDay && day <= lastFinalDay() ? "There is no stored valuation of this day." : null,
+    !custodial ? "A transaction entered later with an earlier booked time changes this day." : null,
+    day === today ? `Today so far: the day ends at ${dayEndText(day)}.` : null,
+    day > lastFinalDay() ? "Prices and exchange rates of this day are not final yet." : null,
+  ].filter((line): line is string => line !== null);
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-sm">Worked out now from the ledger.</p>
+      {lines.map((line) => (
+        <p key={line} className="text-sm text-muted-foreground">
+          {line}
+        </p>
+      ))}
+      {storedDay ? (
+        <Link to={`?date=${day}`} className={linkClass}>
+          Show the stored valuation
+        </Link>
+      ) : null}
+    </div>
+  );
+}
+
 /** adviser-portal-valuation-of-a-day VD1–VD15: the valuation of one day of an account. */
 export function AccountValuationPage() {
   const { id = "" } = useParams();
@@ -110,6 +165,10 @@ export function AccountValuationPage() {
   const data = account.data;
   const errors = refused ? [refused] : dateErrors(live.error);
   const failed = (live.isError && errors.length === 0) || (stored.isError && !fellBack);
+  // Every figure on the page comes from one read (adviser-portal-valuation-of-a-day "Which read").
+  // currentData: a figure of the day before is never shown while the next day loads.
+  const shown = read === "stored" && !fellBack ? stored.currentData : live.currentData;
+  const valuedAt = read === "stored" && !fellBack && stored.currentData ? stored.currentData.valuedAt : null;
 
   return (
     <Page>
@@ -130,6 +189,9 @@ export function AccountValuationPage() {
         <Card>
           <CardContent className="flex flex-col gap-3">
             <DayPicker key={day} day={day} today={today} errors={errors} />
+            {data && shown && !refused ? (
+              <ReadLine account={data} day={day} today={today} ledger={ledger} valuedAt={valuedAt} />
+            ) : null}
           </CardContent>
         </Card>
       </Section>
