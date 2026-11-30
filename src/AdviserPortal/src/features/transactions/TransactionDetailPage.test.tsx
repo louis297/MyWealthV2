@@ -781,6 +781,6 @@ describe("TransactionDetailPage Booked at (adviser-portal-outside-date OD4, OD5)
 
     expect(await screen.findByText("Booked at 2026-12-07 UTC")).toBeInTheDocument();
     const paths = new Set(requests.map((request) => new URL(request.url).pathname));
-    expect([...paths].sort()).toEqual(["/api/currencies", "/api/tenants/north-advisory", `/api/transactions/${depositOnOutsideDate.id}`].sort());
+    expect([...paths].sort()).toEqual(["/api/currencies", "/api/tenants/by-code/north-advisory", `/api/transactions/${depositOnOutsideDate.id}`].sort());
   });
 });
