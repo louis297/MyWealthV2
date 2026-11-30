@@ -190,6 +190,86 @@ public partial class BackOfficePageTests
         none.ShouldNotContain("<table");
     }
 
+    [Test]
+    public async Task LedgerCheck_OfOneAccount_SendsTheAccountId_ShowsTheScope_AndLinksBackToTheWholeTenant()
+    {
+        var checksBefore = _api.LedgerChecks.Count;
+
+        var body = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-check?accountId={E2.Id}");
+
+        _api.LedgerChecks.Skip(checksBefore).ShouldAllBe(call => call.TenantId == TenantId && call.AccountId == E2.Id);
+        body.ShouldContain("Account E2 only");
+        Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}/ledger-check\"[^>]*>.*?Whole tenant", RegexOptions.Singleline)
+            .ShouldBeTrue("a link back to the whole tenant");
+        Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}/ledger-check\\?accountId={E2.Id}\"[^>]*>.*?Check again", RegexOptions.Singleline)
+            .ShouldBeTrue("Check again keeps the scope");
+        body.ShouldContain(Group(E2));
+        body.ShouldNotContain(Group(E1));
+    }
+
+    [Test]
+    public async Task LedgerCheck_EachGroupHeading_LinksToTheCheckOfItsAccount()
+    {
+        var body = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-check");
+
+        foreach (var account in new[] { E1, E2, E3, E4, E5 })
+        {
+            Regex.IsMatch(
+                    GroupMarkup(body, account),
+                    $"<a[^>]*href=\"/tenants/{TenantId}/ledger-check\\?accountId={account.Id}\"[^>]*>.*?Only this account",
+                    RegexOptions.Singleline)
+                .ShouldBeTrue($"Only this account for {account.Name}");
+        }
+    }
+
+    [Test]
+    public async Task LedgerCheck_WithAnAccountIdThatIsNotAGuid_ChecksTheWholeTenant()
+    {
+        var checksBefore = _api.LedgerChecks.Count;
+
+        var body = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-check?accountId=not-a-guid");
+
+        _api.LedgerChecks.Skip(checksBefore).ShouldAllBe(call => call.AccountId == null);
+        body.ShouldContain("Whole tenant");
+        body.ShouldNotContain(" only");
+    }
+
+    [Test]
+    public async Task LedgerCheck_ThatIsNotFound_SaysSo()
+    {
+        var body = await GetLedgerPageAsync($"/tenants/{MissingTenantId}/ledger-check");
+
+        body.ShouldContain("The tenant or the account was not found.");
+        body.ShouldNotContain("specified resource");
+    }
+
+    [Test]
+    public async Task LedgerCheck_WithACloseDate_ShowsIt_AndMarksWhatIsBookedInTheClosedPeriod()
+    {
+        var body = await GetLedgerPageAsync($"/tenants/{ClosedTenantId}/ledger-check");
+
+        body.ShouldContain(
+            "Closed through 2026-03-31 UTC. A ledger repair is not stopped by the close date: a sale in the closed period whose stored cost already differs is restated too.");
+        // The fault of CCC is booked at 2026-03-31T23:59:59Z, that of EEE at 2026-04-01T00:00:00Z.
+        GroupMarkup(body, E3).ShouldContain(
+            "The fault is in the closed period (closed through 2026-03-31 UTC). It cannot be corrected until a firm administrator moves the close date back.");
+        GroupMarkup(body, E5).ShouldNotContain("The fault is in the closed period");
+        var cash = CashSection(body);
+        Regex.Match(cash, $"<tr data-ledger-cash=\"{E3.Id}\".*?</tr>", RegexOptions.Singleline).Value
+            .ShouldContain("In the closed period. It cannot be corrected until a firm administrator moves the close date back.");
+        Regex.Match(cash, $"<tr data-ledger-cash=\"{E2.Id}\".*?</tr>", RegexOptions.Singleline).Value
+            .ShouldNotContain("In the closed period");
+    }
+
+    [Test]
+    public async Task LedgerCheck_WithNoCloseDate_MarksNothing()
+    {
+        var body = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-check");
+
+        body.ShouldNotContain("Closed through");
+        body.ShouldNotContain("closed period");
+    }
+
     /// <summary>A ledger page with its character references decoded, so that "—" reads as it is shown.</summary>
     private async Task<string> GetLedgerPageAsync(string path) => WebUtility.HtmlDecode(await GetAsync(path));
 
@@ -263,16 +343,28 @@ public partial class BackOfficePageTests
                 return Task.FromResult(new LedgerCheckItem(tenantId, accountId, readAt, new LedgerCheckCounts(3, 2), true, [], []));
             }
 
-            var faultAt = new DateTimeOffset(2026, 6, 1, 1, 0, 0, TimeSpan.Zero);
-            var cashAt = new DateTimeOffset(2026, 6, 2, 1, 0, 0, TimeSpan.Zero);
+            // ClosedTenantId is closed through 2026-03-31: the last instant of that day is in the closed period, the first of
+            // the next is not (BO-L9).
+            var closed = tenantId == ClosedTenantId;
+            var lastClosed = new DateTimeOffset(2026, 3, 31, 23, 59, 59, TimeSpan.Zero);
+            var firstOpen = new DateTimeOffset(2026, 4, 1, 0, 0, 0, TimeSpan.Zero);
+            var faultAt = closed ? lastClosed : new DateTimeOffset(2026, 6, 1, 1, 0, 0, TimeSpan.Zero);
+            var custodialFaultAt = closed ? firstOpen : faultAt;
+            var cashAt = closed ? lastClosed : new DateTimeOffset(2026, 6, 2, 1, 0, 0, TimeSpan.Zero);
             IReadOnlyList<LedgerCheckHolding> holdings = tenantId == NoCashTenantId
                 ? [AaaHolding()]
                 : tenantId == FaultOnlyTenantId
                     ? [CccHolding(faultAt)]
-                    : [AaaHolding(), BbbHolding(), CccHolding(faultAt), DddHolding(), EeeHolding(faultAt)];
+                    : [AaaHolding(), BbbHolding(), CccHolding(faultAt), DddHolding(), EeeHolding(custodialFaultAt)];
             IReadOnlyList<LedgerCheckAccount> accounts = tenantId == NoCashTenantId
                 ? []
-                : [new LedgerCheckAccount(E3, -400m, new LedgerCashStep(CashTransactionId, cashAt, "Buy", -600m, -400m))];
+                : closed
+                    ?
+                    [
+                        new LedgerCheckAccount(E3, -400m, new LedgerCashStep(CashTransactionId, cashAt, "Buy", -600m, -400m)),
+                        new LedgerCheckAccount(E2, -10m, new LedgerCashStep(Guid.NewGuid(), firstOpen, "Buy", -50m, -10m))
+                    ]
+                    : [new LedgerCheckAccount(E3, -400m, new LedgerCashStep(CashTransactionId, cashAt, "Buy", -600m, -400m))];
             if (accountId is { } only)
             {
                 holdings = holdings.Where(holding => holding.Account.Id == only).ToList();

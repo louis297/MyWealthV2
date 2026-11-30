@@ -73,6 +73,30 @@ public class LedgerTextTests
         LedgerText.LeftOut(1).ShouldBe("1 leg of a reversed transaction and its reversal is left out of the walk.");
     }
 
+    [TestCase("2026-03-31T23:59:59Z", true)]
+    [TestCase("2026-03-31T23:59:59.9999999Z", true)]
+    [TestCase("2026-04-01T00:00:00Z", false)]
+    [TestCase("2026-04-01T12:00:00+13:00", true)]
+    [TestCase("2026-01-01T00:00:00Z", true)]
+    public void IsInClosedPeriod_IsBeforeMidnightUtcOfTheDayAfterTheCloseDate(string bookedAt, bool closed) =>
+        LedgerText.IsInClosedPeriod(DateTimeOffset.Parse(bookedAt), new DateOnly(2026, 3, 31)).ShouldBe(closed);
+
+    [Test]
+    public void IsInClosedPeriod_WithNoCloseDate_IsFalse() =>
+        LedgerText.IsInClosedPeriod(DateTimeOffset.UnixEpoch, null).ShouldBeFalse();
+
+    [Test]
+    public void ClosedPeriodSentences_NameTheCloseDate()
+    {
+        var date = new DateOnly(2026, 3, 31);
+        LedgerText.CloseDateLine(date).ShouldBe(
+            "Closed through 2026-03-31 UTC. A ledger repair is not stopped by the close date: a sale in the closed period whose stored cost already differs is restated too.");
+        LedgerText.FaultInClosedPeriod(date).ShouldBe(
+            "The fault is in the closed period (closed through 2026-03-31 UTC). It cannot be corrected until a firm administrator moves the close date back.");
+        LedgerText.CashInClosedPeriod.ShouldBe(
+            "In the closed period. It cannot be corrected until a firm administrator moves the close date back.");
+    }
+
     [Test]
     public void FaultSentence_DependsOnTheCustodyMode()
     {

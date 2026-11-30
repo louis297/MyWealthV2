@@ -84,5 +84,13 @@ public static class LedgerText
             ? "1 leg of a reversed transaction and its reversal is left out of the walk."
             : $"{legs} legs of a reversed transaction and its reversal are left out of the walk.";
 
+    public static bool IsInClosedPeriod(DateTimeOffset bookedAt, DateOnly? closedThrough) => false;
+
+    public static string CloseDateLine(DateOnly closedThrough) => "";
+
+    public static string FaultInClosedPeriod(DateOnly closedThrough) => "";
+
+    public const string CashInClosedPeriod = "";
+
     private static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 }
