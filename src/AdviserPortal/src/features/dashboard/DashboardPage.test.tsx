@@ -424,6 +424,8 @@ describe("DashboardPage valuation history", () => {
       "2026-03-1055,890.52 NZD",
       "2026-03-1134,750.72 NZDIncomplete: 1 accounts not fully valued, 1 accounts not valued yet, USD not converted (no exchange rate)",
     ]);
+    // adviser-portal-valuation-of-a-day VD14 links the dates of the account chart only.
+    expect(within(figures).queryAllByRole("link")).toEqual([]);
   });
 
   it("says so when the range has no funds under management (D107)", async () => {

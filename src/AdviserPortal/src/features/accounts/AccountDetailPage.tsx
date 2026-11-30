@@ -519,7 +519,15 @@ export function AccountDetailPage() {
           {assignStatus ? <p>{assignStatus}</p> : null}
         </Section>
       ) : null}
-      <Section title="Holdings">
+      <Section
+        title="Holdings"
+        actions={
+          // adviser-portal-valuation-of-a-day VD1: on both custody modes and every status.
+          <Link to={`/accounts/${data.id}/valuation`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+            Value on a day
+          </Link>
+        }
+      >
         {items.length === 0 ? <Muted>No holdings.</Muted> : (
           <Card className="gap-0 py-0">
             <CardContent className="px-0">

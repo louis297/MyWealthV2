@@ -3,7 +3,7 @@ title: Customer Portal
 status: accepted
 language: en
 created: 2026-11-02
-updated: 2026-11-02
+updated: 2026-11-30
 related:
   - ../README.md
   - ../function-plan.md

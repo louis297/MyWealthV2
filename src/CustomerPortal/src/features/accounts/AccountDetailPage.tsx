@@ -1,4 +1,4 @@
-import { useParams } from "react-router";
+import { Link, useParams } from "react-router";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { DetailGrid, DetailItem, Muted, Page, PageHeading, Section, StatusBadge } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
@@ -389,7 +389,15 @@ export function AccountDetailPage() {
           )}
         </Section>
       ) : null}
-      <Section title="Holdings">
+      <Section
+        title="Holdings"
+        actions={
+          // C53: on both custody modes, Open or Closed.
+          <Link to={`/accounts/${account.data.id}/valuation`} className="text-sm underline underline-offset-4">
+            Value on a day
+          </Link>
+        }
+      >
         {holdings.data && holdingsItems.length === 0 ? <Muted>No holdings.</Muted> : null}
         {holdingsItems.length > 0 ? (
           <Card className="gap-0 py-0">

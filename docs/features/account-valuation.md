@@ -406,9 +406,9 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. No Adviser Portal, Customer Portal or Back Office page shows a valuation of a day.
+None in this slice. The "Value on a day" page of both portals reads the route: [adviser-portal-valuation-of-a-day](../adviser-portal/adviser-portal-valuation-of-a-day.md) (accepted 2026-11-30; VD1–VD15 and the Customer Portal rows C53–C56).
 
-`bff-adviser-portal` and `bff-customer-portal` already proxy the prefix `/accounts`, so the route can be reached through both by a signed-in user who may read the Account. No page calls it. The charts and the past-date views are [valuation-history.md](valuation-history.md); the account page chart reads the stored valuations, not this route.
+`bff-adviser-portal` and `bff-customer-portal` already proxy the prefix `/accounts`, so the route can be reached through both by a signed-in user who may read the Account. The charts and the past-date views are [valuation-history.md](valuation-history.md); the account page chart reads the stored valuations, not this route.
 
 ### 9.1 Seeds and hosting
 

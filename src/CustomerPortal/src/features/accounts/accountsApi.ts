@@ -40,6 +40,42 @@ export type StoredValuation = {
   unvaluedCount: number;
 };
 
+/** account-valuation R6, cost-on-a-past-day R18: one holding of a valuation of a day. */
+export type ValuationHolding = {
+  instrumentId: string;
+  symbol: string;
+  name: string;
+  quantity: number;
+  ledgerQuantity: number;
+  status: string;
+  price: { amount: number; currency: string; date: string; source: string } | null;
+  marketValue: number | null;
+  /** 1 unit of the quote currency in the Account's currency. */
+  fx: { rate: number; date: string; source: string } | null;
+  value: number | null;
+  costStatus: string;
+  cost: number | null;
+  costCurrency: string | null;
+  averageCost: number | null;
+  unrealisedGain: number | null;
+};
+
+/** account-valuation R6: the valuation of one day of an own account (C54). */
+export type AccountValuation = {
+  accountId: string;
+  date: string;
+  currency: string;
+  cash: number;
+  holdings: ValuationHolding[];
+  holdingsValue: number;
+  total: number;
+  complete: boolean;
+  unvaluedCount: number;
+};
+
+/** valuation-run R18: the stored valuation of one day of a Custodial account. */
+export type StoredValuationOfDay = AccountValuation & { runId: string; valuedAt: string };
+
 /** client-money-accounts R22: where to pay in to an Open Custodial account. */
 export type DepositInstructions = {
   accountId: string;
@@ -203,6 +239,16 @@ export const accountsApi = api.injectEndpoints({
       query: ({ id, from, to }) => `/accounts/${id}/valuations?from=${from}&to=${to}&pageSize=100`,
       providesTags: ["Account"],
     }),
+    /** C54: the valuation read of one day, asked again each time. */
+    getAccountValuationOfDay: builder.query<AccountValuation, { id: string; date: string }>({
+      query: ({ id, date }) => `/accounts/${id}/valuation?date=${date}`,
+      providesTags: ["Account"],
+    }),
+    /** C54: the stored valuation of one day, or 404. */
+    getStoredValuationOfDay: builder.query<StoredValuationOfDay, { id: string; date: string }>({
+      query: ({ id, date }) => `/accounts/${id}/valuations/${date}`,
+      providesTags: ["Account"],
+    }),
     getCashBalance: builder.query<
       {
         cashBalance: number;
@@ -253,6 +299,8 @@ export const {
   useGetAccountsQuery,
   useGetAccountQuery,
   useGetAccountValuationsQuery,
+  useGetAccountValuationOfDayQuery,
+  useGetStoredValuationOfDayQuery,
   useGetCashBalanceQuery,
   useGetDepositInstructionsQuery,
   useGetHoldingsQuery,

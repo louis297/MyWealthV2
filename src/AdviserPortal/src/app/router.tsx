@@ -70,6 +70,7 @@ import { BankReconciliationHistoryPage } from "@/features/bankReconciliations/Ba
 import { BankReconciliationOverviewPage } from "@/features/bankReconciliations/BankReconciliationOverviewPage";
 import { StatementLineDetailPage } from "@/features/statementLines/StatementLineDetailPage";
 import { StatementLinesListPage } from "@/features/statementLines/StatementLinesListPage";
+import { AccountValuationPage } from "@/features/accountValuation/AccountValuationPage";
 import { PeriodClosePage } from "@/features/periodClose/PeriodClosePage";
 import { ShellLayout } from "@/layouts/ShellLayout";
 
@@ -170,6 +171,8 @@ export const appRoutes: RouteObject[] = [
               { path: ":id/transfer-securities", element: <TransferSecuritiesPage /> },
               { path: ":id/order", element: <PlaceOrderPage /> },
               { path: ":id/close", element: <CloseAccountPage /> },
+              // adviser-portal-valuation-of-a-day VD1: the valuation of one day of the account.
+              { path: ":id/valuation", element: <AccountValuationPage /> },
               {
                 element: <RoleGate allow={[roles.tenantAdmin]} />,
                 children: [{ path: ":id/adjust", element: <CreateAdjustmentPage /> }],

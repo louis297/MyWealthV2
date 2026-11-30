@@ -463,7 +463,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. No Adviser Portal, Customer Portal or Back Office page shows a valuation of a day line by line (account-valuation §9), and the account page chart reads the series, which has no line (D109 and C47 of the page contracts). Both BFFs already proxy the prefix `/accounts`, so the new fields reach a signed-in user who calls the routes.
+None in this slice. The portal view of a valuation of a day with its cost is [adviser-portal-valuation-of-a-day](../adviser-portal/adviser-portal-valuation-of-a-day.md) (accepted 2026-11-30): a "Value on a day" page of an account in the Adviser Portal (VD1–VD15) and in the Customer Portal (C53–C56), with the cost, the average cost and the unrealised gain of each line, and no total of either. The account page chart reads the series, which has no line (D109 and C47 of the page contracts). Both BFFs already proxy the prefix `/accounts`, so the new fields reach a signed-in user who calls the routes.
 
 ### 9.1 Seeds and hosting
 
@@ -540,7 +540,7 @@ Confirmed on 2026-11-30, every one as recommended. Each point states the recomme
 Still open, not this slice:
 
 - A cost column on the Adviser Balances Report for a past date ([valuation-history](valuation-history.md))
-- A portal view of a valuation of a day with its cost
+- A portal view of a valuation of a day with its cost. Accepted as [adviser-portal-valuation-of-a-day](../adviser-portal/adviser-portal-valuation-of-a-day.md) (2026-11-30)
 - Unrealised gain in the Account's currency, and a total gain
 - Realised gain per sale
 - Period close, which would stop the cost of a past day of an External account from changing: LR6. Accepted as [period-close](period-close.md) (2026-11-30)
