@@ -25,7 +25,13 @@ export function AccountValueSection({ account, decimalPlaces }: { account: Accou
       ) : valuations.isLoading ? (
         <Muted>Loading…</Muted>
       ) : points.length > 0 ? (
-        <ValueChart title="Value over the last 90 days" currency={account.currency} decimalPlaces={decimalPlaces} points={points} />
+        <ValueChart
+          title="Value over the last 90 days"
+          currency={account.currency}
+          decimalPlaces={decimalPlaces}
+          points={points}
+          dateHref={(date) => `/accounts/${account.id}/valuation?date=${date}`}
+        />
       ) : null}
     </Section>
   );

@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { Link } from "react-router";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 
@@ -22,11 +23,14 @@ export function ValueChart({
   currency,
   decimalPlaces,
   points,
+  dateHref,
 }: {
   title: string;
   currency: string;
   decimalPlaces?: number;
   points: ChartPoint[];
+  /** adviser-portal-valuation-of-a-day VD14: the dates of the figures table as links, on the account chart. */
+  dateHref?: (date: string) => string;
 }) {
   const [active, setActive] = useState<string | null>(null);
   const label = (point: ChartPoint) =>
@@ -97,7 +101,15 @@ export function ValueChart({
           <TableBody>
             {points.map((point) => (
               <TableRow key={point.date}>
-                <TableCell>{point.date}</TableCell>
+                <TableCell>
+                  {dateHref ? (
+                    <Link to={dateHref(point.date)} className="underline underline-offset-4">
+                      {point.date}
+                    </Link>
+                  ) : (
+                    point.date
+                  )}
+                </TableCell>
                 <TableCell>{formatMoney(point.value, currency, decimalPlaces)}</TableCell>
                 <TableCell>{point.incomplete ?? ""}</TableCell>
               </TableRow>
