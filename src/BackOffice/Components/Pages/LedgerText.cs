@@ -135,9 +135,21 @@ public static class LedgerText
         return exception.Message;
     }
 
-    public static string Cause(string cause) => "";
+    public const string NoRecord = "No ledger replay has changed the ledger of this tenant.";
 
-    public static string RanBy(LedgerReplayPerson? person) => "";
+    public const string NoRecordForFilter = "No ledger replay for this filter.";
+
+    public const string RecordsNotFound = "The tenant, the account or the instrument was not found.";
+
+    /// <summary>The cause of a ledger replay record (ledger-replay R20).</summary>
+    public static string Cause(string cause) => cause switch
+    {
+        "Repair" => "Ledger repair",
+        _ => cause
+    };
+
+    /// <summary>A record with no person is one that a flow caused.</summary>
+    public static string RanBy(LedgerReplayPerson? person) => person?.Name ?? "The platform";
 
     private static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 }

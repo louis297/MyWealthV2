@@ -180,6 +180,7 @@
                                         <MudButton Variant="Variant.Text" Color="Color.Warning" Size="Size.Small" Disabled="@busy" data-ledger-repair="holding"
                                                    OnClick="@(() => Ask(new RepairScope(Id, holding.Account.Id, holding.Instrument.Id)))">Repair</MudButton>
                                     }
+                                    <MudLink Href="@($"/tenants/{Id}/ledger-replays?accountId={holding.Account.Id}&instrumentId={holding.Instrument.Id}")">Records</MudLink>
                                 </td>
                             </tr>
                             @if (holding.Fault is { } heldFault)
