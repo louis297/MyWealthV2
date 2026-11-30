@@ -70,3 +70,8 @@ export function notValuedReason(status: string, quoteCurrency: string, accountCu
       return status;
   }
 }
+
+/** VD12: the note under the table for the lines whose cost is not known (cost-on-a-past-day R10). */
+export function faultNote(_symbols: string[]): string {
+  return "";
+}

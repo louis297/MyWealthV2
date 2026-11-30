@@ -552,6 +552,116 @@ describe("AccountValuationPage", () => {
     });
   });
 
+  describe("the cost (VD12, VD13)", () => {
+    const sss = (overrides: Partial<ValuationHolding> = {}) =>
+      line({
+        instrumentId: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+        symbol: "SSS",
+        name: "SSS Group",
+        quantity: 30,
+        ledgerQuantity: 30,
+        price: { amount: 11, currency: "USD", date: "2026-06-12", source: "EODHD" },
+        marketValue: 330,
+        value: 330,
+        costStatus: "WalkFault",
+        cost: null,
+        averageCost: null,
+        unrealisedGain: null,
+        ...overrides,
+      });
+    const quoted =
+      "Cost, average cost and unrealised gain are in the currency each instrument is quoted in. They are not converted into USD, and they have no total.";
+
+    function rows() {
+      return within(screen.getByRole("table", { name: "Holdings" })).getAllByRole("row").slice(1);
+    }
+
+    function cells(row: HTMLElement) {
+      return within(row).getAllByRole("cell").map((cell) => cell.textContent);
+    }
+
+    async function renderDay(date: string, holdings: ValuationHolding[], overrides: Partial<AccountValuation> = {}) {
+      renderPage(`${pagePath}?date=${date}`, server({ account: account(), live: (day) => json(valuation({ date: day, holdings, ...overrides })) }));
+      await screen.findByRole("table", { name: "Holdings" });
+      await waitFor(() => expect(screen.getAllByText(/\.00 USD/).length).toBeGreaterThan(0));
+    }
+
+    it("shows the line of L3 on 2026-06-12 with Not known and the note that names it", async () => {
+      await renderDay("2026-06-12", [sss()]);
+
+      expect(cells(rows()[0])).toEqual(["SSSSSS Group", "30", "11.00 USD", "330.00 USD", "Not known", "—", "—"]);
+      expect(
+        screen.getByText(
+          "The cost of SSS is not known: the history of the holding cannot be followed in date order. Ask the platform team to run the ledger check.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("names every symbol whose cost is not known", async () => {
+      await renderDay("2026-06-12", [sss(), sss({ instrumentId: "ffffffff-ffff-ffff-ffff-ffffffffffff", symbol: "TTT" })]);
+
+      expect(screen.getByText(/^The cost of SSS, TTT is not known:/)).toBeInTheDocument();
+    });
+
+    it("keeps the cost and the average cost of a line that is not valued, with no gain", async () => {
+      await renderDay("2026-03-25", [
+        line({
+          status: "StalePrice",
+          price: { amount: 8, currency: "USD", date: "2026-03-06", source: "EODHD" },
+          marketValue: null,
+          value: null,
+          unrealisedGain: null,
+        }),
+      ]);
+
+      expect(cells(rows()[0]).slice(4)).toEqual(["1,768.00 USD", "6.80 USD", "—"]);
+    });
+
+    it("shows Not stored for a stored line with no cost, with the note and its link", async () => {
+      renderPage(
+        `${pagePath}?date=2026-08-05`,
+        server({
+          account: custodial(),
+          stored: (date) =>
+            json(stored({ date, holdings: [line({ costStatus: "NotRecorded", cost: null, costCurrency: null, averageCost: null, unrealisedGain: null })] })),
+        }),
+      );
+      await screen.findByRole("table", { name: "Holdings" });
+
+      await waitFor(() => expect(cells(rows()[0]).slice(4)).toEqual(["Not stored", "—", "—"]));
+      const note = screen.getByText("The cost was not stored with this day: the day was stored before the platform kept cost.").parentElement!;
+      expect(within(note).getByRole("link", { name: "Work this day out from the ledger now" })).toHaveAttribute(
+        "href",
+        `${pagePath}?date=2026-08-05&read=ledger`,
+      );
+    });
+
+    it("leaves the totals and the sentence of the holdings not valued as they are", async () => {
+      await renderDay("2026-06-12", [sss()], { holdingsValue: 330, total: 830 });
+
+      expect(screen.queryByText(/not valued/)).not.toBeInTheDocument();
+      expect(screen.getByText("830.00 USD")).toBeInTheDocument();
+    });
+
+    it("says under the table that cost and gain are in the quote currency, not converted and not added up", async () => {
+      await renderDay("2026-03-25", [line(), line({ instrumentId: "ffffffff-ffff-ffff-ffff-ffffffffffff", symbol: "QQQ" })]);
+
+      expect(screen.getByText(quoted)).toBeInTheDocument();
+      expect(rows()).toHaveLength(2);
+      expect(screen.queryByText(/^Total (cost|gain)/)).not.toBeInTheDocument();
+    });
+
+    it("has no note under a day with no line", async () => {
+      renderPage(
+        `${pagePath}?date=2026-03-25`,
+        server({ account: account(), live: (date) => json(valuation({ date, holdings: [], holdingsValue: 0, total: 500 })) }),
+      );
+
+      expect(await screen.findByText("No holdings on this day.")).toBeInTheDocument();
+      expect(screen.queryByText(quoted)).not.toBeInTheDocument();
+    });
+  });
+
   describe("the day picker (VD2, VD3)", () => {
     const external = () => server({ account: account(), live: (date) => json(valuation({ date })) });
     const dayInput = () => screen.getByLabelText("Day (UTC)");

@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { dayEndText, dayRefusal, notValuedReason, pageDay, unvaluedSentence, whichRead } from "@/features/accountValuation/valuationDay";
+import { dayEndText, dayRefusal, faultNote, notValuedReason, pageDay, unvaluedSentence, whichRead } from "@/features/accountValuation/valuationDay";
 
 // 16:00 on 30 November 2026 in New Zealand; 2026-11-30 in UTC.
 const now = new Date("2026-11-30T03:00:00Z");
@@ -84,5 +84,16 @@ describe("notValuedReason (VD10)", () => {
     ["Halted", "Halted"],
   ])("gives the reason of %s", (status, reason) => {
     expect(notValuedReason(status, "USD", "NZD")).toBe(reason);
+  });
+});
+
+describe("faultNote (VD12)", () => {
+  it("names the symbols with commas", () => {
+    expect(faultNote(["SSS"])).toBe(
+      "The cost of SSS is not known: the history of the holding cannot be followed in date order. Ask the platform team to run the ledger check.",
+    );
+    expect(faultNote(["SSS", "TTT"])).toBe(
+      "The cost of SSS, TTT is not known: the history of the holding cannot be followed in date order. Ask the platform team to run the ledger check.",
+    );
   });
 });
