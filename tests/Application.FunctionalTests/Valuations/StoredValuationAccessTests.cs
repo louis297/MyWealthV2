@@ -5,7 +5,8 @@ using static MyWealthV2.Application.FunctionalTests.Valuations.ValuationHttp;
 
 namespace MyWealthV2.Application.FunctionalTests.Valuations;
 
-/// <summary>Valuation-run R1, R19: who reads the stored valuations of which Account; any other Account is 404.</summary>
+/// <summary>Valuation-run R1, R19 and closed-day-valuations R1, R19: who reads the stored valuations of which
+/// Account, of either custody mode; any other Account is 404.</summary>
 [Parallelizable]
 public class StoredValuationAccessTests : TestBase
 {
@@ -106,6 +107,38 @@ public class StoredValuationAccessTests : TestBase
         foreach (var route in Routes(Guid.NewGuid()))
         {
             (await ValuationRunHttp.Send(HttpMethod.Get, route, null)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        }
+    }
+
+    /// <summary>Closed-day valuations R1, R19: the stored days of an External account are read as the Account is.</summary>
+    [Test]
+    public async Task AnExternalAccount_IsReadByItsCustomerAndAdviser_And404ForAnUnassignedAdviserAndAnotherTenant()
+    {
+        var (tenant, adviser, customer, adminTokens) = await AccountHttp.SignInTenantAdmin();
+        var otherAdviser = await TestApp.CreatePersonAsync(
+            UserRole.Adviser, "Blair", "blair@north.example", "Password1!", tenant.Id);
+        var (_, _, _, southTokens) = await AccountHttp.SignInTenantAdmin(
+            "South Advisory", "south-advisory", "tess@south.example",
+            adviserEmail: "ann@south.example", customerEmail: "ned@south.example");
+        var accountId = await AccountHttp.OpenAccountAsync(adminTokens.AccessToken, customer.PublicId, "Held elsewhere", "Brokerage", "NZD");
+        await PostAsync(adminTokens.AccessToken, Cash(accountId, "TransferIn", 7.00m, "2026-03-02T09:00:00Z"));
+        await PeriodClose.PeriodCloseHttp.CloseAsync(adminTokens.AccessToken, Date);
+        await ValuationRunDb.RunAsync(tenant.Id, new DateOnly(2026, 3, 31));
+
+        var customerTokens = await TestApp.IssueAccessTokenAsync(customer);
+        var item = await ValuationRunHttp.GetAsync(customerTokens.AccessToken, $"/accounts/{accountId}/valuations/{Date}");
+        (item.GetProperty("cash").GetDecimal(), item.TryGetProperty("runId", out _), item.TryGetProperty("valuedAt", out _))
+            .ShouldBe((7.00m, true, true));
+        (await ValuationRunHttp.GetAsync(customerTokens.AccessToken, $"/accounts/{accountId}/valuations"))
+            .GetProperty("totalCount").GetInt32().ShouldBe(2);
+
+        var adviserTokens = await TestApp.IssueAccessTokenAsync(adviser);
+        var otherTokens = await TestApp.IssueAccessTokenAsync(otherAdviser);
+        foreach (var route in Routes(accountId))
+        {
+            (await ValuationRunHttp.Send(HttpMethod.Get, route, adviserTokens.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.OK);
+            (await ValuationRunHttp.Send(HttpMethod.Get, route, otherTokens.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+            (await ValuationRunHttp.Send(HttpMethod.Get, route, southTokens.AccessToken)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         }
     }
 

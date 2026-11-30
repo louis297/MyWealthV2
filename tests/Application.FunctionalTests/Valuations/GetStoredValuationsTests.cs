@@ -9,7 +9,8 @@ using static MyWealthV2.Application.FunctionalTests.Valuations.ValuationWorld;
 
 namespace MyWealthV2.Application.FunctionalTests.Valuations;
 
-/// <summary>Valuation-run R17–R21: the stored valuations of an account and <c>valuedThrough</c> on the account item.</summary>
+/// <summary>Valuation-run R17–R21 and closed-day-valuations R19, R20: the stored valuations of an account and
+/// <c>valuedThrough</c> on the account item.</summary>
 [Parallelizable]
 public class GetStoredValuationsTests : TestBase
 {
@@ -103,7 +104,7 @@ public class GetStoredValuationsTests : TestBase
     }
 
     [Test]
-    public async Task AnExternalAccount_AndACustodialAccountNotValuedYet_AnswerAnEmptyPage()
+    public async Task AnExternalAccount_WithNoCloseDate_AndACustodialAccountNotValuedYet_AnswerAnEmptyPage()
     {
         var world = await CreateAsync();
         var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin(
@@ -121,7 +122,7 @@ public class GetStoredValuationsTests : TestBase
     }
 
     [Test]
-    public async Task TheAccountItem_CarriesValuedThrough_NullOnAnExternalAccount_AndBeforeTheFirstRun()
+    public async Task TheAccountItem_CarriesValuedThrough_NullBeforeTheFirstRun()
     {
         var world = await CreateAsync();
         (await AccountClosureHttp.AccountAsync(world.Token, world.AccountId)).GetProperty("valuedThrough").ValueKind
@@ -137,6 +138,45 @@ public class GetStoredValuationsTests : TestBase
         var list = await ValuationRunHttp.GetAsync(world.Token, "/accounts");
         list.GetProperty("items").EnumerateArray().Single(item => item.GetProperty("id").GetGuid() == world.AccountId)
             .GetProperty("valuedThrough").GetString().ShouldBe("2026-03-11");
+    }
+
+    /// <summary>Closed-day valuations R19, R20 and §8.1: the stored closed days of External account E1 of example 1.</summary>
+    [Test]
+    public async Task AnExternalAccount_AnswersItsStoredClosedDays_AndValuedThroughOnTheItem()
+    {
+        var world = await ClosedDayWorld.CreateAsync();
+        await PeriodClose.PeriodCloseHttp.CloseAsync(world.Token, "2026-03-31");
+        await RunAsync(world.Tenant.Id, ClosedDayWorld.Day(4, 8));
+
+        var window = await ValuationRunHttp.GetAsync(world.Token, Series(world.E1, "?from=2026-03-20&to=2026-03-20"));
+        (window.GetProperty("page").GetInt32(), window.GetProperty("pageSize").GetInt32(), window.GetProperty("totalCount").GetInt32())
+            .ShouldBe((1, 20, 1));
+        var item = window.GetProperty("items").EnumerateArray().Single();
+        (item.GetProperty("date").GetString(), item.GetProperty("currency").GetString(), item.GetProperty("cash").GetDecimal(),
+                item.GetProperty("holdingsValue").GetDecimal(), item.GetProperty("total").GetDecimal(),
+                item.GetProperty("complete").GetBoolean(), item.GetProperty("unvaluedCount").GetInt32())
+            .ShouldBe(("2026-03-20", "USD", 4_600.00m, 906.00m, 5_506.00m, true, 0));
+        var all = await ValuationRunHttp.GetAsync(world.Token, Series(world.E1));
+        all.GetProperty("totalCount").GetInt32().ShouldBe(30);
+        all.GetProperty("items").EnumerateArray().First().GetProperty("date").GetString().ShouldBe("2026-03-31");
+
+        var day = await ValuationRunHttp.GetAsync(world.Token, OneDay(world.E1, "2026-03-20"));
+        (day.GetProperty("accountId").GetGuid(), day.GetProperty("total").GetDecimal()).ShouldBe((world.E1, 5_506.00m));
+        var ttt = ValuationHttp.Holding(day, "TTT");
+        (ttt.GetProperty("quantity").GetDecimal(), ttt.GetProperty("value").GetDecimal(), ttt.GetProperty("costStatus").GetString(),
+                ttt.GetProperty("cost").GetDecimal(), ttt.GetProperty("unrealisedGain").GetDecimal())
+            .ShouldBe((60m, 906.00m, "Known", 600.00m, 306.00m));
+        (await Get(world.Token, OneDay(world.E1, "2026-04-01"))).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await ValuationRunHttp.GetAsync(world.Token, Series(world.E2))).GetProperty("totalCount").GetInt32().ShouldBe(0);
+
+        var account = await AccountClosureHttp.AccountAsync(world.Token, world.E1);
+        (account.GetProperty("custodyMode").GetString(), account.GetProperty("valuedThrough").GetString())
+            .ShouldBe(("External", "2026-03-31"));
+        (await AccountClosureHttp.AccountAsync(world.Token, world.E2)).GetProperty("valuedThrough").ValueKind
+            .ShouldBe(JsonValueKind.Null);
+        var list = await ValuationRunHttp.GetAsync(world.Token, "/accounts?pageSize=100");
+        list.GetProperty("items").EnumerateArray().Single(entry => entry.GetProperty("id").GetGuid() == world.E1)
+            .GetProperty("valuedThrough").GetString().ShouldBe("2026-03-31");
     }
 
     private sealed record Stored(ValuationWorld World, Guid AccountId, string Token, Guid RunId);
