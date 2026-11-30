@@ -445,6 +445,68 @@ public partial class BackOfficePageTests
         body.ShouldContain("The tenant, the account or the instrument was not found.");
     }
 
+    [Test]
+    public async Task Record_ShowsItsFields_AndTheRestatedLegsInTheOrderOfTheAnswer()
+    {
+        var body = await GetLedgerPageAsync($"/ledger-replays/{RepairRecordId}");
+
+        foreach (var (label, value) in new[]
+                 {
+                     ("Replayed", "2026-11-29 02:15 UTC"),
+                     ("Cause", "Ledger repair"),
+                     ("By", "Platform Admin"),
+                     ("Quantity", "160"),
+                     ("Cost", "1630.00 USD before, 2080.00 USD after"),
+                     ("Holdings row before", "160 / 1630.00 USD"),
+                     ("Restated legs", "2")
+                 })
+        {
+            Regex.IsMatch(body, $"<th>{label}</th>\\s*<td>{Regex.Escape(value)}</td>").ShouldBeTrue($"{label}: {value}");
+        }
+
+        Regex.IsMatch(body, "<th>Account</th>\\s*<td>E2<br>External<br>", RegexOptions.Singleline).ShouldBeTrue("the account");
+        body.ShouldContain(E2.Id.ToString());
+        Regex.IsMatch(body, "<th>Instrument</th>\\s*<td>BBB<br>Bravo</td>").ShouldBeTrue("the instrument");
+        foreach (var header in new[] { "Booked", "Type", "Transaction", "Cost before", "Cost after" })
+        {
+            body.ShouldContain($"<th>{header}</th>");
+        }
+
+        var first = Regex.Match(body, $"<tr data-ledger-leg=\"{FirstLegId}\".*?</tr>", RegexOptions.Singleline).Value;
+        first.ShouldContain("2026-03-10 01:00 UTC");
+        first.ShouldContain("<td>Sell</td>");
+        first.ShouldContain($"<td>{FirstLegId}</td>");
+        first.ShouldContain("<td>-40</td>");
+        first.ShouldContain("<td>-400.00 USD</td>");
+        first.ShouldContain("<td>-520.00 USD</td>");
+        body.IndexOf($"data-ledger-leg=\"{FirstLegId}\"", StringComparison.Ordinal)
+            .ShouldBeLessThan(body.IndexOf($"data-ledger-leg=\"{SecondLegId}\"", StringComparison.Ordinal));
+        body.ShouldNotContain("No leg was restated");
+        Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}/ledger-replays\"[^>]*>.*?Ledger replays", RegexOptions.Singleline).ShouldBeTrue();
+        Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}\"[^>]*>.*?Tenant<", RegexOptions.Singleline).ShouldBeTrue();
+    }
+
+    [Test]
+    public async Task Record_OfAnEntryOrAReversal_NamesItsTransaction_AndARecordWithNoLegSaysSo()
+    {
+        var entry = await GetLedgerPageAsync($"/ledger-replays/{EntryRecordId}");
+        var reversal = await GetLedgerPageAsync($"/ledger-replays/{ReversalRecordId}");
+
+        Regex.IsMatch(entry, $"<th>Cause</th>\\s*<td>Entry, transaction {AaaBuyId}</td>").ShouldBeTrue("the entry names its transaction");
+        Regex.IsMatch(entry, "<th>By</th>\\s*<td>The platform</td>").ShouldBeTrue("no person");
+        entry.ShouldContain("No leg was restated. The Holdings row was written again from the legs.");
+        Regex.IsMatch(reversal, $"<th>Cause</th>\\s*<td>Reversal, transaction {AaaSaleId}</td>").ShouldBeTrue("the reversal names its transaction");
+        Regex.IsMatch(reversal, "<th>Holdings row before</th>\\s*<td>No row</td>").ShouldBeTrue("no row before");
+    }
+
+    [Test]
+    public async Task Record_ThatIsNotFound_SaysSo()
+    {
+        var body = await GetLedgerPageAsync($"/ledger-replays/{Guid.Parse("abababab-0000-0000-0000-0000000000ff")}");
+
+        body.ShouldContain("This record was not found.");
+    }
+
     private static string RecordMarker(Guid id) => $"data-ledger-replay=\"{id}\"";
 
     private static string RecordRow(string body, Guid id)
@@ -463,6 +525,9 @@ public partial class BackOfficePageTests
     private static readonly Guid RepairRecordId = Guid.Parse("abababab-0000-0000-0000-000000000001");
     private static readonly Guid EntryRecordId = Guid.Parse("abababab-0000-0000-0000-000000000002");
     private static readonly Guid ReversalRecordId = Guid.Parse("abababab-0000-0000-0000-000000000003");
+
+    private static readonly Guid FirstLegId = Guid.Parse("dededede-0000-0000-0000-0000000000b2");
+    private static readonly Guid SecondLegId = Guid.Parse("dededede-0000-0000-0000-0000000000b3");
 
     private static readonly Guid AaaBuyId = Guid.Parse("dededede-0000-0000-0000-0000000000a1");
     private static readonly Guid AaaSaleId = Guid.Parse("dededede-0000-0000-0000-0000000000a2");
@@ -639,8 +704,32 @@ public partial class BackOfficePageTests
             return Task.FromResult(new LedgerReplayPage(items, page, pageSize, filtered ? 21 : 45));
         }
 
-        public Task<LedgerReplayItem> GetLedgerReplayAsync(Guid id, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
+        public Task<LedgerReplayItem> GetLedgerReplayAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            if (id == RepairRecordId)
+            {
+                return Task.FromResult(RepairRecord() with
+                {
+                    Legs =
+                    [
+                        new LedgerReplayLeg(FirstLegId, new DateTimeOffset(2026, 3, 10, 1, 0, 0, TimeSpan.Zero), "Sell", -40m, -400.00m, -520.00m),
+                        new LedgerReplayLeg(SecondLegId, new DateTimeOffset(2026, 3, 20, 1, 0, 0, TimeSpan.Zero), "TransferOut", -80m, -1610.00m, -1040.00m)
+                    ]
+                });
+            }
+
+            if (id == EntryRecordId)
+            {
+                return Task.FromResult(EntryRecord() with { Legs = [] });
+            }
+
+            if (id == ReversalRecordId)
+            {
+                return Task.FromResult(ReversalRecord() with { Legs = [] });
+            }
+
+            throw new PlatformApiException(404, """{"title":"The specified resource was not found.","status":404}""");
+        }
 
         private static LedgerReplayItem RepairRecord() =>
             new(RepairRecordId, TenantId, E2, Bbb, "Repair", null, new DateTimeOffset(2026, 11, 29, 2, 15, 0, TimeSpan.Zero),
