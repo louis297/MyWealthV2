@@ -331,6 +331,7 @@ Portal tests assert routes, role visibility, that the Customer section calls `sc
 - Result retention / purge (no UI for it).
 - Event-triggered executions (no UI).
 - Parameter schema for dynamic forms (hard-coded switch on the selected report; the Customer page has two shapes, Customer Transactions and the tax year form of the FIF Report and the Tax Year Income Summary, the Reports tab one per Book or Tenant report).
+- A mark beside a closed tax year in the tax year form (D114, D115). The two PDFs say whether the tax year is closed ([closed-tax-year](../features/closed-tax-year.md) R9, R10); the form lists every tax year as today (ledger-replay-roadmap PA11).
 
 ---
 
@@ -346,3 +347,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-27 | — | Backend prerequisites: the Customer's `reports.customer.create` and the Tenant policies; the demo tenant's three grants. No behaviour changed |
 | 2026-11-28 | [fif-report](../features/fif-report.md) | Backend prerequisites: four seeded reports and the FIF Report PublicId. FIF Report (D114). Still open |
 | 2026-11-28 | [income-summary](../features/income-summary.md) | Backend prerequisites: five seeded reports and the Tax Year Income Summary PublicId. Tax Year Income Summary (D115). Still open |
+| 2026-11-30 | [closed-tax-year](../features/closed-tax-year.md) | Still open: the PDFs say whether the tax year is closed; the form does not mark it |

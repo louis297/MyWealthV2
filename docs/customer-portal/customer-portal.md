@@ -463,6 +463,7 @@ Portal tests assert routes, role visibility (Customer only), and API-client shap
 - Firm name in the shell (`tenants.read` for Customer).
 - Instrument detail pages.
 - A parameter schema for dynamic forms (the Reports page hard-codes two forms, the tax year form serving two reports).
+- A mark beside a closed tax year in the tax year form (C50 to C52). The two PDFs say whether the tax year is closed ([closed-tax-year](../features/closed-tax-year.md) R9, R10); the form lists every tax year as today, and a mark would read `closed` of the tax year read (ledger-replay-roadmap PC4).
 
 ---
 
@@ -494,3 +495,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-28 | [income-summary](../features/income-summary.md) | Reports page (field bindings): the tax year form serves two reports. Tax Year Income Summary (C52). Still open |
 | 2026-11-30 | [adviser-portal-valuation-of-a-day](../adviser-portal/adviser-portal-valuation-of-a-day.md) | Current slice, Routes: `/accounts/:id/valuation`. API calls used by the portal: the two reads. C47: the dates of the figures table link to the day. Value on a day (C53–C56) |
 | 2026-11-30 | [adviser-portal-outside-date](../adviser-portal/adviser-portal-outside-date.md) | Instants: the exception. C29: the line of C58. Outside date booking (C57, C58) |
+| 2026-11-30 | [closed-tax-year](../features/closed-tax-year.md) | Still open: the PDFs say whether the tax year is closed; the form does not mark it |
