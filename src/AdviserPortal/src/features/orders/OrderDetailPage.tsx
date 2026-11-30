@@ -218,6 +218,10 @@ function BrokenFill({ fill, tenantAdmin, onResolve }: { fill: OrderFill; tenantA
       {fillBreak.outcome === "NotApplied" && tenantAdmin ? (
         <>
           <span className="text-xs">Correct the account with an adjustment, then mark this resolved.</span>
+          {fillBreak.holdReason === "PeriodClosed" ? (
+            // adviser-portal-period-close CL14: a held break is not tried again after a reopening (period-close R22).
+            <span className="text-xs">Moving the close date back does not reverse this trade.</span>
+          ) : null}
           <Button type="button" size="sm" variant="outline" onClick={onResolve}>Mark resolved</Button>
         </>
       ) : null}
