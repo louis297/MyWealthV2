@@ -1,8 +1,8 @@
-import { screen } from "@testing-library/react";
+import { fireEvent, screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountValuationPage } from "@/features/accountValuation/AccountValuationPage";
 import type { AccountValuation, ValuationHolding } from "@/features/accounts/accountsApi";
-import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 import type { CurrentUser } from "@/features/session/sessionSlice";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -133,6 +133,110 @@ describe("AccountValuationPage", () => {
 
       expect(await screen.findByText("Not found")).toBeInTheDocument();
       expect(requestsTo(requests, "GET", `/accounts/${accountId}/valuation`)).toEqual([]);
+    });
+  });
+
+  describe("the day picker (VD2, VD3)", () => {
+    const external = () => server({ account: account(), live: (date) => json(valuation({ date })) });
+    const dayInput = () => screen.getByLabelText("Day (UTC)");
+    const liveDays = (requests: Request[]) =>
+      requestsTo(requests, "GET", `/accounts/${accountId}/valuation`).map((request) => new URL(request.url).searchParams.get("date"));
+
+    it("shows today (UTC) with no date, and offers no day after it", async () => {
+      renderPage(pagePath, external());
+
+      expect(await screen.findByLabelText("Day (UTC)")).toHaveValue("2026-11-30");
+      expect(dayInput()).toHaveAttribute("max", "2026-11-30");
+      expect(screen.queryByRole("link", { name: "Next day" })).not.toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Previous day" })).toBeInTheDocument();
+    });
+
+    it("shows the day of the address", async () => {
+      renderPage(`${pagePath}?date=2026-03-25`, external());
+
+      expect(await screen.findByLabelText("Day (UTC)")).toHaveValue("2026-03-25");
+    });
+
+    it("shows today (UTC) for a date that is not a date", async () => {
+      renderPage(`${pagePath}?date=2026-02-30`, external());
+
+      expect(await screen.findByLabelText("Day (UTC)")).toHaveValue("2026-11-30");
+    });
+
+    it("shows the day in UTC and the end of the day in local time", async () => {
+      renderPage(`${pagePath}?date=2026-03-25`, external());
+
+      expect(
+        await screen.findByText("2026-03-25 UTC. It counts every transaction with a booked time before 2026-03-26 13:00."),
+      ).toBeInTheDocument();
+    });
+
+    it("puts the chosen day in the address and drops read", async () => {
+      const { router, requests } = renderPage(`${pagePath}?date=2026-03-25&read=ledger`, external());
+
+      fireEvent.change(await screen.findByLabelText("Day (UTC)"), { target: { value: "2026-03-20" } });
+      fireEvent.click(screen.getByRole("button", { name: "Show" }));
+
+      await waitFor(() => expect(router.state.location.search).toBe("?date=2026-03-20"));
+      expect(await screen.findByLabelText("Day (UTC)")).toHaveValue("2026-03-20");
+      await waitFor(() => expect(liveDays(requests)).toContain("2026-03-20"));
+    });
+
+    it("moves to the day before and the day after, and drops read", async () => {
+      const { router } = renderPage(`${pagePath}?date=2026-03-25&read=ledger`, external());
+
+      fireEvent.click(await screen.findByRole("link", { name: "Previous day" }));
+      await waitFor(() => expect(router.state.location.search).toBe("?date=2026-03-24"));
+
+      fireEvent.click(screen.getByRole("link", { name: "Next day" }));
+      await waitFor(() => expect(router.state.location.search).toBe("?date=2026-03-25"));
+    });
+
+    it("asks for a day and sends no request", async () => {
+      const { router, requests } = renderPage(`${pagePath}?date=2026-03-25`, external());
+      await waitFor(() => expect(liveDays(requests)).toEqual(["2026-03-25"]));
+
+      fireEvent.change(dayInput(), { target: { value: "" } });
+      fireEvent.click(screen.getByRole("button", { name: "Show" }));
+
+      expect(await screen.findByText("Choose a day.")).toBeInTheDocument();
+      expect(dayInput()).toHaveAccessibleDescription(expect.stringContaining("Choose a day."));
+      expect(router.state.location.search).toBe("?date=2026-03-25");
+      expect(liveDays(requests)).toEqual(["2026-03-25"]);
+    });
+
+    it("refuses a day after today (UTC) at the input and sends no request", async () => {
+      const { router, requests } = renderPage(`${pagePath}?date=2026-03-25`, external());
+      await waitFor(() => expect(liveDays(requests)).toEqual(["2026-03-25"]));
+
+      fireEvent.change(dayInput(), { target: { value: "2026-12-01" } });
+      fireEvent.click(screen.getByRole("button", { name: "Show" }));
+
+      const message = "Choose 2026-11-30 or earlier. Days are UTC days, and it is 2026-11-30 in UTC now.";
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(dayInput()).toHaveAccessibleDescription(expect.stringContaining(message));
+      expect(router.state.location.search).toBe("?date=2026-03-25");
+      expect(liveDays(requests)).toEqual(["2026-03-25"]);
+    });
+
+    it("refuses a day after today (UTC) in the address and sends no request", async () => {
+      const { requests } = renderPage(`${pagePath}?date=2026-12-01`, external());
+
+      expect(
+        await screen.findByText("Choose 2026-11-30 or earlier. Days are UTC days, and it is 2026-11-30 in UTC now."),
+      ).toBeInTheDocument();
+      expect(liveDays(requests)).toEqual([]);
+    });
+
+    it("shows a 400 on Date under the input", async () => {
+      const message = "A valuation can be read only for today or a past day.";
+      renderPage(
+        `${pagePath}?date=2026-11-30`,
+        server({ account: account(), live: () => problem(400, { errors: { Date: [message] } }) }),
+      );
+
+      expect(await screen.findByText(message)).toBeInTheDocument();
+      expect(dayInput()).toHaveAccessibleDescription(expect.stringContaining(message));
     });
   });
 });
