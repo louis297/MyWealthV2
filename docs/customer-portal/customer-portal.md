@@ -37,6 +37,7 @@ related:
   - ../features/account-valuation.md
   - ../features/cost-on-a-past-day.md
   - ../adviser-portal/adviser-portal-valuation-of-a-day.md
+  - ../adviser-portal/adviser-portal-outside-date.md
 ---
 
 # Customer Portal
@@ -134,7 +135,7 @@ Unchanged from the BFF. Probe is `GET /api/users/me`. 401 does not refresh in th
 
 ## Instants
 
-Show every instant from the API (`bookedAt`) in browser local time with `formatInstant` (`shared/time/instant.ts`, local `yyyy-MM-dd HH:mm`). Date-only values (`rateAsOfDate`, report `from` / `to`) stay strings. Tests pin `TZ=Pacific/Auckland` in `vite.config.ts`. See [fixes/utc-instants.md](../fixes/utc-instants.md).
+Show every instant from the API (`bookedAt`) in browser local time with `formatInstant` (`shared/time/instant.ts`, local `yyyy-MM-dd HH:mm`). Date-only values (`rateAsOfDate`, report `from` / `to`) stay strings. One exception: the `bookedAt` of a Transaction booked on its outside date is shown as that date (C57). Tests pin `TZ=Pacific/Auckland` in `vite.config.ts`. See [fixes/utc-instants.md](../fixes/utc-instants.md).
 
 ## API calls used by the portal
 
@@ -308,7 +309,7 @@ Field rules: [interest-run](../features/interest-run.md). The Customer Portal re
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
 | C28 | A Customer | Profile page | A "Tax details" section from `GET /users/me/tax-profile`: Tax residency, IRD number ("On file" / "Not on file"), RWT rate, and "Tax taken from your interest: <rate> %". Under it: "To change these details, contact your adviser." No form. |
-| C29 | A Customer with a Custodial account whose `accruedInterest` is above 0 | Account page | "Interest earned so far this period: <amount>" (the currency's minor unit, rounded down) under the balance, with "Paid after the end of the month." |
+| C29 | A Customer with a Custodial account whose `accruedInterest` is above 0 | Account page | "Interest earned so far this period: <amount>" (the currency's minor unit, rounded down) under the balance, with "Paid after the end of the month." and the line of C58 under it. |
 | C30 | A Customer with an interest posting | Account page activity | The row is labelled "Interest" with its period, and shows Gross, "Tax withheld (<kind label> <rate> %)" and the net amount. A hand-entered `Interest` on an External account has no period: C49. |
 
 ---
@@ -440,6 +441,15 @@ Route: `/accounts/:id/valuation`, Customer, read only: the value of one day of a
 | C55 | A Customer | The page, the figures | "Cash", "Holdings" and "Total" in the account's currency, and a table: Holding (symbol and name), Quantity (`quantity` alone), Price and Value as VD9, Cost, Average cost, and "Gain or loss" (`unrealisedGain`; a loss has a minus sign). A line that is not `Valued` shows "Could not be valued on this day." whatever its status. With `complete` `false` the page says "Some holdings could not be valued on this day. The total leaves them out." With no line: "No holdings on this day." |
 | C56 | A Customer | The page, the cost | A line with `costStatus` `WalkFault` or `NotRecorded` shows "Not available" under Cost, and the page says once "The cost of some holdings is not available for this day. Contact your adviser." Under a table with at least one line: "Cost and gain or loss are in the currency each holding is priced in. A gain or loss is the value less the cost on this day; nothing has been sold." Amounts are shown as sent, grouped, as on the chart of C47. |
 
+### Outside date booking
+
+Page scope, field bindings and the Adviser's words: [adviser-portal-outside-date](../adviser-portal/adviser-portal-outside-date.md) (OD1–OD10). Field rules: [outside-date-booking](../features/outside-date-booking.md) and [interest-run](../features/interest-run.md). No call and no BFF prefix is added. A Transaction is booked on its outside date as that file defines it: its `type` and detail are one row of its table (a deposit, a payout, a fill or a share transfer) and its `bookedAt` is the last instant of that detail's date.
+
+| ID | Given | When | Then |
+| --- | --- | --- | --- |
+| C57 | A Customer with a deposit, a payout, a fill or a share transfer that is booked on its outside date (OD1) | Account page activity | The "Booked at" cell shows the outside date alone, `2026-12-07`: no time, no "UTC" and no second line. The lines under the label are as before (C21, C25, C34, C40). Every other row shows `bookedAt` in local time, its Reversal too. The rows stay in the order of the server. |
+| C58 | A Customer with a Custodial account whose `accruedInterest` is above 0 | Account page | Under "Paid after the end of the month." (C29): "Counted up to 7 Dec. Each day is added two days later.", with the day of `interestAccruedThrough`. |
+
 ## Tests
 
 Portal tests assert routes, role visibility (Customer only), and API-client shapes. Do not re-prove backend isolation or the BFF protocol here.
@@ -483,3 +493,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-28 | [fif-report](../features/fif-report.md) | Reports page (field bindings), FIF Report (C50, C51), Still open |
 | 2026-11-28 | [income-summary](../features/income-summary.md) | Reports page (field bindings): the tax year form serves two reports. Tax Year Income Summary (C52). Still open |
 | 2026-11-30 | [adviser-portal-valuation-of-a-day](../adviser-portal/adviser-portal-valuation-of-a-day.md) | Current slice, Routes: `/accounts/:id/valuation`. API calls used by the portal: the two reads. C47: the dates of the figures table link to the day. Value on a day (C53–C56) |
+| 2026-11-30 | [adviser-portal-outside-date](../adviser-portal/adviser-portal-outside-date.md) | Instants: the exception. C29: the line of C58. Outside date booking (C57, C58) |

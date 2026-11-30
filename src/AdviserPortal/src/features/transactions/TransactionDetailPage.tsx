@@ -18,15 +18,46 @@ import { CorporateActionPostingBlock } from "@/features/corporateActions/Corpora
 import { DividendPostingBlock } from "@/features/corporateActions/DividendPostingBlock";
 import { EnteredInterestBlock } from "@/features/interest/EnteredInterestBlock";
 import { InterestPostingBlock } from "@/features/interest/InterestPostingBlock";
-import { useGetTransactionQuery } from "@/features/transactions/transactionsApi";
+import { useGetTransactionQuery, type Transaction } from "@/features/transactions/transactionsApi";
 import { isBookedInClosedPeriod } from "@/features/periodClose/closedPeriod";
 import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
 import { formatAmount, formatMoney } from "@/shared/format/money";
+import { outsideDateOf, outsideDayEndText, type OutsideDateItem } from "@/features/transactions/outsideDate";
+import { formatInstant } from "@/shared/time/instant";
 
-/** backdated-entries D115: the legs a ledger replay caused by this entry or reversal restated. */
-function laterSalesSentence(type: string, restatedLegs: number) {
-  const subject = type === "Reversal" ? "This reversal" : "This entry";
+/**
+ * backdated-entries D115: the legs a ledger replay caused by this Transaction restated. The subject names the flow
+ * (adviser-portal-outside-date OD7).
+ */
+function laterSalesSentence(item: Pick<Transaction, "type" | "execution" | "inKindTransfer">, restatedLegs: number) {
+  const subject =
+    item.type === "Reversal"
+      ? "This reversal"
+      : item.execution
+        ? "This trade"
+        : item.inKindTransfer
+          ? "This transfer"
+          : "This entry";
   return `${subject} changed the cost of ${restatedLegs} later ${restatedLegs === 1 ? "sale" : "sales"}.`;
+}
+
+/**
+ * adviser-portal-outside-date OD4, OD5: when the Transaction is booked. One booked on its outside date shows that date
+ * with "UTC", the end of the day in local time and that the platform booked it after the day had ended.
+ */
+function BookedAtLine({ item }: { item: OutsideDateItem }) {
+  const outside = outsideDateOf(item);
+  if (!outside) {
+    return <p className="text-sm">{`Booked at ${formatInstant(item.bookedAt)}`}</p>;
+  }
+  return (
+    <div className="flex flex-col gap-0.5">
+      <p className="text-sm">{`Booked at ${outside.date} UTC`}</p>
+      <p className="text-muted-foreground text-sm">
+        {`The end of the ${outside.dateName}: ${outsideDayEndText(outside.date)}. The platform booked this from ${outside.record} after that day had ended.`}
+      </p>
+    </div>
+  );
 }
 
 function isNotFound(error: unknown) {
@@ -53,6 +84,7 @@ export function TransactionDetailPage() {
             <p className="font-mono text-xs break-all">{data.id}</p>
             <Badge variant="secondary">{transactionTypeLabel(data)}</Badge>
             {data.source ? <p className="text-muted-foreground text-sm">{`Source: ${sourceLabel(data.source.kind)}`}</p> : null}
+            <BookedAtLine item={data} />
             {data.source?.kind === "BankFeed" && data.source.id && role === roles.tenantAdmin ? (
               <Link to={`/statement-lines/${data.source.id}`} className={recordLinkClass}>
                 Statement line
@@ -155,7 +187,7 @@ export function TransactionDetailPage() {
             ) : null}
             {data.ledgerReplay ? (
               // backdated-entries D115.
-              <p className="text-muted-foreground text-sm">{laterSalesSentence(data.type, data.ledgerReplay.restatedLegs)}</p>
+              <p className="text-muted-foreground text-sm">{laterSalesSentence(data, data.ledgerReplay.restatedLegs)}</p>
             ) : null}
             {canReverse(data) ? (
               isBookedInClosedPeriod(data.bookedAt, closedThrough) ? (

@@ -543,7 +543,7 @@ Page contract: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-da
 - The transaction, transfer and convert forms of an External account already show the sentence of a 400 under the empty `errors` key. The new refusals need no change there.
 - The `Split`, `Bonus` and `Scrip` form (D12) labels its quantity "New total quantity from the booked date", with the help text "The quantity the holding had after this event, on the date you book it." The form does not compare the value with the quantity held now.
 - `/transactions/:id`: a security leg with `restated` shows "Cost restated. Posted as 400.00." under its cost. A Transaction with `ledgerReplay` shows "This entry changed the cost of 2 later sales." (or "This reversal changed …" on a Reversal). The transactions list shows no mark.
-- On a Custodial account nothing changes.
+- Both rows apply on a Custodial account too: a fill or an in-kind transfer booked on its outside date can restate a later sale ([outside-date-booking](outside-date-booking.md) R22, R23). The sentence names the flow: "This trade" on a Transaction with `execution`, "This transfer" on one with `inKindTransfer` ([adviser-portal-outside-date](../adviser-portal/adviser-portal-outside-date.md), accepted 2026-11-30).
 
 **Customer Portal**
 

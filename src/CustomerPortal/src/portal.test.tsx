@@ -1883,3 +1883,119 @@ describe("Customer Portal value on a day (C53)", () => {
     expect(await screen.findByText("Not found")).toBeInTheDocument();
   });
 });
+
+describe("Customer Portal outside date booking (C57, C58)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("location", {
+      origin: "http://localhost:3000",
+      pathname: "/accounts/account-1",
+      search: "",
+      href: "http://localhost:3000/accounts/account-1",
+      assign: vi.fn(),
+    });
+  });
+
+  const lastInstant = "2026-12-07T23:59:59.9999999Z";
+
+  function activity(id: string, type: string, bookedAt: string, extra: Record<string, unknown> = {}) {
+    return {
+      id,
+      tenantId: "22222222-2222-2222-2222-222222222222",
+      type,
+      bookedAt,
+      memo: null,
+      reference: null,
+      originalTransactionId: null,
+      reversedByTransactionId: null,
+      rowVersion: "AAAA",
+      source: null,
+      cash: [{ accountId: "account-1", customerId: me.id, role: "Principal", amount: 100, currency: "NZD" }],
+      security: [],
+      bankReceipt: null,
+      payment: null,
+      execution: null,
+      inKindTransfer: null,
+      ...extra,
+    };
+  }
+
+  const bankReceipt = { valueDate: "2026-12-07", reference: "DEP", payerName: "J Smith", payerAccount: "****8900" };
+  const execution = {
+    orderId: "o-1",
+    price: 10,
+    tradeDate: "2026-12-07",
+    settlementDate: "2026-12-09",
+    brokerReference: "CN-1",
+    settledAt: null,
+  };
+
+  const rows = [
+    activity("a1", "TransferIn", "2026-12-07T21:00:00Z", { bankReceipt }),
+    activity("a2", "TransferIn", lastInstant, { bankReceipt }),
+    activity("a3", "TransferOut", lastInstant, {
+      payment: { valueDate: "2026-12-07", reference: "PAY", payeeName: "J Smith", payeeAccount: "****8900" },
+    }),
+    activity("a4", "Sell", lastInstant, { execution }),
+    activity("a5", "StockIn", lastInstant, {
+      cash: [],
+      inKindTransfer: { transferId: "t-1", direction: "In", counterpartyName: "Old Broker", settlementDate: "2026-12-07" },
+    }),
+    activity("a6", "Reversal", lastInstant, { bankReceipt, originalTransactionId: "a2" }),
+    activity("a7", "TransferIn", "2026-12-09T02:00:00Z", { bankReceipt }),
+  ];
+
+  async function bookedAtCells(count: number) {
+    const table = (await screen.findByRole("columnheader", { name: "Booked at" })).closest("table") as HTMLElement;
+    await waitFor(() => expect(within(table).getAllByRole("row")).toHaveLength(count + 1));
+    return within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[1]);
+  }
+
+  it("shows the outside date alone on a row booked on it, and bookedAt in local time on every other row, in the order of the server (C57)", async () => {
+    renderAt("/accounts/account-1", me, rows, "Custodial", { account: { type: "Brokerage" } });
+
+    const cells = await bookedAtCells(rows.length);
+    expect(cells.map((cell) => cell.textContent)).toEqual([
+      "2026-12-08 10:00",
+      "2026-12-07",
+      "2026-12-07",
+      "2026-12-07",
+      "2026-12-07",
+      "2026-12-08 12:59",
+      "2026-12-09 15:00",
+    ]);
+  });
+
+  it("keeps the lines under the label of a row booked on its outside date (C57)", async () => {
+    renderAt("/accounts/account-1", me, [rows[1], rows[3]], "Custodial", { account: { type: "Brokerage" } });
+
+    await bookedAtCells(2);
+    const table = screen.getByRole("columnheader", { name: "Booked at" }).closest("table") as HTMLElement;
+    const [deposit, fill] = within(table).getAllByRole("row").slice(1);
+    expect(within(deposit).getByText("Value date 2026-12-07")).toBeInTheDocument();
+    expect(within(fill).getByText("Trade date 2026-12-07")).toBeInTheDocument();
+    expect(table).not.toHaveTextContent("UTC");
+  });
+
+  it("says up to which day the interest earned so far is counted, under Paid after the end of the month (C58)", async () => {
+    renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: { type: "Brokerage", accruedInterest: 2.4, interestAccruedThrough: "2026-12-07" },
+      cash: { cashBalance: 5000, reservedCash: 0, availableCash: 5000 },
+    });
+
+    const paid = await screen.findByText("Paid after the end of the month.");
+    const counted = screen.getByText("Counted up to 7 Dec. Each day is added two days later.");
+    expect(paid.compareDocumentPosition(counted) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows no such line without accrued interest (C58)", async () => {
+    renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: { type: "Brokerage", accruedInterest: 0, interestAccruedThrough: null },
+      cash: { cashBalance: 5000, reservedCash: 0, availableCash: 5000 },
+    });
+
+    expect(await screen.findByText("Available to withdraw")).toBeInTheDocument();
+    expect(screen.queryByText(/Counted up to/)).not.toBeInTheDocument();
+  });
+});

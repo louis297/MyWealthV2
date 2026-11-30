@@ -7,6 +7,15 @@ import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/sessi
 import { TransactionDetailPage } from "@/features/transactions/TransactionDetailPage";
 import { api } from "@/shared/api/api";
 import { adviser, feeUser, renderFees, stubBrowser, type Handler } from "@/test/fees";
+import {
+  depositOnOutsideDate,
+  depositOnTime,
+  handEntryAtDayEnd,
+  payoutOnOutsideDate,
+  reversalOfDepositOnOutsideDate,
+  sellFillOnOutsideDate,
+  transferInOnOutsideDate,
+} from "@/test/outsideDate";
 
 const originalId = "dddddddd-dddd-dddd-dddd-dddddddddddd";
 const reverseId = "99999999-9999-9999-9999-999999999999";
@@ -709,5 +718,114 @@ describe("TransactionDetailPage restated legs (backdated-entries D114, D115)", (
     renderFees(user(), routes, path, serve({ type: "Reversal", ledgerReplay: { restatedLegs: 1 } }));
 
     expect(await screen.findByText("This reversal changed the cost of 1 later sale.")).toBeInTheDocument();
+  });
+});
+
+describe("TransactionDetailPage Booked at (adviser-portal-outside-date OD4, OD5)", () => {
+  const routes = [{ path: "/transactions/:id", element: <TransactionDetailPage /> }];
+
+  function open(item: { id: string }, me = feeUser()) {
+    const path = `/transactions/${item.id}`;
+    stubBrowser(path);
+    return renderFees(me, routes, path, (request) =>
+      request.method === "GET" && request.url.endsWith(path) ? json(item) : undefined);
+  }
+
+  it.each([
+    ["a hand entry on an External account", { ...original, bookedAt: "2026-12-07T21:00:00Z" }, "2026-12-08 10:00"],
+    [
+      "a hand transfer between Custodial accounts",
+      { ...original, id: "20000000-0000-0000-0000-000000000001", type: "Transfer", security: [], bookedAt: "2026-12-08T02:00:00Z" },
+      "2026-12-08 15:00",
+    ],
+    [
+      "an interest posting",
+      {
+        ...original,
+        id: "20000000-0000-0000-0000-000000000002",
+        type: "Interest",
+        security: [],
+        source: { kind: "InterestRun", id: "30000000-0000-0000-0000-000000000001" },
+        bookedAt: "2026-12-02T00:00:00Z",
+      },
+      "2026-12-02 13:00",
+    ],
+    ["the Reversal of a deposit booked on its value date", reversalOfDepositOnOutsideDate, "2026-12-08 12:59"],
+    ["a Transaction with none of the four details at the end of a day", handEntryAtDayEnd, "2026-12-08 12:59"],
+    ["a deposit booked on its value date", depositOnTime, "2026-12-08 10:00"],
+  ])("shows bookedAt in local time for %s (OD4)", async (_name, item, text) => {
+    open(item);
+
+    expect(await screen.findByText(`Booked at ${text}`)).toBeInTheDocument();
+    expect(screen.queryByText(/after that day had ended/)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a deposit", depositOnOutsideDate, "value date", "the bank's line"],
+    ["a payout", payoutOnOutsideDate, "value date", "the bank's line"],
+    ["a fill", sellFillOnOutsideDate, "trade date", "the broker's fill"],
+    ["an in-kind transfer", transferInOnOutsideDate, "settlement date", "the custodian's movement"],
+  ])("shows the outside date with UTC and the two sentences for %s booked on its outside date (OD5)", async (_name, item, dateName, record) => {
+    open(item);
+
+    expect(await screen.findByText("Booked at 2026-12-07 UTC")).toBeInTheDocument();
+    expect(
+      screen.getByText(
+        `The end of the ${dateName}: 2026-12-08 13:00. The platform booked this from ${record} after that day had ended.`,
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("asks no request it did not ask before (OD5)", async () => {
+    const { requests } = open(depositOnOutsideDate);
+
+    expect(await screen.findByText("Booked at 2026-12-07 UTC")).toBeInTheDocument();
+    const paths = new Set(requests.map((request) => new URL(request.url).pathname));
+    expect([...paths].sort()).toEqual(["/api/currencies", "/api/tenants/by-code/north-advisory", `/api/transactions/${depositOnOutsideDate.id}`].sort());
+  });
+});
+
+describe("TransactionDetailPage restated cost on a Custodial account (adviser-portal-outside-date OD6, OD7)", () => {
+  const routes = [{ path: "/transactions/:id", element: <TransactionDetailPage /> }];
+
+  function open(item: { id: string } & Record<string, unknown>) {
+    const path = `/transactions/${item.id}`;
+    stubBrowser(path);
+    renderFees(feeUser(), routes, path, (request) =>
+      request.method === "GET" && request.url.endsWith(path) ? json(item) : undefined);
+  }
+
+  it("shows the restated line on the page of F2, a later sale on a Custodial account (OD6)", async () => {
+    const leg = sellFillOnOutsideDate.security[0] as object;
+    open({
+      ...sellFillOnOutsideDate,
+      bookedAt: "2026-12-08T01:00:00Z",
+      security: [{ ...leg, quantity: -40, cost: -520, restated: { postedCost: -400, restatedAt: "2026-12-08T00:31:00Z" } }],
+    });
+
+    const legs = within(await screen.findByRole("table", { name: "Security legs" }));
+    expect(legs.getByText("-520.00")).toBeInTheDocument();
+    expect(legs.getByText("Cost restated. Posted as 400.00.")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["the transfer T1", { ...transferInOnOutsideDate, ledgerReplay: { restatedLegs: 1 } }, "This transfer changed the cost of 1 later sale."],
+    ["a fill", { ...sellFillOnOutsideDate, ledgerReplay: { restatedLegs: 1 } }, "This trade changed the cost of 1 later sale."],
+    ["a fill, with two sales", { ...sellFillOnOutsideDate, ledgerReplay: { restatedLegs: 2 } }, "This trade changed the cost of 2 later sales."],
+    [
+      "the Reversal of a fill",
+      { ...sellFillOnOutsideDate, type: "Reversal", bookedAt: "2026-12-09T02:00:00Z", ledgerReplay: { restatedLegs: 1 } },
+      "This reversal changed the cost of 1 later sale.",
+    ],
+    [
+      "the Reversal of a transfer",
+      { ...transferInOnOutsideDate, type: "Reversal", bookedAt: "2026-12-09T02:00:00Z", ledgerReplay: { restatedLegs: 3 } },
+      "This reversal changed the cost of 3 later sales.",
+    ],
+    ["a hand entry", { ...original, ledgerReplay: { restatedLegs: 1 } }, "This entry changed the cost of 1 later sale."],
+  ])("names the subject of the sentence about later sales for %s (OD7)", async (_name, item, sentence) => {
+    open(item);
+
+    expect(await screen.findByText(sentence)).toBeInTheDocument();
   });
 });

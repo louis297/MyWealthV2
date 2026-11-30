@@ -162,7 +162,7 @@ export type Activity = {
   /** migration-batches R31: where a migrated opening balance came from; otherwise null. */
   migration?: { asOfDate: string; previousProvider: string } | null;
   /** in-kind-transfers R38: the transfer behind a StockIn or StockOut; otherwise null. */
-  inKindTransfer?: { transferId: string; direction: string; counterpartyName: string } | null;
+  inKindTransfer?: { transferId: string; direction: string; counterpartyName: string; settlementDate: string } | null;
   /** dividends R39: the dividend a Dividend pays; otherwise null. A hand-entered one on an External account has no
    * corporate action and may have no amount per share and no ex-date (external-income R26). */
   dividend?: {

@@ -17,6 +17,7 @@ import {
 } from "@/features/accounts/accountsApi";
 import { custodyLabel, externalNote } from "@/features/accounts/custodyLabel";
 import { formatInstant } from "@/shared/time/instant";
+import { bookedOnOutsideDate } from "@/features/accounts/outsideDate";
 
 const typeLabels: Record<string, string> = {
   InternalTransfer: "Transfer",
@@ -353,6 +354,12 @@ export function AccountDetailPage() {
               <DetailItem label="Interest">
                 {`Interest earned so far this period: ${formatDown(account.data.accruedInterest ?? 0, account.data.currency)}`}
                 <span className="mt-1 block text-xs text-muted-foreground">Paid after the end of the month.</span>
+                {account.data.interestAccruedThrough ? (
+                  // C58: the interest is counted up to the last final day.
+                  <span className="mt-1 block text-xs text-muted-foreground">
+                    {`Counted up to ${shortDay(account.data.interestAccruedThrough)}. Each day is added two days later.`}
+                  </span>
+                ) : null}
               </DetailItem>
             ) : null}
             {custodial ? (
@@ -593,7 +600,10 @@ export function AccountDetailPage() {
                           <p className="text-muted-foreground text-xs">{row.memo}</p>
                         ) : null}
                       </TableCell>
-                      <TableCell>{formatInstant(row.bookedAt)}</TableCell>
+                      <TableCell>
+                        {/* C57: a row booked on its outside date shows that date alone. */}
+                        {bookedOnOutsideDate(row) ?? formatInstant(row.bookedAt)}
+                      </TableCell>
                       <TableCell>
                         {row.interest || row.dividend || isTaxedHandInterest(row)
                           ? formatPayout(

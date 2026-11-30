@@ -3,7 +3,7 @@ import { DetailGrid, DetailItem, Muted, Page, PageHeading } from "@/components/p
 import { Card, CardContent } from "@/components/ui/card";
 import { useGetInterestRunQuery } from "@/features/interest/interestApi";
 import { FailedCount, useTotalsText } from "@/features/interest/InterestRunsPage";
-import { runsForbiddenSentence, triggerLabel } from "@/features/interest/interestText";
+import { runsForbiddenSentence, runsNote, triggerLabel } from "@/features/interest/interestText";
 import { problemStatus } from "@/features/statementLines/statementLineLabels";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -18,6 +18,7 @@ export function InterestRunPage() {
       <PageHeading title="Interest run" />
       {problemStatus(error) === 403 ? <Muted>{runsForbiddenSentence}</Muted> : null}
       {problemStatus(error) === 404 ? <Muted>Not found</Muted> : null}
+      {data ? <Muted>{runsNote}</Muted> : null}
       {data ? (
         <Card>
           <CardContent>

@@ -480,9 +480,11 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The Adviser Portal and the Customer Portal already show the value date of a deposit and of a payout, the trade date of a fill and the settlement date of a transfer under the row, and they sort activity by `bookedAt`. A row booked on its outside date moves to that day. A portal that prints the time of `bookedAt` shows 23:59 for it.
+None in this slice. The Adviser Portal and the Customer Portal already show the value date of a deposit and of a payout, the trade date of a fill and the settlement date of a transfer under the row, and they sort activity by `bookedAt`. A row booked on its outside date moves to that day. The portals print `bookedAt` in browser local time, so such a row would show the last minute of its day in local time (`12:59` of the next day in New Zealand in summer), not 23:59.
 
-The interest pages do not change. "Accrued interest" and the daily interest table show one day less than before at any moment (R28).
+"Accrued interest" shows one day less than before at any moment (R28).
+
+The portal view is [adviser-portal-outside-date](../adviser-portal/adviser-portal-outside-date.md) (accepted 2026-11-30): the "Booked at" of a Transaction booked on its outside date shows that date with "UTC" and the end of the day in local time in the Adviser Portal, and the date alone in the Customer Portal (C57); the interest pages and the Customer's account page say that interest is accrued through the last final day.
 
 ### 9.1 Seeds, hosting and the simulator
 
@@ -579,7 +581,7 @@ Still open, not this slice:
 - A correcting accrual for a deposit that is valued before the open days
 - A time zone per outside party
 - `bookingBasis` on the Transaction item, and the open days on the Account item
-- A portal hint that a row was booked on its outside date
+- A portal hint that a row was booked on its outside date: [adviser-portal-outside-date](../adviser-portal/adviser-portal-outside-date.md) (accepted 2026-11-30)
 
 ---
 

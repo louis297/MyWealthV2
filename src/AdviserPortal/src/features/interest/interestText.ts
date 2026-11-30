@@ -66,8 +66,16 @@ export function triggerLabel(trigger: string) {
 export const inEffectRateMessage =
   "This rate has already been used and cannot be changed. Add a new one from a later date.";
 
+/** D59, adviser-portal-outside-date OD9: when interest is worked out and paid. */
 export const ratesHelp =
-  "Rates are per year. Interest is worked out on each day's closing balance and paid after the end of each month.";
+  "Rates are per year. Interest is worked out on each day's closing balance, two days later, when the day is final. A month is paid by the daily run of the 2nd of the next month (UTC).";
+
+/** D60, adviser-portal-outside-date OD10: why the newest run is as of two days ago. */
+export const runsNote =
+  "The daily run works out interest up to the last final day, two days before the day it runs. The run of the 2nd pays the month before.";
+
+/** D62, adviser-portal-outside-date OD8: the accrued interest of an account is two days behind. */
+export const accruedInterestNote = "The daily run adds each day two days later, when the day is final. Days are UTC days.";
 
 export const runsForbiddenSentence = "Only a firm administrator can see interest runs.";
 
