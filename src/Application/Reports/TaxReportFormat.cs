@@ -35,6 +35,17 @@ internal static class TaxReportFormat
 
     public static string Date(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
+    /// <summary>
+    /// Closed-tax-year R9, R10: the line after "Ledger read at:", from the close date of the one read and whether it
+    /// covers the tax year.
+    /// </summary>
+    public static string ClosedLine(CustomerTaxYear year) => year.ClosedThrough switch
+    {
+        null => "Ledger not closed: this tax year is not closed.",
+        { } closedThrough when year.Closed => $"Ledger closed through {Date(closedThrough)} (UTC): this tax year is closed.",
+        { } closedThrough => $"Ledger closed through {Date(closedThrough)} (UTC): this tax year is not closed."
+    };
+
     public static string ResidencyLabel(TaxResidency residency) =>
         residency == TaxResidency.NewZealand ? "New Zealand" : "Overseas";
 
