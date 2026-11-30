@@ -148,6 +148,30 @@ describe("app routes", () => {
     expect(screen.queryByRole("heading", { name: "Period close" })).not.toBeInTheDocument();
   });
 
+  it("lets TenantAdmin open the value of a day of an account (valuation of a day VD1)", async () => {
+    renderApp(user(), "/accounts/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/valuation");
+
+    expect(await screen.findByRole("heading", { name: "Value on a day" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+  });
+
+  it("lets an Adviser open the value of a day of an account (valuation of a day VD1)", async () => {
+    renderApp(user({ role: "adviser", name: "Sam Reed" }), "/accounts/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/valuation");
+
+    expect(await screen.findByRole("heading", { name: "Value on a day" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+  });
+
+  it("sends SystemAdmin on the value of a day to /forbidden (valuation of a day VD1)", async () => {
+    renderApp(
+      user({ role: "systemAdmin", name: "System Admin", tenantId: null, tenantCode: null }),
+      "/accounts/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/valuation",
+    );
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Value on a day" })).not.toBeInTheDocument();
+  });
+
   it("lets TenantAdmin open /dashboard", async () => {
     renderApp(user(), "/dashboard");
 

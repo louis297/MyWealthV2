@@ -1935,3 +1935,63 @@ describe("AccountDetailPage value over time (D109)", () => {
     expect(valuationUrls(fetchMock)).toEqual([]);
   });
 });
+
+describe("AccountDetailPage link to the value of a day (valuation of a day VD1)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("location", {
+      origin: "http://localhost:3000",
+      pathname: `/accounts/${accountId}`,
+      search: "",
+      href: `http://localhost:3000/accounts/${accountId}`,
+      assign: vi.fn(),
+    });
+  });
+
+  function serve(item: unknown) {
+    return (url: string, method: string) => {
+      if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
+        return json({ items: [holding] });
+      }
+      if (url.includes("/transactions") && method === "GET") {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
+        return json(item);
+      }
+      return new Response("", { status: 404 });
+    };
+  }
+
+  const closure = {
+    id: "ffffffff-ffff-ffff-ffff-ffffffffffff",
+    status: "InProgress",
+    payoutAmount: 0,
+    withdrawalId: null,
+    requestedAt: "2026-03-10T01:00:00Z",
+    completedAt: null,
+  };
+
+  it.each([
+    ["an Open External account", { ...account }],
+    ["an Open Custodial account", { ...custodialAccount, valuedThrough: null }],
+    ["a closing account", { ...custodialAccount, valuedThrough: null, closure }],
+    ["a Closed account", { ...account, status: "Closed", isActive: false }],
+  ])("links the head of the Holdings section to the value of a day on %s", async (_case, item) => {
+    renderDetail(serve(item));
+
+    const section = (await screen.findByRole("heading", { name: "Holdings" })).closest("section")!;
+    expect(within(section).getByRole("link", { name: "Value on a day" })).toHaveAttribute(
+      "href",
+      `/accounts/${accountId}/valuation`,
+    );
+  });
+
+  it("shows the link to an Adviser", async () => {
+    renderDetail(serve({ ...account }), user({ role: "adviser", name: "Sam Reed" }));
+
+    const section = (await screen.findByRole("heading", { name: "Holdings" })).closest("section")!;
+    expect(within(section).getByRole("link", { name: "Value on a day" })).toBeInTheDocument();
+  });
+});

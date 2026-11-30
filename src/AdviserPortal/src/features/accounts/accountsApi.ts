@@ -60,6 +60,47 @@ export type StoredValuation = {
   unvaluedCount: number;
 };
 
+/** account-valuation R6, cost-on-a-past-day R18: the price of a line, in the quote currency. */
+export type ValuationPrice = { amount: number; currency: string; date: string; source: string };
+
+/** account-valuation R11: 1 unit of the quote currency in the Account's currency. */
+export type ValuationFx = { rate: number; date: string; source: string };
+
+/** account-valuation R6, cost-on-a-past-day R18: one holding of a valuation of a day. */
+export type ValuationHolding = {
+  instrumentId: string;
+  symbol: string;
+  name: string;
+  quantity: number;
+  ledgerQuantity: number;
+  status: string;
+  price: ValuationPrice | null;
+  marketValue: number | null;
+  fx: ValuationFx | null;
+  value: number | null;
+  costStatus: string;
+  cost: number | null;
+  costCurrency: string | null;
+  averageCost: number | null;
+  unrealisedGain: number | null;
+};
+
+/** account-valuation R6: the valuation read of one day of an Account. */
+export type AccountValuation = {
+  accountId: string;
+  date: string;
+  currency: string;
+  cash: number;
+  holdings: ValuationHolding[];
+  holdingsValue: number;
+  total: number;
+  complete: boolean;
+  unvaluedCount: number;
+};
+
+/** valuation-run R18: the stored valuation of one day of a Custodial account. */
+export type StoredValuationOfDay = AccountValuation & { runId: string; valuedAt: string };
+
 export type AccountListArgs = {
   page?: number;
   pageSize?: number;
@@ -139,6 +180,16 @@ export const accountsApi = api.injectEndpoints({
       query: ({ id, from, to }) => `/accounts/${id}/valuations?from=${from}&to=${to}&pageSize=100`,
       providesTags: (_result, _error, { id }) => [{ type: "Account", id }],
     }),
+    /** adviser-portal-valuation-of-a-day VD4: the valuation read of one day, asked again each time (VD15). */
+    getAccountValuationOfDay: builder.query<AccountValuation, { id: string; date: string }>({
+      query: ({ id, date }) => `/accounts/${id}/valuation?date=${date}`,
+      providesTags: (_result, _error, { id }) => [{ type: "Account", id }],
+    }),
+    /** adviser-portal-valuation-of-a-day VD4: the stored valuation of one day, or 404. */
+    getStoredValuationOfDay: builder.query<StoredValuationOfDay, { id: string; date: string }>({
+      query: ({ id, date }) => `/accounts/${id}/valuations/${date}`,
+      providesTags: (_result, _error, { id }) => [{ type: "Account", id }],
+    }),
     getAccountHoldings: builder.query<{ items: AccountHolding[] }, string>({
       query: (id) => `/accounts/${id}/holdings`,
       providesTags: (_result, _error, id) => [{ type: "Account", id }],
@@ -187,6 +238,8 @@ export const {
   useGetAccountQuery,
   useGetAccountHoldingsQuery,
   useGetAccountValuationsQuery,
+  useGetAccountValuationOfDayQuery,
+  useGetStoredValuationOfDayQuery,
   useGetDepositInstructionsQuery,
   useCreateAccountMutation,
   useCloseAccountMutation,
