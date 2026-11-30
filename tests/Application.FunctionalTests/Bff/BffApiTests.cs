@@ -553,6 +553,42 @@ public class BffApiTests
     }
 
     [Test]
+    public async Task Session_ProxiesLedgerReplaysAndTheLedgerCheck_AndPassesTheForbiddenOfWebApiThrough()
+    {
+        // tenant-admin-ledger-reads R16 (bff-adviser-portal §8.3): /ledger-replays is on the prefix allow-list and the
+        // ledger check is under /tenants; the BFF does not filter by role or method, so the POST of a ledger repair
+        // gets the 403 of webapi.
+        var id = Guid.NewGuid();
+        var tenantId = Guid.NewGuid();
+        _api.Scripts["/ledger-replays"] = (HttpStatusCode.OK, """{"items":[],"page":1,"pageSize":20,"totalCount":0}""");
+        _api.Scripts[$"/ledger-replays/{id}"] = (HttpStatusCode.OK, "{}");
+        _api.Scripts[$"/tenants/{tenantId}/ledger-check"] = (HttpStatusCode.OK, "{}");
+        foreach (var (method, path, expected) in new[]
+                 {
+                     (HttpMethod.Get, "/api/ledger-replays?page=1&pageSize=20", HttpStatusCode.OK),
+                     (HttpMethod.Get, $"/api/ledger-replays/{id}", HttpStatusCode.OK),
+                     (HttpMethod.Get, $"/api/tenants/{tenantId}/ledger-check", HttpStatusCode.OK)
+                 })
+        {
+            using var request = new HttpRequestMessage(method, path);
+            request.Headers.TryAddWithoutValidation("Cookie", _sessionCookie);
+            var response = await _bff.SendAsync(request);
+            response.StatusCode.ShouldBe(expected, path);
+        }
+
+        _api.Scripts["/ledger-replays"] = (HttpStatusCode.Forbidden, "");
+        using var post = new HttpRequestMessage(HttpMethod.Post, "/api/ledger-replays");
+        post.Headers.TryAddWithoutValidation("Cookie", _sessionCookie);
+        post.Headers.TryAddWithoutValidation(RequestHeader, "1");
+        post.Content = new StringContent("""{"tenantId":null}""", System.Text.Encoding.UTF8, "application/json");
+        (await _bff.SendAsync(post)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+
+        _api.Calls.Count(call => call.Path == "/ledger-replays").ShouldBe(2);
+        _api.Calls.ShouldContain(call => call.Path == $"/ledger-replays/{id}");
+        _api.Calls.ShouldContain(call => call.Path == $"/tenants/{tenantId}/ledger-check");
+    }
+
+    [Test]
     public async Task Session_ProxiesRebalances_ReadsConfirmAndCancel()
     {
         // bff-adviser-portal amendment 2026-11-23 (rebalances): /rebalances is on the prefix allow-list.
