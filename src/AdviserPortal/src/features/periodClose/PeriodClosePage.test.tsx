@@ -91,6 +91,19 @@ describe("PeriodClosePage", () => {
     expect(requests.every((request) => new URL(request.url).pathname.startsWith("/api/"))).toBe(true);
   });
 
+  it("links the sentence under the form to the Ledger check and reads no check (ledger check LC16)", async () => {
+    const { requests } = renderPage(server(null));
+    await screen.findByText("No period is closed.");
+
+    const sentence = screen.getByText(/^Closing does not check the ledger\./);
+    expect(sentence.textContent).toBe(
+      "Closing does not check the ledger. Run the ledger check first: a holding with a fault in a closed period cannot be corrected until the close date is moved back.",
+    );
+    expect(within(sentence).getByRole("link", { name: "Run the ledger check" })).toHaveAttribute("href", "/ledger-check");
+    expect(screen.queryByText(/platform team/)).not.toBeInTheDocument();
+    expect(requests.some((request) => new URL(request.url).pathname.includes("ledger-check"))).toBe(false);
+  });
+
   it("offers the last final day as the latest date and shows the line of a close (CL3)", async () => {
     renderPage(server(null));
     await screen.findByText("No period is closed.");
