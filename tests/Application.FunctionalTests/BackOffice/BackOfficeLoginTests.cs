@@ -21,6 +21,9 @@ public class BackOfficeLoginTests
         "/tenant-admins/new",
         "/instruments",
         "/instruments/new",
+        "/tenants/11111111-1111-1111-1111-111111111111/ledger-check",
+        "/tenants/11111111-1111-1111-1111-111111111111/ledger-replays",
+        "/ledger-replays/abababab-0000-0000-0000-000000000001",
         "/forbidden"
     ];
 
