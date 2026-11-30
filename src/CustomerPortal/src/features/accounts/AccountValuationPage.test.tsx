@@ -1,5 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -248,6 +248,141 @@ describe("Customer Portal Value on a day", () => {
 
       expect(await screen.findByText(message)).toBeInTheDocument();
       expect(dayInput()).toHaveAccessibleDescription(expect.stringContaining(message));
+    });
+  });
+
+  describe("the figures (C55, C56)", () => {
+    function total(label: string) {
+      return screen.getByText(label, { selector: "dt" }).parentElement!.querySelector("dd")!.textContent;
+    }
+
+    function rows() {
+      return within(screen.getByRole("table", { name: "Holdings" })).getAllByRole("row").slice(1);
+    }
+
+    function cells(row: HTMLElement) {
+      return within(row).getAllByRole("cell").map((cell) => cell.textContent);
+    }
+
+    async function renderDay(holdings: ValuationHolding[], overrides: Partial<AccountValuation> = {}) {
+      renderPage(`${pagePath}?date=2026-03-25`, {
+        account: account(),
+        live: (date) => json(valuation({ date, holdings, ...overrides })),
+      });
+      await screen.findByText("Cash", { selector: "dt" });
+    }
+
+    const unavailable = "The cost of some holdings is not available for this day. Contact your adviser.";
+    const priced =
+      "Cost and gain or loss are in the currency each holding is priced in. A gain or loss is the value less the cost on this day; nothing has been sold.";
+
+    it("shows Cash, Holdings and Total in the account's currency, as sent, grouped", async () => {
+      await renderDay([line()]);
+
+      expect(total("Cash")).toBe("500 USD");
+      expect(total("Holdings")).toBe("2,080 USD");
+      expect(total("Total")).toBe("2,580 USD");
+    });
+
+    it("has the seven columns in the Customer's words, and the line of L1", async () => {
+      await renderDay([line()]);
+
+      const headers = within(screen.getByRole("table", { name: "Holdings" }))
+        .getAllByRole("columnheader")
+        .map((header) => header.textContent);
+      expect(headers).toEqual(["Holding", "Quantity", "Price", "Value (USD)", "Cost", "Average cost", "Gain or loss"]);
+      expect(cells(rows()[0])).toEqual(["PPPPPP Holdings", "260", "8 USD", "2,080 USD", "1,768 USD", "6.8 USD", "312 USD"]);
+    });
+
+    it("shows the market value and the rate under a converted value, and the date of an older price", async () => {
+      renderPage(`${pagePath}?date=2026-08-05`, {
+        account: custodial(),
+        stored: (date) =>
+          json(
+            stored({
+              date,
+              holdings: [
+                line({
+                  symbol: "RRR.SIM",
+                  name: "RRR Simulated",
+                  quantity: 150,
+                  ledgerQuantity: 150,
+                  price: { amount: 22, currency: "USD", date: "2026-08-04", source: "Simulator" },
+                  marketValue: 3300,
+                  fx: { rate: 1.7, date: "2026-08-05", source: "Frankfurter" },
+                  value: 5610,
+                  cost: 2250,
+                  averageCost: 15,
+                  unrealisedGain: 1050,
+                }),
+              ],
+            }),
+          ),
+      });
+      await screen.findByRole("table", { name: "Holdings" });
+
+      expect(cells(rows()[0]).slice(2, 4)).toEqual([
+        "22 USDas of 2026-08-04",
+        "5,610 NZD3,300 USD1 USD = 1.7 NZD (as of 2026-08-05)",
+      ]);
+    });
+
+    it("shows the quantity alone, without the ledger quantity", async () => {
+      await renderDay([line({ quantity: 100, ledgerQuantity: 50 })]);
+
+      expect(cells(rows()[0])[1]).toBe("100");
+      expect(screen.queryByText(/in the ledger/)).not.toBeInTheDocument();
+    });
+
+    it.each(["NoPrice", "StalePrice", "NoRate", "NegativeQuantity", "Halted"])(
+      "shows a %s line as could not be valued, with no reason",
+      async (status) => {
+        await renderDay([line({ status, value: null, unrealisedGain: null })], { complete: false, unvaluedCount: 1 });
+
+        const value = within(rows()[0]).getAllByRole("cell")[3];
+        expect(value.textContent).toBe("Could not be valued on this day.");
+        expect(screen.getByText("Some holdings could not be valued on this day. The total leaves them out.")).toBeInTheDocument();
+      },
+    );
+
+    it("shows a loss with a minus sign", async () => {
+      await renderDay([line({ unrealisedGain: -120 })]);
+
+      expect(cells(rows()[0])[6]).toBe("-120 USD");
+    });
+
+    it("says there are no holdings, with no table and no note", async () => {
+      await renderDay([], { holdingsValue: 0, total: 500 });
+
+      expect(screen.getByText("No holdings on this day.")).toBeInTheDocument();
+      expect(screen.queryByRole("table", { name: "Holdings" })).not.toBeInTheDocument();
+      expect(screen.queryByText(priced)).not.toBeInTheDocument();
+    });
+
+    it("shows Not available for a cost that is not known or not stored, and says so once", async () => {
+      await renderDay([
+        line({ costStatus: "WalkFault", cost: null, averageCost: null, unrealisedGain: null }),
+        line({
+          instrumentId: "ffffffff-ffff-ffff-ffff-ffffffffffff",
+          symbol: "QQQ",
+          costStatus: "NotRecorded",
+          cost: null,
+          costCurrency: null,
+          averageCost: null,
+          unrealisedGain: null,
+        }),
+      ]);
+
+      expect(cells(rows()[0]).slice(4)).toEqual(["Not available", "—", "—"]);
+      expect(cells(rows()[1]).slice(4)).toEqual(["Not available", "—", "—"]);
+      expect(screen.getAllByText(unavailable)).toHaveLength(1);
+    });
+
+    it("says nothing about the cost when every cost is known, and explains cost and gain under the table", async () => {
+      await renderDay([line()]);
+
+      expect(screen.queryByText(unavailable)).not.toBeInTheDocument();
+      expect(screen.getByText(priced)).toBeInTheDocument();
     });
   });
 
