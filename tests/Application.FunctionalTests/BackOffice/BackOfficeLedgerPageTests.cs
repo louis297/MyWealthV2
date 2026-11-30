@@ -1,5 +1,6 @@
 extern alias BackOfficeHost;
 
+using System.Net;
 using System.Text.RegularExpressions;
 using BackOfficeHost::MyWealthV2.BackOffice;
 
@@ -33,7 +34,7 @@ public partial class BackOfficePageTests
         var checksBefore = _api.LedgerChecks.Count;
         var tenantsBefore = _api.TenantReads.Count;
 
-        var body = await GetAsync($"/tenants/{TenantId}/ledger-check");
+        var body = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-check");
 
         _api.LedgerChecks.Skip(checksBefore).ShouldAllBe(call => call.TenantId == TenantId && call.AccountId == null);
         _api.LedgerChecks.Count.ShouldBeGreaterThan(checksBefore);
@@ -53,7 +54,7 @@ public partial class BackOfficePageTests
     [Test]
     public async Task LedgerCheck_ThatAgrees_SaysSo_WithNoTableAndNoRepair()
     {
-        var body = await GetAsync($"/tenants/{AgreeTenantId}/ledger-check");
+        var body = await GetLedgerPageAsync($"/tenants/{AgreeTenantId}/ledger-check");
 
         body.ShouldContain("The ledger agrees: no holding differs and no cash balance was below 0.");
         body.ShouldContain("Read 2026-11-29 02:10 UTC. 3 holdings and 2 accounts walked.");
@@ -64,7 +65,7 @@ public partial class BackOfficePageTests
     [Test]
     public async Task LedgerCheck_ListsTheHoldingsInTheOrderOfTheAnswer_InOneGroupPerAccount_WithTheColumns()
     {
-        var body = await GetAsync($"/tenants/{TenantId}/ledger-check");
+        var body = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-check");
 
         var groups = new[] { E1, E2, E3, E4, E5 }.Select(account => body.IndexOf(Group(account), StringComparison.Ordinal)).ToList();
         groups.ShouldAllBe(index => index >= 0);
@@ -106,7 +107,7 @@ public partial class BackOfficePageTests
     [Test]
     public async Task LedgerCheck_AHoldingWithAFault_ReadsTheFault_TheUnknownWalkAndWhatTheFirmMustDo()
     {
-        var body = await GetAsync($"/tenants/{TenantId}/ledger-check");
+        var body = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-check");
 
         var ccc = HoldingRow(body, E3, Ccc);
         Regex.IsMatch(ccc, "mud-error-text[^>]*>Fault at step 1: A sale or a transfer out with nothing held<")
@@ -126,7 +127,7 @@ public partial class BackOfficePageTests
     [Test]
     public async Task LedgerCheck_EachHolding_HasEveryStep_ClosedUntilOpened_WithItsMarks()
     {
-        var body = await GetAsync($"/tenants/{TenantId}/ledger-check");
+        var body = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-check");
 
         foreach (var header in new[] { "Step", "Booked", "Type", "Transaction", "Quantity", "Stored cost", "Should carry", "Quantity after", "Cost after", "Note" })
         {
@@ -163,7 +164,7 @@ public partial class BackOfficePageTests
     [Test]
     public async Task LedgerCheck_CashBelowZero_ListsEachAccountWithItsFirstStepBelowZero()
     {
-        var body = await GetAsync($"/tenants/{TenantId}/ledger-check");
+        var body = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-check");
 
         var cash = CashSection(body);
         foreach (var header in new[] { "Account", "Balance now", "First step below 0", "Amount", "Balance after", "Note" })
@@ -184,10 +185,13 @@ public partial class BackOfficePageTests
         cash.ShouldContain(
             "A ledger repair does not change cash. The firm corrects the history, for example by entering the deposit that is missing before that step.");
 
-        var none = CashSection(await GetAsync($"/tenants/{NoCashTenantId}/ledger-check"));
+        var none = CashSection(await GetLedgerPageAsync($"/tenants/{NoCashTenantId}/ledger-check"));
         none.ShouldContain("No cash balance was below 0.");
         none.ShouldNotContain("<table");
     }
+
+    /// <summary>A ledger page with its character references decoded, so that "—" reads as it is shown.</summary>
+    private async Task<string> GetLedgerPageAsync(string path) => WebUtility.HtmlDecode(await GetAsync(path));
 
     private static readonly Guid AaaBuyId = Guid.Parse("dededede-0000-0000-0000-0000000000a1");
     private static readonly Guid AaaSaleId = Guid.Parse("dededede-0000-0000-0000-0000000000a2");
