@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PeriodClosePage } from "@/features/periodClose/PeriodClosePage";
 import { feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
@@ -279,5 +279,95 @@ describe("PeriodClosePage", () => {
     expect(await post.json()).toEqual({ closedThrough: null, note: "Opening the year again" });
     expect(await screen.findByText("No period is closed.")).toBeInTheDocument();
     expect(requestsTo(requests, "GET", tenantPath)).toHaveLength(2);
+  });
+
+  describe("the list of changes (CL9)", () => {
+    const reopen = {
+      id: "aaaaaaaa-0000-0000-0000-000000000002",
+      kind: "Reopen",
+      closedThroughBefore: "2026-03-31",
+      closedThroughAfter: "2026-02-28",
+      note: "Sale of 20 March has the wrong quantity",
+      changedBy: { id: "11111111-1111-1111-1111-111111111111", name: "Tina Admin" },
+      changedAt: "2026-04-20T02:14:09Z",
+    };
+    const close = {
+      id: "aaaaaaaa-0000-0000-0000-000000000001",
+      kind: "Close",
+      closedThroughBefore: null,
+      closedThroughAfter: "2026-03-31",
+      note: null,
+      changedBy: { id: "11111111-1111-1111-1111-111111111111", name: "Tina Admin" },
+      changedAt: "2026-04-03T21:05:00Z",
+    };
+
+    function withChanges(totalCount: number, items: unknown[], base: Handler): Handler {
+      return (request) => {
+        const url = new URL(request.url);
+        if (url.pathname === "/api/period-close/changes" && request.method === "GET") {
+          const page = Number(url.searchParams.get("page"));
+          return json({ items: page === 1 ? items : [], page, pageSize: 20, totalCount });
+        }
+        return base(request);
+      };
+    }
+
+    function listRequests(requests: Request[]) {
+      return requestsTo(requests, "GET", "/period-close/changes").map((request) => new URL(request.url).search);
+    }
+
+    it("says the close date has never been changed", async () => {
+      renderPage(server(null));
+
+      expect(await screen.findByText("The close date has never been changed.")).toBeInTheDocument();
+    });
+
+    it("lists the changes as the server orders them, 20 to a page", async () => {
+      const { requests } = renderPage(withChanges(2, [reopen, close], server("2026-02-28")));
+
+      const table = await screen.findByRole("table", { name: "Changes" });
+      const rows = within(table).getAllByRole("row");
+      expect(within(rows[0]).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+        "Changed",
+        "Change",
+        "From",
+        "To",
+        "Note",
+        "By",
+      ]);
+      expect(within(rows[1]).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+        "2026-04-20 14:14",
+        "Reopening",
+        "2026-03-31 UTC",
+        "2026-02-28 UTC",
+        "Sale of 20 March has the wrong quantity",
+        "Tina Admin",
+      ]);
+      expect(within(rows[2]).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+        "2026-04-04 10:05",
+        "Close",
+        "None",
+        "2026-03-31 UTC",
+        "—",
+        "Tina Admin",
+      ]);
+      expect(listRequests(requests)).toEqual(["?page=1&pageSize=20"]);
+      expect(screen.queryByRole("button", { name: "Next" })).not.toBeInTheDocument();
+    });
+
+    it("pages when there is more than one page, and reloads from the first page after a change (CL6)", async () => {
+      const { requests } = renderPage(withChanges(25, [reopen, close], server("2026-02-28")));
+      await screen.findByRole("table", { name: "Changes" });
+
+      fireEvent.click(screen.getByRole("button", { name: "Next" }));
+      await waitFor(() => expect(listRequests(requests)).toContain("?page=2&pageSize=20"));
+      typeDate("2026-03-31");
+      fireEvent.click(screen.getByRole("button", { name: "Review" }));
+      fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
+
+      await screen.findByText("Closed through 2026-03-31 UTC.", { selector: "[data-slot=alert-description]" });
+      await waitFor(() => expect(listRequests(requests).filter((search) => search === "?page=1&pageSize=20")).toHaveLength(2));
+      expect(await screen.findByText("Sale of 20 March has the wrong quantity")).toBeInTheDocument();
+    });
   });
 });
