@@ -17,7 +17,7 @@ import { shortDay } from "@/features/orders/orderLabels";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { formatMoney, sumAmounts } from "@/shared/format/money";
 import { Pager } from "@/shared/components/Pager";
-import { formatInstant } from "@/shared/time/instant";
+import { BookedAtCell } from "@/features/transactions/BookedAtCell";
 
 function isNotFound(error: unknown) {
   return typeof error === "object" && error !== null && "status" in error && error.status === 404;
@@ -130,7 +130,9 @@ export function TransactionsListPage() {
                           {item.corporateAction || item.dividend ? transactionTypeLabel(item) : item.type}
                         </Link>
                       </TableCell>
-                      <TableCell>{formatInstant(item.bookedAt)}</TableCell>
+                      <TableCell>
+                        <BookedAtCell item={item} />
+                      </TableCell>
                       <TableCell>
                         <div className="flex flex-col">
                           {owners.accountIds.map((accountId) => (

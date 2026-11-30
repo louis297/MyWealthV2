@@ -54,6 +54,7 @@ import { canReverse, ListReverseAction, transactionTypeLabel } from "@/features/
 import { type TransactionCash, useGetTransactionsQuery } from "@/features/transactions/transactionsApi";
 import { formatMoney, sumAmounts } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
+import { BookedAtCell } from "@/features/transactions/BookedAtCell";
 import { cn } from "cn";
 
 function isStatus(error: unknown, status: number) {
@@ -605,7 +606,9 @@ export function AccountDetailPage() {
                         </Link>
                       </TableCell>
                       <TableCell>{item.corporateAction ? transactionTypeLabel(item) : item.type}</TableCell>
-                      <TableCell>{formatInstant(item.bookedAt)}</TableCell>
+                      <TableCell>
+                        <BookedAtCell item={item} />
+                      </TableCell>
                       <TableCell>
                         <ActivityAmount
                           legs={item.cash.filter((leg) => leg.accountId === data.id)}
