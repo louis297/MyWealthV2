@@ -15,4 +15,24 @@ public static class LedgerText
         closedThrough is { } date ? $"Closed through {Date(date)} UTC." : NoPeriodClosed;
 
     public static string Date(DateOnly date) => date.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
+
+    public static string Instant(DateTimeOffset at) => "";
+
+    public static string Quantity(decimal quantity) => "";
+
+    public static string Money(decimal amount, string currency) => "";
+
+    public static string Figure(LedgerFigure figure, string currency) => "";
+
+    public static string Difference(decimal? difference, string currency) => "";
+
+    public static string FaultLabel(string kind) => "";
+
+    public static string Fault(LedgerWalkFault fault) => "";
+
+    public static string FaultSentence(string custodyMode) => "";
+
+    public static string ReadLine(DateTimeOffset ledgerReadAt, LedgerCheckCounts counts) => "";
+
+    public static string LeftOut(int legs) => "";
 }

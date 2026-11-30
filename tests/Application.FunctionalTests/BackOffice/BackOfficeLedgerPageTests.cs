@@ -1,0 +1,336 @@
+extern alias BackOfficeHost;
+
+using System.Text.RegularExpressions;
+using BackOfficeHost::MyWealthV2.BackOffice;
+
+namespace MyWealthV2.Application.FunctionalTests.BackOffice;
+
+/// <summary>The Ledger check, Ledger replays and record pages (docs/backoffice/back-office-ledger.md). The holdings are
+/// those of ledger-check §1.1 and ledger-replay §1.1: E1 with AAA and E2 with BBB differ, E3 with CCC has a fault and its
+/// cash was below 0, E4 with DDD has no Holdings row; E5 is a Custodial account with a fault.</summary>
+public partial class BackOfficePageTests
+{
+    private static readonly Guid AgreeTenantId = Guid.Parse("c1c1c1c1-0000-0000-0000-000000000002");
+    private static readonly Guid NoCashTenantId = Guid.Parse("c1c1c1c1-0000-0000-0000-000000000003");
+    private static readonly Guid FaultOnlyTenantId = Guid.Parse("c1c1c1c1-0000-0000-0000-000000000004");
+
+    private static readonly LedgerAccountRef E1 = Account(1, "E1", "External");
+    private static readonly LedgerAccountRef E2 = Account(2, "E2", "External");
+    private static readonly LedgerAccountRef E3 = Account(3, "E3", "External");
+    private static readonly LedgerAccountRef E4 = Account(4, "E4", "External");
+    private static readonly LedgerAccountRef E5 = Account(5, "E5", "Custodial");
+    private static readonly LedgerInstrumentRef Aaa = Instrument(1, "AAA", "Alpha");
+    private static readonly LedgerInstrumentRef Bbb = Instrument(2, "BBB", "Bravo");
+    private static readonly LedgerInstrumentRef Ccc = Instrument(3, "CCC", "Charlie");
+    private static readonly LedgerInstrumentRef Ddd = Instrument(4, "DDD", "Delta");
+    private static readonly LedgerInstrumentRef Eee = Instrument(5, "EEE", "Echo");
+    private static readonly Guid FaultTransactionId = Guid.Parse("dededede-0000-0000-0000-000000000003");
+    private static readonly Guid CashTransactionId = Guid.Parse("dededede-0000-0000-0000-0000000000c3");
+
+    [Test]
+    public async Task LedgerCheck_OnOpen_ReadsTheTenantAndTheWholeCheck_AndShowsTheHead()
+    {
+        var checksBefore = _api.LedgerChecks.Count;
+        var tenantsBefore = _api.TenantReads.Count;
+
+        var body = await GetAsync($"/tenants/{TenantId}/ledger-check");
+
+        _api.LedgerChecks.Skip(checksBefore).ShouldAllBe(call => call.TenantId == TenantId && call.AccountId == null);
+        _api.LedgerChecks.Count.ShouldBeGreaterThan(checksBefore);
+        _api.TenantReads.Skip(tenantsBefore).ShouldContain(TenantId);
+        body.ShouldContain("Ledger check");
+        body.ShouldContain("North Advisory");
+        body.ShouldContain("Whole tenant");
+        body.ShouldContain("Read 2026-11-29 02:10 UTC. 4 holdings and 4 accounts walked.");
+        body.ShouldContain($"href=\"/tenants/{TenantId}\"");
+        Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}/ledger-replays\"[^>]*>.*?Ledger replays", RegexOptions.Singleline)
+            .ShouldBeTrue("a Ledger replays link");
+        Regex.IsMatch(body, $"<a[^>]*href=\"/tenants/{TenantId}/ledger-check\"[^>]*>.*?Check again", RegexOptions.Singleline)
+            .ShouldBeTrue("Check again is the page's own address");
+        body.ShouldNotContain("The ledger agrees");
+    }
+
+    [Test]
+    public async Task LedgerCheck_ThatAgrees_SaysSo_WithNoTableAndNoRepair()
+    {
+        var body = await GetAsync($"/tenants/{AgreeTenantId}/ledger-check");
+
+        body.ShouldContain("The ledger agrees: no holding differs and no cash balance was below 0.");
+        body.ShouldContain("Read 2026-11-29 02:10 UTC. 3 holdings and 2 accounts walked.");
+        body.ShouldNotContain("<table");
+        body.ShouldNotContain("Repair");
+    }
+
+    [Test]
+    public async Task LedgerCheck_ListsTheHoldingsInTheOrderOfTheAnswer_InOneGroupPerAccount_WithTheColumns()
+    {
+        var body = await GetAsync($"/tenants/{TenantId}/ledger-check");
+
+        var groups = new[] { E1, E2, E3, E4, E5 }.Select(account => body.IndexOf(Group(account), StringComparison.Ordinal)).ToList();
+        groups.ShouldAllBe(index => index >= 0);
+        groups.ShouldBeInOrder();
+        foreach (var header in new[] { "Instrument", "Status", "Stored", "Holdings row", "Walk", "Difference", "Legs that differ" })
+        {
+            body.ShouldContain($"<th>{header}</th>");
+        }
+
+        var e2 = GroupMarkup(body, E2);
+        e2.ShouldContain("E2");
+        e2.ShouldContain("External");
+        e2.ShouldContain("USD");
+        e2.ShouldContain(E2.Id.ToString());
+
+        var aaa = HoldingRow(body, E1, Aaa);
+        aaa.ShouldContain("AAA");
+        aaa.ShouldContain("Alpha");
+        aaa.ShouldContain("Cost differs");
+        aaa.ShouldNotContain("Holdings row differs from the legs");
+        aaa.ShouldContain("<td>230 / 1581.25 USD</td>");
+        aaa.ShouldContain("<td>230 / 1495.00 USD</td>");
+        aaa.ShouldContain("86.25 USD too high");
+        Regex.IsMatch(aaa, "<td>1</td>").ShouldBeTrue("one leg differs");
+
+        var bbb = HoldingRow(body, E2, Bbb);
+        bbb.ShouldContain("Cost differs");
+        bbb.ShouldContain("Holdings row differs from the legs");
+        Regex.IsMatch(bbb, "<td[^>]*mud-error-text[^>]*>160 / 2080.00 USD</td>").ShouldBeTrue("the row figure is marked");
+        bbb.ShouldContain("450.00 USD too low");
+
+        var ddd = HoldingRow(body, E4, Ddd);
+        Regex.IsMatch(ddd, "<td[^>]*mud-error-text[^>]*>No row</td>").ShouldBeTrue("a missing row reads No row, marked");
+        ddd.ShouldContain("Holdings row differs from the legs");
+        ddd.ShouldNotContain("Cost differs");
+        ddd.ShouldContain("0.00 USD");
+    }
+
+    [Test]
+    public async Task LedgerCheck_AHoldingWithAFault_ReadsTheFault_TheUnknownWalkAndWhatTheFirmMustDo()
+    {
+        var body = await GetAsync($"/tenants/{TenantId}/ledger-check");
+
+        var ccc = HoldingRow(body, E3, Ccc);
+        Regex.IsMatch(ccc, "mud-error-text[^>]*>Fault at step 1: A sale or a transfer out with nothing held<")
+            .ShouldBeTrue("the fault is in red");
+        ccc.ShouldContain("<td>30 / Not known</td>");
+        ccc.ShouldContain("<td>—</td>");
+        var e3 = GroupMarkup(body, E3);
+        e3.ShouldContain(
+            "A ledger repair cannot rebuild this holding. The firm corrects the history first: it reverses the transaction at the fault, or enters the one that is missing before it.");
+
+        var e5 = GroupMarkup(body, E5);
+        e5.ShouldContain("Fault at step 2: The cost is below 0");
+        e5.ShouldContain("A ledger repair cannot rebuild this holding. A fault on a Custodial account is not expected. Report it.");
+        e5.ShouldNotContain("The firm corrects the history first");
+    }
+
+    [Test]
+    public async Task LedgerCheck_EachHolding_HasEveryStep_ClosedUntilOpened_WithItsMarks()
+    {
+        var body = await GetAsync($"/tenants/{TenantId}/ledger-check");
+
+        foreach (var header in new[] { "Step", "Booked", "Type", "Transaction", "Quantity", "Stored cost", "Should carry", "Quantity after", "Cost after", "Note" })
+        {
+            body.ShouldContain($"<th>{header}</th>");
+        }
+
+        var aaa = Steps(body, E1, Aaa);
+        aaa.ShouldStartWith("<details");
+        aaa.ShouldNotContain(" open");
+        Regex.Matches(aaa, "<tr data-ledger-step=").Count.ShouldBe(2);
+        var sale = Step(aaa, 2);
+        sale.ShouldContain("<td>2</td>");
+        sale.ShouldContain("2026-03-10 01:00 UTC");
+        sale.ShouldContain("<td>Sell</td>");
+        sale.ShouldContain(AaaSaleId.ToString());
+        sale.ShouldContain("<td>-40</td>");
+        sale.ShouldContain("<td>-173.75 USD</td>");
+        sale.ShouldContain("<td>-260.00 USD</td>");
+        sale.ShouldContain("<td>230</td>");
+        sale.ShouldContain("<td>1495.00 USD</td>");
+        sale.ShouldContain("Differs");
+        Step(aaa, 1).ShouldNotContain("Differs");
+        aaa.ShouldNotContain("left out of the walk");
+
+        var ccc = Steps(body, E3, Ccc);
+        var fault = Step(ccc, 1);
+        fault.ShouldContain("Fault");
+        fault.ShouldContain("<td>—</td>");
+        Step(ccc, 2).ShouldNotContain(">Fault<");
+
+        Steps(body, E2, Bbb).ShouldContain("2 legs of a reversed transaction and its reversal are left out of the walk.");
+    }
+
+    [Test]
+    public async Task LedgerCheck_CashBelowZero_ListsEachAccountWithItsFirstStepBelowZero()
+    {
+        var body = await GetAsync($"/tenants/{TenantId}/ledger-check");
+
+        var cash = CashSection(body);
+        foreach (var header in new[] { "Account", "Balance now", "First step below 0", "Amount", "Balance after", "Note" })
+        {
+            cash.ShouldContain($"<th>{header}</th>");
+        }
+
+        var row = Regex.Match(cash, $"<tr data-ledger-cash=\"{E3.Id}\".*?</tr>", RegexOptions.Singleline).Value;
+        row.ShouldContain("E3");
+        row.ShouldContain("External");
+        row.ShouldContain(E3.Id.ToString());
+        row.ShouldContain("<td>-400.00 USD</td>");
+        row.ShouldContain("2026-06-02 01:00 UTC");
+        row.ShouldContain("Buy");
+        row.ShouldContain(CashTransactionId.ToString());
+        row.ShouldContain("<td>-600.00 USD</td>");
+        Regex.IsMatch(row, "<td[^>]*mud-error-text[^>]*>-400.00 USD</td>").ShouldBeTrue("the balance after is in red");
+        cash.ShouldContain(
+            "A ledger repair does not change cash. The firm corrects the history, for example by entering the deposit that is missing before that step.");
+
+        var none = CashSection(await GetAsync($"/tenants/{NoCashTenantId}/ledger-check"));
+        none.ShouldContain("No cash balance was below 0.");
+        none.ShouldNotContain("<table");
+    }
+
+    private static readonly Guid AaaBuyId = Guid.Parse("dededede-0000-0000-0000-0000000000a1");
+    private static readonly Guid AaaSaleId = Guid.Parse("dededede-0000-0000-0000-0000000000a2");
+
+    private static LedgerAccountRef Account(int n, string name, string mode) =>
+        new(Guid.Parse($"e{n}e{n}e{n}e{n}-0000-0000-0000-00000000000{n}"), name, PersonId, mode, "USD");
+
+    private static LedgerInstrumentRef Instrument(int n, string symbol, string name) =>
+        new(Guid.Parse($"{n}{n}{n}{n}{n}{n}{n}{n}-cccc-0000-0000-00000000000{n}"), symbol, name, "USD");
+
+    private static string Group(LedgerAccountRef account) => $"data-ledger-account=\"{account.Id}\"";
+
+    /// <summary>The markup of one Account group: from its marker to the next group or the cash section.</summary>
+    private static string GroupMarkup(string body, LedgerAccountRef account)
+    {
+        var start = body.IndexOf(Group(account), StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, $"no group for {account.Name}");
+        var next = Regex.Match(body[(start + 1)..], "data-ledger-account=\"|data-ledger-cash-section");
+        return next.Success ? body.Substring(start, next.Index + 1) : body[start..];
+    }
+
+    private static string HoldingRow(string body, LedgerAccountRef account, LedgerInstrumentRef instrument)
+    {
+        var match = Regex.Match(
+            body, $"<tr data-ledger-holding=\"{account.Id}/{instrument.Id}\".*?</tr>", RegexOptions.Singleline);
+        match.Success.ShouldBeTrue($"no row for {instrument.Symbol} in {account.Name}");
+        return match.Value;
+    }
+
+    private static string Steps(string body, LedgerAccountRef account, LedgerInstrumentRef instrument)
+    {
+        var match = Regex.Match(
+            body, $"<details[^>]*data-ledger-steps=\"{account.Id}/{instrument.Id}\".*?</details>", RegexOptions.Singleline);
+        match.Success.ShouldBeTrue($"no steps for {instrument.Symbol} in {account.Name}");
+        return match.Value;
+    }
+
+    private static string Step(string steps, int sequence)
+    {
+        var match = Regex.Match(steps, $"<tr data-ledger-step=\"{sequence}\".*?</tr>", RegexOptions.Singleline);
+        match.Success.ShouldBeTrue($"no step {sequence}");
+        return match.Value;
+    }
+
+    private static string CashSection(string body)
+    {
+        var start = body.IndexOf("data-ledger-cash-section", StringComparison.Ordinal);
+        start.ShouldBeGreaterThanOrEqualTo(0, "no Cash below 0 section");
+        return body[start..];
+    }
+
+    private sealed partial class StubApi
+    {
+        public List<Guid> TenantReads { get; } = [];
+
+        public List<(Guid TenantId, Guid? AccountId)> LedgerChecks { get; } = [];
+
+        public Task<LedgerCheckItem> GetLedgerCheckAsync(Guid tenantId, Guid? accountId, CancellationToken cancellationToken = default)
+        {
+            LedgerChecks.Add((tenantId, accountId));
+            var readAt = new DateTimeOffset(2026, 11, 29, 2, 10, 0, TimeSpan.Zero);
+            if (tenantId == MissingTenantId)
+            {
+                throw new PlatformApiException(404, """{"title":"The specified resource was not found.","status":404}""");
+            }
+
+            if (tenantId == AgreeTenantId)
+            {
+                return Task.FromResult(new LedgerCheckItem(tenantId, accountId, readAt, new LedgerCheckCounts(3, 2), true, [], []));
+            }
+
+            var faultAt = new DateTimeOffset(2026, 6, 1, 1, 0, 0, TimeSpan.Zero);
+            var cashAt = new DateTimeOffset(2026, 6, 2, 1, 0, 0, TimeSpan.Zero);
+            IReadOnlyList<LedgerCheckHolding> holdings = tenantId == NoCashTenantId
+                ? [AaaHolding()]
+                : tenantId == FaultOnlyTenantId
+                    ? [CccHolding(faultAt)]
+                    : [AaaHolding(), BbbHolding(), CccHolding(faultAt), DddHolding(), EeeHolding(faultAt)];
+            IReadOnlyList<LedgerCheckAccount> accounts = tenantId == NoCashTenantId
+                ? []
+                : [new LedgerCheckAccount(E3, -400m, new LedgerCashStep(CashTransactionId, cashAt, "Buy", -600m, -400m))];
+            if (accountId is { } only)
+            {
+                holdings = holdings.Where(holding => holding.Account.Id == only).ToList();
+                accounts = accounts.Where(account => account.Account.Id == only).ToList();
+            }
+
+            var agrees = holdings.Count == 0 && accounts.Count == 0;
+            return Task.FromResult(new LedgerCheckItem(tenantId, accountId, readAt, new LedgerCheckCounts(4, 4), agrees, holdings, accounts));
+        }
+
+        private static LedgerCheckHolding AaaHolding() =>
+            new(E1, Aaa, "CostDiffers", new LedgerFigure(230m, 1581.25m), new LedgerFigure(230m, 1581.25m), true,
+                new LedgerFigure(230m, 1495.00m), 86.25m, 1, 0, null,
+                [
+                    new LedgerWalkStep(1, AaaBuyId, new DateTimeOffset(2026, 3, 1, 1, 0, 0, TimeSpan.Zero), "Buy", false,
+                        270m, 1755.00m, 1755.00m, false, 270m, 1755.00m),
+                    new LedgerWalkStep(2, AaaSaleId, new DateTimeOffset(2026, 3, 10, 1, 0, 0, TimeSpan.Zero), "Sell", true,
+                        -40m, -173.75m, -260.00m, true, 230m, 1495.00m)
+                ]);
+
+        private static LedgerCheckHolding BbbHolding() =>
+            new(E2, Bbb, "CostDiffers", new LedgerFigure(160m, 1630.00m), new LedgerFigure(160m, 2080.00m), false,
+                new LedgerFigure(160m, 2080.00m), -450m, 2, 2, null,
+                [
+                    new LedgerWalkStep(1, Guid.NewGuid(), new DateTimeOffset(2026, 3, 1, 1, 0, 0, TimeSpan.Zero), "Buy", false,
+                        280m, 3640.00m, 3640.00m, false, 280m, 3640.00m),
+                    new LedgerWalkStep(2, Guid.NewGuid(), new DateTimeOffset(2026, 3, 10, 1, 0, 0, TimeSpan.Zero), "Sell", true,
+                        -40m, -400.00m, -520.00m, true, 240m, 3120.00m),
+                    new LedgerWalkStep(3, Guid.NewGuid(), new DateTimeOffset(2026, 3, 20, 1, 0, 0, TimeSpan.Zero), "Sell", true,
+                        -80m, -1610.00m, -1040.00m, true, 160m, 2080.00m)
+                ]);
+
+        private static LedgerCheckHolding CccHolding(DateTimeOffset faultAt) =>
+            new(E3, Ccc, "Fault", new LedgerFigure(30m, 300.00m), new LedgerFigure(30m, 300.00m), true,
+                new LedgerFigure(30m, null), null, 0, 0, new LedgerWalkFault("ReleaseFromNothing", 1, FaultTransactionId, faultAt),
+                [
+                    new LedgerWalkStep(1, FaultTransactionId, faultAt, "Sell", true, -30m, -300.00m, null, false, -30m, null),
+                    new LedgerWalkStep(2, Guid.NewGuid(), faultAt.AddDays(1), "Buy", false, 60m, 600.00m, null, false, 30m, null)
+                ]);
+
+        private static LedgerCheckHolding DddHolding() =>
+            new(E4, Ddd, "Agrees", new LedgerFigure(10m, 100.00m), null, false, new LedgerFigure(10m, 100.00m), 0m, 0, 0, null,
+                [new LedgerWalkStep(1, Guid.NewGuid(), new DateTimeOffset(2026, 2, 1, 1, 0, 0, TimeSpan.Zero), "Buy", false,
+                    10m, 100.00m, 100.00m, false, 10m, 100.00m)]);
+
+        private static LedgerCheckHolding EeeHolding(DateTimeOffset faultAt) =>
+            new(E5, Eee, "Fault", new LedgerFigure(5m, -10.00m), new LedgerFigure(5m, -10.00m), true,
+                new LedgerFigure(5m, null), null, 0, 0, new LedgerWalkFault("NegativeCost", 2, Guid.NewGuid(), faultAt),
+                [
+                    new LedgerWalkStep(1, Guid.NewGuid(), faultAt.AddDays(-1), "Buy", false, 10m, 50.00m, 50.00m, false, 10m, 50.00m),
+                    new LedgerWalkStep(2, Guid.NewGuid(), faultAt, "Sell", true, -5m, -60.00m, null, false, 5m, null)
+                ]);
+
+        public Task<RepairLedgerResult> RepairLedgerAsync(
+            Guid tenantId, Guid? accountId, Guid? instrumentId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<LedgerReplayPage> ListLedgerReplaysAsync(
+            Guid tenantId, int page, int pageSize, Guid? accountId, Guid? instrumentId, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+
+        public Task<LedgerReplayItem> GetLedgerReplayAsync(Guid id, CancellationToken cancellationToken = default) =>
+            throw new NotSupportedException();
+    }
+}

@@ -12,7 +12,7 @@ using Microsoft.Extensions.Options;
 
 namespace MyWealthV2.Application.FunctionalTests.BackOffice;
 
-public class BackOfficePageTests
+public partial class BackOfficePageTests
 {
     private const string SessionCookieName = "__Host-back-office";
     private static readonly Guid TenantId = Guid.Parse("11111111-1111-1111-1111-111111111111");
@@ -1043,7 +1043,7 @@ public class BackOfficePageTests
         return match.Value;
     }
 
-    private sealed class StubApi : IPlatformApi
+    private sealed partial class StubApi : IPlatformApi
     {
         public List<Guid> SafekeepingLists { get; } = [];
 
@@ -1085,9 +1085,12 @@ public class BackOfficePageTests
                 1));
         }
 
-        public Task<TenantItem> GetTenantAsync(Guid id, CancellationToken cancellationToken = default) =>
-            Task.FromResult(new TenantItem(id, "North Advisory", "north-advisory", "NZD", ["External"], true, "rv1", "simulator",
+        public Task<TenantItem> GetTenantAsync(Guid id, CancellationToken cancellationToken = default)
+        {
+            TenantReads.Add(id);
+            return Task.FromResult(new TenantItem(id, "North Advisory", "north-advisory", "NZD", ["External"], true, "rv1", "simulator",
                 id == ClosedTenantId ? new DateOnly(2026, 3, 31) : null));
+        }
 
         public Task<Guid> CreateTenantAsync(string name, string code, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string? brokerConnection = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(TenantId);
@@ -1402,19 +1405,5 @@ public class BackOfficePageTests
 
         public Task<Guid> StartValuationRunAsync(Guid tenantId, DateOnly throughDate, CancellationToken cancellationToken = default) =>
             Task.FromResult(Guid.NewGuid());
-
-        public Task<LedgerCheckItem> GetLedgerCheckAsync(Guid tenantId, Guid? accountId, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<RepairLedgerResult> RepairLedgerAsync(
-            Guid tenantId, Guid? accountId, Guid? instrumentId, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<LedgerReplayPage> ListLedgerReplaysAsync(
-            Guid tenantId, int page, int pageSize, Guid? accountId, Guid? instrumentId, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
-
-        public Task<LedgerReplayItem> GetLedgerReplayAsync(Guid id, CancellationToken cancellationToken = default) =>
-            throw new NotSupportedException();
     }
 }
