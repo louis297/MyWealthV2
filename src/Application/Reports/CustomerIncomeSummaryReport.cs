@@ -57,7 +57,7 @@ public static partial class CustomerIncomeSummaryReport
 
         private bool Has(IncomeNotice notice) => Income.Notices.Any(line => line.Notice == notice);
 
-        /// <summary>R24.</summary>
+        /// <summary>R24; closed-tax-year R10: the line of the close date.</summary>
         public List<string> Header()
         {
             var y = TaxYear;
@@ -69,6 +69,7 @@ public static partial class CustomerIncomeSummaryReport
                 $"Tax year in UTC: {UtcMinute(Year.From)} to {UtcMinute(Year.To)}",
                 $"Generated: {Instant(generatedAt)}",
                 $"Ledger read at: {Instant(ledgerReadAt)}",
+                ClosedLine(Year),
                 $"Tax residency on file: {ResidencyLabel(residency)}",
                 "All amounts are in New Zealand dollars (NZD). All times are New Zealand time.",
                 Complete ? "Status: Complete" : "Status: Incomplete. See section 7."
@@ -143,7 +144,10 @@ public static partial class CustomerIncomeSummaryReport
             statements.Add("A payment is in the tax year in which it reached your account. Interest earned in March and paid in April is in the next tax year.");
             statements.Add("Amounts in another currency are converted to New Zealand dollars at the exchange rate of their day. Section 6 lists every rate used.");
             statements.Add("This report is not a form of Inland Revenue and not a withholding tax certificate. The payer of a dividend or of interest may send you a statement of its own.");
-            statements.Add("This report shows the ledger as it was read at the time above. A report made later for the same tax year can differ, when a payment is entered, changed in date or reversed after that time, or when a rate is added.");
+            // Closed-tax-year R10: statement 8 has a second form for a closed tax year.
+            statements.Add(Year is { Closed: true, ClosedThrough: { } closedThrough }
+                ? $"This report shows the ledger as it was read at the time above. The ledger is closed through {Date(closedThrough)} (UTC), which covers this tax year. While it stays closed, no payment of this tax year can be entered, changed in date or reversed. A report made later for the same tax year can still differ when a rate is added, when a holding is classified differently, or when the period is opened again."
+                : "This report shows the ledger as it was read at the time above. A report made later for the same tax year can differ, when a payment is entered, changed in date or reversed after that time, or when a rate is added.");
             return new IncomeSummarySection("2. About this report", statements.Select(Text).ToList<IncomeSummaryBlock>());
         }
 
