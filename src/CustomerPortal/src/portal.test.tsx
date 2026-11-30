@@ -1977,4 +1977,25 @@ describe("Customer Portal outside date booking (C57, C58)", () => {
     expect(within(fill).getByText("Trade date 2026-12-07")).toBeInTheDocument();
     expect(table).not.toHaveTextContent("UTC");
   });
+
+  it("says up to which day the interest earned so far is counted, under Paid after the end of the month (C58)", async () => {
+    renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: { type: "Brokerage", accruedInterest: 2.4, interestAccruedThrough: "2026-12-07" },
+      cash: { cashBalance: 5000, reservedCash: 0, availableCash: 5000 },
+    });
+
+    const paid = await screen.findByText("Paid after the end of the month.");
+    const counted = screen.getByText("Counted up to 7 Dec. Each day is added two days later.");
+    expect(paid.compareDocumentPosition(counted) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows no such line without accrued interest (C58)", async () => {
+    renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: { type: "Brokerage", accruedInterest: 0, interestAccruedThrough: null },
+      cash: { cashBalance: 5000, reservedCash: 0, availableCash: 5000 },
+    });
+
+    expect(await screen.findByText("Available to withdraw")).toBeInTheDocument();
+    expect(screen.queryByText(/Counted up to/)).not.toBeInTheDocument();
+  });
 });
