@@ -1,6 +1,6 @@
 ---
 title: Stored valuations of closed days
-status: review
+status: accepted
 phase: 3
 language: en
 owner: ""
@@ -42,7 +42,7 @@ This slice does two things. The valuation run stores each closed day of each Ext
 
 New: script `0069_closed_day_valuations.sql`, which drops one CHECK. Changed: the valuation run and its daily job; `Account.MarkValued`; `Tenant.ChangeCloseDate` and `POST /period-close/changes`, which gets one more 400; the two stored valuation reads and `valuedThrough` on the account item, which now answer for an External account. No route, permission, problem code, domain event, `TransactionType`, port, job, setting or portal page. No posted row is changed.
 
-**Status is `review` (2026-11-30).** It is not a build contract. The fourteen points of §11 wait for confirmation. The docs listed in §12 are changed when it is accepted.
+**Status is `accepted` (2026-11-30).** The fourteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
 
 ---
 
@@ -277,7 +277,7 @@ Invariants:
 
 Domain events: none.
 
-[domain-model.md](../domain-model.md) gets the new members when this spec is accepted (§12).
+[domain-model.md](../domain-model.md) has the new members (§12).
 
 ---
 
@@ -301,7 +301,7 @@ The first day and the last day of an External account read the least and the gre
 
 Size: one `StoredValuations` row per External account and closed day, and one line per holding of the day, as for a Custodial account (valuation-run §6.1). The first run after a close can write many days at once (R14).
 
-[database-design.md](../database-design.md) drops the CHECK from its text when this spec is accepted (§12).
+[database-design.md](../database-design.md) no longer has the CHECK (§12).
 
 ---
 
@@ -448,9 +448,9 @@ No new ADR. Roadmap W8 (a stored result of the past is not restated) is the prin
 | Script | `0069_closed_day_valuations.sql` |
 | Routes, permissions, problem codes, events, ports, jobs, settings | None new |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Confirmed on 2026-11-30, every one as recommended. Each point states the recommendation, written into the rules above, and the alternative that was not taken.
 
 1. **The valuation run stores the closed days; a close stores nothing** (R11, R23). Recommended: one place stores a valuation, with its catch-up, its failure rule and its record; a close stays one small write that reads no ledger (period-close R10). Alternative: the close command stores the days itself, which makes a close slow and able to fail for one old row; or a second job for External accounts.
 2. **The first day is the earlier of the creation day and the first Transaction** (R4). Recommended: an External account is often created to record history, and the stored days should cover what the ledger holds. Alternative: the creation day, as for a Custodial account, which leaves the earlier days valued on read only; or never before the history floor date of the prices, which leaves out days whose cash is known.
@@ -492,7 +492,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted.
+Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 
 | Doc | Change |
 | --- | --- |

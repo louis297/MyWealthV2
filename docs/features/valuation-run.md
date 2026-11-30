@@ -26,13 +26,14 @@ related:
   - ../glossary.md
   - period-close.md
   - outside-date-booking.md
+  - closed-day-valuations.md
 ---
 
 # Valuation run
 
 Step 3 of [valuation-roadmap.md](../roadmaps/valuation-roadmap.md) §8. It covers roadmap item **V3** and writes the decisions **Q5** (when a day is final), **Q6** (External accounts are not stored) and the stored half of **Q7** (a stored line keeps both values and the rate used) as rules. It stores what [account-valuation.md](account-valuation.md) works out; it adds no valuation rule of its own.
 
-Every day the platform values each Custodial account for each day that has not been valued yet, up to the **last final day** (the day before yesterday, UTC), and stores the result: a **stored valuation** per account and day, with one line per holding that keeps the price and the rate it used. A stored valuation is never changed. Each account keeps the last day it was valued through. One execution of this work for one Tenant is a **valuation run**; it is stored, like an interest run. The stored rows are the "holding snapshots" of the business roadmap and the "daily snapshots" that [function-plan.md](../function-plan.md) §5.4 leaves open.
+Every day the platform values each Custodial account for each day that has not been valued yet, up to the **last final day** (the day before yesterday, UTC), and stores the result. Since [closed-day-valuations](closed-day-valuations.md) (accepted 2026-11-30) it also values each External account for each closed day of its Tenant that has not been valued yet: a **stored valuation** per account and day, with one line per holding that keeps the price and the rate it used. A stored valuation is never changed. Each account keeps the last day it was valued through. One execution of this work for one Tenant is a **valuation run**; it is stored, like an interest run. The stored rows are the "holding snapshots" of the business roadmap and the "daily snapshots" that [function-plan.md](../function-plan.md) §5.4 leaves open.
 
 New: tables `StoredValuations`, `StoredValuationLines` and `ValuationRuns`, and `Accounts.ValuedThrough`, in script `0059_stored_valuations.sql`; permissions `valuation-runs.read` and `valuation-runs.start`; routes `GET /accounts/{id}/valuations`, `GET /accounts/{id}/valuations/{date}`, `GET|POST /valuation-runs` and `GET /valuation-runs/{id}`; `valuedThrough` on the account item; the `worker` job `valuation-run` on the new queue `valuation`; `TestSeed` history; a Back Office section. No problem code, domain event, `TransactionType`, port, setting or simulator change. No Adviser Portal or Customer Portal page.
 
@@ -74,7 +75,7 @@ sequenceDiagram
 | A series of days | One read per day | `GET /accounts/{id}/valuations?from=&to=` |
 | Which days are valued | Any day a caller asks for | Every day of every Custodial account from the day it was opened, up to the day before yesterday |
 | A missed day | — | The next run values every day after the account's `valuedThrough` |
-| An External account | Valued on read | Unchanged: valued on read, never stored (roadmap Q6) |
+| An External account | Valued on read | Unchanged: valued on read, never stored (roadmap Q6). Since [closed-day-valuations](closed-day-valuations.md): stored for its closed days only |
 | A run for a date | — | A SystemAdmin runs through a date after a missed run (`POST /valuation-runs`) |
 | Funds under management on a past day | Not available | The sum of the stored valuations of the day, per currency (R26); read by `GET /net-worth/funds-under-management` ([valuation-history.md](valuation-history.md)) |
 
@@ -123,7 +124,7 @@ What the example shows:
 **Out**
 
 - Any new valuation rule. What a valuation is, its statuses, rounding and the ex-date rule stay in [account-valuation.md](account-valuation.md)
-- Stored valuations of External accounts (roadmap Q6; H7). They are valued on read. Revisit with period close (custodial-roadmap X3). The close date exists since [period-close](period-close.md) (accepted 2026-11-30); storing External accounts for closed days is a follow-up to this spec, with its own floor on a reopening
+- Stored valuations of External accounts for a day that is not closed (roadmap Q6; H7). They are valued on read. Their closed days are stored since [closed-day-valuations](closed-day-valuations.md) (accepted 2026-11-30), with a floor on a reopening
 - Changing or deleting a stored valuation, for any reason: a late or corrected price or rate, a corporate action posted late, an adjustment. Roadmap §6: step 4 decides what a fee does when its base would change
 - Valuing today or yesterday, or any day after the last final day, and an option to allow it
 - Funds under management per day as a route, a series of a scope (a Customer, an Adviser's book, the firm), the fold into the reporting currency, charts and the Adviser Balances Report for a past date: [valuation-history.md](valuation-history.md) (roadmap V4)
@@ -161,16 +162,16 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R2 | **Custodial accounts only** (roadmap Q6). The run values the Custodial accounts of a Tenant, whatever the status of the Account, of its Customer or of the Tenant. External accounts are never stored: on an External account the caller sets `bookedAt` (custody-modes R11), so a stored day could stop matching the ledger (account-valuation R8). On a Custodial account the position of a day can change while it is an open day of the Account, which is after the last final day, so never for a day that is stored ([outside-date-booking](outside-date-booking.md) R27, R32, accepted 2026-11-30). |
-| R3 | **The days of an account.** The **first day** is the UTC date of `Accounts.Created`. The **last day** is the through date of the run (R6) for an Account that is Open, closing or Open again after a reopen. For a Closed account it is the earlier of the through date and the UTC date of `CompletedAt` of its latest completed account closure (account-closure R9, R17): the day its cash was written off and it was closed. A reopened account is valued again from the day after its `valuedThrough`, so the days it was Closed are stored, empty. |
+| R2 | **Custodial accounts, and External accounts for closed days** (roadmap Q6). The run values the Accounts of a Tenant, whatever the status of the Account, of its Customer or of the Tenant. An External account is stored only for its closed days ([closed-day-valuations](closed-day-valuations.md) R3, accepted 2026-11-30): on an External account the caller sets `bookedAt` (custody-modes R11), so a stored day of an open day could stop matching the ledger (account-valuation R8); a closed day no longer changes, and the close date cannot move back past a stored day (closed-day-valuations R15). On a Custodial account the position of a day can change while it is an open day of the Account, which is after the last final day, so never for a day that is stored ([outside-date-booking](outside-date-booking.md) R27, R32, accepted 2026-11-30). |
+| R3 | **The days of an account.** The **first day** is the UTC date of `Accounts.Created`. The **last day** is the through date of the run (R6) for an Account that is Open, closing or Open again after a reopen. For a Closed account it is the earlier of the through date and the UTC date of `CompletedAt` of its latest completed account closure (account-closure R9, R17): the day its cash was written off and it was closed. A reopened account is valued again from the day after its `valuedThrough`, so the days it was Closed are stored, empty. The first and the last day of an External account are closed-day-valuations R4 and R5: from the earlier of its creation day and its first Transaction, through the earlier of `D` and the close date, and for a Closed one not after the day of its last Transaction. |
 | R4 | **The last final day.** The last final day is the platform's UTC date minus 2 days (`ValuationRules.LastFinalDay`): the latest day whose price and rate rows are final (market-data-history R4). No run stores a day after it. A stored day was valued after two daily runs of `instrument-price-sync` and of `fx-rate-history-sync` had the chance to store its rows, and after `corporate-action-apply` posted the entitlements those rows set off (corporate-actions R23). This refines roadmap Q5, which valued yesterday (§11 point 1). |
-| R5 | **Valued through.** Each Custodial account has `valuedThrough`: the last day a valuation is stored for, `null` before the first. The days of an account are stored in order, without a gap: the next day stored is the day after `valuedThrough`, or the first day when it is `null`. `valuedThrough` only moves forward, one day with each stored valuation. It is never set on an External account. |
+| R5 | **Valued through.** Each Custodial account has `valuedThrough`: the last day a valuation is stored for, `null` before the first. The days of an account are stored in order, without a gap: the next day stored is the day after `valuedThrough`, or the first day when it is `null`. `valuedThrough` only moves forward, one day with each stored valuation. On an External account it is never after the close date of its Tenant (closed-day-valuations R6). |
 
 ### 4.3 Storing a day
 
 | ID | Rule |
 | --- | --- |
-| R6 | **Value through a date.** To value an account through date `D` (at most the last final day), the platform takes each day from the day after `valuedThrough` (or the first day) up to the earlier of `D` and the last day (R3), in order. For each day `d`, in one database transaction: it locks the Account row as every posting does (posting R22), reads `valuedThrough` again under the lock, and when `d` is the day after it, works out the valuation of `d` by `ValueAccount.ForDayAsync` (account-valuation §7), stores it with its lines (R8) and sets `valuedThrough` to `d`. When `valuedThrough` is already `d` or later, it stores nothing for `d`. An account already valued through its last day is left as it is. |
+| R6 | **Value through a date.** To value an account through date `D` (at most the last final day), the platform takes each day from the day after `valuedThrough` (or the first day) up to the earlier of `D` and the last day (R3), in order. For each day `d`, in one database transaction: it locks the Account row as every posting does (posting R22), reads `valuedThrough` again under the lock, and when `d` is the day after it, works out the valuation of `d` by `ValueAccount.ForDayAsync` (account-valuation §7), stores it with its lines (R8) and sets `valuedThrough` to `d`. When `valuedThrough` is already `d` or later, it stores nothing for `d`. An account already valued through its last day is left as it is. For an External account, after the Account lock, it also reads the close date with the shared lock on the Tenant row and stores nothing when `d` is after it (closed-day-valuations R7). |
 | R7 | **Exactly once.** Each `(Account, day)` has at most one stored valuation, whoever asks and however often. Held by R6 and a unique index. A repeat run, or a manual run and the daily job on the same Tenant at the same time, stores nothing twice. |
 | R8 | **What is stored.** The valuation as `ValueAccount` returned it, nothing recomputed: the day, the Account's currency, `cash`, `holdingsValue`, `total`, `complete` and `unvaluedCount` (account-valuation R16), and one line per line of the valuation with the Instrument, `quantity`, `ledgerQuantity`, `status`, the price row it read (amount, currency, date, source), `marketValue`, the rate row it read (rate, date, source), `value`, and `costStatus`, `cost`, `costCurrency`, `averageCost` and `unrealisedGain` ([cost-on-a-past-day.md](cost-on-a-past-day.md) R21), each `null` where the valuation has none (account-valuation R14, R21). With them: the run that stored it and the time it was stored (`valuedAt`). Symbol and name are not stored; a read takes them from the Instrument. |
 | R9 | **An incomplete day is stored** with its mark. A day with a line that is not `Valued` is stored with `complete` `false`, its `unvaluedCount` and the status of each line, and `valuedThrough` moves past it. It is not valued again. A reader of the stored row sees that it is partial and which holding was left out (account-valuation R16). |
@@ -182,8 +183,8 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R13 | **A run.** One execution for one Tenant and one through date `D`. For each Custodial account of the Tenant (R2), in `Id` order, it values the account through `D` (R6). The run is stored: Tenant, through date, trigger (`Scheduled`, `Manual`), the person (none for `Scheduled`), start and end time, and four counts: `accountsProcessed` (the accounts that had at least one day to value, a failed one included), `accountsFailed`, `daysValued` (stored valuations) and `daysIncomplete` (of those, the ones with `complete` `false`). A stored run never changes after it ends. It reads local tables only and calls no outside party. Each stored valuation names the run that stored it. |
-| R14 | **Daily job.** `worker` registers the recurring job `valuation-run` on a new queue `valuation`, daily at 13:00 UTC (cron `0 13 * * *`), after `instrument-price-sync` at 12:00. It starts one run with trigger `Scheduled` and `D` = the last final day for every Tenant that has at least one Custodial account, in `Id` order, a disabled Tenant included. A failure of one Tenant's run is logged and does not stop the others; a job in which any run failed, or any account failed, is reported to Hangfire as failed after every Tenant was tried. No automatic Hangfire retries: R6 makes the next day's run the retry. |
+| R13 | **A run.** One execution for one Tenant and one through date `D`. For each Account of the Tenant (R2), in `Id` order, it values the account through `D` (R6); an External account through its last day (closed-day-valuations R11). The run is stored: Tenant, through date, trigger (`Scheduled`, `Manual`), the person (none for `Scheduled`), start and end time, and four counts: `accountsProcessed` (the accounts that had at least one day to value, a failed one included), `accountsFailed`, `daysValued` (stored valuations) and `daysIncomplete` (of those, the ones with `complete` `false`). A stored run never changes after it ends. It reads local tables only and calls no outside party. Each stored valuation names the run that stored it. |
+| R14 | **Daily job.** `worker` registers the recurring job `valuation-run` on a new queue `valuation`, daily at 13:00 UTC (cron `0 13 * * *`), after `instrument-price-sync` at 12:00. It starts one run with trigger `Scheduled` and `D` = the last final day for every Tenant that has at least one Custodial account, or a close date and at least one External account (closed-day-valuations R12), in `Id` order, a disabled Tenant included. A failure of one Tenant's run is logged and does not stop the others; a job in which any run failed, or any account failed, is reported to Hangfire as failed after every Tenant was tried. No automatic Hangfire retries: R6 makes the next day's run the retry. |
 | R15 | **Manual run** (roadmap H8, as interest-run R32). `POST /valuation-runs` with `{ tenantId, throughDate }` (`valuation-runs.start`) runs R13 at once on `webapi` with trigger `Manual` and the caller as the person, and answers 201 `{ id }` with `Location` on the item route. An unknown tenant → 404; a disabled one is allowed. `throughDate` missing or not a date → 400 `errors.ThroughDate`; after the last final day → 400 `errors.ThroughDate` (`A valuation can be stored only for a day whose prices and rates are final.`). There is no option that allows a later date, in any environment. No `Idempotency-Key`: a repeat finds every account valued and stores a run with zero counts. |
 | R16 | **The first run after the deploy** values every day of every Custodial account since it was opened. A day before the first stored price of an Instrument (the history floor date, market-data-history R2) stores that line as `NoPrice` and the day as incomplete, like any other read of such a day. |
 
@@ -191,10 +192,10 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R17 | **Series.** `GET /accounts/{id}/valuations` → list envelope of `{ date, currency, cash, holdingsValue, total, complete, unvaluedCount }`, newest day first. Optional filters: `from` and `to` (days, inclusive, as `yyyy-MM-dd`; not a date → 400 `errors.From` / `errors.To`; `from` after `to` → 400 `errors.From`) and `complete` (`true` / `false`). `page` default 1, `pageSize` default 20, at most 100. An External account, or a Custodial account not valued yet, → an empty page. |
+| R17 | **Series.** `GET /accounts/{id}/valuations` → list envelope of `{ date, currency, cash, holdingsValue, total, complete, unvaluedCount }`, newest day first. Optional filters: `from` and `to` (days, inclusive, as `yyyy-MM-dd`; not a date → 400 `errors.From` / `errors.To`; `from` after `to` → 400 `errors.From`) and `complete` (`true` / `false`). `page` default 1, `pageSize` default 20, at most 100. An account not valued yet → an empty page; an External account answers its stored closed days (closed-day-valuations R19). |
 | R18 | **One day.** `GET /accounts/{id}/valuations/{date}` → the stored item: the item of account-valuation R21 (`accountId`, `date`, `currency`, `cash`, `holdings`, `holdingsValue`, `total`, `complete`, `unvaluedCount`), each line with the symbol and name of its Instrument now and the five cost fields as stored ([cost-on-a-past-day.md](cost-on-a-past-day.md) R24; `NotRecorded` and four `null`s on a line stored before it), plus `runId` and `valuedAt`. `holdings` is sorted as there. `{date}` not a date → 400 `errors.Date`; no stored valuation of that day → 404. |
 | R19 | **Every caller sees every field.** Whoever may read the Account sees every field of R17 and R18, the Customer included (account-valuation R21). |
-| R20 | **Account item.** Gains `valuedThrough` (a date or `null`). `null` on an External account. Every caller who can read the Account sees it. |
+| R20 | **Account item.** Gains `valuedThrough` (a date or `null`), on either custody mode (closed-day-valuations R20). Every caller who can read the Account sees it. |
 | R21 | **A read only.** R17 and R18 write nothing, take no lock and take no `Idempotency-Key`. |
 | R22 | **Runs.** `GET /valuation-runs` (`valuation-runs.read`) → list envelope, newest start first. A TenantAdmin reads the current Tenant's runs; a SystemAdmin must send `tenantId` (missing → 400, unknown → 404). Optional filters: `trigger` (one or more names, comma-separated; unknown → 400 `errors.Trigger`), `from` and `to` on the through date. `GET /valuation-runs/{id}` → the item: `{ id, throughDate, trigger, ranBy, startedAt, completedAt, accountsProcessed, accountsFailed, daysValued, daysIncomplete }`; `ranBy` is `{ id, name }` or `null`. A list item carries the same fields. |
 | R23 | **`{id}` routes** under `/valuation-runs` take a GUID only. A run of another Tenant → 404 for a TenantAdmin. |
@@ -220,7 +221,7 @@ Policies: the two of R1 (new). Grants: as R1.
 | `ValuationRun` | Aggregate (new) | `TenantId`, `PublicId`, `ThroughDate`, `Trigger`, `RanByUserId?`, `StartedAt`, `CompletedAt?`, `AccountsProcessed`, `AccountsFailed`, `DaysValued`, `DaysIncomplete`. `Start(...)`, `Complete(counts, at)` once |
 | `ValuationRunTrigger` | Enum (new) | `Scheduled = 0`, `Manual = 1` |
 | `ValuationRules` | Static (existing) | Adds `LastFinalDay(today)`: `today` minus 2 days (R4), the latest day `d` for which `MarketDataRow.IsFinal(d, today)` is true |
-| `Account` | Aggregate (existing) | `ValuedThrough` (`DateOnly?`); `MarkValued(day)`: only on a Custodial account, and only to the day after `ValuedThrough` (R5). The first day is checked by the service, which knows `Created` |
+| `Account` | Aggregate (existing) | `ValuedThrough` (`DateOnly?`); `MarkValued(day, closedThrough)`: only to the day after `ValuedThrough` (R5); on an External account only to a closed day (closed-day-valuations R6). The first day is checked by the service, which knows `Created` |
 | `AccountValuation`, `ValueAccount` | Existing | No change |
 
 ```text
@@ -243,7 +244,7 @@ Invariants:
 - No stored valuation is of a day after the last final day of the moment it was stored. Held by R15 and the job.
 - A stored valuation has the invariants of `AccountValuation` (account-valuation §5): a line has a value if and only if it is `Valued`, and `Total` equals `Cash` plus the values. Copied, and checked again by the table's CHECKs.
 - A stored valuation is never changed. Held by the entity (no setter after `From`) and by the absence of any update path.
-- Only Custodial accounts have `ValuedThrough` or stored valuations. Held by `MarkValued` and a CHECK.
+- An External account has `ValuedThrough` and stored valuations only for closed days of its Tenant. Held by `MarkValued`, closed-day-valuations R7 and R15. The CHECK of script `0059` was dropped by script `0069`.
 
 Domain events: none. A stored valuation is not posted and nothing listens to it in this slice.
 
@@ -260,7 +261,7 @@ Forward only. Do not add EF migrations.
 | Table | Change | Index / FK |
 | --- | --- | --- |
 | `ValuationRuns` | Add (columns below) | PK `Id`. UQ `PublicId`. UQ `(TenantId, Id)`. FK `TenantId` → `Tenants`, `RanByUserId` → `Users (Id)` (a SystemAdmin has no tenant, so no composite key), RESTRICT. Index `(TenantId, StartedAt DESC)` |
-| `Accounts` | Add `ValuedThrough date NULL`; CHECK `ValuedThrough IS NULL OR CustodyMode = 1` | none |
+| `Accounts` | Add `ValuedThrough date NULL`; CHECK `ValuedThrough IS NULL OR CustodyMode = 1` (dropped by script `0069`, closed-day-valuations §6.1) | none |
 | `StoredValuations` | Add (columns below) | PK `Id`. UQ `(AccountId, ValuationDate)`. UQ `(TenantId, Id)`. FK `(TenantId, AccountId)` → `Accounts`, `(TenantId, ValuationRunId)` → `ValuationRuns`, `Currency` → `Currencies`, RESTRICT. Index `(TenantId, ValuationDate)` INCLUDE `(AccountId, Currency, Total, Complete)` for R26 |
 | `StoredValuationLines` | Add (columns below) | PK `Id`. UQ `(StoredValuationId, InstrumentId)`. FK `(TenantId, StoredValuationId)` → `StoredValuations (TenantId, Id)`, `(TenantId, InstrumentId)` → `Instruments (TenantId, Id)`, `PriceCurrency` → `Currencies`, RESTRICT |
 
@@ -543,7 +544,6 @@ Each point was confirmed as recommended (2026-11-26) and is written into the rul
 Still open, not this slice:
 
 - What a fee does with an incomplete or missing day, and with a base that a later price would change (business roadmap step 4)
-- Stored valuations of External accounts (period close, custodial-roadmap X3). [period-close](period-close.md) is accepted (2026-11-30); External accounts stay a follow-up
 - Moving the manual trigger to the `worker` queue
 
 ---
@@ -566,3 +566,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-11-30 | [cost-on-a-past-day.md](cost-on-a-past-day.md) | R8, R18: a stored line carries the five cost fields. R10: a later reverse or ledger replay does not change a stored cost. §5: `StoredValuationLine`. §6: script `0066` and its columns. §2 Out and "Still open": closed |
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R2, R10: the position of a day of a Custodial account can change while the day is open, which is never a stored day |
+| 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | Intro and §1: both custody modes. R2, R3, R5, R6: External accounts for closed days, their first and last day, the second lock. R13, R14: every Account; the Tenants of the job. R17, R20: the reads. §2 Out and "Still open": closed. §5, §6.1: `MarkValued`, the CHECK |

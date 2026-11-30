@@ -7,6 +7,7 @@ owner: ""
 created: 2026-11-30
 last_updated: 2026-11-30
 related:
+  - closed-day-valuations.md
   - ../roadmaps/ledger-replay-roadmap.md
   - ../roadmaps/valuation-roadmap.md
   - ../roadmaps/fif-roadmap.md
@@ -192,7 +193,7 @@ What the examples show:
 
 **Out**
 
-- Stored valuations of External accounts for closed days ([valuation-roadmap.md](../roadmaps/valuation-roadmap.md) Q6). A follow-up to [valuation-run](valuation-run.md), with its own floor on a reopening (R11)
+- Stored valuations of External accounts for closed days ([valuation-roadmap.md](../roadmaps/valuation-roadmap.md) Q6). A follow-up to [valuation-run](valuation-run.md), with its own floor on a reopening (R11): [closed-day-valuations](closed-day-valuations.md), accepted 2026-11-30
 - A tax year that is marked closed or final on the tax year read or on a report ([fif-roadmap.md](../roadmaps/fif-roadmap.md) Q15). A follow-up to [tax-year-events](tax-year-events.md) and [fif-report](fif-report.md). R6 says when a tax year is closed; nothing reads it yet
 - A guard on a price or an FX rate row inserted later for a closed day. Such a row still changes a valuation and a tax year that is read (tax-year-events R32; roadmap §6)
 - A close date per Account, per Customer or per custody mode (R5)
@@ -246,10 +247,10 @@ What the examples show:
 
 | ID | Rule |
 | --- | --- |
-| R8 | **One command.** `POST /period-close/changes` with `{ closedThrough, note }`. `closedThrough` is a date `yyyy-MM-dd`, or `null` for none; a missing field or a value that is not a date → 400 `errors.ClosedThrough`. A date later than the current close date, or any date when there is none, is a **close**. A date earlier than the current one, or `null` when there is one, is a **reopening** (roadmap Q9). The same value as the current one, `null` with none too, → 400 `errors.ClosedThrough`. A date later than the last final day → 400 `errors.ClosedThrough` (R7). `note` is trimmed, 1 to 200 characters when present; it is optional on a close and required on a reopening, else 400 `errors.Note`. The messages are in the table of R34. |
+| R8 | **One command.** `POST /period-close/changes` with `{ closedThrough, note }`. `closedThrough` is a date `yyyy-MM-dd`, or `null` for none; a missing field or a value that is not a date → 400 `errors.ClosedThrough`. A date later than the current close date, or any date when there is none, is a **close**. A date earlier than the current one, or `null` when there is one, is a **reopening** (roadmap Q9). The same value as the current one, `null` with none too, → 400 `errors.ClosedThrough`. A date later than the last final day → 400 `errors.ClosedThrough` (R7). A reopening to before the stored-through date, or to `null` while there is one, → 400 `errors.ClosedThrough` (R11). `note` is trimmed, 1 to 200 characters when present; it is optional on a close and required on a reopening, else 400 `errors.Note`. The messages are in the table of R34. |
 | R9 | **Every change leaves a record.** An accepted change sets `Tenants.ClosedThrough` and adds one **close date change** in the same database transaction: its kind (`Close` or `Reopen`), the close date before and after, the note, the person and the platform time. A close date change is never updated or deleted. The close date of a Tenant always equals `closedThroughAfter` of its latest change, or none when it has no change. |
 | R10 | **A close reads no ledger.** It runs no ledger check, values nothing, and does not ask whether a report was made. It is accepted whatever the ledger holds, and it counts for every request that has not yet read the date (R15). Running the ledger check and a ledger repair before a close is advice, not a rule (R26, R27). |
-| R11 | **A reopening needs no check in this slice.** No stored result relies on a day being closed yet, so the date can move back to any date, or to none. It changes nothing but the date: no Transaction is checked again, and a broken trade that was held is not tried again (R22). A later slice that stores a result because a day is closed adds its own floor to a reopening (roadmap W8). |
+| R11 | **A reopening has a floor.** Replaced by [closed-day-valuations](closed-day-valuations.md) R15 (accepted 2026-11-30). The valuation run stores the closed days of External accounts, which rely on the day staying closed (roadmap W8). So a reopening to a date earlier than the **stored-through date** of the Tenant, the latest `valuedThrough` of its External accounts, or to `null` while there is one, → 400 `errors.ClosedThrough` (R34). Nothing is written. A reopening to the stored-through date itself or later, and a reopening of a Tenant whose External accounts have no stored day, are accepted. A close has no floor. The change command reads the stored-through date while it holds the Tenant row exclusively (closed-day-valuations R16). A reopening changes nothing but the date: no Transaction is checked again, and a broken trade that was held is not tried again (R22). |
 | R12 | **No `Idempotency-Key`, no `rowVersion`.** A repeat of an accepted change finds the date already set and gets the 400 of R8, as a repeat of a ledger repair changes nothing ([ledger-replay](ledger-replay.md) R31). The command updates the Tenant row, so two changes at once run one after the other; each is judged against the date it finds and leaves its own record. |
 
 ### 4.4 A new Transaction
@@ -278,10 +279,10 @@ What the examples show:
 
 | ID | Rule |
 | --- | --- |
-| R25 | **Guaranteed while a period stays closed.** (1) The set of Transactions booked in it gets no new member (R13). (2) None of them is reversed, but a deposit or a payout of a Custodial account by its own flow (R20–R23). (3) So the position of a closed day, cash and quantity as booked (account-valuation R3–R5), and the cost of a closed day ([cost-on-a-past-day](cost-on-a-past-day.md) R3–R9) no longer change, on either custody mode. (4) The tax year read of a closed tax year takes only Transactions booked before the year ended (tax-year-events R6), and all of those are in the closed period. So its tax events and its opening and closing quantity no longer change (tax-year-events R7–R17, R22). Not guaranteed: a figure that needs a price or a rate still changes when a missing row is inserted later (tax-year-events R32), and a stored cost that already differed can be restated (R26). On a Custodial account the position of a day that is not closed can still change while it is an open day of the Account ([outside-date-booking](outside-date-booking.md) R32). |
+| R25 | **Guaranteed while a period stays closed.** (1) The set of Transactions booked in it gets no new member (R13). (2) None of them is reversed, but a deposit or a payout of a Custodial account by its own flow (R20–R23). (3) So the position of a closed day, cash and quantity as booked (account-valuation R3–R5), and the cost of a closed day ([cost-on-a-past-day](cost-on-a-past-day.md) R3–R9) no longer change, on either custody mode. (4) The tax year read of a closed tax year takes only Transactions booked before the year ended (tax-year-events R6), and all of those are in the closed period. So its tax events and its opening and closing quantity no longer change (tax-year-events R7–R17, R22). Not guaranteed: a figure that needs a price or a rate still changes when a missing row is inserted later (tax-year-events R32), and a stored cost that already differed can be restated (R26). On a Custodial account the position of a day that is not closed can still change while it is an open day of the Account ([outside-date-booking](outside-date-booking.md) R32). Because (3) holds, the valuation run stores a closed day of an External account, and the floor of R11 keeps it closed ([closed-day-valuations](closed-day-valuations.md) R3, R9). |
 | R26 | **Derived cost is not guarded.** The cost of a releasing leg is derived ([ADR 0022](../adr/0022-derived-cost-restated-in-place.md)), and a ledger replay restates it wherever the leg is booked (ledger-replay R3). By R13 and R20–R22 the holding walk up to the end of the closed period no longer changes. So a releasing leg booked in the closed period is restated only when its stored cost already differed from the walk: on a holding that the ledger check lists as `CostDiffers` (ledger-check R19). A ledger repair, or the next entry or reverse on that holding, restates it once, with a record, and it does not differ again while the period stays closed. `POST /ledger-replays` is not refused by a close. This is the bound that ADR 0022 names for the gain of a sale. |
-| R27 | **A fault in the closed period stays.** A holding whose walk has a fault at a leg booked in the closed period (ledger-check R11) cannot be repaired while the period is closed: the missing earlier Transaction cannot be entered (R14) and the Transaction at the fault cannot be reversed (R20). Its cost stays not known, and every new entry and reverse on it is refused as before (backdated-entries R17, R19; reverse-in-any-order R10). An Account whose cash was below 0 at a step of the closed period stays listed by the ledger check. The way out is a reopening (R8), the repair, and a new close (example 5). |
-| R28 | **Nothing is stored or restated by a close.** A close writes the date and its record. It posts no Transaction, restates no leg, stores no valuation and changes no report execution. The ledger check and the ledger replay reads do not change, and say nothing about the close date. |
+| R27 | **A fault in the closed period stays.** A holding whose walk has a fault at a leg booked in the closed period (ledger-check R11) cannot be repaired while the period is closed: the missing earlier Transaction cannot be entered (R14) and the Transaction at the fault cannot be reversed (R20). Its cost stays not known, and every new entry and reverse on it is refused as before (backdated-entries R17, R19; reverse-in-any-order R10). An Account whose cash was below 0 at a step of the closed period stays listed by the ledger check. The way out is a reopening (R8), the repair, and a new close (example 5). Once a day of the period is stored for an External account, the reopening to before it is refused (R11), and the fault stays for good; the correction is a new entry in the open period ([closed-day-valuations](closed-day-valuations.md) R18). |
+| R28 | **Nothing is stored or restated by a close.** A close writes the date and its record. It posts no Transaction, restates no leg, stores no valuation and changes no report execution. The valuation run stores the closed days of External accounts later ([closed-day-valuations](closed-day-valuations.md) R23). The ledger check and the ledger replay reads do not change, and say nothing about the close date. |
 
 ### 4.7 Reads, existing data and refusals
 
@@ -290,7 +291,7 @@ What the examples show:
 | R29 | **The Tenant item** gains `closedThrough`: the close date as `yyyy-MM-dd`, or `null`. It is on `GET /tenants/by-code/{code}`, `GET /tenants/{id}` and each item of `GET /tenants`, with their access as it is ([tenants](tenants.md) R1, R1a): a TenantAdmin and an Adviser read it for their own Tenant, a SystemAdmin for any. `POST /tenants` and `PUT /tenants/{id}` do not take it: only R8 changes the date. A Customer has no read of it and no write that it bounds. |
 | R30 | **The records.** `GET /period-close/changes` → the list envelope of `{ id, kind, closedThroughBefore, closedThroughAfter, note, changedBy, changedAt }`, newest `changedAt` first, then the newest record. `kind` is `Close` or `Reopen`; the two dates are `yyyy-MM-dd` or `null`; `changedBy` is `{ id, name }` of the TenantAdmin. `GET /period-close/changes/{id}` → the same item; a missing record or one of another Tenant → 404. Both reads write nothing. |
 | R31 | **The Transaction item does not change.** It has no field that says it is booked in the closed period. A client compares its `bookedAt` with the `closedThrough` of the Tenant item. |
-| R32 | **Other reads do not change.** The valuation read, the stored valuations, the tax year read, the threshold test, FIF income, the reports and the ledger check answer as before and mark nothing as closed or final. What they do with a closed day or a closed tax year is for a follow-up to each (§2 Out). |
+| R32 | **Other reads do not change.** The valuation read, the tax year read, the threshold test, FIF income, the reports and the ledger check answer as before and mark nothing as closed or final. What they do with a closed day or a closed tax year is for a follow-up to each (§2 Out). The stored valuations answer the closed days of External accounts since [closed-day-valuations](closed-day-valuations.md) (R19). |
 | R33 | **Existing data.** No posted row is changed by this slice. The script adds a nullable column, a table and one more value to a CHECK. Every Tenant starts with no close date, so nothing is refused until a TenantAdmin closes. A fill that ended `NotApplied` keeps its reason. |
 | R34 | **Refusals.** Every refusal of this spec is a 400 with the message of the table below, under the key shown. No problem code. Nothing is written. A date in a message is a UTC date. When this spec and another rule both refuse one request, which message the response carries is not fixed. |
 
@@ -303,6 +304,7 @@ Messages of R34:
 | R8 | The same date as the current one | `ClosedThrough` | `The period is already closed through 2026-03-31.` |
 | R8 | `null` when there is no close date | `ClosedThrough` | `No period is closed.` |
 | R8 | A reopening without a note | `Note` | `A note is required to move the close date back.` |
+| R11 | A reopening to before the stored-through date, or to `null` while there is one ([closed-day-valuations](closed-day-valuations.md) R25) | `ClosedThrough` | `The close date cannot move back before 2026-03-31 (UTC): valuations of External accounts are stored through that day.` |
 | R14 | A hand entry dated in the closed period | `BookedAt` | `The period is closed through 2026-03-31 (UTC). bookedAt must be 2026-04-01T00:00:00Z or later.` |
 | R20 | A hand reverse of a Transaction booked in the closed period | empty key | `This transaction was booked in a period that is closed through 2026-03-31 (UTC) and cannot be reversed. Enter the correction as a new transaction.` |
 
@@ -316,7 +318,7 @@ The names of new types and members are working names; the landing notes fix them
 
 | Type | Kind | Change |
 | --- | --- | --- |
-| `Tenant` | Aggregate (existing) | Gains `ClosedThrough`, a date or none. New `ChangeCloseDate(closedThrough, note, lastFinalDay, changedBy, changedAt)` → `CloseDateChange`: R7 and R8. It throws for the same value, for a date after the last final day, and for a reopening without a note |
+| `Tenant` | Aggregate (existing) | Gains `ClosedThrough`, a date or none. New `ChangeCloseDate(closedThrough, note, lastFinalDay, storedThrough, changedBy, changedAt)` → `CloseDateChange`: R7, R8 and R11. It throws for the same value, for a date after the last final day, for a reopening to before `storedThrough` or to none while it is set, and for a reopening without a note |
 | `CloseDateChange` | Entity (new, `src/Domain/Entities`) | `PublicId`, the Tenant, `Kind`, `ClosedThroughBefore`, `ClosedThroughAfter`, `Note`, the person, `ChangedAt`. Built only by `Tenant.ChangeCloseDate`. No method changes it |
 | `CloseDateChangeKind` | Enum (new) | `Close = 0`, `Reopen = 1` |
 | `ClosedPeriod` | Static (new, `src/Domain/Ledger`) | `Contains(closedThrough, instant)`: whether the instant is before `LedgerDay.End(closedThrough)`; `false` with no close date (R5). `OpensAt(closedThrough)`: the first instant of the open period, for the message of R14. It reads no clock and no store |
@@ -402,7 +404,7 @@ The names of new helpers are working names; the landing notes fix them.
 
 | Kind | Name | Returns | Checks |
 | --- | --- | --- | --- |
-| Command | `ChangeCloseDate` | new PublicId | R1, R7–R12. Reads the clock once, updates the Tenant row and adds the record in one database transaction |
+| Command | `ChangeCloseDate` | new PublicId | R1, R7–R12. Reads the clock once, holds the Tenant row exclusively, reads the stored-through date (R11), updates the Tenant row and adds the record in one database transaction |
 | Query | `GetCloseDateChanges` | list envelope | R1, R30 |
 | Query | `GetCloseDateChangeById` | item | R1, R30 |
 | Helper | `ClosedPeriodGuard` (new, `Application/Transactions`) | — | `ReadAsync(db, tenantId)`: the close date under the shared lock of R15. `EnsureOpen(closedThrough, bookedAt)`: the 400 of R14. `EnsureNotClosed(closedThrough, original)`: the 400 of R20 |
@@ -573,7 +575,7 @@ Confirmed on 2026-11-30, every one as recommended. Each point states the recomme
 4. **A TenantAdmin only, with a new permission; a SystemAdmin reads the date and cannot change it** (R1). This is roadmap Q9. Recommended: the books are the firm's, as interest rates and withdrawals approvals are. Alternative: a SystemAdmin too, with `tenantId` in the body, for support.
 5. **One command for a close and a reopening, and a record for each** (R8, R9). Recommended: both are a change of one date, and the kind follows from the direction; an append-only record is how the ledger replay keeps its trace. A note is required to move back and optional to move forward. Alternative: `PUT /tenants/{id}`, which is a SystemAdmin route and keeps no history; or two commands.
 6. **A close reads no ledger** (R10). Recommended: a close is a statement by the firm, and a check of every holding of the Tenant inside the command is slow and can fail for one old row. The ledger check is there to be read first. Alternative: refuse a close while the ledger check lists a holding or an Account with a step in the period to be closed, so that "closed" also means "can be walked" (R27).
-7. **A reopening needs no check yet** (R11). This is roadmap Q9: a learning project needs a way out of a wrong close. Recommended: nothing stored relies on a closed day in this slice. The follow-up that stores valuations of External accounts must add its floor. Alternative: a floor now, such as never before a tax year that has a report execution, which guards something this slice does not make final.
+7. **A reopening needs no check yet** (R11; replaced by [closed-day-valuations](closed-day-valuations.md) R15, accepted 2026-11-30). This is roadmap Q9: a learning project needs a way out of a wrong close. Recommended: nothing stored relies on a closed day in this slice. The follow-up that stores valuations of External accounts must add its floor. Alternative: a floor now, such as never before a tax year that has a report execution, which guards something this slice does not make final.
 8. **The check is on the four routes with a caller's `bookedAt`; nothing is added to the factories** (R14, R16, R19). Recommended: it is where custody-modes R11 and the entry check already are, and the seeds and the flows keep building Transactions directly. Alternative: a check in the Domain factory or in the save, for every write, which needs the close date in every flow and in every seed.
 9. **The close date is read under a shared lock on the Tenant row** (R15). Recommended: without it an entry that read "open" can be committed after a close, and the follow-ups rely on the rule having no gap. The lock is one row, shared between entries, and held by the change command for one update. Alternative: a plain read, and accept the gap of one request.
 10. **A hand reverse is refused for every type, on both custody modes** (R20). This is roadmap Q10. Recommended: one rule a person can remember; the correction with a date in the open period is always possible. Alternative: refuse only the types that a read with the pair left out uses, which lets a cash-only Transaction of an External account be reversed and changes what the entry check walks in the closed period.
@@ -600,7 +602,6 @@ Confirmed on 2026-11-30, every one as recommended. Each point states the recomme
 
 Still open, not this slice:
 
-- Stored valuations of External accounts for closed days, with a floor on a reopening ([valuation-run](valuation-run.md); valuation-roadmap Q6)
 - A closed tax year on the tax year read and on the FIF report and the income summary ([tax-year-events](tax-year-events.md), [fif-report](fif-report.md); fif-roadmap Q15)
 - A guard on price and rate rows of a closed day
 - An Adviser Portal page for the close date, the hint at `bookedAt`, and the Reverse button of a closed Transaction: [adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md) (accepted 2026-11-30)
@@ -646,3 +647,13 @@ Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 ## 13. Suggested commits
 
 Removed when the slice landed (2026-11-30). The commits are in git.
+
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/period-close.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | R11: replaced by the floor of the stored-through date. R8 and R34: the new 400. R25: a closed day of an External account is stored. R27: a fault in a closed and stored period stays. R28, R32: a close stores nothing, the run does. §2 Out, point 7 and "Still open": closed. §5, §7: `ChangeCloseDate` |
