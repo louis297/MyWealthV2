@@ -103,5 +103,7 @@ public static class LedgerText
     public static string FaultInClosedPeriod(DateOnly closedThrough) =>
         $"The fault is in the closed period (closed through {Date(closedThrough)} UTC). It cannot be corrected until a firm administrator moves the close date back.";
 
+    public static string Problem(PlatformApiException exception) => "";
+
     private static string Count(int count, string noun) => count == 1 ? $"1 {noun}" : $"{count} {noun}s";
 }

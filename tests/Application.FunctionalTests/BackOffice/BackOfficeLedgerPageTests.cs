@@ -270,6 +270,59 @@ public partial class BackOfficePageTests
         body.ShouldNotContain("closed period");
     }
 
+    [Test]
+    public async Task LedgerCheck_OffersRepair_OnlyWhereAHoldingCanBeRebuilt()
+    {
+        var body = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-check");
+
+        RepairActions(body, "tenant").Count.ShouldBe(1);
+        Regex.IsMatch(body, "<button[^>]*data-ledger-repair=\"tenant\"[^>]*>.*?Repair this tenant", RegexOptions.Singleline)
+            .ShouldBeTrue("Repair this tenant in the head");
+        foreach (var account in new[] { E1, E2, E4 })
+        {
+            Regex.IsMatch(GroupMarkup(body, account), "data-ledger-repair=\"account\"[^>]*>.*?Repair this account", RegexOptions.Singleline)
+                .ShouldBeTrue($"Repair this account for {account.Name}");
+        }
+
+        foreach (var account in new[] { E3, E5 })
+        {
+            GroupMarkup(body, account).ShouldNotContain("data-ledger-repair");
+        }
+
+        foreach (var (account, instrument) in new[] { (E1, Aaa), (E2, Bbb), (E4, Ddd) })
+        {
+            Regex.IsMatch(HoldingRow(body, account, instrument), "data-ledger-repair=\"holding\"[^>]*>.*?Repair<", RegexOptions.Singleline)
+                .ShouldBeTrue($"Repair for {instrument.Symbol}");
+        }
+
+        HoldingRow(body, E3, Ccc).ShouldNotContain("data-ledger-repair");
+        HoldingRow(body, E5, Eee).ShouldNotContain("data-ledger-repair");
+        body.ShouldContain("<th>Actions</th>");
+    }
+
+    [Test]
+    public async Task LedgerCheck_OfOneAccount_OffersTheAccountAndItsHoldings_AndNotTheTenant()
+    {
+        var body = await GetLedgerPageAsync($"/tenants/{TenantId}/ledger-check?accountId={E2.Id}");
+
+        RepairActions(body, "tenant").ShouldBeEmpty();
+        RepairActions(body, "account").Count.ShouldBe(1);
+        RepairActions(body, "holding").Count.ShouldBe(1);
+    }
+
+    [Test]
+    public async Task LedgerCheck_ThatListsOnlyFaultsAndCash_HasNoRepairAction()
+    {
+        var body = await GetLedgerPageAsync($"/tenants/{FaultOnlyTenantId}/ledger-check");
+
+        body.ShouldContain(Group(E3));
+        body.ShouldNotContain("data-ledger-repair");
+        body.ShouldNotContain("Repair this");
+    }
+
+    private static List<string> RepairActions(string body, string scope) =>
+        Regex.Matches(body, $"<button[^>]*data-ledger-repair=\"{scope}\"").Select(match => match.Value).ToList();
+
     /// <summary>A ledger page with its character references decoded, so that "—" reads as it is shown.</summary>
     private async Task<string> GetLedgerPageAsync(string path) => WebUtility.HtmlDecode(await GetAsync(path));
 
