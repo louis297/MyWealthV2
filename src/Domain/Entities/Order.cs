@@ -499,6 +499,21 @@ public class Order : BaseAuditableEntity
         int? reversalTransactionId = null,
         FillBreakHoldReason? holdReason = null)
     {
+        if (!_fills.Contains(fill))
+        {
+            throw new DomainException("The fill is not one of this order's.");
+        }
+
+        EnsureTerms(fees);
+        fill.RetryBreak(outcome, reversalTransactionId, holdReason);
+        if (outcome != FillBreakOutcome.Reversed)
+        {
+            return;
+        }
+
+        PostedGross -= OrderRules.MaximumGross(fill.Quantity, fill.Price);
+        FeeCharged = Math.Max(0m, FeeCharged - fee);
+        Reserve(fees);
     }
 
     /// <summary>R27: the broker ended an open order: <c>Cancelled</c> or <c>Expired</c>, with its reason.</summary>
