@@ -142,6 +142,8 @@ Confirmed 2026-09-21: (1) Adviser may read / open / rename / close / reopen acco
 | `accruedInterest` | The sum of the account's daily accrual rows not yet posted, 8 decimals | `0` | interest-run R35 |
 | `interestAccruedThrough` | The last UTC day its daily accrual was worked out for; `null` before the first time. It only moves forward | `null` | interest-run R19 |
 | `valuedThrough` | The last UTC day a stored valuation exists for, on either custody mode; `null` before the first. On an External account it is never after the close date of the Tenant. It only moves forward, one day at a time | `null` | valuation-run R5, R20; closed-day-valuations R6, R20 |
+| `accruedAdvisoryFee` | The sum of the account's advisory fee accrual rows that no posting has collected, 8 decimals; until advisory fee roadmap AF2 every row. `0` on an External account | `0` | advisory-fee-accrual R25 |
+| `advisoryFeeAccruedThrough` | The last UTC day its advisory fee was accrued through; `null` before the first time and on an External account. Never after `valuedThrough`. It only moves forward | `null` | advisory-fee-accrual R17, R25 |
 | `reinvestDividends` | `false` when opened; set by `PUT /accounts/{accountId}/dividend-reinvestment`, with who last changed it and when | `false` | dividends R17 |
 | `pendingDividends` | The number of `Pending` dividend entitlements | `0` | dividends R52 |
 
@@ -287,6 +289,8 @@ Sub-resources and reads added by other specs:
 | GET | `/accounts/{id}/deposit-instructions` | `accounts.read` | The account's reference and the active client money account in its currency. 404 for an External or Closed account, or when the currency has none ([client-money-accounts.md](client-money-accounts.md)) |
 | POST / GET | `/accounts/{accountId}/closures`, `GET …/{id}` | `account-closures.request` / `account-closures.read` | Request (`Idempotency-Key`), list, get ([account-closure.md](account-closure.md) §4.2, §4.6) |
 | GET | `/accounts/{accountId}/interest-accruals` | `accounts.read` | The daily accrual rows, newest day first; filters `from`, `to`, `transactionId`, `posted`. An External account → an empty list ([interest-run.md](interest-run.md) R36) |
+| GET | `/accounts/{accountId}/advisory-fee-accruals` | `accounts.read` | The daily advisory fee accrual rows, newest day first; filters `from`, `to`, `complete`. An External account → an empty list ([advisory-fee-accrual.md](advisory-fee-accrual.md) R26) |
+| GET | `/accounts/{accountId}/advisory-fee-schedule` | `accounts.read` | The advisory fee rates that apply to the account: `current` and `upcoming`. An External account → `current` `null`, `upcoming` empty ([advisory-fee-accrual.md](advisory-fee-accrual.md) R27) |
 | PUT | `/accounts/{accountId}/dividend-reinvestment` | `accounts.manage` | `{ reinvest, rowVersion }`. An External account → 400 `errors.AccountId` ([dividends.md](dividends.md) R17) |
 
 ### 8.1 Bodies
@@ -459,3 +463,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-24 | [dividends.md](dividends.md) | R23: `reinvestDividends`, `pendingDividends`. §8: dividend reinvestment |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | The account item: `valuedThrough` on either custody mode |
+| 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | The account item: `accruedAdvisoryFee`, `advisoryFeeAccruedThrough`. §8: the two routes under the Account |

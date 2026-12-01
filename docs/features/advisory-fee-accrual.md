@@ -1,6 +1,6 @@
 ---
 title: Advisory fee accrual
-status: review
+status: accepted
 phase: 3
 language: en
 owner: ""
@@ -34,13 +34,13 @@ related:
 
 # Advisory fee accrual
 
-Step 1 of [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) §8. It covers roadmap item **AF1** and writes the decisions **D1** to **D4** as rules. It proposes answers to the open questions **Q2** (an incomplete day), **Q6** (a closing, Closed or reopened account, for the accrual), **Q7** (two specs) and **Q8** (how a Customer reads the rates). It posts nothing: the fee run that collects the fee is roadmap item AF2.
+Step 1 of [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) §8. It covers roadmap item **AF1** and writes the decisions **D1** to **D4** as rules. It answers the open questions **Q2** (an incomplete day), **Q6** (a closing, Closed or reopened account, for the accrual), **Q7** (two specs) and **Q8** (how a Customer reads the rates). It posts nothing: the fee run that collects the fee is roadmap item AF2.
 
 A TenantAdmin sets, per currency, an **advisory fee schedule**: marginal bands of annual rates, effective from a date. Every day the platform works out, for each Custodial account, the fee that the stored value of the account earned on a day (an **advisory fee accrual**) and stores it. The base is the total of the account's stored valuation of that day ([valuation-run.md](valuation-run.md)), never a live read. Each account keeps the last day it was accrued through. One execution of this work for one Tenant is an **advisory fee run**; it is stored, like a valuation run. Whoever may read an Account, the Customer included, reads its accruals, the amount accrued so far, and the rates that apply to it.
 
 New: tables `AdvisoryFeeSchedules`, `AdvisoryFeeBands`, `AdvisoryFeeAccruals` and `AdvisoryFeeRuns`, and `Accounts.AdvisoryFeeAccruedThrough`, in script `0070_advisory_fee_accruals.sql`; permissions `advisory-fee-runs.read` and `advisory-fee-runs.start`; routes `/fees/advisory-schedules` (with a preview), `/fees/advisory-runs`, `GET /accounts/{accountId}/advisory-fee-accruals` and `GET /accounts/{accountId}/advisory-fee-schedule`; `accruedAdvisoryFee` and `advisoryFeeAccruedThrough` on the account item; problem code `advisory_fee_schedule_in_effect`; the `worker` job `advisory-fee-run` on the new queue `advisory-fee`; two `TestSeed` schedules. No Transaction, cash leg, fee kind, `TransactionType`, source kind, domain event, port, setting or simulator change. No change to available cash. No portal page.
 
-**Status is `review` (2026-12-01).** It is not a build contract. The eighteen points of §11 are recommendations that wait for an answer.
+**Status is `accepted` (2026-12-01).** It is a build contract. The eighteen points of §11 were confirmed as recommended on 2026-12-01.
 
 ---
 
@@ -313,7 +313,7 @@ Invariants:
 
 Domain events: none. An accrual is not posted, and nothing listens to it in this slice.
 
-Update [domain-model.md](../domain-model.md) when this spec is accepted: §8.5 (`AdvisoryFeeAccruedThrough`) and a new section for the schedule, the accrual and the run.
+[domain-model.md](../domain-model.md) §8.5 (`AdvisoryFeeAccruedThrough`) and §8.29 (the schedule, the accrual and the run) were updated when this spec was accepted.
 
 ---
 
@@ -369,7 +369,7 @@ No new index on the ledger tables or on `StoredValuations`: a run reads the stor
 
 Size: at most one `AdvisoryFeeAccruals` row per Custodial account and day, about 365 a year per account, and one `AdvisoryFeeRuns` row per Tenant with a schedule and day.
 
-Update [database-design.md](../database-design.md) when this spec is accepted.
+[database-design.md](../database-design.md) was updated when this spec was accepted.
 
 ---
 
@@ -649,9 +649,9 @@ No new ADR. The advisory fee run calls no outside party, so [ADR 0021](../adr/00
 | Problem code | `advisory_fee_schedule_in_effect` |
 | Events, ports, settings, `TransactionType`, source kinds | None added |
 
-### Points to confirm
+### Points confirmed
 
-Each point is a recommendation. The alternatives are kept for the record.
+Each point was confirmed as recommended on 2026-12-01. The alternatives are kept for the record.
 
 1. **Two specs: this one accrues, the next one collects** (roadmap Q7). Recommended: the accrual can be checked against §1.1 and land without touching an accepted spec's cash rule; the posting changes available cash in six accepted specs. The cost is a time in which accruals are stored and nothing collects them (point 17). Alternative: one spec for AF1 and AF2, as interest-run was.
 2. **An incomplete day is accrued on its stored total, with a mark, and never worked out again** (R15; roadmap Q2). Recommended: the stored day never changes, so the fee is explained by the same figures for ever; the left-out holding can only lower the fee. The cost is the firm's: an account with a holding that stays unpriced pays too little every day (see "Found while writing"). Alternatives: skip an incomplete day (the Customer pays nothing for it, cash included); wait for the price (a suspended instrument holds up every later day); accrue on the last complete day's total.
@@ -693,7 +693,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan while this spec is in review; the other docs change when it is accepted.
+Made when this spec was accepted (2026-12-01):
 
 [trade-fees.md](trade-fees.md) (§2 Out: "which schedule applies to which Account" is answered here, one per Tenant and currency; R20 and §5: `FeeBands` is reused for the advisory fee schedule; §8: `/fees/advisory-schedules` and `/fees/advisory-runs` exist), [outside-date-booking.md](outside-date-booking.md) (R6: the date; R8: the first slice that added one; a note beside R27), [valuation-run.md](valuation-run.md) (R25: the accrual is the first reader, it waits for a missing day and takes an incomplete day as stored; §2 Out and "Still open": answered), [closed-day-valuations.md](closed-day-valuations.md) (a stored closed day of an External account is no fee base, note), [accounts.md](accounts.md) (`accruedAdvisoryFee`, `advisoryFeeAccruedThrough`, the two routes under the Account), [account-closure.md](account-closure.md) (R11: a closing account is not accrued for the advisory fee; R21: no day up to the completion is accrued afterwards; §2 Out: the final advisory fee stays roadmap AF3), [custody-mode-grouping.md](custody-mode-grouping.md) (the base of the advisory fee is each account's stored valuation, note), [bff-adviser-portal.md](bff-adviser-portal.md) (§8.3: the `/fees` row names this spec too; no prefix added), [api-design.md](../api-design.md) (§3.1 two permission rows; §4.2 the problem code; §6 the Fees row and a runs row; §7.9 Fees: the routes; §7.6 a note on the two account fields and the two routes; change log), [domain-model.md](../domain-model.md) (§8.5 `AdvisoryFeeAccruedThrough`; a new section for the schedule, the accrual and the run), [database-design.md](../database-design.md) (a new section and the change log), [architecture.md](../architecture.md) (§10 the `worker` job and queue), [glossary.md](../glossary.md) (the review terms become accepted; "Funds under management" and "Open day" gain their notes), [function-plan.md](../function-plan.md) §5 (the fees line), [features/README.md](README.md) row status, [README.md](../README.md) (the roadmap row), [future-plans.md](../future-plans.md) §1 (step 4: its first item), [valuation-roadmap.md](../roadmaps/valuation-roadmap.md) (§6: what a fee does when its base would change), and [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) (Q2, Q7 and Q8 move to decided; Q6 for the accrual; §8 row).
 

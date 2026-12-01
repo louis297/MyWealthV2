@@ -154,6 +154,8 @@ The fifth role `SimulatorOperator` ([ADR 0013](adr/0013-roles-authorization-sing
 | `interest-runs.start` | ✓ | | | | [interest-run](features/interest-run.md) (accepted 2026-11-22) |
 | `valuation-runs.read` | ✓ | ✓ | | | [valuation-run](features/valuation-run.md) (accepted 2026-11-26) |
 | `valuation-runs.start` | ✓ | | | | [valuation-run](features/valuation-run.md) (accepted 2026-11-26) |
+| `advisory-fee-runs.read` | ✓ | ✓ | | | [advisory-fee-accrual](features/advisory-fee-accrual.md) (accepted 2026-12-01) |
+| `advisory-fee-runs.start` | ✓ | | | | [advisory-fee-accrual](features/advisory-fee-accrual.md) (accepted 2026-12-01) |
 | `ledger-check.read` | ✓ | ✓ | | | [tenant-admin-ledger-reads](features/tenant-admin-ledger-reads.md) (accepted 2026-11-30); the read is [ledger-check](features/ledger-check.md) |
 | `ledger-replays.read` | ✓ | ✓ | | | [tenant-admin-ledger-reads](features/tenant-admin-ledger-reads.md) (accepted 2026-11-30); the reads are [ledger-replay](features/ledger-replay.md). A ledger repair stays `tenants.manage` |
 | `corporate-actions.read` | | ✓ | ✓ | | [corporate-actions](features/corporate-actions.md) (accepted 2026-11-22) |
@@ -271,6 +273,7 @@ Status of this section: `accepted` (2026-11-13). It was built with the portfolio
 | `portfolio_shared` | 409 | The caller is an Adviser and the portfolio is a Shared portfolio. | — | [features/portfolios.md](features/portfolios.md) §4.1 |
 | `fee_schedule_in_effect` | 409 | The trade fee schedule row may already apply to a posted trade, so it cannot be updated or deleted. Add a new row instead. | — | [features/trade-fees.md](features/trade-fees.md) R11 |
 | `interest_schedule_in_effect` | 409 | The interest rate schedule row may already apply to an accrued day, so it cannot be updated or deleted. Add a new row instead. | — | [features/interest-run.md](features/interest-run.md) R13 |
+| `advisory_fee_schedule_in_effect` | 409 | The advisory fee schedule row has reached its first day, so it cannot be updated or deleted. Add a new row from a later date instead. | — | [features/advisory-fee-accrual.md](features/advisory-fee-accrual.md) R6 |
 | `disabled` | 400 | §4.1 | `target`, `targetId` | §4.1 |
 | `missing_price`, `missing_fx`, `insufficient_cash`, `account_not_eligible`, `portfolio_inactive` | 400 | Rebalance failure | — | [features/portfolios.md](features/portfolios.md) §11 |
 | `concurrent_modification` | 400 | **Retired** (C3). Not returned: a stale `rowVersion` on rebalance confirm or cancel is 409 `stale_row_version`. The name is not reused | — | [features/portfolios.md](features/portfolios.md) §11 |
@@ -361,6 +364,8 @@ This is not “a User with child collections”. Do not use `/users/{id}/adviser
 | Net worth | `/net-worth`, `/users/customers/{id}/net-worth`, `/net-worth/funds-under-management` | GET. See features/net-worth.md; `breakdowns.byCustodyMode` in features/custody-mode-grouping.md; `folded` and the funds under management series (`from`, `to`) in features/valuation-history.md | `accounts.read` |
 | Portfolios | `/portfolios`, `/accounts/{id}/portfolio`, `/accounts/{id}/rebalance` | list / get / create / update / disable; assign / unassign / rebalance. See features/portfolios.md | `portfolios.read` / `portfolios.manage` + `transactions.create` |
 | Fees | `/fees/trade-schedules` (namespace `/fees`) | list / get / create / update / delete. See features/trade-fees.md | `fees.read` / `fees.manage` |
+| Advisory fee schedules | `/fees/advisory-schedules` (namespace `/fees`) | list / get / create / update / delete; `POST …/preview`. See features/advisory-fee-accrual.md | `fees.read` / `fees.manage` |
+| Advisory fee runs | `/fees/advisory-runs` (namespace `/fees`) | list / get / create (start a run through a date). No PUT or DELETE: a run never changes. See features/advisory-fee-accrual.md | `advisory-fee-runs.read` / `.start` |
 | Interest | `/interest/rate-schedules`, `/interest/runs` (namespace `/interest`) | rate schedules: list / get / create / update / delete; runs: list / get / create (start a run). See features/interest-run.md | `interest-rates.read` / `.manage`; `interest-runs.read` / `.start` |
 | Valuation runs | `/valuation-runs` | list / get / create (start a run through a date). No PUT or DELETE: a run never changes. See features/valuation-run.md | `valuation-runs.read` / `.start` |
 | Ledger replays | `/ledger-replays` | list / get the records of ledger replays; POST runs a ledger repair of a Tenant, an Account or one holding (200 result, not 201). No PUT or DELETE: a record never changes. See features/ledger-replay.md; a TenantAdmin reads the records of the caller's Tenant, features/tenant-admin-ledger-reads.md | `ledger-replays.read` (GET), `tenants.manage` (POST) |
@@ -533,6 +538,8 @@ Field rules: [features/accounts.md](features/accounts.md).
 | GET | `/accounts/{id}/valuation?date=` | `accounts.read` | 200 item |
 | GET | `/accounts/{id}/valuations` | `accounts.read` | 200 envelope, newest day first (filters `from`, `to`, `complete`) |
 | GET | `/accounts/{id}/valuations/{date}` | `accounts.read` | 200 item (the stored valuation of the day) |
+| GET | `/accounts/{accountId}/advisory-fee-accruals` | `accounts.read` | 200 envelope, newest day first (filters `from`, `to`, `complete`) |
+| GET | `/accounts/{accountId}/advisory-fee-schedule` | `accounts.read` | 200 `{ currency, current, upcoming }` |
 | PUT | `/accounts/{accountId}/dividend-reinvestment` | `accounts.manage` | 204 |
 | POST | `/accounts/{accountId}/closures` | `account-closures.request` | 201 `{ id }` (`Idempotency-Key`) |
 | GET | `/accounts/{accountId}/closures`, `…/{id}` | `account-closures.read` | 200 |
@@ -567,6 +574,7 @@ Rules:
 - **Holdings.** The item of `GET /accounts/{id}/holdings` carries `reservedQuantity`, `availableQuantity`, `unsettledQuantity` and `transferableQuantity` ([features/orders.md](features/orders.md) R40, R41; [features/in-kind-transfers.md](features/in-kind-transfers.md) R43–R45).
 - **Valuation.** `GET /accounts/{id}/valuation?date=yyyy-MM-dd` values the Account for one UTC day: `{ accountId, date, currency, cash, holdings, holdingsValue, total, complete, unvaluedCount }`. `date` is required and not after today (else 400 `errors.Date`). A holding that cannot be valued has a status and no value, and the valuation is incomplete; it is never an error. Each holding carries `costStatus` (`Known`, `WalkFault`), `cost`, `costCurrency`, `averageCost` and `unrealisedGain`, in the quote currency: the holding walk cut at the end of the day ([features/cost-on-a-past-day.md](features/cost-on-a-past-day.md)). A cost that is not known is not an error and does not make the valuation incomplete. A read only, no `Idempotency-Key`. For a closed day of the Account's Tenant each line takes the price row and the rate row stored before the day was closed ([features/closed-day-market-data.md](features/closed-day-market-data.md) R5). Field rules: [features/account-valuation.md](features/account-valuation.md).
 - **Stored valuations.** `GET /accounts/{id}/valuations` and `GET /accounts/{id}/valuations/{date}` read what the valuation run stored: every final day of a Custodial account, and the closed days of an External account (§7.18; [features/closed-day-valuations.md](features/closed-day-valuations.md)). The account item carries `valuedThrough`, the last day stored, on either custody mode (`null` before the first).
+- **Advisory fee.** The account item has `accruedAdvisoryFee` and `advisoryFeeAccruedThrough`; `GET /accounts/{accountId}/advisory-fee-accruals` and `GET /accounts/{accountId}/advisory-fee-schedule` read the accruals and the rates of the account, the Customer included ([features/advisory-fee-accrual.md](features/advisory-fee-accrual.md) R25–R27, R30).
 - **Portfolio.** `POST /accounts/{id}/portfolio` and `POST /accounts/{id}/rebalance` require a Custodial account, else 400 `account_not_eligible`. Both answer 200 `{ status, rebalanceId }` with `status` `Proposed` or `NoChange`; a failed plan is 400 with its problem code. `GET /accounts/{id}/portfolio` carries `rebalance` (`{ id, status, failure, proposedAt, endedAt }`) ([features/rebalances.md](features/rebalances.md) R10, R25).
 
 ### 7.7 Transactions
@@ -687,8 +695,17 @@ Back Office tenant configuration lists the active catalog and calls the existing
 | PUT | `/fees/trade-schedules/{id}` | `fees.manage` | 204 |
 | DELETE | `/fees/trade-schedules/{id}` | `fees.manage` | 204 |
 | POST | `/fees/trade-schedules/preview` | `fees.read` | 200 fee preview ([features/trade-fees.md](features/trade-fees.md) R30–R33; no write) |
+| GET | `/fees/advisory-schedules` | `fees.read` | 200 envelope (optional `currency`) |
+| GET | `/fees/advisory-schedules/{id}` | `fees.read` | 200 item |
+| POST | `/fees/advisory-schedules` | `fees.manage` | 201 `{ id }` |
+| PUT | `/fees/advisory-schedules/{id}` | `fees.manage` | 204 |
+| DELETE | `/fees/advisory-schedules/{id}` | `fees.manage` | 204 |
+| POST | `/fees/advisory-schedules/preview` | `fees.read` | 200 advisory fee preview ([features/advisory-fee-accrual.md](features/advisory-fee-accrual.md) R10–R12; no write) |
+| GET | `/fees/advisory-runs` | `advisory-fee-runs.read` | 200 envelope (SystemAdmin must send `tenantId`; filters `trigger`, `from`, `to`) |
+| GET | `/fees/advisory-runs/{id}` | `advisory-fee-runs.read` | 200 item |
+| POST | `/fees/advisory-runs` | `advisory-fee-runs.start` | 201 `{ id }` (`{ tenantId, throughDate }`; runs at once) |
 
-Field rules: [features/trade-fees.md](features/trade-fees.md). Update or delete of a schedule row in effect → 409 `fee_schedule_in_effect`. The `role` and `fee` of a cash leg are in §7.7.
+Field rules: [features/trade-fees.md](features/trade-fees.md). Update or delete of a schedule row in effect → 409 `fee_schedule_in_effect`. Advisory fee schedules and runs: [features/advisory-fee-accrual.md](features/advisory-fee-accrual.md); update or delete of an advisory fee schedule row in effect → 409 `advisory_fee_schedule_in_effect`; `throughDate` after the last final day → 400 `errors.ThroughDate`. The `role` and `fee` of a cash leg are in §7.7.
 
 ### 7.10 Interest
 
@@ -975,3 +992,4 @@ One row per change. The text of each change is in git (`git log -p -- docs/api-d
 | 2026-11-30 | TenantAdmin ledger reads (§3, §3.1, §6, §7.3, §7.19): `ledger-check.read` and `ledger-replays.read` (SystemAdmin and TenantAdmin); `GET /tenants/{tenantId}/ledger-check`, `GET /ledger-replays` and `GET /ledger-replays/{id}` take them, and a TenantAdmin reads the caller's own Tenant, with no `tenantId` on the records; `POST /ledger-replays` stays `tenants.manage` ([features/tenant-admin-ledger-reads.md](features/tenant-admin-ledger-reads.md)). No route, body or problem code |
 | 2026-12-01 | Prices and rates of a closed day (§7.4, §7.6, §7.16, §7.18): the valuation read, the tax year read and the funds under management series read a closed day with the price and rate rows stored before it was closed; the statement of a closed tax year on the two tax PDFs no longer names a price or a rate; the two list routes are unchanged ([features/closed-day-market-data.md](features/closed-day-market-data.md)). No route, field, permission or problem code |
 | 2026-12-01 | A held broken trade tried again (§6, §7.12): `POST /orders/{id}/fills/{fillId}/retry-break` under `transactions.adjust`, 204; refusals are 400 `errors.Status` ([features/broken-trade-retry.md](features/broken-trade-retry.md)). No field, permission or problem code |
+| 2026-12-01 | Advisory fee accrual (§3.1, §4.2, §6, §7.6, §7.9): `advisory-fee-runs.read` and `advisory-fee-runs.start`; `/fees/advisory-schedules` with a preview; `/fees/advisory-runs`; `GET /accounts/{accountId}/advisory-fee-accruals` and `…/advisory-fee-schedule`; `accruedAdvisoryFee` and `advisoryFeeAccruedThrough` on the account item; problem code `advisory_fee_schedule_in_effect` ([features/advisory-fee-accrual.md](features/advisory-fee-accrual.md)) |

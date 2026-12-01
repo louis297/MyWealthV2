@@ -65,7 +65,7 @@ A TenantAdmin sets, per quote currency, a trade fee schedule: marginal bands of 
 - Volume-based fee tiers (rate depends on traded volume over a period).
 - Client-supplied fee amounts or a per-trade fee override.
 - Platform default schedules inherited by tenants.
-- Per-Customer, per-Account or per-portfolio rates for trade fees (decided 2026-11-15: brokerage is agreed per firm, not per model portfolio). Which schedule applies to which Account is a roadmap step 4 question for advisory fees.
+- Per-Customer, per-Account or per-portfolio rates for trade fees (decided 2026-11-15: brokerage is agreed per firm, not per model portfolio). Which advisory fee schedule applies to which Account is answered by [advisory-fee-accrual.md](advisory-fee-accrual.md) R4: one per Tenant and Account currency.
 - GST on fees.
 - Realized gain reports. Lots.
 - Order lifecycle (placed, filled, cancelled, settled).
@@ -211,7 +211,7 @@ Request and response:
 | `TransactionCashLeg` | Entity (existing) | Adds `Role`. `Principal`: at most one per `(Transaction, Account)`. `Fee`: carries one `TransactionFeeDetail`. |
 | `FeeKind` | Enum | `Brokerage` = 0. Later kinds are added by their own specs. |
 | `TradeFeeSchedule` | Aggregate | Tenant, quote currency (immutable), `EffectiveFrom`, `Minimum`, `Cap`, `FeeBands`. `FeeFor(gross, decimalPlaces)` implements R8. Update and delete take the cut-off date and refuse a row in effect. |
-| `FeeBands` | Value object | Ordered `(From, RatePercent)` pairs; R5 shape. `Apply(amount)` returns the banded amount. Written to be reused by advisory fees (roadmap step 4). |
+| `FeeBands` | Value object | Ordered `(From, RatePercent)` pairs; R5 shape. `Apply(amount)` returns the banded amount. Reused unchanged by the advisory fee schedule ([advisory-fee-accrual.md](advisory-fee-accrual.md)). |
 | `TransactionFeeDetail` | Entity | Exactly one per `Fee` cash leg. Kind, schedule id, basis amount, fee, currency. At most one per `(Transaction, kind)`. Copied to a Reversal's matching leg. |
 | `Transaction` | Aggregate (existing) | `PostBuy` / `PostSell` take an optional `TradeFeeSchedule` and the quote currency's decimal places. `Reverse` copies roles and the fee detail. |
 
@@ -268,7 +268,7 @@ The cut-off date (R9) is computed in Application from posted `Buy` / `Sell` legs
 | PUT | `/fees/trade-schedules/{id}` | `fees.manage` | 204 | 400 / 401 / 403 / 404 / 409 |
 | DELETE | `/fees/trade-schedules/{id}` | `fees.manage` | 204 | 401 / 403 / 404 / 409 |
 
-`/fees` is a namespace prefix, like `/users` ([api-design.md](../api-design.md) §2): there is no `GET /fees`. Fee configuration and calculation resources live under it (later `/fees/advisory-schedules`). Fee **transactions** do not: a standalone fee type gets its own `POST /transactions/{action}` route (api-design §7.7). The Adviser Portal BFF allow-list adds the `/fees` prefix with the portal spec.
+`/fees` is a namespace prefix, like `/users` ([api-design.md](../api-design.md) §2): there is no `GET /fees`. Fee configuration and calculation resources live under it (`/fees/advisory-schedules` and `/fees/advisory-runs`, [advisory-fee-accrual.md](advisory-fee-accrual.md)). Fee **transactions** do not: a standalone fee type gets its own `POST /transactions/{action}` route (api-design §7.7). The Adviser Portal BFF allow-list adds the `/fees` prefix with the portal spec.
 
 List: optional `quoteCurrency`; SystemAdmin adds `tenantId`. Sort `quoteCurrency`, then `effectiveFrom`. Envelope `{ items, page, pageSize, totalCount }`; page default 1, size default 20, max 100. No `Idempotency-Key` (configuration, not a ledger write).
 
@@ -448,3 +448,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-28 | [tax-year-events.md](tax-year-events.md) | §11 Still open: brokerage and the cost base answered by roadmap Q10; GST stays open |
 | 2026-11-28 | [fif-income.md](fif-income.md) | §11 Still open: a fee is in the cost of a purchase and off the proceeds of a sale in FIF income |
+| 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | §2 Out: which advisory fee schedule applies to an Account is answered there. §5: `FeeBands` is reused. §8: `/fees/advisory-schedules` and `/fees/advisory-runs` exist |
