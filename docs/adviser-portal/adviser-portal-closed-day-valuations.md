@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Stored days of an External account
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-12-01
@@ -32,13 +32,13 @@ related:
 
 # Adviser Portal — Stored days of an External account
 
-Portal cut for the stored days of an External account. It is the first half of step 8 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §10.3: the rows **PA10** (the stored days of an External account, and the floor on the Period close page, in the Adviser Portal) and **PC3** (the stored days of an account held elsewhere, in the Customer Portal) of its §10.2. It consumes [features/closed-day-valuations.md](../features/closed-day-valuations.md) (accepted and landed 2026-11-30). Backend contracts live in that Feature Spec. This file owns the page scope, the field bindings and the acceptance in the Adviser Portal, and it carries the rows that PC3 adds to [customer-portal.md](../customer-portal/customer-portal.md) (point 1).
+Portal cut for the stored days of an External account. It is the first half of step 8 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §10.3: the rows **PA10** (the stored days of an External account, and the floor on the Period close page, in the Adviser Portal) and **PC3** (the stored days of an account held elsewhere, in the Customer Portal) of its §10.2. It consumes [features/closed-day-valuations.md](../features/closed-day-valuations.md) (accepted and landed 2026-11-30). Backend contracts live in that Feature Spec. This file owns the page scope, the field bindings and the acceptance in the Adviser Portal, and it wrote the rows that PC3 added to [customer-portal.md](../customer-portal/customer-portal.md) (point 1).
 
 Since closed-day-valuations the valuation run stores every closed day of an External account, and a reopening cannot move the close date back before a stored day. No page shows either. The chart of an account is drawn for a Custodial account only. "Value on a day" asks the valuation read for every day of an External account and never shows what was stored. The Period close page lets a TenantAdmin type any earlier date and learns of the floor from the 400, and it does not say that a close can be undone only until the next valuation run.
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (roadmap §10.3).
 
-**Status is `review`.** It is not a build contract. The sixteen points of "Points to confirm" are recommendations. The changes listed in "Changes to other docs" are a plan; they are made when this file is accepted.
+**Status is `accepted`** (2026-12-01). It is the build contract of this cut. The sixteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
 
 Backend prerequisites (landed):
 
@@ -235,21 +235,7 @@ The action is shown only when the Tenant has a close date **and** there is no `S
 
 ## Customer Portal rows (PC3)
 
-A plan while this file is in `review`. When it is accepted, the row below becomes a section "Stored days of an account held elsewhere" of [customer-portal.md](../customer-portal/customer-portal.md), C47 and C54 are changed in place, and this section keeps only the pointer.
-
-No call and no BFF prefix is added: `GET /accounts/{id}/valuations` and `GET /accounts/{id}/valuations/{date}` are the calls of C47 and C54, and they answer for an own External account (closed-day-valuations R19).
-
-| ID | Given | When | Then |
-| --- | --- | --- | --- |
-| C59 | A Customer with an External account whose `valuedThrough` is set | Account page | The chart of C47 for this account, titled "Value over the 90 days to 2026-03-31" with the day of `valuedThrough`, from the same call, with the Customer's words for an incomplete day. Under the title: "Shown up to 2026-03-31. Later days are added when your adviser's firm closes its records for them."; a Closed account shows the first sentence only. Each date of the "Show figures" table links to that day (C53). The "Held elsewhere" note is not repeated: it is under the "Custody" field (C17). An External account whose `valuedThrough` is `null` shows no chart and no sentence, as before. |
-
-Changed in place:
-
-| Row | Change |
-| --- | --- |
-| C47 | "An External account shows no chart." becomes "An External account: C59." |
-| C54 | The choice of the read is that of SD4: a stored day of an account of either custody mode shows its stored valuation, every other day the valuation read. The page has no read line, as before, so nothing else changes: a stored day of an External account shows the figures of C55 and C56 and the "Held elsewhere" note. |
-| "API calls used by the portal" | `GET /accounts/{id}/valuations/{date}`: the stored valuation of a stored day of an account of either custody mode. |
+The row of PC3 is C59, in the section "Stored days of an account held elsewhere" of [customer-portal.md](../customer-portal/customer-portal.md#stored-days-of-an-account-held-elsewhere), with C47 and C54 changed in place and the stored valuation of either custody mode in its calls. No call and no BFF prefix was added.
 
 ---
 
@@ -278,11 +264,11 @@ Do not re-prove here what the server decides: which days are stored, the first a
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative that is not taken.
+Accepted 2026-12-01 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
-1. **One portal spec for PA10 and PC3, in the Adviser Portal folder, and a second one for PA11 and PC4.** Recommended: the two halves of step 8 consume two Feature Specs that do not depend on each other, touch different pages, and can be accepted and built apart, as the two specs of step 5 were. Each carries its Customer Portal rows until it is accepted, as the valuation of a day spec did: rows added to the accepted contract now would be a build contract at once. Alternatives: one spec for the four rows; or rows written straight into the three page contracts.
+1. **One portal spec for PA10 and PC3, in the Adviser Portal folder, and a second one for PA11 and PC4.** Recommended: the two halves of step 8 consume two Feature Specs that do not depend on each other, touch different pages, and can be accepted and built apart, as the two specs of step 5 were. Each carried its Customer Portal rows until it was accepted, as the valuation of a day spec did: rows added to the accepted contract then would have been a build contract at once. Alternatives: one spec for the four rows; or rows written straight into the three page contracts.
 2. **An External account gets the chart only when it has a stored day.** Recommended: most firms never close a period, and their External accounts then look as they do today. A section that says "nothing is stored" on every External account explains a feature the firm does not use. Alternative: the section on every External account, with "No day is stored: an External account is stored for days in a closed period."
 3. **The title names the last stored day.** Recommended: `valuedThrough` of a Custodial account is two days old, so "the last 90 days" is close enough there. On an External account it is the close date at the latest, which can be months back, and "the last 90 days" would be wrong. Alternative: one title for both custody modes, "Value over 90 days", with the dates on the axis only.
 4. **The same window: 90 days up to `valuedThrough`.** Recommended: one call and one component for both custody modes, and "Value on a day" reaches every other day. Alternative: every stored day of an External account, which for an account with old history is thousands of rows over many pages.
@@ -301,7 +287,7 @@ Each point states the recommendation, written into the sections above, and the a
 
 ### Found while writing
 
-- **"An External account shows no chart" is written in three places**: D109 of [adviser-portal-dashboard.md](adviser-portal-dashboard.md), C47 of [customer-portal.md](../customer-portal/customer-portal.md), and the copies of both in [valuation-history](../features/valuation-history.md) §9. All three change when this file is accepted.
+- **"An External account shows no chart" is written in three places**: D109 of [adviser-portal-dashboard.md](adviser-portal-dashboard.md), C47 of [customer-portal.md](../customer-portal/customer-portal.md), and the copies of both in [valuation-history](../features/valuation-history.md) §9. All three changed when this file was accepted.
 - **The stored-through date is the close date in the usual case.** The first run after a close stores every closed day, so from the next day on a firm with an Open External account reads the third line: the close date cannot be moved back at all. The second line is seen between a later close and its run.
 - **Some firms keep the first or the second line for good.** A firm whose External accounts were all opened after the close date, or are all Closed with a last Transaction before it (closed-day-valuations R5), is never stored through the close date. The lines say what is stored, not what will be.
 - **The accounts list has no order by `valuedThrough`.** It is sorted by name, so the page cannot ask for the latest one. Point 9 is the way round it; point 8 names the server field that would remove it.
@@ -330,7 +316,7 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-12-01). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |

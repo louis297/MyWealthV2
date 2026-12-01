@@ -4,7 +4,7 @@ status: accepted
 phase: 3
 language: en
 created: 2026-11-02
-updated: 2026-11-30
+updated: 2026-12-01
 related:
   - README.md
   - ../adviser-portal/frontend-conventions.md
@@ -38,6 +38,7 @@ related:
   - ../features/cost-on-a-past-day.md
   - ../adviser-portal/adviser-portal-valuation-of-a-day.md
   - ../adviser-portal/adviser-portal-outside-date.md
+  - ../adviser-portal/adviser-portal-closed-day-valuations.md
 ---
 
 # Customer Portal
@@ -152,7 +153,7 @@ All routes are under `/api`. Policy and self-scope are enforced by the backend.
 | `GET /accounts/{id}/holdings` | Account detail | Own account or 404. |
 | `GET /accounts/{id}/cash-balance` | Account detail | Own account or 404. |
 | `GET /transactions?accountId=` | Account detail activity | Own account or 404. |
-| `GET /accounts/{id}/valuations/{date}` | Value on a day | The stored valuation of a stored day of a Custodial account. Own account or 404; a day not stored → 404. |
+| `GET /accounts/{id}/valuations/{date}` | Value on a day | The stored valuation of a stored day of an account of either custody mode. Own account or 404; a day not stored → 404. |
 | `GET /accounts/{id}/valuation?date=` | Value on a day | Every other day, and a stored day that answers 404. Own account or 404. |
 | `GET /reports?scope=Customer` | Reports page | Granted + active only. |
 | `POST /reports/request` | Generate now | Body: `{ reportId, parameters }`. `parameters.customerId` = self. 202 `{ id }`. |
@@ -397,7 +398,7 @@ Field rules: [valuation-history](../features/valuation-history.md). No new BFF p
 | --- | --- | --- | --- |
 | C45 | Customer with a Custodial account | Dashboard | Under "Held on platform and elsewhere" (C14), a chart "Held on platform over time" from `GET /net-worth/funds-under-management` (self scope), 90 days, with the choice of 1 year. Above it: "In <reportingCurrency>, at each day's exchange rate. The latest two days are added once their prices are final." An incomplete day's point says "Some holdings could not be valued on this day." No Custodial account in the range → the chart is not shown. External accounts are not in it, and the "Held elsewhere" note (C14) is not repeated. |
 | C46 | Customer | Dashboard | Under the per-currency totals, "Total in <folded.currency>: <folded.total> at today's exchange rates", as D108, with "Not counted: <currency>" when a line is not folded. With one currency only, which is the reporting currency, the line is not shown. |
-| C47 | Customer with a Custodial account | Account page | The chart of D109, with the Customer's words for an incomplete day ("Some holdings could not be valued on this day.") and "Not valued yet. The first value appears two days after the account was opened." An External account shows no chart. Each date of the "Show figures" table links to that day (C53). |
+| C47 | Customer with a Custodial account | Account page | The chart of D109, with the Customer's words for an incomplete day ("Some holdings could not be valued on this day.") and "Not valued yet. The first value appears two days after the account was opened." An External account: C59. Each date of the "Show figures" table links to that day (C53). |
 
 ---
 
@@ -437,9 +438,17 @@ Route: `/accounts/:id/valuation`, Customer, read only: the value of one day of a
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
 | C53 | A Customer | Account page | A link "Value on a day" at the Holdings heading, on a Custodial and an External account, Open or Closed, opens `/accounts/:id/valuation`. In the "Show figures" table of the chart (C47) each date links to that day. |
-| C54 | A Customer | `/accounts/:id/valuation` | The day picker, the day line and the checks of VD2 and VD3, and the choice of the read of VD4 and VD5: a stored day of a Custodial account shows its stored valuation, every other day the valuation read. There is no read line and no link to the other read (VD6, VD7). An External account shows the "Held elsewhere" note of C14, word for word. A day after the last final day shows "The prices of the last two days can still change." Another Customer's account id shows "Not found". |
+| C54 | A Customer | `/accounts/:id/valuation` | The day picker, the day line and the checks of VD2 and VD3, and the choice of the read of VD4 and VD5 as SD4 of [adviser-portal-closed-day-valuations](../adviser-portal/adviser-portal-closed-day-valuations.md) changed it: a stored day of an account of either custody mode shows its stored valuation, every other day the valuation read. There is no read line and no link to the other read (VD6, VD7). An External account shows the "Held elsewhere" note of C14, word for word. A day after the last final day shows "The prices of the last two days can still change." Another Customer's account id shows "Not found". |
 | C55 | A Customer | The page, the figures | "Cash", "Holdings" and "Total" in the account's currency, and a table: Holding (symbol and name), Quantity (`quantity` alone), Price and Value as VD9, Cost, Average cost, and "Gain or loss" (`unrealisedGain`; a loss has a minus sign). A line that is not `Valued` shows "Could not be valued on this day." whatever its status. With `complete` `false` the page says "Some holdings could not be valued on this day. The total leaves them out." With no line: "No holdings on this day." |
 | C56 | A Customer | The page, the cost | A line with `costStatus` `WalkFault` or `NotRecorded` shows "Not available" under Cost, and the page says once "The cost of some holdings is not available for this day. Contact your adviser." Under a table with at least one line: "Cost and gain or loss are in the currency each holding is priced in. A gain or loss is the value less the cost on this day; nothing has been sold." Amounts are shown as sent, grouped, as on the chart of C47. |
+
+### Stored days of an account held elsewhere
+
+Page scope, field bindings and the Adviser's words: [adviser-portal-closed-day-valuations](../adviser-portal/adviser-portal-closed-day-valuations.md) (SD1–SD16). Field rules: [closed-day-valuations](../features/closed-day-valuations.md) R19, R20. No call and no BFF prefix is added: `GET /accounts/{id}/valuations` and `GET /accounts/{id}/valuations/{date}` are the calls of C47 and C54, and they answer for an own External account.
+
+| ID | Given | When | Then |
+| --- | --- | --- | --- |
+| C59 | A Customer with an External account whose `valuedThrough` is set | Account page | The chart of C47 for this account, titled "Value over the 90 days to 2026-03-31" with the day of `valuedThrough`, from the same call, with the Customer's words for an incomplete day. Under the title: "Shown up to 2026-03-31. Later days are added when your adviser's firm closes its records for them."; a Closed account shows the first sentence only. Each date of the "Show figures" table links to that day (C53). The "Held elsewhere" note is not repeated: it is under the "Custody" field (C17). An External account whose `valuedThrough` is `null` shows no chart and no sentence, as before. |
 
 ### Outside date booking
 
@@ -496,3 +505,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-30 | [adviser-portal-valuation-of-a-day](../adviser-portal/adviser-portal-valuation-of-a-day.md) | Current slice, Routes: `/accounts/:id/valuation`. API calls used by the portal: the two reads. C47: the dates of the figures table link to the day. Value on a day (C53–C56) |
 | 2026-11-30 | [adviser-portal-outside-date](../adviser-portal/adviser-portal-outside-date.md) | Instants: the exception. C29: the line of C58. Outside date booking (C57, C58) |
 | 2026-11-30 | [closed-tax-year](../features/closed-tax-year.md) | Still open: the PDFs say whether the tax year is closed; the form does not mark it |
+| 2026-12-01 | [adviser-portal-closed-day-valuations](../adviser-portal/adviser-portal-closed-day-valuations.md) | API calls used by the portal: the stored valuation of either custody mode. C47: an External account is C59. C54: the read of SD4. Stored days of an account held elsewhere (C59) |

@@ -53,7 +53,7 @@ Backend prerequisites (landed):
 - The 400 of a hand entry dated in the closed period, under `errors.BookedAt`, and the 400 of a reverse of a Transaction booked there, under the empty key (period-close R14, R20, R34).
 - `break.holdReason` `PeriodClosed` on the fill item (period-close R22).
 - The BFF prefix `/period-close` ([bff-adviser-portal.md](../features/bff-adviser-portal.md) §8.3).
-- Since [closed-day-valuations](../features/closed-day-valuations.md) (accepted 2026-11-30): a reopening to before the stored-through date, the latest `valuedThrough` of the Tenant's External accounts, or to `null` while there is one, → 400 `errors.ClosedThrough` (its R15, R25). The page shows the message under the date, as every 400 with that key (CL7), and does not name the floor before the click.
+- Since [closed-day-valuations](../features/closed-day-valuations.md) (accepted 2026-11-30): a reopening to before the stored-through date, the latest `valuedThrough` of the Tenant's External accounts, or to `null` while there is one, → 400 `errors.ClosedThrough` (its R15, R25). The page shows the message under the date, as every 400 with that key (CL7). Since [adviser-portal-closed-day-valuations](adviser-portal-closed-day-valuations.md) (accepted 2026-12-01) the page also works out the stored-through date from `GET /accounts?custodyMode=External` and names the floor before the click (SD9–SD16).
 
 Session stays the BFF cookie. All calls go through `/api`.
 
@@ -133,11 +133,13 @@ The examples below use the close date `2026-03-31` and a browser in New Zealand,
 | `closedThrough` `null` | "No period is closed." |
 | `closedThrough` a date | "Closed through 2026-03-31 UTC." and "No transaction can be entered or reversed with a booked time before 2026-04-01 13:00." |
 
+Under it, for a firm with at least one External account, the line of the stored days of External accounts: none stored yet, stored through a day before the close date, or stored through the close date ([adviser-portal-closed-day-valuations](adviser-portal-closed-day-valuations.md), "The Period close page: the stored days", SD10).
+
 ### Change form (`POST /period-close/changes`)
 
 | Field | Binding | Rules shown in the form |
 | --- | --- | --- |
-| Close through | `closedThrough`, a date input | Required. The latest date offered is the last final day. Not the current close date. |
+| Close through | `closedThrough`, a date input | Required. The latest date offered is the last final day. Not the current close date. Not earlier than the stored-through date, which is also the input's `min` (SD11). |
 | Note | `note` | Up to 200 characters after the trim. Optional on a close, required on a reopening. A blank note is sent as `null`. |
 
 The page works out the kind from the current close date and the date typed (period-close R8):
@@ -149,6 +151,8 @@ The page works out the kind from the current close date and the date typed (peri
 
 Help text under the date: "Dates are UTC days. The latest day you can close is 2026-04-08: a day can be closed two days after it ends. To close a New Zealand tax year, close through its 31 March." Under the form: "Closing does not check the ledger. Run the ledger check first: a holding with a fault in a closed period cannot be corrected until the close date is moved back." "Run the ledger check" is a link to `/ledger-check` ([adviser-portal-ledger-check](adviser-portal-ledger-check.md) LC16). The page reads no check.
 
+For a firm with at least one External account the help under the form starts with "A close can be undone until the valuation run has stored its days, which it does once a day at 13:00 UTC.", and the Review of a close ends with the sentence about the next valuation run (SD13).
+
 The page checks these rules before Review, and still shows any server `errors` at the same fields.
 
 Review, for a close: "Close through 2026-03-31 UTC. No transaction can then be entered or reversed with a booked time before 2026-04-01 13:00. The change is recorded with your name." For a reopening: "Move the close date back from 2026-03-31 UTC to 2026-02-28 UTC. Transactions booked from 2026-03-01 13:00 on can be entered and reversed again. The change is recorded with your name and your note."
@@ -157,7 +161,7 @@ Confirm posts `{ closedThrough, note }`. The body has no `tenantId`, and the req
 
 ### Remove the close date
 
-A "Remove the close date" action, shown only when the Tenant has a close date. It opens a dialog: "Remove the close date? Every period is open again: a transaction of any date can be entered and reversed. The change is recorded with your name and your note." with a required "Why" input. Confirm posts `{ "closedThrough": null, "note": "<the note>" }`.
+A "Remove the close date" action, shown only when the Tenant has a close date and no day of an External account is stored (SD12). It opens a dialog: "Remove the close date? Every period is open again: a transaction of any date can be entered and reversed. The change is recorded with your name and your note." with a required "Why" input. Confirm posts `{ "closedThrough": null, "note": "<the note>" }`.
 
 ### Changes list (`GET /period-close/changes?page=&pageSize=20`)
 
@@ -205,13 +209,13 @@ The fills table of `/orders/:id` (D77) gains one label: `PeriodClosed` "The trad
 | ID | Behaviour |
 | --- | --- |
 | CL1 | A TenantAdmin sees "Period close" in the nav, after Transactions. An Adviser does not, and `/period-close` renders `/forbidden` for an Adviser. |
-| CL2 | `/period-close` shows the close date now from the Tenant item: "No period is closed." for `null`; for a date, "Closed through 2026-03-31 UTC." with the sentence that names the first open instant in local time. |
-| CL3 | The change form has a date input whose latest date is the last final day, and a note. Under the date it shows the line of a close or of a reopening, worked out from the current close date and the typed date, and the note label follows the kind. |
-| CL4 | The form does not open Review while the date is missing, later than the last final day or equal to the current close date, while a reopening has no note, or while the note is longer than 200 characters. Each case shows its message at its field. |
-| CL5 | Review shows the sentence of a close or of a reopening. Confirm sends `POST /period-close/changes` with `{ closedThrough, note }`, a blank note as `null`, no `tenantId` and no `Idempotency-Key`. Confirm is disabled while the request is in flight. |
+| CL2 | `/period-close` shows the close date now from the Tenant item: "No period is closed." for `null`; for a date, "Closed through 2026-03-31 UTC." with the sentence that names the first open instant in local time. Under it the line of the stored days of External accounts (SD10). |
+| CL3 | The change form has a date input whose latest date is the last final day and whose earliest date is the stored-through date, when there is one (SD11), and a note. Under the date it shows the line of a close or of a reopening, worked out from the current close date and the typed date, and the note label follows the kind. |
+| CL4 | The form does not open Review while the date is missing, later than the last final day, earlier than the stored-through date (SD11) or equal to the current close date, while a reopening has no note, or while the note is longer than 200 characters. Each case shows its message at its field. |
+| CL5 | Review shows the sentence of a close or of a reopening, and for a firm with an External account the Review of a close ends with the sentence about the valuation run (SD13). Confirm sends `POST /period-close/changes` with `{ closedThrough, note }`, a blank note as `null`, no `tenantId` and no `Idempotency-Key`. Confirm is disabled while the request is in flight. |
 | CL6 | On 201 the page reads the Tenant item again, reloads the list from its first page, clears the form and shows "Closed through 2026-03-31 UTC." or "The close date is now 2026-02-28 UTC." The close date line of CL2 shows the new date. |
 | CL7 | A 400 with `errors.ClosedThrough` is shown under the date and one with `errors.Note` under the note; the form stays as typed. A 403 shows "Only a firm administrator can change the close date." |
-| CL8 | "Remove the close date" is shown only when the Tenant has a close date. Its dialog needs a note. Confirm sends `{ "closedThrough": null, "note" }`. On 201 the page behaves as CL6 and shows "The close date was removed." |
+| CL8 | "Remove the close date" is shown only when the Tenant has a close date and there is no stored-through date (SD12). Its dialog needs a note. Confirm sends `{ "closedThrough": null, "note" }`. On 201 the page behaves as CL6 and shows "The close date was removed." |
 | CL9 | The list shows `GET /period-close/changes` with the columns above, the newest first, 20 to a page. A Tenant with no change shows "The close date has never been changed." |
 | CL10 | On an External account of a Tenant with a close date, the "Booked at" input of the transaction form, the transfer form and the convert form shows the hint and has the first open instant as its `min`. With no close date, and on a Custodial account, the forms are as before. |
 | CL11 | A "Booked at" before the first open instant shows its message at the input and sends no request: `2026-04-01 12:59` is refused and `2026-04-01 13:00` is sent as `2026-04-01T00:00:00Z`. A 400 with `errors.BookedAt` is shown under the input. |
@@ -246,6 +250,8 @@ Do not re-prove here what the server decides: the last final day, the kind of a 
 | The date removed | The close date was removed. |
 | 403 on a change | Only a firm administrator can change the close date. |
 | "Booked at" in the closed period (form check) | Booked at must be 2026-04-01 13:00 or later. The period is closed through 2026-03-31 UTC. |
+
+The messages of the stored days of External accounts are in [adviser-portal-closed-day-valuations](adviser-portal-closed-day-valuations.md), "Messages".
 
 ---
 
@@ -284,7 +290,6 @@ Accepted 2026-11-30 as recommended. Each point states the choice, written into t
 - A closed mark on a Transaction that D27 would not let a person reverse anyway.
 - The "Try again" action on a break held with `PeriodClosed` (roadmap PA13; [broken-trade-retry](../features/broken-trade-retry.md)). The route can be called through the BFF already. The sentence of CL14 stays true until then: a reopening does not reverse the trade by itself.
 - A sentence before a close that a closed day keeps the prices and the rates it was closed with, and that a figure with no price or rate then stays so until a reopening (roadmap PA12; [closed-day-market-data](../features/closed-day-market-data.md) R14).
-- The earliest date a reopening can choose, and that a close can be undone only until the next valuation run has stored its days (roadmap PA10; closed-day-valuations R15, R17). The Review step still says that transactions can be entered and reversed again, which stays true for an accepted reopening.
 
 ---
 

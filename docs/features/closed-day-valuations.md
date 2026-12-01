@@ -224,7 +224,7 @@ What the examples show:
 | R19 | **The stored valuation reads.** `GET /accounts/{id}/valuations` and `GET /accounts/{id}/valuations/{date}` answer the stored days of an External account, with the items of valuation-run R17 and R18. An External account with no stored day answers an empty page, and a day that is not stored → 404, as today. Whoever may read the Account sees every field, the Customer too. |
 | R20 | **The account item.** `valuedThrough` is the last day stored, for an Account of either custody mode; `null` before the first. |
 | R21 | **The valuation read does not change.** `GET /accounts/{id}/valuation?date=` works a day out from the ledger, the prices and the rates as they stand, for any day, stored or not (account-valuation R20). |
-| R22 | **Other reads do not change.** The funds under management series counts Custodial accounts only (valuation-history R4). Net worth is a figure of now. The Adviser Balances Report of a past date keeps the valuation read for an External account (valuation-history R17). The run item and the Tenant item keep their fields. The portal pages read the custody mode and show no stored day of an External account until a page row says so (§9). What each does with the new rows is a follow-up to its own spec. |
+| R22 | **Other reads do not change.** The funds under management series counts Custodial accounts only (valuation-history R4). Net worth is a figure of now. The Adviser Balances Report of a past date keeps the valuation read for an External account (valuation-history R17). The run item and the Tenant item keep their fields. The portal pages showed no stored day of an External account until a page row said so; [adviser-portal-closed-day-valuations](../adviser-portal/adviser-portal-closed-day-valuations.md) is that row (§9). What each does with the new rows is a follow-up to its own spec. |
 | R23 | **A close stores nothing.** `POST /period-close/changes` writes the date and its record, as before (period-close R28). The run stores, later. A close still reads no ledger (period-close R10). |
 | R24 | **Existing data.** No posted row and no stored valuation is changed. The script drops one CHECK. No day is stored by the deploy. A Tenant that already has a close date gets the closed days of its External accounts stored by the first run after the deploy, and has its floor from then on (R17). |
 | R25 | **Refusals.** One refusal is added, a 400 with the message below under `errors.ClosedThrough`. No problem code. Nothing is written. The date is a UTC date. |
@@ -411,11 +411,11 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 None in this slice.
 
-- **Adviser Portal, Period close page** ([adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md)). A refused reopening shows the message of R25 under the date, as every 400 with `errors.ClosedThrough` does (its CL7). The page still says that a reopening lets transactions be entered again, and does not name the floor before the click. A line about it is page contract work.
-- **Both portals, the account page and "Value on a day".** The chart of stored days is shown for a Custodial account only (D109, C47), and "Value on a day" uses the valuation read for every day of an External account (VD4 of [adviser-portal-valuation-of-a-day](../adviser-portal/adviser-portal-valuation-of-a-day.md)). Both keep working and do not show the new rows. The chart and the stored day of an External account are page contract work.
+- **Adviser Portal, Period close page** ([adviser-portal-period-close](../adviser-portal/adviser-portal-period-close.md)). A refused reopening shows the message of R25 under the date, as every 400 with `errors.ClosedThrough` does (its CL7). Since [adviser-portal-closed-day-valuations](../adviser-portal/adviser-portal-closed-day-valuations.md) (accepted 2026-12-01) the page works out the stored-through date from the list of External accounts, names it, bounds the date of a reopening by it, and says when the next valuation run starts (SD9–SD16).
+- **Both portals, the account page and "Value on a day".** An External account that has a stored day gets the chart of D109 and C47, and "Value on a day" shows the stored valuation of a stored day of either custody mode ([adviser-portal-closed-day-valuations](../adviser-portal/adviser-portal-closed-day-valuations.md) SD1–SD8, C59, C54).
 - **Back Office.** The "Valuation runs" section (BO34, BO35) does not change. Its counts cover both custody modes.
 
-The page work is rows PA10 and PC3 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §10.2. Both BFFs already proxy the prefix `/accounts`, and the Adviser Portal BFF the prefix `/period-close`.
+The page work is rows PA10 and PC3 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §10.2, written in [adviser-portal-closed-day-valuations](../adviser-portal/adviser-portal-closed-day-valuations.md) (accepted 2026-12-01). Both BFFs already proxy the prefix `/accounts`, and the Adviser Portal BFF the prefix `/period-close`.
 
 ### 9.1 Seeds and hosting
 
@@ -494,7 +494,7 @@ Still open, not this slice:
 - The Adviser Balances Report of a past date from the stored days of External accounts
 - A guard on price and rate rows of a closed day (roadmap LF3): [closed-day-market-data](closed-day-market-data.md) (accepted 2026-12-01)
 - The ledger check for a TenantAdmin before a close (roadmap LF4)
-- The chart and the stored day of an External account in both portals, and the floor on the Period close page (roadmap PA10, PC3)
+- The chart and the stored day of an External account in both portals, and the floor on the Period close page (roadmap PA10, PC3): [adviser-portal-closed-day-valuations](../adviser-portal/adviser-portal-closed-day-valuations.md) (accepted 2026-12-01)
 - Moving the manual run to the `worker` queue (valuation-run point 7)
 
 ---
