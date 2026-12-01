@@ -38,7 +38,22 @@ Since closed-day-valuations the valuation run stores every closed day of an Exte
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (roadmap §10.3).
 
-**Status is `accepted`** (2026-12-01). It is the build contract of this cut. The sixteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
+**Status is `accepted`** (2026-12-01). It is the build contract of this cut. The sixteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. Landed 2026-12-01.
+
+Notes from landing:
+
+- The chart is `AccountValueSection.tsx` in `src/AdviserPortal/src/features/accounts/` and in `src/CustomerPortal/src/features/accounts/`. `AccountDetailPage.tsx` of each portal shows it for a Custodial account or when `valuedThrough` is set. The title of an External account is also the label of the SVG and of the figures table.
+- The choice of the read is `whichRead` in `features/accountValuation/valuationDay.ts` (Adviser Portal) and `readsStored` in `features/accounts/valuationDay.ts` (Customer Portal). Both read `valuedThrough` alone; `custodyMode` stays in their parameter type. The read line is `ReadLine` in `AccountValuationPage.tsx`. It gets `fellBack`, so a stored 404 of an External account says "There is no stored valuation of this day." (SD8).
+- The stored-through date is the query `getStoredDays` in `features/periodClose/storedThrough.ts`, with the hook `useStoredDays`. It reads the pages with a `queryFn` loop, as `features/fees/feesApi.ts` does, with `keepUnusedDataFor: 0` and `refetchOnMountOrArgChange`. It is asked once the Tenant item has answered, and its argument is the close date. So after a 201 the read happens again because the close date changed, and after a 400 on `ClosedThrough` the page calls `refetch`. A read that is pending or failed gives no line, no `min` and no change to the Remove action (SD15).
+- `nextValuationRun` and `nextValuationRunText` are in `features/periodClose/closedPeriod.ts`: the first 13:00 UTC that is not before the browser clock.
+- The sentence about undoing a close starts the help under the form, in the same block as "Closing does not check the ledger." (SD13).
+- Tests:
+  - `AccountDetailPage.test.tsx`, block D109 (SD1–SD3).
+  - `AccountValuationPage.test.tsx`, "which read" (SD4, SD8), and "the stored days of an External account" (SD5–SD8), with the E1 example of 20 March 2026.
+  - `valuationDay.test.ts` and `closedPeriod.test.ts`.
+  - `PeriodCloseStoredDays.test.tsx` (SD9–SD16). The fixture of `PeriodClosePage.test.tsx` now answers a firm with no External account.
+  - In the Customer Portal: `portal.test.tsx` (C47, C59), and `AccountValuationPage.test.tsx` with `valuationDay.test.ts` (C54).
+- Found while landing: the day picker test of the Customer Portal "Value on a day" page failed now and then. It clicked Show before the first read had gone out. It now waits for that read (own commit).
 
 Backend prerequisites (landed):
 
