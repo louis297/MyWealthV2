@@ -193,8 +193,10 @@ describe("Customer Portal Value on a day", () => {
 
     it("puts the chosen day in the address, and moves a day back and forward", async () => {
       const { router, reads } = renderPage(`${pagePath}?date=2026-03-25`, external());
+      // The first read goes out once the account item has answered; a day chosen before that would skip it.
+      await waitFor(() => expect(reads()).toEqual(["/valuation?date=2026-03-25"]));
 
-      fireEvent.change(await screen.findByLabelText("Day (UTC)"), { target: { value: "2026-03-20" } });
+      fireEvent.change(screen.getByLabelText("Day (UTC)"), { target: { value: "2026-03-20" } });
       fireEvent.click(screen.getByRole("button", { name: "Show" }));
       await waitFor(() => expect(router.state.location.search).toBe("?date=2026-03-20"));
 
