@@ -160,6 +160,7 @@ public class GenerateCustomerFifTests : TestBase
         var text = Text(await ReadFileAsync(world.Tenant.PublicId, executionId));
         text.ShouldContain("Ledger closed through 2026-03-31 (UTC): this tax year is closed.");
         text.ShouldContain("The ledger is closed through 2026-03-31 (UTC), which covers this tax year.");
+        text.ShouldContain("and a price or a rate that is added later is not used.");
         text.ShouldContain("or when the period is opened again.");
         text.ShouldNotContain("reversed after that time");
         text.ShouldContain("FIF income, comparative value method: 1740.87");

@@ -226,9 +226,10 @@ public static partial class CustomerFifReport
                 statements.Add(Text(CustomerTransactionsPdf.ExternalNote));
             statements.Add(Text("Both methods are shown. A person uses one method for all the holdings the totals cover in a tax year. The choice is yours."));
             statements.Add(Text("Amounts in another currency are converted to New Zealand dollars at the exchange rate of their day. Section 8 lists every price and rate used."));
-            // Closed-tax-year R9: statement 7 has a second form for a closed tax year.
+            // Closed-tax-year R9: statement 7 has a second form for a closed tax year; closed-day-market-data R13: it no
+            // longer names a price or a rate as a cause.
             statements.Add(Text(Year is { Closed: true, ClosedThrough: { } closedThrough }
-                ? $"This report shows the ledger as it was read at the time above. The ledger is closed through {Date(closedThrough)} (UTC), which covers this tax year. While it stays closed, no transaction of this tax year or of an earlier one can be entered, changed in date or reversed. A report made later for the same tax year can still differ when a price or a rate is added, when a holding is classified differently, or when the period is opened again."
+                ? $"This report shows the ledger as it was read at the time above. The ledger is closed through {Date(closedThrough)} (UTC), which covers this tax year. While it stays closed, no transaction of this tax year or of an earlier one can be entered, changed in date or reversed, and a price or a rate that is added later is not used. A report made later for the same tax year can still differ when a holding is classified differently, or when the period is opened again."
                 : "This report shows the ledger as it was read at the time above. A report made later for the same tax year can differ, when a transaction is entered, changed in date or reversed after that time, or when a price or a rate is added."));
             return new CustomerFifSection("2. About this report", statements);
         }

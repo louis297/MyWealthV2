@@ -143,7 +143,7 @@ public class GenerateCustomerIncomeSummaryTests : TestBase
         var text = Text(await ReadFileAsync(world.Base.Tenant.PublicId, executionId));
         text.ShouldContain("Ledger closed through 2026-03-31 (UTC): this tax year is closed.");
         text.ShouldContain("The ledger is closed through 2026-03-31 (UTC), which covers this tax year.");
-        text.ShouldContain("no payment of this tax year can be entered, changed in date or reversed.");
+        text.ShouldContain("no payment of this tax year can be entered, changed in date or reversed, and a rate that is added later is not used.");
         text.ShouldNotContain("reversed after that time");
         text.ShouldContain("1164.95");
     }
