@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.AdvisoryFees;
+using MyWealthV2.Application.AdvisoryFees.Runs;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -89,6 +90,38 @@ internal static class AdvisoryFeeDb
         await db.SaveChangesAsync();
         return await scope.ServiceProvider.GetRequiredService<IAccountAdvisoryFee>()
             .AccrueThroughAsync(account, throughDate, run, CancellationToken.None);
+    }
+
+    /// <summary>Runs <see cref="IRunAdvisoryFees"/> for one Tenant, as the daily job or a manual run would.</summary>
+    public static async Task<AdvisoryFeeRun> RunAsync(
+        int tenantId,
+        DateOnly throughDate,
+        AdvisoryFeeRunTrigger trigger = AdvisoryFeeRunTrigger.Scheduled,
+        int? ranByUserId = null)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        return await scope.ServiceProvider.GetRequiredService<IRunAdvisoryFees>()
+            .RunAsync(tenantId, throughDate, trigger, ranByUserId, CancellationToken.None);
+    }
+
+    /// <summary>Removes the stored valuation of one day, so the accrual of the account fails on it (R20).</summary>
+    public static async Task DeleteStoredAsync(Guid accountId, DateOnly day)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DELETE FROM [StoredValuations]
+            WHERE [ValuationDate] = {day.ToDateTime(TimeOnly.MinValue)}
+              AND [AccountId] = (SELECT [Id] FROM [Accounts] WHERE [PublicId] = {accountId})
+            """);
+    }
+
+    /// <summary>Sets the status of a person straight in the database.</summary>
+    public static async Task SetUserStatusAsync(Guid userId, UserStatus status)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE [Users] SET [Status] = {(int)status} WHERE [PublicId] = {userId}");
     }
 
     public static async Task<List<AdvisoryFeeAccrual>> RowsAsync(Guid accountId)
