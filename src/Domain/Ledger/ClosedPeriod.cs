@@ -27,7 +27,21 @@ public static class ClosedPeriod
     /// </summary>
     public static DateTimeOffset? ClosedSince(
         IReadOnlyList<(DateOnly? ClosedThroughAfter, DateTimeOffset ChangedAt)> changes,
-        DateOnly day) => null;
+        DateOnly day)
+    {
+        DateTimeOffset? since = null;
+        for (var index = changes.Count - 1; index >= 0; index--)
+        {
+            if (changes[index].ClosedThroughAfter is not { } closedThrough || closedThrough < day)
+            {
+                break;
+            }
+
+            since = changes[index].ChangedAt;
+        }
+
+        return since;
+    }
 
     /// <summary>The first instant of the open period: 00:00 UTC of the day after <paramref name="closedThrough"/>.</summary>
     public static DateTimeOffset OpensAt(DateOnly closedThrough) => LedgerDay.End(closedThrough);
