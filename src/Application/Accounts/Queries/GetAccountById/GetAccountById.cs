@@ -40,8 +40,10 @@ public class GetAccountByIdQueryHandler(IApplicationDbContext db, ICurrentUser c
         var accrued = await Interest.Accruals.AccruedInterest.UnpostedAsync(db, [row.account.Id], cancellationToken);
         var unsettled = await AccountCash.UnsettledAsync(db, row.account.Id, cancellationToken);
         var dividends = await CorporateActions.PendingDividends.CountAsync(db, [row.account.Id], cancellationToken);
+        var advisoryFee = await AdvisoryFees.Accruals.AccruedAdvisoryFee.UncollectedAsync(db, [row.account.Id], cancellationToken);
         return AccountDto.From(
             row.account, row.tenant, row.customer, cashBalance, reserved, closures.GetValueOrDefault(row.account.Id),
-            accrued.GetValueOrDefault(row.account.Id), unsettled, dividends.GetValueOrDefault(row.account.Id));
+            accrued.GetValueOrDefault(row.account.Id), unsettled, dividends.GetValueOrDefault(row.account.Id),
+            advisoryFee.GetValueOrDefault(row.account.Id));
     }
 }

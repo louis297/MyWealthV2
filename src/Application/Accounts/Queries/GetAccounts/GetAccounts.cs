@@ -157,6 +157,7 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
         var closures = await AccountClosureReader.LatestAsync(db, accountIds, cancellationToken);
         var accrued = await Interest.Accruals.AccruedInterest.UnpostedAsync(db, accountIds, cancellationToken);
         var dividends = await CorporateActions.PendingDividends.CountAsync(db, accountIds, cancellationToken);
+        var advisoryFees = await AdvisoryFees.Accruals.AccruedAdvisoryFee.UncollectedAsync(db, accountIds, cancellationToken);
 
         return new PagedList<AccountDto>
         {
@@ -169,7 +170,8 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
                 closures.GetValueOrDefault(row.account.Id),
                 accrued.GetValueOrDefault(row.account.Id),
                 unsettled.GetValueOrDefault(row.account.Id),
-                dividends.GetValueOrDefault(row.account.Id))).ToList(),
+                dividends.GetValueOrDefault(row.account.Id),
+                advisoryFees.GetValueOrDefault(row.account.Id))).ToList(),
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = totalCount
