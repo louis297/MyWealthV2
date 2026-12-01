@@ -24,6 +24,8 @@ related:
   - ../features/transaction-source.md
   - ../features/outside-date-booking.md
   - ../features/period-close.md
+  - ../features/accounts.md
+  - ../features/rebalances.md
   - ../adr/0020-account-custody-mode.md
   - ../adviser-portal/adviser-portal-fees.md
 ---
@@ -40,6 +42,7 @@ How to use this document:
 - Names in this file are working names. They become glossary terms only when a spec adopts them.
 - The decisions in §7.1 were confirmed in discussion on 2026-12-01. The questions in §7.2 are open; each has a recommendation, and the spec that first needs one settles it.
 - The order in §8 is a recommendation. Change it here when a decision changes it. When an item gets a spec, or lands, update its row in §8.
+- §10 lists what a review of this plan changed before the first spec was written.
 
 ---
 
@@ -67,6 +70,8 @@ How to use this document:
 | Cash a write may lower | Available cash = cash minus reserved cash (open withdrawals, live buy orders). Every write that lowers cash is refused when it would leave available cash below 0 | withdrawals R35–R36, api-design |
 | Firm's money in the trust account | Trade fees stay in the trust account as the known difference `TradeFees`. When the firm moves them out by hand, the bank's debit line goes to suspense and a TenantAdmin ignores it with a note | trade-settlement R25 |
 | Closure | A final advisory fee step before the payout was left for this step | account-closure §2 Out, §11 point 1 |
+| Who reads a fee schedule | `fees.read`: SystemAdmin, TenantAdmin, Adviser. `fees.manage`: SystemAdmin, TenantAdmin. A Customer has neither, and no route shows a Customer a rate | trade-fees R3, api-design §3.1 |
+| An assigned account | On an Account with an Active portfolio assignment only its rebalance places orders; an Adviser cannot sell by hand. A rebalance is started by a person | rebalances R5, R24 |
 | Fees page | Adviser Portal `/fees` with one tab, Trade fees | adviser-portal-fees |
 
 ---
@@ -95,10 +100,12 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 | P2 | **Custodial accounts only.** | ADR 0020: the fee is deducted from cash the platform controls. An External account's assets are not under the firm's control on the platform. |
 | P3 | **One schedule per Tenant and currency.** No per-Customer or per-Account price in the first version. | Decided 2026-12-01 (§7.1 D2): a firm has one standard price list; fee plans assigned per Customer come later. |
 | P4 | **A day is a UTC date**, as for the valuation and the interest run. | One rule for every date-driven job. |
-| P5 | **Accrue once, post once.** At most one accrual per account and day, written once. At most one fee posting per account and period. | The interest run pattern (interest-run R18–R19). |
+| P5 | **Accrue once, post once.** At most one accrual per account and day, written once. Each accrual is posted at most once; a run after missed periods posts them in one Transaction per account. | The interest run pattern (interest-run R18–R19, R21). |
 | P6 | **The customer ledger never goes below 0 for a fee.** A fee that cannot be taken is owed, outside the ledger. | Available cash may not go below 0 through a write (withdrawals R36). |
 | P7 | **Every fee can be traced to its run.** The fee leg names its fee kind and its run. | A later fee sweep (§6) must name the runs it pays out, and step 5 must find fees. |
 | P8 | **Worked example first.** Each item is worked by hand in a spreadsheet before its spec is written, and the numbers become the tests. | The working method of future-plans §1. |
+| P9 | **A rate is known before its first day.** A schedule row starts on a day after the day it is written, and never changes from its first day on. No day is charged at a rate set afterwards. | The accrual of a day is written two days later (P1). Without this rule a row written today could reprice yesterday. |
+| P10 | **A rate is the fee before any tax on it.** The schedule, the accrual and the unpaid fee are amounts before GST. Whether GST is added is decided when the fee is posted (Q3). | An accrual is stored once (P5), so it must not depend on a tax answer that AF2 gives. |
 
 ### 4.1 Worked example (illustration, not a contract)
 
@@ -115,11 +122,18 @@ Schedule in NZD, marginal bands: 1.00 % up to 500,000; 0.75 % from 500,000 to 1,
 
 ### AF1. Advisory fee schedule and daily accrual
 
-- **What:** the Tenant's advisory fee schedule per currency (marginal fee bands, effective from a date, never changed once in effect, pending before that), its preview, and the daily accrual of every Custodial account from its stored valuations. A read of an account's accruals. No posting.
-- **Changes:** a schedule resource beside the trade fee schedules, with `fees.read` (TenantAdmin, Adviser) and `fees.manage` (TenantAdmin), and the same cut-off date rule; an accrual row per account and day (the day, the stored valuation it read, its total, the schedule used, the effective annual rate, the amount, whether the day was complete); an `AdvisoryFeeAccruedThrough` marker per account, never later than `ValuedThrough`; a daily `worker` job after the valuation run, catch-up after a missed day, and a SystemAdmin run through a date, as the interest run; isolation tests; outside-date-booking R6 gains the new through date (its R8).
+- **What:** the Tenant's advisory fee schedule per currency (marginal fee bands, effective from a date, never changed once in effect, pending before that), its preview, and the daily accrual of every Custodial account from its stored valuations. The run that accrues, stored. Reads: an account's accruals, the amount accrued so far on the account item, and the rates that apply to an account, which a Customer may read too. No posting.
+- **Changes:**
+  - A schedule resource beside the trade fee schedules, with `fees.read` and `fees.manage` as they are granted today (§2: a SystemAdmin has both, as for trade fee schedules). A row is in effect from its first day (P9): the cut-off date is today (UTC), because an accrual is never written for a day after the last final day.
+  - The rates of an account: a read under the Account, with `accounts.read` in the Account's scope, of the schedule row that applies today and the rows that start later. This is how a Customer sees the rates (§3); a Customer gets no `fees.read`. It stays correct when fee plans per Customer come (§6).
+  - An accrual row per account and day (the day, the stored valuation it read, its total, the schedule used, the effective annual rate, the amount, whether the day was complete, the run that stored it); an `AdvisoryFeeAccruedThrough` marker per account, never later than `ValuedThrough`; the amount accrued and not posted, and the marker, on the account item.
+  - A stored run per Tenant and through date, as the valuation run: trigger, person, counts. AF2 adds the posting to the same run and makes it the source of the fee Transactions (P7).
+  - A daily `worker` job after the valuation run, catch-up after a missed day, and a SystemAdmin run through a date, as the valuation run (no date after the last final day, in any environment).
+  - Isolation tests; outside-date-booking R6 gains the new through date (its R8).
 - **Depends on:** step 3 of the business roadmap (landed).
-- **Also decide:** Q2 (an incomplete day), Q6 (the days of a Closed or reopened account), the rounding of an accrual (recommended: 8 decimals, as interest-run R17).
-- **Amends:** trade-fees (fee kinds, `FeeBands` reuse), outside-date-booking R6, valuation-run (a new reader of its rows).
+- **Also decide:** Q2 (an incomplete day), Q6 (the days of a closing, Closed or reopened account), Q8 (how a Customer reads the rates), the rounding of an accrual (recommended: 8 decimals, as interest-run R17).
+- **Amends:** trade-fees (`FeeBands` reuse, the second resource under `/fees`), outside-date-booking R6, valuation-run (a new reader of its rows), accounts (the account item and the two reads under the Account).
+- **Between AF1 and AF2:** accruals are stored and nothing collects them. The first run of AF2 posts every accrual not yet posted, whatever its month. A firm that sets a schedule after AF1 lands is charging from that day.
 - **Worked example:** one account over 40 days across a month end, with a deposit, a buy, a day with an unpriced holding, and a schedule that takes effect mid-way.
 
 ### AF2. Fee run, posting and the unpaid fee
@@ -127,13 +141,13 @@ Schedule in NZD, marginal bands: 1.00 % up to 500,000; 0.75 % from 500,000 to 1,
 - **What:** after each billing period, the platform posts the accruals of each account as one advisory fee Transaction, as far as the available cash allows, and records what it could not take as the account's **unpaid advisory fee**. The next run collects the unpaid fee first. The unpaid fee counts in available cash for every write that lowers cash.
 - **Changes:**
   - A standalone Transaction type for a fee (working name `Fee`; trade-fees §2 Out), with one `Fee` cash leg of fee kind `Advisory`, a fee detail with the basis (the sum of the period's daily values), the period and the run; a new transaction source kind (working name `AdvisoryFeeRun`) with the run's PublicId.
-  - A run record per Tenant, as the interest run, with the total collected and the total left unpaid per client money account and currency (P7, §6 fee sweep).
+  - The run of AF1 gains the posting: the billing period it posted, and the total collected and the total left unpaid per client money account and currency (P7, §6 fee sweep).
   - The unpaid fee per account: what was owed, collected and left by each run. A TenantAdmin may waive an unpaid fee with a note (Q5).
   - **Available cash = cash − reserved cash − unpaid advisory fee**, on every Custodial write that lowers cash (decided 2026-12-01, §7.1 D7). Available cash may then be below 0; writes that raise cash are not affected. Withdrawable cash follows (withdrawals R21).
   - The bank reconciliation: a new known difference `AdvisoryFees`, minus the sum of the advisory fee legs, like `TradeFees` (trade-settlement R25). A debit line by which the firm moves them out goes to suspense and is ignored with a note.
-  - Reads on the account: accrued and not posted, unpaid, and the fee Transactions.
+  - Reads on the account: unpaid, and the fee Transactions. The amount accrued and not posted is on the account item since AF1; an accrual row gains the Transaction that posted it.
 - **Depends on:** AF1.
-- **Also decide:** Q1 (billing period), Q3 (GST), Q4 (a minimum fee), Q5 (waiving), the order in which a run takes the unpaid fee and the new fee when cash covers only part (recommended: the oldest first).
+- **Also decide:** Q1 (billing period), Q3 (GST), Q4 (a minimum fee), Q5 (waiving), Q9 (an unpaid fee on an assigned account), Q10 (whether a run may take unsettled cash), the order in which a run takes the unpaid fee and the new fee when cash covers only part (recommended: the oldest first).
 - **Amends:** withdrawals (R21, R35–R36), orders (the reservation of a buy order), internal-transfers, fx-conversions, portfolios and rebalances (a plan with available cash below 0 buys nothing), posting (the new type), transaction-source, trade-fees (the standalone fee and fee kind), bank-reconciliation (the new kind), reports (the Customer Transactions report shows the type), api-design (the available cash invariant).
 - **Worked example:** §4.1, and a run after two missed months, a run with an open withdrawal reserved, a run with nothing accrued.
 
@@ -142,12 +156,12 @@ Schedule in NZD, marginal bands: 1.00 % up to 500,000; 0.75 % from 500,000 to 1,
 - **What:** a closure collects the accrued fee and the unpaid fee before it works out the payout, and records any unpaid fee it could not collect as waived.
 - **Changes:** account-closure R7 (the payout is worked out after the fee), R8–R9 (the fee Transaction in the same database transaction), R10 (the record keeps the fee and the waived amount); the closure's run, as interest-run R33 does for interest.
 - **Depends on:** AF2.
-- **Also decide:** Q6 (the days between the last stored valuation and the closure).
+- **Also decide:** Q6 (the days between the last stored valuation and the closure), and the accruals of an account that was closed after AF1 landed and before AF3 did: nothing collected them (recommended: they stay as accrued and never posted, and the account read says so).
 
 ### AF4. Pages
 
-- **What:** the Adviser Portal Fees page gains an Advisory fees tab (the schedules, create, edit, preview, as the Trade fees tab); the account page shows accrued, unpaid and the fee Transactions, with the available cash below 0 explained; a TenantAdmin can waive an unpaid fee; the bank reconciliation page labels the new kind. The Customer Portal shows the firm's advisory fee rates, the fee Transactions and the unpaid fee on the account page. Back Office: the run section, as the interest run.
-- **Depends on:** AF2 for the posting pages; the schedule tab can follow AF1.
+- **What:** the Adviser Portal Fees page gains an Advisory fees tab (the schedules, create, edit, preview, as the Trade fees tab); the account page shows the rates that apply to the account, accrued, unpaid and the fee Transactions, with the available cash below 0 explained; a TenantAdmin can waive an unpaid fee; the bank reconciliation page labels the new kind. The Customer Portal shows the firm's advisory fee rates, the fee Transactions and the unpaid fee on the account page. Back Office: the run section, as the interest run.
+- **Depends on:** AF2 for the posting pages; the schedule tab, the rates and the accrued amount on the account page, and the Back Office run section can follow AF1.
 - **Specs:** one page contract per portal, under `docs/adviser-portal/`, `docs/customer-portal/` and `docs/backoffice/`.
 
 ---
@@ -160,8 +174,10 @@ Schedule in NZD, marginal bands: 1.00 % up to 500,000; 0.75 % from 500,000 to 1,
 | Fee plans assigned per Customer or per Account (Standard, Legacy, Staff), a fee waived for one Customer | Later. AF1 records which schedule each accrual used, so a second schedule per currency needs no change to stored rows |
 | Householding: the bands applied to the total of all of a Customer's accounts, then shared out | Later |
 | Whole-amount tiers (the rate of the band the whole value falls in) | Not planned. Marginal bands only (§7.1 D3) |
+| Changing a stored accrual when a price arrives late or is corrected | Not planned. A stored valuation never changes (P1), so neither does an accrual. This answers valuation-roadmap §6. A wrong fee is corrected after posting, by an adjustment |
+| A notice period before a new rate starts, and telling Customers about it | Later. P9 gives one day; a firm's client agreement may ask for more |
 | Billing in advance, with a refund at closure | Not planned (§7.1 D5) |
-| Selling holdings to pay an unpaid fee, a minimum cash rule | Later. The Adviser sees the unpaid fee and sells, or the Customer deposits |
+| Selling holdings to pay an unpaid fee by itself, a minimum cash rule | Later. The Adviser sees the unpaid fee and sells, or the Customer deposits. On an assigned account the Adviser cannot sell by hand (§2), so AF2 says what a rebalance does (Q9) |
 | The platform's own fee to a Tenant | [future-plans.md](../future-plans.md) §8 |
 | A wrap-style platform administration fee deducted from Customer cash | future-plans §8; would reuse AF1–AF3 with another fee kind |
 | Advisory fees on External accounts, an invoice to the Customer | Not planned (P2) |
@@ -193,11 +209,14 @@ Schedule in NZD, marginal bands: 1.00 % up to 500,000; 0.75 % from 500,000 to 1,
 | --- | --- | --- | --- |
 | Q1 | Billing period: calendar month or calendar quarter? | Calendar month (UTC), as the interest run (interest-run R21). Smaller amounts leave less unpaid. A month is posted once its last day is stored, early in the next month | AF2 |
 | Q2 | A day whose stored valuation is incomplete (an unpriced holding) | Accrue on the stored total as it is, and mark the accrual. The unpriced holding adds nothing, so the fee is never too high; the stored day never changes, so it is never recomputed | AF1 |
-| Q3 | GST on the advisory fee | Read the GST Act and Inland Revenue's guidance when AF2 is written (whether advice is part of an exempt financial service). If GST applies, the spec decides whether it is a second leg or part of the fee detail. No rate is settled here | AF2 |
+| Q3 | GST on the advisory fee | Read the GST Act and Inland Revenue's guidance when AF2 is written (whether advice is part of an exempt financial service). If GST applies, the spec decides whether it is a second leg or part of the fee detail. No rate is settled here. Until then a rate and an accrual are amounts before GST (P10), so the answer changes no stored row | AF2 |
 | Q4 | A minimum fee per period or per year | Not in the first version | AF2 |
 | Q5 | Can an unpaid fee be waived by hand? | Yes, by a TenantAdmin, with a note, recorded on the unpaid fee. No Transaction, because the unpaid fee was never in the ledger | AF2 |
-| Q6 | The days after the last stored valuation at a closure (at most two), and the days a reopened account was Closed | Not charged. A closure charges through `ValuedThrough`; a Closed day has no value. The alternative, a live valuation read for the last days, breaks P1 | AF1, AF3 |
+| Q6 | The days after the last stored valuation at a closure (at most two), the days an account is closing, and the days a reopened account was Closed | Not charged. A closing account is not accrued, as it earns no interest (account-closure R11); when its closure is cancelled the next run accrues the days in between. A closure charges through `ValuedThrough`, and no day up to the day it completed is accrued afterwards, so a reopened account starts again the day after. The alternative, a live valuation read for the last days, breaks P1 | AF1, AF3 |
 | Q7 | One spec for AF1 and AF2, as interest-run did? | Two. AF2 changes available cash across six accepted specs; AF1 adds no change to them | AF1 |
+| Q8 | How does a Customer read the rates (§3)? | Through the Account: a read of the rates that apply to one account, with `accounts.read`. No `fees.read` for a Customer, so the trade fee schedules stay as they are | AF1 |
+| Q9 | An unpaid fee on an account with an Active portfolio assignment, where only a rebalance trades | The plan of a rebalance takes the unpaid fee off the value it invests, so the next rebalance an Adviser starts sells enough to pay it. No rebalance starts by itself (future-plans §2) | AF2 |
+| Q10 | May a run take cash that a sale has not settled yet (available cash), or only withdrawable cash? | Available cash: the fee stays in the trust account until the firm moves it out (D9). The firm must then not move out more than has settled, which the fee sweep (§6) has to respect | AF2 |
 
 ---
 
@@ -220,11 +239,14 @@ When step 3 here has landed, step 4 of [future-plans.md](../future-plans.md) §1
 
 | Document | Change | Item |
 | --- | --- | --- |
-| [features/trade-fees.md](../features/trade-fees.md) | A second schedule kind reusing `FeeBands`; the standalone fee Transaction; fee kind `Advisory` | AF1, AF2 |
+| [features/trade-fees.md](../features/trade-fees.md) | A second schedule kind reusing `FeeBands`, under `/fees` (AF1); the standalone fee Transaction and fee kind `Advisory` (AF2) | AF1, AF2 |
 | [features/outside-date-booking.md](../features/outside-date-booking.md) | R6 gains the advisory fee through date (its R8) | AF1 |
 | [features/valuation-run.md](../features/valuation-run.md) | A reader of its rows | AF1 |
+| [features/accounts.md](../features/accounts.md) | The account item (accrued, accrued through); the accruals and the rates of an account | AF1 |
+| [features/account-closure.md](../features/account-closure.md) | A closing account is not accrued (note) | AF1 |
+| [valuation-roadmap.md](valuation-roadmap.md) §6 | What a fee does when its base would change: answered (§6 here) | AF1 |
 | [features/withdrawals.md](../features/withdrawals.md), [api-design.md](../api-design.md) | Available cash and withdrawable cash less the unpaid fee | AF2 |
-| [features/orders.md](../features/orders.md), [features/internal-transfers.md](../features/internal-transfers.md), [features/fx-conversions.md](../features/fx-conversions.md), [features/portfolios.md](../features/portfolios.md), [features/rebalances.md](../features/rebalances.md) | The available cash they check | AF2 |
+| [features/orders.md](../features/orders.md), [features/internal-transfers.md](../features/internal-transfers.md), [features/fx-conversions.md](../features/fx-conversions.md), [features/portfolios.md](../features/portfolios.md), [features/rebalances.md](../features/rebalances.md) | The available cash they check; what a rebalance plans with an unpaid fee (Q9) | AF2 |
 | [features/posting.md](../features/posting.md), [features/transaction-source.md](../features/transaction-source.md) | The new type and source kind | AF2 |
 | [features/bank-reconciliation.md](../features/bank-reconciliation.md), [features/trade-settlement.md](../features/trade-settlement.md) | The known difference `AdvisoryFees` | AF2 |
 | [features/reports.md](../features/reports.md) | The fee Transaction in the Customer Transactions report | AF2 |
@@ -232,3 +254,25 @@ When step 3 here has landed, step 4 of [future-plans.md](../future-plans.md) §1
 | [adviser-portal/adviser-portal-fees.md](../adviser-portal/adviser-portal-fees.md), the account and reconciliation pages, the Customer Portal, the Back Office | Pages | AF4 |
 | [domain-model.md](../domain-model.md), [database-design.md](../database-design.md), [architecture.md](../architecture.md), [glossary.md](../glossary.md) | With each spec | all |
 | [future-plans.md](../future-plans.md) §1 | Points here for step 4 | now |
+
+---
+
+## 10. Review before the first spec (2026-12-01)
+
+The plan was read again before the spec of AF1 was written. No decision of §7.1 changed. What the review added:
+
+| Finding | Change here |
+| --- | --- |
+| §3 says a Customer can see the rates, and no item gave a Customer a route: `fees.read` is not a Customer's, and AF4 is pages only | AF1 gains the rates of an account, read with `accounts.read` (Q8) |
+| AF1 had a daily job and a SystemAdmin run, and the stored run was listed under AF2 | The run is stored from AF1; AF2 adds the posting to it |
+| The amount accrued and not posted was a read of AF2, and AF1 already has the rows | It is on the account item from AF1 |
+| "The same cut-off date rule" as interest (the later of today and the latest accrued-through date) is always today here, since an accrual lags two days | Said as it is, with the reason it matters (P9) |
+| Q3 leaves GST to AF2, and AF1 stores amounts | P10: a rate and an accrual are amounts before GST |
+| Q6 did not say what a closing account does | Q6: not accrued while closing; no day up to a completed closure is accrued afterwards |
+| On an assigned account an Adviser cannot sell by hand, so "the Adviser sees the unpaid fee and sells" does not work there | Q9, for AF2 |
+| A sale's proceeds are available before they settle, and a fee the firm moves out leaves the bank | Q10, for AF2 |
+| AF1 lands before AF2 and before AF3 | AF1 says what happens between them; AF3 decides the accruals of an account closed in between |
+| valuation-roadmap §6 left "what happens to a fee when its base changes" to this step | §6: nothing; an accrual never changes |
+| `fees.read` and `fees.manage` were written as TenantAdmin and Adviser only | §2 and AF1: a SystemAdmin has both today, as for trade fee schedules |
+| "Fee kinds" was listed as an amendment of AF1, which posts nothing | Moved to AF2 (§9) |
+
