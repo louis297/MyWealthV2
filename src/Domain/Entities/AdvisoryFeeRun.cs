@@ -32,4 +32,15 @@ public class AdvisoryFeeRun : BaseAuditableEntity
     public int DaysAccrued { get; private set; }
 
     public int DaysIncomplete { get; private set; }
+
+    public static AdvisoryFeeRun Start(
+        int tenantId,
+        DateOnly throughDate,
+        AdvisoryFeeRunTrigger trigger,
+        int? ranByUserId,
+        DateTimeOffset startedAt,
+        Guid? publicId = null) => throw new NotImplementedException();
+
+    public void Complete(int accountsProcessed, int accountsFailed, int daysAccrued, int daysIncomplete, DateTimeOffset completedAt) =>
+        throw new NotImplementedException();
 }

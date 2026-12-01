@@ -16,6 +16,7 @@ public class AdvisoryFeeScheduleConfiguration : IEntityTypeConfiguration<Advisor
         builder.Property(schedule => schedule.EffectiveFrom).HasColumnType("date").IsRequired();
         builder.Property(schedule => schedule.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(schedule => schedule.RowVersion).IsRowVersion();
+        builder.Ignore(schedule => schedule.Bands);
         builder.HasIndex(schedule => schedule.PublicId).IsUnique();
         builder.HasIndex(schedule => new { schedule.TenantId, schedule.Currency, schedule.EffectiveFrom }).IsUnique();
         builder.HasOne<Tenant>()

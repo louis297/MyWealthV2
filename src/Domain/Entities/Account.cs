@@ -136,6 +136,8 @@ public class Account : BaseAuditableEntity
         ValuedThrough = day;
     }
 
+    public void MarkAdvisoryFeeAccrued(DateOnly through) => throw new NotImplementedException();
+
     /// <summary>Dividends R17: the standing reinvestment election, set by <paramref name="byUserId"/>.</summary>
     public void SetDividendReinvestment(bool reinvest, int byUserId, DateTimeOffset at)
     {

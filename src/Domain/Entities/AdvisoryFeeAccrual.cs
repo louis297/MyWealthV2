@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.Valuations;
+
 namespace MyWealthV2.Domain.Entities;
 
 /// <summary>
@@ -34,4 +36,8 @@ public class AdvisoryFeeAccrual
     public int AdvisoryFeeRunId { get; private set; }
 
     public DateTimeOffset AccruedAt { get; private set; }
+
+    public static AdvisoryFeeAccrual? From(
+        Account account, StoredValuation valuation, AdvisoryFeeSchedule schedule, int runId, DateTimeOffset at) =>
+        throw new NotImplementedException();
 }
