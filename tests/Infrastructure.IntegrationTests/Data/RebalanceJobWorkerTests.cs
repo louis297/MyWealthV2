@@ -120,7 +120,7 @@ public class RebalanceJobWorkerTests
 
     private sealed class FixedPrice(int instrumentId) : IMarketData
     {
-        public InstrumentPriceReading? TryGetPriceDetail(int instrumentId, DateTimeOffset? asOf = null) =>
+        public InstrumentPriceReading? TryGetPriceDetail(int instrumentId, DateTimeOffset? asOf = null, DateTimeOffset? storedBefore = null) =>
             throw new InvalidOperationException("Not used.");
 
         public Task<PagedList<StoredInstrumentPrice>> ListPricesAsync(int instrumentId, DateOnly? from, DateOnly? to, int page, int pageSize, CancellationToken cancellationToken = default) =>

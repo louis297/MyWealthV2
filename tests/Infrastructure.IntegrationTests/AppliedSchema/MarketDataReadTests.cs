@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Infrastructure.Data;
 using MyWealthV2.Infrastructure.Data.Entities;
@@ -51,6 +52,74 @@ public class MarketDataReadTests
         finally
         {
             await CleanupAsync(db, tenant.Id, otherTenant.Id);
+        }
+    }
+
+    [Test]
+    public async Task TryGetPriceDetail_WithStoredBefore_LeavesOutALateRow_AndTakesTheNewestEarlierDatedRow()
+    {
+        await using var db = Open();
+        var (tenant, otherTenant) = await TwoTenantFixture.InsertAsync(db);
+        var instrument = await AddInstrumentAsync(db, tenant);
+        // Closed-day-market-data example 1: 31 March is closed since 10 April 02:00, and its bar was stored on 13 April.
+        db.InstrumentPrices.AddRange(
+            Price(instrument.Id, 2026, 3, 30, 10.40m, "EODHD", At(3, 31, 12)),
+            Price(instrument.Id, 2026, 3, 31, 11.00m, "EODHD", At(4, 13, 12)),
+            Price(instrument.Id, 2026, 4, 1, 10.80m, "EODHD", At(4, 2, 12)));
+        await db.SaveChangesAsync();
+        var store = new InstrumentPriceStore(db, TimeProvider.System);
+        var march31 = new DateTimeOffset(2026, 3, 31, 0, 0, 0, TimeSpan.Zero);
+
+        try
+        {
+            var closed = store.TryGetPriceDetail(instrument.Id, march31, At(4, 10, 2));
+            closed.ShouldNotBeNull();
+            (closed.Price.Amount, closed.AsOfDate).ShouldBe((10.40m, new DateOnly(2026, 3, 30)));
+
+            // A row whose FetchedAt is at the instant itself is late too.
+            store.TryGetPriceDetail(instrument.Id, march31, At(4, 13, 12))!.AsOfDate.ShouldBe(new DateOnly(2026, 3, 30));
+            store.TryGetPriceDetail(instrument.Id, march31, At(4, 13, 12).AddTicks(10))!.AsOfDate.ShouldBe(new DateOnly(2026, 3, 31));
+
+            // None left: no row.
+            store.TryGetPriceDetail(instrument.Id, march31, At(3, 31, 12)).ShouldBeNull();
+
+            // Without it, the row of today.
+            var open = store.TryGetPriceDetail(instrument.Id, march31);
+            open.ShouldNotBeNull();
+            (open.Price.Amount, open.AsOfDate).ShouldBe((11.00m, new DateOnly(2026, 3, 31)));
+        }
+        finally
+        {
+            await CleanupAsync(db, tenant.Id, otherTenant.Id);
+        }
+    }
+
+    [Test]
+    public async Task GetRateDetailAsync_WithStoredBefore_LeavesOutALateRow_AndThrowsWhenNoneIsLeft()
+    {
+        await using var db = Open();
+        await DeleteAudJpyAsync(db);
+        db.FxRates.AddRange(
+            Rate("AUD", "JPY", 2026, 3, 30, 100.30m, At(3, 31, 11)),
+            Rate("AUD", "JPY", 2026, 3, 31, 100.31m, At(4, 13, 11)));
+        await db.SaveChangesAsync();
+        var store = new FxRateStore(db, TimeProvider.System);
+        var march31 = new DateTimeOffset(2026, 3, 31, 0, 0, 0, TimeSpan.Zero);
+
+        try
+        {
+            var closed = await store.GetRateDetailAsync("AUD", "JPY", march31, storedBefore: At(4, 10, 2));
+            (closed.Rate, closed.AsOfDate).ShouldBe((100.30m, new DateOnly(2026, 3, 30)));
+
+            var open = await store.GetRateDetailAsync("AUD", "JPY", march31);
+            (open.Rate, open.AsOfDate).ShouldBe((100.31m, new DateOnly(2026, 3, 31)));
+
+            await Should.ThrowAsync<FxRateNotFoundException>(
+                () => store.GetRateDetailAsync("AUD", "JPY", march31, storedBefore: At(3, 31, 11)));
+        }
+        finally
+        {
+            await DeleteAudJpyAsync(db);
         }
     }
 
@@ -162,7 +231,7 @@ public class MarketDataReadTests
             FetchedAt = fetchedAt ?? Fetched
         };
 
-    private static FxRate Rate(string baseCurrency, string quoteCurrency, int year, int month, int day, decimal rate) =>
+    private static FxRate Rate(string baseCurrency, string quoteCurrency, int year, int month, int day, decimal rate, DateTimeOffset? fetchedAt = null) =>
         new()
         {
             BaseCurrency = baseCurrency,
@@ -170,8 +239,10 @@ public class MarketDataReadTests
             AsOfDate = new DateOnly(year, month, day),
             Rate = rate,
             Source = "Frankfurter",
-            FetchedAt = Fetched
+            FetchedAt = fetchedAt ?? Fetched
         };
+
+    private static DateTimeOffset At(int month, int day, int hour) => new(2026, month, day, hour, 0, 0, TimeSpan.Zero);
 
     private static async Task<Instrument> AddInstrumentAsync(ApplicationDbContext db, Tenant tenant, string symbol = "AAPL")
     {

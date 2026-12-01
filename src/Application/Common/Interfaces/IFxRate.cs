@@ -12,14 +12,17 @@ public interface IFxRate
 
     /// <summary>
     /// The stored row for the directed pair with the latest <c>AsOfDate</c> on or before the date of
-    /// <paramref name="asOf"/>, with its as-of date and source. The inverse pair is not used.
+    /// <paramref name="asOf"/>, with its as-of date and source. The inverse pair is not used. With
+    /// <paramref name="storedBefore"/>, only rows whose <c>FetchedAt</c> is before it are read: the read of a closed
+    /// day leaves out its late rows (closed-day-market-data R5).
     /// Throws <see cref="Exceptions.FxRateNotFoundException"/> when there is none.
     /// </summary>
     Task<FxRateReading> GetRateDetailAsync(
         string from,
         string to,
         DateTimeOffset asOf,
-        CancellationToken cancellationToken = default);
+        CancellationToken cancellationToken = default,
+        DateTimeOffset? storedBefore = null);
 
     /// <summary>
     /// The stored rates of the directed pair dated inside the inclusive range, newest first, with the total count

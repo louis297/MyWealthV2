@@ -16,7 +16,7 @@ public sealed class InstrumentPriceStore(ApplicationDbContext db, TimeProvider t
     public Money? TryGetPrice(int instrumentId, DateTimeOffset? asOf = null) =>
         TryGetPriceDetail(instrumentId, asOf)?.Price;
 
-    public InstrumentPriceReading? TryGetPriceDetail(int instrumentId, DateTimeOffset? asOf = null)
+    public InstrumentPriceReading? TryGetPriceDetail(int instrumentId, DateTimeOffset? asOf = null, DateTimeOffset? storedBefore = null)
     {
         var date = asOf is null
             ? DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime)

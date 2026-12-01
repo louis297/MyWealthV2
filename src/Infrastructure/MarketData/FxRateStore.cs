@@ -35,7 +35,8 @@ public sealed class FxRateStore(ApplicationDbContext db, TimeProvider time) : IF
         string from,
         string to,
         DateTimeOffset asOf,
-        CancellationToken cancellationToken = default)
+        CancellationToken cancellationToken = default,
+        DateTimeOffset? storedBefore = null)
     {
         var source = from.Trim().ToUpperInvariant();
         var target = to.Trim().ToUpperInvariant();
