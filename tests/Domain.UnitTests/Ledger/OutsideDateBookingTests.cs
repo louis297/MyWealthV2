@@ -16,7 +16,7 @@ public class OutsideDateBookingTests
     /// <summary>The candidate for an Account of example 1 (K1, no stored-through date) at <paramref name="now"/>.</summary>
     private static DateTimeOffset? CandidateAt(DateOnly outsideDate, DateTimeOffset now)
     {
-        var first = OpenDays.First(ValuationRules.LastFinalDay(LedgerDay.Of(now)), null, null, null, Created);
+        var first = OpenDays.First(ValuationRules.LastFinalDay(LedgerDay.Of(now)), null, null, null, null, Created);
         return OutsideDateBooking.Candidate(outsideDate, now, first);
     }
 

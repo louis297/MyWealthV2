@@ -14,6 +14,7 @@ public static class OpenDays
         DateOnly lastFinalDay,
         DateOnly? valuedThrough,
         DateOnly? interestAccruedThrough,
+        DateOnly? advisoryFeeAccruedThrough,
         DateOnly? closureCompletedOn,
         DateOnly createdOn)
     {
