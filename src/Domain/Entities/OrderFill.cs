@@ -224,6 +224,48 @@ public class OrderFill
     /// <summary>Trade-settlement R31: the refusal of a resolve for a fill with no break that waits.</summary>
     public const string NoBreakWaitsMessage = "This trade has no break that waits for a decision.";
 
+    /// <summary>
+    /// Broken-trade-retry R4, R8, R9: a break held with <c>PeriodClosed</c> is decided again. To <c>Reversed</c> with its
+    /// Reversal and no hold reason, or to <c>NotApplied</c> with the hold reason that applies now. The break of the
+    /// broker's report (<c>BrokenAt</c>, the report and its reason) stays.
+    /// </summary>
+    public void RetryBreak(FillBreakOutcome outcome, int? reversalTransactionId = null, FillBreakHoldReason? holdReason = null)
+    {
+        EnsureBreakCanBeRetried();
+
+        var fits = outcome switch
+        {
+            FillBreakOutcome.Reversed => reversalTransactionId is not null && holdReason is null,
+            FillBreakOutcome.NotApplied => reversalTransactionId is null && holdReason is not null and not FillBreakHoldReason.PeriodClosed,
+            _ => false
+        };
+        if (!fits)
+        {
+            throw new DomainException($"A break held for a closed period cannot be tried again as {outcome}.");
+        }
+
+        BreakOutcome = outcome;
+        BreakHoldReason = holdReason;
+        ReversalTransactionId = reversalTransactionId;
+    }
+
+    /// <summary>Broken-trade-retry R4: only a break that waits, held with <c>PeriodClosed</c>, can be tried again.</summary>
+    public void EnsureBreakCanBeRetried()
+    {
+        if (BreakOutcome != FillBreakOutcome.NotApplied)
+        {
+            throw new OrderStatusException(NoBreakWaitsMessage);
+        }
+
+        if (BreakHoldReason != FillBreakHoldReason.PeriodClosed)
+        {
+            throw new OrderStatusException(OnlyPeriodClosedMessage);
+        }
+    }
+
+    /// <summary>Broken-trade-retry R4: the refusal of a try for a break held for another reason.</summary>
+    public const string OnlyPeriodClosedMessage = "Only a trade that was held because its period was closed can be tried again.";
+
     /// <summary>Trade-settlement R8: the fill is put in a trade settlement, once.</summary>
     public void AssignTo(int tradeSettlementId)
     {

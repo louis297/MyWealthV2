@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
@@ -8,8 +9,10 @@ using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Exceptions;
 using MyWealthV2.Domain.Ledger;
 using MyWealthV2.Domain.Orders;
+using MyWealthV2.Domain.Valuations;
 using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Application.Broker;
@@ -230,14 +233,7 @@ public sealed class PostOrderFills(
             return;
         }
 
-        var original = await db.Transactions.IgnoreQueryFilters()
-            .Include(row => row.FxDetail)
-            .Include(row => row.FeeDetails)
-            .Include(row => row.ExecutionDetail)
-            .SingleAsync(row => row.Id == fill.TransactionId, cancellationToken);
-        await db.LoadCashLegsAsync(original, cancellationToken);
-        await db.LoadSecurityLegsAsync(original, cancellationToken);
-        var cashSum = await TransactionCash.SumAsync(db, order.AccountId, cancellationToken);
+        var (original, cashSum) = await OriginalAsync(order, fill, cancellationToken);
 
         // Trade-settlement R30: decided once, when the report is processed; the first reason that applies.
         var holdReason = await BreakHoldReasonAsync(order, original, cashSum, cancellationToken);
@@ -247,34 +243,108 @@ public sealed class PostOrderFills(
             return;
         }
 
+        var reversal = await ReverseFillAsync(order, original, cashSum, now, null, cancellationToken);
+        order.BreakFill(
+            fill, report.Id, report.Reason, now, FillBreakOutcome.Reversed, fees,
+            original.FeeDetails.Sum(detail => detail.FeeAmount), reversal.Id);
+    }
+
+    /// <summary>
+    /// Broken-trade-retry R4–R9: a TenantAdmin (<paramref name="personId"/>) has a break held with <c>PeriodClosed</c>
+    /// tried again. Runs in the caller's database transaction, under the Account lock. A break that cannot be tried, or a
+    /// fill still booked in the closed period, is refused with an <see cref="OrderStatusException"/> and nothing is
+    /// written.
+    /// </summary>
+    public async Task RetryBreakAsync(Order order, OrderFill fill, OrderFeeTerms fees, int personId, CancellationToken cancellationToken)
+    {
+        // R4: only a break that waits, held with PeriodClosed.
+        fill.EnsureBreakCanBeRetried();
+
+        // R6: the close date as it is now, under the shared lock on the Tenant row, after the Account lock.
+        var (original, cashSum) = await OriginalAsync(order, fill, cancellationToken);
+        var closedThrough = await ClosedPeriodGuard.ReadAsync(db, order.TenantId, cancellationToken);
+        if (closedThrough is { } day && ClosedPeriod.Contains(day, original.BookedAt))
+        {
+            throw new OrderStatusException(
+                $"This trade is booked in a period that is closed through {Date(day)} (UTC). Move the close date back to {Date(LedgerDay.Of(original.BookedAt).AddDays(-1))} or earlier, then try again.");
+        }
+
+        // R7: the decision of trade-settlement R30 again, in full, from the ledger as it stands now. PeriodClosed was
+        // answered above.
+        var holdReason = await BreakHoldReasonAsync(order, original, cashSum, cancellationToken);
+        if (holdReason is not null)
+        {
+            // R9: nothing is posted; the fill says what stops the reverse now.
+            order.RetryBrokenFill(fill, FillBreakOutcome.NotApplied, fees, holdReason: holdReason);
+            return;
+        }
+
+        // R8: the flow's Reversal, with the person who asked on it and on the ledger replay record.
+        var reversal = await ReverseFillAsync(order, original, cashSum, time.GetUtcNow(), personId, cancellationToken);
+        order.RetryBrokenFill(
+            fill, FillBreakOutcome.Reversed, fees, original.FeeDetails.Sum(detail => detail.FeeAmount), reversal.Id);
+    }
+
+    /// <summary>The fill's Transaction with its details and legs, and the cash of the Account, read under its lock.</summary>
+    private async Task<(Transaction Original, decimal CashSum)> OriginalAsync(Order order, OrderFill fill, CancellationToken cancellationToken)
+    {
+        var original = await db.Transactions.IgnoreQueryFilters()
+            .Include(row => row.FxDetail)
+            .Include(row => row.FeeDetails)
+            .Include(row => row.ExecutionDetail)
+            .SingleAsync(row => row.Id == fill.TransactionId, cancellationToken);
+        await db.LoadCashLegsAsync(original, cancellationToken);
+        await db.LoadSecurityLegsAsync(original, cancellationToken);
+        var cashSum = await TransactionCash.SumAsync(db, order.AccountId, cancellationToken);
+        return (original, cashSum);
+    }
+
+    /// <summary>
+    /// Trade-settlement R29: the Reversal of the fill's Transaction with the order's source, booked at
+    /// <paramref name="now"/>, then the ledger replay of the holding in place of the projection upsert
+    /// (reverse-in-any-order R18–R20). The flow names no person: the Reversal and the record are the platform's. A try
+    /// names the person who asked (broken-trade-retry R8): the audit of the request writes the Reversal's creator, and the
+    /// record carries the person.
+    /// </summary>
+    private async Task<Transaction> ReverseFillAsync(
+        Order order,
+        Transaction original,
+        decimal cashSum,
+        DateTimeOffset now,
+        int? personId,
+        CancellationToken cancellationToken)
+    {
         var holding = await db.Holdings.IgnoreQueryFilters().AsNoTracking()
             .SingleOrDefaultAsync(row => row.AccountId == order.AccountId && row.InstrumentId == order.InstrumentId, cancellationToken);
         var reversal = original.Reverse(
             TransactionSource.OrderFill(order.PublicId), now,
             new Dictionary<int, decimal> { [order.AccountId] = cashSum },
             new Dictionary<(int AccountId, int InstrumentId), decimal> { [(order.AccountId, order.InstrumentId)] = holding?.Quantity ?? 0m });
-        reversal.CreatedBy = SystemActor.Name;
-        reversal.CashLegs.ForEach(leg => leg.CreatedBy = SystemActor.Name);
-        reversal.SecurityLegs.ForEach(leg => leg.CreatedBy = SystemActor.Name);
+        var createdBy = personId is null ? SystemActor.Name : null;
+        if (createdBy is not null)
+        {
+            reversal.CreatedBy = createdBy;
+            reversal.CashLegs.ForEach(leg => leg.CreatedBy = createdBy);
+            reversal.SecurityLegs.ForEach(leg => leg.CreatedBy = createdBy);
+        }
+
         db.Transactions.Add(reversal);
         await db.SaveChangesAsync(cancellationToken);
 
-        // Reverse-in-any-order R18–R20: the ledger replay of the holding in place of the projection upsert; its record
-        // names the Reversal and no person. The check of R24 ran before anything was posted, so the plan can be neither
-        // Fault nor Unbalanced.
+        // The check of R24 ran before anything was posted, so the plan can be neither Fault nor Unbalanced.
         var replay = await ledgerReplays.ReplayHoldingAsync(
-            order.TenantId, order.AccountId, order.InstrumentId, LedgerReplayCause.Reversal, null, cancellationToken,
-            reversal.Id, SystemActor.Name);
+            order.TenantId, order.AccountId, order.InstrumentId, LedgerReplayCause.Reversal, personId, cancellationToken,
+            reversal.Id, createdBy);
         if (replay.Plan.Outcome is HoldingRebuildOutcome.Fault or HoldingRebuildOutcome.Unbalanced)
         {
             throw new InvalidOperationException(
                 $"The ledger replay after the break of a fill of order {order.PublicId} is {replay.Plan.Outcome}.");
         }
 
-        order.BreakFill(
-            fill, report.Id, report.Reason, now, FillBreakOutcome.Reversed, fees,
-            original.FeeDetails.Sum(detail => detail.FeeAmount), reversal.Id);
+        return reversal;
     }
+
+    private static string Date(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>Trade-settlement R30: why the fill's Transaction cannot be reversed now, or <c>null</c>.</summary>
     private async Task<FillBreakHoldReason?> BreakHoldReasonAsync(

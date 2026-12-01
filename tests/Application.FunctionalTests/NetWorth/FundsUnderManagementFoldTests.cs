@@ -168,6 +168,50 @@ public class FundsUnderManagementFoldTests : TestBase
     }
 
     [Test]
+    public async Task AClosedDay_KeepsTheRateItWasClosedWith_AndAnOpenDayTakesARateInsertedLater()
+    {
+        // Closed-day-market-data R7 c: the Tenant closes through 10 March, then rate rows of 5 and 9 March are stored.
+        var (tenant, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        var token = tokens.AccessToken;
+        var accountId = await AccountHttp.OpenAccountAsync(token, customer.PublicId, "Sydney", "Brokerage", "AUD");
+        await PostAsync(token, Cash(accountId, "TransferIn", 1_000.00m, "2026-03-02T09:00:00Z"));
+        await ValuationRunDb.MakeCustodialAsync(accountId, new DateTimeOffset(2026, 3, 2, 0, 0, 0, TimeSpan.Zero));
+        await AddRateAsync("AUD", "NZD", Day(3), 1.1m, new DateTimeOffset(2026, 3, 3, 23, 0, 0, TimeSpan.Zero));
+        await ValuationRunDb.RunAsync(tenant.Id, Day(11));
+        await PeriodClose.PeriodCloseHttp.CloseAsync(token, "2026-03-10");
+
+        await AddRateAsync("AUD", "NZD", Day(5), 1.2m);
+        await AddRateAsync("AUD", "NZD", Day(9), 1.3m);
+
+        var series = await FundsHttp.GetAsync(token, FundsHttp.Range(Day(2), Day(11)));
+        foreach (var day in Enumerable.Range(2, 10))
+        {
+            var line = FundsHttp.Day(series, Day(day)).GetProperty("currencies").EnumerateArray().Single();
+            switch (day)
+            {
+                case 2:
+                    AssertLine(line, "AUD", 1_000.00m, "NoRate", null, null);
+                    break;
+                case <= 7:
+                    // A closed day: the rows of 5 and 9 March are late for it.
+                    AssertLine(line, "AUD", 1_000.00m, "Folded", (1.1m, Day(3)), 1_100.00m);
+                    break;
+                case <= 10:
+                    AssertLine(line, "AUD", 1_000.00m, "StaleRate", (1.1m, Day(3)), null);
+                    break;
+                default:
+                    // An open day: no row is late for it.
+                    AssertLine(line, "AUD", 1_000.00m, "Folded", (1.3m, Day(9)), 1_300.00m);
+                    break;
+            }
+        }
+
+        // A range whose listed rows are all late: the row before the window keeps to the cut too.
+        var tenth = await FundsHttp.GetAsync(token, FundsHttp.Range(Day(10), Day(10)));
+        AssertLine(FundsHttp.Day(tenth, Day(10)).GetProperty("currencies")[0], "AUD", 1_000.00m, "StaleRate", (1.1m, Day(3)), null);
+    }
+
+    [Test]
     public async Task TheReportingCurrency_IsReadWhenTheSeriesIsRead()
     {
         var world = await CreateAsync();

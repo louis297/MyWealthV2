@@ -11,7 +11,8 @@ internal static class TestPrices
         Guid instrumentPublicId,
         decimal amount,
         string currency,
-        DateOnly? asOfDate = null)
+        DateOnly? asOfDate = null,
+        DateTimeOffset? fetchedAt = null)
     {
         var instrument = await db.Instruments.SingleAsync(row => row.PublicId == instrumentPublicId);
         if (!string.Equals(instrument.QuoteCurrency.Trim(), currency.Trim(), StringComparison.OrdinalIgnoreCase))
@@ -35,7 +36,7 @@ internal static class TestPrices
 
         row.Price = amount;
         row.Source = "EODHD";
-        row.FetchedAt = DateTimeOffset.UtcNow;
+        row.FetchedAt = fetchedAt ?? DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();
     }
 }

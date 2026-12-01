@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-11-30
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../roadmaps/valuation-roadmap.md
@@ -59,7 +59,7 @@ Notes from landing:
 
 | | Today | After this slice |
 | --- | --- | --- |
-| A closed day of an External account | Valued on each read; differs when a price row is inserted later | Stored once by the valuation run, with the price and the rate each line used, and never changed (R8, R9) |
+| A closed day of an External account | Valued on each read; differs when a price row is inserted later | Stored once by the valuation run, with the price and the rate each line used, and never changed (R8, R9). The read equals it while the day stays closed ([closed-day-market-data](closed-day-market-data.md) R11) |
 | A day of an External account that is not closed | Valued on read | Unchanged: valued on read, never stored (R3) |
 | An External account of a Tenant with no close date | Valued on read | Unchanged (R3) |
 | `GET /accounts/{id}/valuations` of an External account | An empty page | Its stored days (R19) |
@@ -152,7 +152,7 @@ What the examples show:
 - A net worth series or a net worth of a past day that counts External accounts ([valuation-history](valuation-history.md), "Still open"). The rows it would read exist after this slice
 - Funds under management: they are the Custodial accounts by definition, and do not change
 - The Adviser Balances Report of a past date reading a stored day of an External account (valuation-history R17). It keeps the valuation read
-- A guard on a price or a rate row inserted later for a closed day (roadmap LF3). Such a row still makes the valuation read differ from the stored day
+- A guard on a price or a rate row inserted later for a closed day (roadmap LF3): [closed-day-market-data](closed-day-market-data.md) (accepted 2026-12-01). Since then such a row no longer makes the valuation read differ from the stored day
 - The ledger check for a TenantAdmin before a close (roadmap LF4)
 - A close that the platform makes by itself, and a close date per Account
 - Portal pages: the chart and the stored day of an External account, and a line about the floor on the Period close page (§9)
@@ -167,7 +167,7 @@ What the examples show:
 4. As a TenantAdmin I undo a wrong close the same morning, before the daily run has stored its days.
 5. As a TenantAdmin I cannot move the close date back to before a day that is stored (400). The message names the day. I correct with a new entry in the open period.
 6. As a SystemAdmin I run the valuations of a Tenant by hand after a close, and the External accounts are stored at once.
-7. As a developer I compare a stored day of an External account with the valuation read of the same day, and they agree unless a price or a rate row was inserted after the day was stored.
+7. As a developer I compare a stored day of an External account with the valuation read of the same day, and they agree while the day stays closed: a price or a rate row inserted after the day was closed is left out of the read ([closed-day-market-data](closed-day-market-data.md) R11).
 8. As an Adviser I cannot read the stored valuations of another Adviser's Customer, and a firm cannot read another firm's (404).
 
 ---
@@ -197,7 +197,7 @@ What the examples show:
 | R7 | **Under two locks.** A day `d` of an External account is stored as valuation-run R6 says, with one more step. In the database transaction of the day, after the Account row is locked, the platform reads the close date with the shared lock on the Tenant row and keeps it until the database transaction ends (period-close R15). When `d` is after the close date, or there is none, it stores nothing and stops the account. So a store and a reopening never pass each other: the store is committed before the reopening reads the floor, or it sees the new date (R16). The Account row is locked first, then the Tenant row, as every entry does. A Custodial account takes no lock on the Tenant row. |
 | R8 | **The same row.** What is stored is what valuation-run R8 says, in the same two tables: the valuation as `ValueAccount` returned it for the day, with each line, the price and the rate rows it read, and the five cost fields of [cost-on-a-past-day](cost-on-a-past-day.md) R21. An empty day and an incomplete day are stored (valuation-run R9, R11). A cash balance below 0 and a line with a quantity below 0, which rows posted before the entry check can leave (account-valuation R8), are stored as the read gives them: the cash as it is, the line `NegativeQuantity` with no value, the day incomplete. A line whose walk has a fault is stored with `costStatus` `WalkFault` and no cost. Such a day is not valued again. |
 | R9 | **Never changed.** valuation-run R10 holds for a stored day of an External account. Why that is safe: while a day is closed, no Transaction is booked on or before it (period-close R13) and none booked there is reversed by hand (period-close R20), and no flow reverses a Transaction of an External account. The cost of a day reads facts only, so a ledger replay that restates a closed leg does not change it (cost-on-a-past-day R12, period-close R26). So the position and the cost of the day stay what was stored, as long as the day stays closed, and R15 keeps it closed. |
-| R10 | **Equal to the read.** At the moment it is stored, a stored day equals `GET /accounts/{id}/valuation?date=` of that Account and day. Afterwards the two differ only when a missing price or rate row is inserted later (market-data-history R4). The rule of the ex-date (account-valuation R18) reads entitlement postings, which an External account does not have. |
+| R10 | **Equal to the read.** At the moment it is stored, a stored day equals `GET /accounts/{id}/valuation?date=` of that Account and day. Afterwards they stay equal: a missing price or rate row inserted later (market-data-history R4) is a late row for the closed day, and the read leaves it out ([closed-day-market-data](closed-day-market-data.md) R5, R11). The floor keeps the day closed (R15), so the two are equal for good. The rule of the ex-date (account-valuation R18) reads entitlement postings, which an External account does not have. |
 
 ### 4.4 The valuation run
 
@@ -215,7 +215,7 @@ What the examples show:
 | R15 | **The floor.** The **stored-through date** of a Tenant is the latest `valuedThrough` of its External accounts, or none when no External account has one. A reopening to a date earlier than the stored-through date, or to `null` while there is one, → 400 `errors.ClosedThrough` with the message of R25. Nothing is written. A reopening to the stored-through date itself, or to a later date, is accepted. A close has no floor. The `valuedThrough` of a Custodial account is not read: its stored days do not rely on the close date. This replaces period-close R11, which said that a reopening needs no check. |
 | R16 | **Read under the exclusive lock.** The change command reads the stored-through date after it holds the Tenant row exclusively, in the same database transaction as the change. A store of an External day holds the shared lock on that row until it commits (R7). So no day after the new close date is stored while the command decides, and the invariant of R6 has no gap. |
 | R17 | **A close becomes final when its days are stored.** After a run has stored an External account through the close date, that close date cannot move back. In normal running that is the next daily job, at 13:00 UTC: a wrong close can be undone until then, and not afterwards (example 2). This narrows roadmap Q9, which gave a way out of a wrong close at any time. A Tenant with no External account, or whose External accounts have no stored day, has no floor and reopens as before. |
-| R18 | **No way under the floor.** No command removes a stored valuation or moves `valuedThrough` back (valuation-run R10, roadmap W8). A mistake in a closed and stored period is corrected by a new entry in the open period: a hand entry dated there, or an adjustment request ([adjustments](adjustments.md)). A holding whose walk has a fault in such a period can no longer be repaired by entering the missing Transaction (period-close R27): its cost stays not known, and a new entry or reverse on it stays refused (backdated-entries R17). A person runs the ledger check before a close for this reason; it is advice, not a rule (period-close R10). The person who closes, a TenantAdmin, reads the check of the Tenant ([tenant-admin-ledger-reads](tenant-admin-ledger-reads.md)). |
+| R18 | **No way under the floor.** No command removes a stored valuation or moves `valuedThrough` back (valuation-run R10, roadmap W8). A mistake in a closed and stored period is corrected by a new entry in the open period: a hand entry dated there, or an adjustment request ([adjustments](adjustments.md)). A holding whose walk has a fault in such a period can no longer be repaired by entering the missing Transaction (period-close R27): its cost stays not known, and a new entry or reverse on it stays refused (backdated-entries R17). A person runs the ledger check before a close for this reason; it is advice, not a rule (period-close R10). The person who closes, a TenantAdmin, reads the check of the Tenant ([tenant-admin-ledger-reads](tenant-admin-ledger-reads.md)). A broken trade held with `PeriodClosed` in a closed and stored period is corrected with an adjustment too: the reopening that a try needs is refused ([broken-trade-retry](broken-trade-retry.md) example 3). |
 
 ### 4.6 Reads, existing data and refusals
 
@@ -433,7 +433,7 @@ No change to `TestSeed`, the demo seed, AppHost or the VPS. No seed gives a Tena
 | Application.FunctionalTests (`Valuations/ClosedDayValuationRunTests`) | Example 1 as a sequence of runs, with the clock of the run: no close date stores nothing for E1 and E2; after the close, E1 has 30 stored days with the four rows of the table, the cost fields too, and `valuedThrough` 31 March; E2 has none; the run item has the counts of §8.1; a repeat run stores nothing. A manual run with a `throughDate` before the close date stores through `throughDate`. Example 3. A day with a `NegativeQuantity` line is stored incomplete. A Tenant with only External accounts and a close date gets a run from the job; one with no close date gets none |
 | Application.FunctionalTests (`Valuations/GetStoredValuationsTests`, `StoredValuationAccessTests`) | R19, R20: the series and the day of §8.1 for E1; a day after the close date → 404; `valuedThrough` on the item. A Customer reads their own External account; an unassigned Adviser and the other Tenant → 404 |
 | Application.FunctionalTests (`PeriodClose/ReopenFloorTests`) | Example 2 through the API: each row with its status, the body of §8.2 for the first, and no record for a refused change. F2 before the run is accepted. A Tenant whose only stored days are of a Custodial account reopens to any date. Two-tenant fixture: the stored days of one Tenant do not bound the other's reopening |
-| Application.FunctionalTests (`Valuations/ClosedDayStoredEqualsReadTests`) | R9, R10: after the run, an entry dated 20 March and a reverse of H3 are refused, and the valuation read of 20 March equals the stored day; a price row inserted for 20 March changes the read and not the stored day; a ledger repair that restates a closed leg does not change the stored cost |
+| Application.FunctionalTests (`Valuations/ClosedDayStoredEqualsReadTests`) | R9, R10: after the run, an entry dated 20 March and a reverse of H3 are refused, and the valuation read of 20 March equals the stored day; a price row inserted for 20 March after the close changes neither the read nor the stored day ([closed-day-market-data](closed-day-market-data.md) R11); a ledger repair that restates a closed leg does not change the stored cost |
 | Infrastructure.IntegrationTests (`AppliedSchema/StoredValuationsSchemaTests`) | `CK_Accounts_ValuedThrough` is gone: an External account takes a `ValuedThrough` |
 | Infrastructure.IntegrationTests (`ValuationRunJobTests`) | R12: the Tenants the job starts a run for |
 
@@ -484,7 +484,7 @@ Confirmed on 2026-11-30, every one as recommended. Each point states the recomme
 - **The change command now reads `Accounts` rows while it holds the Tenant row.** A writer that changed an Account row before it asked for the Tenant row could block it in a circle. Every handler that reads the close date does so before its first write, after the Account lock, which is an update lock and lets the read pass. A test with a store and a reopening at the same time should show it.
 - **An old External account can bring thousands of days.** An `Opening` dated ten years back gives about 3,650 stored days on the first run after a close, most of them before any stored price and so incomplete (R14). The manual run does this work inside one request (valuation-run point 7).
 - **A stored day can carry a cash balance below 0.** Rows posted before the entry check stay (backdated-entries R34). The ledger check lists them, and a close does not read it (period-close R10).
-- **The stored day and the valuation read still differ after a late price row.** That is the last cause, on both custody modes. Roadmap LF3 would remove it.
+- **The stored day and the valuation read still differ after a late price row.** That is the last cause, on both custody modes. Roadmap LF3 removes it for a closed day: [closed-day-market-data](closed-day-market-data.md) (accepted 2026-12-01).
 - **The Period close page promises more than a reopening can now give.** Its Review step says that transactions "can be entered and reversed again" (adviser-portal-period-close). The sentence stays true for an accepted reopening; the page does not say that some dates can no longer be chosen.
 - **A stored valuation of an External account relies on the close date; one of a Custodial account does not.** The row does not say which it is. A reader that needs to know reads the custody mode of the Account.
 
@@ -492,7 +492,7 @@ Still open, not this slice:
 
 - A net worth series, and a net worth of a past day, that count External accounts ([valuation-history](valuation-history.md))
 - The Adviser Balances Report of a past date from the stored days of External accounts
-- A guard on price and rate rows of a closed day (roadmap LF3)
+- A guard on price and rate rows of a closed day (roadmap LF3): [closed-day-market-data](closed-day-market-data.md) (accepted 2026-12-01)
 - The ledger check for a TenantAdmin before a close (roadmap LF4)
 - The chart and the stored day of an External account in both portals, and the floor on the Period close page (roadmap PA10, PC3)
 - Moving the manual run to the `worker` queue (valuation-run point 7)
@@ -526,3 +526,14 @@ Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 ## 13. Suggested commits
 
 Removed when the slice landed (2026-11-30). The commits are in git.
+
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/closed-day-valuations.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R10: the stored day and the read are equal for good. §1, §2 Out, story 7, "Found while writing" and "Still open". The test case of §10 |
+| 2026-12-01 | [broken-trade-retry.md](broken-trade-retry.md) | R18: a held broken trade of a closed and stored period is corrected with an adjustment, since the reopening a try needs is refused |

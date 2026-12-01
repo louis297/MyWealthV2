@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-29
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../adr/0022-derived-cost-restated-in-place.md
@@ -275,8 +275,8 @@ What the examples show:
 | ID | Rule |
 | --- | --- |
 | R23 | **A posted fill is reversed whatever was posted after it.** The flow of trade-settlement R29 posts the Reversal of the fill's Transaction and then runs the ledger replay of R18 in the report's database transaction, under the Account lock. Later fills, in-kind transfers, dividends and adjustments on the holding do not stop it. |
-| R24 | **`LaterActivity`.** The hold reason of trade-settlement R30 keeps its name and its value and gets a narrower meaning: the reverse check of the holding fails. A later `Split` or `Bonus` counted the fill (R9), or the walk without the fill has a fault or the holding is unbalanced (R10). The flow decides it before anything is posted, from the legs read under the lock. Nothing is posted and the fill is `Broken` with outcome `NotApplied`. The reasons are tested in the order `AccountClosed`, `PeriodClosed`, `LaterActivity`, `InsufficientCash`: a fill booked in the closed period is held with `PeriodClosed` before the reverse check runs ([period-close](period-close.md) R22). |
-| R25 | **Decided once.** A break is decided when its report is processed and is not tried again (trade-settlement R30). A fill that ended `NotApplied` before this slice stays so, with the reason it has, until a TenantAdmin resolves it (trade-settlement R31). |
+| R24 | **`LaterActivity`.** The hold reason of trade-settlement R30 keeps its name and its value and gets a narrower meaning: the reverse check of the holding fails. A later `Split` or `Bonus` counted the fill (R9), or the walk without the fill has a fault or the holding is unbalanced (R10). The flow decides it before anything is posted, from the legs read under the lock. Nothing is posted and the fill is `Broken` with outcome `NotApplied`. The reasons are tested in the order `AccountClosed`, `PeriodClosed`, `LaterActivity`, `InsufficientCash`: a fill booked in the closed period is held with `PeriodClosed` before the reverse check runs ([period-close](period-close.md) R22). Such a fill gets the reverse check when a TenantAdmin has it tried again after a reopening, and is then held with `LaterActivity` when the check fails ([broken-trade-retry](broken-trade-retry.md) R7, R9). |
+| R25 | **Decided once.** A break is decided when its report is processed and is not tried again (trade-settlement R30), but a break held with `PeriodClosed`, which a TenantAdmin can have tried again after a reopening ([broken-trade-retry](broken-trade-retry.md) R4). A fill that ended `NotApplied` before this slice stays so, with the reason it has, until a TenantAdmin resolves it (trade-settlement R31). |
 | R26 | **The cash of a break** is checked as today: a broken sell must leave available cash `≥ 0`, else `InsufficientCash` (R17). The portfolio trade lock and reserved quantity are not checked, as today (trade-settlement R29). |
 
 ### 4.6 Reads, existing data and refusals
@@ -595,3 +595,13 @@ Made when this spec was accepted (2026-11-29). Each doc was changed in place.
 ## 13. Suggested commits
 
 Removed when the slice landed (2026-11-29). The commits are in git.
+
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/reverse-in-any-order.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-01 | [broken-trade-retry.md](broken-trade-retry.md) | R24: a fill that leaves `PeriodClosed` by a try gets the reverse check then. R25: decided once, but a `PeriodClosed` break |

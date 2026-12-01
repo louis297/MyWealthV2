@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-11-02
-last_updated: 2026-11-26
+last_updated: 2026-12-01
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -75,8 +75,8 @@ The worker fetches the latest EOD prices for instruments that are active in any 
 | R3 | Store one price per instrument per as-of date for instruments that are **active** in at least one tenant. Job reads the union of active `Instruments` on every run. Inactive instruments are not fetched; existing rows stay. |
 | R4 | Price is in the instrument’s `QuoteCurrency`. Do not convert on write. Callers that need another currency use `IFxRate`. |
 | R5 | Upsert key is `(InstrumentId, AsOfDate)`. `AsOfDate` is the date the source returns (previous working day on weekends / holidays). On each successful run, if the `AsOfDate` already exists for the instrument, update `Price` and `FetchedAt`; if it is a new date, insert. A row written from a connection has `AsOfDate` = the platform's UTC date at the run, never the date the party sent, so a simulator clock that runs ahead cannot date a price in the platform's future (ADR 0021 rule 11); each run of the day replaces today's row, and `Source` is the adapter name (`Simulator`). A row whose `AsOfDate` is two or more days before the platform's UTC date is **final**: it is never updated or deleted, and a missing one may still be inserted. A row dated today or yesterday is updated as above. This holds for `instrument-price-sync` and for `market-data-sync:{connection}`; `TestSeed` and `webapi --seed-demo` are not bound by it. |
-| R6 | `IMarketData.TryGetPrice(instrumentId, asOf?)` returns the latest row with `AsOfDate` ≤ the UTC date of `asOf` (or today's UTC date if omitted). No row at all for that instrument → empty (`null`). Never invent 0. `IMarketData.TryGetPriceDetail(instrumentId, asOf)` returns the same row with its `AsOfDate` and `Source`. `IMarketData.ListPricesAsync` lists the stored rows of one instrument, newest first. |
-| R7 | Prices are platform data. No `TenantId` on the price row. The same symbol in two tenants shares the same price (instrument rows are tenant-scoped; price is looked up by `InstrumentId`, so each tenant’s instrument has its own price rows even if the symbol matches). |
+| R6 | `IMarketData.TryGetPrice(instrumentId, asOf?)` returns the latest row with `AsOfDate` ≤ the UTC date of `asOf` (or today's UTC date if omitted). No row at all for that instrument → empty (`null`). Never invent 0. `IMarketData.TryGetPriceDetail(instrumentId, asOf, storedBefore?)` returns the same row with its `AsOfDate` and `Source`; with `storedBefore` it reads only the rows with an earlier `FetchedAt`. A read as of a closed day of the Instrument's Tenant passes the instant the day is closed since, so it takes the newest row that is not late for that day ([closed-day-market-data](closed-day-market-data.md) R5). `IMarketData.ListPricesAsync` lists the stored rows of one instrument, newest first. |
+| R7 | Prices are platform data. No `TenantId` on the price row. The same symbol in two tenants shares the same price (instrument rows are tenant-scoped; price is looked up by `InstrumentId`, so each tenant’s instrument has its own price rows even if the symbol matches). A row is stored whatever the Tenant has closed; whether it counts for a closed day is decided on the read ([closed-day-market-data](closed-day-market-data.md) R2, R6). |
 | R8 | On fetch failure the job logs and leaves the previous rows in place. It does not delete. |
 | R9 | Read path never calls the external source. Only the job does. |
 | R10 | Price precision is `decimal(18,8)`. |
@@ -249,3 +249,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-22 | [simulated-instruments.md](simulated-instruments.md) | R1, R5, R14, R15: instruments served by a market data connection |
 | 2026-11-25 | [market-data-history.md](market-data-history.md) | R1, R5, R6, R12, §11: history from the floor date, final rows, the price read route |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
+| 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R6: `storedBefore`, the read of a closed day. R7: the rows are stored whatever is closed |

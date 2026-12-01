@@ -114,6 +114,23 @@ public class FxRateHistorySyncJobTests
         source.Calls.Select(call => (call.From, call.To)).ShouldBe([(Yesterday, Yesterday), (Yesterday, Yesterday)]);
     }
 
+    [Test]
+    public async Task EachBase_IsStoredWithTheTimeReadJustBeforeItsOwnWrite()
+    {
+        // Closed-day-market-data R9: each call to the source takes a minute, so each base is written a minute later.
+        var clock = new ManualTime(Now);
+        var source = new FakeSource { Called = () => clock.Advance(TimeSpan.FromMinutes(1)) };
+        var store = new FakeStore();
+        var job = new FxRateHistorySyncJob(
+            new FixedCatalog(["USD", "NZD", "AUD"]), source, store, new MarketDataHistorySettings(Floor), clock,
+            NullLogger<FxRateHistorySyncJob>.Instance);
+
+        await job.Sync();
+
+        store.FetchedAt.ShouldBe([Now.AddMinutes(1), Now.AddMinutes(2), Now.AddMinutes(3)]);
+        source.Calls.ShouldAllBe(call => call.To == Yesterday);
+    }
+
     private static FxRateHistorySyncJob Job(
         IFxRateSource source,
         IFxRateStore store,
@@ -132,6 +149,9 @@ public class FxRateHistorySyncJobTests
 
         public void Fail(string baseCurrency) => _failures.Add(baseCurrency);
 
+        /// <summary>Run on every range call, before it answers.</summary>
+        public Action? Called { get; init; }
+
         public Task<IReadOnlyList<FxRateQuote>> GetLatestAsync(
             string baseCurrency,
             IReadOnlyList<string> quotes,
@@ -146,6 +166,7 @@ public class FxRateHistorySyncJobTests
             CancellationToken cancellationToken = default)
         {
             Calls.Add((baseCurrency, quotes.ToList(), from, to));
+            Called?.Invoke();
             if (_failures.Contains(baseCurrency))
             {
                 throw new HttpRequestException("Frankfurter is down.");
@@ -196,5 +217,14 @@ public class FxRateHistorySyncJobTests
     private sealed class FixedTime(DateTimeOffset utcNow) : TimeProvider
     {
         public override DateTimeOffset GetUtcNow() => utcNow;
+    }
+
+    private sealed class ManualTime(DateTimeOffset start) : TimeProvider
+    {
+        private DateTimeOffset _now = start;
+
+        public void Advance(TimeSpan by) => _now += by;
+
+        public override DateTimeOffset GetUtcNow() => _now;
     }
 }

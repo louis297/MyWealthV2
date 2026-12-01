@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-10-12
-updated: 2026-11-30
+updated: 2026-12-01
 related:
   - ../features/client-money-accounts.md
   - README.md
@@ -533,6 +533,7 @@ Portal tests assert routes, role visibility, and that the Dashboard consumes the
 - Multi-instrument tickets, lots, realized-gain views.
 - Instruments management UI (Back Office / Scalar only; not this portal).
 - Instrument typeahead search (later independent small feature; existing list `search` is enough for a simple picker now).
+- A "Try again" action beside "Mark resolved" in the fills table of D77 for a break held with `PeriodClosed`, with what to do first and how the try ended (roadmap PA13; `POST /orders/{id}/fills/{fillId}/retry-break`, [broken-trade-retry](../features/broken-trade-retry.md) R5, R9). The sentence of CL14 stays until then: a reopening still reverses nothing by itself.
 
 ---
 

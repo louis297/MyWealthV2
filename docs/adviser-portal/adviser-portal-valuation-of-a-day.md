@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-01
 related:
   - README.md
   - frontend-conventions.md
@@ -335,6 +335,7 @@ Accepted 2026-11-30 as recommended. Each point states the choice, written into t
 - The transactions of one holding up to the day, from a line.
 - The value of every account of a Customer on one day.
 - The source of a price or a rate.
+- A sentence that a closed day keeps the prices and the rates it was closed with, so a line can show an older price than the prices list has (roadmap PA12; [closed-day-market-data](../features/closed-day-market-data.md) R5, R14).
 
 ---
 

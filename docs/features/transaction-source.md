@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-19
-last_updated: 2026-11-26
+last_updated: 2026-12-01
 related:
   - ../roadmaps/custodial-roadmap.md
   - posting.md
@@ -110,7 +110,7 @@ The rule that distinguishes this slice: the source is set once, when the Transac
 | R4 | **Hand-written Transactions are `Manual`.** `POST /transactions`, `POST /transactions/transfer`, `POST /transactions/fx`, `POST /transactions/dividend` ([external-income.md](external-income.md)) and `POST /transactions/{id}/reverse` write `Manual` for every caller, SystemAdmin included. The person is in the audit columns (`CreatedBy`), not in the source. An adjustment is not a hand write: it is posted by the approval of an adjustment request, with kind `AdjustmentRequest`. Adjustments posted before 2026-11-25 keep `Manual`. |
 | R5 | **Rebalance.** No Transaction gets source `Rebalance` any more: a rebalance trade is the fill of a rebalance order, with source `OrderFill` and the order's PublicId (rebalances R26). The kind stays for the rows that have it — the `Buy` / `Sell` that `AccountRebalancer` posted before 2026-11-23, with the rebalance handle as source id, all trades of one run sharing it — and `TransactionSource.Rebalance(handle)` is kept for reading them. |
 | R6 | **Seeded Transactions are `Seed`.** Every Transaction that `TestSeed` and `DevelopmentSmokeSeeder` build has kind `Seed`. Both run in Development and in the TestAppHost only. The demo tenant seed writes no Transaction ([demo-tenant-seed.md](demo-tenant-seed.md) R9). |
-| R7 | **A Reversal has its own source.** The source of a Reversal is the process that reversed, not a copy of the original's source. A hand reverse writes `Manual` with no id, whatever the original's source. A later flow that undoes its own write passes its own source. So an undo match writes `BankFeed`, a returned payout `Payment`, and the Reversal of a broken trade `OrderFill`, each with its flow's id. |
+| R7 | **A Reversal has its own source.** The source of a Reversal is the process that reversed, not a copy of the original's source. A hand reverse writes `Manual` with no id, whatever the original's source. A later flow that undoes its own write passes its own source. So an undo match writes `BankFeed`, a returned payout `Payment`, and the Reversal of a broken trade `OrderFill`, each with its flow's id. The Reversal of a broken trade that a TenantAdmin had tried again also has the source `OrderFill` with the order's id, and the person as its creator ([broken-trade-retry](broken-trade-retry.md) R8). |
 | R8 | **Not a request field.** No create or reverse body has a source. A `source` field in a body is ignored like any other unknown field. Factories have no default source, so every writer states one. |
 | R9 | **Rebalance writes no `reference`.** A rebalance trade has `reference: null` and memo `Rebalance` (unchanged). The string `rb:{handle}:{B|S}:{InstrumentId}` is no longer stored. Rebalance idempotency (the key derived from account, handle, instrument and side, and its request hash) is unchanged; the hash input may keep that string, because it is never stored as a reference or returned. The idempotency records a rebalance wrote per trade are no longer written (rebalances R26). |
 
@@ -365,3 +365,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-25 | [adjustment-review.md](adjustment-review.md) | Kind `AdjustmentRequest` (11). R4, R13: an adjustment |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-27 | [external-income.md](external-income.md) | R4, §4.1: kind `Manual` also marks a hand-entered `Dividend` |
+| 2026-12-01 | [broken-trade-retry.md](broken-trade-retry.md) | R7: the Reversal of a try has the source `OrderFill` and a person as its creator |

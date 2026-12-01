@@ -3,6 +3,7 @@ using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.MarketData;
+using MyWealthV2.Application.PeriodClose;
 using MyWealthV2.Application.Valuations;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Valuations;
@@ -121,11 +122,20 @@ public class GetFundsUnderManagementQueryHandler(
             }).ToListAsync(cancellationToken);
         var byDay = sums.ToLookup(row => row.Date);
 
+        // Closed-day-market-data R7 c: a closed day of the Tenant folds with the rate rows stored before it was closed.
+        var cut = await ClosedDayCut.ReadAsync(db, tenantId, cancellationToken);
+        var cuts = new Dictionary<DateOnly, DateTimeOffset?>();
+        for (var day = start; day <= end; day = day.AddDays(1))
+        {
+            cuts[day] = cut.StoredBefore(day);
+        }
+
         // R10: the rows of each other currency into the reporting currency, read once per pair.
         var rateRows = new Dictionary<string, RateRows>();
         foreach (var currency in sums.Select(row => row.Currency.Trim()).Where(code => code != reportingCurrency).Distinct())
         {
-            rateRows[currency] = await RateRowsAsync(currency, reportingCurrency, start, end, cancellationToken);
+            rateRows[currency] = await RateRowsAsync(
+                currency, reportingCurrency, start, end, cuts.Values.OfType<DateTimeOffset>().Distinct().ToList(), cancellationToken);
         }
 
         var days = new List<FundsUnderManagementDayDto>();
@@ -142,7 +152,7 @@ public class GetFundsUnderManagementQueryHandler(
             var rates = new Dictionary<string, StoredRate>();
             foreach (var currency in totals.Keys.Where(rateRows.ContainsKey))
             {
-                if (rateRows[currency].On(day) is { } rate)
+                if (rateRows[currency].On(day, cuts[day]) is { } rate)
                 {
                     rates[currency] = rate;
                 }
@@ -169,38 +179,64 @@ public class GetFundsUnderManagementQueryHandler(
     /// <summary>
     /// The rows of the pair dated from the age limit before <paramref name="start"/> to <paramref name="end"/>, and the
     /// latest row before them, so that a day before the first listed row still finds a row past the age limit
-    /// (<c>StaleRate</c>) rather than none (<c>NoRate</c>).
+    /// (<c>StaleRate</c>) rather than none (<c>NoRate</c>). The row before them is read once more for each instant in
+    /// <paramref name="cuts"/>, the instants the closed days of the range are closed since (closed-day-market-data R5).
     /// </summary>
     private async Task<RateRows> RateRowsAsync(
-        string currency, string reportingCurrency, DateOnly start, DateOnly end, CancellationToken cancellationToken)
+        string currency,
+        string reportingCurrency,
+        DateOnly start,
+        DateOnly end,
+        IReadOnlyList<DateTimeOffset> cuts,
+        CancellationToken cancellationToken)
     {
         var windowStart = start.AddDays(-ValuationRules.MaxAgeDays);
         var listed = await fxRates.ListRatesAsync(
             currency, reportingCurrency, windowStart, end, 1, end.DayNumber - windowStart.DayNumber + 1, cancellationToken);
-        StoredRate? before = null;
-        try
+        var dayBefore = new DateTimeOffset(windowStart.AddDays(-1).ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var before = await BeforeAsync(null);
+        var beforeByCut = new Dictionary<DateTimeOffset, StoredRate?>();
+        foreach (var cut in cuts)
         {
-            var dayBefore = windowStart.AddDays(-1);
-            var reading = await fxRates.GetRateDetailAsync(
-                currency, reportingCurrency, new DateTimeOffset(dayBefore.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), cancellationToken);
-            before = new StoredRate(reading.Rate, reading.AsOfDate, reading.Source.Trim());
-        }
-        catch (FxRateNotFoundException)
-        {
-            // R10: no row before the window; a day with no listed row is NoRate.
+            beforeByCut[cut] = await BeforeAsync(cut);
         }
 
         var rows = listed.Items
-            .Select(row => new StoredRate(row.Rate, row.AsOfDate, row.Source.Trim()))
-            .OrderBy(row => row.AsOfDate)
+            .Select(row => new ListedRate(new StoredRate(row.Rate, row.AsOfDate, row.Source.Trim()), row.FetchedAt))
+            .OrderBy(row => row.Rate.AsOfDate)
             .ToList();
-        return new RateRows(rows, before);
+        return new RateRows(rows, before, beforeByCut);
+
+        async Task<StoredRate?> BeforeAsync(DateTimeOffset? storedBefore)
+        {
+            try
+            {
+                var reading = await fxRates.GetRateDetailAsync(currency, reportingCurrency, dayBefore, cancellationToken, storedBefore);
+                return new StoredRate(reading.Rate, reading.AsOfDate, reading.Source.Trim());
+            }
+            catch (FxRateNotFoundException)
+            {
+                // R10: no row before the window; a day with no listed row is NoRate.
+                return null;
+            }
+        }
     }
 
-    /// <summary>The rows of one pair, oldest first, and the latest row before them.</summary>
-    private sealed record RateRows(IReadOnlyList<StoredRate> Rows, StoredRate? Before)
+    private sealed record ListedRate(StoredRate Rate, DateTimeOffset FetchedAt);
+
+    /// <summary>
+    /// The rows of one pair, oldest first, and the latest row before them. A closed day takes only the rows stored before
+    /// the instant it is closed since (closed-day-market-data R5).
+    /// </summary>
+    private sealed record RateRows(
+        IReadOnlyList<ListedRate> Rows,
+        StoredRate? Before,
+        IReadOnlyDictionary<DateTimeOffset, StoredRate?> BeforeByCut)
     {
-        public StoredRate? On(DateOnly day) => Rows.LastOrDefault(row => row.AsOfDate <= day) ?? Before;
+        public StoredRate? On(DateOnly day, DateTimeOffset? storedBefore) =>
+            storedBefore is { } cut
+                ? Rows.LastOrDefault(row => row.Rate.AsOfDate <= day && row.FetchedAt < cut)?.Rate ?? BeforeByCut[cut]
+                : Rows.LastOrDefault(row => row.Rate.AsOfDate <= day)?.Rate ?? Before;
     }
 
     private async Task<Domain.Entities.Tenant> TenantAsync(GetFundsUnderManagementQuery request, CancellationToken cancellationToken)

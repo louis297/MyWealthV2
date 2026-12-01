@@ -127,7 +127,7 @@ public class CustomerIncomeSummaryReportTests
 
         texts.Count.ShouldBe(8);
         texts.Last().ShouldBe(
-            $"This report shows the ledger as it was read at the time above. The ledger is closed through {closedThrough} (UTC), which covers this tax year. While it stays closed, no payment of this tax year can be entered, changed in date or reversed. A report made later for the same tax year can still differ when a rate is added, when a holding is classified differently, or when the period is opened again.");
+            $"This report shows the ledger as it was read at the time above. The ledger is closed through {closedThrough} (UTC), which covers this tax year. While it stays closed, no payment of this tax year can be entered, changed in date or reversed, and a rate that is added later is not used. A report made later for the same tax year can still differ when a holding is classified differently, or when the period is opened again.");
     }
 
     [Test]

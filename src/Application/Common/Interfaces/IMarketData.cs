@@ -9,9 +9,11 @@ public interface IMarketData
 
     /// <summary>
     /// The row <see cref="TryGetPrice"/> reads for <paramref name="asOf"/> (the latest stored price dated on or before
-    /// its UTC date, or today), with its date and source; null when there is none (market-data-history R17).
+    /// its UTC date, or today), with its date and source; null when there is none (market-data-history R17). With
+    /// <paramref name="storedBefore"/>, only rows whose <c>FetchedAt</c> is before it are read: the read of a closed
+    /// day leaves out its late rows (closed-day-market-data R5).
     /// </summary>
-    InstrumentPriceReading? TryGetPriceDetail(int instrumentId, DateTimeOffset? asOf = null);
+    InstrumentPriceReading? TryGetPriceDetail(int instrumentId, DateTimeOffset? asOf = null, DateTimeOffset? storedBefore = null);
 
     /// <summary>
     /// The stored prices of <paramref name="instrumentId"/> dated inside the inclusive range, newest first, with the

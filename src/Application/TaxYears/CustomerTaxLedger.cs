@@ -1,6 +1,7 @@
 using System.Data;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.PeriodClose;
 using MyWealthV2.Application.Valuations;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -56,6 +57,10 @@ public class CustomerTaxLedger(
             .Select(tenant => tenant.ClosedThrough)
             .SingleAsync(cancellationToken);
 
+        // Closed-day-market-data R8, R12: the close date changes of the Tenant in the same snapshot; a rate of a closed
+        // day is read without its late rows.
+        var cut = await ClosedDayCut.ReadAsync(db, tenantId, cancellationToken);
+
         var from = TaxYear.Start(taxYear);
         var to = TaxYear.End(taxYear);
 
@@ -86,7 +91,7 @@ public class CustomerTaxLedger(
         // Income-summary R3, R5: the Interest of the tax year, and the rate rows its UTC dates need.
         var interest = TaxLedger.BuildInterest(await InterestFactsAsync(tenantId, byId, from, to, cancellationToken));
         var rates = await RatesAsync(
-            YearKeys(ofYear).Union(TaxCostLedger.RateKeys(events, costed)).Union(InterestKeys(interest)), cancellationToken);
+            YearKeys(ofYear).Union(TaxCostLedger.RateKeys(events, costed)).Union(InterestKeys(interest)), cut, cancellationToken);
         var earlierTreatments = EarlierTreatments(events, instruments.Where(instrument => costed.Contains(instrument.Id)), taxYear);
 
         var basisChanges = new Dictionary<int, IReadOnlyList<BasisChange>>();
@@ -277,10 +282,11 @@ public class CustomerTaxLedger(
 
     /// <summary>
     /// R18, R21 and tax-cost-threshold R14: for each key, the stored row of the pair into NZD with the latest date on or
-    /// before it. A missing pair is passed on as none, never as a number (fx-rates R7).
+    /// before it; for a closed day of the Tenant, among the rows stored before it was closed (closed-day-market-data
+    /// R5, R12). A missing pair is passed on as none, never as a number (fx-rates R7).
     /// </summary>
     private async Task<Dictionary<(string Currency, DateOnly Date), StoredRate>> RatesAsync(
-        IEnumerable<(string Currency, DateOnly Date)> keys, CancellationToken cancellationToken)
+        IEnumerable<(string Currency, DateOnly Date)> keys, ClosedDayCut cut, CancellationToken cancellationToken)
     {
         var rates = new Dictionary<(string Currency, DateOnly Date), StoredRate>();
         foreach (var (currency, date) in keys.Distinct())
@@ -288,7 +294,8 @@ public class CustomerTaxLedger(
             try
             {
                 var asOf = new DateTimeOffset(date.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
-                var reading = await fxRates.GetRateDetailAsync(currency, CustomerTaxYear.Nzd, asOf, cancellationToken);
+                var reading = await fxRates.GetRateDetailAsync(
+                    currency, CustomerTaxYear.Nzd, asOf, cancellationToken, cut.StoredBefore(date));
                 rates[(currency, date)] = new StoredRate(reading.Rate, reading.AsOfDate, reading.Source.Trim());
             }
             catch (FxRateNotFoundException)

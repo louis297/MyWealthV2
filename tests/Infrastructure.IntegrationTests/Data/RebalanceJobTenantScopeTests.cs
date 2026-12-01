@@ -90,7 +90,7 @@ public class RebalanceJobTenantScopeTests
 
     private sealed class NoMarketData : IMarketData
     {
-        public InstrumentPriceReading? TryGetPriceDetail(int instrumentId, DateTimeOffset? asOf = null) =>
+        public InstrumentPriceReading? TryGetPriceDetail(int instrumentId, DateTimeOffset? asOf = null, DateTimeOffset? storedBefore = null) =>
             throw new InvalidOperationException("Not used.");
 
         public Task<PagedList<StoredInstrumentPrice>> ListPricesAsync(int instrumentId, DateOnly? from, DateOnly? to, int page, int pageSize, CancellationToken cancellationToken = default) =>
@@ -125,7 +125,7 @@ public class RebalanceJobTenantScopeTests
         public Task<decimal> GetRateAsync(string from, string to, DateTimeOffset? asOf = null, CancellationToken cancellationToken = default) =>
             throw new InvalidOperationException("Not used.");
 
-        public Task<FxRateReading> GetRateDetailAsync(string from, string to, DateTimeOffset asOf, CancellationToken cancellationToken = default) =>
+        public Task<FxRateReading> GetRateDetailAsync(string from, string to, DateTimeOffset asOf, CancellationToken cancellationToken = default, DateTimeOffset? storedBefore = null) =>
             throw new InvalidOperationException("Not used.");
     }
 

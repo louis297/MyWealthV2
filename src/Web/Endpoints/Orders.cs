@@ -22,6 +22,8 @@ public class Orders : IEndpointGroup
         groupBuilder.MapPost(CancelOrder, "{id:guid}/cancel").RequireAuthorization(Policies.OrdersPlace);
         groupBuilder.MapPost(ResolveBrokenFill, "{id:guid}/fills/{fillId:guid}/resolve-break")
             .RequireAuthorization(Policies.TransactionsAdjust);
+        groupBuilder.MapPost(RetryBrokenFill, "{id:guid}/fills/{fillId:guid}/retry-break")
+            .RequireAuthorization(Policies.TransactionsAdjust);
     }
 
     [EndpointSummary("List orders")]
@@ -81,6 +83,16 @@ public class Orders : IEndpointGroup
     [EndpointSummary("Resolve a broken trade by hand")]
     [EndpointDescription("Marks as resolved a fill the broker broke that the platform could not reverse, once the account was corrected with an adjustment. Writes nothing to the ledger (trade-settlement R31).")]
     public static async Task<NoContent> ResolveBrokenFill(ISender sender, Guid id, Guid fillId, ResolveBrokenFillCommand command)
+    {
+        command.Id = id;
+        command.FillId = fillId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Try a held broken trade again")]
+    [EndpointDescription("After a reopening that takes the fill out of the closed period, makes the decision of a break held with PeriodClosed again: the Reversal of the fill with a ledger replay of the holding, or the hold reason that applies now (broken-trade-retry R5-R9).")]
+    public static async Task<NoContent> RetryBrokenFill(ISender sender, Guid id, Guid fillId, RetryBrokenFillCommand command)
     {
         command.Id = id;
         command.FillId = fillId;

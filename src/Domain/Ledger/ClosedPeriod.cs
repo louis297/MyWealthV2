@@ -20,6 +20,29 @@ public static class ClosedPeriod
     public static bool CoversTaxYear(DateOnly? closedThrough, int taxYear) =>
         closedThrough is { } day && TaxYear.End(taxYear) <= LedgerDay.End(day);
 
+    /// <summary>
+    /// Closed-day-market-data R3: the instant the closed day <paramref name="day"/> is closed since, the
+    /// <c>ChangedAt</c> of the close that last took it into the closed period; none when the day is not closed.
+    /// <paramref name="changes"/> are the Tenant's close date changes, oldest first.
+    /// </summary>
+    public static DateTimeOffset? ClosedSince(
+        IReadOnlyList<(DateOnly? ClosedThroughAfter, DateTimeOffset ChangedAt)> changes,
+        DateOnly day)
+    {
+        DateTimeOffset? since = null;
+        for (var index = changes.Count - 1; index >= 0; index--)
+        {
+            if (changes[index].ClosedThroughAfter is not { } closedThrough || closedThrough < day)
+            {
+                break;
+            }
+
+            since = changes[index].ChangedAt;
+        }
+
+        return since;
+    }
+
     /// <summary>The first instant of the open period: 00:00 UTC of the day after <paramref name="closedThrough"/>.</summary>
     public static DateTimeOffset OpensAt(DateOnly closedThrough) => LedgerDay.End(closedThrough);
 }

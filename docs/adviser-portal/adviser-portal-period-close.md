@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-01
 related:
   - README.md
   - frontend-conventions.md
@@ -282,6 +282,8 @@ Accepted 2026-11-30 as recommended. Each point states the choice, written into t
 - The ledger check and the ledger replay records for a TenantAdmin (roadmap LF4, PA7): [adviser-portal-ledger-check](adviser-portal-ledger-check.md) (accepted 2026-11-30). The help sentence of point 10 links to that page.
 - A list of the tax years a close date closes (roadmap LF2).
 - A closed mark on a Transaction that D27 would not let a person reverse anyway.
+- The "Try again" action on a break held with `PeriodClosed` (roadmap PA13; [broken-trade-retry](../features/broken-trade-retry.md)). The route can be called through the BFF already. The sentence of CL14 stays true until then: a reopening does not reverse the trade by itself.
+- A sentence before a close that a closed day keeps the prices and the rates it was closed with, and that a figure with no price or rate then stays so until a reopening (roadmap PA12; [closed-day-market-data](../features/closed-day-market-data.md) R14).
 - The earliest date a reopening can choose, and that a close can be undone only until the next valuation run has stored its days (roadmap PA10; closed-day-valuations R15, R17). The Review step still says that transactions can be entered and reversed again, which stays true for an accepted reopening.
 
 ---

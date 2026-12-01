@@ -16,13 +16,19 @@ public sealed class InstrumentPriceStore(ApplicationDbContext db, TimeProvider t
     public Money? TryGetPrice(int instrumentId, DateTimeOffset? asOf = null) =>
         TryGetPriceDetail(instrumentId, asOf)?.Price;
 
-    public InstrumentPriceReading? TryGetPriceDetail(int instrumentId, DateTimeOffset? asOf = null)
+    public InstrumentPriceReading? TryGetPriceDetail(int instrumentId, DateTimeOffset? asOf = null, DateTimeOffset? storedBefore = null)
     {
         var date = asOf is null
             ? DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime)
             : DateOnly.FromDateTime(asOf.Value.UtcDateTime);
-        var row = db.InstrumentPrices.AsNoTracking()
-            .Where(price => price.InstrumentId == instrumentId && price.AsOfDate <= date)
+        var rows = db.InstrumentPrices.AsNoTracking()
+            .Where(price => price.InstrumentId == instrumentId && price.AsOfDate <= date);
+        if (storedBefore is { } cut)
+        {
+            rows = rows.Where(price => price.FetchedAt < cut);
+        }
+
+        var row = rows
             .OrderByDescending(price => price.AsOfDate)
             .Select(price => new { price.Price, price.AsOfDate, price.Source })
             .FirstOrDefault();
