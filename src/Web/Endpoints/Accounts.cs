@@ -1,3 +1,4 @@
+using MyWealthV2.Application.AdvisoryFees.Accruals;
 using Microsoft.AspNetCore.Authorization;
 using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Accounts.Commands.CloseAccount;
@@ -49,6 +50,8 @@ public class Accounts : IEndpointGroup
         groupBuilder.MapGet(GetAccountPortfolio, "{id}/portfolio").RequireAuthorization(ReadPortfolio);
         groupBuilder.MapGet(GetDepositInstructions, "{id}/deposit-instructions").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetInterestAccruals, "{id:guid}/interest-accruals").RequireAuthorization(Policies.AccountsRead);
+        groupBuilder.MapGet(GetAdvisoryFeeAccruals, "{id:guid}/advisory-fee-accruals").RequireAuthorization(Policies.AccountsRead);
+        groupBuilder.MapGet(GetAccountAdvisoryFeeSchedule, "{id:guid}/advisory-fee-schedule").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapPost(AssignPortfolio, "{id}/portfolio").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapDelete(UnassignPortfolio, "{id}/portfolio").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(RebalanceAccount, "{id}/rebalance").RequireAuthorization(Policies.TransactionsCreate);
@@ -187,6 +190,23 @@ public class Accounts : IEndpointGroup
         string? to = null,
         bool? complete = null) =>
         TypedResults.Ok(await sender.Send(new GetStoredValuationsQuery(id, page, pageSize, from, to, complete)));
+
+    [EndpointSummary("List the advisory fee accruals of an account")]
+    [EndpointDescription("The advisory fee each day accrued on the stored value of a Custodial account, newest day first, with the value, its complete mark, the schedule and the effective rate. Filters from, to and complete. Nothing is posted.")]
+    public static async Task<Ok<PagedList<AdvisoryFeeAccrualDto>>> GetAdvisoryFeeAccruals(
+        ISender sender,
+        Guid id,
+        int page = 1,
+        int pageSize = 20,
+        string? from = null,
+        string? to = null,
+        bool? complete = null) =>
+        TypedResults.Ok(await sender.Send(new GetAdvisoryFeeAccrualsQuery(id, page, pageSize, from, to, complete)));
+
+    [EndpointSummary("Get the advisory fee rates of an account")]
+    [EndpointDescription("The advisory fee schedule that applies to the account today and the pending rows of its currency, by first day. An External account pays no advisory fee.")]
+    public static async Task<Ok<AccountAdvisoryFeeScheduleDto>> GetAccountAdvisoryFeeSchedule(ISender sender, Guid id) =>
+        TypedResults.Ok(await sender.Send(new GetAccountAdvisoryFeeScheduleQuery(id)));
 
     [EndpointSummary("Get the stored valuation of an account for a day")]
     [EndpointDescription("The valuation the valuation run stored for one day, with the price and rate each line used, the run and when it was stored.")]
