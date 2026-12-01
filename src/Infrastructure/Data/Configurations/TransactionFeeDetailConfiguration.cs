@@ -21,6 +21,11 @@ public class TransactionFeeDetailConfiguration : IEntityTypeConfiguration<Transa
             .HasForeignKey(detail => detail.TradeFeeScheduleId)
             .OnDelete(DeleteBehavior.Restrict)
             .HasConstraintName("FK_TransactionFeeDetails_TradeFeeSchedules_TenantId_TradeFeeScheduleId");
+        builder.HasOne<AdvisoryFeeCharge>()
+            .WithMany()
+            .HasForeignKey(detail => detail.AdvisoryFeeChargeId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_TransactionFeeDetails_AdvisoryFeeCharges_TenantId_AdvisoryFeeChargeId");
         builder.HasOne<Currency>()
             .WithMany()
             .HasForeignKey(detail => detail.Currency)

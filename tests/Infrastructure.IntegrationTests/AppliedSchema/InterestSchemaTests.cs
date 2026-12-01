@@ -261,7 +261,7 @@ public class InterestSchemaTests
     }
 
     [TestCase(12, "CK_BankReconciliationItems_Line")]
-    [TestCase(22, "CK_BankReconciliationItems_Kind")]
+    [TestCase(23, "CK_BankReconciliationItems_Kind")]
     public async Task AnItemOutsideTheChecks_Violates(int kind, string constraint)
     {
         var exception = await Should.ThrowAsync<SqlException>(() => RunAsync($"""

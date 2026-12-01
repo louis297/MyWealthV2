@@ -258,8 +258,8 @@ public class AdvisoryFeeChargesSchemaTests
         DECLARE @schedule int = SCOPE_IDENTITY();
         INSERT INTO [AdvisoryFeeRuns]
             ([PublicId], [TenantId], [ThroughDate], [Trigger], [RanByUserId], [StartedAt], [AccountsProcessed], [AccountsFailed],
-             [DaysAccrued], [DaysIncomplete], [Created], [CreatedBy])
-        VALUES (NEWID(), @a_tenant, '2026-10-31', 0, NULL, SYSDATETIMEOFFSET(), 0, 0, 0, 0, SYSDATETIMEOFFSET(), N'test');
+             [DaysAccrued], [DaysIncomplete], [Created], [CreatedBy], [LastModified])
+        VALUES (NEWID(), @a_tenant, '2026-10-31', 0, NULL, SYSDATETIMEOFFSET(), 0, 0, 0, 0, SYSDATETIMEOFFSET(), N'test', SYSDATETIMEOFFSET());
         DECLARE @run int = SCOPE_IDENTITY();
         INSERT INTO [ValuationRuns]
             ([PublicId], [TenantId], [ThroughDate], [Trigger], [RanByUserId], [StartedAt], [AccountsProcessed], [AccountsFailed],
@@ -278,9 +278,9 @@ public class AdvisoryFeeChargesSchemaTests
         DECLARE @accrual bigint = SCOPE_IDENTITY();
         INSERT INTO [AdvisoryFeeCharges]
             ([PublicId], [TenantId], [AccountId], [AdvisoryFeeRunId], [Currency], [PeriodFrom], [PeriodTo], [Days], [AverageValue],
-             [AccruedAmount], [Amount], [ChargedAt], [Created], [CreatedBy])
+             [AccruedAmount], [Amount], [ChargedAt], [Created], [CreatedBy], [LastModified])
         VALUES (NEWID(), @a_tenant, @custodial, @run, 'NZD', '2026-10-01', '2026-10-31', 31, 800000, 595.89041100, 595.89,
-                SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+                SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test', SYSDATETIMEOFFSET());
         DECLARE @charge int = SCOPE_IDENTITY();
         """;
 
