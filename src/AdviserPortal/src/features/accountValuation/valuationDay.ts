@@ -32,16 +32,13 @@ export function dayRefusal(date: string, now: Date = new Date()): string | null 
 /** VD4: which read shows a day. */
 export type DayRead = "stored" | "ledger";
 
-/** VD4: the stored valuation for a stored day of a Custodial account with no `read=ledger`; else the valuation read. */
-export function whichRead(
-  account: { custodyMode: string; valuedThrough?: string | null },
-  day: string,
-  ledger: boolean,
-): DayRead {
+/**
+ * VD4 (stored days SD4): the stored valuation for a stored day of an account of either custody mode with no
+ * `read=ledger`; else the valuation read. The choice reads `valuedThrough` alone, not the custody mode.
+ */
+export function whichRead(account: { valuedThrough?: string | null }, day: string, ledger: boolean): DayRead {
   const valuedThrough = account.valuedThrough ?? null;
-  return account.custodyMode === "Custodial" && !ledger && valuedThrough !== null && day <= valuedThrough
-    ? "stored"
-    : "ledger";
+  return !ledger && valuedThrough !== null && day <= valuedThrough ? "stored" : "ledger";
 }
 
 /** VD8: the sentence under the totals when `complete` is false. */
