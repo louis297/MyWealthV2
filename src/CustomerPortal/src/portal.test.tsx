@@ -1707,12 +1707,57 @@ describe("Customer Portal valuation history (C45–C47)", () => {
     expect(valuationUrls(fetchMock)).toEqual([]);
   });
 
-  it("shows no chart on an External account (C47)", async () => {
-    const { fetchMock } = renderAt("/accounts/account-1", me, [], "External", { valuations });
+  it("shows no chart and no sentence on an External account with no stored day (C47, C59)", async () => {
+    const { fetchMock } = renderAt("/accounts/account-1", me, [], "External", { account: { valuedThrough: null }, valuations });
 
     expect(await screen.findByRole("heading", { name: "Activity" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Value over the last 90 days" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Value over the/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/^Shown up to/)).not.toBeInTheDocument();
     expect(valuationUrls(fetchMock)).toEqual([]);
+  });
+
+  it("charts an External account up to its valued-through date, titled with that day, in the Customer's words (C59)", async () => {
+    const { fetchMock } = renderAt("/accounts/account-1", me, [], "External", {
+      account: { valuedThrough: "2026-03-31" },
+      valuations,
+    });
+
+    const section = (await screen.findByRole("heading", { name: "Value over the 90 days to 2026-03-31" })).closest(
+      "section",
+    )!;
+    expect(
+      within(section).getByText(
+        "Shown up to 2026-03-31. Later days are added when your adviser's firm closes its records for them.",
+      ),
+    ).toBeInTheDocument();
+    const points = await within(section).findAllByRole("button", { name: /^2026-03-1/ });
+    expect(points.map((point) => point.getAttribute("aria-label"))).toEqual([
+      "2026-03-10: 42,930.09 NZD",
+      "2026-03-11: 34,750.72 NZD. Some holdings could not be valued on this day.",
+    ]);
+    expect(valuationUrls(fetchMock)).toEqual([
+      "http://localhost:3000/api/accounts/account-1/valuations?from=2026-01-01&to=2026-03-31&pageSize=100",
+    ]);
+    fireEvent.click(within(section).getByText("Show figures"));
+    const figures = within(section).getByRole("table", { name: "Value over the 90 days to 2026-03-31" });
+    expect(within(figures).getAllByRole("link").map((link) => link.getAttribute("href"))).toEqual([
+      "/accounts/account-1/valuation?date=2026-03-10",
+      "/accounts/account-1/valuation?date=2026-03-11",
+    ]);
+    expect(within(section).queryByText(/^Held elsewhere:/)).not.toBeInTheDocument();
+  });
+
+  it("says only how far a Closed External account is shown (C59)", async () => {
+    renderAt("/accounts/account-1", me, [], "External", {
+      account: { valuedThrough: "2026-03-31", status: "Closed" },
+      valuations,
+    });
+
+    const section = (await screen.findByRole("heading", { name: "Value over the 90 days to 2026-03-31" })).closest(
+      "section",
+    )!;
+    expect(within(section).getByText("Shown up to 2026-03-31.")).toBeInTheDocument();
+    expect(within(section).queryByText(/Later days are added/)).not.toBeInTheDocument();
   });
 });
 
