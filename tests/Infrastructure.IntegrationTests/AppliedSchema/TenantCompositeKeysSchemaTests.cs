@@ -817,8 +817,54 @@ public class TenantCompositeKeysSchemaTests
             LedgerReplayRow() + LedgerReplayLegRow(transaction: "@{p}_buy")),
         ("FK_LedgerReplays_Transactions_TenantId_CauseTransactionId", "Transactions",
             LedgerReplayRow(cause: "1", causeTransaction: "@{p}_buy")),
-        ("FK_CloseDateChanges_Users_TenantId_ChangedByUserId", "Users", CloseDateChangeRow(person: "@{p}_adviser"))
+        ("FK_CloseDateChanges_Users_TenantId_ChangedByUserId", "Users", CloseDateChangeRow(person: "@{p}_adviser")),
+        ("FK_AdvisoryFeeBands_AdvisoryFeeSchedules_TenantId_AdvisoryFeeScheduleId", "AdvisoryFeeSchedules",
+            AdvisoryFeeScheduleRow("{p}") + """
+            INSERT INTO [AdvisoryFeeBands] ([TenantId], [AdvisoryFeeScheduleId], [FromAmount], [RatePercent])
+            VALUES (@a_tenant, @{p}_afschedule, 0, 1);
+            """),
+        ("FK_AdvisoryFeeAccruals_Accounts_TenantId_AccountId", "Accounts",
+            AdvisoryFeeScheduleRow("a") + AdvisoryFeeRunRow("a") + ValuationRunRow("a") + StoredValuationRow()
+            + AdvisoryFeeAccrualRow(account: "@{p}_brokerage")),
+        ("FK_AdvisoryFeeAccruals_StoredValuations_TenantId_StoredValuationId", "StoredValuations",
+            AdvisoryFeeScheduleRow("a") + AdvisoryFeeRunRow("a") + ValuationRunRow("{p}")
+            + StoredValuationRow(tenant: "@{p}_tenant", account: "@{p}_brokerage", run: "@{p}_vrun") + AdvisoryFeeAccrualRow()),
+        ("FK_AdvisoryFeeAccruals_AdvisoryFeeSchedules_TenantId_AdvisoryFeeScheduleId", "AdvisoryFeeSchedules",
+            AdvisoryFeeScheduleRow("{p}") + AdvisoryFeeRunRow("a") + ValuationRunRow("a") + StoredValuationRow()
+            + AdvisoryFeeAccrualRow(schedule: "@{p}_afschedule")),
+        ("FK_AdvisoryFeeAccruals_AdvisoryFeeRuns_TenantId_AdvisoryFeeRunId", "AdvisoryFeeRuns",
+            AdvisoryFeeScheduleRow("a") + AdvisoryFeeRunRow("{p}") + ValuationRunRow("a") + StoredValuationRow()
+            + AdvisoryFeeAccrualRow(run: "@{p}_afrun"))
     ];
+
+    /// <summary>An NZD advisory fee schedule of tenant <paramref name="prefix"/> in <c>@{prefix}_afschedule</c> (script 0070).</summary>
+    private static string AdvisoryFeeScheduleRow(string prefix) => $"""
+        INSERT INTO [AdvisoryFeeSchedules] ([PublicId], [TenantId], [Currency], [EffectiveFrom], [Created], [CreatedBy])
+        VALUES (NEWID(), @{prefix}_tenant, 'NZD', '2026-01-18', SYSDATETIMEOFFSET(), N'test');
+        DECLARE @{prefix}_afschedule int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>A Scheduled advisory fee run of tenant <paramref name="prefix"/> in <c>@{prefix}_afrun</c> (script 0070).</summary>
+    private static string AdvisoryFeeRunRow(string prefix) => $"""
+        INSERT INTO [AdvisoryFeeRuns]
+            ([PublicId], [TenantId], [ThroughDate], [Trigger], [RanByUserId], [StartedAt], [AccountsProcessed], [AccountsFailed],
+             [DaysAccrued], [DaysIncomplete], [Created], [CreatedBy])
+        VALUES (NEWID(), @{prefix}_tenant, '2026-11-24', 0, NULL, SYSDATETIMEOFFSET(), 0, 0, 0, 0, SYSDATETIMEOFFSET(), N'test');
+        DECLARE @{prefix}_afrun int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>An advisory fee accrual of tenant <c>a</c> on <c>@svaluation</c> (script 0070); one argument names a row
+    /// of the other tenant.</summary>
+    private static string AdvisoryFeeAccrualRow(
+        string account = "@a_brokerage", string schedule = "@a_afschedule", string run = "@a_afrun") => $"""
+        INSERT INTO [AdvisoryFeeAccruals]
+            ([TenantId], [AccountId], [AccrualDate], [StoredValuationId], [Value], [Complete], [AdvisoryFeeScheduleId],
+             [EffectiveRatePercent], [Amount], [AdvisoryFeeRunId], [AccruedAt])
+        VALUES (@a_tenant, {account}, '2026-11-24', @svaluation, 1000, 1, {schedule}, 1, 0.02739726, {run}, SYSDATETIMEOFFSET());
+
+        """;
 
     /// <summary>A close date change of tenant <c>a</c> by <paramref name="person"/> (script 0067).</summary>
     private static string CloseDateChangeRow(string person = "@a_adviser") => $"""
@@ -926,7 +972,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>
