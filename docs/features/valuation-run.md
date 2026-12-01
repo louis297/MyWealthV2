@@ -458,7 +458,7 @@ Cross-tenant or wrong-collection id → **404**, not 403. Keep the resource cata
 
 ## 9. UI
 
-Page contract: [back-office.md](../backoffice/back-office.md) (BO34, BO35), amended when this spec was accepted. No Adviser Portal or Customer Portal page shows a run. The "Value on a day" page of both portals shows the stored valuation of a stored day (R18): [adviser-portal-valuation-of-a-day](../adviser-portal/adviser-portal-valuation-of-a-day.md) (accepted 2026-11-30). The series and the charts are [valuation-history.md](valuation-history.md).
+Page contract: [back-office.md](../backoffice/back-office.md) (BO34, BO35), amended when this spec was accepted. No Adviser Portal or Customer Portal page shows a run. The "Value on a day" page of both portals shows the stored valuation of a stored day (R18): [adviser-portal-valuation-of-a-day](../adviser-portal/adviser-portal-valuation-of-a-day.md) (accepted 2026-11-30). The stored days of an External account have the chart and that page in both portals, and the Period close page names the stored-through date and when the next run starts: [adviser-portal-closed-day-valuations](../adviser-portal/adviser-portal-closed-day-valuations.md) (accepted 2026-12-01). The series and the charts are [valuation-history.md](valuation-history.md).
 
 `bff-adviser-portal` and `bff-customer-portal` already proxy the prefix `/accounts`, so R17 and R18 can be reached through both by a signed-in user who may read the Account. `/valuation-runs` is on no BFF allow-list; a TenantAdmin reads it with a Bearer token (Scalar).
 

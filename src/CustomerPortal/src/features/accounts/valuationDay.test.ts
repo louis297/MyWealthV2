@@ -30,6 +30,11 @@ describe("the day of the Value on a day page (C54)", () => {
     expect(readsStored(custodial, "2026-08-06")).toBe(true);
     expect(readsStored(custodial, "2026-08-07")).toBe(false);
     expect(readsStored({ custodyMode: "Custodial", valuedThrough: null }, "2026-08-05")).toBe(false);
-    expect(readsStored({ custodyMode: "External", valuedThrough: "2026-08-06" }, "2026-08-05")).toBe(false);
+  });
+
+  it("reads a stored day of an External account by the same rule (C54, stored days SD4)", () => {
+    expect(readsStored({ custodyMode: "External", valuedThrough: "2026-03-31" }, "2026-03-20")).toBe(true);
+    expect(readsStored({ custodyMode: "External", valuedThrough: "2026-03-31" }, "2026-04-01")).toBe(false);
+    expect(readsStored({ custodyMode: "External", valuedThrough: null }, "2026-03-20")).toBe(false);
   });
 });

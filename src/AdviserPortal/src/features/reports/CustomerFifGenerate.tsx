@@ -1,8 +1,12 @@
 import { type FormEvent, useState } from "react";
-import { Messages, SelectField } from "@/components/portal";
+import { Link } from "react-router";
+import { useAppSelector } from "@/app/hooks";
+import { Messages, recordLinkClass, SelectField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { SelectItem } from "@/components/ui/select";
+import { closedTaxYearLine, taxYearOptionLabel, useFreshCloseDate } from "@/features/reports/closedTaxYear";
 import { useRequestReportMutation } from "@/features/reports/reportsApi";
+import { canManagePeriodClose } from "@/features/session/roles";
 import { reportableTaxYears, taxYearLabel } from "@/shared/time/taxYears";
 
 function isStatus(error: unknown, status: number) {
@@ -23,7 +27,11 @@ function problemMessages(error: unknown): string[] {
   return [];
 }
 
-/** The tax year form of the Customer page (D114, fif-report R27; D115, income-summary R34): one field, the tax year. */
+/**
+ * The tax year form of the Customer page (D114, fif-report R27; D115, income-summary R34): one field, the tax year.
+ * A closed tax year is marked, and a line under the select says whether the selected one is closed
+ * (adviser-portal-closed-tax-year TY1-TY6). Generate is the same either way.
+ */
 export function CustomerFifGenerate({
   reportId,
   customerId,
@@ -38,6 +46,8 @@ export function CustomerFifGenerate({
   const [messages, setMessages] = useState<string[]>([]);
   const [queued, setQueued] = useState(false);
   const [requestReport, { isLoading }] = useRequestReportMutation();
+  const close = useFreshCloseDate();
+  const role = useAppSelector((state) => state.session.currentUser?.role);
 
   async function onSubmit(event: FormEvent) {
     event.preventDefault();
@@ -75,10 +85,23 @@ export function CustomerFifGenerate({
       >
         {years.map((year) => (
           <SelectItem key={year} value={String(year)}>
-            {taxYearLabel(year)}
+            {close.known ? taxYearOptionLabel(year, close.closedThrough) : taxYearLabel(year)}
           </SelectItem>
         ))}
       </SelectField>
+      {close.known && taxYear !== "" ? (
+        <p className="text-sm text-muted-foreground">
+          {closedTaxYearLine(Number(taxYear), close.closedThrough)}
+          {canManagePeriodClose(role) ? (
+            <>
+              {" "}
+              <Link to="/period-close" className={recordLinkClass}>
+                Period close
+              </Link>
+            </>
+          ) : null}
+        </p>
+      ) : null}
       <Button type="submit" size="sm" disabled={isLoading || taxYear === ""}>
         Generate now
       </Button>

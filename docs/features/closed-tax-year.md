@@ -119,7 +119,7 @@ What the examples show:
 - A close date per Customer, or a close by tax year (period-close R5, R6)
 - A change to the statement of a tax year that is not closed (§11 point 8)
 - A closed mark on a day of a valuation, on a Transaction, or on the ledger check (roadmap LF11)
-- Portal pages: a mark beside a tax year in the two report forms, and on a page that shows the tax year read (§9)
+- Portal pages: a mark beside a tax year in the two report forms, and on a page that shows the tax year read (§9). The mark in the two report forms is [adviser-portal-closed-tax-year](../adviser-portal/adviser-portal-closed-tax-year.md) (accepted 2026-12-01)
 
 ---
 
@@ -310,10 +310,10 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 None in this slice. The two PDFs change (R9, R10); no page does.
 
-- **Adviser Portal.** The tax year form of the Customer page (D114, D115 of [adviser-portal-reports](../adviser-portal/adviser-portal-reports.md)) lists every tax year that can be reported, closed or not, as today. A mark beside a closed tax year is page contract work; a TenantAdmin and an Adviser can work it out from `closedThrough` of the Tenant item.
-- **Customer Portal.** The same form (C50 to C52 of [customer-portal](../customer-portal/customer-portal.md)) does not change. A Customer has no read of the Tenant item, so a mark there would read the tax year read.
+- **Adviser Portal.** The tax year form of the Customer page (D114, D115 of [adviser-portal-reports](../adviser-portal/adviser-portal-reports.md)) marks a closed tax year and says under the select whether the selected one is closed, worked out from `closedThrough` of the Tenant item by the rule of R3 ([adviser-portal-closed-tax-year](../adviser-portal/adviser-portal-closed-tax-year.md) TY1–TY6).
+- **Customer Portal.** The same form (C50 to C52 of [customer-portal](../customer-portal/customer-portal.md)) marks a closed tax year too (C60). A Customer has no read of the Tenant item, so the page reads `closedThrough` of the tax year read (R4) once, for the latest tax year of the form.
 
-The page work is rows PA11 and PC4 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §10.2.
+The page work is rows PA11 and PC4 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §10.2, written in [adviser-portal-closed-tax-year](../adviser-portal/adviser-portal-closed-tax-year.md) (accepted 2026-12-01).
 
 ### 9.1 Seeds and hosting
 
@@ -383,7 +383,7 @@ Still open, not this slice:
 - A guard on price and rate rows of a closed day (roadmap LF3), which removes the first cause of R7: [closed-day-market-data](closed-day-market-data.md) (accepted 2026-12-01)
 - A record of a classification as it was when a tax year was closed
 - A `closed` field on a report execution
-- A mark beside a closed tax year in the report forms of both portals (roadmap PA11, PC4)
+- A mark beside a closed tax year in the report forms of both portals (roadmap PA11, PC4): [adviser-portal-closed-tax-year](../adviser-portal/adviser-portal-closed-tax-year.md) (accepted 2026-12-01)
 - A closed mark on a valuation day and on a Transaction (roadmap LF11)
 
 ---

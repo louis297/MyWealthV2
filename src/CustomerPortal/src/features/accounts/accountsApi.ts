@@ -16,7 +16,7 @@ export type Account = {
   interestAccruedThrough?: string | null;
   /** dividends R17: whether dividends with a reinvestment plan are paid in shares; false on an External account. */
   reinvestDividends?: boolean;
-  /** valuation-run R20: the last day stored for a Custodial account; null before the first and on an External one. */
+  /** valuation-run R20, closed-day-valuations R20: the last day stored, on either custody mode; null before the first. */
   valuedThrough?: string | null;
   /** account-closure R27: the Account's latest account closure, or null. */
   closure?: {

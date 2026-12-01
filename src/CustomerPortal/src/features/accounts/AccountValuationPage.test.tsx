@@ -193,8 +193,10 @@ describe("Customer Portal Value on a day", () => {
 
     it("puts the chosen day in the address, and moves a day back and forward", async () => {
       const { router, reads } = renderPage(`${pagePath}?date=2026-03-25`, external());
+      // The first read goes out once the account item has answered; a day chosen before that would skip it.
+      await waitFor(() => expect(reads()).toEqual(["/valuation?date=2026-03-25"]));
 
-      fireEvent.change(await screen.findByLabelText("Day (UTC)"), { target: { value: "2026-03-20" } });
+      fireEvent.change(screen.getByLabelText("Day (UTC)"), { target: { value: "2026-03-20" } });
       fireEvent.click(screen.getByRole("button", { name: "Show" }));
       await waitFor(() => expect(router.state.location.search).toBe("?date=2026-03-20"));
 
@@ -417,11 +419,27 @@ describe("Customer Portal Value on a day", () => {
       expect(screen.queryByText(/from the ledger/)).not.toBeInTheDocument();
     });
 
-    it("reads every day of an External account with the valuation read, under the Held elsewhere note", async () => {
-      const { reads } = renderPage(`${pagePath}?date=2026-03-25`, answers(account({ valuedThrough: "2026-08-06" })));
+    it("reads a stored day of an External account from the stored valuation, under the Held elsewhere note (stored days SD4)", async () => {
+      const { reads } = renderPage(`${pagePath}?date=2026-03-20`, answers(account({ valuedThrough: "2026-03-31" })));
 
-      await waitFor(() => expect(reads()).toEqual(["/valuation?date=2026-03-25"]));
+      await waitFor(() => expect(reads()).toEqual(["/valuations/2026-03-20"]));
       expect(await screen.findByText(externalNote)).toBeInTheDocument();
+      expect(await screen.findByText("Cash", { selector: "dt" })).toBeInTheDocument();
+      expect(screen.queryByText(/Stored valuation/)).not.toBeInTheDocument();
+      expect(screen.queryByText(/closed period/)).not.toBeInTheDocument();
+    });
+
+    it("reads a day of an External account after its valued-through date, and every day with none, with the valuation read", async () => {
+      const { reads } = renderPage(`${pagePath}?date=2026-04-01`, answers(account({ valuedThrough: "2026-03-31" })));
+
+      await waitFor(() => expect(reads()).toEqual(["/valuation?date=2026-04-01"]));
+      expect(await screen.findByText(externalNote)).toBeInTheDocument();
+    });
+
+    it("reads every day of an External account with no stored day with the valuation read", async () => {
+      const { reads } = renderPage(`${pagePath}?date=2026-03-20`, answers(account({ valuedThrough: null })));
+
+      await waitFor(() => expect(reads()).toEqual(["/valuation?date=2026-03-20"]));
     });
 
     it("has no Held elsewhere note on a Custodial account", async () => {

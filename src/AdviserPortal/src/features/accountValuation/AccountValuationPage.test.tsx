@@ -189,13 +189,39 @@ describe("AccountValuationPage", () => {
       await waitFor(() => expect(readsOf(requests)).toEqual(["/valuation?date=2026-08-05"]));
     });
 
-    it("reads every day of an External account with the valuation read", async () => {
+    it("reads a stored day of an External account from the stored valuation (stored days SD4)", async () => {
       const { requests } = renderPage(
-        `${pagePath}?date=2026-03-25`,
-        server(answers(account({ valuedThrough: "2026-08-06" }))),
+        `${pagePath}?date=2026-03-20`,
+        server(answers(account({ valuedThrough: "2026-03-31" }))),
       );
 
-      await waitFor(() => expect(readsOf(requests)).toEqual(["/valuation?date=2026-03-25"]));
+      await waitFor(() => expect(readsOf(requests)).toEqual(["/valuations/2026-03-20"]));
+    });
+
+    it("reads a day of an External account after its valued-through date with the valuation read (stored days SD4)", async () => {
+      const { requests } = renderPage(
+        `${pagePath}?date=2026-04-01`,
+        server(answers(account({ valuedThrough: "2026-03-31" }))),
+      );
+
+      await waitFor(() => expect(readsOf(requests)).toEqual(["/valuation?date=2026-04-01"]));
+    });
+
+    it("reads every day of an External account with no stored day with the valuation read (stored days SD4)", async () => {
+      const { requests } = renderPage(`${pagePath}?date=2026-03-20`, server(answers(account({ valuedThrough: null }))));
+
+      await waitFor(() => expect(readsOf(requests)).toEqual(["/valuation?date=2026-03-20"]));
+    });
+
+    it("asks the valuation read of an External account when its stored read answers 404 (stored days SD8)", async () => {
+      const { requests } = renderPage(
+        `${pagePath}?date=2026-01-10`,
+        server({ ...answers(account({ valuedThrough: "2026-03-31" })), stored: notFound }),
+      );
+
+      await waitFor(() =>
+        expect(readsOf(requests)).toEqual(["/valuations/2026-01-10", "/valuation?date=2026-01-10"]),
+      );
     });
 
     it("asks the valuation read of the same day when the stored read answers 404", async () => {
@@ -327,6 +353,116 @@ describe("AccountValuationPage", () => {
 
       expect(await screen.findByText(worked)).toBeInTheDocument();
       expectOnly([notStored], [storedLine, "It is not the stored valuation of this day."]);
+    });
+  });
+
+  describe("the stored days of an External account (stored days SD5-SD8)", () => {
+    const worked = "Worked out now from the ledger.";
+    const notStored = "There is no stored valuation of this day.";
+    const enteredLater = "A transaction entered later with an earlier booked time changes this day.";
+    const notTheStored = "It is not the stored valuation of this day.";
+    const closedDay = "The day is in the closed period of the firm: no transaction can be entered into it or reversed.";
+    const storedThrough = "This account is stored through 2026-03-31 UTC. A later day is stored once the firm has closed it.";
+    // 01:00 on 11 April 2026 in New Zealand: the run of Friday 10 April at 13:00 UTC.
+    const storedLine =
+      "Stored valuation, stored 2026-04-11 01:00. It is what the platform keeps for this day, and it does not change.";
+    /** E1 of closed-day-valuations §1.1: USD, 60 TTT, stored through 31 March 2026. */
+    const e1 = (overrides: Record<string, unknown> = {}) => account({ valuedThrough: "2026-03-31", ...overrides });
+    const ttt = line({
+      instrumentId: "ffffffff-ffff-ffff-ffff-ffffffffffff",
+      symbol: "TTT",
+      name: "TTT Corp",
+      quantity: 60,
+      ledgerQuantity: 60,
+      price: { amount: 15.1, currency: "USD", date: "2026-03-20", source: "EODHD" },
+      marketValue: 906,
+      value: 906,
+      cost: 600,
+      averageCost: 10,
+      unrealisedGain: 306,
+    });
+    const e1Day = (date: string) =>
+      valuation({ date, cash: 4600, holdings: [ttt], holdingsValue: 906, total: 5506 });
+    const answers = (item: unknown): Answers => ({
+      account: item,
+      live: (date) => json(e1Day(date)),
+      stored: (date) =>
+        json({ ...e1Day(date), runId: "99999999-9999-9999-9999-999999999999", valuedAt: "2026-04-10T13:00:00Z" }),
+    });
+
+    function expectOnly(present: string[], absent: string[]) {
+      for (const text of present) {
+        expect(screen.getByText(text)).toBeInTheDocument();
+      }
+      for (const text of absent) {
+        expect(screen.queryByText(text)).not.toBeInTheDocument();
+      }
+    }
+
+    function total(label: string) {
+      return screen.getByText(label, { selector: "dt" }).parentElement!.querySelector("dd")!.textContent;
+    }
+
+    it("shows the stored day of 20 March of E1 with its figures, the stored line, the closed period and the link to the ledger (SD5)", async () => {
+      renderPage(`${pagePath}?date=2026-03-20`, server(answers(e1())));
+
+      expect(await screen.findByText(storedLine)).toBeInTheDocument();
+      expectOnly([closedDay], [worked, notStored, enteredLater, storedThrough]);
+      expect(screen.getByRole("link", { name: "Work this day out from the ledger now" })).toHaveAttribute(
+        "href",
+        `${pagePath}?date=2026-03-20&read=ledger`,
+      );
+      await waitFor(() => expect(total("Total")).toBe("5,506.00 USD"));
+      expect(total("Cash")).toBe("4,600.00 USD");
+      expect(total("Holdings")).toBe("906.00 USD");
+      const row = within(screen.getByRole("table", { name: "Holdings" })).getAllByRole("row")[1];
+      expect(within(row).getAllByRole("cell").map((cell) => cell.textContent)).toEqual([
+        "TTTTTT Corp",
+        "60",
+        "15.10 USD",
+        "906.00 USD",
+        "600.00 USD",
+        "10.00 USD",
+        "306.00 USD",
+      ]);
+    });
+
+    it("works a stored day out from the ledger with no sentence about a transaction entered later, and goes back (SD6)", async () => {
+      const { router, requests } = renderPage(`${pagePath}?date=2026-03-20`, server(answers(e1())));
+
+      fireEvent.click(await screen.findByRole("link", { name: "Work this day out from the ledger now" }));
+
+      expect(await screen.findByText(worked)).toBeInTheDocument();
+      expectOnly([notTheStored], [storedLine, closedDay, enteredLater, notStored, storedThrough]);
+      expect(router.state.location.search).toBe("?date=2026-03-20&read=ledger");
+      expect(readsOf(requests)).toContain("/valuation?date=2026-03-20");
+      expect(screen.getByRole("link", { name: "Previous day" })).toHaveAttribute("href", `${pagePath}?date=2026-03-19`);
+
+      fireEvent.click(screen.getByRole("link", { name: "Show the stored valuation" }));
+
+      expect(await screen.findByText(storedLine)).toBeInTheDocument();
+      expect(router.state.location.search).toBe("?date=2026-03-20");
+    });
+
+    it("names valuedThrough for a day after it, with the sentence about a transaction entered later (SD7)", async () => {
+      renderPage(`${pagePath}?date=2026-04-01`, server(answers(e1())));
+
+      expect(await screen.findByText(worked)).toBeInTheDocument();
+      expectOnly([enteredLater, storedThrough], [notStored, notTheStored, storedLine, closedDay]);
+    });
+
+    it("does not name a stored-through date when nothing is stored (SD7)", async () => {
+      renderPage(`${pagePath}?date=2026-04-01`, server(answers(e1({ valuedThrough: null }))));
+
+      expect(await screen.findByText(worked)).toBeInTheDocument();
+      expectOnly([enteredLater], [storedThrough, notStored, closedDay]);
+    });
+
+    it("says there is no stored valuation after a stored 404, without the sentence about a transaction entered later (SD8)", async () => {
+      renderPage(`${pagePath}?date=2026-01-10`, server({ ...answers(e1()), stored: notFound }));
+
+      expect(await screen.findByText(worked)).toBeInTheDocument();
+      expectOnly([notStored], [enteredLater, storedThrough, storedLine, notTheStored, closedDay]);
     });
   });
 

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { changeKind, opensAt } from "@/features/periodClose/closedPeriod";
+import { changeKind, nextValuationRun, opensAt } from "@/features/periodClose/closedPeriod";
+import { formatInstant } from "@/shared/time/instant";
 
 describe("closedPeriod", () => {
   it("opens at 00:00 UTC of the day after the close date", () => {
@@ -17,5 +18,22 @@ describe("closedPeriod", () => {
     [null, null, null],
   ] as const)("works out the kind from %s to %s (period-close R8)", (current, typed, kind) => {
     expect(changeKind(current, typed)).toBe(kind);
+  });
+});
+
+describe("nextValuationRun (stored days SD10)", () => {
+  it("is 13:00 UTC of the same day before 13:00 UTC, shown in local time", () => {
+    const next = nextValuationRun(new Date("2026-04-10T10:00:00Z"));
+    expect(new Date(next).toISOString()).toBe("2026-04-10T13:00:00.000Z");
+    expect(formatInstant(next)).toBe("2026-04-11 01:00");
+  });
+
+  it("is that same instant at 13:00 UTC exactly", () => {
+    expect(new Date(nextValuationRun(new Date("2026-04-10T13:00:00Z"))).toISOString()).toBe("2026-04-10T13:00:00.000Z");
+  });
+
+  it("is 13:00 UTC of the next day after 13:00 UTC", () => {
+    expect(new Date(nextValuationRun(new Date("2026-04-10T13:00:01Z"))).toISOString()).toBe("2026-04-11T13:00:00.000Z");
+    expect(formatInstant(nextValuationRun(new Date("2026-05-08T10:30:00Z")))).toBe("2026-05-09 01:00");
   });
 });

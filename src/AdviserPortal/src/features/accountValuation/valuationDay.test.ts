@@ -60,9 +60,13 @@ describe("whichRead (VD4)", () => {
     expect(whichRead({ custodyMode: "Custodial", valuedThrough: null }, "2026-08-05", false)).toBe("ledger");
   });
 
-  it("reads the ledger on an External account every day", () => {
-    expect(whichRead({ custodyMode: "External", valuedThrough: "2026-08-06" }, "2026-08-05", false)).toBe("ledger");
-    expect(whichRead({ custodyMode: "External", valuedThrough: null }, "2026-08-05", true)).toBe("ledger");
+  it("reads an External account by the same rule, from its valued-through date (stored days SD4)", () => {
+    const external = { custodyMode: "External", valuedThrough: "2026-03-31" };
+    expect(whichRead(external, "2026-03-20", false)).toBe("stored");
+    expect(whichRead(external, "2026-03-31", false)).toBe("stored");
+    expect(whichRead(external, "2026-04-01", false)).toBe("ledger");
+    expect(whichRead(external, "2026-03-20", true)).toBe("ledger");
+    expect(whichRead({ custodyMode: "External", valuedThrough: null }, "2026-03-20", false)).toBe("ledger");
   });
 });
 

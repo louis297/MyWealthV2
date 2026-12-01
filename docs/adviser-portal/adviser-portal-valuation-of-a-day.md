@@ -48,7 +48,7 @@ Notes from landing:
 Backend prerequisites (landed):
 
 - `GET /accounts/{id}/valuation?date=`, policy `accounts.read` with the Account's scope (account-valuation R1, R20, R21): the valuation read, for an Account of either custody mode and any day up to today.
-- `GET /accounts/{id}/valuations/{date}` (valuation-run R18): the stored valuation of one day, or 404. Since [closed-day-valuations](../features/closed-day-valuations.md) (accepted 2026-11-30) an External account has stored days too, for its closed days, and `valuedThrough` is set on it. VD4 still uses the valuation read for every day of an External account, so the page does not show those rows.
+- `GET /accounts/{id}/valuations/{date}` (valuation-run R18): the stored valuation of one day, or 404. Since [closed-day-valuations](../features/closed-day-valuations.md) (accepted 2026-11-30) an External account has stored days too, for its closed days, and `valuedThrough` is set on it. The page shows them by the choice of the read of VD4, for either custody mode ([adviser-portal-closed-day-valuations](adviser-portal-closed-day-valuations.md) SD4–SD8).
 - `costStatus`, `cost`, `costCurrency`, `averageCost` and `unrealisedGain` on each holding of both reads (cost-on-a-past-day R18, R24).
 - `valuedThrough` on the account item (valuation-run R20).
 - The BFF prefix `/accounts` on both BFFs, and `/currencies` on the Adviser Portal BFF ([bff-adviser-portal.md](../features/bff-adviser-portal.md) §8.3, [bff-customer-portal.md](../features/bff-customer-portal.md) R20).
@@ -73,7 +73,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 - A total of cost or of gain, and a gain in the Account's currency (roadmap LF12, PA9). The page adds nothing up.
 - The realised gain of a sale (roadmap LF12).
 - The Holdings table of the account page. It stays the read of `GET /accounts/{id}/holdings`, with the cost of the `Holdings` row, the reserved and unsettled quantity and the target weight.
-- A closed mark on a day, and a stored valuation of an External account (roadmap LF1, LF2).
+- A closed mark on a day (roadmap PA12). The stored valuation of an External account is [adviser-portal-closed-day-valuations](adviser-portal-closed-day-valuations.md).
 - The valuation of every account of a Customer or of the firm on one day. The Dashboard chart and the Adviser Balances Report for a past date stay as they are (valuation-history R18).
 - Which walk fault a holding has, and where. That is the ledger check, a SystemAdmin's read (cost-on-a-past-day R10; roadmap LF4, PA7).
 - The source of a price or a rate row (`EODHD`, `Simulator`, `Frankfurter`), and the run that stored a valuation.
@@ -141,10 +141,11 @@ The page shows what the server sent. It works out no figure: no sum, no differen
 
 | Account | Day | Read |
 | --- | --- | --- |
-| Custodial, with a `valuedThrough` | `D` on or before `valuedThrough`, and no `read=ledger` in the address | The stored valuation: `GET /accounts/{id}/valuations/{D}` |
-| The same | That read answers 404: the day is before the account was opened | The valuation read: `GET /accounts/{id}/valuation?date=D` |
-| Custodial | `D` after `valuedThrough`, or `valuedThrough` is `null`, or `read=ledger` | The valuation read |
-| External | Any day | The valuation read. `read=ledger` changes nothing |
+| Either custody mode, with a `valuedThrough` | `D` on or before `valuedThrough`, and no `read=ledger` in the address | The stored valuation: `GET /accounts/{id}/valuations/{D}` |
+| The same | That read answers 404: the day is before the first day of the account | The valuation read: `GET /accounts/{id}/valuation?date=D` |
+| Either custody mode | `D` after `valuedThrough`, or `valuedThrough` is `null`, or `read=ledger` | The valuation read |
+
+The choice does not read the custody mode. An External account has a `valuedThrough` once the valuation run has stored a closed day of it ([adviser-portal-closed-day-valuations](adviser-portal-closed-day-valuations.md) SD4).
 
 A stored valuation never changes (valuation-run R10). The valuation read is the ledger, the prices and the rates as they stand when it is asked (account-valuation R8, R13). The two can differ for one day, and the page never mixes them: every figure on it comes from one read.
 
@@ -176,7 +177,10 @@ Under the day line the page says which read it shows.
 | The valuation read, every case | "Worked out now from the ledger." |
 | … of a stored day, by `read=ledger` | It adds "It is not the stored valuation of this day." and a link "Show the stored valuation", which drops `read` |
 | … on a Custodial account, of a day on or before the last final day, with no stored valuation | It adds "There is no stored valuation of this day." |
-| … on an External account | It adds "A transaction entered later with an earlier booked time changes this day." |
+| … on an External account, of a day after `valuedThrough` or with `valuedThrough` `null` | It adds "A transaction entered later with an earlier booked time changes this day." |
+| … on an External account, of a day after `valuedThrough` | It also adds "This account is stored through 2026-03-31 UTC. A later day is stored once the firm has closed it." |
+| … on an External account, of a day on or before `valuedThrough` (by `read=ledger` or after a stored 404) | The sentence about a transaction entered later is not shown. A stored 404 adds "There is no stored valuation of this day." |
+| The stored valuation of an External account | It adds "The day is in the closed period of the firm: no transaction can be entered into it or reversed." |
 | … of today (UTC) | It adds "Today so far: the day ends at 2026-12-01 13:00." |
 | … of a day after the last final day | It adds "Prices and exchange rates of this day are not final yet." |
 
@@ -252,10 +256,10 @@ The page of a day shows the account name as a link back to `/accounts/:id`, with
 | VD1 | `/accounts/:id` shows the link "Value on a day" at the head of the Holdings section, to a TenantAdmin and an Adviser, on a Custodial and an External account, Open, closing or Closed. `/accounts/:id/valuation` of an account the caller cannot read shows "Not found". |
 | VD2 | The page shows the heading "Value on a day", the account name as a link to the account, and the "Day (UTC)" input with the day of `date`. With no `date`, or one that is not a date, the day is today (UTC). The latest date of the input is today (UTC). "Show" puts the chosen day in the address. "Previous day" and "Next day" move one day, and "Next day" is not offered on today (UTC). |
 | VD3 | Under the input the page shows the day with "UTC" and the end of the day in local time: for `2026-03-25`, "It counts every transaction with a booked time before 2026-03-26 13:00." No day, or a day after today (UTC), shows its message at the input and sends no request. A 400 with `errors.Date` is shown under the input. |
-| VD4 | On a Custodial account whose `valuedThrough` is `2026-08-06`, the day `2026-08-05` is read with `GET /accounts/{id}/valuations/2026-08-05` and the day `2026-08-07` with `GET /accounts/{id}/valuation?date=2026-08-07`. With `valuedThrough` `null` every day uses the valuation read. On an External account every day uses the valuation read. |
+| VD4 | On a Custodial account whose `valuedThrough` is `2026-08-06`, the day `2026-08-05` is read with `GET /accounts/{id}/valuations/2026-08-05` and the day `2026-08-07` with `GET /accounts/{id}/valuation?date=2026-08-07`. With `valuedThrough` `null` every day uses the valuation read. An External account is read by the same rule (SD4 of [adviser-portal-closed-day-valuations](adviser-portal-closed-day-valuations.md)). |
 | VD5 | When the stored read answers 404, the page asks the valuation read for the same day and shows it, with "There is no stored valuation of this day." |
 | VD6 | The stored valuation shows its read line with `valuedAt` in local time and the link "Work this day out from the ledger now". The link adds `read=ledger`: the page then shows the valuation read of the same day, "It is not the stored valuation of this day." and the link "Show the stored valuation". Changing the day drops `read`. |
-| VD7 | The valuation read shows "Worked out now from the ledger." with the lines that apply: an External account, today (UTC) with the end of the day in local time, a day after the last final day, and a Custodial day on or before the last final day that is not stored. |
+| VD7 | The valuation read shows "Worked out now from the ledger." with the lines that apply: an External account (SD6–SD8), today (UTC) with the end of the day in local time, a day after the last final day, and a Custodial day on or before the last final day that is not stored. |
 | VD8 | The page shows Cash, Holdings and Total in the Account's currency. With `complete` `false` it shows the sentence with `unvaluedCount`, in the singular for 1. With no line it shows "No holdings on this day." and still the cash and the total. |
 | VD9 | A `Valued` line shows its symbol and name, quantity, price, value, cost, average cost and unrealised gain. A line with `fx` shows the market value in the quote currency and the rate line under the value. A price whose date is not the day shows "as of" with its date. The three examples above show the figures of their rows. |
 | VD10 | A line that is not `Valued` shows "Not valued" and the reason of its status; `StalePrice` and `PriceBeforeCorporateAction` show the price with its date, and `NoRate` and `StaleRate` the market value. A status the portal does not know is shown as received. |
@@ -331,7 +335,7 @@ Accepted 2026-11-30 as recommended. Each point states the choice, written into t
 ## Still open
 
 - A total unrealised gain of an account, and the gain in the Account's currency (roadmap LF12, PA9).
-- A closed mark on a day (roadmap LF2), and the stored valuation of a closed day of an External account on this page and in the chart of D109 (roadmap PA10, PC3). The rows exist since closed-day-valuations.
+- A closed mark on a day (roadmap PA12). The stored valuation of a closed day of an External account, on this page and in the chart of D109, is [adviser-portal-closed-day-valuations](adviser-portal-closed-day-valuations.md).
 - The transactions of one holding up to the day, from a line.
 - The value of every account of a Customer on one day.
 - The source of a price or a rate.

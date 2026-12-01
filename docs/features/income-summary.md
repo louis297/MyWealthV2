@@ -266,8 +266,8 @@ Sources for the statements: S3 p.23 for the transitional resident in 2; S6 for t
 
 | ID | Rule |
 | --- | --- |
-| R34 | **Adviser Portal.** On the Customer page, the Generate dropdown of the Reports section lists the report when it is granted. Its form is the tax year form of fif-report R27: one field, "Tax year", a select of every tax year that can be reported today, the latest first and selected. `customerId` is the page's Customer. There is no schedule form. The History panel shows "Tax year {Y}" as the parameters summary. A 400 is shown at the form with the server's message. The page contract is [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), D115 (§12). |
-| R35 | **Customer Portal.** On the Reports page, the same form with `customerId` set to the Customer themselves. A Customer whose tax residency is `Overseas` gets the report like any other. The page contract is [customer-portal.md](../customer-portal/customer-portal.md), C52 (§12). |
+| R34 | **Adviser Portal.** On the Customer page, the Generate dropdown of the Reports section lists the report when it is granted. Its form is the tax year form of fif-report R27: one field, "Tax year", a select of every tax year that can be reported today, the latest first and selected. `customerId` is the page's Customer. There is no schedule form. The History panel shows "Tax year {Y}" as the parameters summary. A 400 is shown at the form with the server's message. The page contract is [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), D115 (§12). A closed tax year is marked in the select ([adviser-portal-closed-tax-year](../adviser-portal/adviser-portal-closed-tax-year.md)). |
+| R35 | **Customer Portal.** On the Reports page, the same form with `customerId` set to the Customer themselves. A Customer whose tax residency is `Overseas` gets the report like any other. The page contract is [customer-portal.md](../customer-portal/customer-portal.md), C52 (§12). A closed tax year is marked in the select (C60). |
 | R36 | **Grants.** `webapi --seed-demo` and `TestSeed` grant `customer-income-summary` to the demo tenant, with the four reports they grant today (demo-tenant-seed R8, fif-report R29): five grants. The rule is unchanged: idempotent on `(TenantId, ReportId)`, so a run on a demo tenant that has four grants adds the fifth; a platform-inactive report is not granted; a missing catalog code is an error. The log line of demo-tenant-seed R12 then reads `reports 5 granted, 0 existing` on a new tenant. Other tenants are not auto-granted. |
 
 Policies: none added.
@@ -511,6 +511,8 @@ Cross-tenant or wrong-collection id → **404**, not 403. Keep the resource cata
 **Adviser Portal.** The Customer page (`/customers/:id`) offers the tax year form for the report in its Reports section (R34). The form, the History summary and the 400 at the form are those the page has for the FIF Report; the page chooses the form by the report's code, and two codes now share it. The Reports tab (`/reports`) does not list the report: it is not Book-scoped.
 
 **Customer Portal.** The Reports page offers the same form for the report (R35).
+
+In both portals the form marks a closed tax year and says under the select whether the selected one is closed ([adviser-portal-closed-tax-year](../adviser-portal/adviser-portal-closed-tax-year.md); D115 and C60).
 
 **Back Office.** No change. The `/reports` page lists the new catalog row, and the tenant configuration page offers it for a grant, as for any catalog row.
 

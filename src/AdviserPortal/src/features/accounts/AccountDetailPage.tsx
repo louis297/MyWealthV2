@@ -450,7 +450,7 @@ export function AccountDetailPage() {
           </DetailGrid>
         </CardContent>
       </Card>
-      {isCustodial(data) ? <AccountValueSection account={data} decimalPlaces={places} /> : null}
+      {isCustodial(data) || data.valuedThrough ? <AccountValueSection account={data} decimalPlaces={places} /> : null}
       {isCustodial(data) ? (
         <DividendReinvestmentSection
           account={data}

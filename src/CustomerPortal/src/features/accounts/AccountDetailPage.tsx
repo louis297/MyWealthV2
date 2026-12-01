@@ -372,7 +372,7 @@ export function AccountDetailPage() {
           </DetailGrid>
         </CardContent>
       </Card>
-      {custodial ? <AccountValueSection account={account.data} /> : null}
+      {custodial || account.data.valuedThrough ? <AccountValueSection account={account.data} /> : null}
       {payable ? (
         <Section title="How to pay in">
           {instructions.data ? (

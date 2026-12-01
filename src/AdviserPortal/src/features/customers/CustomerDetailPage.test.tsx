@@ -1375,3 +1375,222 @@ describe("CustomerDetailPage Tax Year Income Summary (D115)", () => {
     return screen.getByRole("button", { name: "Generate now" }).closest("form") as HTMLElement;
   }
 });
+
+describe("CustomerDetailPage closed tax year in the tax year form (adviser-portal-closed-tax-year TY1-TY6)", () => {
+  const fifReport = {
+    id: "7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44",
+    code: "customer-fif",
+    name: "FIF Report",
+    function: "Foreign investment fund (FIF) figures of one customer for one New Zealand tax year.",
+    scope: "Customer",
+    allowedTriggers: ["manual"],
+  };
+  const incomeReport = {
+    id: "4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55",
+    code: "customer-income-summary",
+    name: "Tax Year Income Summary",
+    function: "Dividends and interest paid to one customer in one New Zealand tax year.",
+    scope: "Customer",
+    allowedTriggers: ["manual"],
+  };
+  const closedLine =
+    "Tax year 2026 is closed: the ledger is closed through 2026-03-31 UTC. While it stays closed, no transaction of this tax year can be entered, changed in date or reversed. The report says so.";
+  const openLine =
+    "Tax year 2026 is not closed: the ledger is closed through 2026-02-28 UTC, and this tax year ends on 31 March 2026. A report made later can differ, when a transaction is entered, changed in date or reversed. The report says so.";
+  const noCloseLine =
+    "Tax year 2026 is not closed: no period is closed. A report made later can differ, when a transaction is entered, changed in date or reversed. The report says so.";
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+    // 10 April 2026: tax year 2026 is the latest the form offers.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-04-10T03:00:00Z"));
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  type Tenant = { closedThrough: string | null } | "pending" | "failed";
+
+  function tenantItem(closedThrough: string | null) {
+    return {
+      id: customer.tenantId,
+      name: "North Advisory",
+      code: "north-advisory",
+      reportingCurrency: "NZD",
+      allowedCustodyModes: ["External", "Custodial"],
+      clientMoneyCurrencies: [],
+      isActive: true,
+      rowVersion: "AAAA",
+      created: "2026-01-01T00:00:00Z",
+      closedThrough,
+    };
+  }
+
+  function render(tenant: Tenant, me: CurrentUser = user()) {
+    return renderDetail(me, (url, method) => {
+      if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
+        return json(customer);
+      }
+      if (url.endsWith("/tenants/by-code/north-advisory") && method === "GET") {
+        if (tenant === "pending") {
+          return new Promise<Response>(() => {});
+        }
+        if (tenant === "failed") {
+          return new Response("", { status: 500 });
+        }
+        return json(tenantItem(tenant.closedThrough));
+      }
+      if (url.includes("/api/accounts") && method === "GET") {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (url.includes("/api/reports") && method === "GET" && !url.includes("/executions") && !url.includes("/schedules")) {
+        return json([customerTransactions, fifReport, incomeReport]);
+      }
+      if (url.includes("/reports/request") && method === "POST") {
+        return json({ id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee" }, 202);
+      }
+      if (url.includes("/reports/executions") && method === "GET") {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      return new Response("", { status: 404 });
+    });
+  }
+
+  function tenantReads(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
+    return fetchMock.mock.calls
+      .map(([input]) => (typeof input === "string" ? input : input instanceof Request ? input.url : String(input)))
+      .filter((url) => url.includes("/tenants/by-code/"));
+  }
+
+  async function taxYearOptions() {
+    await openSelect("Tax year");
+    const options = screen.getAllByRole("option").map((option) => option.textContent);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    return options;
+  }
+
+  function generateForm() {
+    return screen.getByRole("button", { name: "Generate now" }).closest("form") as HTMLElement;
+  }
+
+  it("reads the Tenant item again when the FIF Report or the Income Summary is selected, and not for Customer Transactions (TY1)", async () => {
+    const { fetchMock } = render({ closedThrough: "2026-03-31" });
+    await chooseOption("Report", "Customer Transactions");
+    expect(await screen.findByRole("button", { name: "Generate now" })).toBeInTheDocument();
+    expect(screen.queryByLabelText("Tax year")).not.toBeInTheDocument();
+    expect(tenantReads(fetchMock)).toEqual([]);
+    expect(screen.queryByText(/^Tax year \d{4} is/)).not.toBeInTheDocument();
+
+    await chooseOption("Report", "FIF Report");
+    expect(await screen.findByText(closedLine)).toBeInTheDocument();
+    expect(tenantReads(fetchMock)).toHaveLength(1);
+
+    await chooseOption("Report", "Tax Year Income Summary");
+    await waitFor(() => expect(tenantReads(fetchMock)).toHaveLength(2));
+    expect(await screen.findByText(closedLine)).toBeInTheDocument();
+    expect(fetchMock.mock.calls.some(([input]) => String(input instanceof Request ? input.url : input).includes("/tax-years/"))).toBe(false);
+  });
+
+  it("marks tax year 2026 and every earlier one closed with the close date 31 March 2026 (TY2)", async () => {
+    render({ closedThrough: "2026-03-31" });
+    await chooseOption("Report", "FIF Report");
+    await screen.findByText(closedLine);
+
+    const options = await taxYearOptions();
+    expect(options[0]).toBe("2026 (1 April 2025 to 31 March 2026), closed");
+    expect(options[1]).toBe("2025 (1 April 2024 to 31 March 2025), closed");
+    expect(options.every((option) => option!.endsWith(", closed"))).toBe(true);
+  });
+
+  it("does not mark tax year 2026 with the close date 30 March 2026, and marks 2025 (TY2)", async () => {
+    render({ closedThrough: "2026-03-30" });
+    await chooseOption("Report", "FIF Report");
+    await screen.findByText(/^Tax year 2026 is not closed/);
+
+    const options = await taxYearOptions();
+    expect(options[0]).toBe("2026 (1 April 2025 to 31 March 2026)");
+    expect(options[1]).toBe("2025 (1 April 2024 to 31 March 2025), closed");
+  });
+
+  it("marks no tax year with no close date (TY2)", async () => {
+    render({ closedThrough: null });
+    await chooseOption("Report", "FIF Report");
+    await screen.findByText(noCloseLine);
+
+    const options = await taxYearOptions();
+    expect(options.some((option) => option!.endsWith(", closed"))).toBe(false);
+  });
+
+  it("says under the select whether the selected tax year is closed, and follows the selection (TY3)", async () => {
+    render({ closedThrough: "2026-02-28" });
+    await chooseOption("Report", "FIF Report");
+
+    expect(await screen.findByText(openLine)).toBeInTheDocument();
+    await chooseOption("Tax year", "2025 (1 April 2024 to 31 March 2025), closed");
+    expect(
+      await screen.findByText(
+        "Tax year 2025 is closed: the ledger is closed through 2026-02-28 UTC. While it stays closed, no transaction of this tax year can be entered, changed in date or reversed. The report says so.",
+      ),
+    ).toBeInTheDocument();
+    expect(screen.queryByText(openLine)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [{ closedThrough: "2026-03-31" }, closedLine],
+    [{ closedThrough: "2026-02-28" }, openLine],
+    [{ closedThrough: null }, noCloseLine],
+  ])("links a TenantAdmin to the Period close page after the line (TY4)", async (tenant, line) => {
+    render(tenant);
+    await chooseOption("Report", "FIF Report");
+    await screen.findByText(line);
+
+    expect(within(generateForm()).getByRole("link", { name: "Period close" })).toHaveAttribute("href", "/period-close");
+  });
+
+  it("gives an Adviser the line and no link (TY4)", async () => {
+    render({ closedThrough: "2026-03-31" }, user({ role: "adviser", adviserId: "abababab-abab-abab-abab-abababababab" }));
+    await chooseOption("Report", "FIF Report");
+    await screen.findByText(closedLine);
+
+    expect(within(generateForm()).queryByRole("link", { name: "Period close" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a closed tax year", "2026-03-31", closedLine],
+    ["a tax year that is not closed", "2026-02-28", openLine],
+  ])("generates %s with no step in between (TY5)", async (_case, closedThrough, line) => {
+    const { fetchMock } = render({ closedThrough });
+    await chooseOption("Report", "FIF Report");
+    await screen.findByText(line);
+
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    const request = fetchMock.mock.calls
+      .map(([input]) => input)
+      .find((input): input is Request => input instanceof Request && input.url.includes("/reports/request"));
+    expect(JSON.parse(await request!.clone().text())).toEqual({
+      reportId: fifReport.id,
+      parameters: { customerId, taxYear: 2026 },
+    });
+  });
+
+  it.each([["pending" as const], ["failed" as const]])(
+    "shows no mark and no line while the Tenant item is %s, and Generate works (TY6)",
+    async (tenant) => {
+      render(tenant);
+      await chooseOption("Report", "FIF Report");
+      expect(await screen.findByLabelText("Tax year")).toBeInTheDocument();
+      await new Promise((resolve) => setTimeout(resolve, 50));
+
+      expect(screen.queryByText(/^Tax year \d{4} is/)).not.toBeInTheDocument();
+      const options = await taxYearOptions();
+      expect(options.some((option) => option!.endsWith(", closed"))).toBe(false);
+      fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+      expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    },
+  );
+});

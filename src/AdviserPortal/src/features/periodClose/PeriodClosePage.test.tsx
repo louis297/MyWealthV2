@@ -20,7 +20,7 @@ function tenant(closedThrough: string | null) {
   };
 }
 
-/** A Tenant whose close date a POST moves, as the server does, and an empty list of changes. */
+/** A Tenant whose close date a POST moves, as the server does, an empty list of changes and no External account. */
 function server(initial: string | null, answerPost?: Handler): Handler {
   let closedThrough = initial;
   return async (request) => {
@@ -39,6 +39,10 @@ function server(initial: string | null, answerPost?: Handler): Handler {
     }
     if (path === "/api/period-close/changes" && request.method === "GET") {
       return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+    }
+    // A firm with no External account: no stored-through date (adviser-portal-closed-day-valuations SD10).
+    if (path === "/api/accounts" && request.method === "GET") {
+      return json({ items: [], page: 1, pageSize: 100, totalCount: 0 });
     }
     return undefined;
   };

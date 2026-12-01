@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-11-30
-updated: 2026-11-30
+updated: 2026-12-01
 related:
   - README.md
   - frontend-conventions.md
@@ -20,6 +20,7 @@ related:
   - ../features/reverse-in-any-order.md
   - ../features/period-close.md
   - ../features/closed-day-valuations.md
+  - adviser-portal-closed-day-valuations.md
   - ../features/tenants.md
   - ../features/bff-adviser-portal.md
   - ../fixes/utc-instants.md
@@ -77,7 +78,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 - A stored result: a count in the nav, a mark on the Dashboard, the time of the last check. Nothing is stored (tenant-admin-ledger-reads R15).
 - Correcting a fault from the page. The page links to the Transaction and to the Account; the reverse and the entry forms are where they are.
 - A picker for the Account or the Instrument of a filter. A filter is reached by a link.
-- The earliest date a reopening can choose, and the days already stored for an External account (roadmap PA10).
+- The earliest date a reopening can choose, and the days already stored for an External account. The Period close page names the stored-through date; this page does not ([adviser-portal-closed-day-valuations](adviser-portal-closed-day-valuations.md), point 15).
 - A link from a refused entry to the check. The 400 of a holding with a fault shows its sentence as today (backdated-entries R17).
 - Back Office and Customer Portal pages. The Back Office pages of [back-office-ledger](../backoffice/back-office-ledger.md) do not change.
 
@@ -362,7 +363,7 @@ Accepted 2026-11-30 as recommended. Each point states the choice, written into t
 ### Found while writing
 
 - **The check is the heaviest read a page of this portal makes.** It reads every security leg and every cash leg of the firm (ledger-check §6), and the page runs it on each open. The Back Office page does the same for one reader. If it proves slow here, the answers are a "Run" button (point 4), an index (roadmap LF15) or a stored run (tenant-admin-ledger-reads point 10).
-- **"The date cannot always be moved back" is as much as the page can say.** A reopening is refused to before the stored-through date, the latest `valuedThrough` of the firm's External accounts ([closed-day-valuations](../features/closed-day-valuations.md) R15). The page does not read that date; showing it is roadmap PA10.
+- **"The date cannot always be moved back" is as much as the page can say.** A reopening is refused to before the stored-through date, the latest `valuedThrough` of the firm's External accounts ([closed-day-valuations](../features/closed-day-valuations.md) R15). This page does not read that date. The Period close page names it since [adviser-portal-closed-day-valuations](adviser-portal-closed-day-valuations.md) (accepted 2026-12-01), and the sentences here link to that page.
 - **Only the first step below 0 of an Account is given** (ledger-check R16), and only the first fault of a holding (ledger-check R12). A correction can uncover the next one, so the page says to check again.
 - **A fault on an External account refuses new entries, and a reverse can still remove it.** backdated-entries R17 and R19 refuse an entry on a holding with a fault; reverse-in-any-order R10 accepts the reverse that leaves no fault. The sentence says "new entries on it are refused" and names the reverse as the way out.
 - **A TenantAdmin cannot see why a repair did not rebuild a holding.** `Unbalanced` is named only in the answer of a repair, which goes to the SystemAdmin (ledger-replay R33). The check lists such a holding as "Cost differs" before and after.
@@ -378,7 +379,7 @@ Accepted 2026-11-30 as recommended. Each point states the choice, written into t
 - A warning at the Review step of a close (point 8), and a date input on the Ledger check page (point 7).
 - A count of what does not agree in the nav or on the Dashboard, which needs a stored result.
 - A link from a refused entry on a holding with a fault to the Ledger check.
-- The stored-through date beside the sentence about moving the close date back (roadmap PA10).
+- The stored-through date beside the sentence about moving the close date back. The Period close page names it ([adviser-portal-closed-day-valuations](adviser-portal-closed-day-valuations.md)); this page would need the accounts read too (its point 15).
 - A link from a Transaction to one record, when the item carries its id (roadmap LF11).
 - The Back Office sentence that a firm administrator sees the same check.
 

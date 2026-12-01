@@ -550,7 +550,7 @@ Cross-tenant or wrong-collection id → **404**, not 403. Keep the resource cata
 
 None in this slice. No Adviser Portal, Customer Portal or Back Office page shows a tax year.
 
-`bff-adviser-portal` and `bff-customer-portal` already proxy the prefix `/users`, so the route can be reached through both by a signed-in user who may read the Customer. No page calls it. The entry points of the report are [fif-report.md](fif-report.md) R27 and R28, and no page shows the tax year on screen.
+`bff-adviser-portal` and `bff-customer-portal` already proxy the prefix `/users`, so the route can be reached through both by a signed-in user who may read the Customer. The Reports page of the Customer Portal calls it once, for the latest tax year of the tax year form, and reads only its `closedThrough`, to mark a closed tax year (C60 of [customer-portal.md](../customer-portal/customer-portal.md), by [adviser-portal-closed-tax-year](../adviser-portal/adviser-portal-closed-tax-year.md)). No other page calls it. The entry points of the report are [fif-report.md](fif-report.md) R27 and R28, and no page shows the tax year on screen.
 
 ### 9.1 Seeds and hosting
 
