@@ -5,7 +5,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { changeKind, opensAtText } from "@/features/periodClose/closedPeriod";
+import { changeKind, nextValuationRunText, opensAtText } from "@/features/periodClose/closedPeriod";
 import { useChangeCloseDateMutation, useGetCloseDateChangesQuery } from "@/features/periodClose/periodCloseApi";
 import { NoteDialog } from "@/features/statementLines/NoteDialog";
 import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
@@ -69,6 +69,20 @@ function CloseDateLine({ closedThrough }: { closedThrough: string | null }) {
       </p>
     </div>
   );
+}
+
+/**
+ * Stored days SD10: under the close date, for a firm with at least one External account, what is stored and what the
+ * close date can still do. `storedThrough` is the stored-through date of the firm, or null.
+ */
+function StoredDaysLine({ closedThrough, storedThrough }: { closedThrough: string; storedThrough: string | null }) {
+  const text =
+    storedThrough === null
+      ? `No day of an External account is stored yet. The close date can still be moved back to any date, or removed. The valuation run stores the closed days of External accounts once a day at 13:00 UTC, next at ${nextValuationRunText()}. After that the close date cannot be moved back before a stored day.`
+      : storedThrough < closedThrough
+        ? `External accounts are stored through ${storedThrough} UTC. The close date can be moved back to ${storedThrough} and no further, and it cannot be removed. The valuation run stores the later closed days once a day at 13:00 UTC, next at ${nextValuationRunText()}.`
+        : `External accounts are stored through ${storedThrough} UTC, the close date. The close date cannot be moved back, and it cannot be removed. Correct a mistake in the closed period with a new transaction in the open period.`;
+  return <p className="text-sm">{text}</p>;
 }
 
 function utcDateText(date: string | null) {
@@ -207,6 +221,9 @@ export function PeriodClosePage() {
         <Card>
           <CardContent className="flex flex-col gap-3">
             {loaded ? <CloseDateLine closedThrough={current} /> : <Muted>Loading…</Muted>}
+            {current && stored.status === "done" && stored.hasExternal ? (
+              <StoredDaysLine closedThrough={current} storedThrough={stored.storedThrough} />
+            ) : null}
             {stored.status === "failed" ? (
               <Muted>
                 The stored days of External accounts could not be read. A date that is too early is still refused when

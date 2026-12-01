@@ -86,6 +86,11 @@ export function isBookedInClosedPeriod(bookedAt: string, closedThrough: string |
  * `now`, as an ISO instant.
  */
 export function nextValuationRun(now: Date = new Date()): string {
-  void now;
-  return new Date(0).toISOString();
+  const run = Date.UTC(now.getUTCFullYear(), now.getUTCMonth(), now.getUTCDate(), 13);
+  return new Date(run >= now.getTime() ? run : run + 24 * 60 * 60 * 1000).toISOString();
+}
+
+/** Stored days SD10: the start of the next valuation run in browser local time, `yyyy-MM-dd HH:mm`. */
+export function nextValuationRunText(now: Date = new Date()): string {
+  return formatInstant(nextValuationRun(now));
 }
