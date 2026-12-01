@@ -83,6 +83,89 @@ public class RetryBrokenTradeTests : TestBase
     }
 
     [Test]
+    public async Task Example1_StillClosed400_ThenAfterTheReopeningTheReversal_ThenNoBreakWaits400_ThenACloseAgain()
+    {
+        var world = await OrderWorld.CreateAsync();
+        var id = await HeldAsync(world);
+        var fillTransaction = await BrokenTradeDecisionTests.TransactionOfAsync(id);
+        var before = await OrderHttp.OrderAsync(id);
+        var cashBefore = (await world.CashAsync()).Cash;
+
+        // Row 1: still closed.
+        var row1 = await RetryAsync(world.TenantAdmin, id);
+        row1.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CustodialHttp.ErrorsAsync(row1))["Status"].ShouldBe([StillClosed]);
+        (await OrderHttp.OrderAsync(id)).Fills.Single().BreakHoldReason.ShouldBe(FillBreakHoldReason.PeriodClosed);
+        (await ReversalsAsync(world)).ShouldBeEmpty();
+
+        // Row 2: the reopening. Row 3: the try.
+        await PeriodCloseHttp.ReopenAsync(world.TenantAdmin, "2026-03-29", "Broken trade of 30 March");
+        var startedAt = DateTimeOffset.UtcNow.AddSeconds(-1);
+        var row3 = await RetryAsync(world.TenantAdmin, id);
+        row3.StatusCode.ShouldBe(HttpStatusCode.NoContent, await row3.Content.ReadAsStringAsync());
+
+        var reversal = (await ReversalsAsync(world)).ShouldHaveSingleItem();
+        (reversal.SourceKind, reversal.SourcePublicId).ShouldBe((TransactionSourceKind.OrderFill, (Guid?)id));
+        reversal.BookedAt.ShouldBeGreaterThanOrEqualTo(startedAt);
+        (await PersonOfAsync(reversal.CreatedBy)).ShouldNotBeNull("the Reversal is created by the TenantAdmin, not the platform");
+        (await world.CashAsync()).Cash.ShouldBe(cashBefore + before.PostedGross + before.FeeCharged);
+        ((await LedgerReplayHttp.HoldingAsync(world.AccountId, world.InstrumentId)) ?? (0m, 0m)).ShouldBe((0m, 0m));
+
+        var stored = await OrderHttp.OrderAsync(id);
+        var fill = stored.Fills.Single();
+        (fill.BreakOutcome, fill.BreakHoldReason, fill.ReversalTransactionId).ShouldBe((
+            (FillBreakOutcome?)FillBreakOutcome.Reversed, (FillBreakHoldReason?)null, (int?)reversal.Id));
+        (stored.Status, stored.FilledQuantity, stored.PostedGross, stored.FeeCharged).ShouldBe((before.Status, before.FilledQuantity, 0m, 0m));
+        var broken = (await OrderHttp.GetAsync(world.TenantAdmin, id)).GetProperty("fills")[0].GetProperty("break");
+        (broken.GetProperty("outcome").GetString(), broken.GetProperty("holdReason").ValueKind, broken.GetProperty("reversalTransactionId").GetGuid())
+            .ShouldBe(("Reversed", JsonValueKind.Null, reversal.PublicId));
+        (broken.GetProperty("reason").GetString(), broken.GetProperty("resolvedBy").ValueKind).ShouldBe(("Broken by the exchange", JsonValueKind.Null));
+
+        // Row 4: no break waits. Row 5: the close is accepted again.
+        var row4 = await RetryAsync(world.TenantAdmin, id);
+        (await CustodialHttp.ErrorsAsync(row4))["Status"].ShouldBe([OrderFill.NoBreakWaitsMessage]);
+        await PeriodCloseHttp.CloseAsync(world.TenantAdmin, "2026-03-31");
+
+        // The tax year read of 2026 leaves the fill and its Reversal out.
+        var year = await TaxYearHttp.ReadAsync(world.TenantAdmin, world.Customer.PublicId, 2026);
+        year.GetProperty("holdings").EnumerateArray()
+            .SelectMany(holding => holding.GetProperty("events").EnumerateArray())
+            .Select(e => e.GetProperty("transactionId").GetGuid())
+            .ShouldNotContain(fillTransaction);
+    }
+
+    [Test]
+    public async Task ATryOnAHoldingWithALaterSaleTheWalkCanPass_RestatesTheSale_WithOneRecordOfTheTenantAdmin()
+    {
+        var world = await OrderWorld.CreateAsync(funding: 100_000m, feeSchedule: false);
+        var (f1, f1Fill) = await BrokenTradeDecisionTests.FillAsync(world, "Buy", 100m, 10m);
+        var (f2, _) = await BrokenTradeDecisionTests.FillAsync(world, "Buy", 100m, 20m);
+        var (f3, _) = await BrokenTradeDecisionTests.FillAsync(world, "Sell", 50m, 22m);
+        var f3Transaction = await BrokenTradeDecisionTests.TransactionOfAsync(f3);
+        await ValuationHttp.SetBookedAtAsync(await BrokenTradeDecisionTests.TransactionOfAsync(f1), March30);
+        await ValuationHttp.SetBookedAtAsync(await BrokenTradeDecisionTests.TransactionOfAsync(f2), March30.AddHours(1));
+        await ValuationHttp.SetBookedAtAsync(f3Transaction, new DateTimeOffset(2026, 4, 1, 1, 0, 0, TimeSpan.Zero));
+        await PeriodCloseHttp.CloseAsync(world.TenantAdmin, "2026-03-31");
+        Feed.AddBroken(f1, f1Fill);
+        await BrokerHttp.RunReportsAsync();
+        await PeriodCloseHttp.ReopenAsync(world.TenantAdmin, "2026-03-29", "Broken trade of 30 March");
+        var records = await BackdatedHttp.ReplayCountAsync(world.Tenant.Id);
+
+        (await RetryAsync(world.TenantAdmin, f1)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await OrderHttp.OrderAsync(f1)).Fills.Single().BreakOutcome.ShouldBe(FillBreakOutcome.Reversed);
+        (await LedgerReplayHttp.LegCostAsync(f3Transaction)).ShouldBe(-1000m);
+        (await LedgerReplayHttp.HoldingAsync(world.AccountId, world.InstrumentId)).ShouldBe((50m, 1000m));
+        var reversal = (await ReversalsAsync(world)).ShouldHaveSingleItem();
+        (await BackdatedHttp.ReplayCountAsync(world.Tenant.Id)).ShouldBe(records + 1);
+        var record = (await BackdatedHttp.RecordsAsync(world.Tenant.Id)).Last();
+        (record.Cause, record.CauseTransactionId).ShouldBe(("Reversal", (Guid?)reversal.PublicId));
+        var person = await PersonOfAsync(reversal.CreatedBy);
+        person.ShouldNotBeNull();
+        record.RanByUserId.ShouldBe(person);
+    }
+
+    [Test]
     public async Task Row1_StillClosed_Returns400WithTheCloseDate_AndNothingChanges()
     {
         var world = await OrderWorld.CreateAsync();
