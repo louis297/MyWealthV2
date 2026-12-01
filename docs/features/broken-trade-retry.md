@@ -39,7 +39,16 @@ This slice gives a held break a second ending. After a reopening that takes the 
 
 New: `POST /orders/{id}/fills/{fillId}/retry-break`; `OrderFill.RetryBreak` and `Order.RetryBrokenFill`. Changed: `PostOrderFills` shares the decision and the Reversal of a break between the flow and the new command. No script, permission, problem code, domain event, `TransactionType`, source kind, port, job, setting or portal page. No field is added to an item.
 
-**Status is `accepted` (2026-12-01).** The eleven points of §11 were confirmed on 2026-12-01, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
+**Status is `accepted` (2026-12-01).** The eleven points of §11 were confirmed on 2026-12-01, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. Landed 2026-12-01.
+
+Notes from landing:
+
+- §5: `OrderFill.RetryBreak(outcome, reversalTransactionId?, holdReason?)` and `Order.RetryBrokenFill(fill, outcome, fees, fee, reversalTransactionId?, holdReason?)` are in `src/Domain/Entities`. The two refusals of R4 are `OrderFill.EnsureBreakCanBeRetried()`, which `RetryBreak` calls and the command calls before it reads the close date; they throw `OrderStatusException` with `OrderFill.NoBreakWaitsMessage` and `OrderFill.OnlyPeriodClosedMessage`. An outcome that does not fit throws `DomainException`.
+- §7: the command is `RetryBrokenFillCommand` in `src/Application/Orders/Commands/RetryBrokenFill.cs`. It finds the order through `OrderReader.Scope`, then in one database transaction locks the Account, reads the order and its fills again, compares the `rowVersion`, and calls `PostOrderFills.RetryBreakAsync(order, fill, fees, personId, …)`. An `OrderStatusException` becomes the 400 under `Status`. The order is marked modified, so its `rowVersion` and its audit columns move with every try that is not refused (R10, §6).
+- §7: `PostOrderFills.BreakAsync` and `RetryBreakAsync` share `OriginalAsync` (the fill's Transaction with its details and legs, and the cash of the Account), `BreakHoldReasonAsync` (the decision of trade-settlement R30) and `ReverseFillAsync` (the Reversal and the ledger replay). The flow passes no person: the Reversal and the record are created by `system` as before. A try passes the person: the Reversal's `CreatedBy` is left to the audit of the request, and the ledger replay record carries the person in `ranByUserId`.
+- R6: the close date is read with `ClosedPeriodGuard.ReadAsync` after the Account lock. `BreakHoldReasonAsync` reads it once more and finds it open, so a try never ends `PeriodClosed`.
+- §10: the domain cases are `Orders/OrderRetryBreakTests` (Domain.UnitTests). The functional cases are `TradeSettlements/RetryBrokenTradeTests`. Example 1 uses the buy of 10 filled by 4 of the broken trade tests, moved to 30 March; example 2 and the restated sale use the fills of reverse-in-any-order example 6, moved into March. The broken sell for R12 is a buy of 20 and a sell of 10 in the closed period. The cases of R12 and example 3 were green as written: closure, unsettled cash and the reconciliation go by the outcome of the break, and the refusal of R6 is the one of the earlier commit; each case shows the state before the try.
+- Not tested: two tries at once (R10). The functional tests cannot interleave two requests inside one database transaction; the `rowVersion` and the Account lock are the guarantee.
 
 ---
 
@@ -429,11 +438,4 @@ Made when this spec was accepted (2026-12-01). Each doc was changed in place.
 
 ## 13. Suggested commits
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. `OrderFill.RetryBreak` and `Order.RetryBrokenFill` (R4, R8, R9, R11).
-2. The route with its access, the `rowVersion` and the refusals of R4 and R6 (example 1, rows 1 and 4).
-3. A try that reverses: the Reversal with the person, the ledger replay, the order (example 1, row 3; R8, R11, R13).
-4. A try that leaves the fill held with the reason that applies now (example 2; R9).
-5. What follows: closure, unsettled cash, the bank reconciliation, and "resolve by hand" beside it (R12, R14).
-6. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap rows, the indexes and the root README.
+Removed when the slice landed (2026-12-01). The commits are in git.
