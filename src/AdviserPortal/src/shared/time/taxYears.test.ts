@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { reportableTaxYears, taxYearLabel } from "@/shared/time/taxYears";
+import { isTaxYearClosed, reportableTaxYears, taxYearLabel } from "@/shared/time/taxYears";
 
 describe("reportableTaxYears (fif-report R27)", () => {
   it("offers tax year Y from 2 April Y, in UTC, latest first, down to 2009", () => {
@@ -16,5 +16,18 @@ describe("reportableTaxYears (fif-report R27)", () => {
 
   it("labels a tax year with its dates", () => {
     expect(taxYearLabel(2026)).toBe("2026 (1 April 2025 to 31 March 2026)");
+  });
+});
+
+describe("isTaxYearClosed (closed-tax-year R3; adviser-portal-closed-tax-year TY2)", () => {
+  it.each([
+    [null, false, false, false],
+    ["2026-03-30", true, false, false],
+    ["2026-03-31", true, true, false],
+    ["2026-12-31", true, true, false],
+  ])("with the close date %s: 2025 %s, 2026 %s, 2027 %s", (closedThrough, y2025, y2026, y2027) => {
+    expect(isTaxYearClosed(2025, closedThrough)).toBe(y2025);
+    expect(isTaxYearClosed(2026, closedThrough)).toBe(y2026);
+    expect(isTaxYearClosed(2027, closedThrough)).toBe(y2027);
   });
 });

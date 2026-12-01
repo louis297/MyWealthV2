@@ -22,3 +22,13 @@ export function reportableTaxYears(now: Date = new Date()): number[] {
 export function taxYearLabel(taxYear: number): string {
   return `${taxYear} (1 April ${taxYear - 1} to 31 March ${taxYear})`;
 }
+
+/**
+ * Closed-tax-year R3: tax year Y is closed when there is a close date and it is 31 March Y or later. Both are
+ * `yyyy-MM-dd` dates with no zone, so the comparison is one of two strings (adviser-portal-closed-tax-year TY2).
+ */
+export function isTaxYearClosed(taxYear: number, closedThrough: string | null): boolean {
+  void taxYear;
+  void closedThrough;
+  return false;
+}
