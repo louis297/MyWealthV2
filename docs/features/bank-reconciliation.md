@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-21
-last_updated: 2026-11-26
+last_updated: 2026-12-01
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -223,7 +223,7 @@ Policies: `bank-reconciliations.manage`, `reports.tenant.read`, `reports.tenant.
 
 ## 5. Domain
 
-`ReconciliationItemKind` has 22 values today, 0–21. The kinds added after this spec: `BankInterest` (12), `InterestCredited` (13), `TaxWithheld` (14), all Known (script `0048`); `UnsettledTrades` (15, Timing), `TradesNeedingAction` (16, Break), `UnbookedFills` (17, Break), `TradeFees` (18, Known) (script `0052`, which also adds `OpenSettlementsCount` and `OpenSettlementsAmount` to `BankReconciliations`); `MigrationNotPosted` (19, Timing; an item with a line; script `0054`); `DividendsNotPosted` (20, Timing) and `DividendDifference` (21, Known) (script `0057`). `ReconciliationInputs` carries the sums each of them needs. The kinds with a line snapshot are `2, 3, 4, 6, 12, 19` ([domain-model.md](../domain-model.md) §8.12, [database-design.md](../database-design.md) §11.12).
+`ReconciliationItemKind` has 22 values today, 0–21. The kinds added after this spec: `BankInterest` (12), `InterestCredited` (13), `TaxWithheld` (14), all Known (script `0048`); `UnsettledTrades` (15, Timing), `TradesNeedingAction` (16, Break; a fill whose break a try reversed leaves it, [broken-trade-retry](broken-trade-retry.md) R12), `UnbookedFills` (17, Break), `TradeFees` (18, Known) (script `0052`, which also adds `OpenSettlementsCount` and `OpenSettlementsAmount` to `BankReconciliations`); `MigrationNotPosted` (19, Timing; an item with a line; script `0054`); `DividendsNotPosted` (20, Timing) and `DividendDifference` (21, Known) (script `0057`). `ReconciliationInputs` carries the sums each of them needs. The kinds with a line snapshot are `2, 3, 4, 6, 12, 19` ([domain-model.md](../domain-model.md) §8.12, [database-design.md](../database-design.md) §11.12).
 
 | Type | Kind | Change |
 | --- | --- | --- |
@@ -565,3 +565,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-24 | [in-kind-transfers.md](in-kind-transfers.md) | §2: the position reconciliation |
 | 2026-11-24 | [dividends.md](dividends.md) | R9, R10, §5: `DividendsNotPosted`, `DividendDifference` |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
+| 2026-12-01 | [broken-trade-retry.md](broken-trade-retry.md) | A fill whose break a try reversed leaves `TradesNeedingAction` (note) |

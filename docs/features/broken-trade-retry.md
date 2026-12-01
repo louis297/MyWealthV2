@@ -1,6 +1,6 @@
 ---
 title: A held broken trade tried again
-status: review
+status: accepted
 phase: 2
 language: en
 owner: ""
@@ -39,7 +39,7 @@ This slice gives a held break a second ending. After a reopening that takes the 
 
 New: `POST /orders/{id}/fills/{fillId}/retry-break`; `OrderFill.RetryBreak` and `Order.RetryBrokenFill`. Changed: `PostOrderFills` shares the decision and the Reversal of a break between the flow and the new command. No script, permission, problem code, domain event, `TransactionType`, source kind, port, job, setting or portal page. No field is added to an item.
 
-**Status is `review` (2026-12-01).** It is not a build contract. The eleven points of §11 wait for confirmation. The docs listed in §12 are changed when it is accepted.
+**Status is `accepted` (2026-12-01).** The eleven points of §11 were confirmed on 2026-12-01, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
 
 ---
 
@@ -222,7 +222,7 @@ Invariants:
 
 Domain events: none new. The Reversal raises `TransactionPosted` as every Transaction does.
 
-[domain-model.md](../domain-model.md) gets the two members (§12).
+[domain-model.md](../domain-model.md) has the two members (§12).
 
 ---
 
@@ -232,7 +232,7 @@ No script. No table, column, index or constraint is added or changed.
 
 The CHECKs of `OrderFills` allow both outcomes of a try (trade-settlement §6.1, period-close §6.1): `CK_OrderFills_BreakHeld` asks a hold reason for `NotApplied` and none for `Reversed`, `CK_OrderFills_Reversal` asks the Reversal for `Reversed` only, and `CK_OrderFills_BreakHoldReason` takes every reason.
 
-The audit columns `LastModified` and `LastModifiedBy` of the fill and of the order take the person and the time of the try.
+The audit columns `LastModified` and `LastModifiedBy` of the order take the person and the time of the try; `OrderFill` has no audit columns of its own, so the order row carries them, also for a try that leaves the fill held. The order's `RowVersion` moves with every try (R10).
 
 ---
 
@@ -367,9 +367,9 @@ No new ADR. [ADR 0021](../adr/0021-outside-parties-behind-ports.md) rule 9 holds
 | "Resolve by hand" | Stays. The platform does not look for an adjustment |
 | Script, fields, permissions, problem codes, events, ports, jobs, settings | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Confirmed on 2026-12-01, every one as recommended. Each point states the recommendation, written into the rules above, and the alternative that was not taken.
 
 1. **A person asks for the try; no job does it, and not the reopening** (R5, R14, R15). The roadmap row says "is tried again after a reopening" and does not say by whom. Recommended: a held break waits for a TenantAdmin, who may already have corrected the account with an adjustment. A Reversal that then came by itself would correct it twice; trade-settlement §11 point 11 chose "decided once" for this reason. A command also answers at once, so the person can close again in the same sitting. Alternative A: the `broker-sync` run tries every `PeriodClosed` break whose fill is in the open period, as it tries a fill that waits (orders R36). Alternative B: the change of the close date tries the breaks it uncovers, which makes a reopening post Transactions and take Account locks after the Tenant row, against the order of period-close R15.
 2. **Only a break held with `PeriodClosed`** (R4). Recommended: it is the one reason the firm itself caused and can take away, and it is what LF5 names. The other three are states of the ledger, and "decided once" stays for them. Alternative: any break that waits can be tried again, for example after a deposit covered `InsufficientCash` (roadmap LF14).
@@ -405,7 +405,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted.
+Made when this spec was accepted (2026-12-01). Each doc was changed in place.
 
 | Doc | Change |
 | --- | --- |
