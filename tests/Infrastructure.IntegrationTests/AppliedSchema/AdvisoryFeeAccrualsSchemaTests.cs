@@ -263,8 +263,8 @@ public class AdvisoryFeeAccrualsSchemaTests
 
     /// <summary>An NZD schedule of tenant <c>a</c> in <c>@schedule</c>.</summary>
     private static string InsertSchedule(string effectiveFrom, bool declare = true) => $"""
-        INSERT INTO [AdvisoryFeeSchedules] ([PublicId], [TenantId], [Currency], [EffectiveFrom], [Created], [CreatedBy])
-        VALUES (NEWID(), @a_tenant, 'NZD', '{effectiveFrom}', SYSDATETIMEOFFSET(), N'test');
+        INSERT INTO [AdvisoryFeeSchedules] ([PublicId], [TenantId], [Currency], [EffectiveFrom], [Created], [CreatedBy], [LastModified])
+        VALUES (NEWID(), @a_tenant, 'NZD', '{effectiveFrom}', SYSDATETIMEOFFSET(), N'test', SYSDATETIMEOFFSET());
         {(declare ? "DECLARE @schedule int = SCOPE_IDENTITY();" : "SET @schedule = SCOPE_IDENTITY();")}
         """;
 
@@ -277,9 +277,9 @@ public class AdvisoryFeeAccrualsSchemaTests
     private static string InsertRun(int trigger, bool ranBy, string counts = "0, 0, 0, 0") => $"""
         INSERT INTO [AdvisoryFeeRuns]
             ([PublicId], [TenantId], [ThroughDate], [Trigger], [RanByUserId], [StartedAt], [AccountsProcessed], [AccountsFailed],
-             [DaysAccrued], [DaysIncomplete], [Created], [CreatedBy])
+             [DaysAccrued], [DaysIncomplete], [Created], [CreatedBy], [LastModified])
         VALUES (NEWID(), @a_tenant, '2026-11-24', {trigger}, {(ranBy ? "@a_adviser" : "NULL")}, SYSDATETIMEOFFSET(), {counts},
-                SYSDATETIMEOFFSET(), N'test');
+                SYSDATETIMEOFFSET(), N'test', SYSDATETIMEOFFSET());
         DECLARE @run int = SCOPE_IDENTITY();
         """;
 

@@ -25,6 +25,10 @@ public class Account : BaseAuditableEntity
     /// account never after the close date of its Tenant (closed-day-valuations R6).</summary>
     public DateOnly? ValuedThrough { get; private set; }
 
+    /// <summary>Advisory-fee-accrual R17: the last UTC day the advisory fee was accrued through; null before the first
+    /// time. Only on a Custodial account, and never after <see cref="ValuedThrough"/>.</summary>
+    public DateOnly? AdvisoryFeeAccruedThrough { get; private set; }
+
     /// <summary>Dividends R17: the standing election to reinvest dividends under a plan; only on a Custodial account.</summary>
     public bool ReinvestDividends { get; private set; }
 
