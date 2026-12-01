@@ -1,5 +1,6 @@
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.PeriodClose;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Valuations;
 
@@ -64,12 +65,14 @@ public class ValueAccount(
                 row => row.Id,
                 row => new ValuedInstrument(row.Id, row.PublicId, row.Symbol, row.Name, Code(row.QuoteCurrency)));
 
-        // R9, R10: the row with the latest AsOfDate on or before the day.
+        // R9, R10: the row with the latest AsOfDate on or before the day. Closed-day-market-data R5, R6: for a closed day
+        // of the Account's Tenant, among the rows stored before the instant the day is closed since.
         var asOf = new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero);
+        var storedBefore = (await ClosedDayCut.ReadAsync(db, account.TenantId, cancellationToken)).StoredBefore(day);
         var prices = new Dictionary<int, StoredPrice>();
         foreach (var id in ids)
         {
-            if (marketData.TryGetPriceDetail(id, asOf) is { } reading)
+            if (marketData.TryGetPriceDetail(id, asOf, storedBefore) is { } reading)
             {
                 prices[id] = new StoredPrice(
                     reading.Price.Amount, Code(reading.Price.Currency), reading.AsOfDate, reading.Source.Trim());
@@ -83,7 +86,7 @@ public class ValueAccount(
         {
             try
             {
-                var reading = await fxRates.GetRateDetailAsync(quote, target, asOf, cancellationToken);
+                var reading = await fxRates.GetRateDetailAsync(quote, target, asOf, cancellationToken, storedBefore);
                 rates[quote] = new StoredRate(reading.Rate, reading.AsOfDate, reading.Source.Trim());
             }
             catch (FxRateNotFoundException)
