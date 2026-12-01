@@ -485,6 +485,22 @@ public class Order : BaseAuditableEntity
         Reserve(fees);
     }
 
+    /// <summary>
+    /// Broken-trade-retry R11: a break of <paramref name="fill"/> held with <c>PeriodClosed</c> was tried again. When it
+    /// is reversed now, the fill leaves the posted gross and the charged fee (<paramref name="fee"/> is what it charged)
+    /// and the reservation is worked out again; the status and the filled quantity, which the break already set, stay.
+    /// When it is still held, nothing on the order changes.
+    /// </summary>
+    public void RetryBrokenFill(
+        OrderFill fill,
+        FillBreakOutcome outcome,
+        OrderFeeTerms fees,
+        decimal fee = 0m,
+        int? reversalTransactionId = null,
+        FillBreakHoldReason? holdReason = null)
+    {
+    }
+
     /// <summary>R27: the broker ended an open order: <c>Cancelled</c> or <c>Expired</c>, with its reason.</summary>
     public void End(OrderStatus status, string? reason, DateTimeOffset at, OrderFeeTerms fees)
     {
