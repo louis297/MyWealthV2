@@ -89,7 +89,10 @@ public class UnmatchStatementLineCommandHandler(
             await db.SaveChangesAsync(token);
 
             // Withdrawals R36: the undo may not take the cash below what open withdrawals reserve.
-            await AvailableCashGuard.EnsureAsync(db, currencies, account, await TransactionCash.SumAsync(db, accountId, token), token);
+            // Advisory-fee-collection R17: and the unpaid advisory fee.
+            await AvailableCashGuard.EnsureAsync(
+                db, currencies, account, await TransactionCash.SumAsync(db, accountId, token),
+                reversal.CashLegs.Where(leg => leg.AccountId == accountId).Sum(leg => leg.Amount), token);
             line.Unmatch(request.Note!, actor, now);
             await StatementLineActions.SaveAsync(db, token);
         }, cancellationToken);

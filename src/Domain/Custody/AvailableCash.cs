@@ -7,7 +7,7 @@ namespace MyWealthV2.Domain.Custody;
 /// </summary>
 public static class AvailableCash
 {
-    public static decimal Of(decimal cashSum, decimal reserved, decimal unpaidFee) => cashSum - reserved;
+    public static decimal Of(decimal cashSum, decimal reserved, decimal unpaidFee) => cashSum - reserved - unpaidFee;
 
     /// <summary>True when a cash <c>SUM</c> of <paramref name="cashSumAfter"/> leaves available cash at or above zero.</summary>
     public static bool Allows(decimal cashSumAfter, decimal reserved, decimal unpaidFee) => Of(cashSumAfter, reserved, unpaidFee) >= 0m;

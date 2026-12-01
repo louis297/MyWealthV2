@@ -164,6 +164,8 @@ public class RequestWithdrawalCommandHandler(
         var amount = request.Amount!.Value;
         CashAmountPlaces.EnsureFits(currencies, currency, amount);
         // Orders R45: with cash from sales that have not settled, the amount comes from the withdrawable cash.
+        // Advisory-fee-collection R16, R19: available cash is less the unpaid advisory fee; the message shows 0.00 when
+        // it is below 0 and names the unpaid fee.
         var available = await AccountCash.AvailableAsync(db, account.Id, cancellationToken);
         var unsettled = await AccountCash.UnsettledAsync(db, account.Id, cancellationToken);
         var withdrawable = Math.Max(0m, available - unsettled);
@@ -171,11 +173,13 @@ public class RequestWithdrawalCommandHandler(
         {
             var places = currencies.TryGet(currency)!.DecimalPlaces;
             string Amount(decimal value) => value.ToString($"F{places}", CultureInfo.InvariantCulture);
+            var unpaid = AvailableCashGuard.UnpaidSentence(
+                await AccountCash.UnpaidAdvisoryFeeAsync(db, account.Id, cancellationToken), currency, places);
             throw Error(
                 nameof(RequestWithdrawalCommand.Amount),
                 unsettled > 0m
-                    ? $"The account's withdrawable cash is {Amount(withdrawable)} {currency}. {Amount(unsettled)} {currency} is from sales that have not settled."
-                    : $"The account's available cash is {Amount(available)} {currency}.");
+                    ? $"The account's withdrawable cash is {Amount(withdrawable)} {currency}. {Amount(unsettled)} {currency} is from sales that have not settled.{unpaid}"
+                    : $"The account's available cash is {Amount(Math.Max(0m, available))} {currency}.{unpaid}");
         }
 
         // R23: the reference defaults to the deposit reference, so the Customer recognises the payment.

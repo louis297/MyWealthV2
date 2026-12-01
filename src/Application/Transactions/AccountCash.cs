@@ -6,8 +6,8 @@ using MyWealthV2.Domain.Enums;
 namespace MyWealthV2.Application.Transactions;
 
 /// <summary>
-/// Withdrawals R35, orders R39: an Account's cash balance, the cash reserved for its open withdrawals and its live
-/// buy orders, and what is available. Writes read it under the Account lock (R22, R36). An order stores what it
+/// Withdrawals R35, orders R39, advisory-fee-collection R15, R16: an Account's cash balance, the cash reserved for its
+/// open withdrawals and its live buy orders, its unpaid advisory fee, and what is available. Writes read it under the Account lock (R22, R36). An order stores what it
 /// reserves now, 0 when it is not live, so the orders' part is a plain sum.
 /// </summary>
 internal static class AccountCash
@@ -46,8 +46,39 @@ internal static class AccountCash
         return withdrawals + orders;
     }
 
+    /// <summary>Advisory-fee-collection R16: the cash balance minus reserved cash minus the unpaid advisory fee; it may
+    /// be below 0.</summary>
     public static async Task<decimal> AvailableAsync(IApplicationDbContext db, int accountId, CancellationToken cancellationToken) =>
-        AvailableCash.Of(await SumAsync(db, accountId, cancellationToken), await ReservedAsync(db, accountId, cancellationToken), 0m);
+        AvailableCash.Of(
+            await SumAsync(db, accountId, cancellationToken),
+            await ReservedAsync(db, accountId, cancellationToken),
+            await UnpaidAdvisoryFeeAsync(db, accountId, cancellationToken));
+
+    /// <summary>Advisory-fee-collection R15: the sum of the unpaid parts of the Account's advisory fee charges; 0 on an
+    /// External account and on an Account with no charge.</summary>
+    public static async Task<decimal> UnpaidAdvisoryFeeAsync(IApplicationDbContext db, int accountId, CancellationToken cancellationToken) =>
+        await db.AdvisoryFeeCharges
+            .Where(charge => charge.AccountId == accountId && charge.CollectedAmount + charge.WaivedAmount < charge.Amount)
+            .SumAsync(charge => (decimal?)(charge.Amount - charge.CollectedAmount - charge.WaivedAmount), cancellationToken) ?? 0m;
+
+    /// <summary>The unpaid advisory fee of each Account in <paramref name="accountIds"/>; an Account without one is
+    /// missing.</summary>
+    public static async Task<Dictionary<int, decimal>> UnpaidAdvisoryFeeAsync(
+        IApplicationDbContext db,
+        IReadOnlyCollection<int> accountIds,
+        CancellationToken cancellationToken) =>
+        accountIds.Count == 0
+            ? []
+            : await db.AdvisoryFeeCharges.AsNoTracking()
+                .Where(charge => accountIds.Contains(charge.AccountId)
+                                 && charge.CollectedAmount + charge.WaivedAmount < charge.Amount)
+                .GroupBy(charge => charge.AccountId)
+                .Select(group => new
+                {
+                    AccountId = group.Key,
+                    Sum = group.Sum(charge => charge.Amount - charge.CollectedAmount - charge.WaivedAmount)
+                })
+                .ToDictionaryAsync(row => row.AccountId, row => row.Sum, cancellationToken);
 
     /// <summary>
     /// Orders R44: the unsettled cash of an Account: the sum, over its posted sell fills that are not settled, of the

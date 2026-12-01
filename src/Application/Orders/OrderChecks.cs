@@ -160,9 +160,13 @@ internal static class OrderChecks
             var maximumCost = maximumGross + maximumFee;
             if (maximumCost > availableCash)
             {
+                // Advisory-fee-collection R19: 0.00 when available cash is below 0, and the unpaid fee named.
+                var unpaid = AvailableCashGuard.UnpaidSentence(
+                    await AccountCash.UnpaidAdvisoryFeeAsync(db, account.Id, cancellationToken), account.Currency.Trim(),
+                    services.Currencies.TryGet(account.Currency.Trim())?.DecimalPlaces ?? 2);
                 throw Error(
                     "Quantity",
-                    $"This order can cost up to {Amount(maximumCost, places)} {quote} with fees. The account's available cash is {Amount(availableCash, places)} {quote}.");
+                    $"This order can cost up to {Amount(maximumCost, places)} {quote} with fees. The account's available cash is {Amount(Math.Max(0m, availableCash), places)} {quote}.{unpaid}");
             }
         }
         else

@@ -615,7 +615,9 @@ public class CreateTransactionCommandHandler(
             ]);
         }
 
-        await AvailableCashGuard.EnsureAsync(db, catalog, loaded.Account, postedSum, cancellationToken);
+        // Advisory-fee-collection R18: only a write that lowered the cash counts the reservations and the unpaid fee.
+        var change = transaction.CashLegs.Where(leg => leg.AccountId == loaded.Account.Id).Sum(leg => leg.Amount);
+        await AvailableCashGuard.EnsureAsync(db, catalog, loaded.Account, postedSum, change, cancellationToken);
 
         return new IdempotentResult(201, body);
     }

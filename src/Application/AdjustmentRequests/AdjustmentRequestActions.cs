@@ -130,7 +130,8 @@ public class ApproveAdjustmentRequestCommandHandler(
             }
 
             var sumAfter = await TransactionCash.SumAsync(db, row.account.Id, token);
-            await AdjustmentPosting.EnsureCashAfterAsync(db, catalog, row.account, sumAfter, token);
+            await AdjustmentPosting.EnsureCashAfterAsync(
+                db, catalog, row.account, sumAfter, transaction.CashLegs.Sum(leg => leg.Amount), token);
 
             AdjustmentRequestChange.Guard(() => adjustmentRequest.Approve(actor, now, request.Note, transaction.Id));
             await AdjustmentRequestChange.SaveAsync(db, token);

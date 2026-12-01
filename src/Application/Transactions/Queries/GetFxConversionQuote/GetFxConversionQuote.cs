@@ -186,8 +186,10 @@ public class GetFxConversionQuoteQueryHandler(
         }
 
         // Orders R45: the quote applies the withdrawable cash rule of the conversion, so a conversion that would take
-        // unsettled cash out is refused before it is confirmed. It still makes no other cash check.
+        // unsettled cash out is refused before it is confirmed. Advisory-fee-collection R17: it also applies the
+        // available cash rule, so a conversion that would take cash an unpaid advisory fee is owed is refused too.
         var fromSum = await TransactionCash.SumAsync(db, pair.From.Id, cancellationToken);
+        await AvailableCashGuard.EnsureAsync(db, currencies, pair.From, fromSum - sell, -sell, cancellationToken);
         await WithdrawableCashGuard.EnsureAsync(db, currencies, pair.From, fromSum - sell, cancellationToken);
 
         return new FxConversionQuoteDto(

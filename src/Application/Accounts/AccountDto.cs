@@ -27,7 +27,8 @@ public sealed class AccountDto
     /// <summary>The sum of the Account's open withdrawals; 0 on an External account (withdrawals R35).</summary>
     public required decimal ReservedCash { get; init; }
 
-    /// <summary>Cash balance minus reserved cash (withdrawals R35).</summary>
+    /// <summary>Cash balance minus reserved cash minus the unpaid advisory fee; may be below 0 (withdrawals R35,
+    /// advisory-fee-collection R16).</summary>
     public required decimal AvailableCash { get; init; }
 
     /// <summary>The net cash of the Account's posted sell fills that have not settled; 0 on an External account
@@ -80,7 +81,8 @@ public sealed class AccountDto
         decimal accruedInterest = 0m,
         decimal unsettledCash = 0m,
         int pendingDividends = 0,
-        decimal accruedAdvisoryFee = 0m) => new()
+        decimal accruedAdvisoryFee = 0m,
+        decimal unpaidAdvisoryFee = 0m) => new()
     {
         Id = account.PublicId,
         TenantId = tenant.PublicId,
@@ -92,10 +94,10 @@ public sealed class AccountDto
         DepositReference = account.DepositReference?.Value,
         CashBalance = cashBalance,
         ReservedCash = reservedCash,
-        AvailableCash = Domain.Custody.AvailableCash.Of(cashBalance, reservedCash, 0m),
+        AvailableCash = Domain.Custody.AvailableCash.Of(cashBalance, reservedCash, unpaidAdvisoryFee),
         UnsettledCash = unsettledCash,
         WithdrawableCash = account.CustodyMode == Domain.Enums.CustodyMode.Custodial
-            ? Domain.Custody.AvailableCash.Withdrawable(cashBalance, reservedCash, 0m, unsettledCash)
+            ? Domain.Custody.AvailableCash.Withdrawable(cashBalance, reservedCash, unpaidAdvisoryFee, unsettledCash)
             : cashBalance,
         Status = account.Status.ToString(),
         IsActive = account.IsActive,
