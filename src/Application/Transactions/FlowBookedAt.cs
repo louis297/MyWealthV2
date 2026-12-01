@@ -164,6 +164,7 @@ public sealed class FlowBookedAt(
             ValuationRules.LastFinalDay(LedgerDay.Of(now)),
             account.ValuedThrough,
             account.InterestAccruedThrough,
+            account.AdvisoryFeeAccruedThrough,
             completedAt is { } completed ? LedgerDay.Of(completed) : null,
             LedgerDay.Of(account.Created));
     }

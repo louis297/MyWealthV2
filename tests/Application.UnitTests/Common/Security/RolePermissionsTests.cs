@@ -212,6 +212,21 @@ public class RolePermissionsTests
         RolePermissions.Has(UserRole.SimulatorOperator, policy).ShouldBeFalse();
     }
 
+    // advisory-fee-accrual R1: the runs are read by a SystemAdmin and a TenantAdmin and started by a SystemAdmin; the
+    // schedules keep the grants of fees.read and fees.manage.
+    [TestCase(Policies.AdvisoryFeeRunsRead, true, true, false, false)]
+    [TestCase(Policies.AdvisoryFeeRunsStart, true, false, false, false)]
+    [TestCase(Policies.FeesRead, true, true, true, false)]
+    [TestCase(Policies.FeesManage, true, true, false, false)]
+    public void AdvisoryFees_MatchTheAdvisoryFeeGrants(string policy, bool systemAdmin, bool tenantAdmin, bool adviser, bool customer)
+    {
+        RolePermissions.Has(UserRole.SystemAdmin, policy).ShouldBe(systemAdmin);
+        RolePermissions.Has(UserRole.TenantAdmin, policy).ShouldBe(tenantAdmin);
+        RolePermissions.Has(UserRole.Adviser, policy).ShouldBe(adviser);
+        RolePermissions.Has(UserRole.Customer, policy).ShouldBe(customer);
+        RolePermissions.Has(UserRole.SimulatorOperator, policy).ShouldBeFalse();
+    }
+
     // tenant-admin-ledger-reads R1: the two reads are a SystemAdmin's and a TenantAdmin's; a repair stays tenants.manage.
     [TestCase(Policies.LedgerCheckRead, true, true, false, false)]
     [TestCase(Policies.LedgerReplaysRead, true, true, false, false)]

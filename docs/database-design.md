@@ -468,6 +468,7 @@ Columns added by later scripts, each forward only (`0012` is not edited):
 | `InterestAccruedThrough date NULL` | `0048` | The last UTC day the account was accrued through, set under the Account lock (§11.14). No index, no back-fill. [features/interest-run.md](features/interest-run.md) §6.2 |
 | `ReinvestDividends bit NOT NULL` | `0057` | Default 0. `CK_Accounts_ReinvestDividends`: 1 only on a Custodial account. With `ReinvestDividendsChangedByUserId` (tenant composite FK → `Users`) and `ReinvestDividendsChangedAt`. [features/dividends.md](features/dividends.md) §6.1 |
 | `ValuedThrough date NULL` | `0059` | The last UTC day a stored valuation exists for, set under the Account lock one day at a time (§11.22). Since `0069` on either custody mode: `CK_Accounts_ValuedThrough` (null unless `CustodyMode = 1`) is dropped, and on an External account the date is never after the close date of the Tenant, held by the application ([features/closed-day-valuations.md](features/closed-day-valuations.md) §6.1). No index, no back-fill. [features/valuation-run.md](features/valuation-run.md) §6.1 |
+| `AdvisoryFeeAccruedThrough date NULL` | `0070` | The last UTC day the advisory fee was accrued through, set under the Account lock (§11.25). `CK_Accounts_AdvisoryFeeAccruedThrough`: null, or on a Custodial account with `ValuedThrough` set and not after it. No index, no back-fill. [features/advisory-fee-accrual.md](features/advisory-fee-accrual.md) §6.1 |
 
 The closures of an Account are rows of `AccountClosures` (§11.13), not a column; the account item's `closure` is the latest of them.
 
@@ -771,6 +772,18 @@ Feature spec: [features/period-close.md](features/period-close.md) (accepted 202
 
 All FKs RESTRICT. No back-fill: every Tenant starts with no close date. No row of `CloseDateChanges` is updated or deleted. `Transactions` and its legs get no column, constraint or trigger: the guard is in the handlers.
 
+### 11.25 Advisory fee schedules, accruals and runs (accepted)
+
+Feature spec: [features/advisory-fee-accrual.md](features/advisory-fee-accrual.md) (accepted 2026-12-01) §6. Script `0070_advisory_fee_accruals.sql`:
+
+- `AdvisoryFeeSchedules` — `Id`, `PublicId` (unique), `TenantId`, `Currency char(3)` (FK `Currencies`), `EffectiveFrom date`, audit, `RowVersion`. UQ `(TenantId, Currency, EffectiveFrom)`, UQ `(TenantId, Id)`.
+- `AdvisoryFeeBands` — `TenantId`, `AdvisoryFeeScheduleId` (tenant composite FK), `FromAmount decimal(18,4)` (CHECK `≥ 0`), `RatePercent decimal(7,4)` (CHECK 0–100). UQ `(AdvisoryFeeScheduleId, FromAmount)`.
+- `AdvisoryFeeRuns` — `Id`, `PublicId` (unique), `TenantId`, `ThroughDate date`, `Trigger` (CHECK 0–1), `RanByUserId NULL` (null iff `Trigger = 0`; FK → `Users (Id)`, no composite key because a SystemAdmin has no tenant), `StartedAt`, `CompletedAt NULL`, `AccountsProcessed`, `AccountsFailed`, `DaysAccrued`, `DaysIncomplete` (CHECK ≥ 0, `DaysIncomplete ≤ DaysAccrued`), audit. UQ `(TenantId, Id)`. Index `(TenantId, StartedAt DESC)`.
+- `AdvisoryFeeAccruals` — `Id bigint`, `TenantId`, `AccountId`, `AccrualDate date`, `StoredValuationId bigint`, `Value decimal(18,4)` (CHECK `> 0`), `Complete bit`, `AdvisoryFeeScheduleId`, `EffectiveRatePercent decimal(7,4)`, `Amount decimal(18,8)` (CHECK `> 0`), `AdvisoryFeeRunId`, `AccruedAt`. No audit columns. UQ `(AccountId, AccrualDate)`. Tenant composite FKs to `Accounts`, `StoredValuations`, `AdvisoryFeeSchedules` and `AdvisoryFeeRuns`, RESTRICT. Index `(AdvisoryFeeRunId)`.
+- `Accounts.AdvisoryFeeAccruedThrough` (§11.3).
+
+No back-fill: no schedule exists and no account was accrued before `0070`. No accrual row is updated or deleted by the platform.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -814,6 +827,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-11-30 | `0067` | Period close (§6.5, §11.24): `Tenants.ClosedThrough`, `CloseDateChanges`, `CK_OrderFills_BreakHoldReason` 0–3 ([features/period-close.md](features/period-close.md)) |
 | 2026-11-30 | `0068` | Booking on the outside date (§11.23): `CK_LedgerReplays_RanBy` asks a person only of a `Repair` ([features/outside-date-booking.md](features/outside-date-booking.md)) |
 | 2026-11-30 | `0069` | Stored valuations of closed days (§11.3, §11.22): `CK_Accounts_ValuedThrough` is dropped ([features/closed-day-valuations.md](features/closed-day-valuations.md)) |
+| 2026-12-01 | `0070` | Advisory fee accrual (§11.3, §11.25): `AdvisoryFeeSchedules`, `AdvisoryFeeBands`, `AdvisoryFeeRuns`, `AdvisoryFeeAccruals`, `Accounts.AdvisoryFeeAccruedThrough` ([features/advisory-fee-accrual.md](features/advisory-fee-accrual.md)) |
 
 ---
 

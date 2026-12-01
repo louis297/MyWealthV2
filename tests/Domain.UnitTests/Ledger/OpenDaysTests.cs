@@ -15,9 +15,11 @@ public class OpenDaysTests
         DateOnly? valuedThrough = null,
         DateOnly? interestAccruedThrough = null,
         DateOnly? closureCompletedOn = null,
-        DateOnly? createdOn = null) =>
+        DateOnly? createdOn = null,
+        DateOnly? advisoryFeeAccruedThrough = null) =>
         OpenDays.First(
-            ValuationRules.LastFinalDay(Today), valuedThrough, interestAccruedThrough, closureCompletedOn, createdOn ?? Created);
+            ValuationRules.LastFinalDay(Today), valuedThrough, interestAccruedThrough, advisoryFeeAccruedThrough, closureCompletedOn,
+            createdOn ?? Created);
 
     private static DateOnly Dec(int day) => new(2026, 12, day);
 
@@ -53,6 +55,14 @@ public class OpenDaysTests
     [Test]
     public void TheLatestDateCounts() =>
         First(valuedThrough: Dec(6), interestAccruedThrough: Dec(7), closureCompletedOn: Dec(5)).ShouldBe(Dec(8));
+
+    /// <summary>Advisory-fee-accrual R24: the advisory fee accrued-through date counts like the other dates.</summary>
+    [Test]
+    public void AnAdvisoryFeeAccruedThroughYesterday_OpensToday() => First(advisoryFeeAccruedThrough: Dec(7)).ShouldBe(Dec(8));
+
+    [Test]
+    public void AnAdvisoryFeeAccruedThroughTheLatest_Counts() =>
+        First(valuedThrough: Dec(6), interestAccruedThrough: Dec(6), advisoryFeeAccruedThrough: Dec(8)).ShouldBe(Dec(9));
 
     [TestCase(6, false)]
     [TestCase(7, true)]

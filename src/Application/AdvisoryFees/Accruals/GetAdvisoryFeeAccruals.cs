@@ -1,0 +1,78 @@
+using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Common.Models;
+using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.MarketData;
+using MyWealthV2.Application.Valuations;
+
+namespace MyWealthV2.Application.AdvisoryFees.Accruals;
+
+/// <summary>Advisory-fee-accrual R1, R26, R30: the advisory fee accrual rows of one Account, newest day first.</summary>
+[Authorize(Policy = Policies.AccountsRead)]
+public record GetAdvisoryFeeAccrualsQuery(
+    Guid AccountId,
+    int Page = 1,
+    int PageSize = 20,
+    string? From = null,
+    string? To = null,
+    bool? Complete = null) : IRequest<PagedList<AdvisoryFeeAccrualDto>>;
+
+/// <summary>R26: <c>from</c> and <c>to</c> are <c>yyyy-MM-dd</c> days, <c>from</c> not after <c>to</c>; at most 100 a page.</summary>
+public class GetAdvisoryFeeAccrualsQueryValidator : AbstractValidator<GetAdvisoryFeeAccrualsQuery>
+{
+    public GetAdvisoryFeeAccrualsQueryValidator()
+    {
+        RuleFor(query => query.Page).GreaterThanOrEqualTo(1);
+        RuleFor(query => query.PageSize).InclusiveBetween(1, 100);
+        RuleFor(query => query.From).Must(MarketDataDates.IsEmptyOrDate).WithMessage($"From {MarketDataDates.FormatMessage}");
+        RuleFor(query => query.To).Must(MarketDataDates.IsEmptyOrDate).WithMessage($"To {MarketDataDates.FormatMessage}");
+        RuleFor(query => query.From)
+            .Must((query, from) => !MarketDataDates.FromIsAfterTo(from, query.To))
+            .WithMessage("From must not be after To.");
+    }
+}
+
+public class GetAdvisoryFeeAccrualsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
+    : IRequestHandler<GetAdvisoryFeeAccrualsQuery, PagedList<AdvisoryFeeAccrualDto>>
+{
+    public async Task<PagedList<AdvisoryFeeAccrualDto>> Handle(
+        GetAdvisoryFeeAccrualsQuery request, CancellationToken cancellationToken)
+    {
+        var account = await ValuationAccounts.FindAsync(db, currentUser, request.AccountId, cancellationToken);
+        var query = db.AdvisoryFeeAccruals.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.AccountId == account.Id && row.TenantId == account.TenantId);
+        if (MarketDataDates.Parse(request.From) is { } from)
+        {
+            query = query.Where(row => row.Date >= from);
+        }
+
+        if (MarketDataDates.Parse(request.To) is { } to)
+        {
+            query = query.Where(row => row.Date <= to);
+        }
+
+        if (request.Complete is { } complete)
+        {
+            query = query.Where(row => row.Complete == complete);
+        }
+
+        var totalCount = await query.CountAsync(cancellationToken);
+        var items = await (
+                from row in query
+                join schedule in db.AdvisoryFeeSchedules.IgnoreQueryFilters() on row.AdvisoryFeeScheduleId equals schedule.Id
+                orderby row.Date descending
+                select new AdvisoryFeeAccrualDto(row.Date, row.Value, row.Complete, row.EffectiveRatePercent, schedule.PublicId, row.Amount))
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToListAsync(cancellationToken);
+        return new PagedList<AdvisoryFeeAccrualDto>
+        {
+            Items = items,
+            Page = request.Page,
+            PageSize = request.PageSize,
+            TotalCount = totalCount
+        };
+    }
+}
+
+/// <summary>R26: one accrual row.</summary>
+public sealed record AdvisoryFeeAccrualDto(DateOnly Date, decimal Value, bool Complete, decimal RatePercent, Guid ScheduleId, decimal Amount);

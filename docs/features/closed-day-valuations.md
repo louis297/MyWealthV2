@@ -61,6 +61,7 @@ Notes from landing:
 | --- | --- | --- |
 | A closed day of an External account | Valued on each read; differs when a price row is inserted later | Stored once by the valuation run, with the price and the rate each line used, and never changed (R8, R9). The read equals it while the day stays closed ([closed-day-market-data](closed-day-market-data.md) R11) |
 | A day of an External account that is not closed | Valued on read | Unchanged: valued on read, never stored (R3) |
+| The advisory fee | — | A stored closed day of an External account is no fee base: an External account is never accrued ([advisory-fee-accrual](advisory-fee-accrual.md) R18) |
 | An External account of a Tenant with no close date | Valued on read | Unchanged (R3) |
 | `GET /accounts/{id}/valuations` of an External account | An empty page | Its stored days (R19) |
 | `valuedThrough` of an External account | Always `null` | The last day stored, at most the close date (R6, R20) |
@@ -537,3 +538,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R10: the stored day and the read are equal for good. §1, §2 Out, story 7, "Found while writing" and "Still open". The test case of §10 |
 | 2026-12-01 | [broken-trade-retry.md](broken-trade-retry.md) | R18: a held broken trade of a closed and stored period is corrected with an adjustment, since the reopening a try needs is refused |
+| 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | §1: a stored closed day of an External account is no fee base (note) |

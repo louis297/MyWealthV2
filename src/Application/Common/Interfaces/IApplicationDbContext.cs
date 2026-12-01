@@ -46,6 +46,14 @@ public interface IApplicationDbContext
 
     DbSet<LedgerReplayLeg> LedgerReplayLegs { get; }
 
+    DbSet<AdvisoryFeeSchedule> AdvisoryFeeSchedules { get; }
+
+    DbSet<AdvisoryFeeBand> AdvisoryFeeBands { get; }
+
+    DbSet<AdvisoryFeeAccrual> AdvisoryFeeAccruals { get; }
+
+    DbSet<AdvisoryFeeRun> AdvisoryFeeRuns { get; }
+
     DbSet<CloseDateChange> CloseDateChanges { get; }
 
     DbSet<CorporateAction> CorporateActions { get; }

@@ -73,7 +73,7 @@ Implementation notes (2026-11-19), where the rules left a detail open:
 - A custody split inside `byCustomer`, `byAccountType` or `topHoldings`, and on the Adviser Portal customer page (`/customers/:id` shows no breakdowns, D5)
 - A custody filter control on the Adviser Portal `/accounts` list (the API filter from slice 1 already exists)
 - Daily snapshots or a history of funds under management. The daily stored valuations are [valuation-run.md](valuation-run.md); the series is [valuation-history.md](valuation-history.md)
-- The advisory fee and platform billing that will use Custodial accounts as their base ([future-plans.md](../future-plans.md) §1 step 4, §8)
+- The advisory fee and platform billing that will use Custodial accounts as their base ([future-plans.md](../future-plans.md) §1 step 4, §8). The base of the advisory fee is each Custodial account's own stored valuation of the day, not funds under management ([advisory-fee-accrual.md](advisory-fee-accrual.md) R13)
 - A mark on a single transaction that a number was entered by the caller (the FX detail source `Caller` and a fee detail without a schedule already record it, [external-caller-numbers.md](external-caller-numbers.md))
 - Back Office, the two BFFs, the seeds
 
@@ -292,3 +292,13 @@ Still open, not this slice:
 - A custody filter on the Adviser Portal accounts list and on the net-worth reads
 - An FX fold of funds under management now into a reporting currency (the series of a past day is folded: [valuation-history.md](valuation-history.md))
 - The advisory fee and platform billing base
+
+---
+
+## 12. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/custody-mode-grouping.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | §2 Out: the base of the advisory fee is each account's stored valuation (note) |

@@ -288,7 +288,37 @@ public static class TestSeed
             await EnsureInterestRateScheduleAsync(db, tenant.Id, "USD", "United States Dollar", [new FeeBand(0m, 3m), new FeeBand(100000m, 2m)], cancellationToken);
             await EnsureInterestRateScheduleAsync(db, tenant.Id, "NZD", "New Zealand Dollar", [new FeeBand(0m, 3.5m)], cancellationToken);
             await EnsureTaxProfileAsync(db, tenant, firm, cancellationToken);
+            await EnsureAdvisoryFeeScheduleAsync(db, tenant.Id, "NZD", "New Zealand Dollar", cancellationToken);
+            await EnsureAdvisoryFeeScheduleAsync(db, tenant.Id, "USD", "United States Dollar", cancellationToken);
         }
+    }
+
+    /// <summary>
+    /// Advisory-fee-accrual §9.1: one advisory fee schedule per currency in the demo tenant from 2026-01-01, 1.00 % from 0
+    /// and 0.75 % from 500,000, written as a row (the command refuses a past first day) and only where no row of that
+    /// tenant, currency and date exists. The run makes the accruals.
+    /// </summary>
+    private static async Task EnsureAdvisoryFeeScheduleAsync(
+        ApplicationDbContext db,
+        int tenantId,
+        string currency,
+        string currencyName,
+        CancellationToken cancellationToken)
+    {
+        var effectiveFrom = new DateOnly(2026, 1, 1);
+        if (await db.AdvisoryFeeSchedules.AnyAsync(
+                row => row.TenantId == tenantId && row.Currency == currency && row.EffectiveFrom == effectiveFrom, cancellationToken))
+        {
+            return;
+        }
+
+        var schedule = AdvisoryFeeSchedule.Create(
+            tenantId, Currency.Create(currency, currencyName, 2), effectiveFrom,
+            [new FeeBand(0m, 1m), new FeeBand(500000m, 0.75m)], effectiveFrom.AddDays(-1));
+        schedule.Created = TimeProvider.System.GetUtcNow();
+        schedule.CreatedBy = CreatedBy;
+        db.AdvisoryFeeSchedules.Add(schedule);
+        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>

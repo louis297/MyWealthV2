@@ -232,7 +232,7 @@ Phase 3 focuses on the Reports domain. Smaller platform pieces (Invitation / Act
 Still later (not Phase 3):
 
 - Invitation / Activation delivery
-- Fees. Trade fees on `Buy` / `Sell` accepted 2026-11-15 ([features/trade-fees.md](features/trade-fees.md)). Advisory and standalone fees are roadmap step 4 ([future-plans.md](future-plans.md) §1)
+- Fees. Trade fees on `Buy` / `Sell` accepted 2026-11-15 ([features/trade-fees.md](features/trade-fees.md)). The advisory fee schedule and its daily accrual accepted 2026-12-01 ([features/advisory-fee-accrual.md](features/advisory-fee-accrual.md)); collecting it and standalone fees are the next items of roadmap step 4 ([future-plans.md](future-plans.md) §1)
 - KYC / AML. Tax residency and whether the firm holds a Customer's IRD number exist since 2026-11-22 as the tax profile of [features/interest-run.md](features/interest-run.md); the IRD number itself is not stored
 - Households / joint / trusts
 - Advice documents / SoA

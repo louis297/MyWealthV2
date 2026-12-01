@@ -25,6 +25,10 @@ public class Account : BaseAuditableEntity
     /// account never after the close date of its Tenant (closed-day-valuations R6).</summary>
     public DateOnly? ValuedThrough { get; private set; }
 
+    /// <summary>Advisory-fee-accrual R17: the last UTC day the advisory fee was accrued through; null before the first
+    /// time. Only on a Custodial account, and never after <see cref="ValuedThrough"/>.</summary>
+    public DateOnly? AdvisoryFeeAccruedThrough { get; private set; }
+
     /// <summary>Dividends R17: the standing election to reinvest dividends under a plan; only on a Custodial account.</summary>
     public bool ReinvestDividends { get; private set; }
 
@@ -130,6 +134,28 @@ public class Account : BaseAuditableEntity
         }
 
         ValuedThrough = day;
+    }
+
+    /// <summary>Advisory-fee-accrual R17: the account was accrued through <paramref name="through"/>. Only moves forward,
+    /// only on a Custodial account, and never after <see cref="ValuedThrough"/>.</summary>
+    public void MarkAdvisoryFeeAccrued(DateOnly through)
+    {
+        if (CustodyMode != CustodyMode.Custodial)
+        {
+            throw new DomainException("Only a Custodial account is accrued an advisory fee.");
+        }
+
+        if (ValuedThrough is not { } valued || through > valued)
+        {
+            throw new DomainException("An account is accrued an advisory fee only through a day it has a stored valuation for.");
+        }
+
+        if (AdvisoryFeeAccruedThrough is { } current && through < current)
+        {
+            throw new DomainException("An account's advisory fee is never accrued back to an earlier day.");
+        }
+
+        AdvisoryFeeAccruedThrough = through;
     }
 
     /// <summary>Dividends R17: the standing reinvestment election, set by <paramref name="byUserId"/>.</summary>

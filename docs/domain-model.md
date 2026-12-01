@@ -349,6 +349,7 @@ Invariants of a Custodial account ([features/custody-modes.md](features/custody-
 - It is closed only by an `AccountClosure` (§8.13); the plain close is refused for it in Application. While a closure is `InProgress` the Account is **closing**: it stays Open but accepts no hand write and no portfolio assignment, and deposit matching sends its receipts to suspense ([features/account-closure.md](features/account-closure.md)).
 - It has `InterestAccruedThrough` (`DateOnly?`): the last UTC day its daily accrual was worked out for. `MarkInterestAccrued(through)` only moves it forward and is refused on an External account. Only Open Custodial accounts that are not closing are accrued (§8.14, [features/interest-run.md](features/interest-run.md)).
 - It has `ValuedThrough` (`DateOnly?`): the last UTC day a stored valuation exists for, on either custody mode. `MarkValued(day, closedThrough)` moves it to the day after it (or sets the first day) and nothing else; on an External account it is refused for a day after `closedThrough` or with no close date (§8.23, [features/valuation-run.md](features/valuation-run.md), [features/closed-day-valuations.md](features/closed-day-valuations.md) R6).
+- It has `AdvisoryFeeAccruedThrough` (`DateOnly?`): the last UTC day its advisory fee accrual was worked out for. `MarkAdvisoryFeeAccrued(through)` only moves it forward, is refused on an External account and is never after `ValuedThrough`. Only Open Custodial accounts that are not closing are accrued (§8.29, [features/advisory-fee-accrual.md](features/advisory-fee-accrual.md)).
 - With a live order, an unsettled fill or an open in-kind transfer it is not closed, and with a live order or an open in-kind transfer it gets no portfolio assignment ([features/orders.md](features/orders.md) R47, R49; [features/in-kind-transfers.md](features/in-kind-transfers.md) R24).
 
 Figures of a Custodial account. None is stored on the Account; Application works them out under the Account lock (`AccountCash`) with the Domain statics named below. An External account has no reservation: its available and withdrawable cash are its cash `SUM`.
@@ -798,10 +799,24 @@ A deposit, a payout, an order fill and an in-kind transfer on a Custodial accoun
 | Type | Kind | Notes |
 | --- | --- | --- |
 | `LedgerDay.Last` | Static member (§8.22) | `End(day)` less one tick |
-| `OpenDays` | Static | `First(lastFinalDay, valuedThrough, interestAccruedThrough, closureCompletedOn, createdOn)`: the day after the latest of the first four, a `null` left out, and not before `createdOn`. `Contains(first, today, day)`. Reads no clock and no store |
+| `OpenDays` | Static | `First(lastFinalDay, valuedThrough, interestAccruedThrough, advisoryFeeAccruedThrough, closureCompletedOn, createdOn)`: the day after the latest of the first five, a `null` left out, and not before `createdOn`. `Contains(first, today, day)`. Reads no clock and no store |
 | `OutsideDateBooking` | Static | `Candidate(outsideDate, now, firstOpenDay)`: `LedgerDay.Last(outsideDate)` when the record is late and its day is open, else none. `FitsCash`: an entry that takes cash leaves no step below 0 from its own on, as booked. `FitsHolding`: the position at the candidate covers a release, no fault before it, no stated quantity after it, and the plan with the leg is neither `Fault` nor `Unbalanced` |
 
 Invariants: the `bookedAt` of a Transaction of one of the four flows is the platform time at which it was posted or `LedgerDay.Last` of the outside date in its detail. The `Transaction` factories do not know how it was chosen (custody-modes R13).
+
+### 8.29 Advisory fee schedule, accrual and run (accepted — advisory-fee-accrual slice)
+
+Types in `src/Domain/Entities`. No domain event: an accrual is not posted and nothing listens to it ([features/advisory-fee-accrual.md](features/advisory-fee-accrual.md)).
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `AdvisoryFeeSchedule` | Aggregate | Tenant row per Account currency (immutable), `EffectiveFrom`, marginal bands (`FeeBands`, §8.7). `AccrualFor(total)`: the bands applied to the total, divided by 365, rounded to 8 decimals away from zero, with the effective annual rate to 4 decimals. `Preview(value)`: the band slices, the fee of a year, the effective rate and the daily accrual. `IsInEffect(today)`. Update and delete take today and refuse a row in effect (`AdvisoryFeeScheduleInEffectException`) |
+| `AdvisoryFeeBand` | Entity | One `(From, RatePercent)` row of a schedule |
+| `AdvisoryFeeAccrual` | Entity | The fee one Custodial account earned on one UTC day: the stored valuation it read, its `Total` (`Value`) and `Complete`, the schedule, the effective rate, the amount, the run that stored it, `AccruedAt`. `From(account, storedValuation, schedule, runId, at)` is the only way to build one and returns none for a zero amount; no method changes one. `long` id, no audit columns |
+| `AdvisoryFeeRun` | Aggregate | One execution for one Tenant and a through date: trigger, the person (none for `Scheduled`), start and end, `AccountsProcessed`, `AccountsFailed`, `DaysAccrued`, `DaysIncomplete`. `Start(...)`, `Complete(...)` once |
+| `AdvisoryFeeRunTrigger` | Enum | `Scheduled`, `Manual` |
+
+Invariants: an `(Account, day)` has at most one accrual; an accrual's day is never after the Account's `AdvisoryFeeAccruedThrough`, which is never after `ValuedThrough`; an accrual's `Value` and `Complete` are those of the stored valuation it names; its amount is above 0 and is never changed; a schedule row in effect never changes; an External account has no accrual and no `AdvisoryFeeAccruedThrough`.
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
@@ -904,3 +919,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-11-21 | Third report scope `Tenant` (policies `reports.tenant.*`, TenantAdmin only) and report `bank-reconciliation` ([features/bank-reconciliation.md](features/bank-reconciliation.md)). |
 | 2026-11-28 | Fourth catalog row `customer-fif`, scope `Customer`, manual only, no `asOf` ([features/fif-report.md](features/fif-report.md)). No type. |
 | 2026-11-28 | Fifth catalog row `customer-income-summary`, scope `Customer`, manual only, no `asOf` ([features/income-summary.md](features/income-summary.md)). No type. |
+| 2026-12-01 | Advisory fee schedule, accrual and run (§8.29); `Account.AdvisoryFeeAccruedThrough` (§8.5); `OpenDays.First` takes it (§8.28) ([features/advisory-fee-accrual.md](features/advisory-fee-accrual.md)) |

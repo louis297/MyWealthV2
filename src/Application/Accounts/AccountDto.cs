@@ -57,6 +57,13 @@ public sealed class AccountDto
     /// account.</summary>
     public DateOnly? ValuedThrough { get; init; }
 
+    /// <summary>Advisory-fee-accrual R25: the sum of the account's advisory fee accrual rows that no posting has collected,
+    /// 8 decimals; 0 on an External account.</summary>
+    public decimal AccruedAdvisoryFee { get; init; }
+
+    /// <summary>Advisory-fee-accrual R17, R25: the last UTC day the advisory fee was accrued through, or null.</summary>
+    public DateOnly? AdvisoryFeeAccruedThrough { get; init; }
+
     /// <summary>Dividends R17, R52: the standing reinvestment election; <c>false</c> on an External account.</summary>
     public bool ReinvestDividends { get; init; }
 
@@ -72,7 +79,8 @@ public sealed class AccountDto
         AccountClosureSummaryDto? closure = null,
         decimal accruedInterest = 0m,
         decimal unsettledCash = 0m,
-        int pendingDividends = 0) => new()
+        int pendingDividends = 0,
+        decimal accruedAdvisoryFee = 0m) => new()
     {
         Id = account.PublicId,
         TenantId = tenant.PublicId,
@@ -96,6 +104,8 @@ public sealed class AccountDto
         AccruedInterest = accruedInterest,
         InterestAccruedThrough = account.InterestAccruedThrough,
         ValuedThrough = account.ValuedThrough,
+        AccruedAdvisoryFee = accruedAdvisoryFee,
+        AdvisoryFeeAccruedThrough = account.AdvisoryFeeAccruedThrough,
         ReinvestDividends = account.ReinvestDividends,
         PendingDividends = pendingDividends
     };

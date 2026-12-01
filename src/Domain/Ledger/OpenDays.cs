@@ -7,18 +7,20 @@ namespace MyWealthV2.Domain.Ledger;
 public static class OpenDays
 {
     /// <summary>
-    /// R6: the day after the latest of the last final day, <c>valuedThrough</c>, <c>interestAccruedThrough</c> and the
-    /// day the latest account closure completed, a <c>null</c> left out; never before the day the Account was created.
+    /// R6: the day after the latest of the last final day, <c>valuedThrough</c>, <c>interestAccruedThrough</c>,
+    /// <c>advisoryFeeAccruedThrough</c> (advisory-fee-accrual R24) and the day the latest account closure completed, a
+    /// <c>null</c> left out; never before the day the Account was created.
     /// </summary>
     public static DateOnly First(
         DateOnly lastFinalDay,
         DateOnly? valuedThrough,
         DateOnly? interestAccruedThrough,
+        DateOnly? advisoryFeeAccruedThrough,
         DateOnly? closureCompletedOn,
         DateOnly createdOn)
     {
         var latest = lastFinalDay;
-        foreach (var date in new[] { valuedThrough, interestAccruedThrough, closureCompletedOn })
+        foreach (var date in new[] { valuedThrough, interestAccruedThrough, advisoryFeeAccruedThrough, closureCompletedOn })
         {
             if (date is { } day && day > latest)
             {

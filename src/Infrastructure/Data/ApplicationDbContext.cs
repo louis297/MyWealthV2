@@ -95,6 +95,14 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<CloseDateChange> CloseDateChanges => Set<CloseDateChange>();
 
+    public DbSet<AdvisoryFeeSchedule> AdvisoryFeeSchedules => Set<AdvisoryFeeSchedule>();
+
+    public DbSet<AdvisoryFeeBand> AdvisoryFeeBands => Set<AdvisoryFeeBand>();
+
+    public DbSet<AdvisoryFeeAccrual> AdvisoryFeeAccruals => Set<AdvisoryFeeAccrual>();
+
+    public DbSet<AdvisoryFeeRun> AdvisoryFeeRuns => Set<AdvisoryFeeRun>();
+
     public DbSet<CorporateAction> CorporateActions => Set<CorporateAction>();
 
     public DbSet<CorporateActionEntitlement> CorporateActionEntitlements => Set<CorporateActionEntitlement>();

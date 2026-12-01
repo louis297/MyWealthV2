@@ -130,7 +130,7 @@ What the example shows:
 - Funds under management per day as a route, a series of a scope (a Customer, an Adviser's book, the firm), the fold into the reporting currency, charts and the Adviser Balances Report for a past date: [valuation-history.md](valuation-history.md) (roadmap V4)
 - Cost, average cost and unrealised gain on a past day: [cost-on-a-past-day.md](cost-on-a-past-day.md) (ledger replay roadmap LR5) stores them from its first run on
 - Income earned but not posted (roadmap Q8)
-- The advisory fee itself (business roadmap step 4)
+- The advisory fee itself: its accrual is [advisory-fee-accrual.md](advisory-fee-accrual.md); collecting it is advisory fee roadmap AF2
 - An Adviser Portal or Customer Portal page; a TenantAdmin page for the runs
 - Running the manual trigger on the `worker` queue (§11 point 7)
 - Seeded stored valuations: the run makes them
@@ -205,7 +205,7 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R25 | **The base of a fee.** A later step that needs the value of a Custodial account on a past day reads the stored valuation of that day, not the read of account-valuation. When the day is not stored yet, it waits; when the stored day is incomplete, it decides itself what to do (roadmap §6). This spec does not decide either. |
+| R25 | **The base of a fee.** A later step that needs the value of a Custodial account on a past day reads the stored valuation of that day, not the read of account-valuation. When the day is not stored yet, it waits; when the stored day is incomplete, it decides itself what to do (roadmap §6). The first such reader is the advisory fee accrual ([advisory-fee-accrual.md](advisory-fee-accrual.md) R13, R15): it waits for a missing day and accrues an incomplete day on its total as stored, with a mark. |
 | R26 | **Funds under management of a past day.** For a scope of Custodial accounts and a day `d`: per currency, the sum of `total` of the stored valuations of day `d` of the accounts of the scope, no FX fold; **complete** when every one of them is complete and every Custodial account of the scope expected on `d` has a stored valuation of `d`: an account is expected from its first day and, when Closed, through the day its closure completed ([valuation-history.md](valuation-history.md) R6, R7). It is a sum of the rows, not a second table (roadmap V3). `GET /net-worth/funds-under-management` reads it ([valuation-history.md](valuation-history.md)). It is not the same figure as `breakdowns.byCustodyMode` of net worth now, which counts a holding with no price as 0 (net-worth R7) and only Open accounts. |
 
 Policies: the two of R1 (new). Grants: as R1.
@@ -543,7 +543,7 @@ Each point was confirmed as recommended (2026-11-26) and is written into the rul
 
 Still open, not this slice:
 
-- What a fee does with an incomplete or missing day, and with a base that a later price would change (business roadmap step 4)
+- What a fee does with an incomplete or missing day, and with a base that a later price would change: answered by [advisory-fee-accrual.md](advisory-fee-accrual.md) R13, R15, R16
 - Moving the manual trigger to the `worker` queue
 
 ---
@@ -568,3 +568,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R2, R10: the position of a day of a Custodial account can change while the day is open, which is never a stored day |
 | 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | Intro and §1: both custody modes. R2, R3, R5, R6: External accounts for closed days, their first and last day, the second lock. R13, R14: every Account; the Tenants of the job. R17, R20: the reads. §2 Out and "Still open": closed. §5, §6.1: `MarkValued`, the CHECK |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R10: for a closed day the read no longer differs by a late row |
+| 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | R25: the accrual is the first reader; it waits for a missing day and takes an incomplete day as stored. §2 Out and "Still open": answered |
