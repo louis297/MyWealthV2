@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.AdvisoryFees;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
@@ -171,9 +172,30 @@ internal static class AdvisoryFeeRunReader
                 })
             .ToListAsync(cancellationToken))
             .ToLookup(total => total.RunId);
+        // Advisory-fee-collection R30: the charges each run wrote and the Fee Transactions whose source is the run.
+        var charged = (await db.AdvisoryFeeCharges.IgnoreQueryFilters().AsNoTracking()
+                .Where(charge => runIds.Contains(charge.AdvisoryFeeRunId))
+                .GroupBy(charge => new { charge.AdvisoryFeeRunId, charge.Currency })
+                .Select(rows => new { RunId = rows.Key.AdvisoryFeeRunId, rows.Key.Currency, Amount = rows.Sum(row => row.Amount) })
+                .ToListAsync(cancellationToken))
+            .ToDictionary(row => (row.RunId, row.Currency.Trim()), row => row.Amount);
+        var runIdsByPublicId = runs.ToDictionary(run => run.PublicId, run => run.Id);
+        var runPublicIds = runIdsByPublicId.Keys.Select(id => (Guid?)id).ToList();
+        var collected = (await (
+                    from detail in db.TransactionFeeDetails.IgnoreQueryFilters().AsNoTracking()
+                    join transaction in db.Transactions.IgnoreQueryFilters().AsNoTracking() on detail.TransactionId equals transaction.Id
+                    where transaction.SourceKind == TransactionSourceKind.AdvisoryFeeRun
+                          && runPublicIds.Contains(transaction.SourcePublicId)
+                          && detail.Kind == FeeKind.Advisory
+                    group detail by new { transaction.SourcePublicId, detail.Currency }
+                    into rows
+                    select new { rows.Key.SourcePublicId, rows.Key.Currency, Amount = rows.Sum(row => row.FeeAmount) })
+                .ToListAsync(cancellationToken))
+            .ToDictionary(row => (runIdsByPublicId[row.SourcePublicId!.Value], row.Currency.Trim()), row => row.Amount);
         return runs.Select(run => new AdvisoryFeeRunDto(
                 run.PublicId,
                 run.ThroughDate,
+                BillingPeriod.LastEndOnOrBefore(run.ThroughDate),
                 run.Trigger.ToString(),
                 run.RanByUserId is { } id && people.TryGetValue(id, out var person)
                     ? new AdvisoryFeeRunPersonDto(person.PublicId, person.Name)
@@ -184,10 +206,31 @@ internal static class AdvisoryFeeRunReader
                 run.AccountsFailed,
                 run.DaysAccrued,
                 run.DaysIncomplete,
-                totals[run.Id]
-                    .OrderBy(total => total.Currency, StringComparer.Ordinal)
-                    .Select(total => new AdvisoryFeeRunTotalDto(total.Currency, total.Days, total.Amount))
-                    .ToList()))
+                run.ChargesCreated,
+                run.CollectionsPosted,
+                TotalsOf(run.Id, totals[run.Id].Select(total => (total.Currency, total.Days, total.Amount)), charged, collected)))
+            .ToList();
+    }
+
+    /// <summary>R28, advisory-fee-collection R30: one total per currency the run accrued, charged or collected in.</summary>
+    private static List<AdvisoryFeeRunTotalDto> TotalsOf(
+        int runId,
+        IEnumerable<(string Currency, int Days, decimal Amount)> accrued,
+        IReadOnlyDictionary<(int RunId, string Currency), decimal> charged,
+        IReadOnlyDictionary<(int RunId, string Currency), decimal> collected)
+    {
+        var accruedByCurrency = accrued.ToDictionary(total => total.Currency.Trim(), StringComparer.Ordinal);
+        var currencies = accruedByCurrency.Keys
+            .Concat(charged.Keys.Where(key => key.RunId == runId).Select(key => key.Currency))
+            .Concat(collected.Keys.Where(key => key.RunId == runId).Select(key => key.Currency))
+            .Distinct(StringComparer.Ordinal)
+            .OrderBy(currency => currency, StringComparer.Ordinal);
+        return currencies.Select(currency => new AdvisoryFeeRunTotalDto(
+                currency,
+                accruedByCurrency.TryGetValue(currency, out var days) ? days.Days : 0,
+                accruedByCurrency.TryGetValue(currency, out var amount) ? amount.Amount : 0m,
+                charged.GetValueOrDefault((runId, currency)),
+                collected.GetValueOrDefault((runId, currency))))
             .ToList();
     }
 }

@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.Enums;
 using MyWealthV2.Application.Common.Interfaces;
 
 namespace MyWealthV2.Application.Transactions;
@@ -32,12 +33,20 @@ internal static class TransactionLegReader
             from detail in db.TransactionFeeDetails.AsNoTracking()
             join schedule in db.TradeFeeSchedules.AsNoTracking() on detail.TradeFeeScheduleId equals schedule.Id into schedules
             from schedule in schedules.DefaultIfEmpty()
+            join charge in db.AdvisoryFeeCharges.AsNoTracking() on detail.AdvisoryFeeChargeId equals charge.Id into charges
+            from charge in charges.DefaultIfEmpty()
             where transactionIds.Contains(detail.TransactionId)
             select new
             {
                 detail.CashLegId,
+                detail.TransactionId,
                 detail.Kind,
                 ScheduleId = schedule == null ? (Guid?)null : schedule.PublicId,
+                ChargeId = charge == null ? (Guid?)null : charge.PublicId,
+                ChargePeriodFrom = charge == null ? (DateOnly?)null : charge.PeriodFrom,
+                ChargePeriodTo = charge == null ? (DateOnly?)null : charge.PeriodTo,
+                ChargeDays = charge == null ? 0 : charge.Days,
+                ChargeAmount = charge == null ? 0m : charge.Amount,
                 detail.BasisAmount,
                 detail.FeeAmount,
                 detail.Currency
@@ -232,6 +241,7 @@ internal static class TransactionLegReader
                     {
                         Kind = fee.Kind.ToString(),
                         ScheduleId = fee.ScheduleId,
+                        ChargeId = fee.ChargeId,
                         BasisAmount = fee.BasisAmount,
                         Amount = fee.FeeAmount,
                         Currency = fee.Currency.Trim()
@@ -286,6 +296,20 @@ internal static class TransactionLegReader
                     PayeeName = row.PayeeName,
                     PayeeAccount = row.PayeeAccount
                 }),
+            // Advisory-fee-collection R29: the charge behind a Fee of kind Advisory, on the Transaction and its Reversal.
+            feeRows.Values
+                .Where(row => row.Kind == FeeKind.Advisory && row.ChargeId is not null)
+                .GroupBy(row => row.TransactionId)
+                .ToDictionary(
+                    group => group.Key,
+                    group => new TransactionAdvisoryFeeDto
+                    {
+                        ChargeId = group.First().ChargeId!.Value,
+                        PeriodFrom = group.First().ChargePeriodFrom!.Value.ToString("yyyy-MM-dd"),
+                        PeriodTo = group.First().ChargePeriodTo!.Value.ToString("yyyy-MM-dd"),
+                        Days = group.First().ChargeDays,
+                        ChargeAmount = group.First().ChargeAmount
+                    }),
             interestRows.ToDictionary(
                 row => row.TransactionId,
                 row => new TransactionInterestDto
@@ -363,6 +387,7 @@ internal sealed record TransactionLegs(
     IReadOnlyDictionary<int, TransactionAdjustmentDto> Adjustment,
     IReadOnlyDictionary<int, TransactionBankReceiptDto> BankReceipt,
     IReadOnlyDictionary<int, TransactionPaymentDto> Payment,
+    IReadOnlyDictionary<int, TransactionAdvisoryFeeDto> AdvisoryFee,
     IReadOnlyDictionary<int, TransactionInterestDto> Interest,
     IReadOnlyDictionary<int, TransactionCorporateActionDto> CorporateAction,
     IReadOnlyDictionary<int, TransactionExecutionDto> Execution,
