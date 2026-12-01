@@ -274,7 +274,9 @@ public sealed class PostOrderFills(
         var holdReason = await BreakHoldReasonAsync(order, original, cashSum, cancellationToken);
         if (holdReason is not null)
         {
-            throw new NotImplementedException();
+            // R9: nothing is posted; the fill says what stops the reverse now.
+            order.RetryBrokenFill(fill, FillBreakOutcome.NotApplied, fees, holdReason: holdReason);
+            return;
         }
 
         // R8: the flow's Reversal, with the person who asked on it and on the ledger replay record.
