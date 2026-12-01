@@ -34,7 +34,21 @@ Since closed-tax-year the FIF report and the income summary print whether their 
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (roadmap §10.3).
 
-**Status is `accepted`** (2026-12-01). It is the build contract of this cut. The twelve points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
+**Status is `accepted`** (2026-12-01). It is the build contract of this cut. The twelve points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. Landed 2026-12-01.
+
+Notes from landing:
+
+- The rule of closed-tax-year R3 is `isTaxYearClosed` in `shared/time/taxYears.ts` of each portal.
+- Adviser Portal: `features/reports/closedTaxYear.ts` holds three things:
+  - `useFreshCloseDate`, which reads the Tenant item with `refetchOnMountOrArgChange` each time the form mounts. It gives no date while the read runs or after it fails; it does not fall back to the shell's copy.
+  - `taxYearOptionLabel`.
+  - `closedTaxYearLine`.
+- `CustomerFifGenerate.tsx` uses them, and shows the "Period close" link after the line for `canManagePeriodClose`. Each choice of a tax year report mounts the form again, so the Tenant item is read again (TY1).
+- Customer Portal: the read is `getCustomerTaxYear` in `features/reports/reportsApi.ts`. It has no tag, so a report does not ask it again. `ReportsPage.tsx` asks it once, the first time the Report select chooses a tax year report, for `taxYears[0]` with the id from `/users/me`. Only `closedThrough` of the answer is read.
+- Tests:
+  - `CustomerDetailPage.test.tsx`, block "closed tax year in the tax year form" (TY1–TY6), with a Tenant read that is pending or failed.
+  - `taxYears.test.ts` (TY2): the four close dates of the table.
+  - `portal.test.tsx`, block C60, in the Customer Portal.
 
 Backend prerequisites (landed):
 
