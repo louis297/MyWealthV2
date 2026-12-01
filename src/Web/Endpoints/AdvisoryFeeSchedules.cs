@@ -20,6 +20,7 @@ public class AdvisoryFeeSchedules : IEndpointGroup
         groupBuilder.MapGet(GetAdvisoryFeeSchedules).RequireAuthorization(Policies.FeesRead);
         groupBuilder.MapGet(GetAdvisoryFeeSchedule, "{id:guid}").RequireAuthorization(Policies.FeesRead);
         groupBuilder.MapPost(CreateAdvisoryFeeSchedule).RequireAuthorization(Policies.FeesManage);
+        groupBuilder.MapPost(PreviewAdvisoryFee, "preview").RequireAuthorization(Policies.FeesRead);
         groupBuilder.MapPut(UpdateAdvisoryFeeSchedule, "{id:guid}").RequireAuthorization(Policies.FeesManage);
         groupBuilder.MapDelete(DeleteAdvisoryFeeSchedule, "{id:guid}").RequireAuthorization(Policies.FeesManage);
     }
@@ -53,6 +54,14 @@ public class AdvisoryFeeSchedules : IEndpointGroup
     {
         var id = await sender.Send(command);
         return TypedResults.Created($"/fees/advisory-schedules/{id}", new CreatedAdvisoryFeeScheduleDto(id));
+    }
+
+    [EndpointSummary("Preview an advisory fee")]
+    [EndpointDescription("Works out what bands that are not saved charge on up to 5 account values: the fee of a year and of one day. Writes nothing; not a quote for any account.")]
+    public static async Task<Ok<AdvisoryFeePreviewDto>> PreviewAdvisoryFee(ISender sender, PreviewAdvisoryFeeQuery query)
+    {
+        var preview = await sender.Send(query);
+        return TypedResults.Ok(preview);
     }
 
     [EndpointSummary("Update an advisory fee schedule")]
