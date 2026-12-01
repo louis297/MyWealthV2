@@ -135,6 +135,56 @@ public class RetryBrokenTradeTests : TestBase
     }
 
     [Test]
+    public async Task Example2_ALaterSale_LeavesTheFillHeldAsLaterActivity_ASecondTryIsRefused_AndResolveByHandEndsIt()
+    {
+        var world = await OrderWorld.CreateAsync(funding: 100_000m, feeSchedule: false);
+        var (f1, f1Fill) = await BrokenTradeDecisionTests.FillAsync(world, "Buy", 100m, 10m);
+        var (f2, _) = await BrokenTradeDecisionTests.FillAsync(world, "Sell", 60m, 12m);
+        await ValuationHttp.SetBookedAtAsync(await BrokenTradeDecisionTests.TransactionOfAsync(f1), March30);
+        await ValuationHttp.SetBookedAtAsync(await BrokenTradeDecisionTests.TransactionOfAsync(f2), new DateTimeOffset(2026, 4, 1, 1, 0, 0, TimeSpan.Zero));
+        await PeriodCloseHttp.CloseAsync(world.TenantAdmin, "2026-03-31");
+        Feed.AddBroken(f1, f1Fill);
+        await BrokerHttp.RunReportsAsync();
+        (await OrderHttp.OrderAsync(f1)).Fills.Single().BreakHoldReason.ShouldBe(FillBreakHoldReason.PeriodClosed);
+        await PeriodCloseHttp.ReopenAsync(world.TenantAdmin, "2026-03-29", "Broken trade of 30 March");
+        var before = await OrderHttp.OrderAsync(f1);
+
+        var first = await RetryAsync(world.TenantAdmin, f1);
+
+        first.StatusCode.ShouldBe(HttpStatusCode.NoContent, await first.Content.ReadAsStringAsync());
+        var stored = await OrderHttp.OrderAsync(f1);
+        (stored.Fills.Single().BreakOutcome, stored.Fills.Single().BreakHoldReason).ShouldBe((
+            (FillBreakOutcome?)FillBreakOutcome.NotApplied, (FillBreakHoldReason?)FillBreakHoldReason.LaterActivity));
+        (stored.PostedGross, stored.FeeCharged, stored.Status).ShouldBe((before.PostedGross, before.FeeCharged, before.Status));
+        Convert.ToBase64String(stored.RowVersion).ShouldNotBe(Convert.ToBase64String(before.RowVersion));
+        (await ReversalsAsync(world)).ShouldBeEmpty();
+        (await OrderHttp.GetAsync(world.TenantAdmin, f1)).GetProperty("fills")[0].GetProperty("break").GetProperty("holdReason").GetString()
+            .ShouldBe("LaterActivity");
+
+        var second = await RetryAsync(world.TenantAdmin, f1);
+        (await CustodialHttp.ErrorsAsync(second))["Status"].ShouldBe([OnlyPeriodClosed]);
+
+        var resolve = await ResolveAsync(world.TenantAdmin, f1);
+        resolve.StatusCode.ShouldBe(HttpStatusCode.NoContent, await resolve.Content.ReadAsStringAsync());
+    }
+
+    [Test]
+    public async Task ABrokenSellWhoseProceedsAreSpent_EndsInsufficientCash_AndAClosedAccount_EndsAccountClosed()
+    {
+        var (spent, sell) = await SpentClosedSaleAsync();
+        await PeriodCloseHttp.ReopenAsync(spent.TenantAdmin, "2026-03-29", "Broken trade of 30 March");
+        (await RetryAsync(spent.TenantAdmin, sell)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await OrderHttp.OrderAsync(sell)).Fills.Single().BreakHoldReason.ShouldBe(FillBreakHoldReason.InsufficientCash);
+
+        var world = await OrderWorld.CreateAsync("South Advisory", "south-advisory");
+        var id = await HeldAsync(world);
+        await OrderHttp.SetAccountStatusAsync(world.AccountId, AccountStatus.Closed);
+        await PeriodCloseHttp.ReopenAsync(world.TenantAdmin, "2026-03-29", "Broken trade of 30 March");
+        (await RetryAsync(world.TenantAdmin, id)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await OrderHttp.OrderAsync(id)).Fills.Single().BreakHoldReason.ShouldBe(FillBreakHoldReason.AccountClosed);
+    }
+
+    [Test]
     public async Task ATryOnAHoldingWithALaterSaleTheWalkCanPass_RestatesTheSale_WithOneRecordOfTheTenantAdmin()
     {
         var world = await OrderWorld.CreateAsync(funding: 100_000m, feeSchedule: false);
