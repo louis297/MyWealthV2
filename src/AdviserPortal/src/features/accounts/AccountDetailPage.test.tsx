@@ -1946,12 +1946,66 @@ describe("AccountDetailPage value over time (D109)", () => {
     expect(valuationUrls(fetchMock)).toEqual([]);
   });
 
-  it("shows no chart on an External account", async () => {
+  it("shows no chart and sends no valuations request on an External account with no stored day (stored days SD3)", async () => {
     const { fetchMock } = renderDetail(serve({ ...account, valuedThrough: null }));
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Value over the last 90 days" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: /^Value over the/ })).not.toBeInTheDocument();
+    expect(screen.queryByText(/Stored for days in the closed period/)).not.toBeInTheDocument();
     expect(valuationUrls(fetchMock)).toEqual([]);
+  });
+
+  it("charts the stored days of an External account up to its valued-through date, titled with that day (stored days SD1)", async () => {
+    const { fetchMock } = renderDetail(serve({ ...account, valuedThrough: "2026-03-31" }));
+
+    const section = (await screen.findByRole("heading", { name: "Value over the 90 days to 2026-03-31" })).closest(
+      "section",
+    )!;
+    await waitFor(() =>
+      expect(valuationUrls(fetchMock)).toEqual([
+        `http://localhost:3000/api/accounts/${accountId}/valuations?from=2026-01-01&to=2026-03-31&pageSize=100`,
+      ]),
+    );
+    expect(section).toHaveTextContent(
+      "Stored for days in the closed period only, through 2026-03-31 UTC. For a later day, open Value on a day.",
+    );
+    expect(within(section).getByRole("link", { name: "Value on a day" })).toHaveAttribute(
+      "href",
+      `/accounts/${accountId}/valuation`,
+    );
+    const points = await within(section).findAllByRole("button", { name: /^2026-03-1/ });
+    expect(points.map((point) => point.getAttribute("aria-label"))).toEqual([
+      "2026-03-10: 42,930.09 NZD",
+      "2026-03-11: 34,750.72 NZD. Some holdings were not valued on this day.",
+    ]);
+  });
+
+  it("marks an incomplete stored day of an External account and links each date of its figures (stored days SD2)", async () => {
+    renderDetail(serve({ ...account, valuedThrough: "2026-03-31" }));
+
+    const section = (await screen.findByRole("heading", { name: "Value over the 90 days to 2026-03-31" })).closest(
+      "section",
+    )!;
+    const points = await within(section).findAllByRole("button", { name: /^2026-03-1/ });
+    expect(points[1]).toHaveAttribute("fill", "none");
+    fireEvent.click(within(section).getByText("Show figures"));
+    const figures = within(section).getByRole("table", { name: "Value over the 90 days to 2026-03-31" });
+    expect(
+      within(figures)
+        .getAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ).toEqual([
+      ["2026-03-10", `/accounts/${accountId}/valuation?date=2026-03-10`],
+      ["2026-03-11", `/accounts/${accountId}/valuation?date=2026-03-11`],
+    ]);
+  });
+
+  it("keeps the title of a Custodial account and adds no sentence under it (stored days SD3)", async () => {
+    renderDetail(serve({ ...custodialAccount, valuedThrough: "2026-03-11" }));
+
+    const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
+    await within(section).findAllByRole("button", { name: /^2026-03-1/ });
+    expect(section).not.toHaveTextContent(/Stored for days/);
   });
 });
 
