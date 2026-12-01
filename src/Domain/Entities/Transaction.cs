@@ -598,7 +598,43 @@ public class Transaction : BaseAuditableEntity
         AdvisoryFeeCharge charge,
         decimal amount,
         DateTimeOffset bookedAt,
-        TransactionSource source) => throw new NotImplementedException();
+        TransactionSource source)
+    {
+        ArgumentNullException.ThrowIfNull(charge);
+        if (source.Kind != TransactionSourceKind.AdvisoryFeeRun)
+        {
+            throw new DomainException("An advisory fee is posted by the advisory fee run.");
+        }
+
+        if (charge.TenantId != tenantId || charge.AccountId != accountId)
+        {
+            throw new DomainException("An advisory fee is collected from the account of its charge.");
+        }
+
+        if (amount <= 0m || amount > charge.Unpaid || decimal.Round(amount, decimalPlaces) != amount)
+        {
+            throw new DomainException(
+                "An advisory fee collection is above 0, no more than the unpaid part of its charge, in the currency's decimals.");
+        }
+
+        var currency = Money.Create(0m, accountCurrency).Currency;
+        var detail = TransactionFeeDetail.CreateAdvisory(tenantId, charge.Id, charge.AverageValue, amount, currency);
+        var transaction = new Transaction
+        {
+            TenantId = tenantId,
+            Type = TransactionType.Fee,
+            BookedAt = bookedAt.ToUniversalTime(),
+            Memo = AdvisoryFeeMemo,
+            Reference = null,
+            SourceKind = source.Kind,
+            SourcePublicId = source.PublicId,
+            PublicId = Guid.NewGuid(),
+            CashLegs = [TransactionCashLeg.CreateFee(tenantId, accountId, -amount, currency, detail)],
+            FeeDetails = [detail]
+        };
+        transaction.AddDomainEvent(new TransactionPosted(transaction));
+        return transaction;
+    }
 
     /// <summary>The memo every interest posting carries (interest-run R23).</summary>
     public const string InterestMemo = "Interest";

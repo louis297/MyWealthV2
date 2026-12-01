@@ -47,7 +47,25 @@ public class TransactionFeeDetail
             Currency = currency
         };
 
+    /// <summary>Advisory-fee-collection R11: the detail of an <c>Advisory</c> fee, which names its charge and no
+    /// schedule.</summary>
+    internal static TransactionFeeDetail CreateAdvisory(
+        int tenantId,
+        int chargeId,
+        decimal basisAmount,
+        decimal feeAmount,
+        string currency)
+    {
+        var detail = Create(tenantId, FeeKind.Advisory, null, basisAmount, feeAmount, currency);
+        detail.AdvisoryFeeChargeId = chargeId;
+        return detail;
+    }
+
     /// <summary>A new row with the same values, for the matching leg of a Reversal (trade-fees R19).</summary>
-    internal TransactionFeeDetail Copy() =>
-        Create(TenantId, Kind, TradeFeeScheduleId, BasisAmount, FeeAmount, Currency);
+    internal TransactionFeeDetail Copy()
+    {
+        var copy = Create(TenantId, Kind, TradeFeeScheduleId, BasisAmount, FeeAmount, Currency);
+        copy.AdvisoryFeeChargeId = AdvisoryFeeChargeId;
+        return copy;
+    }
 }

@@ -133,7 +133,15 @@ public sealed class TransactionSource : ValueObject
     }
 
     /// <summary>A <c>Fee</c> Transaction's source: the PublicId of the advisory fee run (advisory-fee-collection R10).</summary>
-    public static TransactionSource AdvisoryFeeRun(Guid runPublicId) => throw new NotImplementedException();
+    public static TransactionSource AdvisoryFeeRun(Guid runPublicId)
+    {
+        if (runPublicId == Guid.Empty)
+        {
+            throw new DomainException("An advisory fee run source needs the run's PublicId.");
+        }
+
+        return new TransactionSource(TransactionSourceKind.AdvisoryFeeRun, runPublicId);
+    }
 
     /// <summary>The source as stored on a Transaction row.</summary>
     internal static TransactionSource FromStored(TransactionSourceKind kind, Guid? publicId) =>
@@ -151,6 +159,7 @@ public sealed class TransactionSource : ValueObject
             TransactionSourceKind.Migration => Migration(publicId ?? Guid.Empty),
             TransactionSourceKind.InKindTransfer => InKindTransfer(publicId ?? Guid.Empty),
             TransactionSourceKind.AdjustmentRequest => AdjustmentRequest(publicId ?? Guid.Empty),
+            TransactionSourceKind.AdvisoryFeeRun => AdvisoryFeeRun(publicId ?? Guid.Empty),
             _ => new TransactionSource(kind, publicId)
         };
 
