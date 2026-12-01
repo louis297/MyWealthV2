@@ -131,6 +131,7 @@ public static class DependencyInjection
         builder.Services.AddScoped<MyWealthV2.Application.LedgerReplays.ILedgerReplays, MyWealthV2.Application.LedgerReplays.LedgerReplays>();
         builder.Services.AddScoped<MyWealthV2.Application.Transactions.FlowBookedAt>();
         builder.Services.AddScoped<MyWealthV2.Application.Valuations.Runs.IStoreAccountValuations, MyWealthV2.Application.Valuations.Runs.StoreAccountValuations>();
+        builder.Services.AddScoped<MyWealthV2.Application.AdvisoryFees.IAccountAdvisoryFee, MyWealthV2.Application.AdvisoryFees.AccountAdvisoryFee>();
         builder.Services.AddScoped<MyWealthV2.Application.Valuations.Runs.IRunValuations, MyWealthV2.Application.Valuations.Runs.RunValuations>();
         builder.Services.Configure<MyWealthV2.Application.Interest.Runs.InterestOptions>(
             builder.Configuration.GetSection(MyWealthV2.Application.Interest.Runs.InterestOptions.SectionName));
