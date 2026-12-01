@@ -4,12 +4,13 @@ import { CheckField, Messages, Muted, Page, PageHeading, Section, SelectField, T
 import { Button } from "@/components/ui/button";
 import { SelectItem } from "@/components/ui/select";
 import {
+  useGetCustomerTaxYearQuery,
   useGetExecutionQuery,
   useGetExecutionsQuery,
   useGetReportsQuery,
   useRequestReportMutation,
 } from "@/features/reports/reportsApi";
-import { reportableTaxYears, taxYearLabel } from "@/shared/time/taxYears";
+import { isTaxYearClosed, reportableTaxYears, taxYearLabel } from "@/shared/time/taxYears";
 
 const customerTransactions = "customer-transactions";
 /** The reports whose form is one tax year: the FIF Report (C50) and the Tax Year Income Summary (C52). */
@@ -40,6 +41,14 @@ export function ReportsPage() {
   const [requestReport, requestState] = useRequestReportMutation();
   const history = useGetExecutionsQuery({ page, reportId: historyReportId || undefined });
   const polled = useGetExecutionQuery(queuedId ?? "", { skip: !queuedId });
+  // C60: the close date is read once, when a tax year report is first selected after the page opened, from the tax
+  // year read of the latest tax year of the form. While it has not answered, or when it failed, nothing is marked.
+  const [closeDateAsked, setCloseDateAsked] = useState(false);
+  const closeDate = useGetCustomerTaxYearQuery(
+    { customerId: me?.id ?? "", taxYear: taxYears[0] ?? 0 },
+    { skip: !closeDateAsked || !me || taxYears.length === 0 },
+  );
+  const closedThrough = closeDate.isError || !closeDate.currentData ? undefined : closeDate.currentData.closedThrough;
 
   const selected = reports.data?.find((item) => item.id === selectedId);
   const transactions = selected?.code === customerTransactions;
@@ -126,7 +135,13 @@ export function ReportsPage() {
           id="report"
           label="Report"
           value={selectedId}
-          onChange={(event) => setSelectedId(event.target.value)}
+          onChange={(event) => {
+            setSelectedId(event.target.value);
+            const code = reports.data?.find((item) => item.id === event.target.value)?.code;
+            if (code && taxYearReports.includes(code)) {
+              setCloseDateAsked(true);
+            }
+          }}
         >
           <SelectItem value="">Select a report</SelectItem>
           {reports.data.map((item) => (
@@ -147,9 +162,20 @@ export function ReportsPage() {
               onChange={(event) => setTaxYear(event.target.value)}
             >
               {taxYears.map((year) => (
-                <SelectItem key={year} value={String(year)}>{taxYearLabel(year)}</SelectItem>
+                <SelectItem key={year} value={String(year)}>
+                  {closedThrough !== undefined && isTaxYearClosed(year, closedThrough)
+                    ? `${taxYearLabel(year)}, closed`
+                    : taxYearLabel(year)}
+                </SelectItem>
               ))}
             </SelectField>
+          ) : null}
+          {taxYearForm && closedThrough !== undefined && taxYear !== "" ? (
+            <Muted>
+              {isTaxYearClosed(Number(taxYear), closedThrough)
+                ? "Closed: your adviser's firm has closed its records for this tax year. While they stay closed, no transaction of this tax year can be added, changed or removed."
+                : "Not closed yet: your adviser's firm can still add or correct transactions of this tax year, so a report made later can differ."}
+            </Muted>
           ) : null}
           {transactions ? (
             <>

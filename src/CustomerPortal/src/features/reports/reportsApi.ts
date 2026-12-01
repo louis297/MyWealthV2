@@ -14,6 +14,11 @@ export type ReportExecution = {
   created: string;
 };
 
+/** closed-tax-year R4: the close date on the tax year read; the portal reads nothing else of the answer (C60). */
+export type CustomerTaxYearCloseDate = {
+  closedThrough: string | null;
+};
+
 export const reportsApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getReports: builder.query<ReportCatalogItem[], void>({
@@ -44,6 +49,10 @@ export const reportsApi = api.injectEndpoints({
     getExecution: builder.query<ReportExecution, string>({
       query: (id) => `/reports/executions/${id}`,
     }),
+    // C60: the tax year read of the Customer themselves, for its close date. No tag: a report does not ask it again.
+    getCustomerTaxYear: builder.query<CustomerTaxYearCloseDate, { customerId: string; taxYear: number }>({
+      query: ({ customerId, taxYear }) => `/users/customers/${customerId}/tax-years/${taxYear}`,
+    }),
   }),
 });
 
@@ -52,4 +61,5 @@ export const {
   useRequestReportMutation,
   useGetExecutionsQuery,
   useGetExecutionQuery,
+  useGetCustomerTaxYearQuery,
 } = reportsApi;
