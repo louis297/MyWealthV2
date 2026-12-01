@@ -93,6 +93,7 @@ function renderAt(
     series?: unknown;
     valuations?: unknown;
     requestReport?: () => Response;
+    taxYear?: () => Response | Promise<Response>;
   } = {},
 ) {
   const accounts = options.accounts ?? [
@@ -184,6 +185,9 @@ function renderAt(
         { id: fifReportId, code: "customer-fif", name: "FIF Report" },
         { id: incomeSummaryReportId, code: "customer-income-summary", name: "Tax Year Income Summary" },
       ]);
+    }
+    if (url.includes(`/users/customers/${me.id}/tax-years/`)) {
+      return options.taxYear?.() ?? new Response("", { status: 404 });
     }
     if (url.endsWith("/reports/request") && method === "POST") {
       return options.requestReport?.() ?? json({ id: "execution-1" }, 202);
@@ -2042,5 +2046,119 @@ describe("Customer Portal outside date booking (C57, C58)", () => {
 
     expect(await screen.findByText("Available to withdraw")).toBeInTheDocument();
     expect(screen.queryByText(/Counted up to/)).not.toBeInTheDocument();
+  });
+});
+
+describe("Customer Portal closed tax year in the tax year form (C60)", () => {
+  const closedLine =
+    "Closed: your adviser's firm has closed its records for this tax year. While they stay closed, no transaction of this tax year can be added, changed or removed.";
+  const openLine =
+    "Not closed yet: your adviser's firm can still add or correct transactions of this tax year, so a report made later can differ.";
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    // 10 April 2026: tax year 2026 is the latest the form offers.
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-04-10T03:00:00Z"));
+    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("location", {
+      origin: "http://localhost:3000",
+      pathname: "/reports",
+      search: "",
+      href: "http://localhost:3000/reports",
+      assign: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  /** The tax year read of the Customer: only closedThrough is read (closed-tax-year R4). */
+  const taxYearRead = (closedThrough: string | null) => () =>
+    json({ customerId: me.id, taxYear: 2026, closed: closedThrough !== null && closedThrough >= "2026-03-31", closedThrough });
+
+  function taxYearReads(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
+    return urls(fetchMock).filter((url) => url.includes("/tax-years/"));
+  }
+
+  async function taxYearOptions() {
+    await openSelect("Tax year");
+    const options = screen.getAllByRole("option").map((option) => option.textContent);
+    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
+    return options;
+  }
+
+  it("reads the tax year read of the latest tax year once, with the Customer's own id, after a tax year report is selected", async () => {
+    const { fetchMock } = renderAt("/reports", me, [], "External", { taxYear: taxYearRead("2026-03-31") });
+    await screen.findByLabelText("Report");
+    expect(taxYearReads(fetchMock)).toEqual([]);
+
+    await chooseOption("Report", "FIF Report");
+
+    expect(await screen.findByText(closedLine)).toBeInTheDocument();
+    expect(taxYearReads(fetchMock)).toEqual([`http://localhost:3000/api/users/customers/${me.id}/tax-years/2026`]);
+  });
+
+  it("marks every tax year closed by the close date 31 March 2026, and shows no date and no link", async () => {
+    renderAt("/reports", me, [], "External", { taxYear: taxYearRead("2026-03-31") });
+    await chooseOption("Report", "FIF Report");
+    await screen.findByText(closedLine);
+
+    const options = await taxYearOptions();
+    expect(options[0]).toBe("2026 (1 April 2025 to 31 March 2026), closed");
+    expect(options.every((option) => option!.endsWith(", closed"))).toBe(true);
+    expect(screen.queryByText(/2026-03-31/)).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Period close" })).not.toBeInTheDocument();
+  });
+
+  it("says a tax year is not closed yet, and the line follows the selection", async () => {
+    renderAt("/reports", me, [], "External", { taxYear: taxYearRead("2026-02-28") });
+    await chooseOption("Report", "Tax Year Income Summary");
+
+    expect(await screen.findByText(openLine)).toBeInTheDocument();
+    const options = await taxYearOptions();
+    expect(options[0]).toBe("2026 (1 April 2025 to 31 March 2026)");
+    expect(options[1]).toBe("2025 (1 April 2024 to 31 March 2025), closed");
+
+    await chooseOption("Tax year", "2025 (1 April 2024 to 31 March 2025), closed");
+    expect(await screen.findByText(closedLine)).toBeInTheDocument();
+    expect(screen.queryByText(openLine)).not.toBeInTheDocument();
+  });
+
+  it("asks no second time when the tax year or the report changes", async () => {
+    const { fetchMock } = renderAt("/reports", me, [], "External", { taxYear: taxYearRead(null) });
+    await chooseOption("Report", "FIF Report");
+    await screen.findByText(openLine);
+
+    await chooseOption("Tax year", "2024 (1 April 2023 to 31 March 2024)");
+    await chooseOption("Report", "Customer Transactions");
+    expect(screen.queryByText(openLine)).not.toBeInTheDocument();
+    await chooseOption("Report", "Tax Year Income Summary");
+    expect(await screen.findByText(openLine)).toBeInTheDocument();
+
+    expect(taxYearReads(fetchMock)).toHaveLength(1);
+  });
+
+  it.each([
+    ["failed", () => new Response("", { status: 500 })],
+    ["pending", () => new Promise<Response>(() => {})],
+  ])("shows no mark and no line when the read is %s, and Generate sends the body of C50", async (_case, answer) => {
+    const { fetchMock } = renderAt("/reports", me, [], "External", { taxYear: answer });
+    await chooseOption("Report", "FIF Report");
+    await waitFor(() => expect(taxYearReads(fetchMock)).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+
+    expect(screen.queryByText(closedLine)).not.toBeInTheDocument();
+    expect(screen.queryByText(openLine)).not.toBeInTheDocument();
+    const options = await taxYearOptions();
+    expect(options.some((option) => option!.endsWith(", closed"))).toBe(false);
+    fireEvent.submit(screen.getByRole("button", { name: "Generate" }).closest("form")!);
+    await waitFor(() =>
+      expect(fetchMock.mock.calls.some(([input, init]) => callOf(input, init).url.endsWith("/reports/request"))).toBe(true),
+    );
+    const call = fetchMock.mock.calls.find(([input, init]) => callOf(input, init).url.endsWith("/reports/request"))!;
+    const raw = call[0] instanceof Request ? await call[0].clone().text() : String(call[1]?.body);
+    expect(JSON.parse(raw)).toEqual({ reportId: fifReportId, parameters: { customerId: me.id, taxYear: 2026 } });
   });
 });
