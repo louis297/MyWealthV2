@@ -65,6 +65,12 @@ public sealed record ReconciliationInputs
 
     public int TradeFeesCount { get; init; }
 
+    /// <summary>Advisory-fee-collection R31: the <c>Fee</c> legs of the Transactions with a fee of kind
+    /// <c>Advisory</c> on the Custodial accounts in the currency, and the number of those Transactions.</summary>
+    public decimal AdvisoryFees { get; init; }
+
+    public int AdvisoryFeesCount { get; init; }
+
     /// <summary>Trade-settlement R24: the cash of fills still <c>Pending</c> in a completed trade settlement, seen
     /// from the trust account, and the number of those fills.</summary>
     public decimal UnbookedFills { get; init; }
