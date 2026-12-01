@@ -69,7 +69,14 @@ public class AdvisoryFeeRun : BaseAuditableEntity
     }
 
     /// <summary>R21: the run ended with these counts; once.</summary>
-    public void Complete(int accountsProcessed, int accountsFailed, int daysAccrued, int daysIncomplete, DateTimeOffset completedAt)
+    public void Complete(
+        int accountsProcessed,
+        int accountsFailed,
+        int daysAccrued,
+        int daysIncomplete,
+        DateTimeOffset completedAt,
+        int chargesCreated = 0,
+        int collectionsPosted = 0)
     {
         if (CompletedAt is not null)
         {

@@ -59,4 +59,24 @@ public class AdvisoryFeeRunTests
 
         Should.Throw<DomainException>(() => run.Complete(processed, failed, days, incomplete, Started));
     }
+
+    /// <summary>Advisory-fee-collection R23: the run also keeps the charges it wrote and the collections it posted.</summary>
+    [Test]
+    public void Complete_KeepsTheChargesAndTheCollections()
+    {
+        var run = AdvisoryFeeRun.Start(1, new DateOnly(2027, 4, 30), AdvisoryFeeRunTrigger.Scheduled, null, Started);
+
+        run.Complete(4, 0, 4, 0, Started.AddSeconds(2), chargesCreated: 3, collectionsPosted: 2);
+
+        (run.ChargesCreated, run.CollectionsPosted).ShouldBe((3, 2));
+    }
+
+    [TestCase(-1, 0)]
+    [TestCase(0, -1)]
+    public void Complete_ANegativeChargeOrCollectionCount_IsRefused(int charges, int collections)
+    {
+        var run = AdvisoryFeeRun.Start(1, new DateOnly(2027, 4, 30), AdvisoryFeeRunTrigger.Scheduled, null, Started);
+
+        Should.Throw<DomainException>(() => run.Complete(1, 0, 1, 0, Started, charges, collections));
+    }
 }

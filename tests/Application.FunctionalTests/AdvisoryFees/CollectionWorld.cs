@@ -67,4 +67,45 @@ internal sealed class CollectionWorld
         return await db.AdvisoryFeeCharges.IgnoreQueryFilters().AsNoTracking()
             .Where(row => row.AccountId == id).OrderBy(row => row.PeriodTo).ThenBy(row => row.Id).ToListAsync();
     }
+
+    /// <summary>The cash <c>SUM</c> of the account.</summary>
+    public static async Task<decimal> CashAsync(Guid accountId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var id = await db.Accounts.IgnoreQueryFilters().Where(row => row.PublicId == accountId).Select(row => row.Id).SingleAsync();
+        return await db.TransactionCashLegs.IgnoreQueryFilters().Where(leg => leg.AccountId == id).SumAsync(leg => (decimal?)leg.Amount) ?? 0m;
+    }
+
+    /// <summary>The <c>Fee</c> Transactions of the account in the order they were posted.</summary>
+    public static async Task<List<FeePosting>> FeesAsync(Guid accountId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var id = await db.Accounts.IgnoreQueryFilters().Where(row => row.PublicId == accountId).Select(row => row.Id).SingleAsync();
+        return await (
+                from leg in db.TransactionCashLegs.IgnoreQueryFilters()
+                join transaction in db.Transactions.IgnoreQueryFilters() on leg.TransactionId equals transaction.Id
+                join detail in db.Set<TransactionFeeDetail>().IgnoreQueryFilters() on leg.Id equals detail.CashLegId
+                where leg.AccountId == id && transaction.Type == Domain.Enums.TransactionType.Fee
+                orderby transaction.Id
+                select new FeePosting(
+                    transaction.PublicId, leg.Amount, leg.Role, detail.Kind, detail.AdvisoryFeeChargeId, detail.BasisAmount,
+                    detail.FeeAmount, transaction.SourceKind, transaction.SourcePublicId, transaction.Memo, transaction.CreatedBy))
+            .ToListAsync();
+    }
 }
+
+/// <summary>One <c>Fee</c> Transaction of an account: its one leg and its fee detail.</summary>
+internal sealed record FeePosting(
+    Guid TransactionId,
+    decimal Amount,
+    Domain.Enums.CashLegRole Role,
+    Domain.Enums.FeeKind Kind,
+    int? ChargeId,
+    decimal BasisAmount,
+    decimal FeeAmount,
+    Domain.Enums.TransactionSourceKind SourceKind,
+    Guid? SourceId,
+    string? Memo,
+    string? CreatedBy);

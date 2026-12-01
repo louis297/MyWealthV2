@@ -20,4 +20,8 @@ public static class AvailableCash
     /// unsettled sales on the account: cash leaves for somewhere else only from withdrawable cash.</summary>
     public static bool AllowsLeaving(decimal cashSumAfter, decimal reserved, decimal unsettled) =>
         Of(cashSumAfter, reserved) - unsettled >= 0m;
+
+    /// <summary>Advisory fee collection R8: what the advisory fee run may take, the cash <c>SUM</c> minus the reserved
+    /// cash, rounded down to the currency's decimals, and 0 when that is below 0. Unsettled proceeds count.</summary>
+    public static decimal Collectable(decimal cashSum, decimal reserved, int decimalPlaces) => -1m;
 }

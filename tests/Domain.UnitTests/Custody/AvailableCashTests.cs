@@ -40,4 +40,16 @@ public class AvailableCashTests
     public void AllowsLeaving_WhenTheSumAfterTheWriteKeepsTheReservedAndTheUnsettledCash(
         decimal after, decimal reserved, decimal unsettled, bool allowed) =>
         AvailableCash.AllowsLeaving(after, reserved, unsettled).ShouldBe(allowed);
+
+    // Advisory fee collection R8: the cash that is not reserved, rounded down to the currency, and never below 0.
+    [TestCase(400, 0, 2, 400)]
+    [TestCase(1000, 900, 2, 100)]
+    [TestCase(804.11, 0, 2, 804.11)]
+    [TestCase(100.4567, 0, 2, 100.45)]
+    [TestCase(100.4567, 0, 0, 100)]
+    [TestCase(300, 300, 2, 0)]
+    [TestCase(100, 300, 2, 0)]
+    [TestCase(0, 0, 2, 0)]
+    public void Collectable_IsTheCashThatIsNotReserved_RoundedDown(decimal sum, decimal reserved, int places, decimal collectable) =>
+        AvailableCash.Collectable(sum, reserved, places).ShouldBe(collectable);
 }
