@@ -1,3 +1,4 @@
+using System.Globalization;
 using Microsoft.Extensions.Logging;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
@@ -8,8 +9,10 @@ using MyWealthV2.Application.Transactions;
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Exceptions;
 using MyWealthV2.Domain.Ledger;
 using MyWealthV2.Domain.Orders;
+using MyWealthV2.Domain.Valuations;
 using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Application.Broker;
@@ -275,6 +278,32 @@ public sealed class PostOrderFills(
             fill, report.Id, report.Reason, now, FillBreakOutcome.Reversed, fees,
             original.FeeDetails.Sum(detail => detail.FeeAmount), reversal.Id);
     }
+
+    /// <summary>
+    /// Broken-trade-retry R4–R9: a TenantAdmin (<paramref name="personId"/>) has a break held with <c>PeriodClosed</c>
+    /// tried again. Runs in the caller's database transaction, under the Account lock. A break that cannot be tried, or a
+    /// fill still booked in the closed period, is refused with an <see cref="OrderStatusException"/> and nothing is
+    /// written.
+    /// </summary>
+    public async Task RetryBreakAsync(Order order, OrderFill fill, OrderFeeTerms fees, int personId, CancellationToken cancellationToken)
+    {
+        // R4: only a break that waits, held with PeriodClosed.
+        fill.EnsureBreakCanBeRetried();
+
+        // R6: the close date as it is now, under the shared lock on the Tenant row, after the Account lock.
+        var original = await db.Transactions.IgnoreQueryFilters().AsNoTracking()
+            .SingleAsync(row => row.Id == fill.TransactionId, cancellationToken);
+        var closedThrough = await ClosedPeriodGuard.ReadAsync(db, order.TenantId, cancellationToken);
+        if (closedThrough is { } day && ClosedPeriod.Contains(day, original.BookedAt))
+        {
+            throw new OrderStatusException(
+                $"This trade is booked in a period that is closed through {Date(day)} (UTC). Move the close date back to {Date(LedgerDay.Of(original.BookedAt).AddDays(-1))} or earlier, then try again.");
+        }
+
+        throw new NotImplementedException();
+    }
+
+    private static string Date(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     /// <summary>Trade-settlement R30: why the fill's Transaction cannot be reversed now, or <c>null</c>.</summary>
     private async Task<FillBreakHoldReason?> BreakHoldReasonAsync(

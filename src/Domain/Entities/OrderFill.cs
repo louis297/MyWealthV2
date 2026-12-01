@@ -231,15 +231,7 @@ public class OrderFill
     /// </summary>
     public void RetryBreak(FillBreakOutcome outcome, int? reversalTransactionId = null, FillBreakHoldReason? holdReason = null)
     {
-        if (BreakOutcome != FillBreakOutcome.NotApplied)
-        {
-            throw new OrderStatusException(NoBreakWaitsMessage);
-        }
-
-        if (BreakHoldReason != FillBreakHoldReason.PeriodClosed)
-        {
-            throw new OrderStatusException(OnlyPeriodClosedMessage);
-        }
+        EnsureBreakCanBeRetried();
 
         var fits = outcome switch
         {
@@ -255,6 +247,20 @@ public class OrderFill
         BreakOutcome = outcome;
         BreakHoldReason = holdReason;
         ReversalTransactionId = reversalTransactionId;
+    }
+
+    /// <summary>Broken-trade-retry R4: only a break that waits, held with <c>PeriodClosed</c>, can be tried again.</summary>
+    public void EnsureBreakCanBeRetried()
+    {
+        if (BreakOutcome != FillBreakOutcome.NotApplied)
+        {
+            throw new OrderStatusException(NoBreakWaitsMessage);
+        }
+
+        if (BreakHoldReason != FillBreakHoldReason.PeriodClosed)
+        {
+            throw new OrderStatusException(OnlyPeriodClosedMessage);
+        }
     }
 
     /// <summary>Broken-trade-retry R4: the refusal of a try for a break held for another reason.</summary>
