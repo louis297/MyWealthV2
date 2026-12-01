@@ -189,13 +189,39 @@ describe("AccountValuationPage", () => {
       await waitFor(() => expect(readsOf(requests)).toEqual(["/valuation?date=2026-08-05"]));
     });
 
-    it("reads every day of an External account with the valuation read", async () => {
+    it("reads a stored day of an External account from the stored valuation (stored days SD4)", async () => {
       const { requests } = renderPage(
-        `${pagePath}?date=2026-03-25`,
-        server(answers(account({ valuedThrough: "2026-08-06" }))),
+        `${pagePath}?date=2026-03-20`,
+        server(answers(account({ valuedThrough: "2026-03-31" }))),
       );
 
-      await waitFor(() => expect(readsOf(requests)).toEqual(["/valuation?date=2026-03-25"]));
+      await waitFor(() => expect(readsOf(requests)).toEqual(["/valuations/2026-03-20"]));
+    });
+
+    it("reads a day of an External account after its valued-through date with the valuation read (stored days SD4)", async () => {
+      const { requests } = renderPage(
+        `${pagePath}?date=2026-04-01`,
+        server(answers(account({ valuedThrough: "2026-03-31" }))),
+      );
+
+      await waitFor(() => expect(readsOf(requests)).toEqual(["/valuation?date=2026-04-01"]));
+    });
+
+    it("reads every day of an External account with no stored day with the valuation read (stored days SD4)", async () => {
+      const { requests } = renderPage(`${pagePath}?date=2026-03-20`, server(answers(account({ valuedThrough: null }))));
+
+      await waitFor(() => expect(readsOf(requests)).toEqual(["/valuation?date=2026-03-20"]));
+    });
+
+    it("asks the valuation read of an External account when its stored read answers 404 (stored days SD8)", async () => {
+      const { requests } = renderPage(
+        `${pagePath}?date=2026-01-10`,
+        server({ ...answers(account({ valuedThrough: "2026-03-31" })), stored: notFound }),
+      );
+
+      await waitFor(() =>
+        expect(readsOf(requests)).toEqual(["/valuations/2026-01-10", "/valuation?date=2026-01-10"]),
+      );
     });
 
     it("asks the valuation read of the same day when the stored read answers 404", async () => {
