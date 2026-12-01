@@ -9,6 +9,7 @@ import { changeKind, opensAtText } from "@/features/periodClose/closedPeriod";
 import { useChangeCloseDateMutation, useGetCloseDateChangesQuery } from "@/features/periodClose/periodCloseApi";
 import { NoteDialog } from "@/features/statementLines/NoteDialog";
 import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
+import { useStoredDays } from "@/features/periodClose/storedThrough";
 import { Pager } from "@/shared/components/Pager";
 import { lastFinalDay } from "@/shared/time/days";
 import { formatInstant } from "@/shared/time/instant";
@@ -123,6 +124,7 @@ function ChangesList({ page, onPage }: { page: number; onPage: (page: number) =>
 /** adviser-portal-period-close CL1–CL9: the close date, the change form and the list of changes. TenantAdmin. */
 export function PeriodClosePage() {
   const { closedThrough: current, loaded } = useClosedThrough(true);
+  const stored = useStoredDays(current, loaded);
   const [date, setDate] = useState("");
   const [note, setNote] = useState("");
   const [reviewing, setReviewing] = useState(false);
@@ -205,6 +207,12 @@ export function PeriodClosePage() {
         <Card>
           <CardContent className="flex flex-col gap-3">
             {loaded ? <CloseDateLine closedThrough={current} /> : <Muted>Loading…</Muted>}
+            {stored.status === "failed" ? (
+              <Muted>
+                The stored days of External accounts could not be read. A date that is too early is still refused when
+                you confirm.
+              </Muted>
+            ) : null}
             {current ? (
               <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setRemoving(true)}>
                 Remove the close date
