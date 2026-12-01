@@ -37,7 +37,49 @@ public class AdvisoryFeeAccrual
 
     public DateTimeOffset AccruedAt { get; private set; }
 
+    /// <summary>R14–R16: the accrual of <paramref name="account"/> for the day of <paramref name="valuation"/>, its stored
+    /// valuation, at <paramref name="schedule"/>, the schedule that applies to the day, stored by the run
+    /// <paramref name="runId"/>. None when the day accrues 0. The only way to build one.</summary>
     public static AdvisoryFeeAccrual? From(
-        Account account, StoredValuation valuation, AdvisoryFeeSchedule schedule, int runId, DateTimeOffset at) =>
-        throw new NotImplementedException();
+        Account account, StoredValuation valuation, AdvisoryFeeSchedule schedule, int runId, DateTimeOffset at)
+    {
+        ArgumentNullException.ThrowIfNull(account);
+        ArgumentNullException.ThrowIfNull(valuation);
+        ArgumentNullException.ThrowIfNull(schedule);
+        if (account.CustodyMode != CustodyMode.Custodial)
+        {
+            throw new DomainException("Only a Custodial account is accrued an advisory fee.");
+        }
+
+        if (valuation.TenantId != account.TenantId || valuation.AccountId != account.Id || valuation.Currency != account.Currency)
+        {
+            throw new DomainException("An advisory fee accrual reads the stored valuation of its own account.");
+        }
+
+        if (schedule.TenantId != account.TenantId || schedule.Currency != account.Currency || schedule.EffectiveFrom > valuation.Date)
+        {
+            throw new DomainException("An advisory fee accrual uses a schedule of its Tenant and currency in effect on its day.");
+        }
+
+        var day = schedule.AccrualFor(valuation.Total);
+        if (day.Amount <= 0m)
+        {
+            return null;
+        }
+
+        return new AdvisoryFeeAccrual
+        {
+            TenantId = account.TenantId,
+            AccountId = account.Id,
+            Date = valuation.Date,
+            StoredValuationId = valuation.Id,
+            Value = valuation.Total,
+            Complete = valuation.Complete,
+            AdvisoryFeeScheduleId = schedule.Id,
+            EffectiveRatePercent = day.EffectiveRatePercent,
+            Amount = day.Amount,
+            AdvisoryFeeRunId = runId,
+            AccruedAt = at
+        };
+    }
 }

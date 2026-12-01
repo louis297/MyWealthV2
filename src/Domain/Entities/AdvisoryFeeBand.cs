@@ -14,4 +14,12 @@ public class AdvisoryFeeBand : BaseEntity
     public decimal FromAmount { get; private set; }
 
     public decimal RatePercent { get; private set; }
+
+    internal static AdvisoryFeeBand Create(int tenantId, decimal fromAmount, decimal ratePercent) =>
+        new()
+        {
+            TenantId = tenantId,
+            FromAmount = fromAmount,
+            RatePercent = ratePercent
+        };
 }

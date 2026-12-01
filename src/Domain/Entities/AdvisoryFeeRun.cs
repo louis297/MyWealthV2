@@ -39,8 +39,47 @@ public class AdvisoryFeeRun : BaseAuditableEntity
         AdvisoryFeeRunTrigger trigger,
         int? ranByUserId,
         DateTimeOffset startedAt,
-        Guid? publicId = null) => throw new NotImplementedException();
+        Guid? publicId = null)
+    {
+        if (!Enum.IsDefined(trigger))
+        {
+            throw new DomainException("Unknown advisory fee run trigger.");
+        }
 
-    public void Complete(int accountsProcessed, int accountsFailed, int daysAccrued, int daysIncomplete, DateTimeOffset completedAt) =>
-        throw new NotImplementedException();
+        if ((trigger == AdvisoryFeeRunTrigger.Scheduled) != (ranByUserId is null))
+        {
+            throw new DomainException("A scheduled run has no person; a manual run names the person who started it.");
+        }
+
+        return new AdvisoryFeeRun
+        {
+            PublicId = publicId ?? Guid.NewGuid(),
+            TenantId = tenantId,
+            ThroughDate = throughDate,
+            Trigger = trigger,
+            RanByUserId = ranByUserId,
+            StartedAt = startedAt
+        };
+    }
+
+    /// <summary>R21: the run ended with these counts; once.</summary>
+    public void Complete(int accountsProcessed, int accountsFailed, int daysAccrued, int daysIncomplete, DateTimeOffset completedAt)
+    {
+        if (CompletedAt is not null)
+        {
+            throw new DomainException("An advisory fee run ends once.");
+        }
+
+        if (accountsProcessed < 0 || accountsFailed < 0 || daysAccrued < 0 || daysIncomplete < 0
+            || accountsFailed > accountsProcessed || daysIncomplete > daysAccrued)
+        {
+            throw new DomainException("The counts of an advisory fee run are not valid.");
+        }
+
+        AccountsProcessed = accountsProcessed;
+        AccountsFailed = accountsFailed;
+        DaysAccrued = daysAccrued;
+        DaysIncomplete = daysIncomplete;
+        CompletedAt = completedAt;
+    }
 }
