@@ -75,4 +75,5 @@ public class GetAdvisoryFeeAccrualsQueryHandler(IApplicationDbContext db, ICurre
 }
 
 /// <summary>R26: one accrual row.</summary>
-public sealed record AdvisoryFeeAccrualDto(DateOnly Date, decimal Value, bool Complete, decimal RatePercent, Guid ScheduleId, decimal Amount);
+public sealed record AdvisoryFeeAccrualDto(
+    DateOnly Date, decimal Value, bool Complete, decimal RatePercent, Guid ScheduleId, decimal Amount, Guid? ChargeId = null);

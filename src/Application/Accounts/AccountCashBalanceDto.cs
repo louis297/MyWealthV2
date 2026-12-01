@@ -10,4 +10,5 @@ public sealed record AccountCashBalanceDto(
     decimal ReservedCash,
     decimal AvailableCash,
     decimal UnsettledCash,
-    decimal WithdrawableCash);
+    decimal WithdrawableCash,
+    decimal UnpaidAdvisoryFee = 0m);

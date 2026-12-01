@@ -62,6 +62,10 @@ public sealed class AccountDto
     /// 8 decimals; 0 on an External account.</summary>
     public decimal AccruedAdvisoryFee { get; init; }
 
+    /// <summary>Advisory-fee-collection R15, R26: the sum of the unpaid parts of the account's advisory fee charges; 0 on
+    /// an External account.</summary>
+    public decimal UnpaidAdvisoryFee { get; init; }
+
     /// <summary>Advisory-fee-accrual R17, R25: the last UTC day the advisory fee was accrued through, or null.</summary>
     public DateOnly? AdvisoryFeeAccruedThrough { get; init; }
 
