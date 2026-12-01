@@ -40,6 +40,7 @@ public static class Policies
     public const string ValuationRunsStart = "valuation-runs.start";
     public const string AdvisoryFeeRunsRead = "advisory-fee-runs.read";
     public const string AdvisoryFeeRunsStart = "advisory-fee-runs.start";
+    public const string AdvisoryFeeChargesWaive = "advisory-fee-charges.waive";
     public const string LedgerCheckRead = "ledger-check.read";
     public const string LedgerReplaysRead = "ledger-replays.read";
     public const string CorporateActionsRead = "corporate-actions.read";
