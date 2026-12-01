@@ -33,14 +33,16 @@ internal static class ValuationHttp
     public static JsonElement Holding(JsonElement valuation, string symbol) =>
         valuation.GetProperty("holdings").EnumerateArray().Single(line => line.GetProperty("symbol").GetString() == symbol);
 
-    public static async Task AddPriceAsync(Guid instrumentId, string currency, DateOnly date, decimal price)
+    /// <summary>Stores a price row; <paramref name="fetchedAt"/> is now unless given.</summary>
+    public static async Task AddPriceAsync(Guid instrumentId, string currency, DateOnly date, decimal price, DateTimeOffset? fetchedAt = null)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        await TestPrices.UpsertAsync(db, instrumentId, price, currency, date);
+        await TestPrices.UpsertAsync(db, instrumentId, price, currency, date, fetchedAt);
     }
 
-    public static async Task AddRateAsync(string baseCurrency, string quoteCurrency, DateOnly date, decimal rate)
+    /// <summary>Stores a rate row; <paramref name="fetchedAt"/> is now unless given.</summary>
+    public static async Task AddRateAsync(string baseCurrency, string quoteCurrency, DateOnly date, decimal rate, DateTimeOffset? fetchedAt = null)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -54,7 +56,7 @@ internal static class ValuationHttp
 
         row.Rate = rate;
         row.Source = "Frankfurter";
-        row.FetchedAt = DateTimeOffset.UtcNow;
+        row.FetchedAt = fetchedAt ?? DateTimeOffset.UtcNow;
         await db.SaveChangesAsync();
     }
 

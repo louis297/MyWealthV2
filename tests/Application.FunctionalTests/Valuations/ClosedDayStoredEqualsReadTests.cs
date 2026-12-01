@@ -15,7 +15,7 @@ namespace MyWealthV2.Application.FunctionalTests.Valuations;
 /// <summary>
 /// Closed-day valuations R9, R10: a stored closed day of an External account equals the valuation read of that day,
 /// because nothing can be booked or reversed there while the day stays closed, and the cost reads facts only. A price
-/// row inserted later is the one cause left that makes the two differ.
+/// row inserted after the close is a late row for the closed day, and the read leaves it out (closed-day-market-data R11).
 /// </summary>
 [Parallelizable]
 public class ClosedDayStoredEqualsReadTests : TestBase
@@ -37,15 +37,17 @@ public class ClosedDayStoredEqualsReadTests : TestBase
     }
 
     [Test]
-    public async Task APriceInsertedLater_ChangesTheRead_AndNotTheStoredDay()
+    public async Task APriceInsertedLater_ChangesNeitherTheReadNorTheStoredDay()
     {
         var world = await StoredAsync();
 
-        // Saturday 21 March has no bar, so it was valued with the bar of Friday 20 March.
+        // Saturday 21 March has no bar, so it was valued with the bar of Friday 20 March. A bar of 21 March stored after
+        // the close is late for that day.
         await AddPriceAsync(world.Ttt, "USD", Day(3, 21), 15.30m);
 
         var read = await ReadAsync(world.Token, world.E1, Day(3, 21));
-        (read.GetProperty("holdingsValue").GetDecimal(), read.GetProperty("total").GetDecimal()).ShouldBe((918.00m, 5_518.00m));
+        (read.GetProperty("holdingsValue").GetDecimal(), read.GetProperty("total").GetDecimal()).ShouldBe((906.00m, 5_506.00m));
+        Holding(read, "TTT").GetProperty("price").GetProperty("date").GetString().ShouldBe("2026-03-20");
         var stored = (await ValuationRunDb.StoredAsync(world.E1)).Single(row => row.Date == Day(3, 21));
         (stored.HoldingsValue, stored.Total, stored.Lines.Single().PriceDate).ShouldBe((906.00m, 5_506.00m, (DateOnly?)Day(3, 20)));
     }
