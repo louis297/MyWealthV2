@@ -132,6 +132,9 @@ public sealed class TransactionSource : ValueObject
         return new TransactionSource(TransactionSourceKind.AdjustmentRequest, requestPublicId);
     }
 
+    /// <summary>A <c>Fee</c> Transaction's source: the PublicId of the advisory fee run (advisory-fee-collection R10).</summary>
+    public static TransactionSource AdvisoryFeeRun(Guid runPublicId) => throw new NotImplementedException();
+
     /// <summary>The source as stored on a Transaction row.</summary>
     internal static TransactionSource FromStored(TransactionSourceKind kind, Guid? publicId) =>
         kind switch

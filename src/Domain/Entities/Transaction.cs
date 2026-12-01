@@ -581,6 +581,25 @@ public class Transaction : BaseAuditableEntity
     /// <summary>Orders R32: the memo of a sell order's fill.</summary>
     public const string SellOrderMemo = "Sell order";
 
+    /// <summary>The memo every <c>Fee</c> Transaction of the advisory fee run carries (advisory-fee-collection R10).</summary>
+    public const string AdvisoryFeeMemo = "Advisory fee";
+
+    /// <summary>
+    /// Advisory-fee-collection R10, R11: a collection of <paramref name="amount"/> for <paramref name="charge"/>. Type
+    /// <c>Fee</c>; one <c>Fee</c> cash leg of <c>−amount</c> with a fee detail of kind <c>Advisory</c> that names the
+    /// charge, with its average value as the basis; source <c>AdvisoryFeeRun</c>. Built without the manual entry matrix
+    /// (custody-modes R7).
+    /// </summary>
+    public static Transaction PostAdvisoryFee(
+        int tenantId,
+        int accountId,
+        string accountCurrency,
+        int decimalPlaces,
+        AdvisoryFeeCharge charge,
+        decimal amount,
+        DateTimeOffset bookedAt,
+        TransactionSource source) => throw new NotImplementedException();
+
     /// <summary>The memo every interest posting carries (interest-run R23).</summary>
     public const string InterestMemo = "Interest";
 
