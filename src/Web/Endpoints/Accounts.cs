@@ -1,4 +1,5 @@
 using MyWealthV2.Application.AdvisoryFees.Accruals;
+using MyWealthV2.Application.AdvisoryFees.Charges;
 using Microsoft.AspNetCore.Authorization;
 using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Accounts.Commands.CloseAccount;
@@ -52,6 +53,8 @@ public class Accounts : IEndpointGroup
         groupBuilder.MapGet(GetInterestAccruals, "{id:guid}/interest-accruals").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetAdvisoryFeeAccruals, "{id:guid}/advisory-fee-accruals").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetAccountAdvisoryFeeSchedule, "{id:guid}/advisory-fee-schedule").RequireAuthorization(Policies.AccountsRead);
+        groupBuilder.MapPost(WaiveAdvisoryFeeCharge, "{accountId:guid}/advisory-fee-charges/{id:guid}/waive")
+            .RequireAuthorization(Policies.AdvisoryFeeChargesWaive);
         groupBuilder.MapPost(AssignPortfolio, "{id}/portfolio").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapDelete(UnassignPortfolio, "{id}/portfolio").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(RebalanceAccount, "{id}/rebalance").RequireAuthorization(Policies.TransactionsCreate);
@@ -207,6 +210,20 @@ public class Accounts : IEndpointGroup
     [EndpointDescription("The advisory fee schedule that applies to the account today and the pending rows of its currency, by first day. An External account pays no advisory fee.")]
     public static async Task<Ok<AccountAdvisoryFeeScheduleDto>> GetAccountAdvisoryFeeSchedule(ISender sender, Guid id) =>
         TypedResults.Ok(await sender.Send(new GetAccountAdvisoryFeeScheduleQuery(id)));
+
+    [EndpointSummary("Waive the unpaid part of an advisory fee charge")]
+    [EndpointDescription("A TenantAdmin gives up all that is unpaid of one charge, with a note. No Transaction is written: the unpaid fee was never in the ledger. Available cash rises by the amount waived.")]
+    public static async Task<NoContent> WaiveAdvisoryFeeCharge(
+        ISender sender,
+        Guid accountId,
+        Guid id,
+        WaiveAdvisoryFeeChargeCommand command)
+    {
+        command.AccountId = accountId;
+        command.Id = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
 
     [EndpointSummary("Get the stored valuation of an account for a day")]
     [EndpointDescription("The valuation the valuation run stored for one day, with the price and rate each line used, the run and when it was stored.")]
