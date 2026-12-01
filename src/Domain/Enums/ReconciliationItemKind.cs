@@ -51,5 +51,9 @@ public enum ReconciliationItemKind
 
     /// <summary>The rest of the other dividends received on the account: the custodian's rounding, a difference a
     /// person accepted, and dividends credited in another currency (dividends R44, R45), Known.</summary>
-    DividendDifference = 21
+    DividendDifference = 21,
+
+    /// <summary>The advisory fees collected from Custodial accounts and still in the trust account
+    /// (advisory-fee-collection R31), Known.</summary>
+    AdvisoryFees = 22
 }

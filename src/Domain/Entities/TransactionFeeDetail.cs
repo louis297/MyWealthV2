@@ -20,6 +20,10 @@ public class TransactionFeeDetail
 
     public int? TradeFeeScheduleId { get; private set; }
 
+    /// <summary>Advisory-fee-collection R11: the advisory fee charge an <c>Advisory</c> fee was collected for; set if and
+    /// only if the kind is <c>Advisory</c>.</summary>
+    public int? AdvisoryFeeChargeId { get; private set; }
+
     public decimal BasisAmount { get; private set; }
 
     public decimal FeeAmount { get; private set; }

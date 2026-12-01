@@ -1,0 +1,53 @@
+namespace MyWealthV2.Domain.Entities;
+
+/// <summary>
+/// What one Custodial account owes for the advisory fee of the billing periods that are accrued in full and were not
+/// billed before (advisory-fee-collection R4, R5): the sum of those accrual rows, rounded to the currency's decimals,
+/// written once with its period, its days and their average value. What was collected and what was waived only rise;
+/// the rest is its unpaid part.
+/// </summary>
+public class AdvisoryFeeCharge : BaseAuditableEntity
+{
+    private AdvisoryFeeCharge()
+    {
+    }
+
+    public Guid PublicId { get; private set; }
+
+    public int TenantId { get; private set; }
+
+    public int AccountId { get; private set; }
+
+    public int AdvisoryFeeRunId { get; private set; }
+
+    public string Currency { get; private set; } = string.Empty;
+
+    public DateOnly PeriodFrom { get; private set; }
+
+    public DateOnly PeriodTo { get; private set; }
+
+    public int Days { get; private set; }
+
+    public decimal AverageValue { get; private set; }
+
+    public decimal AccruedAmount { get; private set; }
+
+    public decimal Amount { get; private set; }
+
+    public decimal CollectedAmount { get; private set; }
+
+    public decimal WaivedAmount { get; private set; }
+
+    public int? WaivedByUserId { get; private set; }
+
+    public DateTimeOffset? WaivedAt { get; private set; }
+
+    public string? WaiveNote { get; private set; }
+
+    public DateTimeOffset ChargedAt { get; private set; }
+
+    public byte[] RowVersion { get; private set; } = [];
+
+    /// <summary>R5: what is neither collected nor waived; never below 0.</summary>
+    public decimal Unpaid => Amount - CollectedAmount - WaivedAmount;
+}

@@ -33,6 +33,12 @@ public class AdvisoryFeeRun : BaseAuditableEntity
 
     public int DaysIncomplete { get; private set; }
 
+    /// <summary>Advisory-fee-collection R23: the charges the run wrote.</summary>
+    public int ChargesCreated { get; private set; }
+
+    /// <summary>Advisory-fee-collection R23: the <c>Fee</c> Transactions the run posted.</summary>
+    public int CollectionsPosted { get; private set; }
+
     public static AdvisoryFeeRun Start(
         int tenantId,
         DateOnly throughDate,

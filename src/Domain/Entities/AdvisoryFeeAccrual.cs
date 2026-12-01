@@ -37,6 +37,9 @@ public class AdvisoryFeeAccrual
 
     public DateTimeOffset AccruedAt { get; private set; }
 
+    /// <summary>Advisory-fee-collection R4, R5: the charge that billed the row, once; null until then.</summary>
+    public int? AdvisoryFeeChargeId { get; private set; }
+
     /// <summary>R14–R16: the accrual of <paramref name="account"/> for the day of <paramref name="valuation"/>, its stored
     /// valuation, at <paramref name="schedule"/>, the schedule that applies to the day, stored by the run
     /// <paramref name="runId"/>. None when the day accrues 0. The only way to build one.</summary>
