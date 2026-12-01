@@ -147,3 +147,85 @@ describe("PeriodClosePage, the stored days of External accounts (stored days SD9
     expect(requests.some((request) => /valuation/.test(new URL(request.url).pathname))).toBe(false);
   });
 });
+
+const noneStored =
+  "No day of an External account is stored yet. The close date can still be moved back to any date, or removed. The valuation run stores the closed days of External accounts once a day at 13:00 UTC, next at 2026-04-11 01:00. After that the close date cannot be moved back before a stored day.";
+const storedBefore =
+  "External accounts are stored through 2026-03-31 UTC. The close date can be moved back to 2026-03-31 and no further, and it cannot be removed. The valuation run stores the later closed days once a day at 13:00 UTC, next at 2026-05-09 01:00.";
+const storedToClose =
+  "External accounts are stored through 2026-04-30 UTC, the close date. The close date cannot be moved back, and it cannot be removed. Correct a mistake in the closed period with a new transaction in the open period.";
+
+describe("PeriodClosePage, the line of the stored days (stored days SD10)", () => {
+  beforeEach(() => {
+    stubBrowser("/period-close");
+    vi.useFakeTimers({ toFake: ["Date"] });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  function at(instant: string) {
+    vi.setSystemTime(new Date(instant));
+  }
+
+  it("says no day is stored yet, with the next run in local time (closed-day-valuations example 1, before the run)", async () => {
+    at("2026-04-10T10:00:00Z");
+    renderPage({ closedThrough: "2026-03-31", accounts: [null] });
+
+    expect(await screen.findByText(noneStored)).toBeInTheDocument();
+    expect(screen.queryByText(/^External accounts are stored through/)).not.toBeInTheDocument();
+  });
+
+  it("names the same instant at 13:00 UTC exactly", async () => {
+    at("2026-04-10T13:00:00Z");
+    renderPage({ closedThrough: "2026-03-31", accounts: [null] });
+
+    expect(await screen.findByText(noneStored)).toBeInTheDocument();
+  });
+
+  it("says the accounts are stored through the close date after the run", async () => {
+    at("2026-04-11T03:00:00Z");
+    renderPage({ closedThrough: "2026-03-31", accounts: ["2026-03-31"] });
+
+    expect(
+      await screen.findByText(
+        "External accounts are stored through 2026-03-31 UTC, the close date. The close date cannot be moved back, and it cannot be removed. Correct a mistake in the closed period with a new transaction in the open period.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("names a stored-through date before the close date with the next run (example 2, before the run)", async () => {
+    at("2026-05-08T10:30:00Z");
+    renderPage({ closedThrough: "2026-04-30", accounts: [null, "2026-03-31", "2026-02-28"] });
+
+    expect(await screen.findByText(storedBefore)).toBeInTheDocument();
+    expect(screen.queryByText(noneStored)).not.toBeInTheDocument();
+  });
+
+  it("says the close date cannot move back once it is stored (example 2, after the run)", async () => {
+    at("2026-05-09T03:00:00Z");
+    renderPage({ closedThrough: "2026-04-30", accounts: ["2026-04-30", "2026-03-31"] });
+
+    expect(await screen.findByText(storedToClose)).toBeInTheDocument();
+  });
+
+  it("shows no line with no close date, and none for a firm with no External account", async () => {
+    at("2026-04-10T10:00:00Z");
+    const { requests } = renderPage({ closedThrough: null, accounts: [null] });
+    await screen.findByText("No period is closed.");
+    await waitFor(() => expect(accountReads(requests)).toHaveLength(1));
+    expect(screen.queryByText(/External accounts? (are|is) stored/)).not.toBeInTheDocument();
+    expect(screen.queryByText(noneStored)).not.toBeInTheDocument();
+  });
+
+  it("shows no line for a firm with no External account and a close date", async () => {
+    at("2026-04-10T10:00:00Z");
+    const { requests } = renderPage({ closedThrough: "2026-03-31", accounts: [] });
+    await screen.findByText("Closed through 2026-03-31 UTC.");
+    await waitFor(() => expect(accountReads(requests)).toHaveLength(1));
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(noneStored)).not.toBeInTheDocument();
+    expect(screen.queryByText(/stored through/)).not.toBeInTheDocument();
+  });
+});

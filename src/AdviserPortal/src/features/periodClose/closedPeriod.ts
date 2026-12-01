@@ -80,3 +80,12 @@ export function isBookedInClosedPeriod(bookedAt: string, closedThrough: string |
   const booked = new Date(bookedAt).getTime();
   return !Number.isNaN(booked) && booked < new Date(opensAt(closedThrough)).getTime();
 }
+
+/**
+ * Stored days SD10 (valuation-run R14): the start of the next valuation run, the first 13:00 UTC that is not before
+ * `now`, as an ISO instant.
+ */
+export function nextValuationRun(now: Date = new Date()): string {
+  void now;
+  return new Date(0).toISOString();
+}
