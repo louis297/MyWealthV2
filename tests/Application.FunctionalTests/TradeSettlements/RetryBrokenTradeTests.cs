@@ -270,6 +270,58 @@ public class RetryBrokenTradeTests : TestBase
         (await CustodialHttp.ErrorsAsync(await RetryAsync(spent.TenantAdmin, sell)))["Status"].ShouldBe([OnlyPeriodClosed]);
     }
 
+    [Test]
+    public async Task AfterATryThatReversed_TheBreakNoLongerStopsAClosure_ABrokenSellIsNotUnsettled_AndTheReconciliationHasNoItem()
+    {
+        // A buy of 20 and a sell of 10 of it, both booked in the closed period; the proceeds of the sell are not spent.
+        var world = await OrderWorld.CreateAsync();
+        var (buy, _) = await BrokenTradeDecisionTests.FillAsync(world, "Buy", 20m, 100m);
+        var (sell, sold) = await BrokenTradeDecisionTests.FillAsync(world, "Sell", 10m, 99m);
+        await ValuationHttp.SetBookedAtAsync(await BrokenTradeDecisionTests.TransactionOfAsync(buy), March30);
+        await ValuationHttp.SetBookedAtAsync(await BrokenTradeDecisionTests.TransactionOfAsync(sell), March30.AddHours(1));
+        await PeriodCloseHttp.CloseAsync(world.TenantAdmin, "2026-03-31");
+        Feed.AddBroken(sell, sold);
+        await BrokerHttp.RunReportsAsync();
+        (await CustodialHttp.ErrorsAsync(await CustodialHttp.CloseAsync(world.TenantAdmin, world.AccountId)))["AccountId"]
+            .ShouldContain("A broken trade on this account waits for a decision.");
+        await PeriodCloseHttp.ReopenAsync(world.TenantAdmin, "2026-03-29", "Broken trade of 30 March");
+
+        (await RetryAsync(world.TenantAdmin, sell)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        (await OrderHttp.OrderAsync(sell)).Fills.Single().BreakOutcome.ShouldBe(FillBreakOutcome.Reversed);
+        (await UnsettledAsync(world)).ShouldBe(0m);
+        var closure = await CustodialHttp.CloseAsync(world.TenantAdmin, world.AccountId);
+        if (closure.StatusCode == HttpStatusCode.BadRequest)
+        {
+            (await CustodialHttp.ErrorsAsync(closure)).GetValueOrDefault("AccountId", []).ShouldNotContain("A broken trade on this account waits for a decision.");
+        }
+
+        // The bank reconciliation of a held break that a try reversed.
+        var (reconciled, clientMoney) = await TradeSettlementReportsTests.WorldAsync("East Advisory", "east-advisory");
+        var id = await HeldAsync(reconciled);
+        (Items(await RunAndGetAsync(reconciled.TenantAdmin, clientMoney.PublicId))).ShouldContain(item => item.Kind == "TradesNeedingAction");
+        await PeriodCloseHttp.ReopenAsync(reconciled.TenantAdmin, "2026-03-29", "Broken trade of 30 March");
+        (await RetryAsync(reconciled.TenantAdmin, id)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        Items(await RunAndGetAsync(reconciled.TenantAdmin, clientMoney.PublicId)).ShouldNotContain(item => item.Kind == "TradesNeedingAction");
+    }
+
+    [Test]
+    public async Task Example3_WithAStoredDayOfAnExternalAccount_TheReopeningIsRefused_AndTheTryAnswersStillClosed()
+    {
+        var world = await OrderWorld.CreateAsync();
+        var external = await AccountHttp.OpenAccountAsync(world.TenantAdmin, world.Customer.PublicId, "Held elsewhere", "Brokerage", "USD");
+        await ValuationHttp.PostAsync(world.TenantAdmin, ValuationHttp.Cash(external, "TransferIn", 100.00m, "2026-03-02T01:00:00Z"));
+        var id = await HeldAsync(world);
+        await ValuationRunDb.RunAsync(world.Tenant.Id, new DateOnly(2026, 4, 8));
+        (await ValuationRunDb.ValuedThroughAsync(external)).ShouldBe(new DateOnly(2026, 3, 31));
+
+        var reopen = await PeriodCloseHttp.ChangeAsync(world.TenantAdmin, new { closedThrough = "2026-03-29", note = "Broken trade of 30 March" });
+        reopen.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+
+        (await CustodialHttp.ErrorsAsync(await RetryAsync(world.TenantAdmin, id)))["Status"].ShouldBe([StillClosed]);
+        (await OrderHttp.OrderAsync(id)).Fills.Single().BreakHoldReason.ShouldBe(FillBreakHoldReason.PeriodClosed);
+    }
+
     /// <summary>
     /// Example 1: a buy of 10 filled by 4 at 100.12, its Transaction moved to 30 March, the Tenant closed through 31
     /// March, then the broker breaks the fill: held with <c>PeriodClosed</c>.
