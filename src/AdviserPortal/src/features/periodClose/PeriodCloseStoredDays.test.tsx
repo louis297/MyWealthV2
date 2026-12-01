@@ -315,10 +315,12 @@ describe("PeriodClosePage, the change form and the stored days (stored days SD11
     at("2026-04-10T10:00:00Z");
     renderPage({ closedThrough: null, accounts: [null] });
     await waitFor(() =>
-      expect(screen.getByText(/^Closing does not check the ledger\./).parentElement).toHaveTextContent(undoSentence),
+      expect(
+        screen
+          .getByText(/Closing does not check the ledger\./)
+          .textContent!.startsWith(`${undoSentence} Closing does not check the ledger.`),
+      ).toBe(true),
     );
-    const help = screen.getByText(/^Closing does not check the ledger\./).parentElement!;
-    expect(help.textContent!.startsWith(`${undoSentence} Closing does not check the ledger.`)).toBe(true);
 
     typeDate("2026-03-31");
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
