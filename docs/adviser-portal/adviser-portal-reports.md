@@ -4,10 +4,11 @@ status: accepted
 phase: 3
 language: en
 created: 2026-10-14
-updated: 2026-11-28
+updated: 2026-12-01
 related:
   - adviser-portal.md
   - adviser-portal-dashboard.md
+  - adviser-portal-closed-tax-year.md
   - frontend-conventions.md
   - ../function-plan.md
   - ../features/reports.md
@@ -102,6 +103,7 @@ All routes are under `/api`. Policy is enforced by the backend; the portal only 
 | `GET /reports/executions?scope=…&reportId=&page=&pageSize=` | History | Paged `{ items, page, pageSize, totalCount }`. Optional `reportId` filters to one report. Sort created desc. |
 | `GET /reports/executions/{id}` | Poll / detail | Single execution. |
 | `GET /reports/executions/{id}/download` | Download | 200 `application/pdf` only when `Succeeded`. |
+| `GET /tenants/by-code/{code}` | Customer page, the tax year form | Read again when the form is shown, for `closedThrough`: the mark of a closed tax year ([adviser-portal-closed-tax-year](adviser-portal-closed-tax-year.md) TY1). |
 
 Error mapping the portal must surface:
 
@@ -297,7 +299,7 @@ Field rules: [fif-report](../features/fif-report.md) R6, R7, R27 (report `custom
 
 | ID | Behaviour |
 | --- | --- |
-| D114 | Customer page, Reports section: when `customer-fif` is selected, the generate form has one field, "Tax year", a select of every tax year that can be reported today, the latest first and selected, each as "<Y> (1 April <Y − 1> to 31 March <Y>)". Tax year `Y` is offered from 2 April `Y` (UTC), down to 2009. Generate sends `{ reportId, parameters: { customerId: <page customer>, taxYear: <Y> } }`, `taxYear` a number. No schedule form, because the report does not allow `scheduled`. A 400 is shown at the form with the server's message (for example the `Overseas` refusal on `customerId`). History shows "Tax year <taxYear>" in the parameters summary when the snapshot has `taxYear`. |
+| D114 | Customer page, Reports section: when `customer-fif` is selected, the generate form has one field, "Tax year", a select of every tax year that can be reported today, the latest first and selected, each as "<Y> (1 April <Y − 1> to 31 March <Y>)". Tax year `Y` is offered from 2 April `Y` (UTC), down to 2009. Generate sends `{ reportId, parameters: { customerId: <page customer>, taxYear: <Y> } }`, `taxYear` a number. No schedule form, because the report does not allow `scheduled`. A 400 is shown at the form with the server's message (for example the `Overseas` refusal on `customerId`). History shows "Tax year <taxYear>" in the parameters summary when the snapshot has `taxYear`. The select marks a closed tax year and has a line under it ([adviser-portal-closed-tax-year](adviser-portal-closed-tax-year.md) TY1–TY6). |
 
 ### Tax Year Income Summary
 
@@ -305,7 +307,11 @@ Field rules: [income-summary](../features/income-summary.md) R18, R34 (report `c
 
 | ID | Behaviour |
 | --- | --- |
-| D115 | Customer page, Reports section: when `customer-income-summary` is selected, the generate form is the tax year form of D114: one field, "Tax year", the same select, latest first and selected. Generate sends `{ reportId, parameters: { customerId: <page customer>, taxYear: <Y> } }`. No schedule form, because the report does not allow `scheduled`. A 400 is shown at the form with the server's message (for example a tax year that cannot be reported yet). There is no `Overseas` refusal for this report. History shows "Tax year <taxYear>" as for D114. |
+| D115 | Customer page, Reports section: when `customer-income-summary` is selected, the generate form is the tax year form of D114: one field, "Tax year", the same select, latest first and selected. Generate sends `{ reportId, parameters: { customerId: <page customer>, taxYear: <Y> } }`. No schedule form, because the report does not allow `scheduled`. A 400 is shown at the form with the server's message (for example a tax year that cannot be reported yet). There is no `Overseas` refusal for this report. History shows "Tax year <taxYear>" as for D114. The mark and the line of D114 apply. |
+
+### Closed tax year
+
+Field rules: [closed-tax-year](../features/closed-tax-year.md) R3. Page scope, bindings and acceptance: [adviser-portal-closed-tax-year.md](adviser-portal-closed-tax-year.md) (TY1–TY6). The tax year form of D114 and D115 reads the Tenant item again when it is shown, ends each closed tax year with ", closed", says under the select whether the selected tax year is closed, and links a TenantAdmin to `/period-close`. Generate does not change. No route or BFF prefix is added. The rows here are not repeated there.
 
 ### Adviser Balances for a past date
 
@@ -331,7 +337,6 @@ Portal tests assert routes, role visibility, that the Customer section calls `sc
 - Result retention / purge (no UI for it).
 - Event-triggered executions (no UI).
 - Parameter schema for dynamic forms (hard-coded switch on the selected report; the Customer page has two shapes, Customer Transactions and the tax year form of the FIF Report and the Tax Year Income Summary, the Reports tab one per Book or Tenant report).
-- A mark beside a closed tax year in the tax year form (D114, D115). The two PDFs say whether the tax year is closed ([closed-tax-year](../features/closed-tax-year.md) R9, R10); the form lists every tax year as today (ledger-replay-roadmap PA11).
 
 ---
 
@@ -348,3 +353,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-28 | [fif-report](../features/fif-report.md) | Backend prerequisites: four seeded reports and the FIF Report PublicId. FIF Report (D114). Still open |
 | 2026-11-28 | [income-summary](../features/income-summary.md) | Backend prerequisites: five seeded reports and the Tax Year Income Summary PublicId. Tax Year Income Summary (D115). Still open |
 | 2026-11-30 | [closed-tax-year](../features/closed-tax-year.md) | Still open: the PDFs say whether the tax year is closed; the form does not mark it |
+| 2026-12-01 | [adviser-portal-closed-tax-year](adviser-portal-closed-tax-year.md) | API calls used by the portal: the Tenant item. D114, D115: the mark and the line. Closed tax year. Still open: the bullet of the mark goes |

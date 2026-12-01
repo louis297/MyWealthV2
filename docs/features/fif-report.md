@@ -333,8 +333,8 @@ Sources for the statements: S1 p.4 and S2 ¶4, ¶5 for 2; roadmap §4 for 3; S1 
 
 | ID | Rule |
 | --- | --- |
-| R27 | **Adviser Portal.** On the Customer page, the Generate dropdown of the Reports section lists the report when it is granted. Its form has one field, "Tax year": a select of every tax year that can be reported today, the latest first and selected, each as "{Y} (1 April {Y − 1} to 31 March {Y})". `customerId` is the page's Customer. There is no schedule form, because the report does not allow `scheduled` (reports §10). The History panel shows "Tax year {Y}" as the parameters summary. A 400 is shown at the form with the server's message. The page contract is [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), D114 (§12). |
-| R28 | **Customer Portal.** On the Reports page, the same form with `customerId` set to the Customer themselves. A Customer whose tax residency is `Overseas` sees the report in the list, and the 400 of R8 at the form. The page contract is [customer-portal.md](../customer-portal/customer-portal.md), C50 and C51 (§12). |
+| R27 | **Adviser Portal.** On the Customer page, the Generate dropdown of the Reports section lists the report when it is granted. Its form has one field, "Tax year": a select of every tax year that can be reported today, the latest first and selected, each as "{Y} (1 April {Y − 1} to 31 March {Y})". `customerId` is the page's Customer. There is no schedule form, because the report does not allow `scheduled` (reports §10). The History panel shows "Tax year {Y}" as the parameters summary. A 400 is shown at the form with the server's message. The page contract is [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), D114 (§12). A closed tax year is marked in the select ([adviser-portal-closed-tax-year](../adviser-portal/adviser-portal-closed-tax-year.md)). |
+| R28 | **Customer Portal.** On the Reports page, the same form with `customerId` set to the Customer themselves. A Customer whose tax residency is `Overseas` sees the report in the list, and the 400 of R8 at the form. The page contract is [customer-portal.md](../customer-portal/customer-portal.md), C50 and C51 (§12). A closed tax year is marked in the select (C60). |
 | R29 | **Grants.** `webapi --seed-demo` and `TestSeed` grant `customer-fif` to the demo tenant, with the three reports they grant today (demo-tenant-seed R8, bank-reconciliation R23): four grants. The rule is unchanged: idempotent on `(TenantId, ReportId)`, so a run on a demo tenant that has three grants adds the fourth; a platform-inactive report is not granted; a missing catalog code is an error. The log line of demo-tenant-seed R12 then reads `reports 4 granted, 0 existing` on a new tenant. Other tenants are not auto-granted. |
 
 Policies: none added.
@@ -554,7 +554,7 @@ Cross-tenant or wrong-collection id → **404**, not 403. Keep the resource cata
 
 **Back Office.** No change. The `/reports` page lists the new catalog row from `GET /reports/catalog`, and the tenant configuration page offers it for a grant, as for any catalog row.
 
-The tax years a form offers are worked out in the browser from today's UTC date: tax year `Y` is offered from 2 April `Y`, down to 2009. The server checks the year again (R7).
+The tax years a form offers are worked out in the browser from today's UTC date: tax year `Y` is offered from 2 April `Y`, down to 2009. The server checks the year again (R7). Both forms mark a closed tax year and say under the select whether the selected one is closed ([adviser-portal-closed-tax-year](../adviser-portal/adviser-portal-closed-tax-year.md); D114 and C60).
 
 ### 9.1 Seeds and hosting
 

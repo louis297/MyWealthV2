@@ -39,6 +39,7 @@ related:
   - ../adviser-portal/adviser-portal-valuation-of-a-day.md
   - ../adviser-portal/adviser-portal-outside-date.md
   - ../adviser-portal/adviser-portal-closed-day-valuations.md
+  - ../adviser-portal/adviser-portal-closed-tax-year.md
 ---
 
 # Customer Portal
@@ -155,6 +156,7 @@ All routes are under `/api`. Policy and self-scope are enforced by the backend.
 | `GET /transactions?accountId=` | Account detail activity | Own account or 404. |
 | `GET /accounts/{id}/valuations/{date}` | Value on a day | The stored valuation of a stored day of an account of either custody mode. Own account or 404; a day not stored → 404. |
 | `GET /accounts/{id}/valuation?date=` | Value on a day | Every other day, and a stored day that answers 404. Own account or 404. |
+| `GET /users/customers/{id}/tax-years/{taxYear}` | Reports page, the tax year form | Self only; the latest tax year of the form, read once. The close date for C60. |
 | `GET /reports?scope=Customer` | Reports page | Granted + active only. |
 | `POST /reports/request` | Generate now | Body: `{ reportId, parameters }`. `parameters.customerId` = self. 202 `{ id }`. |
 | `GET /reports/executions?scope=Customer` | History | Own executions only. Optional `reportId`. |
@@ -181,7 +183,7 @@ FIF Report and Tax Year Income Summary parameters, the tax year form ([fif-repor
 | Field | Required | Notes |
 | --- | --- | --- |
 | `customerId` | yes | Hidden; value from `/users/me`. |
-| `taxYear` | yes | A select of the tax years that can be reported today (C50). Sent as a number. |
+| `taxYear` | yes | A select of the tax years that can be reported today (C50), a closed one marked (C60). Sent as a number. |
 
 Empty, loading, error, and success states for the list, the form, and the history panel. Poll an execution until `Succeeded` or `Failed`. Show download only when `Succeeded`.
 
@@ -417,7 +419,7 @@ Field rules: [fif-report](../features/fif-report.md) R6, R7, R8, R28 (report `cu
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
-| C50 | A Customer, the report granted | Reports page, "FIF Report" selected | The form has one field, "Tax year", a select of every tax year that can be reported today, the latest first and selected, each as "<Y> (1 April <Y − 1> to 31 March <Y>)"; tax year `Y` is offered from 2 April `Y` (UTC), down to 2009. Generate sends `{ reportId, parameters: { customerId: <self>, taxYear: <Y> } }`. No schedule controls. |
+| C50 | A Customer, the report granted | Reports page, "FIF Report" selected | The form has one field, "Tax year", a select of every tax year that can be reported today, the latest first and selected, each as "<Y> (1 April <Y − 1> to 31 March <Y>)"; tax year `Y` is offered from 2 April `Y` (UTC), down to 2009. Generate sends `{ reportId, parameters: { customerId: <self>, taxYear: <Y> } }`. No schedule controls. The select marks a closed tax year and has a line under it: C60. |
 | C51 | A Customer whose tax residency is `Overseas` | Generate the FIF Report | The report is in the list. The server's 400 message ("A FIF report is made for a customer whose tax residency is New Zealand.") is shown at the form, not "Report is not available." |
 
 ### Tax Year Income Summary
@@ -426,7 +428,7 @@ Field rules: [income-summary](../features/income-summary.md) R18, R19, R35 (repo
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
-| C52 | A Customer, the report granted, whatever their tax residency | Reports page, "Tax Year Income Summary" selected | The form of C50: one field, "Tax year", the same select. Generate sends `{ reportId, parameters: { customerId: <self>, taxYear: <Y> } }`. No schedule controls. A Customer whose tax residency is `Overseas` gets the report like any other. A 400 is shown at the form with the server's message. |
+| C52 | A Customer, the report granted, whatever their tax residency | Reports page, "Tax Year Income Summary" selected | The form of C50: one field, "Tax year", the same select. Generate sends `{ reportId, parameters: { customerId: <self>, taxYear: <Y> } }`. No schedule controls. A Customer whose tax residency is `Overseas` gets the report like any other. A 400 is shown at the form with the server's message. The select marks a closed tax year and has a line under it: C60. |
 
 
 ### Value on a day
@@ -450,6 +452,14 @@ Page scope, field bindings and the Adviser's words: [adviser-portal-closed-day-v
 | --- | --- | --- | --- |
 | C59 | A Customer with an External account whose `valuedThrough` is set | Account page | The chart of C47 for this account, titled "Value over the 90 days to 2026-03-31" with the day of `valuedThrough`, from the same call, with the Customer's words for an incomplete day. Under the title: "Shown up to 2026-03-31. Later days are added when your adviser's firm closes its records for them."; a Closed account shows the first sentence only. Each date of the "Show figures" table links to that day (C53). The "Held elsewhere" note is not repeated: it is under the "Custody" field (C17). An External account whose `valuedThrough` is `null` shows no chart and no sentence, as before. |
 
+### Closed tax year
+
+Page scope, field bindings and the Adviser's words: [adviser-portal-closed-tax-year](../adviser-portal/adviser-portal-closed-tax-year.md) (TY1–TY6). Field rules: [closed-tax-year](../features/closed-tax-year.md) R3, R4 and [tax-year-events](../features/tax-year-events.md) R1, R4. One call is added, under the existing `/users` prefix: `GET /users/customers/{customerId}/tax-years/{taxYear}`, with `customerId` the Customer themselves and `taxYear` the latest tax year the form offers. The portal reads `closedThrough` of the answer and nothing else. No BFF prefix is added.
+
+| ID | Given | When | Then |
+| --- | --- | --- | --- |
+| C60 | A Customer, the FIF Report or the Tax Year Income Summary granted | Reports page, one of the two selected (C50, C52) | The page reads the tax year read of the latest tax year of the select, once after the page opened, and takes its `closedThrough`. Each option of a tax year that is closed by it (TY2) ends with ", closed". Under the select, about the selected tax year: "Closed: your adviser's firm has closed its records for this tax year. While they stay closed, no transaction of this tax year can be added, changed or removed." or "Not closed yet: your adviser's firm can still add or correct transactions of this tax year, so a report made later can differ." The line follows the selection. While the read has not answered, and when it fails, there is no mark and no line, and the form works. Generate sends the body of C50 either way. The close date is not shown, and there is no link. |
+
 ### Outside date booking
 
 Page scope, field bindings and the Adviser's words: [adviser-portal-outside-date](../adviser-portal/adviser-portal-outside-date.md) (OD1–OD10). Field rules: [outside-date-booking](../features/outside-date-booking.md) and [interest-run](../features/interest-run.md). No call and no BFF prefix is added. A Transaction is booked on its outside date as that file defines it: its `type` and detail are one row of its table (a deposit, a payout, a fill or a share transfer) and its `bookedAt` is the last instant of that detail's date.
@@ -472,7 +482,6 @@ Portal tests assert routes, role visibility (Customer only), and API-client shap
 - Firm name in the shell (`tenants.read` for Customer).
 - Instrument detail pages.
 - A parameter schema for dynamic forms (the Reports page hard-codes two forms, the tax year form serving two reports).
-- A mark beside a closed tax year in the tax year form (C50 to C52). The two PDFs say whether the tax year is closed ([closed-tax-year](../features/closed-tax-year.md) R9, R10); the form lists every tax year as today, and a mark would read `closed` of the tax year read (ledger-replay-roadmap PC4).
 
 ---
 
@@ -506,3 +515,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-30 | [adviser-portal-outside-date](../adviser-portal/adviser-portal-outside-date.md) | Instants: the exception. C29: the line of C58. Outside date booking (C57, C58) |
 | 2026-11-30 | [closed-tax-year](../features/closed-tax-year.md) | Still open: the PDFs say whether the tax year is closed; the form does not mark it |
 | 2026-12-01 | [adviser-portal-closed-day-valuations](../adviser-portal/adviser-portal-closed-day-valuations.md) | API calls used by the portal: the stored valuation of either custody mode. C47: an External account is C59. C54: the read of SD4. Stored days of an account held elsewhere (C59) |
+| 2026-12-01 | [adviser-portal-closed-tax-year](../adviser-portal/adviser-portal-closed-tax-year.md) | Reports page (field bindings): `taxYear`. API calls used by the portal: the tax year read. C50, C52: the mark and the line. Closed tax year (C60). Still open: the bullet of the mark goes |

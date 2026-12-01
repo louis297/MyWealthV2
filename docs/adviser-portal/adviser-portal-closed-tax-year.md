@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Closed tax year
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-12-01
@@ -28,13 +28,13 @@ related:
 
 # Adviser Portal — Closed tax year
 
-Portal cut for a closed tax year in the report forms. It is the second half of step 8 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §10.3: the rows **PA11** (a closed tax year in the tax year form of the Adviser Portal) and **PC4** (the same in the Customer Portal) of its §10.2. It consumes [features/closed-tax-year.md](../features/closed-tax-year.md) (accepted and landed 2026-11-30). Backend contracts live in that Feature Spec. This file owns the field bindings and the acceptance in the Adviser Portal, and it carries the row that PC4 adds to [customer-portal.md](../customer-portal/customer-portal.md) (point 1).
+Portal cut for a closed tax year in the report forms. It is the second half of step 8 of [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) §10.3: the rows **PA11** (a closed tax year in the tax year form of the Adviser Portal) and **PC4** (the same in the Customer Portal) of its §10.2. It consumes [features/closed-tax-year.md](../features/closed-tax-year.md) (accepted and landed 2026-11-30). Backend contracts live in that Feature Spec. This file owns the field bindings and the acceptance in the Adviser Portal, and it wrote the row that PC4 added to [customer-portal.md](../customer-portal/customer-portal.md) (point 1).
 
 Since closed-tax-year the FIF report and the income summary print whether their tax year is closed, and their statement about a later run has a second form for a closed tax year. A person learns it from the PDF, after the report is made. The tax year form lists every tax year in the same words, closed or not.
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (roadmap §10.3).
 
-**Status is `review`.** It is not a build contract. The twelve points of "Points to confirm" are recommendations. The changes listed in "Changes to other docs" are a plan; they are made when this file is accepted.
+**Status is `accepted`** (2026-12-01). It is the build contract of this cut. The twelve points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
 
 Backend prerequisites (landed):
 
@@ -148,22 +148,7 @@ The line is the same for the FIF Report and for the Tax Year Income Summary.
 
 ## Customer Portal row (PC4)
 
-A plan while this file is in `review`. When it is accepted, the row below becomes a section "Closed tax year" of [customer-portal.md](../customer-portal/customer-portal.md), the rows named under it are changed in place, and this section keeps only the pointer.
-
-One call is added, under the existing `/users` prefix: `GET /users/customers/{customerId}/tax-years/{taxYear}`, with `customerId` the Customer themselves and `taxYear` the latest tax year the form offers. The portal reads `closedThrough` of the answer and nothing else. No BFF prefix is added.
-
-| ID | Given | When | Then |
-| --- | --- | --- | --- |
-| C60 | A Customer, the FIF Report or the Tax Year Income Summary granted | Reports page, one of the two selected (C50, C52) | The page reads the tax year read of the latest tax year of the select, once after the page opened, and takes its `closedThrough`. Each option of a tax year that is closed by it (TY2) ends with ", closed". Under the select, about the selected tax year: "Closed: your adviser's firm has closed its records for this tax year. While they stay closed, no transaction of this tax year can be added, changed or removed." or "Not closed yet: your adviser's firm can still add or correct transactions of this tax year, so a report made later can differ." The line follows the selection. While the read has not answered, and when it fails, there is no mark and no line, and the form works. Generate sends the body of C50 either way. The close date is not shown, and there is no link. |
-
-Changed in place:
-
-| Row | Change |
-| --- | --- |
-| C50, C52 | The select marks a closed tax year and has a line under it: C60. |
-| "Reports page (field bindings)", `taxYear` | A select of the tax years that can be reported today (C50), a closed one marked (C60). |
-| "API calls used by the portal" | `GET /users/customers/{id}/tax-years/{taxYear}`: Reports page, the tax year form. Self only; the close date for C60. |
-| "Still open" | The bullet about a mark beside a closed tax year goes. |
+The row of PC4 is C60, in the section "Closed tax year" of [customer-portal.md](../customer-portal/customer-portal.md#closed-tax-year), with C50, C52, the field bindings of the Reports page and its calls changed in place. One call was added under the existing `/users` prefix: `GET /users/customers/{customerId}/tax-years/{taxYear}`, of the Customer themselves and the latest tax year the form offers, of which the portal reads `closedThrough` alone. No BFF prefix was added.
 
 ---
 
@@ -188,11 +173,11 @@ Do not re-prove here what the server decides: when a tax year is closed, what th
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative that is not taken.
+Accepted 2026-12-01 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
-1. **A portal spec of its own, in the Adviser Portal folder, which carries the Customer Portal row.** Recommended: this half of step 8 consumes closed-tax-year alone and can be accepted and built apart from the stored days of an External account ([adviser-portal-closed-day-valuations](adviser-portal-closed-day-valuations.md), point 1). A row added to an accepted page contract now would be a build contract at once. Alternatives: one spec for the four rows of step 8; or a row straight into [adviser-portal-reports.md](adviser-portal-reports.md) and [customer-portal.md](../customer-portal/customer-portal.md).
+1. **A portal spec of its own, in the Adviser Portal folder, which carries the Customer Portal row.** Recommended: this half of step 8 consumes closed-tax-year alone and can be accepted and built apart from the stored days of an External account ([adviser-portal-closed-day-valuations](adviser-portal-closed-day-valuations.md), point 1). A row added to an accepted page contract then would have been a build contract at once. Alternatives: one spec for the four rows of step 8; or a row straight into [adviser-portal-reports.md](adviser-portal-reports.md) and [customer-portal.md](../customer-portal/customer-portal.md).
 2. **A mark in each option and one line under the select.** Recommended: the mark is what roadmap PA11 names, and it shows at a glance how far the firm has closed. The line says what "closed" means for the report about to be made, and what "not closed" risks. Alternatives: the line alone; or a list of the closed tax years beside the form.
 3. **The Adviser Portal works the mark out from the Tenant item.** Recommended: closed-tax-year §9 says a TenantAdmin and an Adviser can, the rule is one comparison of two dates, and the shell already holds the item. Alternative: the tax year read of the page's Customer for the selected tax year, which answers `closed` from the server and works out a whole tax year to do it, on each selection.
 4. **The Tenant item is read again when the form is shown.** Recommended: the shell loads the item once at sign-in, and a close made by the TenantAdmin since then would not be seen. It is the rule of the pages of period close (CL15). Alternative: the copy the shell holds.
@@ -229,7 +214,7 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-12-01). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
