@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-15
-last_updated: 2026-11-28
+last_updated: 2026-12-02
 related:
   - ../future-plans.md
   - ../glossary.md
@@ -59,7 +59,7 @@ A TenantAdmin sets, per quote currency, a trade fee schedule: marginal bands of 
 
 **Out**
 
-- A standalone `Fee` transaction type (cancellation fee, withdrawal fee, securities transfer-out fee, advisory fee). Designed with roadmap step 4.
+- A standalone fee other than the advisory fee (cancellation fee, withdrawal fee, securities transfer-out fee). The standalone type `Fee` (18) and fee kind `Advisory` (1) exist since [advisory-fee-collection.md](advisory-fee-collection.md) (R10, R11); a later standalone fee reuses the type with a kind of its own.
 - Fee kinds other than `Brokerage` (FX fee, exchange fee, advisory fee and others). The shape allows them (R18); each needs its own spec.
 - Fees on any other type: `TransferIn`, `TransferOut`, `InternalTransfer`, `FxConversion` (no spread, no FX fee), `StockIn`, `StockOut`, `OpeningHoldings`, `Split`, `Bonus`, `Scrip`, cash `Opening`, `Interest`, `CloseOut`.
 - Volume-based fee tiers (rate depends on traded volume over a period).
@@ -121,9 +121,9 @@ A TenantAdmin sets, per quote currency, a trade fee schedule: marginal bands of 
 | R15 | The principal cash leg keeps role `Principal` and today's amount ([buy-sell.md](buy-sell.md) R12). The fee cash leg is `−Round(fee × rate)` in the Account currency, with the same rate and the same rounding as the principal leg: 4 decimals today, the Account currency's `DecimalPlaces` once [cross-currency-trades.md](cross-currency-trades.md) R9 is accepted. Same currency → rate 1. The fee leg is negative on both `Buy` and `Sell`. |
 | R16 | **Cost.** `Buy` security-leg cost = `gross + fee` in the quote currency. `Sell` release is unchanged ([buy-sell.md](buy-sell.md) R15); the fee only reduces cash. |
 | R17 | **Cash check.** Cash `SUM` after all legs `≥ 0` ([buy-sell.md](buy-sell.md) R13). A `Sell` whose fee exceeds its principal is allowed when the check holds. |
-| R18 | **Fee detail.** Every `Fee` cash leg has exactly one `TransactionFeeDetails` row, and no other leg has one: fee kind, the schedule used, the basis amount (`gross` for `Brokerage`), `fee` and the quote currency. At most one fee per `(Transaction, kind)`. A `Principal` leg stays at most one per `(Transaction, Account)`. Written in the same unit of work. Never updated. A Transaction may carry several `Fee` legs of different kinds; this slice only creates `Brokerage`. The fee detail of a fill names the order's schedule and has the fill's own gross as basis amount; its fee is the increment of R14, so it can be lower than the schedule's fee on that basis amount, and a later fill whose fee is `0` gets no `Fee` leg. The detail of an entered fee has no schedule (`fee.scheduleId: null`; script `0034` dropped `CK_TransactionFeeDetails_BrokerageSchedule`). |
+| R18 | **Fee detail.** Every `Fee` cash leg has exactly one `TransactionFeeDetails` row, and no other leg has one: fee kind, the schedule used, the basis amount (`gross` for `Brokerage`), `fee` and the quote currency. At most one fee per `(Transaction, kind)`. A `Principal` leg stays at most one per `(Transaction, Account)`. Written in the same unit of work. Never updated. A Transaction may carry several `Fee` legs of different kinds; this slice only creates `Brokerage`. The fee detail of a fill names the order's schedule and has the fill's own gross as basis amount; its fee is the increment of R14, so it can be lower than the schedule's fee on that basis amount, and a later fill whose fee is `0` gets no `Fee` leg. The detail of an entered fee has no schedule (`fee.scheduleId: null`; script `0034` dropped `CK_TransactionFeeDetails_BrokerageSchedule`). A fee detail of kind `Advisory` names the advisory fee charge it was collected for and no schedule; its basis amount is the charge's average value ([advisory-fee-collection.md](advisory-fee-collection.md) R11). |
 | R19 | **Reverse.** Reverse of a `Buy` / `Sell` copies every cash leg with its role and the opposite amount, and copies each `Fee` leg's fee detail onto the matching new leg. The schedule is not read again; the fee is refunded in full. A broker charge for cancelling a trade is a standalone fee (out of scope). A fee detail without a schedule is copied like any other. A fill is not reversed by hand (orders R37); the flow that reverses a broken fill gives its fee back (trade-settlement R33). |
-| R20 | **Other types** never have a `Fee` leg, and every type other than an interest posting and a `Dividend` never has a `Tax` leg. The Domain refuses both. The cash leg roles are `Principal` (0), `Fee` (1), `Tax` (2: an amount withheld from the Transaction's income and owed to a tax authority, always negative, with exactly one tax detail; interest-run R25) and `Reinvestment` (3: the part of a dividend taken in new shares, always negative, only on a `Dividend`, at most one, and only together with its security leg; dividends R40). `FeeBands` is reused unchanged, and not renamed, for the bands of an interest rate schedule (interest-run R9). |
+| R20 | **Other types** never have a `Fee` leg, and every type other than an interest posting and a `Dividend` never has a `Tax` leg. The Domain refuses both. The cash leg roles are `Principal` (0), `Fee` (1), `Tax` (2: an amount withheld from the Transaction's income and owed to a tax authority, always negative, with exactly one tax detail; interest-run R25) and `Reinvestment` (3: the part of a dividend taken in new shares, always negative, only on a `Dividend`, at most one, and only together with its security leg; dividends R40). `FeeBands` is reused unchanged, and not renamed, for the bands of an interest rate schedule (interest-run R9). A Transaction of type `Fee` (advisory-fee-collection R10) has exactly one cash leg, of role `Fee`, and no `Principal` leg. |
 | R21 | **Existing rows.** Posted cash legs become role `Principal`. Posted `Buy` / `Sell` have no `Fee` leg. No back-fill of fees. |
 
 ### 4.4 Readers
@@ -449,3 +449,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [tax-year-events.md](tax-year-events.md) | §11 Still open: brokerage and the cost base answered by roadmap Q10; GST stays open |
 | 2026-11-28 | [fif-income.md](fif-income.md) | §11 Still open: a fee is in the cost of a purchase and off the proceeds of a sale in FIF income |
 | 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | §2 Out: which advisory fee schedule applies to an Account is answered there. §5: `FeeBands` is reused. §8: `/fees/advisory-schedules` and `/fees/advisory-runs` exist |
+| 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | §2 Out: the standalone type `Fee` and fee kind `Advisory` exist. R18: a fee detail of kind `Advisory` names a charge and no schedule. R20: the type `Fee` has a `Fee` leg and no `Principal` leg |

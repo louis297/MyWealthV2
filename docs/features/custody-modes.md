@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-17
-last_updated: 2026-11-29
+last_updated: 2026-12-02
 related:
   - account-custody-mode.md
   - tenant-custody-modes.md
@@ -150,6 +150,7 @@ Three invariants hold:
 | `Scrip` | allowed | **refused** | Nothing. A reinvested dividend is a `Dividend` ([dividends.md](dividends.md)) |
 | `Dividend` | allowed, on `POST /transactions/dividend` ([external-income.md](external-income.md) R21) | **refused** | Corporate actions: `Transaction.PostDividend`, source `CorporateAction` (dividends R43) |
 | `Adjustment` | **refused** | allowed through an adjustment request that a second person approves, with `transactions.adjust` (adjustment-review R16) | The approval of the request |
+| `Fee` | **refused** | **refused** | The advisory fee run: `Transaction.PostAdvisoryFee` ([advisory-fee-collection.md](advisory-fee-collection.md) R14). On an External account a fee paid elsewhere is a `TransferOut` or the fee of a trade |
 | `Reversal` (reverse) | allowed | allowed only for source `Manual`, and never for an `Adjustment` (transaction-source R13, rebalances R28, adjustment-review R15) | Each flow undoes its own writes |
 
 What follows from the matrix:
@@ -173,6 +174,7 @@ All are ordinary validation, under `errors.Type` on `POST /transactions` unless 
 | Custodial | `Opening`, `OpeningHoldings` | `Opening balances on a Custodial account come from a migration batch.` |
 | Custodial | `StockIn`, `StockOut` | `Securities move in or out of a Custodial account by an in-kind transfer. Request a transfer.` |
 | Custodial | `Split`, `Bonus`, `Scrip` | `Corporate actions cannot be entered by hand on a Custodial account.` |
+| Both | `Fee` | `A fee is posted by the platform.` (advisory-fee-collection R14) |
 | Custodial | `Dividend` | `errors.AccountId` on `POST /transactions/dividend` ([external-income.md](external-income.md) R2): `Dividends are paid by the platform from the company's announcement.` `POST /transactions` refuses the type `Dividend` in its validator on both modes |
 | Custodial | `InternalTransfer` to another Customer's account | `errors.ToAccountId` on `POST /transactions/transfer`: `Cash can be transferred between Custodial accounts of the same customer only.` |
 | Custodial | Reverse of a source other than `Manual` | On `POST /transactions/{id}/reverse`: `This transaction was written by the platform and cannot be reversed by hand.` |
@@ -457,3 +459,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-11-29 | [backdated-entries.md](backdated-entries.md) | R11: the entry check on a hand entry of an External account. §2: the backdating line is closed. Under R13: the ledger checks a balance as of a date on an External account; a Custodial account keeps the server's time |
 | 2026-11-30 | [period-close.md](period-close.md) | R11: the close date bounds the caller's `bookedAt`. R12: the platform time is always in the open period |
 | 2026-11-30 | [outside-date-booking](outside-date-booking.md) | I3, R10, R12, R13 and "Why the server sets the time": a deposit, a payout, a fill and an in-kind transfer book on their outside date while that day is open |
+| 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | §4.2 the matrix row `Fee`, refused on both modes; §4.2.1 its message |

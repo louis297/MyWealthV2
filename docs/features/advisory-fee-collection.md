@@ -1,6 +1,6 @@
 ---
 title: Advisory fee collection
-status: review
+status: accepted
 phase: 3
 language: en
 owner: ""
@@ -49,13 +49,13 @@ related:
 
 # Advisory fee collection
 
-Step 2 of [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) §8. It covers roadmap item **AF2** and writes the decisions **D5** to **D9** as rules. It proposes answers to the open questions **Q1** (the billing period), **Q3** (GST), **Q4** (a minimum fee), **Q5** (waiving), **Q9** (an unpaid fee on an assigned account) and **Q10** (unsettled cash). It builds on [advisory-fee-accrual.md](advisory-fee-accrual.md) (AF1), which stores what each day earned and posts nothing. The fee at an account closure is roadmap item AF3, and every page is AF4.
+Step 2 of [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) §8. It covers roadmap item **AF2** and writes the decisions **D5** to **D9** as rules. It answers the open questions **Q1** (the billing period), **Q3** (GST), **Q4** (a minimum fee), **Q5** (waiving), **Q9** (an unpaid fee on an assigned account) and **Q10** (unsettled cash). It builds on [advisory-fee-accrual.md](advisory-fee-accrual.md) (AF1), which stores what each day earned and posts nothing. The fee at an account closure is roadmap item AF3, and every page is AF4.
 
 After each **billing period** (a calendar month, UTC) the advisory fee run turns the accruals of an Account into one **advisory fee charge**: the amount the Account owes for those days. Every run then collects what is owed from the Account's cash, as far as the cash that is not reserved allows, as a Transaction of the new type `Fee`. What it cannot take is the Account's **unpaid advisory fee**. The unpaid fee is not in the ledger. It is taken off available cash, so a person cannot spend or withdraw cash that is owed to the firm. A TenantAdmin may waive it with a note.
 
 New: tables `AdvisoryFeeCharges`, and columns on `AdvisoryFeeAccruals`, `AdvisoryFeeRuns` and `TransactionFeeDetails`, in script `0071_advisory_fee_collection.sql`; `TransactionType` `Fee` (18); fee kind `Advisory` (1); source kind `AdvisoryFeeRun` (12); reconciliation item kind `AdvisoryFees` (22); permission `advisory-fee-charges.waive`; routes `GET /accounts/{accountId}/advisory-fee-charges`, `GET /accounts/{accountId}/advisory-fee-charges/{id}` and `POST /accounts/{accountId}/advisory-fee-charges/{id}/waive`; `unpaidAdvisoryFee` on the account item and on the cash balance; the filter `hasUnpaidAdvisoryFee` on `GET /accounts`. It changes the definition of available cash for every Custodial account. No new job, queue, port, setting, problem code, domain event or simulator change. No portal page.
 
-**Status is `review` (2026-12-02).** It is not a build contract. The twenty points of §11 are recommendations that wait for an answer.
+**Status is `accepted` (2026-12-02).** It is a build contract. The twenty points of §11 were confirmed as recommended on 2026-12-02.
 
 ---
 
@@ -328,7 +328,7 @@ Invariants:
 
 Domain events: the existing `TransactionPosted`. None for a charge or a waiver.
 
-Update [domain-model.md](../domain-model.md) when this spec is accepted.
+[domain-model.md](../domain-model.md) §8.29 was updated when this spec was accepted.
 
 ---
 
@@ -375,7 +375,7 @@ No back-fill. Every existing accrual row gets `AdvisoryFeeChargeId` `NULL`, ever
 
 The unpaid fee of an Account is a sum over its charges, read through the index on `(TenantId, AccountId, PeriodTo)`: an Account has about twelve charges a year. The account list reads it for a page of Accounts in one grouped query, as it reads reserved cash.
 
-Update [database-design.md](../database-design.md) when this spec is accepted.
+[database-design.md](../database-design.md) was updated when this spec was accepted.
 
 ---
 
@@ -613,9 +613,9 @@ No new ADR. The run calls no outside party ([ADR 0021](../adr/0021-outside-parti
 | Permission | `advisory-fee-charges.waive` |
 | Jobs, queues, ports, settings, problem codes, events | None added |
 
-### Points to confirm
+### Points confirmed
 
-Each point is a recommendation. The alternatives are kept for the record.
+Each point was confirmed as recommended on 2026-12-02. The alternatives are kept for the record.
 
 1. **A calendar month** (R2; roadmap Q1). Recommended: it is the period of the interest run (interest-run R21), smaller amounts leave less unpaid, and a Customer meets the fee twelve times a year. Alternative: a calendar quarter, which many firms bill by; it needs a setting per Tenant once one firm wants the other.
 2. **A charge stands between the accruals and the Transaction** (R4, R5). The roadmap stamps an accrual row with the Transaction that posted it, as interest-run R22 does. That cannot say what happens when the cash is short: there is then no Transaction, or one for part of the amount. Recommended: the row is stamped with a charge, which holds what is owed, collected and waived. Alternative: one running unpaid balance per Account, with each run's owed, collected and left (roadmap AF2); it cannot say which month an unpaid amount is from, and a waiver has nothing to attach to.
@@ -644,7 +644,7 @@ Each point is a recommendation. The alternatives are kept for the record.
 - **A holding of an inactive Instrument** still makes every stored day of an account incomplete (valuation-run §11; advisory-fee-accrual "Found while writing"). Such an account is charged on the rest of its value. AF1 said the fix should land before AF2 collects. It has not landed.
 - **An account that reinvests dividends keeps reinvesting while a fee is unpaid.** The cash part of the dividend pays the fee; the reinvested part buys shares (dividends R41). Not changed here.
 - **An interest posting and a dividend arrive on an Account that owes a fee and are collected by the next run.** That is intended (R9), and it means a Customer with no other cash pays the fee out of income.
-- **Roadmap §4.1 and AF2 differ from this spec in three places:** the unpaid fee is taken by the next run, not next month (point 4); a run may post two Transactions for an Account (point 3); the run totals are per currency (point 16). The roadmap is corrected when this spec is accepted.
+- **Roadmap §4.1 and AF2 differ from this spec in three places:** the unpaid fee is taken by the next run, not next month (point 4); a run may post two Transactions for an Account (point 3); the run totals are per currency (point 16). The roadmap was corrected when this spec was accepted.
 - **GST on trade fees** is still open in trade-fees §11. The item of point 13 should answer both.
 
 Still open, not this slice:
@@ -662,7 +662,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan while this spec is in review; the other docs change when it is accepted.
+Made when this spec was accepted (2026-12-02):
 
 [advisory-fee-accrual.md](advisory-fee-accrual.md) (R16, R32: a row gains its charge, not a Transaction; R21: the run's two further steps and counts; R25: the meaning of `accruedAdvisoryFee`; R26, R28: the new fields and filters; R31: the fee is posted by this spec; "Still open"), [trade-fees.md](trade-fees.md) (§2 Out: the standalone `Fee` type and fee kind `Advisory` exist; R18: a fee detail of kind `Advisory` names a charge and no schedule; R20: the type `Fee` has a `Fee` leg and no `Principal` leg; §5, §6), [posting.md](posting.md) (the type `Fee`; R9: available cash less the unpaid fee), [transaction-source.md](transaction-source.md) (kind `AdvisoryFeeRun` (12) in §4.1; R10: thirteen names), [custody-modes.md](custody-modes.md) (the matrix row `Fee`), [withdrawals.md](withdrawals.md) (R21: the message; R35: the definition; R36: the writes that count the unpaid fee and those that do not; R37: the messages), [orders.md](orders.md) (R12: available cash and the message; R36: a fill is checked against reserved cash alone; R39; R44: withdrawable cash), [internal-transfers.md](internal-transfers.md) (R10), [fx-conversions.md](fx-conversions.md) (the from side and the quote), [adjustments.md](adjustments.md) and [adjustment-review.md](adjustment-review.md) (R9; R4, R9: a negative amount counts the unpaid fee; a wrong fee is given back with an adjustment), [deposit-matching.md](deposit-matching.md) (R30: an undo match counts it; a deposit is never refused for it), [bank-returns.md](bank-returns.md) (R3: a recall does not count it), [portfolios.md](portfolios.md) (R8, R11: `V` and the plan's cash start from available cash less the unpaid fee; R18: a `Fee` Transaction is outside the trade lock), [rebalances.md](rebalances.md) (R16: a buy wave at or below 0; no rebalance starts for an unpaid fee), [account-closure.md](account-closure.md) (R5: the refusal; R11: a closing account is not billed or collected; §2 Out: the fee step stays roadmap AF3), [accounts.md](accounts.md) (R23: `unpaidAdvisoryFee`, the new `availableCash`, `withdrawableCash` and `accruedAdvisoryFee`; R17: the filter), [bank-reconciliation.md](bank-reconciliation.md) (R10 and the kinds list: `AdvisoryFees` (22)) and [trade-settlement.md](trade-settlement.md) (R25: a second fee item beside `TradeFees`), [reports.md](reports.md) (§9.1: a `Fee` Transaction in the Customer Transactions Report), [outside-date-booking.md](outside-date-booking.md) (R38: a `Fee` Transaction keeps the platform time), [interest-run.md](interest-run.md) (R16: a `Fee` leg counts in the day balance, note), [tax-year-events.md](tax-year-events.md) and [income-summary.md](income-summary.md) (a `Fee` Transaction gives no event and no item, note), [valuation-run.md](valuation-run.md) (§11: the inactive Instrument gap now costs fee, note), [bff-adviser-portal.md](bff-adviser-portal.md) (§8.3: the `/accounts` and `/fees` rows name this spec; no prefix added), [api-design.md](../api-design.md) (§3.1 the permission row; §6 the charges row; §7.6 the three routes, the account fields and the filter, the cash invariant "Cash that may leave"; §7.9 the run fields; the Transaction type; change log), [domain-model.md](../domain-model.md) (§8.29 the charge; `TransactionType`, `FeeKind`, the source kind, `AvailableCash`, the reconciliation kind), [database-design.md](../database-design.md) (§11.25 and the change log), [glossary.md](../glossary.md) (the review terms become accepted; "Available cash", "Withdrawable cash", "Fee kind", "Fee detail", "Advisory fee", "Advisory fee accrual" and "Advisory fee run" gain their notes), [function-plan.md](../function-plan.md) §5 (the fees line), [features/README.md](README.md) row status, [README.md](../README.md) (the roadmap row), [future-plans.md](../future-plans.md) (§1 step 4: its second item; "GST on advisory fees"), and [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) (Q1, Q4, Q5, Q9 and Q10 move to decided; Q3 answered with a new item for GST in §6; §4.1, P5 and AF2 corrected as "Found while writing" says; AF3 no longer decides the rows of R6 alone; §8 row).
 

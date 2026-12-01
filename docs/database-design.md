@@ -3,7 +3,7 @@ title: Database design
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-11-26
+updated: 2026-12-02
 related:
   - README.md
   - glossary.md
@@ -772,7 +772,7 @@ Feature spec: [features/period-close.md](features/period-close.md) (accepted 202
 
 All FKs RESTRICT. No back-fill: every Tenant starts with no close date. No row of `CloseDateChanges` is updated or deleted. `Transactions` and its legs get no column, constraint or trigger: the guard is in the handlers.
 
-### 11.25 Advisory fee schedules, accruals and runs (accepted)
+### 11.25 Advisory fee schedules, accruals, runs and charges (accepted)
 
 Feature spec: [features/advisory-fee-accrual.md](features/advisory-fee-accrual.md) (accepted 2026-12-01) §6. Script `0070_advisory_fee_accruals.sql`:
 
@@ -783,6 +783,16 @@ Feature spec: [features/advisory-fee-accrual.md](features/advisory-fee-accrual.m
 - `Accounts.AdvisoryFeeAccruedThrough` (§11.3).
 
 No back-fill: no schedule exists and no account was accrued before `0070`. No accrual row is updated or deleted by the platform.
+
+Script `0071_advisory_fee_collection.sql` ([features/advisory-fee-collection.md](features/advisory-fee-collection.md), accepted 2026-12-02, §6.1):
+
+- `AdvisoryFeeCharges` — `Id`, `PublicId` (unique), `TenantId`, `AccountId`, `AdvisoryFeeRunId`, `Currency char(3)`, `PeriodFrom date`, `PeriodTo date` (CHECK `PeriodFrom ≤ PeriodTo`), `Days` (CHECK `≥ 1`), `AverageValue decimal(18,4)`, `AccruedAmount decimal(18,8)`, `Amount decimal(18,4)` (each CHECK `> 0`), `CollectedAmount` and `WaivedAmount decimal(18,4)` (default 0, CHECK `≥ 0`, CHECK `CollectedAmount + WaivedAmount ≤ Amount`), `WaivedByUserId`, `WaivedAt`, `WaiveNote nvarchar(500)` (all null, or all set with `WaivedAmount > 0`), `ChargedAt`, audit, `RowVersion`. UQ `(TenantId, Id)`. Tenant composite FKs to `Accounts` and `AdvisoryFeeRuns`; FK `WaivedByUserId` → `Users (Id)`. Index `(TenantId, AccountId, PeriodTo)`.
+- `AdvisoryFeeAccruals.AdvisoryFeeChargeId int NULL` — tenant composite FK to `AdvisoryFeeCharges`; index on it; filtered index `(AccountId, AccrualDate) WHERE AdvisoryFeeChargeId IS NULL`.
+- `AdvisoryFeeRuns.ChargesCreated`, `CollectionsPosted` — `int NOT NULL DEFAULT 0`, CHECK `≥ 0`.
+- `TransactionFeeDetails.AdvisoryFeeChargeId int NULL` — tenant composite FK to `AdvisoryFeeCharges`, index; `CK_TransactionFeeDetails_Kind` 0–1; CHECK: kind 1 has a charge and no trade fee schedule, any other kind no charge.
+- `CK_Transactions_Type` 0–18, `CK_Transactions_SourceKind` 0–12 (with `CK_Transactions_SourcePublicId`), `CK_BankReconciliationItems_Kind` 0–22.
+
+No back-fill: no charge exists before the first advisory fee run after the deploy.
 
 ## 12. Still not a schema decision
 
@@ -828,6 +838,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-11-30 | `0068` | Booking on the outside date (§11.23): `CK_LedgerReplays_RanBy` asks a person only of a `Repair` ([features/outside-date-booking.md](features/outside-date-booking.md)) |
 | 2026-11-30 | `0069` | Stored valuations of closed days (§11.3, §11.22): `CK_Accounts_ValuedThrough` is dropped ([features/closed-day-valuations.md](features/closed-day-valuations.md)) |
 | 2026-12-01 | `0070` | Advisory fee accrual (§11.3, §11.25): `AdvisoryFeeSchedules`, `AdvisoryFeeBands`, `AdvisoryFeeRuns`, `AdvisoryFeeAccruals`, `Accounts.AdvisoryFeeAccruedThrough` ([features/advisory-fee-accrual.md](features/advisory-fee-accrual.md)) |
+| 2026-12-02 | `0071` | Advisory fee collection (§11.25): `AdvisoryFeeCharges`, the charge of an accrual and of a fee detail, the run's counts, the widened type, source kind, fee kind and reconciliation item kind checks ([features/advisory-fee-collection.md](features/advisory-fee-collection.md)) |
 
 ---
 
