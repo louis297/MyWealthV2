@@ -92,39 +92,54 @@ function DayPicker({ day, today, errors }: { day: string; today: string; errors:
   );
 }
 
-/** VD6, VD7: which read the page shows, and what that read is. */
+/** VD6, VD7 (stored days SD5-SD8): which read the page shows, and what that read is. */
 function ReadLine({
   account,
   day,
   today,
   ledger,
   valuedAt,
+  fellBack,
 }: {
   account: Account;
   day: string;
   today: string;
   ledger: boolean;
   valuedAt: string | null;
+  fellBack: boolean;
 }) {
   const linkClass = "text-sm underline underline-offset-4";
+  const custodial = account.custodyMode === "Custodial";
+  const valuedThrough = account.valuedThrough ?? null;
   if (valuedAt !== null) {
     return (
       <div className="flex flex-col gap-1">
         <p className="text-sm">
           {`Stored valuation, stored ${formatInstant(valuedAt)}. It is what the platform keeps for this day, and it does not change.`}
         </p>
+        {custodial ? null : (
+          <p className="text-sm text-muted-foreground">
+            The day is in the closed period of the firm: no transaction can be entered into it or reversed.
+          </p>
+        )}
         <Link to={`?date=${day}&read=ledger`} className={linkClass}>
           Work this day out from the ledger now
         </Link>
       </div>
     );
   }
-  const custodial = account.custodyMode === "Custodial";
-  const storedDay = custodial && ledger && whichRead(account, day, false) === "stored";
+  const storedDay = ledger && whichRead(account, day, false) === "stored";
+  // SD7: a day of an External account after its last stored day, or of one with none, can still change.
+  const open = valuedThrough === null || day > valuedThrough;
   const lines = [
     storedDay ? "It is not the stored valuation of this day." : null,
-    custodial && !storedDay && day <= lastFinalDay() ? "There is no stored valuation of this day." : null,
-    !custodial ? "A transaction entered later with an earlier booked time changes this day." : null,
+    (custodial && !storedDay && day <= lastFinalDay()) || (!custodial && fellBack)
+      ? "There is no stored valuation of this day."
+      : null,
+    !custodial && open ? "A transaction entered later with an earlier booked time changes this day." : null,
+    !custodial && valuedThrough !== null && day > valuedThrough
+      ? `This account is stored through ${valuedThrough} UTC. A later day is stored once the firm has closed it.`
+      : null,
     day === today ? `Today so far: the day ends at ${dayEndText(day)}.` : null,
     day > lastFinalDay() ? "Prices and exchange rates of this day are not final yet." : null,
   ].filter((line): line is string => line !== null);
@@ -364,7 +379,7 @@ export function AccountValuationPage() {
           <CardContent className="flex flex-col gap-3">
             <DayPicker key={day} day={day} today={today} errors={errors} />
             {data && shown && !refused ? (
-              <ReadLine account={data} day={day} today={today} ledger={ledger} valuedAt={valuedAt} />
+              <ReadLine account={data} day={day} today={today} ledger={ledger} valuedAt={valuedAt} fellBack={fellBack} />
             ) : null}
           </CardContent>
         </Card>
