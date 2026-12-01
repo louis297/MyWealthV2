@@ -36,7 +36,7 @@ public class GetAdvisoryFeeAccrualsTests : TestBase
             .ShouldBe((1, 20, 4));
         var items = page.GetProperty("items").EnumerateArray().ToList();
         items[0].EnumerateObject().Select(property => property.Name)
-            .ShouldBe(["date", "value", "complete", "ratePercent", "scheduleId", "amount"]);
+            .ShouldBe(["date", "value", "complete", "ratePercent", "scheduleId", "amount", "chargeId"]);
         items.Select(item => item.GetProperty("date").GetString())
             .ShouldBe(new[] { Day(2, 12), Day(2, 11), Day(2, 10), Day(2, 9) }.Select(day => (string?)day.ToString("yyyy-MM-dd")));
         items.Select(item => (item.GetProperty("value").GetDecimal(), item.GetProperty("complete").GetBoolean(),
@@ -87,15 +87,20 @@ public class GetAdvisoryFeeAccrualsTests : TestBase
         var world = await AccruedAsync(Day(1, 31));
         var token = world.Nominated.TenantAdmin.AccessToken;
 
+        // Advisory-fee-collection R26: only the rows no charge has billed count; the days of this world are moved back
+        // 364 days, so a calendar month of them is billed once it is accrued in full.
         var item = await AccountClosureHttp.AccountAsync(token, world.AccountId);
-        item.GetProperty("accruedAdvisoryFee").GetDecimal().ShouldBe(221.49315070m);
+        var notBilled = (await RowsAsync(world.AccountId)).Where(row => row.AdvisoryFeeChargeId == null).Sum(row => row.Amount);
+        notBilled.ShouldBeLessThan(221.49315070m);
+        item.GetProperty("accruedAdvisoryFee").GetDecimal().ShouldBe(notBilled);
         item.GetProperty("advisoryFeeAccruedThrough").GetString().ShouldBe(Day(1, 31).ToString("yyyy-MM-dd"));
 
         await SetValuedThroughAsync(world.AccountId, Day(2, 19));
         await RunAsync(world.TenantId, Day(2, 19));
         var listed = (await GetAsync(token, "/accounts?pageSize=100")).GetProperty("items").EnumerateArray()
             .Single(row => row.GetProperty("id").GetGuid() == world.AccountId);
-        listed.GetProperty("accruedAdvisoryFee").GetDecimal().ShouldBe(629.32931506m);
+        listed.GetProperty("accruedAdvisoryFee").GetDecimal()
+            .ShouldBe((await RowsAsync(world.AccountId)).Where(row => row.AdvisoryFeeChargeId == null).Sum(row => row.Amount));
         listed.GetProperty("advisoryFeeAccruedThrough").GetString().ShouldBe(Day(2, 19).ToString("yyyy-MM-dd"));
     }
 

@@ -6,7 +6,8 @@ using MyWealthV2.Application.Valuations;
 
 namespace MyWealthV2.Application.AdvisoryFees.Accruals;
 
-/// <summary>Advisory-fee-accrual R1, R26, R30: the advisory fee accrual rows of one Account, newest day first.</summary>
+/// <summary>Advisory-fee-accrual R1, R26, R30 and advisory-fee-collection R28: the advisory fee accrual rows of one
+/// Account, newest day first, each with the charge that billed it.</summary>
 [Authorize(Policy = Policies.AccountsRead)]
 public record GetAdvisoryFeeAccrualsQuery(
     Guid AccountId,
@@ -14,7 +15,9 @@ public record GetAdvisoryFeeAccrualsQuery(
     int PageSize = 20,
     string? From = null,
     string? To = null,
-    bool? Complete = null) : IRequest<PagedList<AdvisoryFeeAccrualDto>>;
+    bool? Complete = null,
+    string? Billed = null,
+    Guid? ChargeId = null) : IRequest<PagedList<AdvisoryFeeAccrualDto>>;
 
 /// <summary>R26: <c>from</c> and <c>to</c> are <c>yyyy-MM-dd</c> days, <c>from</c> not after <c>to</c>; at most 100 a page.</summary>
 public class GetAdvisoryFeeAccrualsQueryValidator : AbstractValidator<GetAdvisoryFeeAccrualsQuery>
@@ -28,6 +31,9 @@ public class GetAdvisoryFeeAccrualsQueryValidator : AbstractValidator<GetAdvisor
         RuleFor(query => query.From)
             .Must((query, from) => !MarketDataDates.FromIsAfterTo(from, query.To))
             .WithMessage("From must not be after To.");
+        RuleFor(query => query.Billed)
+            .Must(value => value is null || bool.TryParse(value, out _))
+            .WithMessage("Billed must be true or false.");
     }
 }
 
@@ -55,12 +61,30 @@ public class GetAdvisoryFeeAccrualsQueryHandler(IApplicationDbContext db, ICurre
             query = query.Where(row => row.Complete == complete);
         }
 
+        // Advisory-fee-collection R28: the rows billed or not, and the rows of one charge of this Account.
+        if (request.Billed is not null)
+        {
+            query = bool.Parse(request.Billed)
+                ? query.Where(row => row.AdvisoryFeeChargeId != null)
+                : query.Where(row => row.AdvisoryFeeChargeId == null);
+        }
+
+        if (request.ChargeId is { } chargePublicId)
+        {
+            query = query.Where(row => db.AdvisoryFeeCharges.IgnoreQueryFilters()
+                .Any(charge => charge.Id == row.AdvisoryFeeChargeId && charge.PublicId == chargePublicId));
+        }
+
         var totalCount = await query.CountAsync(cancellationToken);
         var items = await (
                 from row in query
                 join schedule in db.AdvisoryFeeSchedules.IgnoreQueryFilters() on row.AdvisoryFeeScheduleId equals schedule.Id
+                join charge in db.AdvisoryFeeCharges.IgnoreQueryFilters() on row.AdvisoryFeeChargeId equals charge.Id into charges
+                from charge in charges.DefaultIfEmpty()
                 orderby row.Date descending
-                select new AdvisoryFeeAccrualDto(row.Date, row.Value, row.Complete, row.EffectiveRatePercent, schedule.PublicId, row.Amount))
+                select new AdvisoryFeeAccrualDto(
+                    row.Date, row.Value, row.Complete, row.EffectiveRatePercent, schedule.PublicId, row.Amount,
+                    charge == null ? null : charge.PublicId))
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);
@@ -76,4 +100,4 @@ public class GetAdvisoryFeeAccrualsQueryHandler(IApplicationDbContext db, ICurre
 
 /// <summary>R26: one accrual row.</summary>
 public sealed record AdvisoryFeeAccrualDto(
-    DateOnly Date, decimal Value, bool Complete, decimal RatePercent, Guid ScheduleId, decimal Amount, Guid? ChargeId = null);
+    DateOnly Date, decimal Value, bool Complete, decimal RatePercent, Guid ScheduleId, decimal Amount, Guid? ChargeId);

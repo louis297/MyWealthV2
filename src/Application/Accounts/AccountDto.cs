@@ -58,8 +58,8 @@ public sealed class AccountDto
     /// account.</summary>
     public DateOnly? ValuedThrough { get; init; }
 
-    /// <summary>Advisory-fee-accrual R25: the sum of the account's advisory fee accrual rows that no posting has collected,
-    /// 8 decimals; 0 on an External account.</summary>
+    /// <summary>Advisory-fee-accrual R25, advisory-fee-collection R26: the sum of the account's advisory fee accrual rows
+    /// that no charge has billed and that may still be billed, 8 decimals; 0 on an External account.</summary>
     public decimal AccruedAdvisoryFee { get; init; }
 
     /// <summary>Advisory-fee-collection R15, R26: the sum of the unpaid parts of the account's advisory fee charges; 0 on
@@ -112,6 +112,7 @@ public sealed class AccountDto
         ValuedThrough = account.ValuedThrough,
         AccruedAdvisoryFee = accruedAdvisoryFee,
         AdvisoryFeeAccruedThrough = account.AdvisoryFeeAccruedThrough,
+        UnpaidAdvisoryFee = unpaidAdvisoryFee,
         ReinvestDividends = account.ReinvestDividends,
         PendingDividends = pendingDividends
     };

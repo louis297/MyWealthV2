@@ -41,6 +41,7 @@ public class GetAccountCashBalanceQueryHandler(IApplicationDbContext db, ICurren
             row.PublicId, row.Currency, cashBalance, reserved, Domain.Custody.AvailableCash.Of(cashBalance, reserved, unpaid), unsettled,
             row.CustodyMode == CustodyMode.Custodial
                 ? Domain.Custody.AvailableCash.Withdrawable(cashBalance, reserved, unpaid, unsettled)
-                : cashBalance);
+                : cashBalance,
+            unpaid);
     }
 }
