@@ -16,6 +16,7 @@ public static class RolePermissions
             Policies.FeesRead, Policies.FeesManage,
             Policies.InterestRunsRead, Policies.InterestRunsStart,
             Policies.ValuationRunsRead, Policies.ValuationRunsStart,
+            Policies.AdvisoryFeeRunsRead, Policies.AdvisoryFeeRunsStart,
             Policies.LedgerCheckRead, Policies.LedgerReplaysRead
         ],
         [UserRole.TenantAdmin] =
@@ -32,6 +33,7 @@ public static class RolePermissions
             Policies.FeesRead, Policies.FeesManage,
             Policies.InterestRatesRead, Policies.InterestRatesManage, Policies.InterestRunsRead,
             Policies.ValuationRunsRead,
+            Policies.AdvisoryFeeRunsRead,
             Policies.LedgerCheckRead, Policies.LedgerReplaysRead,
             Policies.CorporateActionsRead, Policies.CorporateActionsManage,
             Policies.OrdersRead, Policies.OrdersPlace,
