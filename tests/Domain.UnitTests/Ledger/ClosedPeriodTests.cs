@@ -91,6 +91,95 @@ public class ClosedPeriodTests
         ClosedPeriod.CoversTaxYear(March30, 2025).ShouldBeTrue();
     }
 
+    // Closed-day-market-data example 2: the close date changes C1 to C4 of a Tenant with Custodial accounts only.
+    private static readonly (DateOnly? ClosedThroughAfter, DateTimeOffset ChangedAt) C1 = (new DateOnly(2026, 3, 31), At(2026, 4, 10, 2, 0, 0));
+    private static readonly (DateOnly? ClosedThroughAfter, DateTimeOffset ChangedAt) C2 = (new DateOnly(2026, 4, 30), At(2026, 5, 11, 2, 0, 0));
+    private static readonly (DateOnly? ClosedThroughAfter, DateTimeOffset ChangedAt) C3 = (new DateOnly(2026, 4, 15), At(2026, 5, 20, 3, 0, 0));
+    private static readonly (DateOnly? ClosedThroughAfter, DateTimeOffset ChangedAt) C4 = (new DateOnly(2026, 4, 30), At(2026, 5, 21, 2, 0, 0));
+
+    // The sixteen cells of the second table of example 2: the change a day is closed since, after each change (0 = not closed).
+    [TestCase(1, 3, 20, 1)]
+    [TestCase(2, 3, 20, 1)]
+    [TestCase(3, 3, 20, 1)]
+    [TestCase(4, 3, 20, 1)]
+    [TestCase(1, 4, 10, 0)]
+    [TestCase(2, 4, 10, 2)]
+    [TestCase(3, 4, 10, 2)]
+    [TestCase(4, 4, 10, 2)]
+    [TestCase(1, 4, 20, 0)]
+    [TestCase(2, 4, 20, 2)]
+    [TestCase(3, 4, 20, 0)]
+    [TestCase(4, 4, 20, 4)]
+    [TestCase(1, 5, 5, 0)]
+    [TestCase(2, 5, 5, 0)]
+    [TestCase(3, 5, 5, 0)]
+    [TestCase(4, 5, 5, 0)]
+    public void ClosedSince_Example2_TheChangeEachDayIsClosedSince(int after, int month, int day, int expected)
+    {
+        var all = new[] { C1, C2, C3, C4 };
+
+        var since = ClosedPeriod.ClosedSince(all[..after], new DateOnly(2026, month, day));
+
+        since.ShouldBe(expected == 0 ? null : all[expected - 1].ChangedAt);
+    }
+
+    [Test]
+    public void ClosedSince_WithNoChange_NoDayHasAnInstant()
+    {
+        ClosedPeriod.ClosedSince([], new DateOnly(2026, 3, 20)).ShouldBeNull();
+        ClosedPeriod.ClosedSince([], DateOnly.MinValue).ShouldBeNull();
+    }
+
+    [Test]
+    public void ClosedSince_ADayAfterTheCloseDate_HasNone()
+    {
+        ClosedPeriod.ClosedSince([C1], new DateOnly(2026, 3, 31)).ShouldBe(C1.ChangedAt);
+        ClosedPeriod.ClosedSince([C1], new DateOnly(2026, 4, 1)).ShouldBeNull();
+    }
+
+    [Test]
+    public void ClosedSince_AReopeningToTheDayItself_KeepsTheInstant()
+    {
+        (DateOnly? ClosedThroughAfter, DateTimeOffset ChangedAt) reopen = (new DateOnly(2026, 4, 10), At(2026, 5, 20, 3, 0, 0));
+
+        ClosedPeriod.ClosedSince([C1, C2, reopen], new DateOnly(2026, 4, 10)).ShouldBe(C2.ChangedAt);
+    }
+
+    [Test]
+    public void ClosedSince_AReopeningToNone_AndANewClose_GiveTheInstantOfTheNewClose()
+    {
+        (DateOnly? ClosedThroughAfter, DateTimeOffset ChangedAt) none = (null, At(2026, 5, 20, 3, 0, 0));
+        (DateOnly? ClosedThroughAfter, DateTimeOffset ChangedAt) close = (new DateOnly(2026, 3, 31), At(2026, 5, 21, 2, 0, 0));
+
+        ClosedPeriod.ClosedSince([C1, none], new DateOnly(2026, 3, 20)).ShouldBeNull();
+        ClosedPeriod.ClosedSince([C1, none, close], new DateOnly(2026, 3, 20)).ShouldBe(close.ChangedAt);
+    }
+
+    [Test]
+    public void ClosedSince_OfTwoClosedDays_TheEarlierIsNeverClosedSinceALaterInstant()
+    {
+        var all = new[] { C1, C2, C3, C4 };
+        for (var after = 1; after <= all.Length; after++)
+        {
+            var changes = all[..after];
+            DateTimeOffset? previous = null;
+            for (var day = new DateOnly(2026, 3, 1); day <= new DateOnly(2026, 5, 10); day = day.AddDays(1))
+            {
+                if (ClosedPeriod.ClosedSince(changes, day) is not { } since)
+                {
+                    continue;
+                }
+
+                if (previous is { } earlier)
+                {
+                    earlier.ShouldBeLessThanOrEqualTo(since, $"after C{after}, {day}");
+                }
+
+                previous = since;
+            }
+        }
+    }
+
     private static DateTimeOffset At(int year, int month, int day, int hour, int minute, int second) =>
         new(year, month, day, hour, minute, second, TimeSpan.Zero);
 }
