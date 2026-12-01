@@ -42,8 +42,14 @@ public sealed class FxRateStore(ApplicationDbContext db, TimeProvider time) : IF
         var target = to.Trim().ToUpperInvariant();
         var date = DateOnly.FromDateTime(asOf.UtcDateTime);
 
-        var row = await db.FxRates.AsNoTracking()
-            .Where(rate => rate.BaseCurrency == source && rate.QuoteCurrency == target && rate.AsOfDate <= date)
+        var rows = db.FxRates.AsNoTracking()
+            .Where(rate => rate.BaseCurrency == source && rate.QuoteCurrency == target && rate.AsOfDate <= date);
+        if (storedBefore is { } cut)
+        {
+            rows = rows.Where(rate => rate.FetchedAt < cut);
+        }
+
+        var row = await rows
             .OrderByDescending(rate => rate.AsOfDate)
             .Select(rate => new FxRateReading(rate.Rate, rate.AsOfDate, rate.Source))
             .FirstOrDefaultAsync(cancellationToken);
