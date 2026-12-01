@@ -53,8 +53,9 @@ public sealed class FxRateHistorySyncJob(
                 var rows = Storable(code, records, floor, yesterday, active);
                 if (rows.Count > 0)
                 {
-                    // R15: the rows of one base in one write.
-                    await store.UpsertAsync(rows, now, cancellationToken);
+                    // R15: the rows of one base in one write. Closed-day-market-data R9: stamped with the time read just
+                    // before it, so that a row of a closed day is late from the close on, not from the start of the run.
+                    await store.UpsertAsync(rows, time.GetUtcNow(), cancellationToken);
                 }
             }
             catch (Exception exception) when (exception is not OperationCanceledException || !cancellationToken.IsCancellationRequested)
