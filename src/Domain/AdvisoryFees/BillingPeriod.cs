@@ -4,5 +4,6 @@ namespace MyWealthV2.Domain.AdvisoryFees;
 public static class BillingPeriod
 {
     /// <summary>R3, R30: the last day of the latest calendar month that ended on or before <paramref name="day"/>.</summary>
-    public static DateOnly LastEndOnOrBefore(DateOnly day) => default;
+    public static DateOnly LastEndOnOrBefore(DateOnly day) =>
+        day.Day == DateTime.DaysInMonth(day.Year, day.Month) ? day : new DateOnly(day.Year, day.Month, 1).AddDays(-1);
 }
