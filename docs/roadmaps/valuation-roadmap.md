@@ -3,7 +3,7 @@ title: Historical valuation roadmap
 status: note
 language: en
 created: 2026-11-25
-updated: 2026-11-30
+updated: 2026-12-01
 related:
   - ../future-plans.md
   - ../function-plan.md
@@ -165,7 +165,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 | --- | --- |
 | Cost and unrealised gain on a past day, tax lots, cost in NZD | Cost and unrealised gain on a past day are closed by [cost-on-a-past-day.md](../features/cost-on-a-past-day.md) (ledger replay roadmap LR5, accepted 2026-11-30), in the quote currency. Tax lots and cost in NZD stay out: the cost in NZD the threshold test of step 6 needs is a read of its own ([fif-roadmap.md](fif-roadmap.md) §1.2, TR3, [tax-cost-threshold.md](../features/tax-cost-threshold.md)) |
 | Period close | Accepted as [period-close](../features/period-close.md) (LR6 of [ledger-replay-roadmap.md](ledger-replay-roadmap.md), 2026-11-30): a close date per Tenant, not later than the last final day, after which the position and the cost of a closed day of an External account no longer change. The valuation run stores the closed days of External accounts, and a reopening has a floor at the latest stored day of an External account: [closed-day-valuations](../features/closed-day-valuations.md), accepted (2026-11-30) |
-| Changing a stored valuation after a late or corrected price | Not planned. Decide with step 4, which has to say what happens to a fee when its base changes |
+| Changing a stored valuation after a late or corrected price | Not planned. Decide with step 4, which has to say what happens to a fee when its base changes. A late price or rate row is left out of the read of a closed day, so a stored closed day and its read stay equal: [closed-day-market-data](../features/closed-day-market-data.md), accepted (2026-12-01) |
 | Which movements are external flows, and gross or net of fees | Step 5 |
 | Which exchange rates Inland Revenue accepts for the FIF conversions, and the boundary of the tax year in New Zealand time | Step 6: [fif-roadmap.md](fif-roadmap.md) Q3 and Q4 (decided 2026-11-27). The rate of the day from `FxRates`, with no second rate set; the tax year is cut in New Zealand time, and H2 stays as it is for every other feature |
 | Income earned but not posted, as part of a value | Left out of the first version (Q8); revisit in step 5 |

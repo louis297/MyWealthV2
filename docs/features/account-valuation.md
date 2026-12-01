@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -184,11 +184,11 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R9 | **Price.** `IMarketData.TryGetPriceDetail(instrument, d)`: the stored row with the latest `AsOfDate` on or before `d` (instrument-prices R6), with its date and source. It is the unadjusted close (market-data-history R7), in the Instrument's quote currency. An inactive Instrument is read like any other. |
-| R10 | **Rate.** Only when the Instrument's quote currency is not the Account's currency: `IFxRate.GetRateDetailAsync(quote currency, Account currency, d)`, the stored row of that directed pair with the latest `AsOfDate` on or before `d`, with its date and source. The rate reads "Account currency per 1 unit of the quote currency", the direction of a sell fill (buy-sell R12). The inverse pair is not used. The same currency needs no rate. |
+| R9 | **Price.** `IMarketData.TryGetPriceDetail(instrument, d)`: the stored row with the latest `AsOfDate` on or before `d` (instrument-prices R6), with its date and source. For a closed day of the Account's Tenant, among the rows stored before the instant the day is closed since only: a late row is left out ([closed-day-market-data](closed-day-market-data.md) R5, R6). It is the unadjusted close (market-data-history R7), in the Instrument's quote currency. An inactive Instrument is read like any other. |
+| R10 | **Rate.** Only when the Instrument's quote currency is not the Account's currency: `IFxRate.GetRateDetailAsync(quote currency, Account currency, d)`, the stored row of that directed pair with the latest `AsOfDate` on or before `d`, with its date and source; for a closed day of the Account's Tenant, the newest such row that is not late (closed-day-market-data R5). The rate reads "Account currency per 1 unit of the quote currency", the direction of a sell fill (buy-sell R12). The inverse pair is not used. The same currency needs no rate. |
 | R11 | **Age limit.** A price or a rate is **fresh** for day `d` when `d` minus its `AsOfDate` is at most 4 calendar days (`ValuationRules.MaxAgeDays`), the limit of orders R10 and fx-conversions R10 (roadmap Q4). One limit for prices and rates. It covers a weekend with a holiday on each side. A longer closure of a market leaves its holdings not valued from the fifth day. |
 | R12 | **No source.** The read uses stored rows only and never calls a price or rate source (instrument-prices R9, fx-rates R10). |
-| R13 | **When a valuation can still change.** A row dated today or yesterday may be updated (market-data-history R5), and more Transactions may be booked today, and on a Custodial account on yesterday too ([outside-date-booking](outside-date-booking.md) R11). So the valuation of today or of yesterday may differ on the next read. For a day two or more days back the rows are final: the valuation of a Custodial account changes only when a missing price or rate row is inserted later, or when a corporate action with an earlier ex-date is posted (R18). The response carries no "final" mark. A stored valuation is made only for such a day: the day before yesterday or earlier ([valuation-run.md](valuation-run.md) R4), and on an External account only for a closed day ([closed-day-valuations](closed-day-valuations.md) R3). The cost of a past day of a Custodial account does not change once the day is not open, also after a later reverse or a ledger replay ([cost-on-a-past-day.md](cost-on-a-past-day.md) R12). |
+| R13 | **When a valuation can still change.** A row dated today or yesterday may be updated (market-data-history R5), and more Transactions may be booked today, and on a Custodial account on yesterday too ([outside-date-booking](outside-date-booking.md) R11). So the valuation of today or of yesterday may differ on the next read. For a day two or more days back the rows are final: the valuation of a Custodial account changes only when a missing price or rate row is inserted later, or when a corporate action with an earlier ex-date is posted (R18). A closed day no longer changes with a missing row inserted later: it is a late row for that day, and the read leaves it out ([closed-day-market-data](closed-day-market-data.md) R10). The response carries no "final" mark. A stored valuation is made only for such a day: the day before yesterday or earlier ([valuation-run.md](valuation-run.md) R4), and on an External account only for a closed day ([closed-day-valuations](closed-day-valuations.md) R3). The cost of a past day of a Custodial account does not change once the day is not open, also after a later reverse or a ledger replay ([cost-on-a-past-day.md](cost-on-a-past-day.md) R12). |
 
 ### 4.4 Lines and totals
 
@@ -499,3 +499,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [period-close.md](period-close.md) | R8: the position of a closed day of an External account no longer changes. "Still open": the follow-ups of a closed day |
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R8, R13: the position of a day of a Custodial account can change while the day is open, and not after |
 | 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | R8, R13: a closed day of an External account is stored, and the read can then differ from it only by a late price or rate row. "Still open" |
+| 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R9, R10: the row of a closed day is the newest that is not late. R13: a closed day no longer changes with a late row |

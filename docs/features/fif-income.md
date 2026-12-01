@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-28
-last_updated: 2026-11-28
+last_updated: 2026-12-01
 related:
   - ../roadmaps/fif-roadmap.md
   - ../future-plans.md
@@ -314,7 +314,7 @@ Reasons of R23:
 | ID | Rule |
 | --- | --- |
 | R26 | **Fields.** The item gains `fifIncome`: `{ rate, fdr, cv, lower, complete, incomplete }`. `fdr` is `{ openingValue, amount, peakHoldingAmount, quickSaleGainAmount, quickSaleAdjustment, income }`: the sums over the computed tax holdings, the adjustment of R20 and the FDR income; `quickSaleGainAmount` is the sum as it is, also below zero. `cv` is `{ amount, income }`: the sum of R21 and the CV income. `lower` is `Fdr`, `Cv` or `Equal`. `incomplete` is a list of `{ reason, instrumentId }`. When R23 gives no totals, `fdr`, `cv` and `lower` are `null`. A tax holding gains `fifIncome`: `{ status, reason, fdr, quickSale, cv }` with `status` `Computed`, `NotComputed` or `NotRequired`; `reason` is `null` unless the status is `NotComputed`; the other three are `null` unless it is `Computed`. `fdr` is `{ openingValue, amount }`. `quickSale` is `{ openingQuantity, peakQuantity, closingQuantity, peakHoldingDifferential, purchasedQuantity, purchaseCost, averageCost, peakHoldingAmount, matchedQuantity, proceeds, dividends, cost, gainAmount, matches, sales, dividendShares }`; a match is `{ purchaseSequence, saleSequence, quantity }`; a sale is `{ sequence, quantity, matchedQuantity, amount, proceeds }`; a dividend share is `{ sequence, amount, heldQuantity, matchedQuantity, share }`. Each `sequence` is that of the event in `events`; every quantity is a comparable quantity. `sales` lists every sale of the year and `dividendShares` every dividend with a share above 0. `cv` is `{ openingValue, closingValue, sales, dividends, purchases, amount }`. Every amount is in NZD with NZD's decimal places. §8.1 shows each shape. Every caller who may read the Customer sees every field. |
-| R27 | **Still a ledger read.** tax-year-events R32 holds: an entry backdated on an External account into the tax year, a Transaction of the year reversed later, or a price or rate row inserted later changes the next answer (roadmap Q15). A backdated entry in an earlier tax year changes the opening quantity and so the FDR amount. Nothing is marked as final. For a closed tax year only a price or a rate inserted later, a change of an Instrument's classification and a reopening change the answer ([closed-tax-year.md](closed-tax-year.md) R6, R7). |
+| R27 | **Still a ledger read.** tax-year-events R32 holds: an entry backdated on an External account into the tax year, a Transaction of the year reversed later, or a price or rate row inserted later changes the next answer (roadmap Q15). A backdated entry in an earlier tax year changes the opening quantity and so the FDR amount. Nothing is marked as final. For a closed tax year only a change of an Instrument's classification and a reopening change the answer ([closed-tax-year.md](closed-tax-year.md) R6, R7; [closed-day-market-data](closed-day-market-data.md) R12). |
 
 Policies: none added.
 
@@ -691,3 +691,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [income-summary.md](income-summary.md) | §2 Out and "Still open": the income summary is that spec; the TR6 line goes |
 | 2026-11-30 | [period-close.md](period-close.md) | "Still open": period close exists; the printed statement about a later run is unchanged until its follow-up. No rule changed |
 | 2026-11-30 | [closed-tax-year.md](closed-tax-year.md) | R27: for a closed tax year only a price or a rate, a classification and a reopening change the answer. "Still open" |
+| 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R27: for a closed tax year only a classification and a reopening change the answer |

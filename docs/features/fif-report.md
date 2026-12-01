@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-28
-last_updated: 2026-11-28
+last_updated: 2026-12-01
 related:
   - ../roadmaps/fif-roadmap.md
   - ../future-plans.md
@@ -325,7 +325,7 @@ Statements of R16, in this order:
 | 4 | "Held elsewhere: recorded by your adviser from outside statements. The platform has not checked these figures." | A tax holding has the notice `ExternalFigures`. The sentence is that of custody-mode-grouping R15, word for word |
 | 5 | "Both methods are shown. A person uses one method for all the holdings the totals cover in a tax year. The choice is yours." | Always |
 | 6 | "Amounts in another currency are converted to New Zealand dollars at the exchange rate of their day. Section 8 lists every price and rate used." | Always |
-| 7 | "This report shows the ledger as it was read at the time above. A report made later for the same tax year can differ, when a transaction is entered, changed in date or reversed after that time, or when a price or a rate is added." | The tax year is not closed. For a closed tax year, the sentence of [closed-tax-year.md](closed-tax-year.md) R9 in its place, with the close date of the one read |
+| 7 | "This report shows the ledger as it was read at the time above. A report made later for the same tax year can differ, when a transaction is entered, changed in date or reversed after that time, or when a price or a rate is added." | The tax year is not closed. For a closed tax year, the sentence of [closed-tax-year.md](closed-tax-year.md) R9 in its place, with the close date of the one read; it no longer names a price or a rate ([closed-day-market-data](closed-day-market-data.md) R13) |
 
 Sources for the statements: S1 p.4 and S2 ¶4, ¶5 for 2; roadmap §4 for 3; S1 p.14 and S2 ¶16, as fif-income R19 cites them, for 5; tax-year-events R18 for 6; roadmap Q15 for 7. Statement 2 is the platform's summary of the two sources, not a quotation.
 
@@ -725,3 +725,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [income-summary.md](income-summary.md) | §2 Out, point 12 and "Still open": the income summary is that spec, no longer TR6. "Found while writing": the form and the return guide were read there. No rule and no word of the PDF changes |
 | 2026-11-30 | [period-close.md](period-close.md) | "Still open": period close exists; the printed statement about a later run is unchanged until its follow-up. No rule changed |
 | 2026-11-30 | [closed-tax-year.md](closed-tax-year.md) | R9: the two fields come from the one read. R15: the header line. R16: the two forms of statement 7 and their source. §2 Out and "Still open" |
+| 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R16: the closed form of statement 7 no longer names a price or a rate |

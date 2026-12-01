@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-11-29
+updated: 2026-12-01
 related:
   - README.md
   - glossary.md
@@ -787,7 +787,7 @@ One close date per Tenant. No Transaction is written with a `bookedAt` before th
 | `Tenant.ClosedThrough`, `Tenant.ChangeCloseDate` | Aggregate members (§4.1) | A date or none; the one method that changes it returns its record |
 | `CloseDateChange` | Entity | Tenant, PublicId, `Kind`, `ClosedThroughBefore`, `ClosedThroughAfter`, `Note`, the person, `ChangedAt`. Built only by `Tenant.ChangeCloseDate`; never changed |
 | `CloseDateChangeKind` | Enum | `Close` (0), `Reopen` (1) |
-| `ClosedPeriod` | Static | `Contains(closedThrough, instant)`: the instant is before `LedgerDay.End(closedThrough)`; `false` with no close date. `OpensAt(closedThrough)`: 00:00 UTC of the day after. `CoversTaxYear(closedThrough, taxYear)`: `TaxYear.End(taxYear)` is not after `LedgerDay.End(closedThrough)`, the closed tax year; `false` with no close date ([features/closed-tax-year.md](features/closed-tax-year.md) R3). Reads no clock and no store |
+| `ClosedPeriod` | Static | `Contains(closedThrough, instant)`: the instant is before `LedgerDay.End(closedThrough)`; `false` with no close date. `OpensAt(closedThrough)`: 00:00 UTC of the day after. `CoversTaxYear(closedThrough, taxYear)`: `TaxYear.End(taxYear)` is not after `LedgerDay.End(closedThrough)`, the closed tax year; `false` with no close date ([features/closed-tax-year.md](features/closed-tax-year.md) R3). `ClosedSince(changes, day)`: the `ChangedAt` of the earliest close date change from which on every change has a `ClosedThroughAfter` of `day` or later, the close that last took the day into the closed period; none when the day is not closed ([features/closed-day-market-data.md](features/closed-day-market-data.md) R3). Reads no clock and no store |
 
 Invariants: a `Close` has a date after and a date before that is earlier or none; a `Reopen` has a date before, a date after that is earlier or none, and a note; when a change is accepted its date after is not later than the last final day. The `Transaction` factories and `Reverse` do not know the close date; the handlers check it (period-close R14, R19, R20).
 
@@ -860,6 +860,7 @@ One row per change. The text of each change is in git (`git log -p -- docs/domai
 | 2026-11-30 | Booking on the outside date, [features/outside-date-booking.md](features/outside-date-booking.md). §8.22: `LedgerDay.Last`. §8.26: `LedgerReplayCause.Entry` with no person. §8.28: `OpenDays`, `OutsideDateBooking` |
 | 2026-11-30 | Stored valuations of closed days, [features/closed-day-valuations.md](features/closed-day-valuations.md). §4.1: the floor in `Tenant.ChangeCloseDate`. §8.5: `ValuedThrough` and `MarkValued(day, closedThrough)` on both custody modes. §8.23: `ValuationRules.FirstDay` and `LastDay`; a stored valuation of an External account. No entity or event |
 | 2026-11-30 | Closed tax year, [features/closed-tax-year.md](features/closed-tax-year.md). §8.24: `CustomerTaxYear.ClosedThrough` and `Closed`. §8.27: `ClosedPeriod.CoversTaxYear`. No entity or event |
+| 2026-12-01 | Prices and rates of a closed day, [features/closed-day-market-data.md](features/closed-day-market-data.md). §8.27: `ClosedPeriod.ClosedSince`. No entity or event |
 
 ---
 

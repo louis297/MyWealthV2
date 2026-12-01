@@ -1,6 +1,6 @@
 ---
 title: Prices and rates of a closed day
-status: review
+status: accepted
 phase: 2
 language: en
 owner: ""
@@ -43,7 +43,7 @@ This slice makes a closed day keep the prices and the rates it had when it was c
 
 New: `ClosedPeriod.ClosedSince`; one optional parameter on `IMarketData.TryGetPriceDetail` and on `IFxRate.GetRateDetailAsync`; a second sentence for the statement of a closed tax year on the FIF report and on the income summary. Changed: the valuation of a day, the tax year read and the fold of funds under management read a closed day with the rows stored before it was closed; `fx-rate-history-sync` reads the time before each write. No script, route, field, permission, problem code, domain event, job, setting or portal page. No row is refused, changed or deleted, and nothing is stored.
 
-**Status is `review` (2026-12-01).** It is not a build contract. The twelve points of §11 wait for confirmation. The docs listed in §12 are changed when it is accepted.
+**Status is `accepted` (2026-12-01).** The twelve points of §11 were confirmed on 2026-12-01, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
 
 ---
 
@@ -258,7 +258,7 @@ Invariants:
 
 Domain events: none.
 
-[domain-model.md](../domain-model.md) gets the member (§12).
+[domain-model.md](../domain-model.md) has the member (§12).
 
 ---
 
@@ -390,9 +390,9 @@ No new ADR. [ADR 0019](../adr/0019-fx-rate-source-and-refresh.md) keeps its deci
 | The two tax reports | The closed form of the statement no longer names a price or a rate |
 | Script, routes, fields, permissions, problem codes, events, jobs, settings | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Confirmed on 2026-12-01, every one as recommended. Each point states the recommendation, written into the rules above, and the alternative that was not taken.
 
 1. **The guard is on the read, not on the insert** (R2, R5). This refines the roadmap row, which says "a guard on price and rate rows". Recommended: `FxRates` has no Tenant and a close date is one Tenant's. A store that kept a row out because a day is closed would need one date for the platform, and the close of one Tenant would then leave every other Tenant without a rate, also after the history floor date moves back or a currency is activated. On the read each Tenant keeps its own closed days, an open day and another Tenant get the full history, and one rule serves both tables. Alternative: the two stores skip a missing row dated in a closed period, per Instrument's Tenant for a price and by the latest close date of any Tenant for a rate.
 2. **The instant is worked out from the close date changes; nothing is stored** (R3). Recommended: the changes are already the record of every close, they are never changed, and a Tenant has few. Alternative: a column on the Tenant with one instant, which is wrong for a day that an earlier close took in (example 2); or a table with one row per closed day.
@@ -432,7 +432,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted.
+Made when this spec was accepted (2026-12-01). Each doc was changed in place.
 
 | Doc | Change |
 | --- | --- |

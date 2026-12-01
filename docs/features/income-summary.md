@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-28
-last_updated: 2026-11-29
+last_updated: 2026-12-01
 related:
   - ../roadmaps/fif-roadmap.md
   - ../future-plans.md
@@ -225,7 +225,7 @@ What the example shows:
 | ID | Rule |
 | --- | --- |
 | R20 | **What is read.** The generator calls `CustomerTaxLedger.ReadAsync` once, for the Customer and the tax year of the snapshot, and takes the platform time just before the call as `ledgerReadAt`. It also reads the Tenant's name, the Customer's name and tax residency, and the names of the Customer's Accounts. Every figure of the PDF is a figure of `interest`, of `income` or of a `Dividend` event of that one read. The report computes no figure of its own, not a sum and not a count. |
-| R21 | **A read, and one stored copy.** As fif-report R10 and R11: generation writes the result file and the status of its execution and nothing else; the PDF is the only stored copy and prints what it used (R29, R30); the execution has no `asOf`; a later request is a new execution and can differ (roadmap Q15, T9). For a closed tax year only a rate added later, a holding classified differently and a reopening make it differ ([closed-tax-year.md](closed-tax-year.md) R7). |
+| R21 | **A read, and one stored copy.** As fif-report R10 and R11: generation writes the result file and the status of its execution and nothing else; the PDF is the only stored copy and prints what it used (R29, R30); the execution has no `asOf`; a later request is a new execution and can differ (roadmap Q15, T9). For a closed tax year only a holding classified differently and a reopening make it differ ([closed-tax-year.md](closed-tax-year.md) R7; [closed-day-market-data](closed-day-market-data.md) R12). |
 | R22 | **Complete.** The report is complete when `income.complete` is `true` (R11). An incomplete report is still made, and its execution is `Succeeded`. The first page says "Incomplete", section 7 says what is missing, and every page says "Incomplete" in its footer. Whether the tax year or the FIF report of the same year is complete does not matter here. |
 | R23 | **Times and figures.** As fif-report R13 and R14: every instant is printed in New Zealand time as `yyyy-MM-dd HH:mm` by `NewZealandTime`; a date with no zone (the date of a rate, the days of a period) is printed as it is; an NZD figure has NZD's decimal places and no currency code; a figure in another currency has its decimal places and its code; no thousands separator; a rate has up to 8 decimal places and no trailing zeros; a figure that is `null` is printed as "not available", never as 0 and never as an empty cell. |
 
@@ -258,7 +258,7 @@ Statements of R25, in this order:
 | 5 | "A payment is in the tax year in which it reached your account. Interest earned in March and paid in April is in the next tax year." | Always |
 | 6 | "Amounts in another currency are converted to New Zealand dollars at the exchange rate of their day. Section 6 lists every rate used." | Always |
 | 7 | "This report is not a form of Inland Revenue and not a withholding tax certificate. The payer of a dividend or of interest may send you a statement of its own." | Always |
-| 8 | "This report shows the ledger as it was read at the time above. A report made later for the same tax year can differ, when a payment is entered, changed in date or reversed after that time, or when a rate is added." | The tax year is not closed. For a closed tax year, the sentence of [closed-tax-year.md](closed-tax-year.md) R10 in its place, with the close date of the one read |
+| 8 | "This report shows the ledger as it was read at the time above. A report made later for the same tax year can differ, when a payment is entered, changed in date or reversed after that time, or when a rate is added." | The tax year is not closed. For a closed tax year, the sentence of [closed-tax-year.md](closed-tax-year.md) R10 in its place, with the close date of the one read; it no longer names a rate ([closed-day-market-data](closed-day-market-data.md) R13) |
 
 Sources for the statements: S3 p.23 for the transitional resident in 2; S6 for the different return in 2; R4 for 5; R5 for 6; S3 p.16, "The interest payer will usually send you a RWT withholding certificate or similar statement", and p.17, "will send you a dividend statement", for 7; roadmap Q15 for 8.
 
@@ -695,3 +695,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-11-30 | [closed-tax-year.md](closed-tax-year.md) | R21: a later request can differ, by its R7 for a closed tax year. R24: the header line. R25: the two forms of statement 8 and their source. "Still open" |
+| 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R21: a rate added later no longer makes a closed tax year differ. R25: the closed form of statement 8 no longer names a rate |

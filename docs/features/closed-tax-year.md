@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-30
-last_updated: 2026-11-30
+last_updated: 2026-12-01
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../roadmaps/fif-roadmap.md
@@ -87,7 +87,7 @@ Every tax year before a closed one is closed too.
 | --- | --- | --- | --- | --- | --- |
 | 1 | Thu 2 Apr 2026 | The first day tax year 2026 can be read (tax-year-events R4). The Tenant has no close date | `false` | `null` | "Ledger not closed: this tax year is not closed." and the statement as it is today |
 | 2 | Fri 10 Apr | A TenantAdmin closed through 31 March | `true` | `2026-03-31` | "Ledger closed through 2026-03-31 (UTC): this tax year is closed." and the statement of a closed tax year |
-| 3 | Mon 13 Apr | The price job inserted a bar of 31 March for `TTT` that the source had not had | `true` | `2026-03-31` | The same two lines. The closing value differs from the report of 10 April, as its statement said it could |
+| 3 | Mon 13 Apr | The price job inserted a bar of 31 March for `TTT` that the source had not had | `true` | `2026-03-31` | The same two lines. The closing value is that of the report of 10 April: the bar is a late row for 31 March ([closed-day-market-data](closed-day-market-data.md) R12) |
 | 4 | Mon 20 Apr | The TenantAdmin moved the close date back to 28 February, with a note | `false` | `2026-02-28` | "Ledger closed through 2026-02-28 (UTC): this tax year is not closed." and the statement as it is today |
 | 5 | Tue 21 Apr | The TenantAdmin closed through 31 March again | `true` | `2026-03-31` | As row 2 |
 
@@ -115,7 +115,7 @@ What the examples show:
 - A tax year marked as final or as reported. Nothing is stored: not on the Tenant, not on a report execution, not in a table of tax years (R7)
 - Refusing or warning about a report of a tax year that is not closed (R11)
 - A floor on a reopening because a report was made (period-close point 7). A reopening is bounded only by stored valuations ([closed-day-valuations](closed-day-valuations.md) R15, landed)
-- A guard on a price or a rate row inserted later (roadmap LF3), and a guard on a change of an Instrument's classification
+- A guard on a change of an Instrument's classification. A guard on a price or a rate row inserted later (roadmap LF3) is [closed-day-market-data](closed-day-market-data.md) (accepted 2026-12-01)
 - A close date per Customer, or a close by tax year (period-close R5, R6)
 - A change to the statement of a tax year that is not closed (§11 point 8)
 - A closed mark on a day of a valuation, on a Transaction, or on the ledger check (roadmap LF11)
@@ -152,7 +152,7 @@ What the examples show:
 | R4 | **The two fields.** The item of the tax year read gains `closed`, a boolean by R3, and `closedThrough`, the close date of the Tenant as `yyyy-MM-dd`, or `null` when there is none. Both say what was true at the instant the ledger was read (R5). `closedThrough` is given whether or not the tax year is closed. |
 | R5 | **One instant.** `CustomerTaxLedger.ReadAsync` reads the close date and the whole ledger of the read in one database transaction at SNAPSHOT, as the ledger check does (ledger-check R26). So the answer is the ledger of one instant, and the mark belongs to it: when `closed` is `true`, every Transaction that is booked in the tax year, or before it, is in the answer. An entry dated into the closed period is committed before the close is (period-close R15), so the snapshot of a closed tax year has it. The read still takes no lock and writes nothing (tax-year-events R2). `ledgerReadAt` stays the platform time taken just before the read. |
 | R6 | **What `closed` means.** While the tax year stays closed, the read of `Y` gets no new Transaction and loses none: no entry is dated into the closed period, no Transaction booked there is reversed by hand, and a broken trade there is held (period-close R13, R20, R22). So the tax events of `Y`, their quantities, the opening and the closing quantity, the peak, the dividends and the interest items no longer change, on either custody mode (period-close R25). The tax cost at the start of `Y` rests on the tax events of earlier tax years, which are closed too (R3), so the steps of the threshold test no longer change either. A deposit or a payout that a flow takes back gives no tax event and no income item (period-close R23, tax-year-events R17). A ledger repair restates the stored cost of a leg, which no tax figure reads (tax-year-events R19). |
-| R7 | **What `closed` does not mean.** It is not "final", and nothing is stored. Three things still change the answer for a closed tax year. (a) A price or a rate row inserted later: a figure that was `null` gets a value, an opening or a closing value changes, and so can the outcome of the threshold test and FIF income (tax-year-events R21, R22, R32). (b) A change of the classification of an Instrument for `Y` or for an earlier tax year: the treatment of the tax holding, what is valued, the tax cost and the groups of the income summary follow it (instrument-tax-attributes R18). (c) A reopening: the TenantAdmin moves the close date back, and from then on the tax year is not closed (period-close R8). The mark is worked out on each read. No row remembers that a tax year was closed or that a report was made for it. |
+| R7 | **What `closed` does not mean.** It is not "final", and nothing is stored. Two things still change the answer for a closed tax year. (a) A price or a rate row inserted later no longer does: it is a late row for its closed day, and the read leaves it out, so a figure that was `null` stays so and no value changes ([closed-day-market-data](closed-day-market-data.md) R12, R14). (b) A change of the classification of an Instrument for `Y` or for an earlier tax year: the treatment of the tax holding, what is valued, the tax cost and the groups of the income summary follow it (instrument-tax-attributes R18). (c) A reopening: the TenantAdmin moves the close date back, and from then on the tax year is not closed (period-close R8). The mark is worked out on each read. No row remembers that a tax year was closed or that a report was made for it. |
 
 ### 4.3 The two reports
 
@@ -176,8 +176,8 @@ The statement of a closed tax year:
 
 | Report | Statement |
 | --- | --- |
-| FIF report, statement 7 | "This report shows the ledger as it was read at the time above. The ledger is closed through {closedThrough} (UTC), which covers this tax year. While it stays closed, no transaction of this tax year or of an earlier one can be entered, changed in date or reversed. A report made later for the same tax year can still differ when a price or a rate is added, when a holding is classified differently, or when the period is opened again." |
-| Income summary, statement 8 | "This report shows the ledger as it was read at the time above. The ledger is closed through {closedThrough} (UTC), which covers this tax year. While it stays closed, no payment of this tax year can be entered, changed in date or reversed. A report made later for the same tax year can still differ when a rate is added, when a holding is classified differently, or when the period is opened again." |
+| FIF report, statement 7 | "This report shows the ledger as it was read at the time above. The ledger is closed through {closedThrough} (UTC), which covers this tax year. While it stays closed, no transaction of this tax year or of an earlier one can be entered, changed in date or reversed, and a price or a rate that is added later is not used. A report made later for the same tax year can still differ when a holding is classified differently, or when the period is opened again." |
+| Income summary, statement 8 | "This report shows the ledger as it was read at the time above. The ledger is closed through {closedThrough} (UTC), which covers this tax year. While it stays closed, no payment of this tax year can be entered, changed in date or reversed, and a rate that is added later is not used. A report made later for the same tax year can still differ when a holding is classified differently, or when the period is opened again." |
 
 `{closedThrough}` is printed as `yyyy-MM-dd`, a date with no zone (fif-report R13); "(UTC)" is part of the sentence.
 
@@ -380,7 +380,7 @@ Confirmed on 2026-11-30, every one as recommended. Each point states the recomme
 
 Still open, not this slice:
 
-- A guard on price and rate rows of a closed day (roadmap LF3), which would remove the first cause of R7
+- A guard on price and rate rows of a closed day (roadmap LF3), which removes the first cause of R7: [closed-day-market-data](closed-day-market-data.md) (accepted 2026-12-01)
 - A record of a classification as it was when a tax year was closed
 - A `closed` field on a report execution
 - A mark beside a closed tax year in the report forms of both portals (roadmap PA11, PC4)
@@ -413,3 +413,13 @@ Made when this spec was accepted (2026-11-30). Each doc was changed in place.
 ## 13. Suggested commits
 
 Removed when the slice landed (2026-11-30). The commits are in git.
+
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/closed-tax-year.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R7: cause (a) is removed. R9, R10 and the statement table: the closed form no longer names a price or a rate. Example 2 row 3. §2 Out and "Still open" |
