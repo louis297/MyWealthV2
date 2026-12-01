@@ -84,7 +84,8 @@ public class AdvisoryFeeRun : BaseAuditableEntity
         }
 
         if (accountsProcessed < 0 || accountsFailed < 0 || daysAccrued < 0 || daysIncomplete < 0
-            || accountsFailed > accountsProcessed || daysIncomplete > daysAccrued)
+            || accountsFailed > accountsProcessed || daysIncomplete > daysAccrued
+            || chargesCreated < 0 || collectionsPosted < 0)
         {
             throw new DomainException("The counts of an advisory fee run are not valid.");
         }
@@ -93,6 +94,8 @@ public class AdvisoryFeeRun : BaseAuditableEntity
         AccountsFailed = accountsFailed;
         DaysAccrued = daysAccrued;
         DaysIncomplete = daysIncomplete;
+        ChargesCreated = chargesCreated;
+        CollectionsPosted = collectionsPosted;
         CompletedAt = completedAt;
     }
 }

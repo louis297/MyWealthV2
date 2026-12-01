@@ -49,6 +49,8 @@ public class RunAdvisoryFees(
         var failed = 0;
         var days = 0;
         var incomplete = 0;
+        var charges = 0;
+        var collections = 0;
         foreach (var accountId in accountIds)
         {
             db.ClearTrackedChanges();
@@ -60,6 +62,9 @@ public class RunAdvisoryFees(
             }
 
             var result = await accountAdvisoryFee.AccrueThroughAsync(account, throughDate, run, cancellationToken);
+            // Advisory-fee-collection R23: an account bills and collects also on a run that accrues no day for it.
+            charges += result.ChargesCreated;
+            collections += result.CollectionsPosted;
             if (!result.HadDays)
             {
                 continue;
@@ -80,7 +85,7 @@ public class RunAdvisoryFees(
 
         db.ClearTrackedChanges();
         var stored = await db.AdvisoryFeeRuns.IgnoreQueryFilters().SingleAsync(row => row.Id == runId, cancellationToken);
-        stored.Complete(processed, failed, days, incomplete, time.GetUtcNow());
+        stored.Complete(processed, failed, days, incomplete, time.GetUtcNow(), charges, collections);
         await db.SaveChangesAsync(cancellationToken);
         return stored;
     }

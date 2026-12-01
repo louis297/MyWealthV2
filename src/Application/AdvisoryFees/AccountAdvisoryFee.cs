@@ -1,10 +1,13 @@
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Transactions;
 using MyWealthV2.Application.Valuations;
 using MyWealthV2.Domain.AdvisoryFees;
+using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Valuations;
+using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Application.AdvisoryFees;
 
@@ -14,8 +17,9 @@ namespace MyWealthV2.Application.AdvisoryFees;
 /// accrued-through date, the day after the latest completed closure, the account's first day and the first day of the
 /// Tenant's earliest schedule in the currency) to <c>last</c> (the earlier of the through date and the valued-through
 /// date) is accrued on the total of its stored valuation, at the schedule that applies to it, and the accrued-through
-/// date moves to <c>last</c>. Then the complete months are billed (advisory-fee-collection R3–R6). A day is accrued
-/// once and a row billed once, whoever asks. A failure rolls the account back and is returned, not thrown (R20).
+/// date moves to <c>last</c>. Then the complete months are billed (advisory-fee-collection R3–R6) and the unpaid
+/// charges are collected from the cash that is not reserved (R8–R11). A day is accrued once, a row billed once and
+/// cash taken once, whoever asks. A failure rolls the account back and is returned, not thrown (R20).
 /// </summary>
 public class AccountAdvisoryFee(IApplicationDbContext db, ICurrencyCatalog currencies, TimeProvider time) : IAccountAdvisoryFee
 {
@@ -41,7 +45,9 @@ public class AccountAdvisoryFee(IApplicationDbContext db, ICurrencyCatalog curre
                 var accrued = await AccrueAsync(locked, throughDate, run, current => day = current, token);
                 day = null;
                 var charges = await BillAsync(locked, run, token);
-                result = new AccruedDays(accrued.HadDays, accrued.Accrued, accrued.Incomplete, ChargesCreated: charges);
+                var collections = await CollectAsync(locked, run, token);
+                result = new AccruedDays(
+                    accrued.HadDays, accrued.Accrued, accrued.Incomplete, ChargesCreated: charges, CollectionsPosted: collections);
             }, cancellationToken);
             return result;
         }
@@ -157,6 +163,57 @@ public class AccountAdvisoryFee(IApplicationDbContext db, ICurrencyCatalog curre
 
         await db.SaveChangesAsync(token);
         return 1;
+    }
+
+    /// <summary>
+    /// Advisory-fee-collection R8–R11: the collectable cash, read once, pays the charges with an unpaid part, the oldest
+    /// first, each with its own <c>Fee</c> Transaction booked at the platform time, until none is left. Returns the
+    /// number of Transactions posted.
+    /// </summary>
+    private async Task<int> CollectAsync(Account locked, AdvisoryFeeRun run, CancellationToken token)
+    {
+        var charges = await db.AdvisoryFeeCharges.IgnoreQueryFilters()
+            .Where(charge => charge.TenantId == locked.TenantId
+                             && charge.AccountId == locked.Id
+                             && charge.CollectedAmount + charge.WaivedAmount < charge.Amount)
+            .OrderBy(charge => charge.PeriodTo)
+            .ThenBy(charge => charge.Id)
+            .ToListAsync(token);
+        if (charges.Count == 0)
+        {
+            return 0;
+        }
+
+        var places = currencies.TryGet(locked.Currency)?.DecimalPlaces ?? 2;
+        var left = AvailableCash.Collectable(
+            await TransactionCash.SumAsync(db, locked.Id, token), await AccountCash.ReservedAsync(db, locked.Id, token), places);
+        var posted = 0;
+        foreach (var charge in charges)
+        {
+            var amount = Math.Min(charge.Unpaid, left);
+            if (amount <= 0m)
+            {
+                break;
+            }
+
+            var fee = Transaction.PostAdvisoryFee(
+                locked.TenantId, locked.Id, locked.Currency, places, charge, amount, time.GetUtcNow(),
+                TransactionSource.AdvisoryFeeRun(run.PublicId));
+            // R10: the worker's system name for the daily job; the auditing interceptor keeps the person of a manual run.
+            fee.CreatedBy = SystemActor.Name;
+            foreach (var leg in fee.CashLegs)
+            {
+                leg.CreatedBy = SystemActor.Name;
+            }
+
+            db.Transactions.Add(fee);
+            charge.Collect(amount);
+            left -= amount;
+            posted++;
+        }
+
+        await db.SaveChangesAsync(token);
+        return posted;
     }
 
     /// <summary>R17, R19: the first day the account may be accrued for.</summary>
