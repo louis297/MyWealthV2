@@ -34,7 +34,7 @@ internal static class AvailableCashGuard
         }
 
         var reserved = await AccountCash.ReservedAsync(db, account.Id, cancellationToken);
-        if (AvailableCash.Allows(cashSumAfter, reserved))
+        if (AvailableCash.Allows(cashSumAfter, reserved, 0m))
         {
             return;
         }

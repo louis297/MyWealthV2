@@ -92,10 +92,10 @@ public sealed class AccountDto
         DepositReference = account.DepositReference?.Value,
         CashBalance = cashBalance,
         ReservedCash = reservedCash,
-        AvailableCash = Domain.Custody.AvailableCash.Of(cashBalance, reservedCash),
+        AvailableCash = Domain.Custody.AvailableCash.Of(cashBalance, reservedCash, 0m),
         UnsettledCash = unsettledCash,
         WithdrawableCash = account.CustodyMode == Domain.Enums.CustodyMode.Custodial
-            ? Domain.Custody.AvailableCash.Withdrawable(cashBalance, reservedCash, unsettledCash)
+            ? Domain.Custody.AvailableCash.Withdrawable(cashBalance, reservedCash, 0m, unsettledCash)
             : cashBalance,
         Status = account.Status.ToString(),
         IsActive = account.IsActive,

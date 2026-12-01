@@ -42,7 +42,7 @@ internal static class WithdrawableCashGuard
         }
 
         var reserved = await AccountCash.ReservedAsync(db, account.Id, cancellationToken);
-        if (!AvailableCash.Allows(cashSumAfter, reserved) || AvailableCash.AllowsLeaving(cashSumAfter, reserved, unsettled))
+        if (!AvailableCash.Allows(cashSumAfter, reserved, 0m) || AvailableCash.AllowsLeaving(cashSumAfter, reserved, 0m, unsettled))
         {
             return;
         }

@@ -37,9 +37,9 @@ public class GetAccountCashBalanceQueryHandler(IApplicationDbContext db, ICurren
         var reserved = await AccountCash.ReservedAsync(db, row.Id, cancellationToken);
         var unsettled = await AccountCash.UnsettledAsync(db, row.Id, cancellationToken);
         return new AccountCashBalanceDto(
-            row.PublicId, row.Currency, cashBalance, reserved, Domain.Custody.AvailableCash.Of(cashBalance, reserved), unsettled,
+            row.PublicId, row.Currency, cashBalance, reserved, Domain.Custody.AvailableCash.Of(cashBalance, reserved, 0m), unsettled,
             row.CustodyMode == CustodyMode.Custodial
-                ? Domain.Custody.AvailableCash.Withdrawable(cashBalance, reserved, unsettled)
+                ? Domain.Custody.AvailableCash.Withdrawable(cashBalance, reserved, 0m, unsettled)
                 : cashBalance);
     }
 }

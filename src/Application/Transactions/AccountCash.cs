@@ -47,7 +47,7 @@ internal static class AccountCash
     }
 
     public static async Task<decimal> AvailableAsync(IApplicationDbContext db, int accountId, CancellationToken cancellationToken) =>
-        AvailableCash.Of(await SumAsync(db, accountId, cancellationToken), await ReservedAsync(db, accountId, cancellationToken));
+        AvailableCash.Of(await SumAsync(db, accountId, cancellationToken), await ReservedAsync(db, accountId, cancellationToken), 0m);
 
     /// <summary>
     /// Orders R44: the unsettled cash of an Account: the sum, over its posted sell fills that are not settled, of the
