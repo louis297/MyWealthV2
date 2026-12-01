@@ -28,7 +28,5 @@ export function taxYearLabel(taxYear: number): string {
  * `yyyy-MM-dd` dates with no zone, so the comparison is one of two strings (adviser-portal-closed-tax-year TY2).
  */
 export function isTaxYearClosed(taxYear: number, closedThrough: string | null): boolean {
-  void taxYear;
-  void closedThrough;
-  return false;
+  return closedThrough !== null && closedThrough >= `${taxYear}-03-31`;
 }
