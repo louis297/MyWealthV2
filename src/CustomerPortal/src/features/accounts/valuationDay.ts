@@ -29,8 +29,11 @@ export function dayRefusal(date: string, now: Date = new Date()): string | null 
   return date > today ? `Choose ${today} or earlier. Days are UTC days, and it is ${today} in UTC now.` : null;
 }
 
-/** VD4: the stored valuation for a stored day of a Custodial account; else the valuation read. */
+/**
+ * C54 (VD4 as stored days SD4 changed it): the stored valuation for a stored day of an account of either custody mode;
+ * else the valuation read. The choice reads `valuedThrough` alone.
+ */
 export function readsStored(account: { custodyMode: string; valuedThrough?: string | null }, day: string): boolean {
   const valuedThrough = account.valuedThrough ?? null;
-  return account.custodyMode === "Custodial" && valuedThrough !== null && day <= valuedThrough;
+  return valuedThrough !== null && day <= valuedThrough;
 }
