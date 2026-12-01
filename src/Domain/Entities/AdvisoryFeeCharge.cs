@@ -50,4 +50,17 @@ public class AdvisoryFeeCharge : BaseAuditableEntity
 
     /// <summary>R5: what is neither collected nor waived; never below 0.</summary>
     public decimal Unpaid => Amount - CollectedAmount - WaivedAmount;
+
+    /// <summary>R4, R5: the charge of <paramref name="rows"/>, the accrual rows of <paramref name="account"/> that are
+    /// billed together, for the run <paramref name="runId"/>. None when there is no row or the amount rounds to 0. The
+    /// only way to build one.</summary>
+    public static AdvisoryFeeCharge? Bill(
+        Account account, IReadOnlyList<AdvisoryFeeAccrual> rows, int runId, int decimalPlaces, DateTimeOffset at) =>
+        throw new NotImplementedException();
+
+    /// <summary>R9: <paramref name="amount"/> was collected by a <c>Fee</c> Transaction.</summary>
+    public void Collect(decimal amount) => throw new NotImplementedException();
+
+    /// <summary>R22: a TenantAdmin gives up all that is unpaid, with a note; once.</summary>
+    public void Waive(int userId, string note, DateTimeOffset at) => throw new NotImplementedException();
 }
