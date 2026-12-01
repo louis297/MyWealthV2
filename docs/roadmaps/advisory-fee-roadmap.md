@@ -3,12 +3,13 @@ title: Advisory fee roadmap
 status: note
 language: en
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-02
 related:
   - ../future-plans.md
   - valuation-roadmap.md
   - custodial-roadmap.md
   - ../features/advisory-fee-accrual.md
+  - ../features/advisory-fee-collection.md
   - ../features/trade-fees.md
   - ../features/interest-run.md
   - ../features/valuation-run.md
@@ -152,6 +153,7 @@ Schedule in NZD, marginal bands: 1.00 % up to 500,000; 0.75 % from 500,000 to 1,
 - **Also decide:** Q1 (billing period), Q3 (GST), Q4 (a minimum fee), Q5 (waiving), Q9 (an unpaid fee on an assigned account), Q10 (whether a run may take unsettled cash), the order in which a run takes the unpaid fee and the new fee when cash covers only part (recommended: the oldest first).
 - **Amends:** withdrawals (R21, R35–R36), orders (the reservation of a buy order), internal-transfers, fx-conversions, portfolios and rebalances (a plan with available cash below 0 buys nothing), posting (the new type), transaction-source, trade-fees (the standalone fee and fee kind), bank-reconciliation (the new kind), reports (the Customer Transactions report shows the type), api-design (the available cash invariant).
 - **Worked example:** §4.1, and a run after two missed months, a run with an open withdrawal reserved, a run with nothing accrued.
+- **Spec:** [advisory-fee-collection](../features/advisory-fee-collection.md) (`review`, 2026-12-02; not a build contract). What it proposes: a calendar month as the billing period (Q1); an **advisory fee charge** per Account, written once a month is accrued in full, as the rounded sum of its accruals; a collection by every daily run from the cash that is not reserved, unsettled proceeds included (Q10), the oldest charge first, as a Transaction of type `Fee` with one `Fee` cash leg of fee kind `Advisory` and source `AdvisoryFeeRun`; the unpaid advisory fee outside the ledger and taken off available cash for every write a person starts, never for cash coming in and not for a fill or a recall the platform books; a rebalance that pays the fee of an assigned account because its plan starts from available cash (Q9); a TenantAdmin waiving the unpaid part of a charge with a note (Q5); no minimum fee (Q4); the known difference `AdvisoryFees`. It adds no GST amount and proposes GST as an item of its own (Q3), refuses an account closure while a fee is unpaid until AF3, and adds no page. It differs from this plan in three places, which are corrected here when it is accepted: the unpaid fee is taken by the next run, not next month (§4.1); a run posts one Transaction per charge, so it may post two for an Account (P5); the run totals are per currency. Its worked example is its §1.1. Its twenty points wait for an answer.
 
 ### AF3. The fee at account closure
 
@@ -209,16 +211,16 @@ Schedule in NZD, marginal bands: 1.00 % up to 500,000; 0.75 % from 500,000 to 1,
 
 | # | Question | Recommendation | First needed by |
 | --- | --- | --- | --- |
-| Q1 | Billing period: calendar month or calendar quarter? | Calendar month (UTC), as the interest run (interest-run R21). Smaller amounts leave less unpaid. A month is posted once its last day is stored, early in the next month | AF2 |
+| Q1 | Billing period: calendar month or calendar quarter? | Calendar month (UTC), as the interest run (interest-run R21). Smaller amounts leave less unpaid. A month is posted once its last day is stored, early in the next month | AF2: proposed as recommended (advisory-fee-collection R2, R3, point 1) |
 | Q2 | A day whose stored valuation is incomplete (an unpriced holding) | Accrue on the stored total as it is, and mark the accrual. The unpriced holding adds nothing, so the fee is never too high; the stored day never changes, so it is never recomputed | AF1: decided as recommended, 2026-12-01 (advisory-fee-accrual R15, point 2) |
-| Q3 | GST on the advisory fee | Read the GST Act and Inland Revenue's guidance when AF2 is written (whether advice is part of an exempt financial service). If GST applies, the spec decides whether it is a second leg or part of the fee detail. No rate is settled here. Until then a rate and an accrual are amounts before GST (P10), so the answer changes no stored row | AF2 |
-| Q4 | A minimum fee per period or per year | Not in the first version | AF2 |
-| Q5 | Can an unpaid fee be waived by hand? | Yes, by a TenantAdmin, with a note, recorded on the unpaid fee. No Transaction, because the unpaid fee was never in the ledger | AF2 |
+| Q3 | GST on the advisory fee | Read the GST Act and Inland Revenue's guidance when AF2 is written (whether advice is part of an exempt financial service). If GST applies, the spec decides whether it is a second leg or part of the fee detail. No rate is settled here. Until then a rate and an accrual are amounts before GST (P10), so the answer changes no stored row | AF2: read on 2026-12-02 (Inland Revenue IS0052 and section 3(1)(l) of the GST Act). Advice is outside the exemption and arranging is inside it, and a fee that covers both is apportioned, so the answer differs by firm. Proposed: no GST amount in AF2, and GST as an item of its own with a Tenant setting (advisory-fee-collection R7, point 13) |
+| Q4 | A minimum fee per period or per year | Not in the first version | AF2: proposed as recommended (advisory-fee-collection R7, point 12) |
+| Q5 | Can an unpaid fee be waived by hand? | Yes, by a TenantAdmin, with a note, recorded on the unpaid fee. No Transaction, because the unpaid fee was never in the ledger | AF2: proposed as recommended, for the whole unpaid part of one charge (advisory-fee-collection R22, point 11) |
 | Q6 | The days after the last stored valuation at a closure (at most two), the days an account is closing, and the days a reopened account was Closed | Not charged. A closing account is not accrued, as it earns no interest (account-closure R11); when its closure is cancelled the next run accrues the days in between. A closure charges through `ValuedThrough`, and no day up to the day it completed is accrued afterwards, so a reopened account starts again the day after. The alternative, a live valuation read for the last days, breaks P1 | AF1: decided as recommended for the accrual, 2026-12-01 (advisory-fee-accrual R18, R19, point 3). AF3 for what a closure collects |
 | Q7 | One spec for AF1 and AF2, as interest-run did? | Two. AF2 changes available cash across six accepted specs; AF1 adds no change to them | AF1: decided as recommended, 2026-12-01 (advisory-fee-accrual point 1) |
 | Q8 | How does a Customer read the rates (§3)? | Through the Account: a read of the rates that apply to one account, with `accounts.read`. No `fees.read` for a Customer, so the trade fee schedules stay as they are | AF1: decided as recommended, 2026-12-01 (advisory-fee-accrual R27, point 4) |
-| Q9 | An unpaid fee on an account with an Active portfolio assignment, where only a rebalance trades | The plan of a rebalance takes the unpaid fee off the value it invests, so the next rebalance an Adviser starts sells enough to pay it. No rebalance starts by itself (future-plans §2) | AF2 |
-| Q10 | May a run take cash that a sale has not settled yet (available cash), or only withdrawable cash? | Available cash: the fee stays in the trust account until the firm moves it out (D9). The firm must then not move out more than has settled, which the fee sweep (§6) has to respect | AF2 |
+| Q9 | An unpaid fee on an account with an Active portfolio assignment, where only a rebalance trades | The plan of a rebalance takes the unpaid fee off the value it invests, so the next rebalance an Adviser starts sells enough to pay it. No rebalance starts by itself (future-plans §2) | AF2: proposed as recommended; it follows from available cash and needs no planner rule (advisory-fee-collection R20, point 9) |
+| Q10 | May a run take cash that a sale has not settled yet (available cash), or only withdrawable cash? | Available cash: the fee stays in the trust account until the firm moves it out (D9). The firm must then not move out more than has settled, which the fee sweep (§6) has to respect | AF2: proposed as recommended (advisory-fee-collection R8, point 5) |
 
 ---
 
@@ -229,7 +231,7 @@ Each step depends only on earlier steps.
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
 | 1 | AF1 advisory fee schedule and daily accrual | "Which schedule applies to which Account" (trade-fees §2 Out) | [advisory-fee-accrual](../features/advisory-fee-accrual.md) | accepted and landed 2026-12-01 |
-| 2 | AF2 fee run, posting and the unpaid fee | "A standalone `Fee` transaction type" and "fee kinds other than `Brokerage`" (trade-fees §2 Out) | — | not opened |
+| 2 | AF2 fee run, posting and the unpaid fee | "A standalone `Fee` transaction type" and "fee kinds other than `Brokerage`" (trade-fees §2 Out) | [advisory-fee-collection](../features/advisory-fee-collection.md) | opened 2026-12-02; in `review`, not a build contract |
 | 3 | AF3 the fee at account closure | "A final advisory fee" (account-closure §2 Out) | — | not opened |
 | 4 | AF4 pages | "Other fee kinds and their tabs" (adviser-portal-fees, Out) | — | not opened |
 
