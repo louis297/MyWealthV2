@@ -40,7 +40,16 @@ A TenantAdmin sets, per currency, an **advisory fee schedule**: marginal bands o
 
 New: tables `AdvisoryFeeSchedules`, `AdvisoryFeeBands`, `AdvisoryFeeAccruals` and `AdvisoryFeeRuns`, and `Accounts.AdvisoryFeeAccruedThrough`, in script `0070_advisory_fee_accruals.sql`; permissions `advisory-fee-runs.read` and `advisory-fee-runs.start`; routes `/fees/advisory-schedules` (with a preview), `/fees/advisory-runs`, `GET /accounts/{accountId}/advisory-fee-accruals` and `GET /accounts/{accountId}/advisory-fee-schedule`; `accruedAdvisoryFee` and `advisoryFeeAccruedThrough` on the account item; problem code `advisory_fee_schedule_in_effect`; the `worker` job `advisory-fee-run` on the new queue `advisory-fee`; two `TestSeed` schedules. No Transaction, cash leg, fee kind, `TransactionType`, source kind, domain event, port, setting or simulator change. No change to available cash. No portal page.
 
-**Status is `accepted` (2026-12-01).** It is a build contract. The eighteen points of §11 were confirmed as recommended on 2026-12-01.
+**Status is `accepted` (2026-12-01), landed 2026-12-01.** It is a build contract. The eighteen points of §11 were confirmed as recommended on 2026-12-01.
+
+Notes from landing:
+
+- §5: `AdvisoryFeeSchedule`, `AdvisoryFeeBand`, `AdvisoryFeeAccrual`, `AdvisoryFeeRun` are in `src/Domain/Entities`. `AccrualFor(total)` returns `DailyAdvisoryFee(Amount, EffectiveRatePercent)` and the static `AdvisoryFeeSchedule.Preview(bands, value)` returns `AdvisoryFeePreview`, both in `src/Domain/AdvisoryFees`; the preview and an accrual share one private calculation. `AdvisoryFeeAccrual.From` takes the run's internal id. The domain exception is `AdvisoryFeeScheduleInEffectException`; the problem is `AdvisoryFeeScheduleInEffectProblem`.
+- §7: the schedule commands, queries and the preview are in `src/Application/Fees/AdvisorySchedules`, with today as the cut-off date (`AdvisoryFeeScheduleRules.Today`) and the band checks of `TradeFeeScheduleRules.CheckBands`. `IAccountAdvisoryFee`, `IRunAdvisoryFees`, `StartAdvisoryFeeRun`, the run reads and the two account reads are in `src/Application/AdvisoryFees`. The two account reads find the Account with `ValuationAccounts.FindAsync`, as the stored valuations do.
+- R17: `AccountAdvisoryFee` takes the Account's first day from `ValuationRules.FirstDay` and the latest completed closure from `ValuationDays.LastClosuresAsync`; a missing stored valuation of a day between `first` and `last` is the failure of R20.
+- R22: `AdvisoryFeeRunJob` and `AdvisoryFeeRunRecurringJob` are in `src/Infrastructure/AdvisoryFees`.
+- §10: the domain cases are in `Domain.UnitTests/AdvisoryFees` and `Ledger/OpenDaysTests`. The functional cases are in `Application.FunctionalTests/AdvisoryFees`: §1.1 run by run is `AccountAdvisoryFeeTests` (on `IAccountAdvisoryFee`), and R18–R21 are `AdvisoryFeeRunTests` (on `IRunAdvisoryFees`). The world `AdvisoryFeeWorld` moves the days of §1.1 back 364 days, so each keeps its weekday and is final; it writes the schedules and the stored valuations as rows and moves `ValuedThrough` as the valuation run would. The job and the seed cases are `AppliedSchema/AdvisoryFeeRunJobTests` and `TestSeedAdvisoryFeeTests`; the schema cases are `AppliedSchema/AdvisoryFeeAccrualsSchemaTests` and the tenant composite keys.
+- Not tested as its own case: "a later price changes nothing" (R15, R16). No code path updates or deletes an accrual row or a stored valuation, so there is nothing to call.
 
 ---
 
@@ -701,16 +710,4 @@ Made when this spec was accepted (2026-12-01):
 
 ## 13. Suggested commits
 
-Removed when the slice lands. Each line is one behaviour: a red commit, then a green commit, plus a refactor commit when it changes files. The tree compiles after every commit.
-
-1. Script `0070_advisory_fee_accruals.sql`, the EF mappings and the schema tests (§6.1)
-2. Domain: `AdvisoryFeeSchedule` (shape, `AccrualFor`, `Preview`, in effect), `AdvisoryFeeAccrual.From`, `AdvisoryFeeRun`, `Account.MarkAdvisoryFeeAccrued` (§5)
-3. The schedule commands and queries with the cut-off date and the problem code, with the cross-tenant tests (R1–R9)
-4. The preview (R10–R12)
-5. `AccountAdvisoryFee`: one account through a date, §1.1 (R13–R17)
-6. Which accounts, a completed closure and a failure; `RunAdvisoryFees` and the stored run (R18–R21)
-7. The two permissions, the manual run and the run reads (R1, R23, R28)
-8. The daily job `advisory-fee-run` (R22)
-9. The account item, the accrual rows and the rates of an account, with the cross-tenant tests (R25–R27, R30)
-10. The open day reads the new date (R24)
-11. `TestSeed` schedules (§9.1)
+Removed when the slice landed (2026-12-01). The commits are in git.

@@ -136,7 +136,7 @@ Schedule in NZD, marginal bands: 1.00 % up to 500,000; 0.75 % from 500,000 to 1,
 - **Amends:** trade-fees (`FeeBands` reuse, the second resource under `/fees`), outside-date-booking R6, valuation-run (a new reader of its rows), accounts (the account item and the two reads under the Account).
 - **Between AF1 and AF2:** accruals are stored and nothing collects them. The first run of AF2 posts every accrual not yet posted, whatever its month. A firm that sets a schedule after AF1 lands is charging from that day.
 - **Worked example:** one account over 40 days across a month end, with a deposit, a buy, a day with an unpriced holding, and a schedule that takes effect mid-way.
-- **Spec:** [advisory-fee-accrual](../features/advisory-fee-accrual.md) (`accepted`, 2026-12-01). What it decides: the schedule under `/fees/advisory-schedules` with a preview, a row in effect from its first day; the accrual of each Open Custodial account that is not closing, on the total of each stored valuation, Actual/365 to 8 decimals, stored once and never changed; an incomplete day accrued as stored, with a mark (Q2); nothing accrued up to a completed closure afterwards (Q6); the accruals and the rates of an account read with `accounts.read`, the Customer included (Q8); a stored run under `/fees/advisory-runs`, daily at 13:30 UTC through the last final day, and a SystemAdmin trigger. It posts nothing and adds no page. Its worked example is its §1.1. Its eighteen points were confirmed as recommended on 2026-12-01.
+- **Spec:** [advisory-fee-accrual](../features/advisory-fee-accrual.md) (`accepted`, 2026-12-01; landed 2026-12-01). What it decides: the schedule under `/fees/advisory-schedules` with a preview, a row in effect from its first day; the accrual of each Open Custodial account that is not closing, on the total of each stored valuation, Actual/365 to 8 decimals, stored once and never changed; an incomplete day accrued as stored, with a mark (Q2); nothing accrued up to a completed closure afterwards (Q6); the accruals and the rates of an account read with `accounts.read`, the Customer included (Q8); a stored run under `/fees/advisory-runs`, daily at 13:30 UTC through the last final day, and a SystemAdmin trigger. It posts nothing and adds no page. Its worked example is its §1.1. Its eighteen points were confirmed as recommended on 2026-12-01.
 
 ### AF2. Fee run, posting and the unpaid fee
 
@@ -228,7 +228,7 @@ Each step depends only on earlier steps.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
-| 1 | AF1 advisory fee schedule and daily accrual | "Which schedule applies to which Account" (trade-fees §2 Out) | [advisory-fee-accrual](../features/advisory-fee-accrual.md) | accepted 2026-12-01 |
+| 1 | AF1 advisory fee schedule and daily accrual | "Which schedule applies to which Account" (trade-fees §2 Out) | [advisory-fee-accrual](../features/advisory-fee-accrual.md) | accepted and landed 2026-12-01 |
 | 2 | AF2 fee run, posting and the unpaid fee | "A standalone `Fee` transaction type" and "fee kinds other than `Brokerage`" (trade-fees §2 Out) | — | not opened |
 | 3 | AF3 the fee at account closure | "A final advisory fee" (account-closure §2 Out) | — | not opened |
 | 4 | AF4 pages | "Other fee kinds and their tabs" (adviser-portal-fees, Out) | — | not opened |
