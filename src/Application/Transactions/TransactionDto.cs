@@ -47,6 +47,10 @@ public sealed class TransactionDto
     /// <summary>The period an interest posting pays, on the posting and its Reversal; otherwise null (interest-run R34).</summary>
     public TransactionInterestDto? Interest { get; init; }
 
+    /// <summary>The advisory fee charge a <c>Fee</c> Transaction collected for; otherwise null
+    /// (advisory-fee-collection R29).</summary>
+    public TransactionAdvisoryFeeDto? AdvisoryFee { get; init; }
+
     /// <summary>The event behind an entitlement posting, on the posting and its Reversal; otherwise null
     /// (corporate-actions R37).</summary>
     public TransactionCorporateActionDto? CorporateAction { get; init; }
@@ -245,12 +249,30 @@ public sealed class TransactionCashDto
     public TransactionTaxDto? Tax { get; init; }
 }
 
+/// <summary>Advisory-fee-collection R29: the charge behind a <c>Fee</c> Transaction of kind <c>Advisory</c>.</summary>
+public sealed class TransactionAdvisoryFeeDto
+{
+    public required Guid ChargeId { get; init; }
+
+    public required string PeriodFrom { get; init; }
+
+    public required string PeriodTo { get; init; }
+
+    public required int Days { get; init; }
+
+    public required decimal ChargeAmount { get; init; }
+}
+
 /// <summary>A <c>Fee</c> leg's fee detail. <see cref="Amount"/> is in the quote currency (trade-fees R18).</summary>
 public sealed class TransactionFeeDto
 {
     public required string Kind { get; init; }
 
     public Guid? ScheduleId { get; init; }
+
+    /// <summary>Advisory-fee-collection R29: the advisory fee charge an <c>Advisory</c> fee collected for; null on any
+    /// other kind.</summary>
+    public Guid? ChargeId { get; init; }
 
     public required decimal BasisAmount { get; init; }
 
