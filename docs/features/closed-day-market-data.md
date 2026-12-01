@@ -43,7 +43,17 @@ This slice makes a closed day keep the prices and the rates it had when it was c
 
 New: `ClosedPeriod.ClosedSince`; one optional parameter on `IMarketData.TryGetPriceDetail` and on `IFxRate.GetRateDetailAsync`; a second sentence for the statement of a closed tax year on the FIF report and on the income summary. Changed: the valuation of a day, the tax year read and the fold of funds under management read a closed day with the rows stored before it was closed; `fx-rate-history-sync` reads the time before each write. No script, route, field, permission, problem code, domain event, job, setting or portal page. No row is refused, changed or deleted, and nothing is stored.
 
-**Status is `accepted` (2026-12-01).** The twelve points of §11 were confirmed on 2026-12-01, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. It has not landed.
+**Status is `accepted` (2026-12-01).** The twelve points of §11 were confirmed on 2026-12-01, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. Landed 2026-12-01.
+
+Notes from landing:
+
+- §5: `ClosedPeriod.ClosedSince(changes, day)` is in `src/Domain/Ledger/ClosedPeriod.cs`. It takes the changes as an `IReadOnlyList<(DateOnly? ClosedThroughAfter, DateTimeOffset ChangedAt)>`, oldest first, and walks back from the latest change while each has the day or later.
+- §7: `storedBefore` is the last optional parameter of both ports: `TryGetPriceDetail(instrumentId, asOf, storedBefore)` and `GetRateDetailAsync(from, to, asOf, cancellationToken, storedBefore)`, after the token, so every caller that does not read a closed day is unchanged. The stores add `FetchedAt < storedBefore` to the query they already ran.
+- §7: the helper is `ClosedDayCut` in `src/Application/PeriodClose/ClosedDayCut.cs`. `ReadAsync(db, tenantId, …)` reads the changes of the Tenant ordered by `ChangedAt`, then `Id`; `StoredBefore(day)` is `ClosedSince` of them. `ValueAccount.ForPositionAsync` reads the cut of `account.TenantId` on each call, so every caller of it is covered: the valuation read, the valuation run (inside each day's database transaction, after the Account lock and, for an External account, the shared lock on the Tenant row), the tax year values (inside the SNAPSHOT database transaction) and the Adviser Balances Report of a past date. R8's "one read serves every day of a request" holds for the tax year rates and the fold; `ValueAccount` reads the few rows once per position.
+- R7 c: `GetFundsUnderManagement` reads the cut once, filters the listed rows of each pair in memory by `fetchedAt`, and reads the row before the window once more for each distinct instant of the closed days of the range.
+- R9: `FxRateHistorySyncJob` passes `time.GetUtcNow()` to the write of each base; the time read at the start of the run still gives yesterday.
+- §10: the store cases are in `AppliedSchema/MarketDataReadTests` (Infrastructure.IntegrationTests), where the reads are tested; the `MarketData/` and `Fx/` folders hold the job tests. The functional cases are `Valuations/ClosedDayMarketDataTests`: the rows of example 1 are written with a `fetchedAt` before the close, and a late row is written after the close through the API, at the real time. Example 2 uses an External account with no stored day in place of a Tenant with Custodial accounts only: with no stored day there is no floor, so the reopening of C3 is accepted in the same way. R12 is in `TaxYears/ClosedTaxYearTests` with a USD account, R7 c in `NetWorth/FundsUnderManagementFoldTests`, R13 in `Reports/CustomerFifReportTests` and `Reports/CustomerIncomeSummaryReportTests` and in the PDF checks of `Reports/GenerateCustomerFifTests` and `Reports/GenerateCustomerIncomeSummaryTests`, and R9 in `Fx/FxRateHistorySyncJobTests`. The case of closed-day-valuations is `APriceInsertedLater_ChangesNeitherTheReadNorTheStoredDay`.
+- Not tested: a write in flight while a close is accepted (R9). The functional tests cannot interleave the two.
 
 ---
 
@@ -459,13 +469,4 @@ Made when this spec was accepted (2026-12-01). Each doc was changed in place.
 
 ## 13. Suggested commits
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. `ClosedPeriod.ClosedSince` (example 2).
-2. `storedBefore` on `TryGetPriceDetail` and on `GetRateDetailAsync`, in the two stores.
-3. The valuation of a closed day reads the rows it was closed with: `ClosedDayCut` and `ValueAccount` (example 1; R5–R8, R11).
-4. The tax year read: the rate of each amount (R12).
-5. The fold of funds under management (R7 c).
-6. The closed form of statement 7 and of statement 8 (R13).
-7. `fx-rate-history-sync` reads the time before each write (R9).
-8. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap rows, the indexes and the root README.
+Removed when the slice landed (2026-12-01). The commits are in git.
