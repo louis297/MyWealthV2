@@ -1,9 +1,13 @@
+import { useEffect, useState } from "react";
 import { Muted, Section } from "@/components/portal";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   type Account,
+  type AdvisoryFeeCharge,
   type AdvisoryFeeRates,
+  useGetAdvisoryFeeChargesQuery,
   useGetAdvisoryFeeScheduleQuery,
 } from "@/features/accounts/accountsApi";
 import { dayInSentence, formatMinor, formatMinorNumber, formatRoundedMinor } from "@/features/accounts/feeFormat";
@@ -55,6 +59,79 @@ function Rates({ rates, currency, label }: { rates: AdvisoryFeeRates; currency: 
       </Table>
       <p className="text-muted-foreground text-xs">Each rate is charged only on its part of the value.</p>
     </>
+  );
+}
+
+/** C64: the charges of the account, the latest period first, 12 to a read; "Show earlier" adds the next read. */
+function Charges({ account }: { account: Account }) {
+  const [page, setPage] = useState(1);
+  const [rows, setRows] = useState<AdvisoryFeeCharge[]>([]);
+  const read = useGetAdvisoryFeeChargesQuery({ id: account.id, page });
+  const data = read.data;
+
+  useEffect(() => {
+    if (data) {
+      setRows((current) => {
+        const known = new Set(current.map((item) => item.id));
+        return data.page === 1 ? data.items : [...current, ...data.items.filter((item) => !known.has(item.id))];
+      });
+    }
+  }, [data]);
+
+  if (!data && rows.length === 0) {
+    return null;
+  }
+  const money = (value: number) => formatMinor(value, account.currency);
+  return (
+    <div className="flex flex-col gap-2">
+      <h3 className="text-sm font-medium">Fees charged</h3>
+      {rows.length === 0 ? (
+        <Muted>No fee has been charged yet.</Muted>
+      ) : (
+        <>
+          <Table aria-label="Fees charged">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Period</TableHead>
+                <TableHead>Days</TableHead>
+                <TableHead>Average value</TableHead>
+                <TableHead>Fee</TableHead>
+                <TableHead>Paid</TableHead>
+                <TableHead>Still owed</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {rows.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>{`${item.periodFrom} to ${item.periodTo}`}</TableCell>
+                  <TableCell>{item.days}</TableCell>
+                  <TableCell>{money(item.averageValue)}</TableCell>
+                  <TableCell>
+                    {money(item.amount)}
+                    {item.waivedAmount > 0 ? (
+                      <p className="text-muted-foreground text-xs">
+                        {`${money(item.waivedAmount)} of this fee was waived by your adviser's firm.`}
+                      </p>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>{money(item.collectedAmount)}</TableCell>
+                  <TableCell>{item.unpaidAmount > 0 ? money(item.unpaidAmount) : "—"}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+          <p className="text-muted-foreground text-xs">
+            The fee of a period is the daily fees of its days added up. The average value is the average of the account's
+            value over those days.
+          </p>
+          {data && data.totalCount > rows.length ? (
+            <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setPage(page + 1)}>
+              Show earlier
+            </Button>
+          ) : null}
+        </>
+      )}
+    </div>
   );
 }
 
@@ -124,6 +201,8 @@ export function AdvisoryFeeSection({ account }: { account: Account }) {
               ) : null}
             </>
           ) : null}
+          {/* C64: an account that was never accrued has no charge, so the read is not sent. */}
+          {account.advisoryFeeAccruedThrough ? <Charges account={account} /> : null}
         </CardContent>
       </Card>
     </Section>

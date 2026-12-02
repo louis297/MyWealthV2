@@ -2425,7 +2425,7 @@ describe("Customer Portal advisory fees (customer-portal-advisory-fees C61–C67
     });
 
     const fee = await feeSection();
-    expect(fee.getByText("Fees charged")).toBeInTheDocument();
+    expect(await fee.findByText("Fees charged")).toBeInTheDocument();
     const table = await fee.findByRole("table", { name: "Fees charged" });
     expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
       "Period",
