@@ -80,7 +80,7 @@ The rule that distinguishes this slice: the rich seed produces data only through
 | R2 | **Development only.** In any environment other than Development, each command logs that the rich seed is Development-only, writes nothing and exits with code 1. |
 | R3 | **Nothing runs it automatically.** Not host start-up, not the AppHost on start, not a script or workflow. The two AppHost resources start only when a person starts them. |
 | R4 | **Once per database.** Each command first looks for its marker: on the platform the Adviser `rich-adviser-1@localhost` in tenant `demo`, in the simulator the marker of §4.7. When the marker exists it logs `Rich seed: already seeded` and exits with code 0, writing nothing. The platform side writes through many commands, each in its own transaction, so a failed run can leave part of its data; the log then says so and names the step, and a developer recreates the local database before running it again. |
-| R5 | **Order.** The simulator side runs first, then the platform side. Neither reads the other's database (ADR 0021 rules 2, 21, 22). The platform side does not wait for the worker: orders, payments, pulls and daily runs reach their later statuses when the worker next runs, usually within minutes (§9). |
+| R5 | **Order.** The simulator side runs first, then the platform side. Neither reads the other's database (ADR 0021 rules 2, 21, 22). The platform side does not wait for the worker: orders, payments and pulls reach their later statuses when the worker next runs, usually within minutes (§9). The valuation, interest and advisory fee runs do not wait for the worker either: the seed starts them itself (R30). |
 
 ### 4.2 Determinism and time
 
@@ -116,7 +116,7 @@ The rule that distinguishes this slice: the rich seed produces data only through
 | --- | --- |
 | R19 | **Accounts.** About twelve Custodial accounts in USD and NZD, the currencies with a client money account in the demo tenant. Each is written as a row with its opening day in the first half of the seed window, because `CreateAccount` opens an Account today. |
 | R20 | **History as rows.** The past of a Custodial account cannot be written through a flow: a flow books on an open day only, and no open day is before the day the Account was created ([outside-date-booking.md](outside-date-booking.md)). The seed therefore writes its funding, buys, sells and dividends as Transactions and Holdings rows, by the method `TestSeed` uses for its Custodial demo account. |
-| R21 | **Schedules in the past.** One interest rate schedule per currency from the first day of the window, and the advisory fee schedules `TestSeed` already writes, so the worker's interest and advisory fee runs accrue the past days of these accounts. A schedule with a past first day is written as a row, as `TestSeed` writes its advisory fee schedule, because the commands refuse it. |
+| R21 | **Schedules in the past.** One interest rate schedule per currency from the first day of the window, and the advisory fee schedules `TestSeed` already writes, so the interest and advisory fee runs of R30 accrue the past days of these accounts. A schedule with a past first day is written as a row, as `TestSeed` writes its advisory fee schedule, because the commands refuse it. |
 | R22 | **Prices and rates.** For every active instrument of the demo tenant and every currency pair `TestSeed` writes, one price per weekday and one rate per day over the seed window, only where no row of that instrument or pair and date exists. Each series is a random walk from the generator that stays within 40 % of its `TestSeed` opening value. A real bar the price job already stored is kept. |
 | R23 | **Ledger check.** After the rows of R19–R20 are written, the platform side runs the ledger check of the demo tenant. Any holding that differs or any cash balance below 0 makes the run fail with code 1. |
 
@@ -126,7 +126,8 @@ The rule that distinguishes this slice: the rich seed produces data only through
 | --- | --- |
 | R24 | **Through the commands.** Every item of this section is created and moved with the command a person uses, by the person the flow names: the Adviser to request, the TenantAdmin to approve, and the second demo TenantAdmin (`tenant-admin-b@localhost`) where a rule asks for a second person. |
 | R25 | **Coverage.** Each workflow of §9 gets at least one item in each status a person can reach without waiting for the worker. The statuses that only the worker or an outside party sets (a filled order, a paid withdrawal, a completed settlement, a stored run) come from the flows of the items the seed starts. |
-| R26 | **Period close.** The last step of the platform side closes the period through the last 31 March that is at least two days before `D`, with the note `Rich seed`. The closed days of External accounts are then stored by the valuation run ([closed-day-valuations.md](closed-day-valuations.md)), and a closed tax year is marked on the tax reports. |
+| R26 | **Period close.** After the items of R24–R25, the platform side closes the period through the last 31 March that is at least two days before `D`, with the note `Rich seed`. A closed tax year is then marked on the tax reports. The close does not hold back the runs of R30: the valuation run checks the close date only for External accounts, where a closed day is what it stores ([closed-day-valuations.md](closed-day-valuations.md)); the interest run and the advisory fee run do not read it, and both book what they pay or collect at the time of the run, outside the closed period. |
+| R30 | **Runs.** The last steps of the platform side start, as the Development SystemAdmin and with the commands a SystemAdmin uses, a valuation run of tenant `demo` through the last final day, then an interest run as of `D − 1`, then an advisory fee run through the last final day. Each runs at once, in that order, after the close of R26, so the past days of every Custodial account and the closed days of every External account are stored before the command exits. The worker's daily runs carry on from there. |
 
 ### 4.7 The simulator side
 
@@ -183,7 +184,7 @@ What the data is for: the page each part fills. Pages not listed are forms, whic
 
 | Page (Adviser Portal unless named) | Data |
 | --- | --- |
-| Dashboard; Customer Portal Dashboard | A year of stored valuations for Custodial accounts (R19–R22); External totals in six currencies |
+| Dashboard; Customer Portal Dashboard | A year of stored valuations for Custodial accounts and the closed days of External accounts (R19–R22, R26, R30); External totals in six currencies |
 | Customers, Advisers | 25 Customers, 4 Advisers, two pages of Customers, disabled people (R9–R12) |
 | Accounts, Account, Value on a day | Every account type and currency, a closed Account, edge amounts (R14, R17) |
 | Transactions, Transaction | About 1,500 rows, reversals (R16, R18) |
@@ -196,7 +197,7 @@ What the data is for: the page each part fills. Pages not listed are forms, whic
 | Corporate actions | Manual: announced, cancelled. From the simulator: announced, effective, cancelled (R27) |
 | Bank receipts, Bank reconciliation | Unmatched lines, a duplicate, a recall, charges and interest (R27); one reconciliation run per client money account |
 | Custody movements, Custodian reconciliation | Unmatched movements (R27); one reconciliation run per safekeeping account |
-| Interest rates, Interest runs; Fees, Advisory fee runs | Past schedules (R21); the daily runs catch up the past days |
+| Interest rates, Interest runs; Fees, Advisory fee runs | Past schedules (R21); one manual run of each kind that stores the past days (R30), then the worker's daily runs |
 | Account closure | One Custodial account closed with `RequestAccountClosure`, so a closure run exists |
 | Period close, Ledger check, Ledger replay records | A closed period (R26), a clean ledger check (R23), replay records (R18) |
 | Reports | Three reports requested, one schedule |
@@ -212,6 +213,7 @@ Tenant `demo2` keeps its sparse data for the empty states.
 | --- | --- |
 | Application.UnitTests (`Hosting/`) | `--seed-rich` as first argument is detected on `webapi` and on `simulator`; any other first argument, or `--seed-rich` later in the list, is not |
 | Infrastructure.IntegrationTests | On a database after `TestSeed`, at a small scale: one run creates the people, Accounts and Transactions of §4.3–§4.5, each status of §9 that the seed sets, and a ledger check with nothing listed |
+| Infrastructure.IntegrationTests | After the run, every Custodial account has a stored valuation for each day from its opening day through the last final day, its interest and advisory fee accrued through the same days, and every External account a stored valuation for each closed day; the three runs are manual runs by the Development SystemAdmin |
 | Infrastructure.IntegrationTests | A second run writes nothing and logs `already seeded` |
 | Infrastructure.IntegrationTests | Two runs on two fresh databases with the same seed number and the same run day give the same rows, compared without ids and server instants |
 | Infrastructure.IntegrationTests | Outside Development the command writes nothing and exits with code 1 |
@@ -239,8 +241,6 @@ Still open, not this slice:
 
 - Using the rich seed for the visitors' demo ([future-plans.md](../future-plans.md) §6): whether it runs outside Development, and how it fits a nightly reset
 - Hand-matched statement lines, which need the worker to have pulled the lines first
-- To confirm before acceptance: that the close of R26, made before the worker has caught up the past days of the Custodial accounts, does not stop the valuation, interest and advisory fee runs from storing those days. Period close R13 stops new Transactions in the closed period; the runs pay and collect at run time, so they should not be affected. If they are, R26 becomes a step the developer takes after the worker has caught up
-
 ### Changes to other docs (plan; made when this spec is accepted)
 
 - [glossary.md](../glossary.md): the *Rich seed* and *Seed window* rows, added with this draft, lose the word "Draft"
@@ -261,6 +261,6 @@ The repository should build after each commit. Agents split each line into red t
 3. People (R9–R13)
 4. External accounts and their history through the commands (R14–R18)
 5. Custodial accounts, past schedules, prices and rates, and the ledger check (R19–R23)
-6. Work in progress and period close (R24–R26)
+6. Work in progress, period close and the three runs (R24–R26, R30)
 7. The simulator side (R27–R29)
 8. The two AppHost resources (wiring, no logic)
