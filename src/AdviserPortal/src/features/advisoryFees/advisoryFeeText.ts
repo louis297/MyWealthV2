@@ -5,3 +5,14 @@ export const advisoryTabLine =
 /** FA7, FA9: a row in effect. */
 export const advisoryInEffectMessage =
   "This schedule has reached its first day, so it can't be changed. Add a new schedule with a later date instead.";
+
+/** FA11: the help of the effective-from field. */
+export const advisoryUtcDaysHelp =
+  "Dates are UTC days. A schedule from 1 Dec is used for the value of each account at the end of 1 Dec (UTC) and of every day after it. From that day on it cannot be changed.";
+
+/** FA11: the sentence under the form. */
+export const advisoryChargedFromLine =
+  "Accounts are charged from this date. The fee of a month is taken from the account's cash early in the next month. To stop charging, add a schedule with one band at 0%.";
+
+/** FA8: a stale rowVersion. */
+export const staleScheduleMessage = "Someone else changed this schedule. Reload to see the latest version.";

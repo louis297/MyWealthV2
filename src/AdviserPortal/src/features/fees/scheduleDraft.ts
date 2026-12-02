@@ -136,7 +136,8 @@ export function draftValues(draft: ScheduleDraft): ScheduleValues {
   };
 }
 
-const fieldKey = /^(quotecurrency|effectivefrom|minimum|cap|bands|bands\[\d+\]\.(from|ratepercent)|amounts|amounts\[\d+\])$/;
+const fieldKey =
+  /^(quotecurrency|currency|effectivefrom|minimum|cap|bands|bands\[\d+\]\.(from|ratepercent)|amounts|amounts\[\d+\]|values|values\[\d+\])$/;
 
 /**
  * Splits a failed call's problem into field errors (lower-cased keys) and the rest, which the page

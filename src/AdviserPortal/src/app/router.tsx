@@ -116,14 +116,14 @@ export const appRoutes: RouteObject[] = [
               { path: "trade", element: <FeesTradePage /> },
               { path: "trade/:id", element: <TradeScheduleDetailPage /> },
               { path: "advisory", element: <FeesAdvisoryPage /> },
-              { path: "advisory/new", element: <CreateAdvisorySchedulePage /> },
               { path: "advisory/:id", element: <AdvisoryScheduleDetailPage /> },
-              { path: "advisory/:id/edit", element: <EditAdvisorySchedulePage /> },
               {
                 element: <RoleGate allow={[roles.tenantAdmin]} />,
                 children: [
                   { path: "trade/new", element: <CreateTradeSchedulePage /> },
                   { path: "trade/:id/edit", element: <EditTradeSchedulePage /> },
+                  { path: "advisory/new", element: <CreateAdvisorySchedulePage /> },
+                  { path: "advisory/:id/edit", element: <EditAdvisorySchedulePage /> },
                 ],
               },
             ],
