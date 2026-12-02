@@ -8,6 +8,7 @@ import {
   type Activity,
   type CustomerOrder,
   useGetAccountOrdersQuery,
+  useGetAccountClosureQuery,
   useGetAccountQuery,
   useGetAccountWithdrawalsQuery,
   useGetAccountInKindTransfersQuery,
@@ -252,6 +253,13 @@ export function AccountDetailPage() {
   const withdrawals = useGetAccountWithdrawalsQuery(id, { skip: !custodial });
   const orders = useGetAccountOrdersQuery(id, { skip: !custodial });
   const transfers = useGetAccountInKindTransfersQuery(id, { skip: !custodial });
+  // customer-portal-advisory-fees C66: the advisory fee a closure took and waived, from the closure read.
+  const latestClosure = account.data?.closure;
+  const closureFee = useGetAccountClosureQuery(
+    { id, closureId: latestClosure?.id ?? "" },
+    // C67: an account held elsewhere sends none of the advisory fee reads.
+    { skip: !custodial || !latestClosure || !(latestClosure.status === "InProgress" || latestClosure.status === "Completed") },
+  );
 
   if (isNotFound(account.error)) {
     return <Muted>Not found</Muted>;
@@ -320,7 +328,22 @@ export function AccountDetailPage() {
     <Page>
       <PageHeading title={account.data.name} />
       {closingNote ? <p className="text-sm">{closingNote}</p> : null}
+      {closingNote && (closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
+        <p className="text-sm">
+          {`An advisory fee of ${formatPayout(closureFee.data?.advisoryFeeCollected ?? 0, account.data.currency)} was taken first.`}
+        </p>
+      ) : null}
       {closedOn ? <p className="text-sm text-muted-foreground">{closedOn}</p> : null}
+      {closedOn && (closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {`An advisory fee of ${formatPayout(closureFee.data?.advisoryFeeCollected ?? 0, account.data.currency)} was taken before the account was closed.`}
+        </p>
+      ) : null}
+      {closedOn && (closureFee.data?.advisoryFeeWaived ?? 0) > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {`${formatPayout(closureFee.data?.advisoryFeeWaived ?? 0, account.data.currency)} of advisory fee was waived by your adviser's firm.`}
+        </p>
+      ) : null}
       <Card>
         <CardContent>
           <DetailGrid>
