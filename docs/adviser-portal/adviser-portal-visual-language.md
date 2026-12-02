@@ -22,7 +22,7 @@ The portal has the neutral theme it was created with: greys with no colour of it
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (roadmap §1).
 
-**Status is `accepted`** (2026-12-03). It is the build contract of UI1 and, for the page pass, of UI8. "Points confirmed" lists what this file decides beyond the roadmap.
+**Status is `accepted`** (2026-12-03), landed 2026-12-03. It is the build contract of UI1 and, for the page pass, of UI8. "Points confirmed" lists what this file decides beyond the roadmap.
 
 Decided by the roadmap, and written as rules here: the dark theme stays, with a set of its own (Q1); the rules live in this file (Q2); an amount has one format (Q9).
 
@@ -134,7 +134,7 @@ What changes, with what the portal has today. Anything not in this table stays.
 
 | What | Today | Rule |
 | --- | --- | --- |
-| Table text (`Table`) | 12 px | 13 px (`text-data`) |
+| Table text (`Table`) | 12 px | 13 px (`text-data`), line height 4/3 as the 12 px step had, so that a row is about 31 px |
 | Table header (`TableHead`) | 12 px, weight 500, the text colour, 40 px high | 11 px, weight 600, upper case, letter spacing 0.04em, `muted-foreground`, on `muted` at half strength, 32 px high |
 | Table cell (`TableCell`) | 8 px on every side | 7 px above and below, 12 px left and right. The header has the same 12 px |
 | Numeric cell | None: every cell is aligned left | `numeric` on `TableHead` and on `TableCell`: aligned right, tabular figures, not wrapped |
@@ -236,18 +236,19 @@ Until the page pass reaches a page, a column of numbers aligned left on it is no
 
 ## Tests
 
-Portal tests assert:
+The portal tests of `src/AdviserPortal` are the executable form of these rules:
 
-- VL1 and VL9 from the text of `index.css`: each token is in both sets, and each pair of VL9 has its contrast. The test works the contrast out; it holds no colour value of its own. A later change of a token that makes a text hard to read fails it.
-- VL3 and VL5 on the component: the classes of a `numeric` cell and of a plain one; `data-tone` for each tone and for the words of the default.
-- VL6 on the orders table: the word and `data-tone` of each of the seven statuses, the second badge, and the `numeric` header and cells.
-- VL8 by reading the sources: the test fails with the file and the class it found.
+| Rows | Where |
+| --- | --- |
+| VL1, VL2, VL9 | `src/theme.test.ts`, which reads `index.css` and works out each contrast; it holds no colour value of its own |
+| VL3 | `src/components/ui/table.test.tsx` |
+| VL5 | `src/components/StatusBadge.test.tsx` |
+| VL6 | `src/features/orders/Orders.test.tsx` |
+| VL7 | `src/features/inKindTransfers/InKindTransfers.test.tsx` (the nav counts) |
+| VL8 | `src/noColour.test.ts`, which reads the sources and names each file and class it finds; the attention colour in `CorporateActionsPortal.test.tsx`, `DividendsPortal.test.tsx` and `LedgerCheckGuidance.test.tsx` |
+| VL10 | Every other portal test, unchanged |
 
-Two tests name the amber class today (`DividendsPortal.test.tsx`, `CorporateActionsPortal.test.tsx`: "Difference 0.02 USD", "1 not applied"). They assert the class of the `attention` text colour in its place.
-
-Not asserted by a test: a colour value, and a size in pixels. The test environment has no layout. The measures of VL4 are checked against this file in review, and the two themes are looked at in the browser before the cut lands.
-
-The token values and the class changes of VL4 are configuration with no logic; the tests of VL1 and VL9 are still written first, and fail on the missing tokens.
+Not asserted by a test: a colour value, and a size in pixels. The test environment has no layout. The measures of VL4 were checked against this file in review, and the two themes were looked at in a browser before the cut landed (2026-12-03).
 
 ---
 
@@ -291,7 +292,6 @@ Accepted 2026-12-03 as recommended. Each point states the choice, written into t
 ## Still open
 
 - The tone of every status outside the orders table: the page pass (UI8) assigns each by the rule of "Status tones".
-- The dark set as seen in a browser (point 4).
 - The outline of a control (`--input`) has a contrast below 3:1 on a card in the light set, as drawn and as today.
 - `--chart-2` to `--chart-5`, when a chart gets a second series.
 - The tokens of the Customer Portal (roadmap UI9).
@@ -311,17 +311,3 @@ Made when this file was accepted (2026-12-03). Each doc is changed in place.
 | [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI1 and §8 step 1: accepted. §10.1 becomes a pointer to this file |
 | [docs/README.md](../README.md) | The roadmap row: UI1 accepted |
 | [glossary.md](../glossary.md) | Visual language, Status tone, Numeric cell |
-
----
-
-## Suggested commits
-
-One behaviour per cycle: a failing test, then the change.
-
-1. Theme tokens: the two sets, the new tokens and their names in `@theme` (VL1, VL2, VL9).
-2. The `numeric` cell and the table measures (VL3).
-3. The measures of `Card`, `Badge`, `Page` and `Section` (VL4). Class changes with no logic: one commit, with the affected tests run.
-4. The tone of `StatusBadge` (VL5).
-5. The orders table: tones, the "Needs attention" badge, `numeric` columns (VL6).
-6. No colour in feature code: the source test, the amber places, the nav count (VL7, VL8).
-7. Landing: the changes of "Changes to other docs", and the two themes looked at in the browser.
