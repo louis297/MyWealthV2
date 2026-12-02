@@ -3,7 +3,7 @@ title: Glossary
 status: accepted
 language: en
 created: 2026-09-05
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - function-plan.md
   - domain-model.md
@@ -383,6 +383,9 @@ Later portals copy the last BFF row: `bff-customer-portal`, `BffCustomerPortal`,
 | Funds under management series | The funds under management of a scope (the firm, an Adviser's Customers now, one Customer) for every day of a range up to the last final day: per currency, the sum of the stored valuations of the day of its Custodial accounts, and its FX fold. A day is incomplete when an account expected on it has no stored valuation or an incomplete one, or a currency is not folded. `GET /net-worth/funds-under-management`. Accepted: [features/valuation-history.md](features/valuation-history.md). | Net worth (now only, External accounts too); a series that values each day again; a stored table of totals |
 | Simulated instrument | A made-up instrument the simulator market owns: a symbol ending in `.SIM`, a currency and one price per simulator day, moved by a seeded random step or set by the operator, and rebased when one of its corporate actions takes effect. A Tenant lists it in its catalog like any instrument; the platform prices it through the market data connection (roadmap D11). Accepted: [features/simulated-instruments.md](features/simulated-instruments.md); the rebase on a corporate action is accepted in [features/corporate-actions.md](features/corporate-actions.md). | A real instrument priced by EODHD; a `TestSeed` instrument with a fixed price |
 | Standing instrument | A simulated instrument listed in the simulator's configuration (`Simulator:Market:StandingInstruments`), added when the simulator world is created and again after every reset, so the instruments a Tenant already lists keep a price. Accepted: [features/simulated-instruments.md](features/simulated-instruments.md). | A catalog row on the platform; an instrument added by a control call |
+| Visual language | The colours, type sizes and measures of the Adviser Portal: the theme tokens of a light and a dark set, and the defaults of the shared components. Contract: [adviser-portal/adviser-portal-visual-language.md](adviser-portal/adviser-portal-visual-language.md). | A colour or size written in a page; the look of the Back Office or the Customer Portal |
+| Status tone | What a status asks of the reader, shown by the fill and text colour of its `StatusBadge`: `neutral`, `progress` (the platform or an outside party is working on it), `attention` (it waits for a person of the firm), `done`, `failed`. The word is always shown beside it. | The status itself; a colour chosen page by page |
+| Numeric cell | A table cell or header marked `numeric`: aligned right, tabular figures, never wrapped. Every column of amounts or quantities is one. | An amount aligned left; a number written as text |
 
 ---
 

@@ -124,7 +124,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Decided:** the dark theme stays, with a set of its own (Q1); the rules live in a doc of their own under `adviser-portal/` (Q2); a headline amount has the portal's format (Q9).
 - **Also decide:** the values of the dark set; what a test asserts for a visual rule (recommended: structure, text and the class that names a status, never a colour value); whether `--radius` moves from 0.45rem to the 8 px and 6 px of §10.1.
 - **Material:** §10.1.
-- **Spec:** [adviser-portal-visual-language.md](../adviser-portal/adviser-portal-visual-language.md), in `review` (2026-12-03). It proposes: the token values of both sets as hex, with five status tones, a count and a tint of the primary colour; table text of 13 px and a `numeric` cell; controls unchanged, because the portal is already more compact than the mockups assumed; the tone on the existing `StatusBadge`; the orders table, the nav count and the amber texts as first uses; a test that feature code names no colour and a test of the contrast of every text colour. Its "Where this differs from the mockups" lists the working values of §10.1 it changes.
+- **Spec:** [adviser-portal-visual-language.md](../adviser-portal/adviser-portal-visual-language.md), accepted 2026-12-03, with every point as recommended. It sets: the token values of both sets as hex, with five status tones, a count and a tint of the primary colour; table text of 13 px and a `numeric` cell; controls unchanged, because the portal is already more compact than the mockups assumed; the tone on the existing `StatusBadge`; the orders table, the nav count and the amber texts as first uses; a test that feature code names no colour and a test of the contrast of every text colour. Its "Where this differs from the mockups" lists the working values of §10.1 it changes.
 
 ### UI2. Nav groups
 
@@ -259,7 +259,7 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 
 | Step | Item | Kind of spec | Closes | Spec | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | UI1 visual language | Portal | — | [adviser-portal-visual-language](../adviser-portal/adviser-portal-visual-language.md) | in review 2026-12-03 |
+| 1 | UI1 visual language | Portal | — | [adviser-portal-visual-language](../adviser-portal/adviser-portal-visual-language.md) | accepted 2026-12-03 |
 | 2 | UI2 nav groups | Portal | — | — | not opened |
 | 3 | UI3 Dashboard: work first and comparable currencies | Portal | "Exact widget layout and empty states" (Dashboard contract, "Still open") | — | not opened |
 | 4 | UI4 fold of the breakdowns | Feature Spec | "An FX fold of the breakdowns" (net-worth, Out); "Top-N limits on breakdowns" (Dashboard contract, "Still open") | — | not opened |
@@ -285,7 +285,7 @@ UI7 is before UI6 because it needs no server change.
 | [features/accounts.md](../features/accounts.md) | The customer's name on a list item (Q12); a custody mode filter if there is none | UI6 |
 | [customer-portal/customer-portal.md](../customer-portal/customer-portal.md) | Only if the Customer route's new fields are shown (UI5), or with UI9 | UI5, UI9 |
 | [api-design.md](../api-design.md), [glossary.md](../glossary.md) | With each spec | all |
-| [README.md](../README.md), [adviser-portal/README.md](../adviser-portal/README.md) | Point here | now |
+| [README.md](../README.md), [adviser-portal/README.md](../adviser-portal/README.md) | Point here, and name each spec when it is accepted | now, UI1 |
 
 ---
 
@@ -295,46 +295,7 @@ Taken from the mockups A and A′. Working values: check them together, then mov
 
 ### 10.1 Visual language (UI1)
 
-Light set, as drawn. The dark set is not drawn (Q1). The spec of UI1 proposes the final values of both sets and says where it differs from this table; when it is accepted this section becomes a pointer to it.
-
-| Token (working name) | Value | Use |
-| --- | --- | --- |
-| Page ground | `#F4F5F7` | Behind the cards |
-| Surface | `#FFFFFF` | Cards, the header, inputs |
-| Border | `#E3E6EA` | Card and table outline. Inputs `#D5D9DF` |
-| Row rule | `#EEF0F2` | Between table rows |
-| Table head fill | `#FAFBFC` | Header row, total row, table footer |
-| Text | `#111827` | |
-| Text, secondary | `#5B6472` | Labels, notes, table headers. At least 4.5:1 on the surface |
-| Primary | `#0B5F7A`, hover `#08465A` | Links, the main button, the chosen segment, the chart line |
-| Nav ground | `#111827` | Nav text `#C9CED6`, group label `#9AA3AF`, current item `#1F2937` with white text |
-| Count | `#F59E0B` with text `#1F1300` | A count of work that waits |
-
-Status colours, each with its word (U9):
-
-| Meaning | Drawn as | Examples today |
-| --- | --- | --- |
-| Neutral | Grey `#EEF0F2`, text `#4B5563` | Closed, External |
-| In progress | Blue (not drawn) | Sending to the broker, At the broker |
-| Needs action | Amber `#FFF8EB`, border `#F3D9A4`, text `#7A4A00` | Needs attention, Fee unpaid |
-| Done | Green `#E6F4EA`, text `#14532D` | Open, Filled, Settled |
-| Failed | Red (not drawn) | Refused by the broker |
-| Custodial | Tint of the primary `#E3F1F6`, text `#08465A` | The custody mode of an account |
-
-Measures:
-
-| What | Value |
-| --- | --- |
-| Face | Inter, one face for every text |
-| Page title | 18 px, weight 600, in the header bar, with the path or a note beside it in 12 px |
-| Section title | 14 px, weight 600 |
-| Table text | 13 px. Header 11 px, weight 600, upper case, letter spacing 0.04em |
-| Form text | 14 px in inputs; label 12 px, weight 600; help 12 px |
-| Table cell | 7 px by 12 px, which gives a row of about 31 px |
-| Amount | Right-aligned, tabular figures, never wrapped. The currency code in 11 px beside a market value |
-| Card | 1 px border, radius 8 px, no shadow. Controls radius 6 px |
-| Page | Padding 20 px by 24 px, 16 px between cards, content at most 1,280 px wide |
-| Nav | 220 px wide; item 13 px with 5 px by 10 px padding; group label 11 px, upper case |
+Moved into [adviser-portal-visual-language.md](../adviser-portal/adviser-portal-visual-language.md), accepted 2026-12-03. Its "Tokens", "Type and measures" and "Status tones" hold the values of both sets; its "Where this differs from the mockups" says what it changed from the working values that were here.
 
 ### 10.2 Nav groups (UI2)
 

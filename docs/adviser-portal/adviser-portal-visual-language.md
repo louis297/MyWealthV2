@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Visual language
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-12-03
@@ -22,7 +22,7 @@ The portal has the neutral theme it was created with: greys with no colour of it
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (roadmap §1).
 
-**Status is `review`.** It is not a build contract yet. "Points to confirm" lists what this file decides beyond the roadmap.
+**Status is `accepted`** (2026-12-03). It is the build contract of UI1 and, for the page pass, of UI8. "Points confirmed" lists what this file decides beyond the roadmap.
 
 Decided by the roadmap, and written as rules here: the dark theme stays, with a set of its own (Q1); the rules live in this file (Q2); an amount has one format (Q9).
 
@@ -253,7 +253,7 @@ The token values and the class changes of VL4 are configuration with no logic; t
 
 ## Where this differs from the mockups
 
-Found while writing, by reading the portal's code. Each changes a working value of roadmap §10.1.
+Found while writing, by reading the portal's code. Each changes a working value that roadmap §10.1 held before this file was accepted.
 
 | Mockup | The portal | This file |
 | --- | --- | --- |
@@ -267,9 +267,9 @@ Found while writing, by reading the portal's code. Each changes a working value 
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative that is not taken.
+Accepted 2026-12-03 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
 1. **Token values as hex.** Recommended: a reader compares `index.css` with this file at a glance, and the contrast test reads them. Alternative: `oklch`, as the generated theme has today.
 2. **Table text 13 px.** Recommended: one pixel more than today is easier to read in a long row of figures, and the smaller padding keeps the row at about 31 px. Alternative: stay at 12 px.
@@ -301,15 +301,16 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-12-03). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
 | [frontend-conventions.md](frontend-conventions.md) | "Style": points here, and names the rule of "No colour in feature code" |
 | [adviser-portal-dashboard.md](adviser-portal-dashboard.md) | D71: "Needs attention" is a badge of tone `attention` (VL6), not "in amber". D95: the difference has the `attention` text colour, not "in amber". History row |
-| [README.md](README.md) | The row of this file: accepted |
-| [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | §8 step 1: accepted. §10.1 becomes a pointer to this file |
+| [README.md](README.md) | The row of this file: accepted. The row of the roadmap names this file |
+| [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI1 and §8 step 1: accepted. §10.1 becomes a pointer to this file |
 | [docs/README.md](../README.md) | The roadmap row: UI1 accepted |
+| [glossary.md](../glossary.md) | Visual language, Status tone, Numeric cell |
 
 ---
 
