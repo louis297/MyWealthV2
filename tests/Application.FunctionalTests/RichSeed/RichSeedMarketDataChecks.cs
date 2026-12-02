@@ -10,26 +10,14 @@ using RichSeedRunner = MyWealthV2.Infrastructure.Data.RichSeeding.RichSeed;
 namespace MyWealthV2.Application.FunctionalTests.RichSeed;
 
 // rich-demo-seed R22: a price per weekday and a rate per day over the seed window, only where no row exists.
-[Parallelizable]
-public class RichSeedMarketDataTests : TestBase
+internal static class RichSeedMarketDataChecks
 {
-    private static readonly RichSeedSettings Small = new(RichSeedSettings.DefaultSeed, 0.125m);
+    private static RichSeedSettings Small => RichSeedWholeRunTests.Settings;
     private static readonly DateOnly OpeningDay = new(2026, 1, 1);
 
-    [SetUp]
-    public async Task SeedTheDemoFirm()
-    {
-        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
-        await DevelopmentIdentitySeeder.SeedFirmsAsync(scope.ServiceProvider, CancellationToken.None);
-        await TestSeed.SeedAsync(scope.ServiceProvider, CancellationToken.None);
-    }
-
-    [Test]
-    public async Task Run_WritesAPriceForEveryWeekdayOfTheWindow_ForEachPricedDemoInstrument()
+    internal static async Task Run_WritesAPriceForEveryWeekdayOfTheWindow_ForEachPricedDemoInstrument()
     {
         var window = SeedWindow.StartingAt(DateTimeOffset.UtcNow);
-
-        await RunAsync();
 
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -46,11 +34,8 @@ public class RichSeedMarketDataTests : TestBase
         }
     }
 
-    [Test]
-    public async Task Run_KeepsEveryPriceWithinFortyPercentOfItsOpening()
+    internal static async Task Run_KeepsEveryPriceWithinFortyPercentOfItsOpening()
     {
-        await RunAsync();
-
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         foreach (var instrument in await PricedDemoInstrumentsAsync(db))
@@ -67,12 +52,9 @@ public class RichSeedMarketDataTests : TestBase
         }
     }
 
-    [Test]
-    public async Task Run_WritesARateForEveryDayOfTheWindow_ForEachSeededPair()
+    internal static async Task Run_WritesARateForEveryDayOfTheWindow_ForEachSeededPair()
     {
         var window = SeedWindow.StartingAt(DateTimeOffset.UtcNow);
-
-        await RunAsync();
 
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -92,42 +74,43 @@ public class RichSeedMarketDataTests : TestBase
         }
     }
 
-    [Test]
-    public async Task Run_KeepsAPriceAlreadyStored()
+    /// <summary>Stores a price of a priced demo instrument on a weekday of the window, before the run.</summary>
+    /// <summary>Stores a price of a priced demo instrument on a weekday of the window, before the run: 1.1 times its
+    /// opening price plus a cent, a value the walk is unlikely to give, inside the 40 % the other checks hold.</summary>
+    internal static async Task<(int InstrumentId, DateOnly Day, decimal Price)> StoreAPriceAsync()
     {
         var window = SeedWindow.StartingAt(DateTimeOffset.UtcNow);
         var day = Days(window).First(day => day.DayOfWeek == DayOfWeek.Wednesday && day > new DateOnly(2026, 4, 1));
-        int instrumentId;
-        using (var scope = FunctionalTestSetup.ScopeFactory.CreateScope())
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var instrumentId = (await PricedDemoInstrumentsAsync(db)).First().Id;
+        var opening = await db.InstrumentPrices.AsNoTracking()
+            .Where(row => row.InstrumentId == instrumentId && row.AsOfDate == OpeningDay)
+            .Select(row => row.Price)
+            .SingleAsync();
+        var price = decimal.Round(opening * 1.1m, 2) + 0.01m;
+        db.InstrumentPrices.Add(new InstrumentPrice
         {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            instrumentId = (await PricedDemoInstrumentsAsync(db)).First().Id;
-            db.InstrumentPrices.Add(new InstrumentPrice
-            {
-                InstrumentId = instrumentId,
-                Price = 123.45m,
-                AsOfDate = day,
-                Source = "EODHD",
-                FetchedAt = DateTimeOffset.UtcNow
-            });
-            await db.SaveChangesAsync();
-        }
-
-        await RunAsync();
-
-        using (var scope = FunctionalTestSetup.ScopeFactory.CreateScope())
-        {
-            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-            (await db.InstrumentPrices.AsNoTracking()
-                    .Where(row => row.InstrumentId == instrumentId && row.AsOfDate == day)
-                    .Select(row => row.Price)
-                    .ToListAsync())
-                .ShouldBe([123.45m]);
-        }
+            InstrumentId = instrumentId,
+            Price = price,
+            AsOfDate = day,
+            Source = "EODHD",
+            FetchedAt = DateTimeOffset.UtcNow
+        });
+        await db.SaveChangesAsync();
+        return (instrumentId, day, price);
     }
 
-    private static Task<RichSeedResult> RunAsync() =>
-        RichSeedRunner.RunAsync(FunctionalTestSetup.WebApiServices, isDevelopment: true, Small, CancellationToken.None);
+    internal static async Task Run_KeepsAPriceAlreadyStored((int InstrumentId, DateOnly Day, decimal Price) stored)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.InstrumentPrices.AsNoTracking()
+                .Where(row => row.InstrumentId == stored.InstrumentId && row.AsOfDate == stored.Day)
+                .Select(row => row.Price)
+                .ToListAsync())
+            .ShouldBe([stored.Price]);
+    }
 
     private static IEnumerable<DateOnly> Days(SeedWindow window)
     {

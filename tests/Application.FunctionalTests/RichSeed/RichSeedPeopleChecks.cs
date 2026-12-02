@@ -12,27 +12,14 @@ namespace MyWealthV2.Application.FunctionalTests.RichSeed;
 using static TestApp;
 
 // rich-demo-seed R9–R13: the people of the plan, created through the commands by the demo TenantAdmin.
-[Parallelizable]
-public class RichSeedPeopleTests : TestBase
+internal static class RichSeedPeopleChecks
 {
-    private static readonly RichSeedSettings Small = new(RichSeedSettings.DefaultSeed, 0.125m);
+    private static RichSeedSettings Small => RichSeedWholeRunTests.Settings;
 
-    [SetUp]
-    public async Task SeedTheDemoFirm()
-    {
-        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
-        await DevelopmentIdentitySeeder.SeedFirmsAsync(scope.ServiceProvider, CancellationToken.None);
-        await TestSeed.SeedAsync(scope.ServiceProvider, CancellationToken.None);
-    }
-
-    [Test]
-    public async Task Run_CreatesThePlannedAdvisersAndCustomersInTenantDemo()
+    internal static async Task Run_CreatesThePlannedAdvisersAndCustomersInTenantDemo()
     {
         var plan = RichSeedPeople.Plan(Small);
 
-        var result = await RunAsync();
-
-        result.ShouldBe(RichSeedResult.Seeded);
         var people = await PeopleOfDemoAsync();
         foreach (var adviser in plan.Advisers)
         {
@@ -52,24 +39,18 @@ public class RichSeedPeopleTests : TestBase
         }
     }
 
-    [Test]
-    public async Task Run_CustomersCanSignInWithTheDevelopmentPassword()
+    internal static async Task Run_CustomersCanSignInWithTheDevelopmentPassword()
     {
         var plan = RichSeedPeople.Plan(Small);
-
-        await RunAsync();
 
         var active = plan.Customers.First(customer => !customer.Disabled);
         (await CheckPasswordAsync(active.Email, DevelopmentIdentitySeeder.AdviserPassword, DevelopmentIdentitySeeder.DemoTenantCode))
             .ShouldBeTrue();
     }
 
-    [Test]
-    public async Task Run_SavesThePlannedTaxProfiles()
+    internal static async Task Run_SavesThePlannedTaxProfiles()
     {
         var plan = RichSeedPeople.Plan(Small);
-
-        await RunAsync();
 
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -91,41 +72,17 @@ public class RichSeedPeopleTests : TestBase
         }
     }
 
-    [Test]
-    public async Task Run_IsWrittenByTheDemoTenantAdmin()
+    internal static async Task Run_IsWrittenByTheDemoTenantAdmin()
     {
-        await RunAsync();
-
         var tenantAdmin = (await PeopleOfDemoAsync()).Single(person => person.Email == DevelopmentIdentitySeeder.TenantAdminEmail);
         var created = (await PeopleOfDemoAsync()).Where(person => person.Email.StartsWith("rich-")).ToList();
         created.ShouldNotBeEmpty();
         created.ShouldAllBe(person => person.CreatedBy == tenantAdmin.IdentityUserId);
     }
 
-    [Test]
-    public async Task SecondRun_CreatesNoOneElse()
-    {
-        await RunAsync();
-        var before = (await PeopleOfDemoAsync()).Count;
-
-        (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
-
-        (await PeopleOfDemoAsync()).Count.ShouldBe(before);
-    }
-
-    [Test]
-    public async Task Run_LeavesDemo2Alone()
-    {
-        var before = await PeopleOfAsync(DevelopmentIdentitySeeder.SecondTenantCode);
-
-        await RunAsync();
-
-        (await PeopleOfAsync(DevelopmentIdentitySeeder.SecondTenantCode)).Select(person => person.Email)
-            .ShouldBe(before.Select(person => person.Email));
-    }
-
-    private static Task<RichSeedResult> RunAsync() =>
-        RichSeedRunner.RunAsync(FunctionalTestSetup.WebApiServices, isDevelopment: true, Small, CancellationToken.None);
+    /// <summary>The emails of the people of a tenant, in the order they were created.</summary>
+    internal static async Task<List<string>> EmailsOfAsync(string tenantCode) =>
+        (await PeopleOfAsync(tenantCode)).Select(person => person.Email).ToList();
 
     private static Task<List<User>> PeopleOfDemoAsync() => PeopleOfAsync(DevelopmentIdentitySeeder.DemoTenantCode);
 

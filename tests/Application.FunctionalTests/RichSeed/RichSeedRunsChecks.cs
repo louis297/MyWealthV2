@@ -9,25 +9,13 @@ using RichSeedRunner = MyWealthV2.Infrastructure.Data.RichSeeding.RichSeed;
 namespace MyWealthV2.Application.FunctionalTests.RichSeed;
 
 // rich-demo-seed R26, R30: the period is closed, then three manual runs store the past days before the seed exits.
-[Parallelizable]
-public class RichSeedRunsTests : TestBase
+internal static class RichSeedRunsChecks
 {
-    private static readonly RichSeedSettings Small = new(RichSeedSettings.DefaultSeed, 0.125m);
+    private static RichSeedSettings Small => RichSeedWholeRunTests.Settings;
 
-    [SetUp]
-    public async Task SeedTheDemoFirm()
-    {
-        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
-        await DevelopmentIdentitySeeder.SeedFirmsAsync(scope.ServiceProvider, CancellationToken.None);
-        await TestSeed.SeedAsync(scope.ServiceProvider, CancellationToken.None);
-    }
-
-    [Test]
-    public async Task Run_ClosesThePeriod_WithTheNoteRichSeed_AsTheDemoTenantAdmin()
+    internal static async Task Run_ClosesThePeriod_WithTheNoteRichSeed_AsTheDemoTenantAdmin()
     {
         var runDay = DateOnly.FromDateTime(DateTime.UtcNow);
-
-        (await RunAsync()).ShouldBe(RichSeedResult.Seeded);
 
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -41,12 +29,9 @@ public class RichSeedRunsTests : TestBase
             .Email.ShouldBe(DevelopmentIdentitySeeder.TenantAdminEmail);
     }
 
-    [Test]
-    public async Task Run_StoresEveryPastDayOfEachRichCustodialAccount()
+    internal static async Task Run_StoresEveryPastDayOfEachRichCustodialAccount()
     {
         var lastFinalDay = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-2);
-
-        await RunAsync();
 
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -67,12 +52,9 @@ public class RichSeedRunsTests : TestBase
         }
     }
 
-    [Test]
-    public async Task Run_StoresTheClosedDaysOfTheRichExternalAccounts()
+    internal static async Task Run_StoresTheClosedDaysOfTheRichExternalAccounts()
     {
         var closeThrough = RichSeedClose.CloseThrough(DateOnly.FromDateTime(DateTime.UtcNow));
-
-        await RunAsync();
 
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -84,11 +66,8 @@ public class RichSeedRunsTests : TestBase
             .ShouldBeGreaterThan(0);
     }
 
-    [Test]
-    public async Task Run_StartsEachRunOnce_AsTheDevelopmentSystemAdmin()
+    internal static async Task Run_StartsEachRunOnce_AsTheDevelopmentSystemAdmin()
     {
-        await RunAsync();
-
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var systemAdmin = await db.DomainUsers.AsNoTracking().SingleAsync(person => person.Email == DevelopmentIdentitySeeder.SystemAdminEmail);
@@ -99,7 +78,4 @@ public class RichSeedRunsTests : TestBase
         (await db.AdvisoryFeeRuns.AsNoTracking().Where(run => run.Trigger == AdvisoryFeeRunTrigger.Manual).Select(run => run.RanByUserId).ToListAsync())
             .ShouldBe([systemAdmin.Id]);
     }
-
-    private static Task<RichSeedResult> RunAsync() =>
-        RichSeedRunner.RunAsync(FunctionalTestSetup.WebApiServices, isDevelopment: true, Small, CancellationToken.None);
 }

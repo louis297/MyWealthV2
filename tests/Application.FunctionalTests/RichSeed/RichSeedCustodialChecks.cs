@@ -10,25 +10,13 @@ using RichSeedRunner = MyWealthV2.Infrastructure.Data.RichSeeding.RichSeed;
 namespace MyWealthV2.Application.FunctionalTests.RichSeed;
 
 // rich-demo-seed R19–R21, R23: Custodial accounts with a past, past interest schedules, and a ledger that agrees.
-[Parallelizable]
-public class RichSeedCustodialTests : TestBase
+internal static class RichSeedCustodialChecks
 {
-    private static readonly RichSeedSettings Small = new(RichSeedSettings.DefaultSeed, 0.125m);
+    private static RichSeedSettings Small => RichSeedWholeRunTests.Settings;
 
-    [SetUp]
-    public async Task SeedTheDemoFirm()
-    {
-        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
-        await DevelopmentIdentitySeeder.SeedFirmsAsync(scope.ServiceProvider, CancellationToken.None);
-        await TestSeed.SeedAsync(scope.ServiceProvider, CancellationToken.None);
-    }
-
-    [Test]
-    public async Task Run_OpensCustodialAccounts_InTheFirstHalfOfTheWindow()
+    internal static async Task Run_OpensCustodialAccounts_InTheFirstHalfOfTheWindow()
     {
         var window = SeedWindow.StartingAt(DateTimeOffset.UtcNow);
-
-        (await RunAsync()).ShouldBe(RichSeedResult.Seeded);
 
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -45,12 +33,9 @@ public class RichSeedCustodialTests : TestBase
         }
     }
 
-    [Test]
-    public async Task Run_GivesEachCustodialAccountAFundedHistoryInTheWindow()
+    internal static async Task Run_GivesEachCustodialAccountAFundedHistoryInTheWindow()
     {
         var window = SeedWindow.StartingAt(DateTimeOffset.UtcNow);
-
-        await RunAsync();
 
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -78,11 +63,8 @@ public class RichSeedCustodialTests : TestBase
         }
     }
 
-    [Test]
-    public async Task Run_KeepsEachHoldingRowEqualToItsLegs()
+    internal static async Task Run_KeepsEachHoldingRowEqualToItsLegs()
     {
-        await RunAsync();
-
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var accounts = (await RichCustodialAccountsAsync(db)).Select(account => account.Id).ToList();
@@ -101,11 +83,8 @@ public class RichSeedCustodialTests : TestBase
         }
     }
 
-    [Test]
-    public async Task Run_LeavesALedgerThatAgrees()
+    internal static async Task Run_LeavesALedgerThatAgrees()
     {
-        await RunAsync();
-
         Guid tenantAdmin;
         Guid tenant;
         using (var scope = FunctionalTestSetup.ScopeFactory.CreateScope())
@@ -127,12 +106,9 @@ public class RichSeedCustodialTests : TestBase
         check.Agrees.ShouldBeTrue();
     }
 
-    [Test]
-    public async Task Run_StartsAnInterestScheduleOnTheFirstDayOfTheWindow_ForEachClientMoneyCurrency()
+    internal static async Task Run_StartsAnInterestScheduleOnTheFirstDayOfTheWindow_ForEachClientMoneyCurrency()
     {
         var window = SeedWindow.StartingAt(DateTimeOffset.UtcNow);
-
-        await RunAsync();
 
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -143,9 +119,6 @@ public class RichSeedCustodialTests : TestBase
             .ToListAsync();
         first.Order().ShouldBe(["NZD", "USD"]);
     }
-
-    private static Task<RichSeedResult> RunAsync() =>
-        RichSeedRunner.RunAsync(FunctionalTestSetup.WebApiServices, isDevelopment: true, Small, CancellationToken.None);
 
     private static Task<List<Domain.Entities.Account>> RichCustodialAccountsAsync(ApplicationDbContext db) =>
         db.Accounts.AsNoTracking()

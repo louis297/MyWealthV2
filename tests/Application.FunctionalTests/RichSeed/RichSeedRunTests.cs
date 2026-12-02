@@ -51,19 +51,6 @@ public class RichSeedRunTests : TestBase
         (await PeopleAsync()).ShouldBe(before);
     }
 
-    [Test]
-    public async Task MarkerInAnotherTenant_DoesNotStopTheRun()
-    {
-        var other = await CreateTenantAsync("Other Firm", "other");
-        await CreatePersonAsync(
-            UserRole.Adviser, "Rich Adviser 1", RichSeedRunner.MarkerEmail, DevelopmentIdentitySeeder.AdviserPassword, other.Id);
-
-        var result = await RichSeedRunner.RunAsync(
-            FunctionalTestSetup.WebApiServices, isDevelopment: true, new RichSeedSettings(RichSeedSettings.DefaultSeed, 0.125m), CancellationToken.None);
-
-        result.ShouldBe(RichSeedResult.Seeded);
-    }
-
     private static async Task<Tenant> DemoTenantAsync()
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();

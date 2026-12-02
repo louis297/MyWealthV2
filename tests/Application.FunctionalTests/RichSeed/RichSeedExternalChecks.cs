@@ -9,25 +9,13 @@ using RichSeedRunner = MyWealthV2.Infrastructure.Data.RichSeeding.RichSeed;
 namespace MyWealthV2.Application.FunctionalTests.RichSeed;
 
 // rich-demo-seed R14–R18: the External accounts and their history, created through the commands by each Adviser.
-[Parallelizable]
-public class RichSeedExternalTests : TestBase
+internal static class RichSeedExternalChecks
 {
-    private static readonly RichSeedSettings Small = new(RichSeedSettings.DefaultSeed, 0.125m);
+    private static RichSeedSettings Small => RichSeedWholeRunTests.Settings;
 
-    [SetUp]
-    public async Task SeedTheDemoFirm()
-    {
-        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
-        await DevelopmentIdentitySeeder.SeedFirmsAsync(scope.ServiceProvider, CancellationToken.None);
-        await TestSeed.SeedAsync(scope.ServiceProvider, CancellationToken.None);
-    }
-
-    [Test]
-    public async Task Run_OpensThePlannedAccounts_AsTheirAdvisers()
+    internal static async Task Run_OpensThePlannedAccounts_AsTheirAdvisers()
     {
         var plan = await PlanAsync();
-
-        (await RunAsync()).ShouldBe(RichSeedResult.Seeded);
 
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -42,17 +30,15 @@ public class RichSeedExternalTests : TestBase
             row.Currency.ShouldBe(planned.Currency);
             row.CustodyMode.ShouldBe(CustodyMode.External);
             row.Status.ShouldBe(planned.Closed ? AccountStatus.Closed : AccountStatus.Open);
-            var adviser = await db.DomainUsers.AsNoTracking().SingleAsync(person => person.Email == planned.AdviserEmail);
+            var adviser = await db.DomainUsers.AsNoTracking().SingleAsync(person => person.Email == planned.AdviserEmail
+                && db.Tenants.Any(tenant => tenant.Id == person.TenantId && tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode));
             row.CreatedBy.ShouldBe(adviser.IdentityUserId);
         }
     }
 
-    [Test]
-    public async Task Run_CreatesOneTransactionPerPlannedEntry_AndTheReversals()
+    internal static async Task Run_CreatesOneTransactionPerPlannedEntry_AndTheReversals()
     {
         var plan = await PlanAsync();
-
-        await RunAsync();
 
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -68,13 +54,10 @@ public class RichSeedExternalTests : TestBase
         transactions.Count(transaction => transaction.ReversedByTransactionId != null).ShouldBe(plan.Reversed.Count);
     }
 
-    [Test]
-    public async Task Run_EachLateStockIn_CausesALedgerReplayOfItsHolding()
+    internal static async Task Run_EachLateStockIn_CausesALedgerReplayOfItsHolding()
     {
         var plan = await PlanAsync();
         plan.Entries.Where(entry => entry.Late).ShouldNotBeEmpty();
-
-        await RunAsync();
 
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -90,11 +73,8 @@ public class RichSeedExternalTests : TestBase
         }
     }
 
-    [Test]
-    public async Task Run_TransactionsAreEnteredByTheAccountsAdviser()
+    internal static async Task Run_TransactionsAreEnteredByTheAccountsAdviser()
     {
-        await RunAsync();
-
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var accounts = await RichAccountIdsAsync(db);
@@ -110,9 +90,6 @@ public class RichSeedExternalTests : TestBase
         writers.ShouldNotBeEmpty();
         writers.ShouldAllBe(writer => advisers.Contains(writer!));
     }
-
-    private static Task<RichSeedResult> RunAsync() =>
-        RichSeedRunner.RunAsync(FunctionalTestSetup.WebApiServices, isDevelopment: true, Small, CancellationToken.None);
 
     /// <summary>The plan the run makes: the demo catalog with the opening prices TestSeed wrote.</summary>
     private static async Task<ExternalPlan> PlanAsync()

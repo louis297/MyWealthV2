@@ -1,0 +1,88 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using MyWealthV2.Domain.Enums;
+using MyWealthV2.Infrastructure.Data;
+using MyWealthV2.Infrastructure.Data.RichSeeding;
+using MyWealthV2.Infrastructure.Identity;
+using RichSeedRunner = MyWealthV2.Infrastructure.Data.RichSeeding.RichSeed;
+
+namespace MyWealthV2.Application.FunctionalTests.RichSeed;
+
+using static TestApp;
+
+/// <summary>
+/// Rich-demo-seed R4–R30 on one run: a whole seed takes minutes, so the checks of each part run against the same run
+/// rather than each test seeding again. The checks live in the <c>*Checks</c> classes of this folder.
+/// </summary>
+[Parallelizable]
+public class RichSeedWholeRunTests : TestBase
+{
+    internal static readonly RichSeedSettings Settings = new(RichSeedSettings.DefaultSeed, 0.125m);
+
+    // The rich seed runs on top of the Development seed, as webapi in Development has written it.
+    [SetUp]
+    public async Task SeedTheDemoFirm()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        await DevelopmentIdentitySeeder.SeedFirmsAsync(scope.ServiceProvider, CancellationToken.None);
+        await TestSeed.SeedAsync(scope.ServiceProvider, CancellationToken.None);
+    }
+
+    [Test]
+    public async Task Run_WritesEveryPart_AndASecondRunWritesNothing()
+    {
+        // R4: a marker in another tenant does not count.
+        var other = await CreateTenantAsync("Other Firm", "other");
+        await CreatePersonAsync(
+            UserRole.Adviser, "Rich Adviser 1", RichSeedRunner.MarkerEmail, DevelopmentIdentitySeeder.AdviserPassword, other.Id);
+        // R22: a price already stored is kept.
+        var stored = await RichSeedMarketDataChecks.StoreAPriceAsync();
+        var demo2 = await RichSeedPeopleChecks.EmailsOfAsync(DevelopmentIdentitySeeder.SecondTenantCode);
+
+        (await RunAsync()).ShouldBe(RichSeedResult.Seeded);
+
+        await RichSeedPeopleChecks.Run_CreatesThePlannedAdvisersAndCustomersInTenantDemo();
+        await RichSeedPeopleChecks.Run_CustomersCanSignInWithTheDevelopmentPassword();
+        await RichSeedPeopleChecks.Run_SavesThePlannedTaxProfiles();
+        await RichSeedPeopleChecks.Run_IsWrittenByTheDemoTenantAdmin();
+
+        await RichSeedMarketDataChecks.Run_WritesAPriceForEveryWeekdayOfTheWindow_ForEachPricedDemoInstrument();
+        await RichSeedMarketDataChecks.Run_KeepsEveryPriceWithinFortyPercentOfItsOpening();
+        await RichSeedMarketDataChecks.Run_WritesARateForEveryDayOfTheWindow_ForEachSeededPair();
+        await RichSeedMarketDataChecks.Run_KeepsAPriceAlreadyStored(stored);
+
+        await RichSeedExternalChecks.Run_OpensThePlannedAccounts_AsTheirAdvisers();
+        await RichSeedExternalChecks.Run_CreatesOneTransactionPerPlannedEntry_AndTheReversals();
+        await RichSeedExternalChecks.Run_EachLateStockIn_CausesALedgerReplayOfItsHolding();
+        await RichSeedExternalChecks.Run_TransactionsAreEnteredByTheAccountsAdviser();
+
+        await RichSeedCustodialChecks.Run_OpensCustodialAccounts_InTheFirstHalfOfTheWindow();
+        await RichSeedCustodialChecks.Run_GivesEachCustodialAccountAFundedHistoryInTheWindow();
+        await RichSeedCustodialChecks.Run_KeepsEachHoldingRowEqualToItsLegs();
+        await RichSeedCustodialChecks.Run_LeavesALedgerThatAgrees();
+        await RichSeedCustodialChecks.Run_StartsAnInterestScheduleOnTheFirstDayOfTheWindow_ForEachClientMoneyCurrency();
+
+        await RichSeedRunsChecks.Run_ClosesThePeriod_WithTheNoteRichSeed_AsTheDemoTenantAdmin();
+        await RichSeedRunsChecks.Run_StoresEveryPastDayOfEachRichCustodialAccount();
+        await RichSeedRunsChecks.Run_StoresTheClosedDaysOfTheRichExternalAccounts();
+        await RichSeedRunsChecks.Run_StartsEachRunOnce_AsTheDevelopmentSystemAdmin();
+
+        // R5 (tenants R17): demo2 is untouched.
+        (await RichSeedPeopleChecks.EmailsOfAsync(DevelopmentIdentitySeeder.SecondTenantCode)).ShouldBe(demo2);
+
+        // R4: a second run finds the marker and writes nothing.
+        var before = await CountsAsync();
+        (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
+        (await CountsAsync()).ShouldBe(before);
+    }
+
+    internal static Task<RichSeedResult> RunAsync() =>
+        RichSeedRunner.RunAsync(FunctionalTestSetup.WebApiServices, isDevelopment: true, Settings, CancellationToken.None);
+
+    private static async Task<(int People, int Accounts, int Transactions)> CountsAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return (await db.DomainUsers.CountAsync(), await db.Accounts.CountAsync(), await db.Transactions.CountAsync());
+    }
+}
