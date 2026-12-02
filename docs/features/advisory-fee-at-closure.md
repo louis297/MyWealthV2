@@ -39,7 +39,16 @@ When an account closure is requested, the platform takes the advisory fee before
 
 New: columns on `AdvisoryFeeRuns` and `AccountClosures` in script `0072_advisory_fee_at_closure.sql`; advisory fee run trigger `AccountClosure` (2) with the run's Account; the optional field `waiveAdvisoryFee` on `POST /accounts/{accountId}/closures`; `advisoryFeeCollected` and `advisoryFeeWaived` on the closure item; `accountId` on the advisory fee run item; `billable` on the accrual row item. No new table, route, permission, `TransactionType`, fee kind, source kind, reconciliation item kind, problem code, job, queue, port, setting, domain event or simulator change. No portal page.
 
-**Status is `accepted` (2026-12-02).** It is a build contract. The thirteen points of §11 were confirmed as recommended on 2026-12-02.
+**Status is `accepted` (2026-12-02), landed 2026-12-02.** It is a build contract. The thirteen points of §11 were confirmed as recommended on 2026-12-02.
+
+Notes from landing:
+
+- §5: `AdvisoryFeeRun.Start` takes the Account as an optional last parameter, `accountId`. `AccountClosure.StartWithPayout` and `CompleteAtOnce` take `advisoryFeeCollected` (and `CompleteAtOnce` also `advisoryFeeWaived`) as optional parameters after `publicId`, `0` by default.
+- §6.1: the new constraints are `FK_AdvisoryFeeRuns_Accounts_TenantId_AccountId`, `CK_AdvisoryFeeRuns_Account`, `CK_AccountClosures_AdvisoryFeeCollected`, `CK_AccountClosures_AdvisoryFeeWaived` and `CK_AccountClosures_WaivedWithoutPayout`.
+- §7: `IAccountAdvisoryFee.ChargeAtClosureAsync` runs the private accrue, bill and collect steps of `AccountAdvisoryFee` that the daily run uses. The bill step takes the billing date, which a closure leaves out, and the collect step takes the reserved cash, `0` at a closure. It returns `ClosureFee` with the counts of R6, the amount collected and the unpaid fee left. `RequestAccountClosure` saves the run before the step, because its rows and its charge name it, and removes it again when the step wrote nothing (R6). The 403 of R1 is checked first, before the idempotency record is looked up. The request hash includes `waiveAdvisoryFee` as `false` when it is left out. A failure inside the step (for example a stored valuation missing between `advisoryFeeAccruedThrough` and `valuedThrough`) is thrown and fails the whole request.
+- R7: the amount in the message has the currency's decimal places, followed by its code.
+- §10: the functional cases are in `Application.FunctionalTests/AccountClosures` (`AdvisoryFeeAtClosureTests`, `UnpaidAdvisoryFeeClosureTests`, `CancelledClosureAdvisoryFeeTests`, `AdvisoryFeeAtClosureReadTests`, with the world `ClosureFeeWorld`) and `AdvisoryFees/GetAdvisoryFeeAccrualsTests`. They run §1.1 in USD on the withdrawals test world, with the days moved back to 2021 as in advisory-fee-collection, and `ValuedThrough` set by the test. `webapi` has no moved clock, so the through date of a closure run is the real last final day, not 18 May. Accrual still stops at `valuedThrough` (R3). Two AF2 tests follow this spec: the rows before a completed closure are tested with a closure written straight to the database, as one before this slice would have left it, and the test of a closing account requests its closure before April is valued, so that its own fee step bills nothing. The domain cases are in `Domain.UnitTests/AdvisoryFees/AdvisoryFeeRunTests` and `Entities/AccountClosureTests`, and the schema cases in `AppliedSchema/AdvisoryFeeAtClosureSchemaTests` and the tenant composite keys. The tests that pinned trigger 2 as unknown now pin 3.
+- Not tested as their own case: `unpaidAdvisoryFee` `0` on a closing or a Closed account (R18). It holds through R7 and R8, which are tested.
 
 ---
 
@@ -529,11 +538,4 @@ Made when this spec was accepted (2026-12-02):
 
 ## 13. Suggested commits
 
-Removed when the slice lands. Each line is one behaviour: a red commit, then a green commit, plus a refactor commit when it changes files. The tree compiles after every commit.
-
-1. Script `0072_advisory_fee_at_closure.sql`, the EF mappings and the schema tests (§6.1)
-2. Domain: the trigger `AccountClosure` with the run's Account; the two amounts of `AccountClosure` (§5)
-3. The fee step of a closure and the payout after it, §1.1 G, K and L; the refusal of advisory-fee-collection R21 removed (R2–R6, R8, R9)
-4. The cash does not cover the fee: the refusal, `waiveAdvisoryFee` and the 403, §1.1 H (R1, R7)
-5. A cancelled and a completed closure, §1.1 J (R10–R12)
-6. The closure item, the run item with its filter, and `billable` on the accrual row (R14–R16)
+Removed when the slice landed (2026-12-02). The commits are in git.
