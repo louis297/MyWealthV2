@@ -57,9 +57,11 @@ internal static class RichSeedCustodialChecks
             history.Where(item => item.SourceKind == TransactionSourceKind.Seed).ShouldAllBe(item =>
                 DateOnly.FromDateTime(item.BookedAt.UtcDateTime) >= window.From
                 && DateOnly.FromDateTime(item.BookedAt.UtcDateTime) <= window.To);
-            // R30: the interest and advisory fee runs pay and collect at the time of the run.
+            // R30: the interest and advisory fee runs pay and collect at the time of the run; R24: an approved
+            // adjustment posts when it is approved.
             history.Where(item => item.SourceKind != TransactionSourceKind.Seed).ShouldAllBe(item =>
-                item.SourceKind == TransactionSourceKind.InterestRun || item.SourceKind == TransactionSourceKind.AdvisoryFeeRun);
+                item.SourceKind == TransactionSourceKind.InterestRun || item.SourceKind == TransactionSourceKind.AdvisoryFeeRun
+                || item.SourceKind == TransactionSourceKind.AdjustmentRequest);
         }
     }
 

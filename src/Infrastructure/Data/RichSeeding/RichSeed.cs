@@ -77,8 +77,11 @@ public static class RichSeed
                 "Rich seed: External accounts done, {Accounts} accounts and {Entries} entries",
                 external.Accounts.Count, external.Entries.Count);
 
-            await RichSeedCustodial.RunAsync(services, settings, window, people, directory, cancellationToken);
+            var custodial = await RichSeedCustodial.RunAsync(services, settings, window, people, directory, cancellationToken);
             logger.LogInformation("Rich seed: Custodial accounts done, the ledger check agrees");
+
+            await RichSeedRequests.RunAsync(services, settings, custodial, directory, cancellationToken);
+            logger.LogInformation("Rich seed: bank account checks, withdrawals, adjustments and in-kind transfers done");
 
             await RichSeedClose.RunAsync(services, window, directory, cancellationToken);
             logger.LogInformation("Rich seed: period closed through {CloseThrough}; valuation, interest and advisory fee runs done", RichSeedClose.CloseThrough(window.RunDay));

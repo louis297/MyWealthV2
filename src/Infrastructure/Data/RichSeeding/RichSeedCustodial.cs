@@ -26,7 +26,10 @@ public static class RichSeedCustodial
     private static readonly string[] UsdSymbols = ["VTI", "AAPL", "MSFT"];
     private static readonly string[] NzdSymbols = ["AIA", "FPH", "MEL"];
 
-    public static async Task RunAsync(
+    /// <summary>A Custodial account the seed opened, for the requests made on it later (R24).</summary>
+    public sealed record OpenedAccount(Guid Id, string CustomerEmail, string AdviserEmail, string Currency);
+
+    public static async Task<IReadOnlyList<OpenedAccount>> RunAsync(
         IServiceProvider services,
         RichSeedSettings settings,
         SeedWindow window,
@@ -36,6 +39,7 @@ public static class RichSeedCustodial
     {
         var actor = services.GetRequiredService<IRichSeedActor>();
         var active = people.Customers.Where(customer => !customer.Disabled).ToList();
+        var opened = new List<OpenedAccount>();
         for (var index = 0; index < settings.Count(BaseAccounts); index++)
         {
             var customer = active[index % active.Count];
@@ -52,10 +56,12 @@ public static class RichSeedCustodial
 
             var random = RichSeedRandom.For(settings.Seed, "custodial-account", index);
             await WriteHistoryAsync(services, id, window, random, cancellationToken);
+            opened.Add(new OpenedAccount(id, customer.Email, customer.AdviserEmail, currency));
         }
 
         await EnsureInterestSchedulesAsync(services, window, cancellationToken);
         await EnsureLedgerAgreesAsync(services, directory, cancellationToken);
+        return opened;
     }
 
     private static async Task WriteHistoryAsync(
