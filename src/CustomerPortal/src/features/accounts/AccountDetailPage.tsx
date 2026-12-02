@@ -72,6 +72,11 @@ function typeLabel(row: Activity) {
     return "Withdrawal";
   }
 
+  // customer-portal-advisory-fees C65: an advisory fee; a Fee without advisoryFee keeps its label.
+  if (row.advisoryFee) {
+    return "Advisory fee";
+  }
+
   // C27: the remainder an account closure writes off; a CloseOut with another source keeps its label.
   if (row.type === "CloseOut" && row.source?.kind === "AccountClosure") {
     return "Rounding write-off";
@@ -588,6 +593,18 @@ export function AccountDetailPage() {
                         ) : null}
                         {row.interest ? (
                           <p className="text-muted-foreground text-xs">{`${row.interest.periodFrom} to ${row.interest.periodTo}`}</p>
+                        ) : null}
+                        {row.advisoryFee ? (
+                          // C65: the period of the charge, and the charge when this row paid part of it.
+                          <>
+                            <p className="text-muted-foreground text-xs">{`For ${row.advisoryFee.periodFrom} to ${row.advisoryFee.periodTo}`}</p>
+                            {Math.abs((row.cash ?? []).filter((leg) => leg.accountId === id)
+                              .reduce((sum, leg) => sum + Math.round(leg.amount * 10000), 0) / 10000) < row.advisoryFee.chargeAmount ? (
+                              <p className="text-muted-foreground text-xs">
+                                {`Part of a fee of ${formatPayout(row.advisoryFee.chargeAmount, row.cash[0]?.currency ?? account.data?.currency ?? "")}.`}
+                              </p>
+                            ) : null}
+                          </>
                         ) : null}
                         {row.dividend ? (
                           <>
