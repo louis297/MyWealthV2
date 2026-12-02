@@ -77,7 +77,7 @@ internal sealed class BankRecalls(IApplicationDbContext db, TimeProvider time)
         // not stop it: the bank has taken the money back.
         if (account.Status == AccountStatus.Closed
             || cash - line.Amount < 0m
-            || !AvailableCash.Allows(cash - line.Amount, reserved))
+            || !AvailableCash.Allows(cash - line.Amount, reserved, 0m))
         {
             await UnknownAsync(line, UnmatchedReason.RecallNotCovered, cancellationToken);
             return;

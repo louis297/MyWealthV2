@@ -207,7 +207,7 @@ public class CorporateActionsSchemaTests
     }
 
     [Test]
-    public async Task SourceKind7_NeedsASourcePublicId_And12Violates()
+    public async Task SourceKind7_NeedsASourcePublicId_And13Violates()
     {
         (await RunAsync($"""
             {World()}
@@ -224,7 +224,7 @@ public class CorporateActionsSchemaTests
 
         var nine = await Should.ThrowAsync<SqlException>(() => RunAsync($"""
             {World()}
-            {InsertTransaction(12, "NEWID()")}
+            {InsertTransaction(13, "NEWID()")}
             """));
         nine.Number.ShouldBe(547);
         nine.Message.ShouldContain("CK_Transactions_SourceKind");

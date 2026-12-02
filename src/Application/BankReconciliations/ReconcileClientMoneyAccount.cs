@@ -166,12 +166,27 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
                 row.HasPending))
             .ToList();
 
+        // Advisory-fee-collection R31: the Fee legs of the Transactions with a fee of kind Advisory are their own known
+        // difference, AdvisoryFees: the fees the firm has collected and not taken out of the trust account.
+        var advisoryFeeLegs = await (
+                from leg in custodialLegs
+                join transaction in db.Transactions.IgnoreQueryFilters() on leg.TransactionId equals transaction.Id
+                where transaction.Type == TransactionType.Fee
+                      && db.TransactionFeeDetails.IgnoreQueryFilters().Any(detail =>
+                          detail.TransactionId == transaction.Id && detail.Kind == FeeKind.Advisory)
+                select new { leg.TransactionId, leg.Amount })
+            .ToListAsync(cancellationToken);
+
         // R10: the legs split by the client money account their BankFeed or Payment source belongs to, and by type.
         var perTransaction = await (
                 from leg in custodialLegs
                 where !db.Transactions.IgnoreQueryFilters().Any(transaction =>
                     transaction.Id == leg.TransactionId
-                    && (transaction.SourceKind == TransactionSourceKind.InterestRun || transaction.Type == TransactionType.Dividend))
+                    && (transaction.SourceKind == TransactionSourceKind.InterestRun
+                        || transaction.Type == TransactionType.Dividend
+                        || (transaction.Type == TransactionType.Fee
+                            && db.TransactionFeeDetails.IgnoreQueryFilters().Any(detail =>
+                                detail.TransactionId == transaction.Id && detail.Kind == FeeKind.Advisory))))
                 group leg by leg.TransactionId
                 into legs
                 select new { TransactionId = legs.Key, Sum = legs.Sum(leg => leg.Amount) })
@@ -379,6 +394,8 @@ public sealed class ReconcileClientMoneyAccount(IApplicationDbContext db, TimePr
             TradesNeedingActionCount = needingAction.Count,
             TradeFees = fees.Amount,
             TradeFeesCount = fees.Count,
+            AdvisoryFees = advisoryFeeLegs.Sum(leg => leg.Amount),
+            AdvisoryFeesCount = advisoryFeeLegs.Select(leg => leg.TransactionId).Distinct().Count(),
             UnbookedFills = unbookedFills.Sum(fill => new SettlementFill(fill.Side, fill.Quantity, fill.Price).Cash),
             UnbookedFillsCount = unbookedFills.Count,
             OpenSettlementsCount = openSettlements.Count,

@@ -44,5 +44,9 @@ public enum TransactionSourceKind
 
     /// <summary>An <c>Adjustment</c> posted by the approval of an adjustment request; the source id is the request's
     /// PublicId (adjustment-review R13).</summary>
-    AdjustmentRequest = 11
+    AdjustmentRequest = 11,
+
+    /// <summary>A <c>Fee</c> Transaction that collects an advisory fee charge; the source id is the advisory fee run's
+    /// PublicId (advisory-fee-collection R10).</summary>
+    AdvisoryFeeRun = 12
 }

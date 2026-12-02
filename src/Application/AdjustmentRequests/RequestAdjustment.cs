@@ -218,7 +218,7 @@ public class RequestAdjustmentCommandHandler(
             db, catalog, tenant.Id, account, reason, request.Memo!, request.Reference, request.Amount, holdingChange, now,
             TransactionSource.AdjustmentRequest(Guid.NewGuid()), cancellationToken);
         var sumAfter = await TransactionCash.SumAsync(db, account.Id, cancellationToken) + (request.Amount ?? 0m);
-        await AdjustmentPosting.EnsureCashAfterAsync(db, catalog, account, sumAfter, cancellationToken);
+        await AdjustmentPosting.EnsureCashAfterAsync(db, catalog, account, sumAfter, request.Amount ?? 0m, cancellationToken);
 
         var adjustmentRequest = AdjustmentRequest.Request(
             tenant.Id,

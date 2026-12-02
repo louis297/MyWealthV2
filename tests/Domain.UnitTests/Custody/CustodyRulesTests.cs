@@ -30,7 +30,9 @@ public class CustodyRulesTests
             [TransactionType.Scrip] = true,
             [TransactionType.InternalTransfer] = true,
             [TransactionType.FxConversion] = true,
-            [TransactionType.Adjustment] = false
+            [TransactionType.Adjustment] = false,
+            // Advisory fee collection R14: a fee is posted by the platform.
+            [TransactionType.Fee] = false
         };
         var custodial = new Dictionary<TransactionType, bool>
         {
@@ -52,7 +54,8 @@ public class CustodyRulesTests
             [TransactionType.Scrip] = false,
             [TransactionType.InternalTransfer] = true,
             [TransactionType.FxConversion] = true,
-            [TransactionType.Adjustment] = true
+            [TransactionType.Adjustment] = true,
+            [TransactionType.Fee] = false
         };
 
         external.Count.ShouldBe(Enum.GetValues<TransactionType>().Length);

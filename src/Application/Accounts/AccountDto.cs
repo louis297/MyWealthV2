@@ -27,7 +27,8 @@ public sealed class AccountDto
     /// <summary>The sum of the Account's open withdrawals; 0 on an External account (withdrawals R35).</summary>
     public required decimal ReservedCash { get; init; }
 
-    /// <summary>Cash balance minus reserved cash (withdrawals R35).</summary>
+    /// <summary>Cash balance minus reserved cash minus the unpaid advisory fee; may be below 0 (withdrawals R35,
+    /// advisory-fee-collection R16).</summary>
     public required decimal AvailableCash { get; init; }
 
     /// <summary>The net cash of the Account's posted sell fills that have not settled; 0 on an External account
@@ -57,9 +58,13 @@ public sealed class AccountDto
     /// account.</summary>
     public DateOnly? ValuedThrough { get; init; }
 
-    /// <summary>Advisory-fee-accrual R25: the sum of the account's advisory fee accrual rows that no posting has collected,
-    /// 8 decimals; 0 on an External account.</summary>
+    /// <summary>Advisory-fee-accrual R25, advisory-fee-collection R26: the sum of the account's advisory fee accrual rows
+    /// that no charge has billed and that may still be billed, 8 decimals; 0 on an External account.</summary>
     public decimal AccruedAdvisoryFee { get; init; }
+
+    /// <summary>Advisory-fee-collection R15, R26: the sum of the unpaid parts of the account's advisory fee charges; 0 on
+    /// an External account.</summary>
+    public decimal UnpaidAdvisoryFee { get; init; }
 
     /// <summary>Advisory-fee-accrual R17, R25: the last UTC day the advisory fee was accrued through, or null.</summary>
     public DateOnly? AdvisoryFeeAccruedThrough { get; init; }
@@ -80,7 +85,8 @@ public sealed class AccountDto
         decimal accruedInterest = 0m,
         decimal unsettledCash = 0m,
         int pendingDividends = 0,
-        decimal accruedAdvisoryFee = 0m) => new()
+        decimal accruedAdvisoryFee = 0m,
+        decimal unpaidAdvisoryFee = 0m) => new()
     {
         Id = account.PublicId,
         TenantId = tenant.PublicId,
@@ -92,10 +98,10 @@ public sealed class AccountDto
         DepositReference = account.DepositReference?.Value,
         CashBalance = cashBalance,
         ReservedCash = reservedCash,
-        AvailableCash = Domain.Custody.AvailableCash.Of(cashBalance, reservedCash),
+        AvailableCash = Domain.Custody.AvailableCash.Of(cashBalance, reservedCash, unpaidAdvisoryFee),
         UnsettledCash = unsettledCash,
         WithdrawableCash = account.CustodyMode == Domain.Enums.CustodyMode.Custodial
-            ? Domain.Custody.AvailableCash.Withdrawable(cashBalance, reservedCash, unsettledCash)
+            ? Domain.Custody.AvailableCash.Withdrawable(cashBalance, reservedCash, unpaidAdvisoryFee, unsettledCash)
             : cashBalance,
         Status = account.Status.ToString(),
         IsActive = account.IsActive,
@@ -106,6 +112,7 @@ public sealed class AccountDto
         ValuedThrough = account.ValuedThrough,
         AccruedAdvisoryFee = accruedAdvisoryFee,
         AdvisoryFeeAccruedThrough = account.AdvisoryFeeAccruedThrough,
+        UnpaidAdvisoryFee = unpaidAdvisoryFee,
         ReinvestDividends = account.ReinvestDividends,
         PendingDividends = pendingDividends
     };

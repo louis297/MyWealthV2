@@ -92,6 +92,10 @@ public class RequestAccountClosureCommandHandler(
     public const string OpenAdjustmentRequestMessage =
         "Open adjustment requests must be approved, rejected or cancelled before the account can be closed.";
 
+    /// <summary>Advisory-fee-collection R21: the payout would take cash that is owed to the firm (until roadmap AF3).</summary>
+    public static string UnpaidAdvisoryFeeMessage(decimal unpaid, string currency, int decimalPlaces) =>
+        $"This account has an unpaid advisory fee of {unpaid.ToString($"F{decimalPlaces}", CultureInfo.InvariantCulture)} {currency}. It must be collected or waived before the account can be closed.";
+
     public async Task<IdempotentResult> Handle(RequestAccountClosureCommand request, CancellationToken cancellationToken)
     {
         var tenantId = currentUser.TenantId ?? throw new ForbiddenAccessException();
@@ -233,6 +237,16 @@ public class RequestAccountClosureCommandHandler(
                 cancellationToken))
         {
             throw Error(nameof(RequestAccountClosureCommand.AccountId), UnsettledFillMessage);
+        }
+
+        // Advisory-fee-collection R21: a closure waits while an advisory fee is unpaid; accruals not billed do not stop it.
+        var unpaidFee = await AccountCash.UnpaidAdvisoryFeeAsync(db, account.Id, cancellationToken);
+        if (unpaidFee > 0m)
+        {
+            var feeCurrency = account.Currency.Trim();
+            throw Error(
+                nameof(RequestAccountClosureCommand.AccountId),
+                UnpaidAdvisoryFeeMessage(unpaidFee, feeCurrency, currencies.TryGet(feeCurrency)?.DecimalPlaces ?? 2));
         }
 
         // R6: the closure does not sell or move holdings.

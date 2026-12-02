@@ -33,7 +33,7 @@ public static class RolePermissions
             Policies.FeesRead, Policies.FeesManage,
             Policies.InterestRatesRead, Policies.InterestRatesManage, Policies.InterestRunsRead,
             Policies.ValuationRunsRead,
-            Policies.AdvisoryFeeRunsRead,
+            Policies.AdvisoryFeeRunsRead, Policies.AdvisoryFeeChargesWaive,
             Policies.LedgerCheckRead, Policies.LedgerReplaysRead,
             Policies.CorporateActionsRead, Policies.CorporateActionsManage,
             Policies.OrdersRead, Policies.OrdersPlace,

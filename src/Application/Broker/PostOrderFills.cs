@@ -152,7 +152,7 @@ public sealed class PostOrderFills(
         var cashSum = await TransactionCash.SumAsync(db, account.Id, cancellationToken);
         var reservedByOthers = await AccountCash.ReservedExceptOrderAsync(db, account.Id, order.Id, cancellationToken);
         var reservedAfter = reservedByOthers + order.ReservedCashAfterPosting(fill, gross, fee, fees);
-        if (!AvailableCash.Allows(cashSum + cash, reservedAfter))
+        if (!AvailableCash.Allows(cashSum + cash, reservedAfter, 0m))
         {
             fill.Hold(FillHoldReason.InsufficientCash);
             return false;
@@ -382,7 +382,7 @@ public sealed class PostOrderFills(
         {
             var reversalCash = -original.CashLegs.Sum(leg => leg.Amount);
             var reserved = await AccountCash.ReservedExceptOrderAsync(db, order.AccountId, order.Id, cancellationToken);
-            if (!AvailableCash.Allows(cashSum + reversalCash, reserved))
+            if (!AvailableCash.Allows(cashSum + reversalCash, reserved, 0m))
             {
                 return FillBreakHoldReason.InsufficientCash;
             }

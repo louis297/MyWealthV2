@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-25
-last_updated: 2026-11-26
+last_updated: 2026-12-02
 related:
   - ../roadmaps/custodial-roadmap.md
   - adjustments.md
@@ -112,7 +112,7 @@ The rule that distinguishes this slice: the review happens **before** the Transa
 | --- | --- |
 | R2 | **What it is.** An adjustment request is a Tenant's record of one adjustment a person asks for: the fields of an adjustment (adjustments R6–R10), the person who asked, and a status. It is not a Transaction. It changes no balance, holding or reservation until it is approved (R9). |
 | R3 | **Request.** `POST /adjustment-requests` → 201 `{ "id" }` with `Location: /adjustment-requests/{id}`, status `Requested`. The body is the body `POST /transactions/adjustment` took (adjustments §8.1): `accountId`, `reason`, `memo`, optional `reference`, optional `amount`, optional `security: { instrumentId, quantityChange, costChange }`. `Idempotency-Key` is required, with the rules of adjustments R20. |
-| R4 | **Checked when requested.** The request runs every check of adjustments R3 and R5–R15 as amended (available cash, reserved quantity, a closing account), in the order of adjustments §4.2, on the state at that moment and with the Account row locked. Each refusal has the response it has today (adjustments §8.2), and a refused request stores nothing. The check tells the requester early what cannot be posted. It promises nothing about the approval, which checks again (R9). |
+| R4 | **Checked when requested.** The request runs every check of adjustments R3 and R5–R15 as amended (available cash, reserved quantity, a closing account), in the order of adjustments §4.2, on the state at that moment and with the Account row locked. Each refusal has the response it has today (adjustments §8.2), and a refused request stores nothing. The check tells the requester early what cannot be posted. It promises nothing about the approval, which checks again (R9). The available cash it checks counts the unpaid advisory fee for a negative amount ([advisory-fee-collection.md](advisory-fee-collection.md) R17). |
 | R5 | **No reservation.** An open request reserves no cash and no quantity. Available cash, withdrawable cash, available quantity and transferable quantity do not count it. |
 | R6 | **Statuses.** `Requested` → `Approved`, `Rejected` or `Cancelled`. A request is **open** while it is `Requested`. The three end statuses never change, and the fields of a request never change after it is stored. An Account may have several open requests. |
 
@@ -130,7 +130,7 @@ stateDiagram-v2
 | --- | --- |
 | R7 | **Every action.** Body with `rowVersion`; missing → 400, stale → 409 `stale_row_version`. A request that is not `Requested` → 400 `errors.Status` with the message `This adjustment request is <status> and cannot be <approved / rejected / cancelled>.` Success → 204. No `Idempotency-Key`: the status and `rowVersion` make a repeat a 400 or a 409. `note`: trimmed, 1–200; required on reject (400 `errors.Note`), optional on approve and cancel. |
 | R8 | **Approve and reject, by a second person.** `POST /adjustment-requests/{id}/approve` and `…/reject` are refused when the caller requested the adjustment → 400 `errors.Status` with the message `An adjustment must be approved by someone other than the person who requested it.` This holds for every Tenant, also one with a single TenantAdmin: such a firm keeps a second TenantAdmin login (withdrawals R28). |
-| R9 | **Approval posts.** Approve runs in one database transaction on `webapi`. It locks the Account, reads the clock after the lock (custody-modes R12), and runs the checks of R4 again on the locked state, except the request shape. A refusal answers as it would on the request (for example 400 with `Available cash cannot become negative: …`), nothing is written, and the request stays `Requested`: it can be approved later, rejected or cancelled. Otherwise the platform posts one `Adjustment` with `Transaction.PostAdjustment`: the request's reason, memo, reference, cash amount and holding change; `bookedAt` = that clock reading; source `AdjustmentRequest` with the request's PublicId (R13); `CreatedBy` = the approver. The holdings projection follows in the same transaction (holdings R14), and the Transaction raises `TransactionPosted` as today. The request becomes `Approved` with the person, the time, the note and the Transaction. |
+| R9 | **Approval posts.** Approve runs in one database transaction on `webapi`. It locks the Account, reads the clock after the lock (custody-modes R12), and runs the checks of R4 again on the locked state, except the request shape. A refusal answers as it would on the request (for example 400 with `Available cash cannot become negative: …`), nothing is written, and the request stays `Requested`: it can be approved later, rejected or cancelled. Otherwise the platform posts one `Adjustment` with `Transaction.PostAdjustment`: the request's reason, memo, reference, cash amount and holding change; `bookedAt` = that clock reading; source `AdjustmentRequest` with the request's PublicId (R13); `CreatedBy` = the approver. The holdings projection follows in the same transaction (holdings R14), and the Transaction raises `TransactionPosted` as today. The request becomes `Approved` with the person, the time, the note and the Transaction. The check again counts the unpaid advisory fee for a negative amount (advisory-fee-collection R17). |
 | R10 | **Reject.** The request becomes `Rejected` with the person, the time and the note. Nothing is posted. |
 | R11 | **Cancel.** `POST /adjustment-requests/{id}/cancel`, by any holder of the permission, the requester included. The request becomes `Cancelled` with the person, the time and the note. Nothing is posted. |
 | R12 | **Reject and cancel need no Account check.** They are allowed whatever the state of the Account, its Customer or the Instrument, so that a request can always be ended. |
@@ -394,3 +394,14 @@ Still open, not this slice:
 [adjustments.md](adjustments.md) (amendment note: R2, R4, R17, R18, R20, §8, §9, §11), [posting.md](posting.md) (§1 and an amendment note), [transaction-source.md](transaction-source.md) (kind 11, the reverse of an `Adjustment`), [custody-modes.md](custody-modes.md) (matrix rows `Adjustment` and Reverse), [account-closure.md](account-closure.md) (R5, R12, D54), [withdrawals.md](withdrawals.md), [orders.md](orders.md) and [in-kind-transfers.md](in-kind-transfers.md) (where the available cash and reserved quantity checks of an adjustment run), [bff-adviser-portal.md](bff-adviser-portal.md) (prefix), [api-design.md](../api-design.md) (§3.1, §6, §7.7, §7.15, change log), [domain-model.md](../domain-model.md) (§8.6, §8.21), [database-design.md](../database-design.md) (§9, §11.4, §11.21), [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) (D102–D106, D26, D27, D31), [glossary.md](../glossary.md) (Adjustment, Adjustment request), [function-plan.md](../function-plan.md) §9 item, [features/README.md](README.md) row status, the roadmap (§2 matrix, §4 F3, §10 X1, §12 D3, §13, §14).
 
 Not amended, because what they say stays true: [trade-settlement.md](trade-settlement.md), [migration-batches.md](migration-batches.md), [dividends.md](dividends.md), [corporate-actions.md](corporate-actions.md), [bank-reconciliation.md](bank-reconciliation.md) and [reports.md](reports.md). Where they say a break is corrected with an adjustment, that adjustment is now requested and approved.
+
+
+---
+
+## 13. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/adjustment-review.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R4, R9: a negative amount counts the unpaid advisory fee |

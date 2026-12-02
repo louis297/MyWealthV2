@@ -282,6 +282,50 @@ public class GenerateCustomerTransactionsTests : TestBase
             .ShouldBe(text.LastIndexOf("Adjustment(", StringComparison.Ordinal));
     }
 
+    /// <summary>Advisory-fee-collection R32: a Fee Transaction of the advisory fee run is a row like any type, with its
+    /// Fee leg in the Fee column.</summary>
+    [Test]
+    public async Task Execute_ShowsAnAdvisoryFeeRow()
+    {
+        var tenant = await TestApp.CreateTenantAsync("Firm Fee Rows", "firm-fee-rows");
+        await TestApp.CreatePersonAsync(
+            UserRole.TenantAdmin, "Tess", "tess@firm-fee-rows", "Password1!", tenant.Id);
+        var adviser = await TestApp.CreatePersonAsync(
+            UserRole.Adviser, "Ann", "ann@firm-fee-rows", "Password1!", tenant.Id);
+        var customer = await TestApp.CreatePersonAsync(
+            UserRole.Customer, "Fay Fee", "fay@firm-fee-rows", "Password1!", tenant.Id, adviser.Id);
+        await GrantAsync(tenant.PublicId);
+        var admin = await FunctionalTestSetup.Oidc.SignInAsync("tess@firm-fee-rows", "Password1!", "firm-fee-rows");
+        var managed = await CustodialHttp.OpenCustodialAsync(admin.AccessToken, customer.PublicId, "Managed");
+        (await CustodialHttp.FundAsync(admin.AccessToken, managed, 400m)).StatusCode.ShouldBe(HttpStatusCode.Created);
+        await AdvisoryFees.AdvisoryFeeDb.InsertScheduleAsync(tenant.Id, "USD", AdvisoryFees.CollectionWorld.On(4, 1), AdvisoryFees.AdvisoryFeeDb.S1);
+        await Valuations.ValuationRunDb.SetCreatedAsync(managed, AdvisoryFees.CollectionWorld.On(3, 25));
+        await AdvisoryFees.CollectionWorld.ValueAsync(managed, AdvisoryFees.CollectionWorld.On(4, 1), AdvisoryFees.CollectionWorld.On(4, 30), 800_000m);
+        await AdvisoryFees.AdvisoryFeeDb.AccrueAsync(managed, AdvisoryFees.CollectionWorld.On(4, 30));
+
+        var created = await TenantHttp.Send(
+            HttpMethod.Post,
+            "/reports/request",
+            admin.AccessToken,
+            new
+            {
+                reportId = CustomerTransactionsId,
+                parameters = new { customerId = customer.PublicId, from = "2026-01-01", to = "2099-01-01" }
+            });
+        created.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        using var json = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var executionId = json.RootElement.GetProperty("id").GetGuid();
+        await using var scope = FunctionalTestSetup.WebApiServices.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ReportJob>().Execute(executionId);
+
+        (await ReadExecutionAsync(executionId)).Status.ShouldBe("Succeeded");
+        var path = Path.Combine(ReportStoragePaths.Root, tenant.PublicId.ToString("D"), $"{executionId:D}.pdf");
+        var text = string.Concat(ReadPdf(await File.ReadAllBytesAsync(path)).Where(ch => !char.IsWhiteSpace(ch)));
+        text.ShouldContain("Advisoryfee");
+        // The Cash and the Fee columns of the Fee row both show the leg.
+        (text.Split("-400.00").Length - 1).ShouldBe(2);
+    }
+
     private static async Task<Guid> QueueAdviserBalancesAsync(int tenantId)
     {
         var executionId = Guid.NewGuid();

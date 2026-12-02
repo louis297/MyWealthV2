@@ -146,6 +146,8 @@ public class BankReconciliation : BaseAuditableEntity
         AddUnlessZero(items, inputs.TenantId, ReconciliationItemKind.TradesNeedingAction, -inputs.TradesNeedingAction,
             inputs.TradesNeedingActionCount);
         AddUnlessZero(items, inputs.TenantId, ReconciliationItemKind.TradeFees, -inputs.TradeFees, inputs.TradeFeesCount);
+        // Advisory-fee-collection R31: the advisory fees collected and still in the trust account.
+        AddUnlessZero(items, inputs.TenantId, ReconciliationItemKind.AdvisoryFees, -inputs.AdvisoryFees, inputs.AdvisoryFeesCount);
         AddUnlessZero(items, inputs.TenantId, ReconciliationItemKind.UnbookedFills, inputs.UnbookedFills, inputs.UnbookedFillsCount);
         AddUnlessZero(items, inputs.TenantId, ReconciliationItemKind.OpeningBalance, opening);
         AddUnlessZero(items, inputs.TenantId, ReconciliationItemKind.StatementDifference,

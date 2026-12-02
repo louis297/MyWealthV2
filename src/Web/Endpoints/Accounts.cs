@@ -1,4 +1,5 @@
 using MyWealthV2.Application.AdvisoryFees.Accruals;
+using MyWealthV2.Application.AdvisoryFees.Charges;
 using Microsoft.AspNetCore.Authorization;
 using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Accounts.Commands.CloseAccount;
@@ -52,6 +53,10 @@ public class Accounts : IEndpointGroup
         groupBuilder.MapGet(GetInterestAccruals, "{id:guid}/interest-accruals").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetAdvisoryFeeAccruals, "{id:guid}/advisory-fee-accruals").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetAccountAdvisoryFeeSchedule, "{id:guid}/advisory-fee-schedule").RequireAuthorization(Policies.AccountsRead);
+        groupBuilder.MapGet(GetAdvisoryFeeCharges, "{accountId:guid}/advisory-fee-charges").RequireAuthorization(Policies.AccountsRead);
+        groupBuilder.MapGet(GetAdvisoryFeeCharge, "{accountId:guid}/advisory-fee-charges/{id:guid}").RequireAuthorization(Policies.AccountsRead);
+        groupBuilder.MapPost(WaiveAdvisoryFeeCharge, "{accountId:guid}/advisory-fee-charges/{id:guid}/waive")
+            .RequireAuthorization(Policies.AdvisoryFeeChargesWaive);
         groupBuilder.MapPost(AssignPortfolio, "{id}/portfolio").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapDelete(UnassignPortfolio, "{id}/portfolio").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(RebalanceAccount, "{id}/rebalance").RequireAuthorization(Policies.TransactionsCreate);
@@ -73,10 +78,11 @@ public class Accounts : IEndpointGroup
         Guid? customerId = null,
         string? type = null,
         string? custodyMode = null,
-        string? depositReference = null)
+        string? depositReference = null,
+        string? hasUnpaidAdvisoryFee = null)
     {
-        var result = await sender.Send(
-            new GetAccountsQuery(page, pageSize, enabledOnly, search, tenantId, customerId, type, custodyMode, depositReference));
+        var result = await sender.Send(new GetAccountsQuery(
+            page, pageSize, enabledOnly, search, tenantId, customerId, type, custodyMode, depositReference, hasUnpaidAdvisoryFee));
         return TypedResults.Ok(result);
     }
 
@@ -200,13 +206,47 @@ public class Accounts : IEndpointGroup
         int pageSize = 20,
         string? from = null,
         string? to = null,
-        bool? complete = null) =>
-        TypedResults.Ok(await sender.Send(new GetAdvisoryFeeAccrualsQuery(id, page, pageSize, from, to, complete)));
+        bool? complete = null,
+        string? billed = null,
+        Guid? chargeId = null) =>
+        TypedResults.Ok(await sender.Send(new GetAdvisoryFeeAccrualsQuery(id, page, pageSize, from, to, complete, billed, chargeId)));
 
     [EndpointSummary("Get the advisory fee rates of an account")]
     [EndpointDescription("The advisory fee schedule that applies to the account today and the pending rows of its currency, by first day. An External account pays no advisory fee.")]
     public static async Task<Ok<AccountAdvisoryFeeScheduleDto>> GetAccountAdvisoryFeeSchedule(ISender sender, Guid id) =>
         TypedResults.Ok(await sender.Send(new GetAccountAdvisoryFeeScheduleQuery(id)));
+
+    [EndpointSummary("List the advisory fee charges of an account")]
+    [EndpointDescription("What the account was billed for each run of complete months, the latest period first, with what was collected, waived and is unpaid. Filters unpaid, from and to on the period's last day.")]
+    public static async Task<Ok<PagedList<AdvisoryFeeChargeDto>>> GetAdvisoryFeeCharges(
+        ISender sender,
+        Guid accountId,
+        int page = 1,
+        int pageSize = 20,
+        string? unpaid = null,
+        string? from = null,
+        string? to = null,
+        string? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetAdvisoryFeeChargesQuery(accountId, page, pageSize, unpaid, from, to, tenantId)));
+
+    [EndpointSummary("Get an advisory fee charge of an account")]
+    [EndpointDescription("One charge with the Fee Transactions that collected it and its waiver. A Customer sees no note and no person of a waiver.")]
+    public static async Task<Ok<AdvisoryFeeChargeDto>> GetAdvisoryFeeCharge(ISender sender, Guid accountId, Guid id, string? tenantId = null) =>
+        TypedResults.Ok(await sender.Send(new GetAdvisoryFeeChargeByIdQuery(accountId, id, tenantId)));
+
+    [EndpointSummary("Waive the unpaid part of an advisory fee charge")]
+    [EndpointDescription("A TenantAdmin gives up all that is unpaid of one charge, with a note. No Transaction is written: the unpaid fee was never in the ledger. Available cash rises by the amount waived.")]
+    public static async Task<NoContent> WaiveAdvisoryFeeCharge(
+        ISender sender,
+        Guid accountId,
+        Guid id,
+        WaiveAdvisoryFeeChargeCommand command)
+    {
+        command.AccountId = accountId;
+        command.Id = id;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
 
     [EndpointSummary("Get the stored valuation of an account for a day")]
     [EndpointDescription("The valuation the valuation run stored for one day, with the price and rate each line used, the run and when it was stored.")]

@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-28
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 related:
   - ../roadmaps/fif-roadmap.md
   - tax-cost-threshold.md
@@ -225,7 +225,7 @@ What the example shows:
 | ID | Rule |
 | --- | --- |
 | R9 | **Mapping.** Each Transaction of R6 that R7 does not leave out gives the tax events of the table below, one per security leg, on the tax holding of the leg's Instrument. A type that is not in the table gives none (R17). |
-| R10 | **`Acquisition` and `Disposal`.** A `Buy` is an acquisition and a `Sell` is a disposal, on either custody mode and whoever wrote it. `quantity` is the security leg's, signed. The amounts come from the cash legs on the leg's Account: `principal` from the `Principal` leg and `fee` from the `Fee` legs, each turned into NZD by R18 and given as a positive figure. The `amount` of an acquisition is `principal + fee`; of a disposal, `principal − fee` (roadmap Q10). The two parts are given apart. FIF income takes the fee into the cost of a purchase and off the proceeds of a sale under both methods ([fif-income.md](fif-income.md) R6). Sources: S2 ¶8 and ¶24 for the fee in the cost; S1 p.11 for "expenditure on buying". |
+| R10 | **`Acquisition` and `Disposal`.** A `Buy` is an acquisition and a `Sell` is a disposal, on either custody mode and whoever wrote it. `quantity` is the security leg's, signed. The amounts come from the cash legs on the leg's Account: `principal` from the `Principal` leg and `fee` from the `Fee` legs, each turned into NZD by R18 and given as a positive figure. The `amount` of an acquisition is `principal + fee`; of a disposal, `principal − fee` (roadmap Q10). The two parts are given apart. FIF income takes the fee into the cost of a purchase and off the proceeds of a sale under both methods ([fif-income.md](fif-income.md) R6). Sources: S2 ¶8 and ¶24 for the fee in the cost; S1 p.11 for "expenditure on buying". A `Fee` Transaction of the advisory fee run is not a trade and gives no event ([advisory-fee-collection.md](advisory-fee-collection.md) R32; note). |
 | R11 | **`Dividend`.** One event per `Dividend` Transaction, with `quantity` 0. `shares` is the quantity of the dividend detail. From the legs on the Account, each turned into NZD by R18: `gross` (the `Principal` leg), `foreignTax` (the `Tax` leg of kind `ForeignWithholding`), `rwt` and `nrwt` (the `Tax` legs of those kinds), each `0` when there is no such leg; and `imputationCredit` from the dividend detail, which is in the Account's currency (dividends R39). `amount` is the gross. `taxSource` is the detail's. The dividend is in the tax year of its `bookedAt`, the instant the money reached the account (dividends R37, external-income R15), not of its ex-date or its payment date. |
 | R12 | **A reinvested dividend** gives two events, in this order: the `Dividend` of R11, and an `Acquisition` with the security leg's quantity, `principal` from the `Reinvestment` leg, `fee` `0` and `amount` equal to the principal. |
 | R13 | **`Reorganisation`.** A `Split`, a `Bonus` or a `Scrip`, entered by hand on an External account or posted as an entitlement on a Custodial one, a consolidation too. `quantity` is the security leg's, signed. It has no amount. A hand `Scrip` is read as the ledger books it, a change of quantity that keeps the total cost (split R12), and the tax holding gets the notice `Scrip`: the platform cannot know whether the issue was a taxable dividend. A person who knows it was records it as an entered dividend and a `Buy` instead. |
@@ -705,3 +705,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R32: a flow books at most one day back, never into a tax year that can be read |
 | 2026-11-30 | [closed-tax-year.md](closed-tax-year.md) | R2: the read is one SNAPSHOT database transaction. R31 and §8.1: `closed` and `closedThrough`. R32: the read marks a closed tax year, and what still changes it. §2 Out and "Still open": closed by that spec. §5, §7: `CustomerTaxYear`, `CustomerTaxLedger` |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R18, R22: the rate and the two values of a closed day are read without a late row. R32: a price or a rate row inserted later no longer changes a closed tax year. "Still open" |
+| 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R10: a `Fee` Transaction gives no event (note) |

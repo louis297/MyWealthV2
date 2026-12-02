@@ -180,7 +180,7 @@ public class AdjustmentRequestsSchemaTests
     }
 
     [Test]
-    public async Task SourceKind11_NeedsASourcePublicId_And12Violates()
+    public async Task SourceKind11_NeedsASourcePublicId_And13Violates()
     {
         (await RunAsync($"""
             {InsertTransaction(11, "NEWID()")}
@@ -191,9 +191,9 @@ public class AdjustmentRequestsSchemaTests
         noId.Number.ShouldBe(547);
         noId.Message.ShouldContain("CK_Transactions_SourcePublicId");
 
-        var twelve = await Should.ThrowAsync<SqlException>(() => RunAsync(InsertTransaction(12, "NEWID()")));
-        twelve.Number.ShouldBe(547);
-        twelve.Message.ShouldContain("CK_Transactions_SourceKind");
+        var thirteen = await Should.ThrowAsync<SqlException>(() => RunAsync(InsertTransaction(13, "NEWID()")));
+        thirteen.Number.ShouldBe(547);
+        thirteen.Message.ShouldContain("CK_Transactions_SourceKind");
     }
 
     [Test]

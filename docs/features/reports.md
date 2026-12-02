@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-10-12
-last_updated: 2026-11-27
+last_updated: 2026-12-02
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -422,7 +422,7 @@ Parameters:
 Rules:
 
 - Filter on `bookedAt`: `from` ≤ `bookedAt` < `to` (`from` and `to` are UTC days, [utc-instants](../fixes/utc-instants.md)).
-- Include all transaction types in range.
+- Include all transaction types in range. A `Fee` Transaction of the advisory fee run prints like any type: its Fee column is the `Fee` leg ([advisory-fee-collection.md](advisory-fee-collection.md) R32).
 - Reversals are marked (type or flag) and listed immediately after their original transaction.
 - One row per leg account of the Customer: a transaction appears in each of the Customer's accounts it books into, with that account's cash and security legs. The closed-account filter and the reversal-after-original ordering apply per account row (leg-accounts R20).
 - Columns: bookedAt, account, custody, type, cash amount, fee, tax, instrument, quantity, memo.
@@ -572,3 +572,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-27 | [external-income.md](external-income.md) | §9.1: a hand-entered dividend and a hand `Interest` with tax show the net and the Tax column |
 | 2026-11-28 | [fif-report.md](fif-report.md) | Intro, §6, §6.1, §7.1, §9.2b, §10, §12: a fourth report `customer-fif`, scope `Customer`, manual only, script `0062`, four demo grants |
 | 2026-11-28 | [income-summary.md](income-summary.md) | Intro, §6, §6.1, §7.1, §9.2c, §10, §12: a fifth report `customer-income-summary`, scope `Customer`, manual only, script `0063`, five demo grants; the tax year form serves two reports |
+| 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | §9.1: a `Fee` Transaction in the Customer Transactions Report |

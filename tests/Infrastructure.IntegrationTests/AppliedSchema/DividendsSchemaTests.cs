@@ -334,7 +334,7 @@ public class DividendsSchemaTests
             {World()}
             {Run()}
             INSERT INTO [BankReconciliationItems] ([TenantId], [ReconciliationId], [Position], [Kind], [Class], [Amount], [Count])
-            VALUES (@a_tenant, @run, 1, 22, 2, 0.01, 1);
+            VALUES (@a_tenant, @run, 1, 23, 2, 0.01, 1);
             """));
         exception.Number.ShouldBe(547);
         exception.Message.ShouldContain("CK_BankReconciliationItems_Kind");

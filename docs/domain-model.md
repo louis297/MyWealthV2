@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-01
+updated: 2026-12-02
 related:
   - README.md
   - glossary.md
@@ -357,7 +357,7 @@ Figures of a Custodial account. None is stored on the Account; Application works
 | Figure | Is | Used for |
 | --- | --- | --- |
 | Reserved cash | The amounts of its open withdrawals, plus for each live buy order the most that what is left of it can still cost | — |
-| Available cash | Cash `SUM` minus reserved cash (`AvailableCash`) | Every write that lowers cash keeps it `≥ 0`, except a payout, which releases its own reservation ([features/withdrawals.md](features/withdrawals.md) R36) |
+| Available cash | Cash `SUM` minus reserved cash minus the unpaid advisory fee (`AvailableCash`); may be below 0 | Every write a person starts that lowers cash keeps it `≥ 0`, except a payout, which releases its own reservation; a write that does not lower cash is never refused for it; a fill and a recall check reserved cash alone ([features/withdrawals.md](features/withdrawals.md) R36, [features/advisory-fee-collection.md](features/advisory-fee-collection.md) R16–R18). `AvailableCash.Collectable` is what the advisory fee run may take |
 | Unsettled cash | The net cash of posted sell fills that are not settled | — |
 | Withdrawable cash | Available cash minus unsettled cash, never below 0 (`AvailableCash.Withdrawable`) | What a withdrawal, a transfer out or a conversion out may take ([features/orders.md](features/orders.md) R39–R46) |
 | Reserved quantity (per holding) | The open quantity of its live sell orders, plus its open in-kind transfers `Out` | — |
@@ -374,9 +374,9 @@ Field rules: [features/accounts.md](features/accounts.md), [features/account-cus
 | `Transaction` | Aggregate | Business-event header in a tenant. Has no Account and no Customer; it belongs to its leg accounts. Not a capture row that later copies into a journal. Has no status. A hand entry on an External account is posted from the position of its holding at its own place, which Application passes to `PostSell`, `PostStockOut` and `PostSplit` ([features/backdated-entries.md](features/backdated-entries.md) R13, R14). |
 | `TransactionCashLeg` | Entity | Cash accounting line on one Account (`AccountId`). Has a role (`CashLegRole`). At most one `Principal` leg per `(Transaction, Account)`. Absent on `OpeningHoldings`, `StockIn`, `StockOut`, `Split`, `Bonus`, and `Scrip`. |
 | `TransactionSecurityLeg` | Entity | Security accounting line on one Account (`AccountId`). Exactly one on `Buy`, `Sell`, `StockIn`, `StockOut`, `Split`, `Bonus`, and `Scrip`; at most one on an `Adjustment`; one on a `Dividend` with a reinvestment. Quantity is signed. Its cost has an internal setter called only by `Transaction.RestateReleasedCost` ([features/ledger-replay.md](features/ledger-replay.md)). |
-| `TransactionType` | Enum | `TransferIn` (0), `TransferOut` (1), `Interest` (2), `CloseOut` (3), `Opening` (4), `Reversal` (5), `Dividend` (6), `Buy` (7), `Sell` (8), `OpeningHoldings` (9), `StockIn` (10), `StockOut` (11), `Split` (12), `Bonus` (13), `Scrip` (14), `InternalTransfer` (15), `FxConversion` (16), `Adjustment` (17). |
+| `TransactionType` | Enum | `TransferIn` (0), `TransferOut` (1), `Interest` (2), `CloseOut` (3), `Opening` (4), `Reversal` (5), `Dividend` (6), `Buy` (7), `Sell` (8), `OpeningHoldings` (9), `StockIn` (10), `StockOut` (11), `Split` (12), `Bonus` (13), `Scrip` (14), `InternalTransfer` (15), `FxConversion` (16), `Adjustment` (17), `Fee` (18, a standalone fee: one `Fee` cash leg; [features/advisory-fee-collection.md](features/advisory-fee-collection.md)). |
 | `CashLegRole` | Enum | `Principal` (0); `Fee` (1), a trade fee on `Buy` / `Sell`, with one fee detail ([features/trade-fees.md](features/trade-fees.md)); `Tax` (2), withholding tax on an interest posting or a `Dividend`, always negative, with one tax detail; `Reinvestment` (3), the reinvested part of a `Dividend` ([features/dividends.md](features/dividends.md)). |
-| `FeeKind` / `TaxKind` | Enums | `Brokerage` is the only fee kind. Tax kinds: `Rwt` (0), `Nrwt` (1), `ForeignWithholding` (2). |
+| `FeeKind` / `TaxKind` | Enums | Fee kinds: `Brokerage` (0), `Advisory` (1; its fee detail names an advisory fee charge and no schedule, §8.29). Tax kinds: `Rwt` (0), `Nrwt` (1), `ForeignWithholding` (2). |
 | `TransactionSource` | Value object | Who wrote the Transaction: a `TransactionSourceKind` and an optional PublicId. Every factory and `Reverse` take it as a required parameter; it never changes. A Reversal has the source passed to `Reverse`, not the original's ([features/transaction-source.md](features/transaction-source.md)). |
 | `TransactionSourceKind` | Enum | The "Sources" table below. |
 | `AppliedFxRate` | Value object | Base ≠ quote currency, rate `> 0`, as-of date, source. Input to `Transaction.PostFxConversion` and, as the rate of a trade across currencies, to `PostBuy` / `PostSell`. |
@@ -442,6 +442,7 @@ Sources. A person's entry has source `Manual`. Every other kind is written by th
 | `Migration` (9) | The migration batch | `PostMigratedCash` / `PostMigratedHoldings` | An `Opening` with one `Principal` cash leg of `+amount` (`> 0`); an `OpeningHoldings` with the legs of `PostOpeningHoldings`. Memo `Opening balance`, a migration detail ([features/migration-batches.md](features/migration-batches.md)) |
 | `InKindTransfer` (10) | The in-kind transfer | `PostTransferIn` / `PostTransferOut` | A `StockIn` with one security leg of `+quantity` and the transfer's cost; a `StockOut` with one leg of `−quantity` at the holding's average cost. An in-kind transfer detail ([features/in-kind-transfers.md](features/in-kind-transfers.md) R37, R41) |
 | `AdjustmentRequest` (11) | The adjustment request | `PostAdjustment` | An `Adjustment`, only from the approval of a request ([features/adjustment-review.md](features/adjustment-review.md)) |
+| `AdvisoryFeeRun` (12) | The advisory fee run | `PostAdvisoryFee` | A `Fee`: one `Fee` cash leg of `−amount` with a fee detail of kind `Advisory` naming the charge; not hand-reversible ([features/advisory-fee-collection.md](features/advisory-fee-collection.md) R10–R12) |
 
 Every factory other than `PostInterest`, `PostDividend`, `PostEnteredInterest`, `PostEnteredDividend` and `Reverse` refuses a `Tax` leg.
 
@@ -534,7 +535,7 @@ Invariants: a withdrawal is approved or rejected by someone other than its reque
 | --- | --- |
 | Break | `Unexplained` (0), `StatementDifference` (1), `Suspense` (2), `TradesNeedingAction` (16), `UnbookedFills` (17) |
 | Timing | `NotProcessed` (3), `ReturnInProgress` (4), `UnsettledTrades` (15), `MigrationNotPosted` (19), `DividendsNotPosted` (20) |
-| Known | `OpeningBalance` (5), `Ignored` (6), `Trades` (7), `FxConversions` (8), `Adjustments` (9), `OtherLedgerCash` (10), `OtherClientMoneyAccount` (11), `BankInterest` (12), `InterestCredited` (13), `TaxWithheld` (14), `TradeFees` (18), `DividendDifference` (21) |
+| Known | `OpeningBalance` (5), `Ignored` (6), `Trades` (7), `FxConversions` (8), `Adjustments` (9), `OtherLedgerCash` (10), `OtherClientMoneyAccount` (11), `BankInterest` (12), `InterestCredited` (13), `TaxWithheld` (14), `TradeFees` (18), `DividendDifference` (21), `AdvisoryFees` (22) |
 
 Kinds 12–14 come from [features/interest-run.md](features/interest-run.md), 15–18 from [features/trade-settlement.md](features/trade-settlement.md), 19 from [features/migration-batches.md](features/migration-batches.md), 20–21 from [features/dividends.md](features/dividends.md).
 
@@ -818,6 +819,17 @@ Types in `src/Domain/Entities`. No domain event: an accrual is not posted and no
 
 Invariants: an `(Account, day)` has at most one accrual; an accrual's day is never after the Account's `AdvisoryFeeAccruedThrough`, which is never after `ValuedThrough`; an accrual's `Value` and `Complete` are those of the stored valuation it names; its amount is above 0 and is never changed; a schedule row in effect never changes; an External account has no accrual and no `AdvisoryFeeAccruedThrough`.
 
+Billing and collection (accepted 2026-12-02, [features/advisory-fee-collection.md](features/advisory-fee-collection.md) §5):
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `AdvisoryFeeCharge` | Aggregate | What one Custodial account owes for the complete billing periods not billed yet: `PeriodFrom`, `PeriodTo`, `Days`, `AverageValue`, `AccruedAmount`, `Amount` (rounded to the currency), the run that billed it, `ChargedAt`; `CollectedAmount` and `WaivedAmount` only rise, with the waiver's person, time and note; `RowVersion`. `Bill(account, rows, runId, decimalPlaces, at)` is the only way to build one and returns none when the amount rounds to 0; `Collect(amount)`; `Waive(by, note, at)` once, all that is unpaid. `Unpaid = Amount − CollectedAmount − WaivedAmount` |
+| `AdvisoryFeeAccrual` | Entity | Gains `AdvisoryFeeChargeId`; `MarkBilled(charge)` once, with a charge of its Account whose period holds its day |
+| `AdvisoryFeeRun` | Aggregate | Gains `ChargesCreated` and `CollectionsPosted`, set by `Complete` |
+| `BillingPeriod` | Static | `LastEndOnOrBefore(date)`: the last day of the latest calendar month that ended on or before the date |
+
+Invariants: an accrual row has at most one charge, of its own Account; a charge's `Amount` is above 0 and its `AccruedAmount` rounded; `0 ≤ CollectedAmount + WaivedAmount ≤ Amount`; a charge's `CollectedAmount` equals the fees of the fee details that name it; a fee detail names a charge if and only if its kind is `Advisory`; a `Fee` Transaction never takes reserved cash. No domain event beyond `TransactionPosted`.
+
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
 | Object | Rules |
@@ -920,3 +932,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-11-28 | Fourth catalog row `customer-fif`, scope `Customer`, manual only, no `asOf` ([features/fif-report.md](features/fif-report.md)). No type. |
 | 2026-11-28 | Fifth catalog row `customer-income-summary`, scope `Customer`, manual only, no `asOf` ([features/income-summary.md](features/income-summary.md)). No type. |
 | 2026-12-01 | Advisory fee schedule, accrual and run (§8.29); `Account.AdvisoryFeeAccruedThrough` (§8.5); `OpenDays.First` takes it (§8.28) ([features/advisory-fee-accrual.md](features/advisory-fee-accrual.md)) |
+| 2026-12-02 | Advisory fee charge, `BillingPeriod`, the accrual's charge and the run's counts (§8.29); `TransactionType.Fee`, `FeeKind.Advisory`, source kind `AdvisoryFeeRun`, `AvailableCash` with the unpaid advisory fee, reconciliation kind `AdvisoryFees` ([features/advisory-fee-collection.md](features/advisory-fee-collection.md)) |

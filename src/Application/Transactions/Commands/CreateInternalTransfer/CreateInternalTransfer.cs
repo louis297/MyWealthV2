@@ -299,7 +299,8 @@ public class CreateInternalTransferCommandHandler(
             ]);
         }
 
-        await AvailableCashGuard.EnsureAsync(db, currencies, from.Account, fromSumAfter, cancellationToken);
+        var fromChange = transaction.CashLegs.Where(leg => leg.AccountId == from.Account.Id).Sum(leg => leg.Amount);
+        await AvailableCashGuard.EnsureAsync(db, currencies, from.Account, fromSumAfter, fromChange, cancellationToken);
 
         // Orders R45: the cash that leaves comes from the account's withdrawable cash.
         await WithdrawableCashGuard.EnsureAsync(db, currencies, from.Account, fromSumAfter, cancellationToken);

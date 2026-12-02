@@ -70,6 +70,7 @@ public class GetTransactionByIdQueryHandler(IApplicationDbContext db, ICurrentUs
             BankReceipt = legs.BankReceipt.GetValueOrDefault(row.transaction.Id),
             Payment = legs.Payment.GetValueOrDefault(row.transaction.Id),
             Interest = legs.Interest.GetValueOrDefault(row.transaction.Id),
+            AdvisoryFee = legs.AdvisoryFee.GetValueOrDefault(row.transaction.Id),
             CorporateAction = legs.CorporateAction.GetValueOrDefault(row.transaction.Id),
             Execution = legs.Execution.GetValueOrDefault(row.transaction.Id),
             Migration = legs.Migration.GetValueOrDefault(row.transaction.Id),

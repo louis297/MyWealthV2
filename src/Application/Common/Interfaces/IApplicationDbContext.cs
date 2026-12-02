@@ -54,6 +54,8 @@ public interface IApplicationDbContext
 
     DbSet<AdvisoryFeeRun> AdvisoryFeeRuns { get; }
 
+    DbSet<AdvisoryFeeCharge> AdvisoryFeeCharges { get; }
+
     DbSet<CloseDateChange> CloseDateChanges { get; }
 
     DbSet<CorporateAction> CorporateActions { get; }

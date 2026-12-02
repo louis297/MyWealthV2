@@ -103,6 +103,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<AdvisoryFeeRun> AdvisoryFeeRuns => Set<AdvisoryFeeRun>();
 
+    public DbSet<AdvisoryFeeCharge> AdvisoryFeeCharges => Set<AdvisoryFeeCharge>();
+
     public DbSet<CorporateAction> CorporateActions => Set<CorporateAction>();
 
     public DbSet<CorporateActionEntitlement> CorporateActionEntitlements => Set<CorporateActionEntitlement>();

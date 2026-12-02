@@ -47,9 +47,9 @@ public class AccountAdvisoryFeeTests : TestBase
         await SetValuedThroughAsync(account, Day(1, 27));
         (await AccrueAsync(account, Day(1, 27))).ShouldBe(new AccruedDays(true, 1, 0));
 
-        // Tue 2 Feb: January in full.
+        // Tue 2 Feb: January in full, and billed (advisory-fee-collection R3).
         await SetValuedThroughAsync(account, Day(1, 31));
-        (await AccrueAsync(account, Day(1, 31))).ShouldBe(new AccruedDays(true, 4, 0));
+        (await AccrueAsync(account, Day(1, 31))).ShouldBe(new AccruedDays(true, 4, 0, ChargesCreated: 1));
         var january = await RowsAsync(account);
         january.Count.ShouldBe(14);
         january.Sum(row => row.Amount).ShouldBe(221.49315070m);

@@ -51,6 +51,9 @@ public static class CustodyRules
     /// <summary>Adjustments R5: the <c>errors.AccountId</c> message for an adjustment on an External account.</summary>
     public const string AdjustmentMessage = "An adjustment can be entered only on a Custodial account.";
 
+    /// <summary>Advisory fee collection R14: the <c>errors.Type</c> message for a hand <c>Fee</c>, on either custody mode.</summary>
+    public const string FeeMessage = "A fee is posted by the platform.";
+
     /// <summary>Transaction source R13: the <c>errors</c> message when a hand reverse is refused by source.</summary>
     public const string HandReverseMessage = "This transaction was written by the platform and cannot be reversed by hand.";
 
@@ -75,6 +78,12 @@ public static class CustodyRules
         if (type == TransactionType.Dividend)
         {
             return custodyMode == CustodyMode.Custodial ? CustodialDividendMessage : null;
+        }
+
+        // Advisory fee collection R14: refused on both custody modes; the advisory fee run posts it.
+        if (type == TransactionType.Fee)
+        {
+            return FeeMessage;
         }
 
         if (custodyMode == CustodyMode.External)

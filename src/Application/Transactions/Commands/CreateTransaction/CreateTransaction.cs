@@ -115,7 +115,12 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
         // External income R10: a hand Dividend has its own route, POST /transactions/dividend.
         RuleFor(command => command.Type)
             .Must(type => type is not null && AllowedTypes.Contains(type))
+            .When(command => command.Type != nameof(TransactionType.Fee))
             .WithMessage("Type must be TransferIn, TransferOut, Interest, CloseOut, Opening, OpeningHoldings, Buy, Sell, StockIn, StockOut, Split, Bonus, or Scrip.");
+        // Advisory-fee-collection R14: a fee is refused on both custody modes, with the message of the matrix.
+        RuleFor(command => command.Type)
+            .Must(type => type != nameof(TransactionType.Fee))
+            .WithMessage(CustodyRules.FeeMessage);
         RuleFor(command => command.BookedAt).NotInTheFuture(time);
         RuleFor(command => command.Memo)
             .Must(memo => memo is null || memo.Trim().Length is >= 1 and <= 200)
@@ -615,7 +620,9 @@ public class CreateTransactionCommandHandler(
             ]);
         }
 
-        await AvailableCashGuard.EnsureAsync(db, catalog, loaded.Account, postedSum, cancellationToken);
+        // Advisory-fee-collection R18: only a write that lowered the cash counts the reservations and the unpaid fee.
+        var change = transaction.CashLegs.Where(leg => leg.AccountId == loaded.Account.Id).Sum(leg => leg.Amount);
+        await AvailableCashGuard.EnsureAsync(db, catalog, loaded.Account, postedSum, change, cancellationToken);
 
         return new IdempotentResult(201, body);
     }

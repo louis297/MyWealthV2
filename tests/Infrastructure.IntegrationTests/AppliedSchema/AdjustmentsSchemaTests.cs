@@ -75,11 +75,11 @@ public class AdjustmentsSchemaTests
     }
 
     [Test]
-    public async Task Insert_TypeEighteen_IsRejected()
+    public async Task Insert_TypeNineteen_IsRejected()
     {
         var exception = await Should.ThrowAsync<SqlException>(() => RunAsync("""
             INSERT INTO [Transactions] ([PublicId], [TenantId], [Type], [SourceKind], [BookedAt], [Created], [CreatedBy])
-            VALUES (NEWID(), @a_tenant, 18, 0, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+            VALUES (NEWID(), @a_tenant, 19, 0, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
             """));
 
         exception.Number.ShouldBe(547);

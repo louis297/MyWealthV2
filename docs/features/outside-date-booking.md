@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-30
-last_updated: 2026-11-30
+last_updated: 2026-12-02
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../roadmaps/custodial-roadmap.md
@@ -334,7 +334,7 @@ Each stored result, in one table:
 | ID | Rule |
 | --- | --- |
 | R37 | **A Reversal keeps the platform time.** The recall of a deposit (bank-returns R3), a returned payout (withdrawals R42), the undo of a match (deposit-matching R30) and a broken trade (trade-settlement R29) post their Reversal at the platform time, whatever date the returning record carries ([reverse-in-any-order](reverse-in-any-order.md) R6). A Reversal is an event of the day it is made in every read as booked. |
-| R38 | **Flows with no outside date of the movement.** An interest posting, an entitlement posting, a dividend, the Transactions of a migration batch, the remainder write-off of an account closure and the approval of an adjustment keep the platform time. A dividend is posted when several things have happened (its receipt, its election; dividends R29), and no single record dates it; it stays in the tax year of the instant it was posted (tax-year-events R11). |
+| R38 | **Flows with no outside date of the movement.** An interest posting, an entitlement posting, a dividend, the Transactions of a migration batch, the remainder write-off of an account closure and the approval of an adjustment keep the platform time. A dividend is posted when several things have happened (its receipt, its election; dividends R29), and no single record dates it; it stays in the tax year of the instant it was posted (tax-year-events R11). A `Fee` Transaction of the advisory fee run keeps the platform time too ([advisory-fee-collection.md](advisory-fee-collection.md) R10). |
 | R39 | **Hand entries and External accounts.** A hand `InternalTransfer` or `FxConversion` between Custodial accounts keeps the platform time (custody-modes R10, R12): a person who could choose the instant could choose the rate. On an External account every rule stays as it is: the caller sets `bookedAt`, and the entry check of [backdated-entries](backdated-entries.md) and the close date bound it. |
 
 ### 4.9 Reads, existing data
@@ -629,3 +629,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | R6: `advisoryFeeAccruedThrough`. R8: the first slice that added a date. R27: a note on the new date |
+| 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R38: a `Fee` Transaction keeps the platform time |

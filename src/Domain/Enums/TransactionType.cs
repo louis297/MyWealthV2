@@ -19,5 +19,8 @@ public enum TransactionType
     Scrip = 14,
     InternalTransfer = 15,
     FxConversion = 16,
-    Adjustment = 17
+    Adjustment = 17,
+
+    /// <summary>A standalone fee: one <c>Fee</c> cash leg and nothing else (advisory-fee-collection R10).</summary>
+    Fee = 18
 }

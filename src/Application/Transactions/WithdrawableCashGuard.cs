@@ -42,7 +42,9 @@ internal static class WithdrawableCashGuard
         }
 
         var reserved = await AccountCash.ReservedAsync(db, account.Id, cancellationToken);
-        if (!AvailableCash.Allows(cashSumAfter, reserved) || AvailableCash.AllowsLeaving(cashSumAfter, reserved, unsettled))
+        // Advisory-fee-collection R16: withdrawable cash is available cash, less the unpaid fee, minus unsettled cash.
+        var unpaid = await AccountCash.UnpaidAdvisoryFeeAsync(db, account.Id, cancellationToken);
+        if (!AvailableCash.Allows(cashSumAfter, reserved, unpaid) || AvailableCash.AllowsLeaving(cashSumAfter, reserved, unpaid, unsettled))
         {
             return;
         }

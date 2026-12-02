@@ -66,6 +66,7 @@ public static class DependencyInjection
                      Policies.ValuationRunsStart,
                      Policies.AdvisoryFeeRunsRead,
                      Policies.AdvisoryFeeRunsStart,
+                     Policies.AdvisoryFeeChargesWaive,
                      Policies.LedgerCheckRead,
                      Policies.LedgerReplaysRead,
                      Policies.CorporateActionsRead,

@@ -99,9 +99,57 @@ public class AdvisoryFeeAccrualConfiguration : IEntityTypeConfiguration<Advisory
             .WithMany()
             .HasForeignKey(row => row.AdvisoryFeeRunId)
             .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AdvisoryFeeCharge>()
+            .WithMany()
+            .HasForeignKey(row => row.AdvisoryFeeChargeId)
+            .OnDelete(DeleteBehavior.Restrict);
         builder.HasOne<Tenant>()
             .WithMany()
             .HasForeignKey(row => row.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+    }
+}
+
+/// <summary>Advisory fee collection §6.1: what one Custodial account owes for its complete billing periods (script 0071).</summary>
+public class AdvisoryFeeChargeConfiguration : IEntityTypeConfiguration<AdvisoryFeeCharge>
+{
+    public void Configure(EntityTypeBuilder<AdvisoryFeeCharge> builder)
+    {
+        builder.ToTable("AdvisoryFeeCharges");
+        builder.Property(charge => charge.PublicId).IsRequired();
+        builder.Property(charge => charge.Currency).HasColumnType("char(3)").IsFixedLength().HasMaxLength(3).IsRequired();
+        builder.Property(charge => charge.PeriodFrom).HasColumnType("date").IsRequired();
+        builder.Property(charge => charge.PeriodTo).HasColumnType("date").IsRequired();
+        builder.Property(charge => charge.AverageValue).HasColumnType("decimal(18,4)").IsRequired();
+        builder.Property(charge => charge.AccruedAmount).HasColumnType("decimal(18,8)").IsRequired();
+        builder.Property(charge => charge.Amount).HasColumnType("decimal(18,4)").IsRequired();
+        builder.Property(charge => charge.CollectedAmount).HasColumnType("decimal(18,4)").IsRequired();
+        builder.Property(charge => charge.WaivedAmount).HasColumnType("decimal(18,4)").IsRequired();
+        builder.Property(charge => charge.WaiveNote).HasMaxLength(500);
+        builder.Property(charge => charge.CreatedBy).HasMaxLength(450).IsRequired();
+        builder.Property(charge => charge.RowVersion).IsRowVersion();
+        builder.Ignore(charge => charge.Unpaid);
+        builder.HasIndex(charge => charge.PublicId).IsUnique();
+        builder.HasIndex(charge => new { charge.TenantId, charge.AccountId, charge.PeriodTo });
+        builder.HasOne<Tenant>()
+            .WithMany()
+            .HasForeignKey(charge => charge.TenantId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Account>()
+            .WithMany()
+            .HasForeignKey(charge => charge.AccountId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<AdvisoryFeeRun>()
+            .WithMany()
+            .HasForeignKey(charge => charge.AdvisoryFeeRunId)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<Currency>()
+            .WithMany()
+            .HasForeignKey(charge => charge.Currency)
+            .OnDelete(DeleteBehavior.Restrict);
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(charge => charge.WaivedByUserId)
             .OnDelete(DeleteBehavior.Restrict);
     }
 }

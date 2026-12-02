@@ -581,6 +581,61 @@ public class Transaction : BaseAuditableEntity
     /// <summary>Orders R32: the memo of a sell order's fill.</summary>
     public const string SellOrderMemo = "Sell order";
 
+    /// <summary>The memo every <c>Fee</c> Transaction of the advisory fee run carries (advisory-fee-collection R10).</summary>
+    public const string AdvisoryFeeMemo = "Advisory fee";
+
+    /// <summary>
+    /// Advisory-fee-collection R10, R11: a collection of <paramref name="amount"/> for <paramref name="charge"/>. Type
+    /// <c>Fee</c>; one <c>Fee</c> cash leg of <c>−amount</c> with a fee detail of kind <c>Advisory</c> that names the
+    /// charge, with its average value as the basis; source <c>AdvisoryFeeRun</c>. Built without the manual entry matrix
+    /// (custody-modes R7).
+    /// </summary>
+    public static Transaction PostAdvisoryFee(
+        int tenantId,
+        int accountId,
+        string accountCurrency,
+        int decimalPlaces,
+        AdvisoryFeeCharge charge,
+        decimal amount,
+        DateTimeOffset bookedAt,
+        TransactionSource source)
+    {
+        ArgumentNullException.ThrowIfNull(charge);
+        if (source.Kind != TransactionSourceKind.AdvisoryFeeRun)
+        {
+            throw new DomainException("An advisory fee is posted by the advisory fee run.");
+        }
+
+        if (charge.TenantId != tenantId || charge.AccountId != accountId)
+        {
+            throw new DomainException("An advisory fee is collected from the account of its charge.");
+        }
+
+        if (amount <= 0m || amount > charge.Unpaid || decimal.Round(amount, decimalPlaces) != amount)
+        {
+            throw new DomainException(
+                "An advisory fee collection is above 0, no more than the unpaid part of its charge, in the currency's decimals.");
+        }
+
+        var currency = Money.Create(0m, accountCurrency).Currency;
+        var detail = TransactionFeeDetail.CreateAdvisory(tenantId, charge.Id, charge.AverageValue, amount, currency);
+        var transaction = new Transaction
+        {
+            TenantId = tenantId,
+            Type = TransactionType.Fee,
+            BookedAt = bookedAt.ToUniversalTime(),
+            Memo = AdvisoryFeeMemo,
+            Reference = null,
+            SourceKind = source.Kind,
+            SourcePublicId = source.PublicId,
+            PublicId = Guid.NewGuid(),
+            CashLegs = [TransactionCashLeg.CreateFee(tenantId, accountId, -amount, currency, detail)],
+            FeeDetails = [detail]
+        };
+        transaction.AddDomainEvent(new TransactionPosted(transaction));
+        return transaction;
+    }
+
     /// <summary>The memo every interest posting carries (interest-run R23).</summary>
     public const string InterestMemo = "Interest";
 

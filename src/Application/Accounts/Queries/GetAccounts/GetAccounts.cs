@@ -19,7 +19,8 @@ public record GetAccountsQuery(
     Guid? CustomerId = null,
     string? Type = null,
     string? CustodyMode = null,
-    string? DepositReference = null) : IRequest<PagedList<AccountDto>>;
+    string? DepositReference = null,
+    string? HasUnpaidAdvisoryFee = null) : IRequest<PagedList<AccountDto>>;
 
 public class GetAccountsQueryValidator : AbstractValidator<GetAccountsQuery>
 {
@@ -30,6 +31,9 @@ public class GetAccountsQueryValidator : AbstractValidator<GetAccountsQuery>
         RuleFor(query => query.EnabledOnly)
             .Must(value => value is null || bool.TryParse(value, out _))
             .WithMessage("enabledOnly must be true or false.");
+        RuleFor(query => query.HasUnpaidAdvisoryFee)
+            .Must(value => value is null || bool.TryParse(value, out _))
+            .WithMessage("HasUnpaidAdvisoryFee must be true or false.");
         RuleFor(query => query.Type)
             .Must(type => type is null || Enum.TryParse<AccountType>(type, ignoreCase: false, out _))
             .WithMessage("Type must be an account type name.");
@@ -105,6 +109,14 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
             query = query.Where(row => row.account.CustodyMode == custodyMode);
         }
 
+        // Advisory-fee-collection R26: the accounts with, or without, an unpaid advisory fee.
+        if (request.HasUnpaidAdvisoryFee is not null)
+        {
+            var owing = bool.Parse(request.HasUnpaidAdvisoryFee);
+            query = query.Where(row => db.AdvisoryFeeCharges.Any(charge =>
+                charge.AccountId == row.account.Id && charge.CollectedAmount + charge.WaivedAmount < charge.Amount) == owing);
+        }
+
         // Deposit matching R37: exact, after trim and upper-casing; a value that is not a valid reference finds nothing.
         if (request.DepositReference is not null)
         {
@@ -158,6 +170,7 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
         var accrued = await Interest.Accruals.AccruedInterest.UnpostedAsync(db, accountIds, cancellationToken);
         var dividends = await CorporateActions.PendingDividends.CountAsync(db, accountIds, cancellationToken);
         var advisoryFees = await AdvisoryFees.Accruals.AccruedAdvisoryFee.UncollectedAsync(db, accountIds, cancellationToken);
+        var unpaidFees = await AccountCash.UnpaidAdvisoryFeeAsync(db, accountIds, cancellationToken);
 
         return new PagedList<AccountDto>
         {
@@ -171,7 +184,8 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
                 accrued.GetValueOrDefault(row.account.Id),
                 unsettled.GetValueOrDefault(row.account.Id),
                 dividends.GetValueOrDefault(row.account.Id),
-                advisoryFees.GetValueOrDefault(row.account.Id))).ToList(),
+                advisoryFees.GetValueOrDefault(row.account.Id),
+                unpaidFees.GetValueOrDefault(row.account.Id))).ToList(),
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = totalCount

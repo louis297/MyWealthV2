@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -537,7 +537,7 @@ Each point was confirmed as recommended (2026-11-26) and is written into the rul
 
 - **Roadmap Q5 and account-valuation R13 disagreed.** Q5 valued yesterday; account-valuation R13 and its story 5 expect a stored day to be two or more days back. Point 1 settles it, and Q5 was reworded in the roadmap, as H5 was by account-valuation point 1.
 - **A Custodial account Closed with no completed account closure.** Between custody-modes (2026-11-17) and account-closure (2026-11-22), `POST /accounts/{id}/close` was allowed on a Custodial account. Such an account has no `CompletedAt` to stop at, and R3 would value it through every run's through date as an empty day. A development database may hold one; the VPS should be checked before the deploy.
-- **A holding of an inactive Instrument** becomes `StalePrice` after four days and every stored day of the account is incomplete from then on (account-valuation, "Found while writing"). With stored valuations this lasts: the days are not valued again. The fix there (keep fetching an Instrument any Account holds) should land before step 4 reads the rows.
+- **A holding of an inactive Instrument** becomes `StalePrice` after four days and every stored day of the account is incomplete from then on (account-valuation, "Found while writing"). With stored valuations this lasts: the days are not valued again. The fix there (keep fetching an Instrument any Account holds) should land before step 4 reads the rows. It has not landed, and since [advisory-fee-collection.md](advisory-fee-collection.md) such an account is charged on the rest of its value (note).
 - **Two failed price jobs in a row** still store a day at the bar of the day before (fresh, so complete). Point 1 covers one failure, not two. A check that the price job succeeded for the day before a run values it would cover more, and needs a record of the job's runs that does not exist.
 - **London shares in pence** (market-data-history §11) is still unchecked; a stored valuation would keep the error for good.
 
@@ -569,3 +569,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | Intro and §1: both custody modes. R2, R3, R5, R6: External accounts for closed days, their first and last day, the second lock. R13, R14: every Account; the Tenants of the job. R17, R20: the reads. §2 Out and "Still open": closed. §5, §6.1: `MarkValued`, the CHECK |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R10: for a closed day the read no longer differs by a late row |
 | 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | R25: the accrual is the first reader; it waits for a missing day and takes an incomplete day as stored. §2 Out and "Still open": answered |
+| 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | §11: the inactive Instrument gap now costs advisory fee (note) |

@@ -102,7 +102,7 @@ public class BankStatementLinesSchemaTests
     }
 
     [Test]
-    public async Task Transaction_SourceKind3_NeedsASourcePublicId_AndKind12IsRejected()
+    public async Task Transaction_SourceKind3_NeedsASourcePublicId_AndKind13IsRejected()
     {
         (await RunAsync($"""
             {World()}
@@ -117,10 +117,10 @@ public class BankStatementLinesSchemaTests
         withoutId.Number.ShouldBe(547);
         withoutId.Message.ShouldContain("CK_Transactions_SourcePublicId");
 
-        // Adjustment review widened the check to AdjustmentRequest (11); 12 is still outside it.
+        // Adjustment review widened the check to AdjustmentRequest (11), and advisory fee collection to AdvisoryFeeRun (12); 13 is still outside it.
         var kind9 = await Should.ThrowAsync<SqlException>(() => RunAsync($"""
             {World()}
-            {InsertTransaction(12, "NEWID()")}
+            {InsertTransaction(13, "NEWID()")}
             """));
         kind9.Number.ShouldBe(547);
         kind9.Message.ShouldContain("CK_Transactions_SourceKind");

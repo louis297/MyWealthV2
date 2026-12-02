@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-19
-last_updated: 2026-12-01
+last_updated: 2026-12-02
 related:
   - ../roadmaps/custodial-roadmap.md
   - posting.md
@@ -130,19 +130,20 @@ The source kinds. Each has a factory on `TransactionSource`; a factory that take
 | `Migration` (9) | The migration batch. Every Transaction of one batch has the same id | A migrated `Opening` or `OpeningHoldings` (migration-batches R25, R27) | An adjustment |
 | `InKindTransfer` (10) | The in-kind transfer | Its `StockIn` or `StockOut` (in-kind-transfers R37, R41, R49) | A new transfer or an adjustment |
 | `AdjustmentRequest` (11) | The adjustment request | An `Adjustment` posted by the approval of a request (adjustment-review R13) | A request for the opposite change |
+| `AdvisoryFeeRun` (12) | The advisory fee run | A `Fee` Transaction that collects an advisory fee charge ([advisory-fee-collection.md](advisory-fee-collection.md) R10) | — (a wrong fee is given back with an adjustment, advisory-fee-collection R12) |
 
 ### 4.2 Reads
 
 | ID | Rule |
 | --- | --- |
-| R10 | **Item.** The transaction item on `GET /transactions` and `GET /transactions/{id}` has `source: { "kind": "<enum name>", "id": <PublicId or null> }`. `kind` is the enum name (`Manual`, `Seed`, `Rebalance`). Every caller who can read the Transaction sees it, the Customer included. Nothing else on the item changes. `kind` may be any of the twelve names of §4.1. |
+| R10 | **Item.** The transaction item on `GET /transactions` and `GET /transactions/{id}` has `source: { "kind": "<enum name>", "id": <PublicId or null> }`. `kind` is the enum name (`Manual`, `Seed`, `Rebalance`). Every caller who can read the Transaction sees it, the Customer included. Nothing else on the item changes. `kind` may be any of the thirteen names of §4.1. |
 | R11 | **No filter.** `GET /transactions` has no `source` query parameter in this slice. An unknown query parameter is ignored, as today. |
 
 ### 4.3 Reverse by source
 
 | ID | Rule |
 | --- | --- |
-| R12 | **Hand-reversible sources.** Only `Manual` is hand-reversible. `Seed` is not, and no kind written by a platform flow is: each flow undoes its own write (the table in §4.1). `Rebalance` was hand-reversible until rebalances went through orders (roadmap D15, rebalances R28); such a trade is now corrected with an adjustment. |
+| R12 | **Hand-reversible sources.** Only `Manual` is hand-reversible. `Seed` is not, and no kind written by a platform flow is: each flow undoes its own write (the table in §4.1). `Rebalance` was hand-reversible until rebalances went through orders (roadmap D15, rebalances R28); such a trade is now corrected with an adjustment. `AdvisoryFeeRun` is not hand-reversible either (advisory-fee-collection R12). |
 | R13 | **Custodial: only a hand-reversible source.** `POST /transactions/{id}/reverse` of a Transaction whose leg accounts are Custodial and whose source is not hand-reversible → 400, ordinary `errors` like the other reverse refusals (posting R11), with the message `This transaction was written by the platform and cannot be reversed by hand.` No Reversal and no idempotency record is written. Every leg account of a Transaction has the same custody mode (custody-modes R9), so the first leg account decides. A hand reverse of a Transaction of type `Adjustment` is refused by its type, before this rule and with its own message, also when its source is `Manual` (adjustment-review R15). |
 | R14 | **Order.** R13 runs in the reverse handler after the idempotency replay check, the Closed-account and Disabled-Customer checks (posting R6, R7) and the Account locks. It runs before the portfolio trade lock (portfolios R18) and before the already-reversed check, the same place as the manual entry matrix on create (custody-modes R6). A Transaction the caller cannot see is still 404. An idempotent replay still returns the original response. |
 | R15 | **External: unchanged.** On an External account every source can be reversed by hand, as today. The manual entry matrix (custody-modes R5) row "Reversal" becomes: External allowed; Custodial allowed for a hand-reversible source only. |
@@ -163,7 +164,7 @@ Policies: none added.
 
 | Type | Kind | Change |
 | --- | --- | --- |
-| `TransactionSourceKind` | Enum | The twelve kinds of §4.1, `Manual = 0` to `AdjustmentRequest = 11`. |
+| `TransactionSourceKind` | Enum | The thirteen kinds of §4.1, `Manual = 0` to `AdvisoryFeeRun = 12`. |
 | `TransactionSource` | Value object (new) | `Kind` and `PublicId` (`Guid?`). Built by `TransactionSource.Manual`, `TransactionSource.Seed` and `TransactionSource.Rebalance(Guid handle)`. `Manual` and `Seed` have no id; `Rebalance` needs a non-empty id (`DomainException` otherwise). |
 | `Transaction` | Aggregate (existing) | New `Source` (stored as two columns). Every factory (`Post`, `PostInternalTransfer`, `PostFxConversion`, `PostFxConversionWithAmounts`, `PostOpeningHoldings`, `PostBuy`, `PostSell`, `PostStockIn`, `PostStockOut`, `PostSplit`) and `Reverse` take a `TransactionSource` as a required parameter with no default. No factory reads the custody mode for it. |
 | `CustodyRules` | Static rules (existing) | `AllowsHandReverse(CustodyMode, TransactionSourceKind)`: `true` on External; on Custodial `true` for `Manual` only. |
@@ -366,3 +367,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-27 | [external-income.md](external-income.md) | R4, §4.1: kind `Manual` also marks a hand-entered `Dividend` |
 | 2026-12-01 | [broken-trade-retry.md](broken-trade-retry.md) | R7: the Reversal of a try has the source `OrderFill` and a person as its creator |
+| 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | Kind `AdvisoryFeeRun` (12) in §4.1. R10: thirteen names. R12: not hand-reversible |

@@ -218,6 +218,8 @@ public class RolePermissionsTests
     [TestCase(Policies.AdvisoryFeeRunsStart, true, false, false, false)]
     [TestCase(Policies.FeesRead, true, true, true, false)]
     [TestCase(Policies.FeesManage, true, true, false, false)]
+    // advisory-fee-collection R1: a TenantAdmin alone waives a charge; the firm gives up its own money.
+    [TestCase(Policies.AdvisoryFeeChargesWaive, false, true, false, false)]
     public void AdvisoryFees_MatchTheAdvisoryFeeGrants(string policy, bool systemAdmin, bool tenantAdmin, bool adviser, bool customer)
     {
         RolePermissions.Has(UserRole.SystemAdmin, policy).ShouldBe(systemAdmin);

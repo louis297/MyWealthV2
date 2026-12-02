@@ -167,7 +167,7 @@ public class AccountClosuresSchemaTests
     }
 
     [Test]
-    public async Task Transaction_SourceKind5_NeedsASourcePublicId_AndKind12IsRejected()
+    public async Task Transaction_SourceKind5_NeedsASourcePublicId_AndKind13IsRejected()
     {
         (await RunAsync($"""
             {World()}
@@ -184,7 +184,7 @@ public class AccountClosuresSchemaTests
 
         var kind9 = await Should.ThrowAsync<SqlException>(() => RunAsync($"""
             {World()}
-            {InsertTransaction(12, "NEWID()")}
+            {InsertTransaction(13, "NEWID()")}
             """));
         kind9.Number.ShouldBe(547);
         kind9.Message.ShouldContain("CK_Transactions_SourceKind");

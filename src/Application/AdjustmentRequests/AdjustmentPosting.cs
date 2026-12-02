@@ -157,16 +157,22 @@ internal static class AdjustmentPosting
         }
     }
 
-    /// <summary>Posting R9, withdrawals R36, orders R39: the cash <c>SUM</c> after the adjustment is not negative and
-    /// covers the cash reserved for withdrawals and orders.</summary>
+    /// <summary>Posting R9, withdrawals R36, orders R39, advisory-fee-collection R17: the cash <c>SUM</c> after the
+    /// adjustment is not negative and, when the adjustment lowers the cash by <paramref name="change"/>, covers the cash
+    /// reserved for withdrawals and orders and the unpaid advisory fee.</summary>
     public static async Task EnsureCashAfterAsync(
-        IApplicationDbContext db, ICurrencyCatalog catalog, Account account, decimal cashSumAfter, CancellationToken cancellationToken)
+        IApplicationDbContext db,
+        ICurrencyCatalog catalog,
+        Account account,
+        decimal cashSumAfter,
+        decimal change,
+        CancellationToken cancellationToken)
     {
         if (cashSumAfter < 0)
         {
             throw new ValidationException([new ValidationFailure(string.Empty, "Cash balance cannot become negative.")]);
         }
 
-        await AvailableCashGuard.EnsureAsync(db, catalog, account, cashSumAfter, cancellationToken);
+        await AvailableCashGuard.EnsureAsync(db, catalog, account, cashSumAfter, change, cancellationToken);
     }
 }

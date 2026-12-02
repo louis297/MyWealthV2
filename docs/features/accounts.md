@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-09-21
-last_updated: 2026-11-30
+last_updated: 2026-12-02
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -123,7 +123,7 @@ Confirmed 2026-09-21: (1) Adviser may read / open / rename / close / reopen acco
 | R14 | PUT updates `name` only. Other fields in the body → 400. A body that carries `custodyMode`, `depositReference` or `reinvestDividends` → 400. |
 | R15 | No physical delete. Close is the only way to take a row out of “open” pickers. |
 | R16 | **Close.** `CloseAccount` rejects while cash `SUM ≠ 0` or any holdings quantity remains (400 ordinary `errors`; [posting.md](posting.md) R12, [holdings.md](holdings.md) R16). Both flat (including never booked) may close. Do not write cash or holdings inside `Account.Close()`. An Open **Custodial** account is closed only through an account closure, which pays out the balance as a withdrawal, writes off a remainder below the minor unit and closes the Account (account-closure R7–R9, R17): `POST /accounts/{id}/close` on it → 400 with the message `A Custodial account is closed with an account closure.` under the empty `errors` key, for every caller, SystemAdmin included (account-closure R22). An already Closed Custodial account → 204 (R12). While a closure is `InProgress` the Account is **closing**: it is Open but accepts no hand write (account-closure R11–R13). Reopen, rename and the Disable-Customer guard do not change; a Closed account keeps its closures, and a later closure is a new row. |
-| R17 | List is one tenant. TenantAdmin: current tenant, every Customer. Adviser: current tenant, assigned Customers only. SystemAdmin: `tenantId` query. Every item includes `status`, `isActive`, `tenantId`, `customerId`, `type`, `currency`. `enabledOnly` omitted/`false` = all; `true` = `IsActive` only; any other value 400. Optional `customerId` (Customer PublicId). Optional `type` (exact enum name). `page` default 1, `pageSize` default 20 max 100. Optional `search`: Name contains (CI) or PublicId exact. Sort name then type. Every item also includes `custodyMode` and the computed fields of R23. Optional `custodyMode` filter. Optional `depositReference`, matched exactly after trim and upper-casing, with the visibility of the list: it returns at most one Account, and an invalid value returns an empty list, not a 400 (used by the TenantAdmin's manual match of a bank receipt). |
+| R17 | List is one tenant. TenantAdmin: current tenant, every Customer. Adviser: current tenant, assigned Customers only. SystemAdmin: `tenantId` query. Every item includes `status`, `isActive`, `tenantId`, `customerId`, `type`, `currency`. `enabledOnly` omitted/`false` = all; `true` = `IsActive` only; any other value 400. Optional `customerId` (Customer PublicId). Optional `type` (exact enum name). `page` default 1, `pageSize` default 20 max 100. Optional `search`: Name contains (CI) or PublicId exact. Sort name then type. Every item also includes `custodyMode` and the computed fields of R23. Optional `custodyMode` filter. Optional `depositReference`, matched exactly after trim and upper-casing, with the visibility of the list: it returns at most one Account, and an invalid value returns an empty list, not a 400 (used by the TenantAdmin's manual match of a bank receipt). Optional filter `hasUnpaidAdvisoryFee` (`true` / `false`; any other value → 400) ([advisory-fee-collection.md](advisory-fee-collection.md) R26). |
 | R18 | A Customer has `accounts.read`: list, get, cash-balance and holdings reads for the caller's own accounts only; another Customer's account id → 404. A Customer has no `accounts.create` or `accounts.manage` → 403 on every write. SystemAdmin has all three account policies. Adviser Portal does not add SystemAdmin ledger nav. |
 | R19 | Disable Customer (existing people route): if any Account for that Customer has `IsActive = true` → 400 ordinary `errors` (not §4.1). Closed-only Customers may be disabled. Do not bulk-close on disable. |
 | R20 | Bank / Cash (and reserved Credit) must not hold instruments **when holdings exist**. This slice does not create holdings and does not need a holdings guard. Brokerage / Other (and reserved Property) may hold later. |
@@ -135,14 +135,15 @@ Confirmed 2026-09-21: (1) Adviser may read / open / rename / close / reopen acco
 | --- | --- | --- | --- |
 | `depositReference` | Server-generated when opened: nine characters, unique on the platform, never changed (script `0039`) | `null` | client-money-accounts R14 |
 | `reservedCash` | The sum of the Account's open withdrawals (`Requested`, `Approved`, `Sent`) plus the reserved cash of its live buy orders | `0` | withdrawals R35, orders R39 |
-| `availableCash` | Cash balance minus reserved cash | The cash balance | withdrawals R35 |
+| `availableCash` | Cash balance minus reserved cash minus the unpaid advisory fee; may be below 0 | The cash balance | withdrawals R35, advisory-fee-collection R16 |
 | `unsettledCash` | The net cash of the account's posted sell fills that are not settled | `0` | orders R44 |
-| `withdrawableCash` | Available cash minus unsettled cash, never below 0 | The cash balance | orders R44 |
+| `withdrawableCash` | Available cash minus unsettled cash, never below 0 | The cash balance | orders R44, advisory-fee-collection R16 |
 | `closure` | The latest account closure as `{ id, status, payoutAmount, withdrawalId, requestedAt, completedAt }`, or `null` | `null` | account-closure §4.6 |
 | `accruedInterest` | The sum of the account's daily accrual rows not yet posted, 8 decimals | `0` | interest-run R35 |
 | `interestAccruedThrough` | The last UTC day its daily accrual was worked out for; `null` before the first time. It only moves forward | `null` | interest-run R19 |
 | `valuedThrough` | The last UTC day a stored valuation exists for, on either custody mode; `null` before the first. On an External account it is never after the close date of the Tenant. It only moves forward, one day at a time | `null` | valuation-run R5, R20; closed-day-valuations R6, R20 |
-| `accruedAdvisoryFee` | The sum of the account's advisory fee accrual rows that no posting has collected, 8 decimals; until advisory fee roadmap AF2 every row. `0` on an External account | `0` | advisory-fee-accrual R25 |
+| `accruedAdvisoryFee` | The sum of the account's advisory fee accrual rows that no charge has billed and that may still be billed, 8 decimals. `0` on an External account | `0` | advisory-fee-accrual R25, advisory-fee-collection R26 |
+| `unpaidAdvisoryFee` | The sum of the unpaid parts of the account's advisory fee charges. `0` on an External account | `0` | advisory-fee-collection R15, R26 |
 | `advisoryFeeAccruedThrough` | The last UTC day its advisory fee was accrued through; `null` before the first time and on an External account. Never after `valuedThrough`. It only moves forward | `null` | advisory-fee-accrual R17, R25 |
 | `reinvestDividends` | `false` when opened; set by `PUT /accounts/{accountId}/dividend-reinvestment`, with who last changed it and when | `false` | dividends R17 |
 | `pendingDividends` | The number of `Pending` dividend entitlements | `0` | dividends R52 |
@@ -291,6 +292,8 @@ Sub-resources and reads added by other specs:
 | GET | `/accounts/{accountId}/interest-accruals` | `accounts.read` | The daily accrual rows, newest day first; filters `from`, `to`, `transactionId`, `posted`. An External account → an empty list ([interest-run.md](interest-run.md) R36) |
 | GET | `/accounts/{accountId}/advisory-fee-accruals` | `accounts.read` | The daily advisory fee accrual rows, newest day first; filters `from`, `to`, `complete`. An External account → an empty list ([advisory-fee-accrual.md](advisory-fee-accrual.md) R26) |
 | GET | `/accounts/{accountId}/advisory-fee-schedule` | `accounts.read` | The advisory fee rates that apply to the account: `current` and `upcoming`. An External account → `current` `null`, `upcoming` empty ([advisory-fee-accrual.md](advisory-fee-accrual.md) R27) |
+| GET | `/accounts/{accountId}/advisory-fee-charges`, `…/{id}` | `accounts.read` | The advisory fee charges of the account, latest `periodTo` first; filters `unpaid`, `from`, `to`. An External account → an empty list ([advisory-fee-collection.md](advisory-fee-collection.md) R27) |
+| POST | `/accounts/{accountId}/advisory-fee-charges/{id}/waive` | `advisory-fee-charges.waive` | A TenantAdmin waives the unpaid part of a charge with a note ([advisory-fee-collection.md](advisory-fee-collection.md) R22) |
 | PUT | `/accounts/{accountId}/dividend-reinvestment` | `accounts.manage` | `{ reinvest, rowVersion }`. An External account → 400 `errors.AccountId` ([dividends.md](dividends.md) R17) |
 
 ### 8.1 Bodies
@@ -464,3 +467,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | The account item: `valuedThrough` on either custody mode |
 | 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | The account item: `accruedAdvisoryFee`, `advisoryFeeAccruedThrough`. §8: the two routes under the Account |
+| 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | The account item: `unpaidAdvisoryFee`, the new `availableCash`, `withdrawableCash` and `accruedAdvisoryFee`. R17: the filter `hasUnpaidAdvisoryFee`. §8: the charge routes |

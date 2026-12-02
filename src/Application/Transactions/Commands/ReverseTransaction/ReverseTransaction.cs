@@ -238,7 +238,8 @@ public class ReverseTransactionCommandHandler(
                 ]);
             }
 
-            await AvailableCashGuard.EnsureAsync(db, currencies, leg.Account, postedSum, cancellationToken);
+            var change = reversal.CashLegs.Where(item => item.AccountId == leg.Account.Id).Sum(item => item.Amount);
+            await AvailableCashGuard.EnsureAsync(db, currencies, leg.Account, postedSum, change, cancellationToken);
         }
 
         return new IdempotentResult(201, body);

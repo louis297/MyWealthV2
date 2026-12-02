@@ -260,7 +260,8 @@ public class CreateFxConversionCommandHandler(
             ]);
         }
 
-        await AvailableCashGuard.EnsureAsync(db, currencies, pair.From, fromSumAfter, cancellationToken);
+        var fromChange = transaction.CashLegs.Where(leg => leg.AccountId == pair.From.Id).Sum(leg => leg.Amount);
+        await AvailableCashGuard.EnsureAsync(db, currencies, pair.From, fromSumAfter, fromChange, cancellationToken);
 
         // Orders R45: the sell amount comes from the account's withdrawable cash.
         await WithdrawableCashGuard.EnsureAsync(db, currencies, pair.From, fromSumAfter, cancellationToken);

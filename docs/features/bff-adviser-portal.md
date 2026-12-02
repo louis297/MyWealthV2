@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-10-01
-last_updated: 2026-11-27
+last_updated: 2026-12-02
 related:
   - ../function-plan.md
   - ../architecture.md
@@ -249,7 +249,7 @@ The same mapping, `/api{prefix}` → `{prefix}`, holds for every prefix on the a
 | `/net-worth` | GET | TenantAdmin, Adviser | [net-worth.md](net-worth.md); `GET /net-worth/funds-under-management` is under the same prefix ([valuation-history.md](valuation-history.md)), no change to the list |
 | `/reports` | GET, POST, PUT, DELETE | TenantAdmin, Adviser | [reports.md](reports.md) |
 | `/portfolios` | GET, POST, PUT, DELETE | TenantAdmin, Adviser | [portfolios.md](portfolios.md) |
-| `/fees` | GET, POST, PUT, DELETE | TenantAdmin, Adviser | [trade-fees.md](trade-fees.md), [advisory-fee-accrual.md](advisory-fee-accrual.md) |
+| `/fees` | GET, POST, PUT, DELETE | TenantAdmin, Adviser | [trade-fees.md](trade-fees.md), [advisory-fee-accrual.md](advisory-fee-accrual.md), [advisory-fee-collection.md](advisory-fee-collection.md) |
 | `/statement-lines` | GET, POST | TenantAdmin | [deposit-matching.md](deposit-matching.md). `GET /bank-connections` is not proxied: only SystemAdmin reads it, in the Back Office |
 | `/nominated-bank-accounts`, `/withdrawals` | GET, POST | TenantAdmin, Adviser (verify and approve: TenantAdmin) | [withdrawals.md](withdrawals.md) |
 | `/bank-reconciliations` | GET, POST | TenantAdmin | [bank-reconciliation.md](bank-reconciliation.md) |
@@ -412,3 +412,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [period-close.md](period-close.md) | §8.3: the prefix `/period-close` |
 | 2026-11-30 | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md) | §8.3: the prefix `/ledger-replays`, and the ledger check under `/tenants` |
 | 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | §8.3: the `/fees` row names it too; no prefix added |
+| 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | §8.3: the `/fees` row names it; the charge routes are under `/accounts`; no prefix added |
