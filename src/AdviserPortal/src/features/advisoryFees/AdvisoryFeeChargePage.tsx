@@ -1,10 +1,120 @@
-import { Page, PageHeading } from "@/components/portal";
+import { Link, useParams } from "react-router";
+import { useAppSelector } from "@/app/hooks";
+import { DetailGrid, DetailItem, Muted, Page, PageHeading, recordLinkClass, Section } from "@/components/portal";
+import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useGetAccountQuery } from "@/features/accounts/accountsApi";
+import { AdvisoryFeeDays } from "@/features/advisoryFees/AdvisoryFeeDays";
+import { type AdvisoryFeeWaiver, useGetAdvisoryFeeChargeQuery } from "@/features/advisoryFees/advisoryFeesApi";
+import { chargeStatus } from "@/features/advisoryFees/chargeStatus";
+import { isNotFound } from "@/features/advisoryFees/problems";
+import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
+import { canReadAdvisoryFeeRuns } from "@/features/session/roles";
+import { formatMoney } from "@/shared/format/money";
+import { formatInstant } from "@/shared/time/instant";
 
-/** adviser-portal-advisory-fees FA21–FA23. Stub. */
+/** FA23: "Waived 64.38 NZD on 2027-05-04 14:10 by Tina Admin: Hardship, agreed with the client". */
+function waiverLine(waiver: AdvisoryFeeWaiver, money: (value: number) => string) {
+  const by = waiver.waivedBy ? ` by ${waiver.waivedBy.name}` : "";
+  const note = waiver.note ? `: ${waiver.note}` : "";
+  return `Waived ${money(waiver.amount)} on ${formatInstant(waiver.waivedAt)}${by}${note}`;
+}
+
+/** FA23: `/accounts/:id/advisory-fee/charges/:chargeId`, one advisory fee charge. */
 export function AdvisoryFeeChargePage() {
+  const { id = "", chargeId = "" } = useParams();
+  const role = useAppSelector((state) => state.session.currentUser?.role);
+  const account = useGetAccountQuery(id, { skip: !id });
+  const charge = useGetAdvisoryFeeChargeQuery({ accountId: id, chargeId }, { skip: !id || !chargeId });
+  const currencies = useGetCurrenciesQuery();
+
+  if (isNotFound(charge.error) || isNotFound(account.error)) {
+    return <Muted>Not found</Muted>;
+  }
+  if (!charge.data) {
+    return <Muted>Loading…</Muted>;
+  }
+  const data = charge.data;
+  const places = currencies.data?.find((item) => item.code === data.currency)?.decimalPlaces;
+  const money = (value: number) => formatMoney(value, data.currency, places);
+  const collections = data.collections ?? [];
+
   return (
     <Page>
-      <PageHeading title="Advisory fee charge" />
+      <PageHeading
+        title="Advisory fee charge"
+        description={
+          <Link to={`/accounts/${id}/advisory-fee`} className={recordLinkClass}>
+            {account.data ? `${account.data.name}: advisory fee` : "Advisory fee"}
+          </Link>
+        }
+      />
+      <Card>
+        <CardContent className="flex flex-col gap-3">
+          <DetailGrid>
+            <DetailItem label="Period">{`${data.periodFrom} to ${data.periodTo} (${data.days} days)`}</DetailItem>
+            <DetailItem label="Average value">{money(data.averageValue)}</DetailItem>
+            <DetailItem label="Accrued">{data.accruedAmount.toFixed(8)}</DetailItem>
+            <DetailItem label="Charge">{money(data.amount)}</DetailItem>
+            <DetailItem label="Collected">{money(data.collectedAmount)}</DetailItem>
+            <DetailItem label="Waived">{money(data.waivedAmount)}</DetailItem>
+            <DetailItem label="Unpaid">
+              <span className={data.unpaidAmount > 0 ? "text-destructive font-medium" : undefined}>
+                {money(data.unpaidAmount)}
+              </span>
+            </DetailItem>
+            <DetailItem label="Status">{chargeStatus(data)}</DetailItem>
+            <DetailItem label="Charged at">{formatInstant(data.chargedAt)}</DetailItem>
+            {canReadAdvisoryFeeRuns(role) ? (
+              <DetailItem label="Run">
+                <Link to={`/fees/advisory-runs/${data.runId}`} className={recordLinkClass}>
+                  Advisory fee run
+                </Link>
+              </DetailItem>
+            ) : null}
+          </DetailGrid>
+          {data.waiver ? <p className="text-sm">{waiverLine(data.waiver, money)}</p> : null}
+        </CardContent>
+      </Card>
+      <Section title="Collections">
+        {collections.length === 0 ? (
+          <Muted>Nothing collected yet.</Muted>
+        ) : (
+          <Card className="gap-0 py-0">
+            <CardContent className="px-0">
+              <Table aria-label="Collections">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Booked at</TableHead>
+                    <TableHead>Amount</TableHead>
+                    <TableHead>
+                      <span className="sr-only">Transaction</span>
+                    </TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {[...collections]
+                    .sort((a, b) => a.bookedAt.localeCompare(b.bookedAt))
+                    .map((collection) => (
+                      <TableRow key={collection.transactionId}>
+                        <TableCell>{formatInstant(collection.bookedAt)}</TableCell>
+                        <TableCell>{money(collection.amount)}</TableCell>
+                        <TableCell>
+                          <Link to={`/transactions/${collection.transactionId}`} className={recordLinkClass}>
+                            View the transaction
+                          </Link>
+                        </TableCell>
+                      </TableRow>
+                    ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+        )}
+      </Section>
+      <Section title="Days of this charge">
+        <AdvisoryFeeDays accountId={id} currency={data.currency} decimalPlaces={places} chargeId={data.id} />
+      </Section>
     </Page>
   );
 }

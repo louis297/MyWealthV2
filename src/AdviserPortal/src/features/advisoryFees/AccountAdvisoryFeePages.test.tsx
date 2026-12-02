@@ -206,7 +206,7 @@ describe("the advisory fee of an account and one charge (adviser-portal-advisory
     expect(screen.getByText("595.89041100")).toBeInTheDocument();
     expect(screen.getByText("595.89 NZD")).toBeInTheDocument();
     expect(screen.getByText("Part paid")).toBeInTheDocument();
-    expect(screen.getByText("2027-05-03 01:30")).toBeInTheDocument();
+    expect(screen.getByText("Charged at", { selector: "dt" }).nextElementSibling).toHaveTextContent("2027-05-03 01:30");
     expect(screen.getByRole("link", { name: "Advisory fee run" })).toHaveAttribute("href", "/fees/advisory-runs/run-may-2");
     const collections = screen.getByRole("table", { name: "Collections" });
     const row = rowOf(collections, "400.00 NZD");
