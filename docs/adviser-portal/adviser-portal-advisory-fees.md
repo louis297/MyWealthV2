@@ -41,7 +41,21 @@ Since AF1 to AF3 the server accrues the advisory fee every day, bills it every m
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (point 1).
 
-**Status is `accepted`** (2026-12-02). It is the build contract of this cut. The seventeen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
+**Status is `accepted`** (2026-12-02). It is the build contract of this cut. The seventeen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. Landed 2026-12-02.
+
+Notes from landing:
+
+- The pages and helpers are in `src/AdviserPortal/src/features/advisoryFees/`:
+  - `advisoryFeesApi.ts`: every read and write of this cut, with the tags `AdvisoryFeeSchedule`, `AdvisoryFeeRun` and `AdvisoryFeeCharge`.
+  - `FeesAdvisoryPage.tsx`, `AdvisoryScheduleDetailPage.tsx`, `CreateAdvisorySchedulePage.tsx`, `EditAdvisorySchedulePage.tsx`, `AdvisoryScheduleForm.tsx` and `advisoryScheduleDraft.ts` (FA1–FA12). The form checks its bands with `draftErrors` of the Trade fees tab, without a minimum or a cap. `advisoryScheduleState.ts` holds the three states.
+  - `AdvisoryFeePreview.tsx` (FA13): the debounce and the late-response rule of the trade fee preview.
+  - `AdvisoryFeeRunsPage.tsx` and `AdvisoryFeeRunPage.tsx` (FA15–FA17). The filter is a row of three buttons.
+  - `AdvisoryFeeSection.tsx` (FA19, FA20), with `AdvisoryFeeSummary`, which the advisory fee page reuses; `AccountAdvisoryFeePage.tsx`, `AdvisoryFeeDays.tsx`, `AdvisoryFeeChargePage.tsx`, `chargeStatus.ts` and `WaiveChargeDialog.tsx` (FA21–FA25); `AdvisoryFeeCollectionBlock.tsx` (FA27); `advisoryFeeText.ts` for the sentences.
+- `features/fees/FeesTabs.tsx` is the tab row of FA1, a row of links on both tabs. `bandsText` says "on any value" for one band of an advisory fee schedule.
+- `advisoryFeeEstimate` in `features/accounts/custodyRules.ts` is the estimate of FA30, worked out in units of 0.00000001.
+- The other pages changed in place: `AccountDetailPage.tsx` (FA18, FA26, FA33), `WithdrawableCash.tsx` and `PlaceOrderPage.tsx` (FA28), `AccountsListPage.tsx` (FA29), `CloseAccountPage.tsx` (FA30–FA32), `TransactionDetailPage.tsx`, `TransactionsListPage.tsx` and `ReverseTransactionButton.tsx` (FA26, FA27), `bankReconciliationLabels.ts` (FA34).
+- The transactions list prints the Cash column as before, so an advisory fee collection reads "fee -400 NZD" there.
+- Tests: the files `*.test.tsx` in `features/advisoryFees/`, one per group of FA rows, and two rows of `app/router.test.tsx` (FA4).
 
 Backend prerequisites (landed):
 

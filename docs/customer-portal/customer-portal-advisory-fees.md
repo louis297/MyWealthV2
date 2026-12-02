@@ -30,7 +30,16 @@ Since AF2 a Customer's account is charged every month, and the Customer Portal s
 
 This cut needs **no server change**: no route, field, permission or BFF prefix. Every new read is under `/accounts`, which the BFF already proxies ([bff-customer-portal.md](../features/bff-customer-portal.md) R20). It stays read only: a Customer waives nothing and starts nothing.
 
-**Status is `accepted`** (2026-12-02). It is the build contract of this cut. The nine points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
+**Status is `accepted`** (2026-12-02). It is the build contract of this cut. The nine points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. Landed 2026-12-02.
+
+Notes from landing:
+
+- `src/CustomerPortal/src/features/accounts/AdvisoryFeeSection.tsx` is the section of C62–C64 and C67. It reads the rates only for an Open account held on the platform that is not being closed, and the charges only once `advisoryFeeAccruedThrough` is set.
+- `features/accounts/feeFormat.ts` holds the minor unit from `Intl`, the rounding half away from zero of C63, and the day of a sentence with its year when it is not the year of today.
+- `AccountDetailPage.tsx` holds the row and the line of C61, the activity row of C65 and the closure read and notes of C66. The closure read is sent only for an account held on the platform (C67).
+- The reads are `getAdvisoryFeeSchedule`, `getAdvisoryFeeCharges` and `getAccountClosure` in `features/accounts/accountsApi.ts`.
+- The cash figures that were there before (Cash, Reserved, Available to withdraw) still print the amount as sent. The row Advisory fee owed has the currency's decimals.
+- Tests: `portal.test.tsx`, block "Customer Portal advisory fees (customer-portal-advisory-fees C61–C67)".
 
 Backend prerequisites (landed):
 

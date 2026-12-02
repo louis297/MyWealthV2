@@ -29,7 +29,17 @@ The advisory fee run is the third date-driven job of a Tenant, after the interes
 
 This cut needs **no server change**: no route, field, permission or problem code. So it is a portal spec and not a Feature Spec.
 
-**Status is `accepted`** (2026-12-02). It is the build contract of this cut. The six points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
+**Status is `accepted`** (2026-12-02). It is the build contract of this cut. The six points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. Landed 2026-12-02.
+
+Notes from landing:
+
+- The section is in `src/BackOffice/Components/Pages/TenantConfig.razor`, after Valuation runs. The three calls are `ListAdvisoryFeeRunsAsync`, `StartAdvisoryFeeRunAsync` and `ListAdvisoryFeeSchedulesAsync` on `IPlatformApi` / `PlatformApi`. The records are in `PlatformModels.cs`.
+- The default through date reads an injected `TimeProvider`, which `AddPlatformApi` registers as `TimeProvider.System`. The other two run forms still read `DateTime.UtcNow`.
+- "Show account closures" is a plain checkbox that reads the runs again.
+- Tests:
+  - `BackOfficeApiTests.cs`: the three calls, their query strings and the body of the POST.
+  - `BackOfficeAdvisoryFeeTests.cs`: the section on the prerendered page, with a fixed clock that `BackOfficeFactory` takes as `time`.
+  - The reload after a run and a 400 at the date are not tested on the page. The page runs them over the interactive circuit, and the repository has no component test host. The client tests and `BackOfficeValidationErrorsTests.cs` cover them, as for the other two run forms.
 
 Backend prerequisites (landed):
 
