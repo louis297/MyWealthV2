@@ -32,8 +32,8 @@ How to use this document:
 
 - It is a `note`, not a build contract. Each item in §5 needs its own discussion and spec before any work starts. Do not create routes, handlers, components or theme tokens from this file.
 - Names in this file are working names. They become glossary terms only when a spec adopts them.
-- Ids in this file: `U` for a principle, `UI` for an item, `K` for a decision, `Q` for an open question. `D` is not used here, because `D` is the id of an acceptance row of the Dashboard contract.
-- The decisions in §7.1 were made in the review. The questions in §7.2 are open; each has a recommendation, and the spec that first needs one settles it.
+- Ids in this file: `U` for a principle, `UI` for an item, `K` for a decision of the review, `Q` for a question of §7.2. `D` is not used here, because `D` is the id of an acceptance row of the Dashboard contract.
+- The decisions in §7.1 were made in the review. The questions in §7.2 were decided on 2026-12-03, every one as recommended. The spec that first needs a decision writes it as a rule and may refine it.
 - §10 holds material for the specs: values and layouts taken from the mockups. They are working values, to be checked together and then moved into the spec that owns them. Every figure in the mockups is illustrative; no spec takes a number from them.
 - The order in §8 is a recommendation. When an item gets a spec, or lands, update its row in §8.
 
@@ -72,7 +72,7 @@ How to use this document:
 Two things in this table disagree with what the review assumed, and the plan follows the table:
 
 - The mockup notes say the server sends only the folded total. It also sends the value of each currency (`folded.currencies[].value`), so the "In NZD" column and the share of each currency need no server change.
-- The mockups leave out By account type and the theme toggle. Neither was discussed (Q1, Q8).
+- The mockups leave out By account type and the theme toggle. Both stay (Q1, Q8).
 
 ---
 
@@ -120,7 +120,8 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Changes:** the token values in `index.css`; the defaults of the table, card, badge, button and field components; a numeric cell style (right-aligned, tabular figures); the status badge colours with their meanings. No route, no page contract row.
 - **Server change:** none.
 - **Depends on:** nothing.
-- **Also decide:** the dark set (Q1); where the rules live (Q2); the format of a headline amount (Q9); what a test asserts for a visual rule (recommended: structure, text and the class that names a status, never a colour value); whether `--radius` moves from 0.45rem to the 8 px and 6 px of §10.1.
+- **Decided:** the dark theme stays, with a set of its own (Q1); the rules live in a doc of their own under `adviser-portal/` (Q2); a headline amount has the portal's format (Q9).
+- **Also decide:** the values of the dark set; what a test asserts for a visual rule (recommended: structure, text and the class that names a status, never a colour value); whether `--radius` moves from 0.45rem to the 8 px and 6 px of §10.1.
 - **Material:** §10.1.
 
 ### UI2. Nav groups
@@ -129,7 +130,8 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Changes:** `ShellLayout`; the order of every item, stated once in one place; the group of the current page stays open. Roles do not change: an item is shown as today, and a group with no visible item is not shown.
 - **Server change:** none.
 - **Depends on:** UI1 for its look only.
-- **Also decide:** the groups and their names (Q6); the icons and the icon rail (Q3); where Profile goes (Q4); which groups start folded and whether the state is kept (Q5).
+- **Decided:** the groups and their names (Q6); the icons and the icon rail stay (Q3); Profile moves to a menu on the user's name (Q4); every group starts open and the state is kept in the browser (Q5).
+- **Also decide:** whether the page title moves into the header bar, as the mockups draw it (today each page shows its own title).
 - **Amends:** the rows that place a nav item by its neighbour, in the Dashboard contract (D59, D64, D71 and the like) and in adviser-portal-period-close (CL1), adviser-portal-ledger-check (LC1), adviser-portal-portfolios, adviser-portal-reports, adviser-portal-fees, adviser-portal-advisory-fees: each keeps its item and its role, and points to the new spec for the place.
 - **Material:** §10.2.
 
@@ -139,7 +141,8 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Changes:** D2 (the table: columns, order, the total row), D108 (the line under the table becomes the total row and the headline figure), D107 (the place of the chart), D24 (the place of the two figures, until UI5 replaces their form), a new row for the panel. The counts come from the three calls the shell already makes.
 - **Server change:** none. The value of a currency is `folded.currencies[].value`; its share is that value over `folded.total`.
 - **Depends on:** UI1.
-- **Also decide:** what counts as waiting (Q7); By account type and recent activity (Q8); a currency whose `status` is not `Folded` (recommended: no value, no share, listed last, with the words of D108); the Dashboard of an Adviser, who has none of the three counts today.
+- **Decided:** the panel has the three counts of the nav, and an Adviser sees no panel (Q7); By account type stays and recent activity leaves the contract (Q8).
+- **Also decide:** a currency whose `status` is not `Folded` (recommended: no value, no share, listed last, with the words of D108).
 - **Material:** §10.3.
 
 ### UI4. Fold of the breakdowns
@@ -148,7 +151,8 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Why its own item:** it is the one server change. It closes "An FX fold of the breakdowns" (net-worth, Out) and changes a locked sort (net-worth, "Breakdown sort").
 - **Changes:** the net-worth reader; `FxFold.Compute` reused per entry; isolation tests unchanged in kind; a worked example with three currencies, one of them with no fresh rate.
 - **Depends on:** nothing. It can run beside UI1 to UI3.
-- **Also decide:** Q10 (an entry that is partly folded, an unpriced holding, the rank of a holding that is not folded, a limit on `topHoldings`); whether the Customer route gets the same fields (recommended: yes, it is the same reader); whether a share is sent or worked out by the page (recommended: the page divides two values the server sent).
+- **Decided:** an entry that is partly folded, an unpriced holding and the rank of a holding that is not folded (Q10).
+- **Also decide:** the limit on `topHoldings` (Q10 leaves the number to the spec); whether the Customer route gets the same fields (recommended: yes, it is the same reader); whether a share is sent or worked out by the page (recommended: the page divides two values the server sent).
 - **Amends:** net-worth (R6, Out, §8.1, "Breakdown sort"), custody-mode-grouping, valuation-history (R14, R15), api-design.
 
 ### UI5. Dashboard: net worth in two parts, customers and holdings
@@ -156,14 +160,15 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **What:** the part of the new Dashboard that reads UI4. The net worth card shows the total with its two parts, funds under management and External assets, each with its value and its share, and a bar of the two shares. By customer shows one value per customer in the reporting currency, with the amounts per currency under the name. Top holdings gains the value and the share, in the server's new order.
 - **Changes:** D3, D4, D24, D25 in place.
 - **Depends on:** UI3 and UI4.
-- **Also decide:** Q11 (the figure of funds under management on the card and on the chart are of different days); the Customer Portal Dashboard (recommended: not in this item; its rows C… change only if its owner asks).
+- **Decided:** the card shows the figures of now, and the chart keeps its own (Q11).
+- **Also decide:** the Customer Portal Dashboard (recommended: not in this item; its rows C… change only if its owner asks).
 - **Material:** §10.3.
 
 ### UI6. Accounts list
 
 - **What:** a Customer column, and filters for type, custody mode and status beside the existing "Unpaid advisory fee", with a search.
 - **Changes:** D6 in place; the list item or the page gains the customer's name (Q12).
-- **Server change:** one field, if Q12 is answered as recommended; a custody mode filter, if the route has none (to check in the spec; the route takes `type`, `enabledOnly`, `customerId` and a search today).
+- **Server change:** one field, the customer's name on a list item (Q12); a custody mode filter, if the route has none (to check in the spec; the route takes `type`, `enabledOnly`, `customerId` and a search today).
 - **Depends on:** UI1.
 - **Also decide:** the default of the status filter (recommended: Open, where today the list shows every row); whether the search also matches the customer's name; the filters kept in the address, as `unpaidFee=1` is today.
 - **Material:** §10.4.
@@ -174,7 +179,8 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Changes:** D70 in place. The preview sentence of D70 and the Review and Confirm steps stay.
 - **Server change:** none expected. `POST /orders/preview` sends the available cash and the amount reserved; the account and holding reads send the rest.
 - **Depends on:** UI1.
-- **Also decide:** Q13 (which amount "after this order" subtracts); the Sell side (the quantity after, and no cash figure that the platform cannot know before the fill); an account that follows a portfolio (unchanged: the "Place order" button is disabled, D69).
+- **Decided:** "after this order" subtracts the most the order reserves (Q13).
+- **Also decide:** the Sell side (the quantity after, and no cash figure that the platform cannot know before the fill); an account that follows a portfolio (unchanged: the "Place order" button is disabled, D69).
 - **Material:** §10.5.
 
 ### UI8. Page pass
@@ -183,10 +189,10 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **How:** one pass per nav group of UI2, each a refactor under green tests. No spec of its own; UI1 is its contract.
 - **Depends on:** UI1, UI2.
 
-### UI9. Customer Portal look (optional, not decided)
+### UI9. Customer Portal look (later)
 
 - **What:** direction B, or a part of it, as the look of the Customer Portal: a Customer signs in now and then to read a few figures, which is what B was drawn for.
-- **Status:** an idea from the review (Q14). Nothing in UI1 to UI8 waits for it.
+- **Status:** decided in direction (Q14): direction B for its Dashboard, after the Adviser Portal items. Nothing in UI1 to UI8 waits for it, and its spec decides how much of B is taken.
 
 ---
 
@@ -222,9 +228,11 @@ Made in the review, from the mockups. The spec that first needs one writes it as
 | K7 | What is not taken from B? | Numbered steps for a form of three fields. A row of filter pills that mixes custody mode, status and the unpaid fee in one group |
 | K8 | Are the figures of the mockups to be used? | No. They are illustrative: the values in NZD were worked out from the seed's rates for the drawing |
 
-### 7.2 Open
+### 7.2 Decided as recommended (2026-12-03)
 
-| # | Question | Recommendation | First needed by |
+Each was an open question with a recommendation. All were confirmed as recommended on 2026-12-03.
+
+| # | Question | Answer | First needed by |
 | --- | --- | --- | --- |
 | Q1 | The portal has a dark theme and a toggle; the mockups are light only. Keep the dark theme? | Keep it. UI1 names both sets of tokens. The nav is dark in both | UI1 |
 | Q2 | Where do the rules of the visual language live? | A doc of its own under `adviser-portal/`, accepted; frontend-conventions, which is in `review`, points to it | UI1 |
@@ -239,7 +247,7 @@ Made in the review, from the mockups. The spec that first needs one writes it as
 | Q11 | Funds under management on the net worth card is of now, at today's rates. On the chart it is of the last final day, at that day's rate. The two differ | The card uses the figures of now, so that its two parts add up to the total beside them. The chart keeps its own figure and its sentence (D107) | UI5 |
 | Q12 | The customer's name on the accounts list: a field on the list item, or a second call joined in the page, as the customers list joins adviser names (cut C, C8)? | A field on the list item. Both lists are paged, so a join in the page needs a call per page of customers; and a search by the customer's name belongs to the server | UI6 |
 | Q13 | "Available after this order" subtracts which amount: the estimate, or the most the order reserves? | The most it reserves (`maximumCost` of the preview): then the figure is what "Available" shows once the order is placed. The label says "after this order is placed" | UI7 |
-| Q14 | Does the Customer Portal take direction B? | A decision of its own, after the Adviser Portal items. Recommended: yes for its Dashboard, with the tokens of UI1 for amounts and status | UI9 |
+| Q14 | Does the Customer Portal take direction B? | Yes for its Dashboard, as an item of its own after the Adviser Portal items, with the tokens of UI1 for amounts and status | UI9 |
 
 ---
 
@@ -257,7 +265,7 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 | 6 | UI7 Place order page | Portal | — | — | not opened |
 | 7 | UI6 accounts list | Portal, with a small amendment of accounts | — | — | not opened |
 | 8 | UI8 page pass | None (UI1 is its contract) | — | — | not opened |
-| — | UI9 Customer Portal look | Portal | — | — | optional, not decided |
+| 9 | UI9 Customer Portal look | Portal, in `customer-portal/` | — | — | not opened; after the others |
 
 UI7 is before UI6 because it needs no server change and no open question holds it but Q13.
 
@@ -328,9 +336,9 @@ Measures:
 
 ### 10.2 Nav groups (UI2)
 
-As drawn in A′, and as recommended in Q6:
+As drawn in A′, and as decided in Q6. The groups of UI2 are the right-hand column:
 
-| Group | As drawn | Recommended (Q6) |
+| Group | As drawn | Decided (Q6) |
 | --- | --- | --- |
 | Overview | Dashboard, Reports | The same |
 | Clients | Customers, Accounts, Portfolios | The same |
