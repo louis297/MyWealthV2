@@ -62,15 +62,20 @@ public static class RichSeed
             settings ??= RichSeedSettings.From(services.GetRequiredService<IConfiguration>());
             logger.LogInformation("Rich seed: seed {Seed}, scale {Scale}", settings.Seed, settings.Scale);
 
-            var plan = RichSeedPeople.Plan(settings);
-            await RichSeedPeopleStep.RunAsync(services, plan, cancellationToken);
+            var people = RichSeedPeople.Plan(settings);
+            var directory = await RichSeedPeopleStep.RunAsync(services, people, cancellationToken);
             logger.LogInformation(
                 "Rich seed: people done, {Advisers} Advisers and {Customers} Customers",
-                plan.Advisers.Count, plan.Customers.Count);
+                people.Advisers.Count, people.Customers.Count);
 
             var window = SeedWindow.StartingAt(services.GetRequiredService<TimeProvider>().GetUtcNow());
             await RichSeedMarketStep.RunAsync(services, settings, window, cancellationToken);
             logger.LogInformation("Rich seed: prices and rates done, {From} to {To}", window.From, window.To);
+
+            var external = await RichSeedExternalStep.RunAsync(services, settings, window, people, directory, cancellationToken);
+            logger.LogInformation(
+                "Rich seed: External accounts done, {Accounts} accounts and {Entries} entries",
+                external.Accounts.Count, external.Entries.Count);
 
             logger.LogInformation("Rich seed: done");
             return RichSeedResult.Seeded;

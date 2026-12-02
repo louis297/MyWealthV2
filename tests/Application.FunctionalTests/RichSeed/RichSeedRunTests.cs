@@ -59,7 +59,7 @@ public class RichSeedRunTests : TestBase
             UserRole.Adviser, "Rich Adviser 1", RichSeedRunner.MarkerEmail, DevelopmentIdentitySeeder.AdviserPassword, other.Id);
 
         var result = await RichSeedRunner.RunAsync(
-            FunctionalTestSetup.WebApiServices, isDevelopment: true, CancellationToken.None);
+            FunctionalTestSetup.WebApiServices, isDevelopment: true, new RichSeedSettings(RichSeedSettings.DefaultSeed, 0.125m), CancellationToken.None);
 
         result.ShouldBe(RichSeedResult.Seeded);
     }
