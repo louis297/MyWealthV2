@@ -430,7 +430,7 @@ Cross-tenant or wrong-collection id → **404**, not 403. Keep the resource cata
 
 ## 9. UI
 
-Page contracts: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) (D53–D57) and [customer-portal.md](../customer-portal/customer-portal.md) (C26, C27), amended and accepted together with this spec. The routes sit under `/accounts`, which both BFFs already proxy ([bff-adviser-portal.md](bff-adviser-portal.md) R20, [bff-customer-portal.md](bff-customer-portal.md) R20), so neither BFF changes. The Customer Portal reads the account item and the withdrawals it already reads, and calls no closure route. Back Office: none.
+Page contracts: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) (D53–D57) and [customer-portal.md](../customer-portal/customer-portal.md) (C26, C27), amended and accepted together with this spec. The routes sit under `/accounts`, which both BFFs already proxy ([bff-adviser-portal.md](bff-adviser-portal.md) R20, [bff-customer-portal.md](bff-customer-portal.md) R20), so neither BFF changes. The Customer Portal reads the account item and the withdrawals it already reads, and the closure item for the advisory fee of C66. Back Office: none.
 
 **Adviser Portal**
 
@@ -446,7 +446,7 @@ Page contracts: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-d
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
-| C26 | Customer with a closing Custodial account | Account page | A note above the balance: "This account is being closed. 300.00 USD is being paid to your bank account ****8900." (amount from `closure.payoutAmount`, the number from the withdrawal). A Closed account whose latest closure is `Completed` shows "Closed on <date>." |
+| C26 | Customer with a closing Custodial account | Account page | A note above the balance: "This account is being closed. 300.00 USD is being paid to your bank account ****8900." (amount from `closure.payoutAmount`, the number from the withdrawal). A Closed account whose latest closure is `Completed` shows "Closed on <date>." The fee a closure took and waived: [customer-portal-advisory-fees](../customer-portal/customer-portal-advisory-fees.md) C66. |
 | C27 | Customer with a write-off on a Custodial account | Account page activity | The row is labelled "Rounding write-off" instead of the `CloseOut` label. A `CloseOut` with another source keeps today's label. |
 
 ### 9.1 Seeds and hosting
@@ -535,3 +535,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R5: refused with an unpaid advisory fee. R11: a closing account is not billed or collected. §2 Out: the fee step stays roadmap AF3 |
 | 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | R2: `waiveAdvisoryFee`. R5: the refusal for an unpaid advisory fee is removed. R7: the advisory fee step after the interest, and `S` after the fee. R9, R10, R25: a closure that waives completes at once; the two amounts. R11, R17, R20: a closing account owes nothing, no fee step at completion, a cancelled closure keeps the fee. §2 Out and "Still open": the final advisory fee is that spec |
 | 2026-12-02 | [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | §9: D54 and D55 with the advisory fee of a closure |
+| 2026-12-02 | [customer-portal-advisory-fees.md](../customer-portal/customer-portal-advisory-fees.md) | §9: C26 with the advisory fee of a closure; the Customer Portal reads the closure item |

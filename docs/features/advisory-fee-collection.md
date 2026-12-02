@@ -566,7 +566,7 @@ Cross-tenant or wrong-collection id → **404**, not 403. Keep the resource cata
 
 ## 9. UI
 
-None in this slice. The pages are roadmap AF4, one page contract per portal. Adviser Portal: [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) (accepted 2026-12-02): the unpaid fee among the cash figures of an account with "Available" below 0 explained, the charges of an account and a page for one charge with the waive action for a TenantAdmin, the words of a `Fee` Transaction and its source, the unpaid fee on the forms that show available cash, a filter for the accounts that owe, and the label "Advisory fees held in the trust account" of `AdvisoryFees` on the bank reconciliation page. A refused withdrawal or order shows the server's message of R19, which names the unpaid fee.
+None in this slice. The pages are roadmap AF4, one page contract per portal. Adviser Portal: [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) (accepted 2026-12-02): the unpaid fee among the cash figures of an account with "Available" below 0 explained, the charges of an account and a page for one charge with the waive action for a TenantAdmin, the words of a `Fee` Transaction and its source, the unpaid fee on the forms that show available cash, a filter for the accounts that owe, and the label "Advisory fees held in the trust account" of `AdvisoryFees` on the bank reconciliation page. A refused withdrawal or order shows the server's message of R19, which names the unpaid fee. Customer Portal: [customer-portal-advisory-fees.md](../customer-portal/customer-portal-advisory-fees.md) (accepted 2026-12-02): the fee owed among the cash figures with a line under "Available to withdraw", the charges of an account without the note and the person of a waiver, and the activity row of a fee.
 
 `bff-adviser-portal` already proxies the prefixes `/accounts` and `/fees`, and `bff-customer-portal` the prefix `/accounts`, so every route of §8 can be reached by a signed-in user who holds its permission. No BFF change.
 
@@ -657,7 +657,7 @@ Each point was confirmed as recommended on 2026-12-02. The alternatives are kept
 
 Still open, not this slice:
 
-- The Customer Portal and Back Office pages (roadmap AF4)
+- The Back Office page (roadmap AF4)
 - A firm-wide list of charges (point 17)
 - GST on the advisory fee, as an item of its own (point 13)
 - A minimum fee (Q4); a billing period per Tenant
@@ -690,3 +690,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | §2 Out and "Still open": the fee at a closure is that spec. R6: the two kinds of rows that are never billed. R21: the refusal is removed and replaced by the fee step. R22: a waiver by a closure (note). R23, R24: a third trigger, which the job and the manual run do not use. R28: `billable`. R30: `accountId` and the `billingDate` of a closure run |
 | 2026-12-02 | [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | §2 Out, §9, "Still open": the Adviser Portal pages; the label of `AdvisoryFees` |
+| 2026-12-02 | [customer-portal-advisory-fees.md](../customer-portal/customer-portal-advisory-fees.md) | §9, "Still open": the Customer Portal rows |

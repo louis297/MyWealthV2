@@ -1,6 +1,6 @@
 ---
 title: Customer Portal — Advisory fees
-status: review
+status: accepted
 phase: 3
 language: en
 created: 2026-12-02
@@ -30,7 +30,7 @@ Since AF2 a Customer's account is charged every month, and the Customer Portal s
 
 This cut needs **no server change**: no route, field, permission or BFF prefix. Every new read is under `/accounts`, which the BFF already proxies ([bff-customer-portal.md](../features/bff-customer-portal.md) R20). It stays read only: a Customer waives nothing and starts nothing.
 
-**Status is `review`.** It is not a build contract. The nine points of "Points to confirm" are recommendations. The changes listed in "Changes to other docs" are a plan; they are made when this file is accepted.
+**Status is `accepted`** (2026-12-02). It is the build contract of this cut. The nine points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
 
 Backend prerequisites (landed):
 
@@ -227,9 +227,9 @@ Do not re-prove here what the server decides: a rate, an accrual, a charge, what
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative that is not taken.
+Accepted 2026-12-02 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
 1. **A file of its own in this folder, which owns its rows.** Recommended: roadmap AF4 asks for one page contract per portal. [customer-portal.md](customer-portal.md) stays the contract of the portal and gets a section that points here, as the Adviser Portal contract points to its cuts; the rows it already has are changed in place. Alternative: the rows carried by the Adviser Portal file and moved into customer-portal.md, as the steps of the ledger replay roadmap did.
 2. **Everything is on the account page.** Recommended: the roadmap names the account page, a Customer has few accounts, and the fee belongs to one account. Alternative: a "Fees" nav item with the fees of every account.
@@ -264,7 +264,7 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-12-02). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |

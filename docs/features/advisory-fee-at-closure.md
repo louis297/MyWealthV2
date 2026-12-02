@@ -435,7 +435,7 @@ Cross-tenant or wrong-collection id → **404**, not 403. Keep the resource cata
 
 ## 9. UI
 
-None in this slice. The pages are roadmap AF4, one page contract per portal. Adviser Portal: [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) (accepted 2026-12-02). The Close account page (adviser-portal-dashboard D54) shows the advisory fee that is taken first, worked out as an estimate from `unpaidAdvisoryFee` and `accruedAdvisoryFee` of the account item, and "about" at the payout; the withdrawal it creates shows the amount that is paid. When the estimate leaves part of the fee unpaid, a TenantAdmin can tick the waive option, which sends `waiveAdvisoryFee`; otherwise the page shows the server's message of R7 at the account. The account page shows the fee a closure took and waived (D55). A page that lists the Transactions of an account shows the `Fee` Transaction of a closure as an advisory fee collection.
+None in this slice. The pages are roadmap AF4, one page contract per portal. Adviser Portal: [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) (accepted 2026-12-02). The Close account page (adviser-portal-dashboard D54) shows the advisory fee that is taken first, worked out as an estimate from `unpaidAdvisoryFee` and `accruedAdvisoryFee` of the account item, and "about" at the payout; the withdrawal it creates shows the amount that is paid. When the estimate leaves part of the fee unpaid, a TenantAdmin can tick the waive option, which sends `waiveAdvisoryFee`; otherwise the page shows the server's message of R7 at the account. The account page shows the fee a closure took and waived (D55). A page that lists the Transactions of an account shows the `Fee` Transaction of a closure as an advisory fee collection. Customer Portal: [customer-portal-advisory-fees.md](../customer-portal/customer-portal-advisory-fees.md) (accepted 2026-12-02): the note of a closing or a closed account names the fee the closure took and waived, from the closure item (R14).
 
 `bff-adviser-portal` and `bff-customer-portal` already proxy the prefix `/accounts`, and `bff-adviser-portal` the prefix `/fees`. No BFF change.
 
@@ -515,7 +515,7 @@ Each point was confirmed as recommended on 2026-12-02. The alternatives are kept
 
 Still open, not this slice:
 
-- The Customer Portal and Back Office pages (roadmap AF4)
+- The Back Office page (roadmap AF4)
 - An in-kind transfer out on an Account that owes a fee
 - GST on the advisory fee, a minimum fee, the fee sweep (roadmap §6)
 - A fee for the last days before a closure from the ledger's cash (point 2)
@@ -545,3 +545,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-02 | [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | §2 Out, §9, "Still open": the Adviser Portal pages, with the fee and the waive option on the Close account page |
+| 2026-12-02 | [customer-portal-advisory-fees.md](../customer-portal/customer-portal-advisory-fees.md) | §9, "Still open": the Customer Portal rows |
