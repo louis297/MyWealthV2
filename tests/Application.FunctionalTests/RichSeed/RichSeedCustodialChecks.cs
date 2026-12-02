@@ -124,7 +124,7 @@ internal static class RichSeedCustodialChecks
 
     private static Task<List<Domain.Entities.Account>> RichCustodialAccountsAsync(ApplicationDbContext db) =>
         db.Accounts.AsNoTracking()
-            .Where(account => account.CustodyMode == CustodyMode.Custodial
+            .Where(account => account.CustodyMode == CustodyMode.Custodial && account.Name.StartsWith("Managed ")
                 && db.DomainUsers.Any(person => person.Id == account.CustomerId && person.Email.StartsWith("rich-customer-")))
             .ToListAsync();
 }

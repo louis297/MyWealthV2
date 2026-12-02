@@ -36,7 +36,7 @@ internal static class RichSeedRunsChecks
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var accounts = await db.Accounts.AsNoTracking()
-            .Where(account => account.CustodyMode == CustodyMode.Custodial
+            .Where(account => account.CustodyMode == CustodyMode.Custodial && account.Name.StartsWith("Managed ")
                 && db.DomainUsers.Any(person => person.Id == account.CustomerId && person.Email.StartsWith("rich-customer-")))
             .ToListAsync();
         accounts.ShouldNotBeEmpty();

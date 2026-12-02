@@ -195,12 +195,12 @@ What the data is for: the page each part fills. Pages not listed are forms, whic
 | Withdrawals | Requested, approved (paid or returned by the simulated bank), rejected, cancelled |
 | Adjustments | Requested, approved by the second TenantAdmin, rejected, cancelled |
 | Bank account checks | Pending, verified, rejected, removed |
-| Migration batches | Draft, submitted, cancelled |
+| Migration batches | Draft, submitted, cancelled. The submitted batch fills a new, empty Custodial account with holdings only: a batch fills empty accounts only, and its cash would need matching bank receipts first |
 | Corporate actions | Manual: announced, cancelled. From the simulator: announced, effective, cancelled (R27) |
 | Bank receipts, Bank reconciliation | Unmatched lines, a duplicate, a recall, charges and interest (R27); one reconciliation run per client money account |
 | Custody movements, Custodian reconciliation | Unmatched movements (R27); one reconciliation run per safekeeping account |
 | Interest rates, Interest runs; Fees, Advisory fee runs | Past schedules (R21); one manual run of each kind that stores the past days (R30), then the worker's daily runs |
-| Account closure | One Custodial account closed with `RequestAccountClosure`, so a closure run exists |
+| Account closure | A new, empty Custodial account closed with `RequestAccountClosure`, so a closure run exists; the other Custodial accounts hold open requests and rebalances |
 | Period close, Ledger check, Ledger replay records | A closed period (R26), a clean ledger check (R23), replay records (R18) |
 | Reports | Three reports requested, one schedule |
 | Customer Portal Accounts, Account, Reports, Profile | The same data, seen as `rich-customer-01@localhost` |
