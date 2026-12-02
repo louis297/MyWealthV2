@@ -47,7 +47,7 @@ The rule that distinguishes this slice: the rich seed produces data only through
 - Two AppHost resources with explicit start, `seed-rich` and `simulator-seed-rich`, so a developer starts each from the Aspire dashboard or with `aspire resource <name> start` (§8.1)
 - A deterministic generator: the same seed number and the same run day give the same rows (R6)
 - The coverage list of §9: the pages each part of the data is for
-- Tests: Application.UnitTests for the argument checks, Infrastructure.IntegrationTests for the platform side, Simulator.Tests for the simulator side
+- Tests: Application.UnitTests for the argument checks, Application.FunctionalTests for the platform side, Simulator.Tests for the simulator side
 
 **Out**
 
@@ -214,15 +214,15 @@ Tenant `demo2` keeps its sparse data for the empty states.
 | Project | Assert |
 | --- | --- |
 | Application.UnitTests (`Hosting/`) | `--seed-rich` as first argument is detected on `webapi` and on `simulator`; any other first argument, or `--seed-rich` later in the list, is not |
-| Infrastructure.IntegrationTests | On a database after `TestSeed`, at a small scale: one run creates the people, Accounts and Transactions of §4.3–§4.5, each status of §9 that the seed sets, and a ledger check with nothing listed |
-| Infrastructure.IntegrationTests | After the run, every Custodial account has a stored valuation for each day from its opening day through the last final day, its interest and advisory fee accrued through the same days, and every External account a stored valuation for each closed day; the three runs are manual runs by the Development SystemAdmin |
-| Infrastructure.IntegrationTests | A second run writes nothing and logs `already seeded` |
-| Infrastructure.IntegrationTests | Two runs on two fresh databases with the same seed number and the same run day give the same rows, compared without ids and server instants |
-| Infrastructure.IntegrationTests | Outside Development the command writes nothing and exits with code 1 |
-| Infrastructure.IntegrationTests | `demo2` and every row `TestSeed` wrote are unchanged |
+| Application.FunctionalTests (`RichSeed/`) | On a database after `TestSeed`, at a small scale: one run creates the people, Accounts and Transactions of §4.3–§4.5, each status of §9 that the seed sets, and a ledger check with nothing listed |
+| Application.FunctionalTests (`RichSeed/`) | After the run, every Custodial account has a stored valuation for each day from its opening day through the last final day, its interest and advisory fee accrued through the same days, and every External account a stored valuation for each closed day; the three runs are manual runs by the Development SystemAdmin |
+| Application.FunctionalTests (`RichSeed/`) | A second run writes nothing and logs `already seeded` |
+| Application.FunctionalTests (`RichSeed/`) | Two runs on two fresh databases with the same seed number and the same run day give the same rows, compared without ids and server instants |
+| Application.FunctionalTests (`RichSeed/`) | Outside Development the command writes nothing and exits with code 1 |
+| Application.FunctionalTests (`RichSeed/`) | `demo2` and every row `TestSeed` wrote are unchanged |
 | Simulator.Tests | One run writes the receipts, charges, interest, movements and corporate actions of R27 with ids that contain the world id; a second run in the same world writes nothing; a run after a reset writes them again |
 
-No functional test: the seed has no HTTP surface, and the functional tests never rely on seeded tenants (tenants R17).
+The platform side is tested in Application.FunctionalTests, not in Infrastructure.IntegrationTests: it sends the application commands through the full pipeline (validation, authorization, the current user, Identity), which only the functional host builds. Each test seeds the demo firm and `TestSeed` itself before the run, as webapi does on a Development start; no other functional test relies on that data (tenants R17).
 
 ---
 

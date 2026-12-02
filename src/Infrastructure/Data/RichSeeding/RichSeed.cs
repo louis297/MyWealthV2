@@ -1,3 +1,8 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
+using MyWealthV2.Infrastructure.Identity;
+
 namespace MyWealthV2.Infrastructure.Data.RichSeeding;
 
 /// <summary>What one run of the rich seed did (rich-demo-seed R1–R4). The host maps it to its exit code.</summary>
@@ -21,9 +26,52 @@ public static class RichSeed
     public const string MarkerEmail = "rich-adviser-1@localhost";
 
     /// <summary>R1: only when the first argument is exactly <see cref="Argument"/>.</summary>
-    public static bool IsRequested(string[] args) => false;
+    public static bool IsRequested(string[] args) => args.Length > 0 && string.Equals(args[0], Argument, StringComparison.Ordinal);
 
-    public static Task<RichSeedResult> RunAsync(
-        IServiceProvider services, bool isDevelopment, CancellationToken cancellationToken) =>
-        Task.FromResult(default(RichSeedResult));
+    /// <summary>R1, R4: <see cref="RichSeedResult.Seeded"/> and <see cref="RichSeedResult.AlreadySeeded"/> exit with 0, anything else with 1.</summary>
+    public static int ExitCode(RichSeedResult result) =>
+        result is RichSeedResult.Seeded or RichSeedResult.AlreadySeeded ? 0 : 1;
+
+    public static async Task<RichSeedResult> RunAsync(
+        IServiceProvider services, bool isDevelopment, CancellationToken cancellationToken)
+    {
+        var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(RichSeed).FullName!);
+
+        // R2: Development only.
+        if (!isDevelopment)
+        {
+            logger.LogError("Rich seed: Development only. Nothing was written.");
+            return RichSeedResult.NotDevelopment;
+        }
+
+        try
+        {
+            // R4: once per database.
+            if (await IsSeededAsync(services, cancellationToken))
+            {
+                logger.LogInformation("Rich seed: already seeded");
+                return RichSeedResult.AlreadySeeded;
+            }
+
+            logger.LogInformation("Rich seed: done");
+            return RichSeedResult.Seeded;
+        }
+        catch (Exception exception)
+        {
+            // R4: the steps write in their own transactions, so a failure can leave part of the data.
+            logger.LogError(exception, "Rich seed failed. Part of its data may be written; recreate the local database before running it again.");
+            return RichSeedResult.Failed;
+        }
+    }
+
+    private static async Task<bool> IsSeededAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.DomainUsers.AsNoTracking()
+            .AnyAsync(
+                person => person.Email == MarkerEmail
+                    && db.Tenants.Any(tenant => tenant.Id == person.TenantId && tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode),
+                cancellationToken);
+    }
 }

@@ -3,6 +3,7 @@ using MyWealthV2.Application.Interest.Runs;
 using MyWealthV2.Infrastructure.BankFeed;
 using MyWealthV2.Infrastructure.Broker;
 using MyWealthV2.Infrastructure.Data;
+using MyWealthV2.Infrastructure.Data.RichSeeding;
 using MyWealthV2.Infrastructure.MarketData;
 using MyWealthV2.Schema;
 using MyWealthV2.Infrastructure.Identity;
@@ -17,7 +18,10 @@ if (HealthCheckCommand.IsRequested(args))
 // demo-tenant-seed R1–R3: an operator command, never part of a normal start.
 var seedDemo = DemoTenantSeed.IsRequested(args);
 
-var builder = WebApplication.CreateBuilder(seedDemo ? args[1..] : args);
+// rich-demo-seed R1–R3: a Development-only developer command, never part of a normal start.
+var seedRich = RichSeed.IsRequested(args);
+
+var builder = WebApplication.CreateBuilder(seedDemo || seedRich ? args[1..] : args);
 
 // Add services to the container.
 builder.AddServiceDefaults();
@@ -59,6 +63,15 @@ await using (var scope = app.Services.CreateAsyncScope())
             Environment.ExitCode = 1;
         }
 
+        return;
+    }
+
+    // Rich-demo-seed R1: like the demo seed, it runs no Development seed or bootstrap and never listens. It runs
+    // after a normal start of webapi has seeded the demo tenant.
+    if (seedRich)
+    {
+        var result = await RichSeed.RunAsync(app.Services, app.Environment.IsDevelopment(), CancellationToken.None);
+        Environment.ExitCode = RichSeed.ExitCode(result);
         return;
     }
 
