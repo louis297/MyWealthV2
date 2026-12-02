@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { cn } from "cn";
 
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("mx-auto flex w-full max-w-6xl flex-col gap-6", className)}>{children}</div>;
+  return <div className={cn("mx-auto flex w-full max-w-7xl flex-col gap-4", className)}>{children}</div>;
 }
 
 export function PageHeading({
@@ -42,7 +42,7 @@ export function Section({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-medium">{title}</h2>
+        <h2 className="text-sm font-semibold">{title}</h2>
         {actions}
       </div>
       {children}
