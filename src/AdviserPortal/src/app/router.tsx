@@ -16,6 +16,8 @@ import { EditTradeSchedulePage } from "@/features/fees/EditTradeSchedulePage";
 import { FeesTradePage } from "@/features/fees/FeesTradePage";
 import { FeesAdvisoryPage } from "@/features/advisoryFees/FeesAdvisoryPage";
 import { AdvisoryFeeRunPage } from "@/features/advisoryFees/AdvisoryFeeRunPage";
+import { AccountAdvisoryFeePage } from "@/features/advisoryFees/AccountAdvisoryFeePage";
+import { AdvisoryFeeChargePage } from "@/features/advisoryFees/AdvisoryFeeChargePage";
 import { AdvisoryFeeRunsPage } from "@/features/advisoryFees/AdvisoryFeeRunsPage";
 import { AdvisoryScheduleDetailPage } from "@/features/advisoryFees/AdvisoryScheduleDetailPage";
 import { CreateAdvisorySchedulePage } from "@/features/advisoryFees/CreateAdvisorySchedulePage";
@@ -189,6 +191,9 @@ export const appRoutes: RouteObject[] = [
               { path: ":id/close", element: <CloseAccountPage /> },
               // adviser-portal-valuation-of-a-day VD1: the valuation of one day of the account.
               { path: ":id/valuation", element: <AccountValuationPage /> },
+              // adviser-portal-advisory-fees FA21–FA25: the advisory fee of the account and one charge.
+              { path: ":id/advisory-fee", element: <AccountAdvisoryFeePage /> },
+              { path: ":id/advisory-fee/charges/:chargeId", element: <AdvisoryFeeChargePage /> },
               {
                 element: <RoleGate allow={[roles.tenantAdmin]} />,
                 children: [{ path: ":id/adjust", element: <CreateAdjustmentPage /> }],

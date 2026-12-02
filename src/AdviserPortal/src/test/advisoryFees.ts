@@ -66,3 +66,44 @@ export const accountSchedule = {
     },
   ],
 };
+
+/** advisory-fee-collection §1.1 A1 on Wednesday 5 May: April, part paid. */
+export function chargeA1(overrides: Record<string, unknown> = {}) {
+  return {
+    id: "chg-a1",
+    accountId: accountA,
+    currency: "NZD",
+    periodFrom: "2027-04-01",
+    periodTo: "2027-04-30",
+    days: 30,
+    averageValue: 800000,
+    accruedAmount: 595.890411,
+    amount: 595.89,
+    collectedAmount: 400,
+    waivedAmount: 0,
+    unpaidAmount: 195.89,
+    chargedAt: "2027-05-02T13:30:02Z",
+    runId: "run-may-2",
+    waiver: null,
+    rowVersion: "c1",
+    ...overrides,
+  };
+}
+
+export function accrual(overrides: Record<string, unknown> = {}) {
+  return {
+    date: "2027-04-30",
+    value: 800000,
+    complete: true,
+    ratePercent: 0.9063,
+    scheduleId: "sch-current",
+    amount: 19.8630137,
+    chargeId: "chg-a1",
+    billable: true,
+    ...overrides,
+  };
+}
+
+export function page<T>(items: T[], total = items.length) {
+  return { items, page: 1, pageSize: 20, totalCount: total };
+}
