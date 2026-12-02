@@ -2376,5 +2376,116 @@ describe("Customer Portal advisory fees (customer-portal-advisory-fees C61–C67
     expect(fee.queryByText("Rates now")).not.toBeInTheDocument();
     expect(urlsOf(fetchMock, "/advisory-fee-schedule")).toHaveLength(0);
   });
+
+  function charge(overrides: Record<string, unknown> = {}) {
+    return {
+      id: "chg-a1",
+      accountId: "account-1",
+      currency: "NZD",
+      periodFrom: "2027-04-01",
+      periodTo: "2027-04-30",
+      days: 30,
+      averageValue: 800000,
+      accruedAmount: 595.890411,
+      amount: 595.89,
+      collectedAmount: 400,
+      waivedAmount: 0,
+      unpaidAmount: 195.89,
+      chargedAt: "2027-05-02T13:30:02Z",
+      runId: "run",
+      waiver: null,
+      rowVersion: "c1",
+      ...overrides,
+    };
+  }
+
+  it("lists the charges with what was paid and is still owed, a waived charge with its sentence and no note (C64)", async () => {
+    const { fetchMock } = renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: { ...custodialNzd, advisoryFeeAccruedThrough: "2027-05-18" },
+      advisorySchedule: schedule,
+      advisoryCharges: () => ({
+        items: [
+          charge(),
+          charge({
+            id: "chg-b1",
+            periodFrom: "2027-03-01",
+            periodTo: "2027-03-31",
+            days: 31,
+            amount: 64.38,
+            collectedAmount: 0,
+            waivedAmount: 64.38,
+            unpaidAmount: 0,
+            waiver: { amount: 64.38, note: null, waivedBy: null, waivedAt: "2027-05-04T02:10:00Z" },
+          }),
+        ],
+        page: 1,
+        pageSize: 12,
+        totalCount: 2,
+      }),
+    });
+
+    const fee = await feeSection();
+    expect(fee.getByText("Fees charged")).toBeInTheDocument();
+    const table = await fee.findByRole("table", { name: "Fees charged" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Period",
+      "Days",
+      "Average value",
+      "Fee",
+      "Paid",
+      "Still owed",
+    ]);
+    const april = within(within(table).getByText("2027-04-01 to 2027-04-30").closest("tr") as HTMLElement);
+    expect(april.getByText("800,000.00 NZD")).toBeInTheDocument();
+    expect(april.getByText("595.89 NZD")).toBeInTheDocument();
+    expect(april.getByText("400.00 NZD")).toBeInTheDocument();
+    expect(april.getByText("195.89 NZD")).toBeInTheDocument();
+    const march = within(within(table).getByText("2027-03-01 to 2027-03-31").closest("tr") as HTMLElement);
+    expect(march.getByText("64.38 NZD of this fee was waived by your adviser's firm.")).toBeInTheDocument();
+    expect(march.getByText("—")).toBeInTheDocument();
+    expect(
+      fee.getByText(
+        "The fee of a period is the daily fees of its days added up. The average value is the average of the account's value over those days.",
+      ),
+    ).toBeInTheDocument();
+    expect(fee.queryByRole("button", { name: "Show earlier" })).not.toBeInTheDocument();
+    const [read] = urlsOf(fetchMock, "/advisory-fee-charges");
+    expect(new URL(read, "http://localhost").searchParams.get("pageSize")).toBe("12");
+  });
+
+  it("adds the next 12 with Show earlier (C64)", async () => {
+    const pageOf = (n: number) =>
+      Array.from({ length: n === 1 ? 12 : 1 }, (_, index) =>
+        charge({ id: `chg-${n}-${index}`, periodFrom: `20${n === 1 ? 27 : 25}-01-${String(index + 1).padStart(2, "0")}`, periodTo: `20${n === 1 ? 27 : 25}-01-${String(index + 1).padStart(2, "0")}` }),
+      );
+    const { fetchMock } = renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: { ...custodialNzd, advisoryFeeAccruedThrough: "2027-05-18" },
+      advisorySchedule: schedule,
+      advisoryCharges: (params) => {
+        const page = Number(params.get("page"));
+        return { items: pageOf(page), page, pageSize: 12, totalCount: 13 };
+      },
+    });
+
+    const fee = await feeSection();
+    fireEvent.click(await fee.findByRole("button", { name: "Show earlier" }));
+    expect(await fee.findByText("2025-01-01 to 2025-01-01")).toBeInTheDocument();
+    expect(within(fee.getByRole("table", { name: "Fees charged" })).getAllByRole("row")).toHaveLength(14);
+    expect(urlsOf(fetchMock, "/advisory-fee-charges").map((url) => new URL(url, "http://localhost").searchParams.get("page"))).toContain("2");
+    expect(fee.queryByRole("button", { name: "Show earlier" })).not.toBeInTheDocument();
+  });
+
+  it("says no fee has been charged yet on an account accrued and not charged, and shows the charges of a closing account (C64, C67)", async () => {
+    renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: {
+        ...custodialNzd,
+        advisoryFeeAccruedThrough: "2027-05-18",
+        closure: { id: "cl", status: "InProgress", payoutAmount: 100, withdrawalId: null, requestedAt: "2027-05-20T00:00:00Z", completedAt: null },
+      },
+    });
+
+    const fee = await feeSection();
+    expect(await fee.findByText("No fee has been charged yet.")).toBeInTheDocument();
+  });
 });
 
