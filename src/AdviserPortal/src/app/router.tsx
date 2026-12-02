@@ -15,6 +15,9 @@ import { CreateTradeSchedulePage } from "@/features/fees/CreateTradeSchedulePage
 import { EditTradeSchedulePage } from "@/features/fees/EditTradeSchedulePage";
 import { FeesTradePage } from "@/features/fees/FeesTradePage";
 import { FeesAdvisoryPage } from "@/features/advisoryFees/FeesAdvisoryPage";
+import { AdvisoryScheduleDetailPage } from "@/features/advisoryFees/AdvisoryScheduleDetailPage";
+import { CreateAdvisorySchedulePage } from "@/features/advisoryFees/CreateAdvisorySchedulePage";
+import { EditAdvisorySchedulePage } from "@/features/advisoryFees/EditAdvisorySchedulePage";
 import { TradeScheduleDetailPage } from "@/features/fees/TradeScheduleDetailPage";
 import { InterestRateFormPage } from "@/features/interest/InterestRateFormPage";
 import { InterestRatesPage } from "@/features/interest/InterestRatesPage";
@@ -113,6 +116,9 @@ export const appRoutes: RouteObject[] = [
               { path: "trade", element: <FeesTradePage /> },
               { path: "trade/:id", element: <TradeScheduleDetailPage /> },
               { path: "advisory", element: <FeesAdvisoryPage /> },
+              { path: "advisory/new", element: <CreateAdvisorySchedulePage /> },
+              { path: "advisory/:id", element: <AdvisoryScheduleDetailPage /> },
+              { path: "advisory/:id/edit", element: <EditAdvisorySchedulePage /> },
               {
                 element: <RoleGate allow={[roles.tenantAdmin]} />,
                 children: [
