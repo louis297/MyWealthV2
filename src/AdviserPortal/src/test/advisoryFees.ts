@@ -15,3 +15,54 @@ export function advisorySchedule(overrides: Partial<AdvisoryFeeSchedule> = {}): 
     ...overrides,
   };
 }
+
+export const accountA = "acc-a0000000-0000-0000-0000-000000000001";
+
+/** advisory-fee-collection §1.1 A on Monday 3 May: the cash did not cover the charge of April. */
+export function custodialAccount(overrides: Record<string, unknown> = {}) {
+  return {
+    id: accountA,
+    tenantId: "22222222-2222-2222-2222-222222222222",
+    customerId: "cccccccc-cccc-cccc-cccc-cccccccccccc",
+    name: "A Growth",
+    type: "Brokerage",
+    custodyMode: "Custodial",
+    currency: "NZD",
+    status: "Open",
+    isActive: true,
+    cashBalance: 0,
+    reservedCash: 0,
+    availableCash: -195.89,
+    unsettledCash: 0,
+    withdrawableCash: 0,
+    unpaidAdvisoryFee: 195.89,
+    accruedAdvisoryFee: 0,
+    advisoryFeeAccruedThrough: "2027-05-01",
+    closure: null,
+    rowVersion: "AAAA",
+    ...overrides,
+  };
+}
+
+export const accountSchedule = {
+  currency: "NZD",
+  current: {
+    id: "sch-current",
+    effectiveFrom: "2027-01-18",
+    bands: [
+      { from: 0, ratePercent: 1 },
+      { from: 500000, ratePercent: 0.75 },
+    ],
+  },
+  upcoming: [
+    {
+      id: "sch-later",
+      effectiveFrom: "2027-02-08",
+      bands: [
+        { from: 0, ratePercent: 0.9 },
+        { from: 500000, ratePercent: 0.7 },
+        { from: 1000000, ratePercent: 0.5 },
+      ],
+    },
+  ],
+};
