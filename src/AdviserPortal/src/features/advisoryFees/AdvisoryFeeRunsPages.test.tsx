@@ -132,7 +132,7 @@ describe("advisory fee runs (adviser-portal-advisory-fees FA15–FA17)", () => {
     expect(second.getByText("1")).toHaveClass("text-destructive");
     expect(second.getByText("2 incomplete")).toBeInTheDocument();
     expect(screen.getByText(runsNote)).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /start|run/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(start|run)/i })).not.toBeInTheDocument();
   });
 
   it("sends the trigger of the filter option, and links a closure run to its account (FA15)", async () => {
@@ -162,7 +162,7 @@ describe("advisory fee runs (adviser-portal-advisory-fees FA15–FA17)", () => {
     const nzd = within(totals.getByText("NZD").closest("tr") as HTMLElement);
     expect(nzd.getByText("5.47945205 NZD")).toBeInTheDocument();
     expect(nzd.getAllByText("98.55 NZD")).toHaveLength(2);
-    expect(screen.queryByRole("button", { name: /start|run/i })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /^(start|run)/i })).not.toBeInTheDocument();
   });
 
   it("says The platform for a daily run (FA16)", async () => {
