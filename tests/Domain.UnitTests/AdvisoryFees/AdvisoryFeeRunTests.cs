@@ -34,7 +34,7 @@ public class AdvisoryFeeRunTests
     {
         Should.Throw<DomainException>(() => AdvisoryFeeRun.Start(1, Through, AdvisoryFeeRunTrigger.Scheduled, 5, Started));
         Should.Throw<DomainException>(() => AdvisoryFeeRun.Start(1, Through, AdvisoryFeeRunTrigger.Manual, null, Started));
-        Should.Throw<DomainException>(() => AdvisoryFeeRun.Start(1, Through, (AdvisoryFeeRunTrigger)2, 5, Started));
+        Should.Throw<DomainException>(() => AdvisoryFeeRun.Start(1, Through, (AdvisoryFeeRunTrigger)3, 5, Started));
     }
 
     [Test]

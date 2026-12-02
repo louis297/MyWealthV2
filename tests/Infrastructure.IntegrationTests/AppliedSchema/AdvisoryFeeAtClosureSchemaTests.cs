@@ -133,8 +133,9 @@ public class AdvisoryFeeAtClosureSchemaTests
     private static string InsertRun(int trigger, string ranBy, string account) => $"""
         INSERT INTO [AdvisoryFeeRuns]
             ([PublicId], [TenantId], [ThroughDate], [Trigger], [RanByUserId], [AccountId], [StartedAt], [AccountsProcessed],
-             [AccountsFailed], [DaysAccrued], [DaysIncomplete], [Created], [CreatedBy])
-        VALUES (NEWID(), @a_tenant, '2026-11-30', {trigger}, {ranBy}, {account}, SYSDATETIMEOFFSET(), 1, 0, 1, 0, SYSDATETIMEOFFSET(), N'test');
+             [AccountsFailed], [DaysAccrued], [DaysIncomplete], [Created], [CreatedBy], [LastModified])
+        VALUES (NEWID(), @a_tenant, '2026-11-30', {trigger}, {ranBy}, {account}, SYSDATETIMEOFFSET(), 1, 0, 1, 0, SYSDATETIMEOFFSET(), N'test',
+                SYSDATETIMEOFFSET());
         """;
 
     /// <summary>A closure of <c>@a_bank</c>: <c>InProgress</c> with the withdrawal <c>@w</c> when there is a payout,
@@ -150,9 +151,9 @@ public class AdvisoryFeeAtClosureSchemaTests
         : """
             INSERT INTO [AccountClosures]
                 ([PublicId], [TenantId], [AccountId], [Status], [Memo], [RequestedByUserId], [RequestedAt], [Currency],
-                 [CashBalanceAtRequest], [PayoutAmount], [CompletedAt], [Created], [CreatedBy])
+                 [CashBalanceAtRequest], [PayoutAmount], [CompletedAt], [Created], [CreatedBy], [LastModified])
             VALUES (NEWID(), @a_tenant, @a_bank, 1, N'Moving', @a_adviser, SYSDATETIMEOFFSET(), 'USD',
-                    0, 0, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+                    0, 0, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test', SYSDATETIMEOFFSET());
             """;
 
     private static ApplicationDbContext OpenDb(string connectionString) =>
