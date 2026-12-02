@@ -67,6 +67,11 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedRunsChecks.Run_StoresTheClosedDaysOfTheRichExternalAccounts();
         await RichSeedRunsChecks.Run_StartsEachRunOnce_AsTheDevelopmentSystemAdmin();
 
+        await RichSeedRequestsChecks.Run_LeavesBankAccountChecksInEachStatus();
+        await RichSeedRequestsChecks.Run_LeavesWithdrawalsInEachStatus_RequestedByAnAdviser_DecidedByTheTenantAdmin();
+        await RichSeedRequestsChecks.Run_LeavesAdjustmentsInEachStatus_ApprovedByTheSecondTenantAdmin();
+        await RichSeedRequestsChecks.Run_LeavesInKindTransfersInEachStatus();
+
         // R5 (tenants R17): demo2 is untouched.
         (await RichSeedPeopleChecks.EmailsOfAsync(DevelopmentIdentitySeeder.SecondTenantCode)).ShouldBe(demo2);
 
