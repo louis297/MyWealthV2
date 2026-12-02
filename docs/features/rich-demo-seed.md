@@ -24,7 +24,7 @@ related:
 
 A developer runs two one-shot commands against the local Development databases to fill the demo tenant with a year of realistic data: `simulator --seed-rich` writes the outside parties' side, `webapi --seed-rich` writes the platform side. Both are explicit, Development-only and idempotent. They add no script, no route and no policy.
 
-**Status is `accepted` (2026-12-02).** It is the build contract for §12. The test databases are never touched: functional and integration tests keep building their own data (tenants R17).
+**Status is `accepted` (2026-12-02), landed 2026-12-03.** The test databases are never touched: functional and integration tests keep building their own data (tenants R17).
 
 ---
 
@@ -211,18 +211,15 @@ Tenant `demo2` keeps its sparse data for the empty states.
 
 ## 10. Tests
 
-| Project | Assert |
+| Where | What |
 | --- | --- |
-| Application.UnitTests (`Hosting/`) | `--seed-rich` as first argument is detected on `webapi` and on `simulator`; any other first argument, or `--seed-rich` later in the list, is not |
-| Application.FunctionalTests (`RichSeed/`) | On a database after `TestSeed`, at a small scale: one run creates the people, Accounts and Transactions of §4.3–§4.5, each status of §9 that the seed sets, and a ledger check with nothing listed |
-| Application.FunctionalTests (`RichSeed/`) | After the run, every Custodial account has a stored valuation for each day from its opening day through the last final day, its interest and advisory fee accrued through the same days, and every External account a stored valuation for each closed day; the three runs are manual runs by the Development SystemAdmin |
-| Application.FunctionalTests (`RichSeed/`) | A second run writes nothing and logs `already seeded` |
-| Application.FunctionalTests (`RichSeed/`) | Two runs on two fresh databases with the same seed number and the same run day give the same rows, compared without ids and server instants |
-| Application.FunctionalTests (`RichSeed/`) | Outside Development the command writes nothing and exits with code 1 |
-| Application.FunctionalTests (`RichSeed/`) | `demo2` and every row `TestSeed` wrote are unchanged |
-| Simulator.Tests | One run writes the receipts, charges, interest, movements and corporate actions of R27 with ids that contain the world id; a second run in the same world writes nothing; a run after a reset writes them again |
+| `tests/Application.UnitTests/Hosting/RichSeedArgumentTests.cs` | R1 for `webapi` |
+| `tests/Application.UnitTests/RichSeeding/` | R6–R8 (generator, window, settings), R9–R13 (people plan), R14–R18 (External plan, with an independent walk of its balances), R22 (price and rate walk), R26 (close date) |
+| `tests/Application.FunctionalTests/RichSeed/RichSeedRunTests.cs` | R2, R4: nothing outside Development, nothing when the marker exists |
+| `tests/Application.FunctionalTests/RichSeed/RichSeedWholeRunTests.cs` | One run at a small scale, then the checks of the `*Checks` classes of the folder for R4–R30, and a second run that writes nothing |
+| `tests/Simulator.Tests/Seeding/SimulatorRichSeedTests.cs` | R1, R2, R27–R29 |
 
-The platform side is tested in Application.FunctionalTests, not in Infrastructure.IntegrationTests: it sends the application commands through the full pipeline (validation, authorization, the current user, Identity), which only the functional host builds. Each test seeds the demo firm and `TestSeed` itself before the run, as webapi does on a Development start; no other functional test relies on that data (tenants R17).
+The platform side is tested in Application.FunctionalTests, not in Infrastructure.IntegrationTests: it sends the application commands through the full pipeline (validation, authorization, the current user, Identity), which only the functional host builds. Each test seeds the demo firm and `TestSeed` itself before the run, as webapi does on a Development start; no other functional test relies on that data (tenants R17). A whole run takes minutes, so the checks share one run.
 
 ---
 
@@ -243,26 +240,10 @@ Still open, not this slice:
 
 - Using the rich seed for the visitors' demo ([future-plans.md](../future-plans.md) §6): whether it runs outside Development, and how it fits a nightly reset
 - Hand-matched statement lines, which need the worker to have pulled the lines first
+- A test that compares two runs on two fresh databases (R6). The determinism of the plans is tested; the rows of two whole runs are not compared
 ### Changes to other docs (made when this spec was accepted, 2026-12-02)
 
 - [glossary.md](../glossary.md): the *Rich seed* and *Seed window* rows
 - [features/README.md](README.md): the index row
 - [future-plans.md](../future-plans.md) §6: the rich seed as a candidate data set for visitors
 - [demo-tenant-seed.md](demo-tenant-seed.md) §2 Out: a pointer to this spec for people and ledger data in Development
-
----
-
-## 12. Suggested commits
-
-<!-- Removed when the slice lands. See "Current design, not history" in ../README.md. -->
-
-The repository should build after each commit. Agents split each line into red then green.
-
-1. Argument checks for `--seed-rich` on both hosts, the Development-only exit and the marker check (R1–R4)
-2. The generator, the seed window and the scale setting (R6–R8)
-3. People (R9–R13)
-4. External accounts and their history through the commands (R14–R18)
-5. Custodial accounts, past schedules, prices and rates, and the ledger check (R19–R23)
-6. Work in progress, period close and the three runs (R24–R26, R30)
-7. The simulator side (R27–R29)
-8. The two AppHost resources (wiring, no logic)
