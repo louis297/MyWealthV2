@@ -83,6 +83,9 @@ public static class RichSeed
             await RichSeedRequests.RunAsync(services, settings, custodial, directory, cancellationToken);
             logger.LogInformation("Rich seed: bank account checks, withdrawals, adjustments and in-kind transfers done");
 
+            await RichSeedTrading.RunAsync(services, settings, custodial, directory, cancellationToken);
+            logger.LogInformation("Rich seed: portfolios, rebalances and orders done");
+
             await RichSeedClose.RunAsync(services, window, directory, cancellationToken);
             logger.LogInformation("Rich seed: period closed through {CloseThrough}; valuation, interest and advisory fee runs done", RichSeedClose.CloseThrough(window.RunDay));
 

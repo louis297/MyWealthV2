@@ -21,6 +21,10 @@ public static class RichSeedCustodial
     /// <summary>R19: about twelve at scale 1.</summary>
     public const int BaseAccounts = 12;
 
+    /// <summary>R19, R25: at least three at any scale: one for the requests, and two for the rebalances, since an
+    /// account with an open transfer of securities cannot be given a portfolio and holds one open rebalance at a time.</summary>
+    public static int AccountCount(RichSeedSettings settings) => Math.Max(3, settings.Count(BaseAccounts));
+
     private const string CreatedBy = "system";
 
     private static readonly string[] UsdSymbols = ["VTI", "AAPL", "MSFT"];
@@ -40,7 +44,7 @@ public static class RichSeedCustodial
         var actor = services.GetRequiredService<IRichSeedActor>();
         var active = people.Customers.Where(customer => !customer.Disabled).ToList();
         var opened = new List<OpenedAccount>();
-        for (var index = 0; index < settings.Count(BaseAccounts); index++)
+        for (var index = 0; index < AccountCount(settings); index++)
         {
             var customer = active[index % active.Count];
             var currency = index % 2 == 0 ? "USD" : "NZD";

@@ -11,7 +11,7 @@ using MyWealthV2.Infrastructure.Identity;
 namespace MyWealthV2.Infrastructure.Data.RichSeeding;
 
 /// <summary>
-/// Rich-demo-seed R24, R25: the requests on Custodial accounts, each moved by the person its flow names into every
+/// Rich-demo-seed R24, R25: the requests on the first Custodial account, each moved by the person its flow names into every
 /// status a person can set: an Adviser requests, the demo TenantAdmin decides, and the second demo TenantAdmin decides
 /// an adjustment the first requested. Approved requests go on through the worker.
 /// </summary>
@@ -32,7 +32,6 @@ public static class RichSeedRequests
         var adviser = directory[account.AdviserEmail];
         var customer = directory[account.CustomerEmail];
         var customerName = await NameAsync(services, customer, cancellationToken);
-        var other = accounts.Count > 1 ? accounts[1] : account;
 
         // Bank account checks: verified (used by the withdrawals), pending, rejected and removed.
         async Task<Guid> AddBankAccountAsync(string bank, string name, string number) =>
@@ -107,7 +106,7 @@ public static class RichSeedRequests
         {
             adjustments.Add(CreatedId(await actor.SendAsync(tenantAdmin, new RequestAdjustmentCommand
             {
-                AccountId = other.Id,
+                AccountId = account.Id,
                 Reason = reason,
                 Memo = memo,
                 Amount = amount,

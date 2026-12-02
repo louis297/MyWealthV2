@@ -9,6 +9,7 @@ namespace MyWealthV2.Application.FunctionalTests.RichSeed;
 // rich-demo-seed R24, R25, §9: portfolios with Custodial accounts, rebalances and orders in each status a person sets.
 internal static class RichSeedTradingChecks
 {
+    // The first Custodial account holds the requests, and an open transfer of securities keeps a portfolio off it.
     internal static async Task Run_AssignsTheCustodialAccountsToTwoPortfolios()
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
@@ -17,7 +18,7 @@ internal static class RichSeedTradingChecks
             .Where(row => RichCustodial(db).Contains(row.AccountId))
             .Select(row => new { row.AccountId, Portfolio = db.Portfolios.Where(portfolio => portfolio.Id == row.PortfolioId).Select(portfolio => portfolio.Name).Single() })
             .ToListAsync();
-        assigned.Select(row => row.AccountId).Order().ShouldBe(await RichCustodial(db).Order().ToListAsync());
+        assigned.Select(row => row.AccountId).Order().ShouldBe((await RichCustodial(db).Order().ToListAsync()).Skip(1));
         assigned.Select(row => row.Portfolio).Distinct().Order().ShouldBe(RichSeedTrading.PortfolioNames.Order());
     }
 

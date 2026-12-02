@@ -21,7 +21,7 @@ internal static class RichSeedCustodialChecks
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var accounts = await RichCustodialAccountsAsync(db);
-        accounts.Count.ShouldBe(Small.Count(RichSeedCustodial.BaseAccounts));
+        accounts.Count.ShouldBe(RichSeedCustodial.AccountCount(Small));
         accounts.Select(account => account.Currency).Distinct().Order().ShouldBe(["NZD", "USD"]);
         foreach (var account in accounts)
         {
