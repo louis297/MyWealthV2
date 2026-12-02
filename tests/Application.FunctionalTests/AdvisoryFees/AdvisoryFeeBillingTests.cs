@@ -127,9 +127,8 @@ public class AdvisoryFeeBillingTests : TestBase
         await ValueAsync(account, On(4, 1), On(4, 20), 100_000m);
         (await AccrueAsync(account, On(4, 20))).Accrued.ShouldBe(20);
 
-        await AccountClosureHttp.RequestAsync(world.Nominated.AdviserToken.AccessToken, account);
-        await ValuationRunDb.SetClosureCompletedAsync(account, On(4, 25));
-        await AccountClosureHttp.ReopenAsync(world.Nominated.TenantAdmin.AccessToken, account);
+        // A closure before advisory-fee-at-closure, which collected nothing; the Account was reopened since.
+        await ClosureFeeWorld.InsertCompletedClosureAsync(account, On(4, 25));
         await ValueAsync(account, On(4, 21), On(5, 31), 100_000m);
         (await AccrueAsync(account, On(5, 31))).ChargesCreated.ShouldBe(1);
 

@@ -1,44 +1,33 @@
-using System.Net;
 using MyWealthV2.Application.FunctionalTests.Custody;
-using MyWealthV2.Application.FunctionalTests.Valuations;
-using MyWealthV2.Application.FunctionalTests.Withdrawals;
+using static MyWealthV2.Application.FunctionalTests.AccountClosures.ClosureFeeWorld;
 using static MyWealthV2.Application.FunctionalTests.AdvisoryFees.AdvisoryFeeDb;
 using static MyWealthV2.Application.FunctionalTests.AdvisoryFees.CollectionWorld;
 
 namespace MyWealthV2.Application.FunctionalTests.AccountClosures;
 
-/// <summary>Advisory-fee-collection R21: an account closure is refused while an advisory fee is unpaid; accruals not
-/// billed yet do not stop it.</summary>
+/// <summary>Advisory-fee-at-closure R7, R9: an unpaid advisory fee no longer stops a closure; the request collects it,
+/// and what the cash does not cover is refused or, at a TenantAdmin's request, waived.</summary>
 [Parallelizable]
 public class UnpaidAdvisoryFeeClosureTests : TestBase
 {
+    /// <summary>R9: the refusal of advisory-fee-collection R21 is gone; the unpaid fee is collected before the payout.</summary>
     [Test]
-    public async Task AClosure_IsRefusedWhileAnAdvisoryFeeIsUnpaid()
+    public async Task AnUnpaidFeeThatTheCashCovers_IsCollected_AndTheAccountIsClosed()
     {
-        var world = await WithdrawalWorld.CreateAsync(funding: 400.00m);
-        await InsertScheduleAsync(world.Tenant.Id, "USD", On(4, 1), S1);
-        await ValuationRunDb.SetCreatedAsync(world.AccountId, On(3, 25));
-        await ValueAsync(world.AccountId, On(4, 1), On(4, 30), 800_000m);
-        await AccrueAsync(world.AccountId, On(4, 30));
+        var world = await ClosureFeeWorld.CreateAsync(funding: 400m);
+        var account = world.AccountId;
+        await StoreAsync(account, On(4, 1), On(4, 30), 800_000m);
+        await SetValuedThroughAsync(account, On(4, 30));
+        await AccrueAsync(account, On(4, 30));
+        (await CustodialHttp.FundAsync(world.TenantAdmin, account, 1_000m)).IsSuccessStatusCode.ShouldBeTrue();
 
-        var response = await AccountClosureHttp.PostAsync(world.Adviser, world.AccountId, AccountClosureHttp.Body());
+        await CloseAsync(world);
 
-        (await CustodialHttp.ErrorsAsync(response))["AccountId"].ShouldBe([
-            "This account has an unpaid advisory fee of 195.89 USD. It must be collected or waived before the account can be closed."
-        ]);
-    }
-
-    [Test]
-    public async Task AccrualsNotBilledYet_DoNotStopAClosure()
-    {
-        var world = await WithdrawalWorld.CreateAsync(funding: 0m);
-        await InsertScheduleAsync(world.Tenant.Id, "USD", On(4, 1), S1);
-        await ValuationRunDb.SetCreatedAsync(world.AccountId, On(3, 25));
-        await ValueAsync(world.AccountId, On(4, 1), On(4, 20), 800_000m);
-        (await AccrueAsync(world.AccountId, On(4, 20))).Accrued.ShouldBe(20);
-
-        var response = await AccountClosureHttp.PostAsync(world.Adviser, world.AccountId, AccountClosureHttp.Body());
-
-        response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
+        (await ChargesAsync(account)).Single().Unpaid.ShouldBe(0m);
+        (await FeesAsync(account)).Select(fee => fee.Amount).ShouldBe([-400.00m, -195.89m]);
+        var run = (await ClosureRunsAsync(world.Tenant.Id)).ShouldHaveSingleItem();
+        (run.DaysAccrued, run.ChargesCreated, run.CollectionsPosted).ShouldBe((0, 0, 1));
+        var closure = (await AccountClosureHttp.ClosuresAsync(account)).Single();
+        (closure.AdvisoryFeeCollected, closure.PayoutAmount).ShouldBe((195.89m, 804.11m));
     }
 }
