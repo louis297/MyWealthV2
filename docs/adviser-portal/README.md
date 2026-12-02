@@ -3,7 +3,7 @@ title: Adviser Portal
 status: review
 language: en
 created: 2026-09-12
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - ../README.md
   - ../function-plan.md
@@ -34,6 +34,7 @@ Phase 1 frontend lives here. Customer Portal lives in [../customer-portal/](../c
 | [adviser-portal-advisory-fees.md](adviser-portal-advisory-fees.md) | Advisory fees UI (accepted and landed 2026-12-02). An Advisory fees tab on the Fees page: the schedules, create, edit and delete of a pending row, and the server's preview; the firm's advisory fee runs for a TenantAdmin. On the page of a Custodial account, the unpaid fee among the cash figures with "Available" below 0 explained, and a section with the rates, the amount accrued and the unpaid fee. A page for the advisory fee of an account (charges and daily amounts) and one for a charge, with Waive for a TenantAdmin. The words of a `Fee` Transaction, the unpaid fee on the forms that show available cash, a filter on the accounts list, the fee and the waive option on the Close account page, and the reconciliation label. Consumes [advisory-fee-accrual](../features/advisory-fee-accrual.md), [advisory-fee-collection](../features/advisory-fee-collection.md) and [advisory-fee-at-closure](../features/advisory-fee-at-closure.md); no server change. Step 4 of [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) §8 (AF4), with [the Customer Portal part](../customer-portal/customer-portal-advisory-fees.md) and [the Back Office part](../backoffice/back-office-advisory-fees.md). |
 | [../features/bff-adviser-portal.md](../features/bff-adviser-portal.md) | Session edge (accepted, landed `5e85e9c`). Not a page spec |
 | [frontend-conventions.md](frontend-conventions.md) | Folder layout, naming, session state, API client |
+| [../roadmaps/adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | Plan for the redesign of the interface (`note`, 2026-12-03): the visual language, the nav in groups, the Dashboard, the accounts list and Place order. Not a page contract; no item has a spec yet |
 | [frontend-implementation-notes.md](frontend-implementation-notes.md) | Page-by-page construction for the current pages cut |
 
 [adviser-portal.md](adviser-portal.md) is **accepted** (shell + pages cut C). Dashboard cut is **accepted**. Conventions and construction notes stay `review`. Customer Portal is independent and accepted: [../customer-portal/](../customer-portal/). Back Office is independent and accepted: [../backoffice/](../backoffice/).
