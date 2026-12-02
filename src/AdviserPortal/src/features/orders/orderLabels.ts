@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/portal";
 import type { Order } from "@/features/orders/ordersApi";
 
 /** D71: the status labels of an order. */
@@ -14,6 +15,11 @@ export function orderStatusLabel(status: string) {
     default:
       return status;
   }
+}
+
+/** adviser-portal-visual-language "The orders table": the tone of each status. */
+export function orderStatusTone(_status: string): StatusTone {
+  return "neutral";
 }
 
 const openStatuses = ["Placed", "Working", "PartlyFilled"];
