@@ -1,6 +1,6 @@
 ---
 title: Advisory fee at account closure
-status: review
+status: accepted
 phase: 3
 language: en
 owner: ""
@@ -33,13 +33,13 @@ related:
 
 # Advisory fee at account closure
 
-Step 3 of [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) §8. It covers roadmap item **AF3** and writes the decision **D10** as rules, with the closure half of **D6**. It proposes an answer to the part of the open question **Q6** that AF1 left: what a closure collects. It builds on [advisory-fee-collection.md](advisory-fee-collection.md) (AF2), which bills a calendar month and collects it, and on [account-closure.md](account-closure.md), whose request already posts the interest accrued so far before it works out the payout ([interest-run.md](interest-run.md) R33). Every page is roadmap item AF4.
+Step 3 of [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) §8. It covers roadmap item **AF3** and writes the decision **D10** as rules, with the closure half of **D6**. It answers the part of the open question **Q6** that AF1 left: what a closure collects. It builds on [advisory-fee-collection.md](advisory-fee-collection.md) (AF2), which bills a calendar month and collects it, and on [account-closure.md](account-closure.md), whose request already posts the interest accrued so far before it works out the payout ([interest-run.md](interest-run.md) R33). Every page is roadmap item AF4.
 
 When an account closure is requested, the platform takes the advisory fee before it works out the payout. Under the lock of the request it accrues the Account through its last stored valuation, bills every accrual row that is not billed yet as one advisory fee charge, whatever its month, and collects every unpaid charge from the cash. The payout is what is left. When the cash does not cover the fee, the closure is refused, unless a TenantAdmin asks for the part that cannot be collected to be waived; the closure then waives it and keeps the amount. The refusal of advisory-fee-collection R21 (no closure while a fee is unpaid) goes.
 
 New: columns on `AdvisoryFeeRuns` and `AccountClosures` in script `0072_advisory_fee_at_closure.sql`; advisory fee run trigger `AccountClosure` (2) with the run's Account; the optional field `waiveAdvisoryFee` on `POST /accounts/{accountId}/closures`; `advisoryFeeCollected` and `advisoryFeeWaived` on the closure item; `accountId` on the advisory fee run item; `billable` on the accrual row item. No new table, route, permission, `TransactionType`, fee kind, source kind, reconciliation item kind, problem code, job, queue, port, setting, domain event or simulator change. No portal page.
 
-**Status is `review` (2026-12-02).** It is not a build contract. The thirteen points of §11 are recommendations that wait for an answer.
+**Status is `accepted` (2026-12-02).** It is a build contract. The thirteen points of §11 were confirmed as recommended on 2026-12-02.
 
 ---
 
@@ -269,7 +269,7 @@ Invariants:
 
 Domain events: the existing `TransactionPosted`, and `AccountClosed` when the closure completes. None new.
 
-[domain-model.md](../domain-model.md) §8.13 and §8.29 change when this spec is accepted.
+[domain-model.md](../domain-model.md) §8.13 and §8.29 were updated when this spec was accepted.
 
 ---
 
@@ -286,7 +286,7 @@ Forward only. Do not add EF migrations.
 
 No back-fill. Every existing run keeps its trigger and gets `AccountId` `NULL`. Every existing closure gets `0` for both amounts, which is what it collected and waived. No index is added: the runs of an Account are found through its closures, and the run list is read by Tenant and start time as today.
 
-[database-design.md](../database-design.md) §9, §11.13 and §11.25 change when this spec is accepted.
+[database-design.md](../database-design.md) §9, §11.13 and §11.25 were updated when this spec was accepted.
 
 ---
 
@@ -481,9 +481,9 @@ No new ADR. The fee step calls no outside party ([ADR 0021](../adr/0021-outside-
 | Script | `0072_advisory_fee_at_closure.sql` |
 | Permissions, routes, types, kinds, problem codes, jobs, events | None added |
 
-### Points to confirm
+### Points confirmed
 
-Each point is a recommendation that waits for an answer. The alternatives are listed with it.
+Each point was confirmed as recommended on 2026-12-02. The alternatives are kept for the record.
 
 1. **The fee step is in the request, after the interest and before the payout** (R2; roadmap D10). Recommended: it is where the interest step already is (interest-run R33), and it keeps account-closure R16 true: the payout is fixed once, with nothing owed. Alternatives: a fee step when the payout is posted, which needs a second payment or leaves cash on a Closed account; the fee before the interest, which collects from less cash.
 2. **A closure charges through `valuedThrough` and not a day further** (R3, R12; roadmap Q6). Recommended: the roadmap's answer. An accrual is always explained by a stored valuation (roadmap P1), and the closure stores exactly the rows a daily run would have. The firm gives up the fee of the last two or three days and of the days the payout is on its way, on an account that holds cash only. Alternatives: accrue the last days from the cash balance in the ledger, which is exact here because the account holds nothing else, and is a second base for an accrual; a live valuation.
@@ -505,7 +505,7 @@ Each point is a recommendation that waits for an answer. The alternatives are li
 - **The Close account page works out "To pay out" in the page** (adviser-portal-dashboard D54). After this slice the figure is before the fee, as it is before the interest today (D62). AF4 changes the page.
 - **`AccountAdvisoryFee.AccrueThroughAsync` opens its own database transaction and returns a failure instead of throwing.** A closure needs the three steps inside its own transaction and needs a failure to fail the request, so the service gains a second entry (§7). The code is not changed by this docs change.
 - **The functional tests of advisory-fee-collection R21** (`AccountClosures/UnpaidAdvisoryFeeClosureTests`) assert a refusal that this spec removes. They are rewritten with R7 and R9, not weakened: the spec they follow changes.
-- **Advisory-fee-collection R6 says rows that are never billed "exist only on an Account that was closed after AF1 landed".** From this slice on they are also the rows that rounded to nothing at a closure (R13). The sentence is corrected when this spec is accepted.
+- **Advisory-fee-collection R6 says rows that are never billed "exist only on an Account that was closed after AF1 landed".** From this slice on they are also the rows that rounded to nothing at a closure (R13). The sentence was corrected when this spec was accepted.
 - **Interest and the advisory fee still differ on a reopened account** (advisory-fee-accrual, "Found while writing"): interest accrues the days a payout was on its way, the fee does not. Not changed here.
 
 Still open, not this slice:
@@ -521,7 +521,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan while this spec is in review; the other docs change when it is accepted.
+Made when this spec was accepted (2026-12-02):
 
 [account-closure.md](account-closure.md) (R2: the field `waiveAdvisoryFee`; R5: the refusal for an unpaid advisory fee is removed; R7: the fee step after the interest, and `S` after the fee; R8, R9: the payout after the fee, and a closure that waives completes at once; R10, R25: the two amounts; R11: a closing account owes nothing; R17: no fee step at completion; R20: a cancelled closure keeps the fee; §2 Out and "Still open": the final advisory fee is this spec; §5, §6, §8; History), [advisory-fee-collection.md](advisory-fee-collection.md) (§2 Out and "Still open": the fee at a closure is this spec; R6: the two kinds of rows that are never billed; R21: the refusal is removed and replaced by the fee step; R22: a waiver by a closure, note; R23, R24: a third trigger, which the job and the manual run do not use; R28: `billable`; R30: `accountId` and the `billingDate` of a closure run; a new History section), [advisory-fee-accrual.md](advisory-fee-accrual.md) (R17, R19: a closure accrues through `valuedThrough`, and what it collects is this spec; R21, R28: the trigger `AccountClosure` and `accountId`; R26: `billable`; §5: the enum; "Still open"; History), [interest-run.md](interest-run.md) (R33: the advisory fee step follows the interest step, note), [withdrawals.md](withdrawals.md) (the withdrawal of a closure is the payout after the fee, note), [accounts.md](accounts.md) (the closure fields; `unpaidAdvisoryFee` is 0 on a closing and a Closed account, note), [valuation-run.md](valuation-run.md) (R25: a closure is a second reader of the stored days, note), [in-kind-transfers.md](in-kind-transfers.md) ("Still open": a transfer out on an Account that owes a fee), [api-design.md](../api-design.md) (§7.6: the request field and the closure fields, `billable`; §7.9: the trigger and `accountId` on the run item; change log), [domain-model.md](../domain-model.md) (§8.13: the two amounts and the fee step; §8.29: the trigger, the run's Account), [database-design.md](../database-design.md) (§9 the script; §11.13 and §11.25 the columns; change log), [glossary.md](../glossary.md) ("Account closure", "Advisory fee run", "Advisory fee charge" and "Unpaid advisory fee" gain their notes; no new term), [function-plan.md](../function-plan.md) §5 (the fees line), [features/README.md](README.md) row status, [README.md](../README.md) (the roadmap row), [future-plans.md](../future-plans.md) (§1 step 4: its third item), and [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) (Q6 moves to decided; D6 and AF3 corrected as point 4 says; §8 row).
 

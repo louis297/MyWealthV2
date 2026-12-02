@@ -552,7 +552,7 @@ Invariants: the items of an `Agreed` or `Breaks` run add up to bank balance minu
 
 Invariants: an Account has at most one closure `InProgress` (filtered unique index, Account lock); a closure with a payout has exactly one withdrawal of that amount, created with it, and one without a payout is never `InProgress`; a closure is `Completed` only together with `Account.Close()` in one database transaction; it follows its withdrawal (rejected, cancelled, failed → `Cancelled`). No domain event of its own. Field rules: [features/account-closure.md](features/account-closure.md).
 
-Before the payout is worked out, the request posts the interest accrued through yesterday (§8.14); a closing account is not accrued ([features/interest-run.md](features/interest-run.md)).
+Before the payout is worked out, the request posts the interest accrued through yesterday (§8.14); a closing account is not accrued ([features/interest-run.md](features/interest-run.md)). After the interest, the request takes the advisory fee (§8.29): it accrues the Account through `ValuedThrough`, bills every row not billed yet as one charge and collects every unpaid charge, and the payout is worked out from the cash that is left. `AccountClosure` keeps `AdvisoryFeeCollected` and `AdvisoryFeeWaived` (both `≥ 0`, never changed afterwards); `StartWithPayout` takes the collected amount and waives nothing, `CompleteAtOnce` takes both. A closure with a waived amount has no payout. A closing account and a Closed Custodial account owe no advisory fee ([features/advisory-fee-at-closure.md](features/advisory-fee-at-closure.md)).
 
 ### 8.14 Tax profile and interest (accepted — interest-run slice)
 
@@ -827,6 +827,8 @@ Billing and collection (accepted 2026-12-02, [features/advisory-fee-collection.m
 | `AdvisoryFeeAccrual` | Entity | Gains `AdvisoryFeeChargeId`; `MarkBilled(charge)` once, with a charge of its Account whose period holds its day |
 | `AdvisoryFeeRun` | Aggregate | Gains `ChargesCreated` and `CollectionsPosted`, set by `Complete` |
 | `BillingPeriod` | Static | `LastEndOnOrBefore(date)`: the last day of the latest calendar month that ended on or before the date |
+| `AdvisoryFeeRunTrigger` | Enum | Gains `AccountClosure` (2): the fee step of one account closure ([features/advisory-fee-at-closure.md](features/advisory-fee-at-closure.md)) |
+| `AdvisoryFeeRun` | Aggregate | Gains `AccountId?`: set if and only if the trigger is `AccountClosure`, and then the run has a person. `Start` takes it and refuses a closure run without an Account or a person, and an Account on another trigger |
 
 Invariants: an accrual row has at most one charge, of its own Account; a charge's `Amount` is above 0 and its `AccruedAmount` rounded; `0 ≤ CollectedAmount + WaivedAmount ≤ Amount`; a charge's `CollectedAmount` equals the fees of the fee details that name it; a fee detail names a charge if and only if its kind is `Advisory`; a `Fee` Transaction never takes reserved cash. No domain event beyond `TransactionPosted`.
 
@@ -933,3 +935,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-11-28 | Fifth catalog row `customer-income-summary`, scope `Customer`, manual only, no `asOf` ([features/income-summary.md](features/income-summary.md)). No type. |
 | 2026-12-01 | Advisory fee schedule, accrual and run (§8.29); `Account.AdvisoryFeeAccruedThrough` (§8.5); `OpenDays.First` takes it (§8.28) ([features/advisory-fee-accrual.md](features/advisory-fee-accrual.md)) |
 | 2026-12-02 | Advisory fee charge, `BillingPeriod`, the accrual's charge and the run's counts (§8.29); `TransactionType.Fee`, `FeeKind.Advisory`, source kind `AdvisoryFeeRun`, `AvailableCash` with the unpaid advisory fee, reconciliation kind `AdvisoryFees` ([features/advisory-fee-collection.md](features/advisory-fee-collection.md)) |
+| 2026-12-02 | The advisory fee step of an account closure: `AdvisoryFeeRunTrigger.AccountClosure` and `AdvisoryFeeRun.AccountId` (§8.29); `AccountClosure.AdvisoryFeeCollected` and `AdvisoryFeeWaived` (§8.13) ([features/advisory-fee-at-closure.md](features/advisory-fee-at-closure.md)) |
