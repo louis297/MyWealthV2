@@ -262,19 +262,42 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         return created.Id;
     }
 
-    public Task<IReadOnlyList<AdvisoryFeeRunItem>> ListAdvisoryFeeRunsAsync(
+    public async Task<IReadOnlyList<AdvisoryFeeRunItem>> ListAdvisoryFeeRunsAsync(
         Guid tenantId,
         bool includeClosures,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<AdvisoryFeeRunItem>>([]);
+        CancellationToken cancellationToken = default)
+    {
+        // BO-A1, BO-A2: the daily and manual runs, or the runs of every trigger.
+        var trigger = includeClosures ? "" : "&trigger=Scheduled,Manual";
+        var page = await ReadAsync<AdvisoryFeeRunPage>(
+            HttpMethod.Get,
+            $"/fees/advisory-runs?tenantId={tenantId}{trigger}&pageSize=10",
+            json: null,
+            cancellationToken);
+        return page.Items;
+    }
 
-    public Task<Guid> StartAdvisoryFeeRunAsync(Guid tenantId, DateOnly throughDate, CancellationToken cancellationToken = default) =>
-        Task.FromResult(Guid.Empty);
+    public async Task<Guid> StartAdvisoryFeeRunAsync(Guid tenantId, DateOnly throughDate, CancellationToken cancellationToken = default)
+    {
+        var created = await ReadAsync<Created>(
+            HttpMethod.Post,
+            "/fees/advisory-runs",
+            JsonSerializer.Serialize(new { tenantId, throughDate = throughDate.ToString("yyyy-MM-dd") }, Json),
+            cancellationToken);
+        return created.Id;
+    }
 
-    public Task<IReadOnlyList<AdvisoryFeeScheduleItem>> ListAdvisoryFeeSchedulesAsync(
+    public async Task<IReadOnlyList<AdvisoryFeeScheduleItem>> ListAdvisoryFeeSchedulesAsync(
         Guid tenantId,
-        CancellationToken cancellationToken = default) =>
-        Task.FromResult<IReadOnlyList<AdvisoryFeeScheduleItem>>([]);
+        CancellationToken cancellationToken = default)
+    {
+        var page = await ReadAsync<AdvisoryFeeSchedulePage>(
+            HttpMethod.Get,
+            $"/fees/advisory-schedules?tenantId={tenantId}&pageSize=100",
+            json: null,
+            cancellationToken);
+        return page.Items;
+    }
 
     public Task DisableClientMoneyAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
         SendExpectingSuccessAsync(
