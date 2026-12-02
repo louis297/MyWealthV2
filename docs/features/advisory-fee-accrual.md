@@ -605,9 +605,9 @@ Cross-tenant or wrong-collection id → **404**, not 403. Keep the resource cata
 
 ## 9. UI
 
-None in this slice. The pages are roadmap AF4, one page contract per portal. Adviser Portal: [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) (accepted 2026-12-02): the Advisory fees tab of the Fees page with the schedules and the preview, the rates and the accrued amount on the account page, the daily amounts of an account, and the advisory fee runs for a TenantAdmin. Customer Portal: [customer-portal-advisory-fees.md](../customer-portal/customer-portal-advisory-fees.md) (accepted 2026-12-02): the rates now and later and the fee so far on the account page, read through `GET /accounts/{accountId}/advisory-fee-schedule` (R27).
+None in this slice. The pages are roadmap AF4, one page contract per portal. Adviser Portal: [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) (accepted 2026-12-02): the Advisory fees tab of the Fees page with the schedules and the preview, the rates and the accrued amount on the account page, the daily amounts of an account, and the advisory fee runs for a TenantAdmin. Customer Portal: [customer-portal-advisory-fees.md](../customer-portal/customer-portal-advisory-fees.md) (accepted 2026-12-02): the rates now and later and the fee so far on the account page, read through `GET /accounts/{accountId}/advisory-fee-schedule` (R27). Back Office: [back-office-advisory-fees.md](../backoffice/back-office-advisory-fees.md) (accepted 2026-12-02): an "Advisory fee runs" section on the tenant configuration page, where a SystemAdmin reads the runs and starts one through a date (R23).
 
-`bff-adviser-portal` already proxies the prefixes `/fees` and `/accounts` ([bff-adviser-portal.md](bff-adviser-portal.md) §8.3), and `bff-customer-portal` the prefix `/accounts`, so every route of §8 but the POST of a run can be reached by a signed-in user who holds its permission. No BFF changes. A SystemAdmin starts a run with a Bearer token (Scalar) until the Back Office section exists.
+`bff-adviser-portal` already proxies the prefixes `/fees` and `/accounts` ([bff-adviser-portal.md](bff-adviser-portal.md) §8.3), and `bff-customer-portal` the prefix `/accounts`, so every route of §8 but the POST of a run can be reached by a signed-in user who holds its permission. No BFF changes. A SystemAdmin starts a run in the Back Office section.
 
 ### 9.1 Seeds and hosting
 
@@ -692,7 +692,6 @@ Still open, not this slice:
 
 - The fee run's posting, the unpaid fee, available cash, the bank reconciliation item (roadmap AF2): [advisory-fee-collection.md](advisory-fee-collection.md), accepted 2026-12-02
 - The fee at an account closure, and the accruals of an account closed before it lands (roadmap AF3): [advisory-fee-at-closure.md](advisory-fee-at-closure.md), accepted 2026-12-02
-- The Back Office page (roadmap AF4)
 - GST (Q3), a minimum fee (Q4), an unpaid fee on an assigned account (Q9), unsettled cash (Q10)
 - A notice period before a new rate, fee plans, householding (roadmap §6)
 - Moving the manual trigger to the `worker` queue
@@ -725,3 +724,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | R17, R19: a closure accrues through `valuedThrough`, and what it collects is that spec. R21, R28: the trigger `AccountClosure` and `accountId`. R26: `billable`. §5: the enum. "Still open" |
 | 2026-12-02 | [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | §2 Out, §9, "Still open": the Adviser Portal pages |
 | 2026-12-02 | [customer-portal-advisory-fees.md](../customer-portal/customer-portal-advisory-fees.md) | §9, "Still open": the Customer Portal rows |
+| 2026-12-02 | [back-office-advisory-fees.md](../backoffice/back-office-advisory-fees.md) | §9, "Still open": a SystemAdmin starts a run in the Back Office |

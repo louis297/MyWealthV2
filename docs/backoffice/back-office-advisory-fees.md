@@ -1,6 +1,6 @@
 ---
 title: Back Office — Advisory fee runs
-status: review
+status: accepted
 phase: 3
 language: en
 created: 2026-12-02
@@ -29,7 +29,7 @@ The advisory fee run is the third date-driven job of a Tenant, after the interes
 
 This cut needs **no server change**: no route, field, permission or problem code. So it is a portal spec and not a Feature Spec.
 
-**Status is `review`.** It is not a build contract. The six points of "Points to confirm" are recommendations. The changes listed in "Changes to other docs" are a plan; they are made when this file is accepted.
+**Status is `accepted`** (2026-12-02). It is the build contract of this cut. The six points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
 
 Backend prerequisites (landed):
 
@@ -129,9 +129,9 @@ Back Office tests assert the section on the tenant configuration page: the three
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative that is not taken.
+Accepted 2026-12-02 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
 1. **A file of its own for one section.** Recommended: roadmap AF4 asks for one page contract per portal, and [back-office.md](back-office.md) gets a section that points here, as it does for the ledger pages. Alternative: two rows, BO36 and BO37, straight into back-office.md, as the valuation runs were written.
 2. **The section is on the tenant configuration page, as the two other runs are.** Recommended: a SystemAdmin who looks after a missed day finds the three jobs of a firm together. Alternative: a page "Advisory fee runs" of its own.
@@ -158,7 +158,7 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-12-02). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
