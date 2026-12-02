@@ -299,6 +299,28 @@ foreach (var account in brokerBankAccounts)
 web.WithEnvironment("MarketDataConnections__simulator__Adapter", "Simulator")
     .WithEnvironment("MarketDataConnections__simulator__SymbolSuffix", ".SIM");
 
+// Rich-demo-seed R1–R3, §8.1: the platform side of the rich seed. webapi with --seed-rich, the same database and
+// connections, started only by hand (dashboard or `aspire resource seed-rich start`); it never listens and exits when
+// done. It waits for webapi, which has applied the schema scripts and the Development seed by then.
+var seedRich = builder.AddProject<Projects.Web>("seed-rich", launchProfileName: null)
+    .WithArgs("--seed-rich")
+    .WithReference(databaseServer)
+    .WithReference(identity)
+    .WithEnvironment("Identity__Authority", identity.GetEndpoint("https"))
+    .WaitFor(web)
+    .WithAspNetCoreEnvironment()
+    .WithEnvironment("BankConnections__simulator__Adapter", "Simulator")
+    .WithEnvironment("BrokerConnections__simulator__Adapter", "Simulator")
+    .WithEnvironment("CustodianConnections__simulator__Adapter", "Simulator")
+    .WithEnvironment("MarketDataConnections__simulator__Adapter", "Simulator")
+    .WithEnvironment("MarketDataConnections__simulator__SymbolSuffix", ".SIM")
+    .WithExplicitStart();
+foreach (var account in brokerBankAccounts)
+{
+    seedRich.WithEnvironment($"BrokerConnections__simulator__BankAccounts__{account[0]}__AccountNumber", account[1])
+        .WithEnvironment($"BrokerConnections__simulator__BankAccounts__{account[0]}__AccountName", account[2]);
+}
+
 var worker = builder.AddProject<Projects.Worker>(Services.Worker)
     .WithReference(databaseServer)
     .WaitFor(databaseServer)
