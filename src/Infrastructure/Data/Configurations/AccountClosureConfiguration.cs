@@ -16,6 +16,8 @@ public class AccountClosureConfiguration : IEntityTypeConfiguration<AccountClosu
         builder.Property(row => row.Currency).HasColumnType("char(3)").IsFixedLength().IsRequired();
         builder.Property(row => row.CashBalanceAtRequest).HasColumnType("decimal(18,4)");
         builder.Property(row => row.PayoutAmount).HasColumnType("decimal(18,4)");
+        builder.Property(row => row.AdvisoryFeeCollected).HasColumnType("decimal(18,4)");
+        builder.Property(row => row.AdvisoryFeeWaived).HasColumnType("decimal(18,4)");
         builder.Property(row => row.WriteOffAmount).HasColumnType("decimal(18,4)");
         builder.Property(row => row.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(row => row.RowVersion).IsRowVersion();

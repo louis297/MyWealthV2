@@ -21,6 +21,9 @@ public class AdvisoryFeeRun : BaseAuditableEntity
 
     public int? RanByUserId { get; private set; }
 
+    /// <summary>Advisory-fee-at-closure R6: the Account of a run with trigger <c>AccountClosure</c>; none on any other.</summary>
+    public int? AccountId { get; private set; }
+
     public DateTimeOffset StartedAt { get; private set; }
 
     public DateTimeOffset? CompletedAt { get; private set; }

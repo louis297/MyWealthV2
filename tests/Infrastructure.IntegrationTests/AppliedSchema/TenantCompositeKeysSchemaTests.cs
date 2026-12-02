@@ -835,6 +835,12 @@ public class TenantCompositeKeysSchemaTests
         ("FK_AdvisoryFeeAccruals_AdvisoryFeeRuns_TenantId_AdvisoryFeeRunId", "AdvisoryFeeRuns",
             AdvisoryFeeScheduleRow("a") + AdvisoryFeeRunRow("{p}") + ValuationRunRow("a") + StoredValuationRow()
             + AdvisoryFeeAccrualRow(run: "@{p}_afrun")),
+        ("FK_AdvisoryFeeRuns_Accounts_TenantId_AccountId", "Accounts", """
+            INSERT INTO [AdvisoryFeeRuns]
+                ([PublicId], [TenantId], [ThroughDate], [Trigger], [RanByUserId], [AccountId], [StartedAt], [AccountsProcessed],
+                 [AccountsFailed], [DaysAccrued], [DaysIncomplete], [Created], [CreatedBy])
+            VALUES (NEWID(), @a_tenant, '2026-11-24', 2, @a_adviser, @{p}_brokerage, SYSDATETIMEOFFSET(), 1, 0, 0, 0, SYSDATETIMEOFFSET(), N'test');
+            """),
         ("FK_AdvisoryFeeCharges_Accounts_TenantId_AccountId", "Accounts",
             AdvisoryFeeChargeRunRow("a") + AdvisoryFeeChargeRow(account: "@{p}_brokerage")),
         ("FK_AdvisoryFeeCharges_AdvisoryFeeRuns_TenantId_AdvisoryFeeRunId", "AdvisoryFeeRuns",

@@ -66,6 +66,11 @@ public class AdvisoryFeeRunConfiguration : IEntityTypeConfiguration<AdvisoryFeeR
             .WithMany()
             .HasForeignKey(run => run.RanByUserId)
             .OnDelete(DeleteBehavior.Restrict);
+        // Advisory-fee-at-closure R6: the Account of a closure run (script 0072).
+        builder.HasOne<Account>()
+            .WithMany()
+            .HasForeignKey(run => run.AccountId)
+            .OnDelete(DeleteBehavior.Restrict);
     }
 }
 

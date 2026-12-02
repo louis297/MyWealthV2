@@ -34,6 +34,12 @@ public class AccountClosure : BaseAuditableEntity
 
     public decimal CashBalanceAtRequest { get; private set; }
 
+    /// <summary>Advisory-fee-at-closure R14: the sum of the <c>Fee</c> Transactions the request posted.</summary>
+    public decimal AdvisoryFeeCollected { get; private set; }
+
+    /// <summary>Advisory-fee-at-closure R14: the advisory fee the request waived (R7); only without a payout.</summary>
+    public decimal AdvisoryFeeWaived { get; private set; }
+
     public decimal PayoutAmount { get; private set; }
 
     public int? NominatedBankAccountId { get; private set; }
