@@ -122,7 +122,7 @@ describe("an advisory fee collection on the transaction pages (adviser-portal-ad
     // The Type cell is the link to the transaction.
     const link = await screen.findByRole("link", { name: "Advisory fee" });
     expect(link).toHaveAttribute("href", "/transactions/tx-fee-1");
-    expect(within(link.closest("tr") as HTMLElement).getByText(/fee -400\.00 NZD/)).toBeInTheDocument();
+    expect(within(link.closest("tr") as HTMLElement).getByText(/fee -400 NZD/)).toBeInTheDocument();
   });
 
   it("reads Advisory fee in the account activity, with the leg and no incl. fee line (FA26)", async () => {

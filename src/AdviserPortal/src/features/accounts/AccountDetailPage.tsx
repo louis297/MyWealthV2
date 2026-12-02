@@ -85,7 +85,16 @@ const securityActions = ["Buy", "Sell", "StockIn", "StockOut", "Split", "Bonus",
  * trade-fees R22: the activity row shows the sum of this account's cash legs, and the `Fee` legs in it
  * on a second line (adviser-portal-fees F13).
  */
-function ActivityAmount({ legs, decimalPlaces }: { legs: TransactionCash[]; decimalPlaces: number | undefined }) {
+function ActivityAmount({
+  legs,
+  decimalPlaces,
+  feeLine = true,
+}: {
+  legs: TransactionCash[];
+  decimalPlaces: number | undefined;
+  /** FA26: an advisory fee collection is the fee, so it has no "incl. fee" line. */
+  feeLine?: boolean;
+}) {
   if (legs.length === 0) {
     return null;
   }
@@ -95,7 +104,7 @@ function ActivityAmount({ legs, decimalPlaces }: { legs: TransactionCash[]; deci
   return (
     <>
       {`${sumAmounts(legs.map((leg) => leg.amount))} ${currency}`}
-      {fees.length > 0 ? (
+      {feeLine && fees.length > 0 ? (
         <p className="text-muted-foreground text-xs">
           {`incl. fee ${formatMoney(Math.abs(sumAmounts(fees.map((leg) => leg.amount))), currency, decimalPlaces)}`}
         </p>
@@ -621,7 +630,7 @@ export function AccountDetailPage() {
                           {item.id}
                         </Link>
                       </TableCell>
-                      <TableCell>{item.corporateAction ? transactionTypeLabel(item) : item.type}</TableCell>
+                      <TableCell>{item.corporateAction || item.advisoryFee ? transactionTypeLabel(item) : item.type}</TableCell>
                       <TableCell>
                         <BookedAtCell item={item} />
                       </TableCell>
@@ -629,6 +638,7 @@ export function AccountDetailPage() {
                         <ActivityAmount
                           legs={item.cash.filter((leg) => leg.accountId === data.id)}
                           decimalPlaces={currencies.data?.find((currency) => currency.code === data.currency)?.decimalPlaces}
+                          feeLine={!item.advisoryFee}
                         />
                         {item.fx ? <p className="text-muted-foreground text-xs">{rateLine(item.fx)}</p> : null}
                         {/* D74: a fill that has not settled. */}

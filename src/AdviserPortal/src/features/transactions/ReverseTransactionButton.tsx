@@ -46,7 +46,12 @@ export function transactionTypeLabel(item: {
   source?: { kind: string } | null;
   corporateAction?: { kind: string; ratioNew: number; ratioHeld: number } | null;
   dividend?: { instrument: { symbol: string } } | null;
+  advisoryFee?: { chargeId: string } | null;
 }) {
+  // adviser-portal-advisory-fees FA26: an advisory fee collection; another standalone fee keeps its type.
+  if (item.advisoryFee) {
+    return "Advisory fee";
+  }
   // dividends D100: "Dividend <symbol>".
   if (item.dividend) {
     return `Dividend ${item.dividend.instrument.symbol}`;
@@ -84,6 +89,8 @@ export function sourceLabel(kind: string | undefined) {
       return "Migration batch";
     case "AdjustmentRequest":
       return "Adjustment request";
+    case "AdvisoryFeeRun":
+      return "Advisory fee run";
     default:
       return kind;
   }
