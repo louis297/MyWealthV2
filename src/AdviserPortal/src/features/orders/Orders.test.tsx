@@ -201,6 +201,7 @@ describe("OrdersListPage (orders D71, D73)", () => {
     renderFees(me, routes, "/orders", serve(items, [items[2]]));
 
     const table = await screen.findByRole("table", { name: "Orders" });
+    expect(await within(table).findByText("Expired")).toBeInTheDocument();
     const rows = within(table).getAllByRole("row").slice(1);
     statuses.forEach(([, word, tone], index) => {
       expect(within(rows[index]).getByText(word)).toHaveAttribute("data-tone", tone);

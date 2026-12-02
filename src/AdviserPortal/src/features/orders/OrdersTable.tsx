@@ -7,7 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useGetAccountQuery } from "@/features/accounts/accountsApi";
 import { CustomerName } from "@/features/nominatedBankAccounts/BankAccountChecksPage";
 import { CancelOrderDialog } from "@/features/orders/CancelOrderDialog";
-import { canCancelOrder, isOpenOrder, orderStatusLabel } from "@/features/orders/orderLabels";
+import { canCancelOrder, isOpenOrder, orderStatusLabel, orderStatusTone } from "@/features/orders/orderLabels";
 import type { Order } from "@/features/orders/ordersApi";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -20,9 +20,9 @@ function AccountName({ id }: { id: string }) {
 export function OrderStatus({ order, needsAttention }: { order: Order; needsAttention?: boolean }) {
   return (
     <span className="flex flex-wrap items-center gap-2">
-      <StatusBadge status={orderStatusLabel(order.status)} />
+      <StatusBadge status={orderStatusLabel(order.status)} tone={orderStatusTone(order.status)} />
       {order.cancelRequest && isOpenOrder(order) ? <span className="text-muted-foreground text-xs">Cancelling</span> : null}
-      {needsAttention ? <span className="text-xs font-medium text-amber-600">Needs attention</span> : null}
+      {needsAttention ? <StatusBadge status="Needs attention" tone="attention" /> : null}
     </span>
   );
 }
@@ -46,8 +46,8 @@ export function OrdersTable({ items, attention, compact = false }: {
               {compact ? null : <TableHead>Account</TableHead>}
               <TableHead>Side</TableHead>
               <TableHead>Instrument</TableHead>
-              <TableHead>Quantity</TableHead>
-              <TableHead>Filled</TableHead>
+              <TableHead numeric>Quantity</TableHead>
+              <TableHead numeric>Filled</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Placed by</TableHead>
               <TableHead>
@@ -80,8 +80,8 @@ export function OrdersTable({ items, attention, compact = false }: {
                 )}
                 <TableCell>{item.side}</TableCell>
                 <TableCell>{item.instrument.symbol}</TableCell>
-                <TableCell>{item.quantity}</TableCell>
-                <TableCell>{item.filledQuantity}</TableCell>
+                <TableCell numeric>{item.quantity}</TableCell>
+                <TableCell numeric>{item.filledQuantity}</TableCell>
                 <TableCell>
                   <OrderStatus order={item} needsAttention={attention?.has(item.id)} />
                 </TableCell>

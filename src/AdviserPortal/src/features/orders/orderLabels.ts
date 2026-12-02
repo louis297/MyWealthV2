@@ -18,8 +18,19 @@ export function orderStatusLabel(status: string) {
 }
 
 /** adviser-portal-visual-language "The orders table": the tone of each status. */
-export function orderStatusTone(_status: string): StatusTone {
-  return "neutral";
+export function orderStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Placed":
+    case "Working":
+    case "PartlyFilled":
+      return "progress";
+    case "Filled":
+      return "done";
+    case "Rejected":
+      return "failed";
+    default:
+      return "neutral";
+  }
 }
 
 const openStatuses = ["Placed", "Working", "PartlyFilled"];
