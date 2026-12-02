@@ -38,6 +38,9 @@ public sealed class RequestAccountClosureCommand : IRequest<IdempotentResult>
 
     public string? Memo { get; init; }
 
+    /// <summary>Advisory-fee-at-closure R1, R7: waive what the cash does not cover; only a caller who may waive.</summary>
+    public bool? WaiveAdvisoryFee { get; init; }
+
     /// <summary>Refused when present (R1).</summary>
     public Guid? TenantId { get; init; }
 
