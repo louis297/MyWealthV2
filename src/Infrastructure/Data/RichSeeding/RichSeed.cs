@@ -68,6 +68,10 @@ public static class RichSeed
                 "Rich seed: people done, {Advisers} Advisers and {Customers} Customers",
                 plan.Advisers.Count, plan.Customers.Count);
 
+            var window = SeedWindow.StartingAt(services.GetRequiredService<TimeProvider>().GetUtcNow());
+            await RichSeedMarketStep.RunAsync(services, settings, window, cancellationToken);
+            logger.LogInformation("Rich seed: prices and rates done, {From} to {To}", window.From, window.To);
+
             logger.LogInformation("Rich seed: done");
             return RichSeedResult.Seeded;
         }
