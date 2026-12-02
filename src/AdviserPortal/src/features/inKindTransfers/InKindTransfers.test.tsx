@@ -109,6 +109,9 @@ describe("Transfers navigation (in-kind-transfers D88, D90, D91)", () => {
     await waitFor(() => expect(screen.getByRole("link", { name: /^Transfers/ })).toHaveTextContent("2"));
     expect(screen.getByRole("link", { name: /^Custody movements/ })).toHaveAttribute("href", "/custody-movements");
     await waitFor(() => expect(screen.getByRole("link", { name: /^Custody movements/ })).toHaveTextContent("3"));
+    // visual language VL7: the count has the fill of the count token.
+    expect(within(screen.getByRole("link", { name: /^Transfers/ })).getByText("2")).toHaveClass("bg-count", "text-count-foreground");
+    expect(within(screen.getByRole("link", { name: /^Custody movements/ })).getByText("3")).toHaveClass("bg-count", "text-count-foreground");
     expect(screen.getByRole("link", { name: /^Custodian reconciliation/ })).toHaveAttribute("href", "/custodian-reconciliations");
     expect(new URL(requestsTo(requests, "GET", "/in-kind-transfers")[0].url).searchParams.get("status")).toBe("Requested");
     expect(new URL(requestsTo(requests, "GET", "/custody-movements")[0].url).searchParams.get("status")).toBe("Unmatched");
