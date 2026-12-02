@@ -230,6 +230,34 @@ public sealed record ValuationRunItem(
 
 public sealed record ValuationRunPage(IReadOnlyList<ValuationRunItem> Items, int Page, int PageSize, int TotalCount);
 
+/// <summary>An advisory fee run of a tenant (advisory-fee-accrual R28, advisory-fee-collection R30, advisory-fee-at-closure
+/// R15).</summary>
+public sealed record AdvisoryFeeRunItem(
+    Guid Id,
+    DateOnly ThroughDate,
+    DateOnly BillingDate,
+    string Trigger,
+    AdvisoryFeeRunPerson? RanBy,
+    Guid? AccountId,
+    int AccountsProcessed,
+    int AccountsFailed,
+    int DaysAccrued,
+    int DaysIncomplete,
+    int ChargesCreated,
+    int CollectionsPosted,
+    IReadOnlyList<AdvisoryFeeRunTotal> Totals);
+
+public sealed record AdvisoryFeeRunPerson(Guid Id, string Name);
+
+public sealed record AdvisoryFeeRunTotal(string Currency, int DaysAccrued, decimal Amount, decimal ChargedAmount, decimal CollectedAmount);
+
+public sealed record AdvisoryFeeRunPage(IReadOnlyList<AdvisoryFeeRunItem> Items, int Page, int PageSize, int TotalCount);
+
+/// <summary>An advisory fee schedule row of a tenant; the Back Office reads its currency (BO-A3).</summary>
+public sealed record AdvisoryFeeScheduleItem(Guid Id, string Currency, DateOnly EffectiveFrom);
+
+public sealed record AdvisoryFeeSchedulePage(IReadOnlyList<AdvisoryFeeScheduleItem> Items, int Page, int PageSize, int TotalCount);
+
 /// <summary>The item of <c>GET /tenants/{tenantId}/ledger-check</c> (ledger-check R25).</summary>
 public sealed record LedgerCheckItem(
     Guid TenantId,

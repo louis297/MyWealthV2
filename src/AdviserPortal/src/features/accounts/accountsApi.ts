@@ -47,6 +47,12 @@ export type Account = {
   pendingDividends?: number;
   /** valuation-run R20, closed-day-valuations R20: the last day stored, on either custody mode; null before the first. */
   valuedThrough?: string | null;
+  /** advisory-fee-accrual R25, advisory-fee-collection R26: the accruals not billed yet, 8 decimals. */
+  accruedAdvisoryFee?: number;
+  /** advisory-fee-accrual R25: the last UTC day accrued through, or null. */
+  advisoryFeeAccruedThrough?: string | null;
+  /** advisory-fee-collection R26: the unpaid part of the Account's charges; 0 on an External account. */
+  unpaidAdvisoryFee?: number;
 };
 
 /** valuation-run R17: one stored valuation of an Account, in its currency. */
@@ -109,6 +115,8 @@ export type AccountListArgs = {
   custodyMode?: CustodyMode;
   /** deposit-matching R37: at most one Account, matched exactly. */
   depositReference?: string;
+  /** advisory-fee-collection R26: only the accounts that owe an advisory fee. */
+  hasUnpaidAdvisoryFee?: boolean;
 };
 
 export type CreateAccountBody = {
@@ -166,6 +174,9 @@ export const accountsApi = api.injectEndpoints({
         }
         if (args?.depositReference) {
           params.set("depositReference", args.depositReference);
+        }
+        if (args?.hasUnpaidAdvisoryFee) {
+          params.set("hasUnpaidAdvisoryFee", "true");
         }
         return `/accounts?${params.toString()}`;
       },

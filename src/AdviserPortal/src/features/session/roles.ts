@@ -63,6 +63,16 @@ export function canManageFees(role: string | null | undefined) {
   return role === roles.tenantAdmin;
 }
 
+/** advisory-fee-runs.read: the Advisory fee runs pages (adviser-portal-advisory-fees FA15, FA17). */
+export function canReadAdvisoryFeeRuns(role: string | null | undefined) {
+  return role === roles.tenantAdmin;
+}
+
+/** advisory-fee-charges.waive: the Waive action on a charge and at a closure (FA24, FA31). */
+export function canWaiveAdvisoryFee(role: string | null | undefined) {
+  return role === roles.tenantAdmin;
+}
+
 /** statement-lines.manage: the Bank receipts pages (deposit-matching D34). */
 export function canManageStatementLines(role: string | null | undefined) {
   return role === roles.tenantAdmin;

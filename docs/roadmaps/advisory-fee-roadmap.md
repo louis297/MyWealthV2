@@ -31,6 +31,9 @@ related:
   - ../features/rebalances.md
   - ../adr/0020-account-custody-mode.md
   - ../adviser-portal/adviser-portal-fees.md
+  - ../adviser-portal/adviser-portal-advisory-fees.md
+  - ../customer-portal/customer-portal-advisory-fees.md
+  - ../backoffice/back-office-advisory-fees.md
 ---
 
 # Advisory fee roadmap
@@ -166,9 +169,13 @@ Schedule in NZD, marginal bands: 1.00 % up to 500,000; 0.75 % from 500,000 to 1,
 
 ### AF4. Pages
 
-- **What:** the Adviser Portal Fees page gains an Advisory fees tab (the schedules, create, edit, preview, as the Trade fees tab); the account page shows the rates that apply to the account, accrued, unpaid and the fee Transactions, with the available cash below 0 explained; a TenantAdmin can waive an unpaid fee; the bank reconciliation page labels the new kind. The Customer Portal shows the firm's advisory fee rates, the fee Transactions and the unpaid fee on the account page. Back Office: the run section, as the interest run.
+- **What:** the Adviser Portal Fees page gains an Advisory fees tab (the schedules, create, edit, preview, as the Trade fees tab) and, for a TenantAdmin, the firm's advisory fee runs; the account page shows the rates that apply to the account, accrued, unpaid and the fee Transactions, with the available cash below 0 explained; a TenantAdmin can waive an unpaid fee; the Close account page shows the fee before the payout and has the waive option of AF3; the bank reconciliation page labels the new kind. The Customer Portal shows the firm's advisory fee rates, the fee Transactions and the unpaid fee on the account page, and explains a fee by its charge, without the daily amounts. Back Office: the run section, as the interest run (corrected 2026-12-02 from the three portal specs).
 - **Depends on:** AF2 for the posting pages; the schedule tab, the rates and the accrued amount on the account page, and the Back Office run section can follow AF1.
-- **Specs:** one page contract per portal, under `docs/adviser-portal/`, `docs/customer-portal/` and `docs/backoffice/`.
+- **Specs:** one page contract per portal, under `docs/adviser-portal/`, `docs/customer-portal/` and `docs/backoffice/`. None needs a server change:
+  - [adviser-portal-advisory-fees](../adviser-portal/adviser-portal-advisory-fees.md) (`accepted`, 2026-12-02; landed 2026-12-02). What it builds: an Advisory fees tab on the Fees page with the schedules, their form and the server's preview; on the page of a Custodial account the unpaid fee among the cash figures, with "Available" below 0 explained, and a section with the rates, the amount accrued and what to do about an unpaid fee; a page for the advisory fee of an account with its charges and its daily amounts, and a page for one charge with the Waive action for a TenantAdmin; the words of a `Fee` Transaction and its source; the unpaid fee on the forms that show available cash; a filter for accounts with an unpaid fee; the label of `AdvisoryFees` on the bank reconciliation page. Its seventeen points were confirmed as recommended on 2026-12-02.
+  - [customer-portal-advisory-fees](../customer-portal/customer-portal-advisory-fees.md) (`accepted`, 2026-12-02; landed 2026-12-02). What it builds: on the account page the fee a Customer owes among the cash figures, a section with the rates now and later, the fee so far and the charges, the activity row of a fee, and the fee an account closure took (rows C61 to C67). Its nine points were confirmed as recommended on 2026-12-02.
+  - [back-office-advisory-fees](../backoffice/back-office-advisory-fees.md) (`accepted`, 2026-12-02; landed 2026-12-02). What it builds: an "Advisory fee runs" section on the tenant configuration page, with the newest runs and a "Run through a date" form, as the interest run and the valuation run have. Its six points were confirmed as recommended on 2026-12-02.
+- **Where the specs differ from the first text of this item**, corrected in **What** above on 2026-12-02: the Adviser Portal also gets the firm's advisory fee runs for a TenantAdmin, who holds `advisory-fee-runs.read`, as it has the interest runs; the Close account page shows the fee before the payout and has the waive option of AF3, which advisory-fee-at-closure §9 left to this item; and the Customer Portal explains a fee by its charge, without the daily amounts.
 
 ---
 
@@ -236,9 +243,9 @@ Each step depends only on earlier steps.
 | 1 | AF1 advisory fee schedule and daily accrual | "Which schedule applies to which Account" (trade-fees §2 Out) | [advisory-fee-accrual](../features/advisory-fee-accrual.md) | accepted and landed 2026-12-01 |
 | 2 | AF2 fee run, posting and the unpaid fee | "A standalone `Fee` transaction type" and "fee kinds other than `Brokerage`" (trade-fees §2 Out) | [advisory-fee-collection](../features/advisory-fee-collection.md) | accepted and landed 2026-12-02 |
 | 3 | AF3 the fee at account closure | "A final advisory fee" (account-closure §2 Out) | [advisory-fee-at-closure](../features/advisory-fee-at-closure.md) | accepted and landed 2026-12-02 |
-| 4 | AF4 pages | "Other fee kinds and their tabs" (adviser-portal-fees, Out) | — | not opened |
+| 4 | AF4 pages | "Other fee kinds and their tabs" (adviser-portal-fees, Out) | [adviser-portal-advisory-fees](../adviser-portal/adviser-portal-advisory-fees.md), [customer-portal-advisory-fees](../customer-portal/customer-portal-advisory-fees.md), [back-office-advisory-fees](../backoffice/back-office-advisory-fees.md) | opened 2026-12-02; all three specs accepted and landed 2026-12-02 |
 
-When step 3 here has landed, step 4 of [future-plans.md](../future-plans.md) §1 is complete on the server, and step 5 (the performance report) can open.
+When step 3 here has landed, step 4 of [future-plans.md](../future-plans.md) §1 is complete on the server, and step 5 (the performance report) can open. Step 4 here landed its pages on 2026-12-02, so the whole step is complete.
 
 ---
 
@@ -258,7 +265,7 @@ When step 3 here has landed, step 4 of [future-plans.md](../future-plans.md) §1
 | [features/bank-reconciliation.md](../features/bank-reconciliation.md), [features/trade-settlement.md](../features/trade-settlement.md) | The known difference `AdvisoryFees` | AF2 |
 | [features/reports.md](../features/reports.md) | The fee Transaction in the Customer Transactions report | AF2 |
 | [features/account-closure.md](../features/account-closure.md) | The fee step before the payout | AF3 |
-| [adviser-portal/adviser-portal-fees.md](../adviser-portal/adviser-portal-fees.md), the account and reconciliation pages, the Customer Portal, the Back Office | Pages | AF4 |
+| [adviser-portal/adviser-portal-fees.md](../adviser-portal/adviser-portal-fees.md), [adviser-portal/adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) (the account, transaction, Close account and reconciliation pages), [customer-portal/customer-portal.md](../customer-portal/customer-portal.md), [backoffice/back-office.md](../backoffice/back-office.md) | Pages; each of the three portal specs of AF4 lists its changes | AF4 |
 | [domain-model.md](../domain-model.md), [database-design.md](../database-design.md), [architecture.md](../architecture.md), [glossary.md](../glossary.md) | With each spec | all |
 | [future-plans.md](../future-plans.md) §1 | Points here for step 4 | now |
 

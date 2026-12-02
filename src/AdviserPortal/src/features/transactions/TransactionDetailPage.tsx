@@ -18,6 +18,7 @@ import { CorporateActionPostingBlock } from "@/features/corporateActions/Corpora
 import { DividendPostingBlock } from "@/features/corporateActions/DividendPostingBlock";
 import { EnteredInterestBlock } from "@/features/interest/EnteredInterestBlock";
 import { InterestPostingBlock } from "@/features/interest/InterestPostingBlock";
+import { AdvisoryFeeCollectionBlock } from "@/features/advisoryFees/AdvisoryFeeCollectionBlock";
 import { useGetTransactionQuery, type Transaction } from "@/features/transactions/transactionsApi";
 import { isBookedInClosedPeriod } from "@/features/periodClose/closedPeriod";
 import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
@@ -88,6 +89,12 @@ export function TransactionDetailPage() {
             {data.source?.kind === "BankFeed" && data.source.id && role === roles.tenantAdmin ? (
               <Link to={`/statement-lines/${data.source.id}`} className={recordLinkClass}>
                 Statement line
+              </Link>
+            ) : null}
+            {data.source?.kind === "AdvisoryFeeRun" && data.source.id && role === roles.tenantAdmin ? (
+              // adviser-portal-advisory-fees FA27: advisory-fee-runs.read is a TenantAdmin's.
+              <Link to={`/fees/advisory-runs/${data.source.id}`} className={recordLinkClass}>
+                Advisory fee run
               </Link>
             ) : null}
             {data.source?.kind === "Migration" && data.source.id && role === roles.tenantAdmin ? (
@@ -176,6 +183,7 @@ export function TransactionDetailPage() {
               </Section>
             ) : null}
             {data.interest ? <InterestPostingBlock transaction={data} /> : null}
+            {data.advisoryFee ? <AdvisoryFeeCollectionBlock transaction={data} places={places} /> : null}
             {/* external-income D113: a hand Interest with tax has no interest detail. */}
             {!data.interest && data.type === "Interest" && data.cash.some((leg) => leg.role === "Tax")
               ? <EnteredInterestBlock transaction={data} />
@@ -227,7 +235,12 @@ export function TransactionDetailPage() {
                       <TableCell>{leg.role}</TableCell>
                       <TableCell>
                         <p>{formatAmount(leg.amount, places(leg.currency))}</p>
-                        {leg.fee ? (
+                        {leg.fee && data.advisoryFee ? (
+                          // FA27: the line of an advisory fee collection, with no schedule link.
+                          <p className="text-muted-foreground text-xs">
+                            {`Advisory fee ${formatMoney(leg.fee.amount, leg.fee.currency, places(leg.fee.currency))}. Average value of the period ${formatMoney(leg.fee.basisAmount, leg.fee.currency, places(leg.fee.currency))}.`}
+                          </p>
+                        ) : leg.fee ? (
                           <p className="text-muted-foreground text-xs">
                             {`${leg.fee.kind} ${formatMoney(leg.fee.amount, leg.fee.currency, places(leg.fee.currency))} on ${formatMoney(leg.fee.basisAmount, leg.fee.currency, places(leg.fee.currency))}`}
                             {leg.fee.scheduleId ? (

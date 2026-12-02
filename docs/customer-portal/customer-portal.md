@@ -4,7 +4,7 @@ status: accepted
 phase: 3
 language: en
 created: 2026-11-02
-updated: 2026-12-01
+updated: 2026-12-02
 related:
   - README.md
   - ../adviser-portal/frontend-conventions.md
@@ -40,6 +40,10 @@ related:
   - ../adviser-portal/adviser-portal-outside-date.md
   - ../adviser-portal/adviser-portal-closed-day-valuations.md
   - ../adviser-portal/adviser-portal-closed-tax-year.md
+  - customer-portal-advisory-fees.md
+  - ../features/advisory-fee-accrual.md
+  - ../features/advisory-fee-collection.md
+  - ../features/advisory-fee-at-closure.md
 ---
 
 # Customer Portal
@@ -76,6 +80,7 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 - Profile: `PUT /users/me`, `PUT /users/me/password`.
 - Dashboard: own current net worth (per-currency totals, byAccountType, topHoldings). Reuse `GET /users/customers/{id}/net-worth` or `GET /net-worth` (self).
 - Accounts: list of own accounts (`GET /accounts`). Detail (`GET /accounts/{id}`) shows cash balance, holdings (`GET /accounts/{id}/holdings`), and activity (`GET /transactions?accountId=`).
+- Advisory fee on the page of an account held on the platform: the fee owed in the cash figures, the rates now and later, the fee so far, the charges, the activity row of a fee and the fee an account closure took. See [Advisory fees](#advisory-fees).
 - Value on a day: the cash, each holding with its price, value, cost, average cost and gain or loss, and the total of one day of an own account. See [Value on a day](#value-on-a-day).
 - Reports: list Customer-scoped reports granted to the tenant and active (`GET /reports?scope=Customer`). Generate now (`POST /reports/request` with `customerId` = self). History of own executions (`GET /reports/executions?scope=Customer`). Download PDF when status is `Succeeded`. Poll until terminal. No SignalR.
 - After `/users/me`, the shell may show the person’s name. Firm name is optional (Customer has no `tenants.read` in this slice).
@@ -104,7 +109,7 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 | `/` | Customer | Redirect `/dashboard`. |
 | `/dashboard` | Customer | Own net worth. Widgets: per-currency totals, byAccountType, topHoldings. |
 | `/accounts` | Customer | List of own accounts. |
-| `/accounts/:id` | Customer | Read-only detail: cash balance, holdings, activity. Activity shows the amount of the cash leg on this account (the sum of its `Principal` and `Fee` legs when a trade has a fee, [features/trade-fees.md](../features/trade-fees.md) R22). An `InternalTransfer` is labelled "Transfer"; no counterparty is shown ([internal-transfers](../features/internal-transfers.md) §9). An `FxConversion` is labelled "Currency exchange" on each of the Customer's two Accounts, with that Account's leg and the rate line ([fx-conversions](../features/fx-conversions.md) §9). |
+| `/accounts/:id` | Customer | Read-only detail: cash balance, holdings, activity, and on an account held on the platform the advisory fee ([Advisory fees](#advisory-fees)). Activity shows the amount of the cash leg on this account (the sum of its `Principal` and `Fee` legs when a trade has a fee, [features/trade-fees.md](../features/trade-fees.md) R22). An `InternalTransfer` is labelled "Transfer"; no counterparty is shown ([internal-transfers](../features/internal-transfers.md) §9). An `FxConversion` is labelled "Currency exchange" on each of the Customer's two Accounts, with that Account's leg and the rate line ([fx-conversions](../features/fx-conversions.md) §9). |
 | `/accounts/:id/valuation` | Customer | Read only: the value of one day of an own account. Query `date` (`yyyy-MM-dd`). See [Value on a day](#value-on-a-day). |
 | `/reports` | Customer | Customer-scoped reports: list, generate, history, download. |
 | `/profile` | Customer | Name + password. |
@@ -154,6 +159,9 @@ All routes are under `/api`. Policy and self-scope are enforced by the backend.
 | `GET /accounts/{id}/holdings` | Account detail | Own account or 404. |
 | `GET /accounts/{id}/cash-balance` | Account detail | Own account or 404. |
 | `GET /transactions?accountId=` | Account detail activity | Own account or 404. |
+| `GET /accounts/{id}/advisory-fee-schedule` | Account detail, an Open account held on the platform that is not being closed | Own account or 404. The rates now and later (C62). |
+| `GET /accounts/{id}/advisory-fee-charges?page=&pageSize=12` | Account detail, an account held on the platform whose `advisoryFeeAccruedThrough` is set | Own account or 404. The charges (C64). |
+| `GET /accounts/{id}/closures/{closureId}` | Account detail, an account whose item has a `closure` that is `InProgress` or `Completed` | Own account or 404. The advisory fee a closure took and waived (C66). |
 | `GET /accounts/{id}/valuations/{date}` | Value on a day | The stored valuation of a stored day of an account of either custody mode. Own account or 404; a day not stored → 404. |
 | `GET /accounts/{id}/valuation?date=` | Value on a day | Every other day, and a stored day that answers 404. Own account or 404. |
 | `GET /users/customers/{id}/tax-years/{taxYear}` | Reports page, the tax year form | Self only; the latest tax year of the form, read once. The close date for C60. |
@@ -288,7 +296,7 @@ Field rules: [withdrawals](../features/withdrawals.md). New calls: `GET /nominat
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
 | C22 | Customer with nominated bank accounts | Profile page | A "Bank accounts" section lists Pending and Verified rows: Bank, Account name, Account number, Currency, and "Verified" or "Being checked". No add or remove control. "To change your bank accounts, contact your adviser." |
-| C23 | Customer with a Custodial account | Account page | Under the cash balance: "Available to withdraw" with `availableCash`, and when `reservedCash` is not 0, "Withdrawals in progress" with it. |
+| C23 | Customer with a Custodial account | Account page | Under the cash balance: "Available to withdraw" with `availableCash`, and when `reservedCash` is not 0, "Withdrawals in progress" with it. Since C33 the row shows `withdrawableCash`; an advisory fee owed is a row of its own with a line under "Available to withdraw" (C61). |
 | C24 | Customer with withdrawals on a Custodial account | Account page | A "Withdrawals" section lists open withdrawals and those of the last 90 days: Requested, Amount, To (****8900), Status ("Waiting for approval", "Approved", "Sent to bank", "Paid", "Rejected", "Cancelled", "Bank refused", "Returned by bank"). No action. No memo or note. |
 | C25 | Customer with a payout on a Custodial account | Account page activity | The row is labelled "Withdrawal" instead of the `TransferOut` label and shows "Value date <date>" under it. Its Reversal stays "Reversal". A `TransferOut` without `payment` keeps today's label. |
 
@@ -300,7 +308,7 @@ Field rules: [account-closure](../features/account-closure.md). The Customer Por
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
-| C26 | Customer with a closing Custodial account | Account page | A note above the balance: "This account is being closed. 300.00 USD is being paid to your bank account ****8900." (amount from `closure.payoutAmount`, the number from the withdrawal). A Closed account whose latest closure is `Completed` shows "Closed on <date>." |
+| C26 | Customer with a closing Custodial account | Account page | A note above the balance: "This account is being closed. 300.00 USD is being paid to your bank account ****8900." (amount from `closure.payoutAmount`, the number from the withdrawal). A Closed account whose latest closure is `Completed` shows "Closed on <date>." The note gains the advisory fee the closure took and waived (C66). |
 | C27 | Customer with a write-off on a Custodial account | Account page activity | The row is labelled "Rounding write-off" instead of the `CloseOut` label. A `CloseOut` with another source keeps today's label. |
 
 ---
@@ -334,7 +342,7 @@ Field rules: [orders](../features/orders.md). The Customer Portal reads the Cust
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
 | C32 | A Customer with an open order | Account page | An "Orders" block from `GET /orders?accountId=` lists open orders and those that ended in the last 30 days: "Buy 10 ACME.SIM", the status label of D71 in the Customer's words (Placed and Working "With the broker", PartlyFilled "Partly filled (4 of 10)", Filled "Done", Cancelled "Cancelled", Rejected "Not accepted", Expired "Expired") and the placed date. No action. |
-| C33 | A Custodial account with unsettled or reserved cash | Account page cash block | "Cash", "Reserved" (when not 0), "From sales, not settled yet" (when not 0) and "Available to withdraw" from `withdrawableCash`. |
+| C33 | A Custodial account with unsettled or reserved cash | Account page cash block | "Cash", "Reserved" (when not 0), "Advisory fee owed" (when above 0; C61), "From sales, not settled yet" (when not 0) and "Available to withdraw" from `withdrawableCash`. |
 | C34 | A Customer with a fill | Account page activity | The row is labelled "Bought 4 ACME.SIM at 100.12" or "Sold …", with the trade date, "Settles 25 Nov" or "Settled", and the contract note. A trade that is not a fill keeps today's row. |
 | C35 | A holding with a reserved quantity | Holdings | "<n> reserved for a sell order" under the quantity. |
 
@@ -469,6 +477,10 @@ Page scope, field bindings and the Adviser's words: [adviser-portal-outside-date
 | C57 | A Customer with a deposit, a payout, a fill or a share transfer that is booked on its outside date (OD1) | Account page activity | The "Booked at" cell shows the outside date alone, `2026-12-07`: no time, no "UTC" and no second line. The lines under the label are as before (C21, C25, C34, C40). Every other row shows `bookedAt` in local time, its Reversal too. The rows stay in the order of the server. |
 | C58 | A Customer with a Custodial account whose `accruedInterest` is above 0 | Account page | Under "Paid after the end of the month." (C29): "Counted up to 7 Dec. Each day is added two days later.", with the day of `interestAccruedThrough`. |
 
+### Advisory fees
+
+Page scope, field bindings, the Customer's words and the acceptance (C61–C67): [customer-portal-advisory-fees](customer-portal-advisory-fees.md). Field rules: [advisory-fee-accrual](../features/advisory-fee-accrual.md), [advisory-fee-collection](../features/advisory-fee-collection.md) and [advisory-fee-at-closure](../features/advisory-fee-at-closure.md). Three reads are added, all under the existing `/accounts` prefix: the rates of an account, its charges and one closure. No BFF prefix is added. It changes C23, C33 and C26 in place. The rows are not repeated here.
+
 ## Tests
 
 Portal tests assert routes, role visibility (Customer only), and API-client shapes. Do not re-prove backend isolation or the BFF protocol here.
@@ -516,3 +528,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-30 | [closed-tax-year](../features/closed-tax-year.md) | Still open: the PDFs say whether the tax year is closed; the form does not mark it |
 | 2026-12-01 | [adviser-portal-closed-day-valuations](../adviser-portal/adviser-portal-closed-day-valuations.md) | API calls used by the portal: the stored valuation of either custody mode. C47: an External account is C59. C54: the read of SD4. Stored days of an account held elsewhere (C59) |
 | 2026-12-01 | [adviser-portal-closed-tax-year](../adviser-portal/adviser-portal-closed-tax-year.md) | Reports page (field bindings): `taxYear`. API calls used by the portal: the tax year read. C50, C52: the mark and the line. Closed tax year (C60). Still open: the bullet of the mark goes |
+| 2026-12-02 | [customer-portal-advisory-fees](customer-portal-advisory-fees.md) | Current slice, Routes: the advisory fee on the account page. API calls used by the portal: the three reads. C23, C33: the fee owed (C61). C26: the fee of a closure (C66). Advisory fees (C61–C67) |

@@ -127,7 +127,7 @@ export function TransactionsListPage() {
                     <TableRow key={item.id}>
                       <TableCell>
                         <Link to={`/transactions/${item.id}`} className={recordLinkClass}>
-                          {item.corporateAction || item.dividend ? transactionTypeLabel(item) : item.type}
+                          {item.corporateAction || item.dividend || item.advisoryFee ? transactionTypeLabel(item) : item.type}
                         </Link>
                       </TableCell>
                       <TableCell>

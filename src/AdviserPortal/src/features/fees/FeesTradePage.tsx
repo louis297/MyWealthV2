@@ -4,10 +4,10 @@ import { Muted, Page, PageHeading, recordLinkClass, Section, StatusBadge } from 
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { bandsText, custodialOnlyLine } from "@/features/fees/feeText";
 import { useGetAllTradeSchedulesQuery, type TradeFeeSchedule } from "@/features/fees/feesApi";
+import { FeesTabs } from "@/features/fees/FeesTabs";
 import { scheduleStates, todayUtc } from "@/features/fees/scheduleState";
 import { canManageFees } from "@/features/session/roles";
 import { formatMoney } from "@/shared/format/money";
@@ -47,11 +47,8 @@ export function FeesTradePage() {
           ) : null
         }
       />
-      <Tabs value="trade">
-        <TabsList>
-          <TabsTrigger value="trade">Trade fees</TabsTrigger>
-        </TabsList>
-        <TabsContent value="trade" className="flex flex-col gap-6">
+      <FeesTabs />
+      <div className="flex flex-col gap-6">
           {data && items.length === 0 ? (
             <Muted>No trade fee schedules yet. Trades have no brokerage until a schedule starts.</Muted>
           ) : null}
@@ -93,8 +90,7 @@ export function FeesTradePage() {
               </Card>
             </Section>
           ))}
-        </TabsContent>
-      </Tabs>
+      </div>
     </Page>
   );
 }

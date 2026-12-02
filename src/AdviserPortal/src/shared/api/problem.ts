@@ -19,3 +19,6 @@ export const staleRowVersion = "stale_row_version";
 
 /** trade-fees §8.2: the schedule row may already apply to a posted trade. The page offers no change. */
 export const feeScheduleInEffect = "fee_schedule_in_effect";
+
+/** advisory-fee-accrual §8.2: the advisory fee schedule row has reached its first day. The page offers no change. */
+export const advisoryFeeScheduleInEffect = "advisory_fee_schedule_in_effect";

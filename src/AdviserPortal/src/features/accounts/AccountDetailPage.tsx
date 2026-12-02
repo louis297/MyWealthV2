@@ -56,6 +56,9 @@ import { formatMoney, sumAmounts } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 import { BookedAtCell } from "@/features/transactions/BookedAtCell";
 import { accruedInterestNote } from "@/features/interest/interestText";
+import { AdvisoryFeeSection } from "@/features/advisoryFees/AdvisoryFeeSection";
+import { availableBelowZeroLine } from "@/features/advisoryFees/advisoryFeeText";
+import { useGetAccountClosureQuery } from "@/features/advisoryFees/advisoryFeesApi";
 import { cn } from "cn";
 
 function isStatus(error: unknown, status: number) {
@@ -83,7 +86,16 @@ const securityActions = ["Buy", "Sell", "StockIn", "StockOut", "Split", "Bonus",
  * trade-fees R22: the activity row shows the sum of this account's cash legs, and the `Fee` legs in it
  * on a second line (adviser-portal-fees F13).
  */
-function ActivityAmount({ legs, decimalPlaces }: { legs: TransactionCash[]; decimalPlaces: number | undefined }) {
+function ActivityAmount({
+  legs,
+  decimalPlaces,
+  feeLine = true,
+}: {
+  legs: TransactionCash[];
+  decimalPlaces: number | undefined;
+  /** FA26: an advisory fee collection is the fee, so it has no "incl. fee" line. */
+  feeLine?: boolean;
+}) {
   if (legs.length === 0) {
     return null;
   }
@@ -93,7 +105,7 @@ function ActivityAmount({ legs, decimalPlaces }: { legs: TransactionCash[]; deci
   return (
     <>
       {`${sumAmounts(legs.map((leg) => leg.amount))} ${currency}`}
-      {fees.length > 0 ? (
+      {feeLine && fees.length > 0 ? (
         <p className="text-muted-foreground text-xs">
           {`incl. fee ${formatMoney(Math.abs(sumAmounts(fees.map((leg) => leg.amount))), currency, decimalPlaces)}`}
         </p>
@@ -134,6 +146,16 @@ export function AccountDetailPage() {
   const closureWithdrawal = useGetWithdrawalQuery(account.data?.closure?.withdrawalId ?? "", {
     skip: !closing || !account.data?.closure?.withdrawalId,
   });
+  // adviser-portal-advisory-fees FA33: the fee a closure took and waived, from the closure item.
+  const closureForFee = account.data?.closure;
+  const closureFee = useGetAccountClosureQuery(
+    { accountId: id ?? "", closureId: closureForFee?.id ?? "" },
+    {
+      skip:
+        !closureForFee ||
+        !(closureForFee.status === "InProgress" || (account.data?.status === "Closed" && closureForFee.status === "Completed")),
+    },
+  );
   // P13: only an Open Custodial account can hold a portfolio (custody-modes R14).
   const eligible = Boolean(account.data && account.data.status === "Open" && isCustodial(account.data));
   const assignment = useGetAccountPortfolioQuery(id ?? "", { skip: !id || !eligible });
@@ -326,6 +348,9 @@ export function AccountDetailPage() {
                 closureWithdrawal.data ? withdrawalStatusLabel(closureWithdrawal.data.status) : "…"
               }). The account accepts no new activity.`}
             </p>
+            {(closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
+              <p>{`An advisory fee of ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, data.currency, places)} was taken first.`}</p>
+            ) : null}
             {data.closure.withdrawalId ? (
               <Link to={`/withdrawals/${data.closure.withdrawalId}`} className={recordLinkClass}>
                 View the withdrawal
@@ -334,7 +359,17 @@ export function AccountDetailPage() {
           </CardContent>
         </Card>
       ) : null}
-      {closedByClosure ? <p className="text-muted-foreground text-sm">{`Closed by account closure on ${closedByClosure}`}</p> : null}
+      {closedByClosure ? (
+        <div className="text-muted-foreground text-sm">
+          <p>{`Closed by account closure on ${closedByClosure}`}</p>
+          {(closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
+            <p>{`Advisory fee taken at the closure: ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, data.currency, places)}.`}</p>
+          ) : null}
+          {(closureFee.data?.advisoryFeeWaived ?? 0) > 0 ? (
+            <p>{`Advisory fee waived at the closure: ${formatMoney(closureFee.data?.advisoryFeeWaived ?? 0, data.currency, places)}.`}</p>
+          ) : null}
+        </div>
+      ) : null}
       {actions.length > 0 || withdrawable ? (
         <nav aria-label="Transaction actions" className="flex flex-wrap gap-2">
           {withdrawable && (data.type === "Brokerage" || data.type === "Other") ? (
@@ -426,8 +461,17 @@ export function AccountDetailPage() {
               // D69: withdrawals and orders.
               <DetailItem label="Reserved">{formatMoney(data.reservedCash ?? 0, data.currency, places)}</DetailItem>
             ) : null}
+            {isCustodial(data) && (data.unpaidAdvisoryFee ?? 0) > 0 ? (
+              // adviser-portal-advisory-fees FA18: the unpaid advisory fee is taken off available cash.
+              <DetailItem label="Advisory fee unpaid">{formatMoney(data.unpaidAdvisoryFee ?? 0, data.currency, places)}</DetailItem>
+            ) : null}
             {isCustodial(data) ? (
-              <DetailItem label="Available">{formatMoney(data.availableCash ?? data.cashBalance, data.currency, places)}</DetailItem>
+              <DetailItem label="Available">
+                {formatMoney(data.availableCash ?? data.cashBalance, data.currency, places)}
+                {(data.availableCash ?? 0) < 0 ? (
+                  <span className="text-muted-foreground mt-1 block text-xs">{availableBelowZeroLine}</span>
+                ) : null}
+              </DetailItem>
             ) : null}
             {isCustodial(data) && (data.unsettledCash ?? 0) !== 0 ? (
               <DetailItem label="Not settled">{formatMoney(data.unsettledCash ?? 0, data.currency, places)}</DetailItem>
@@ -522,6 +566,9 @@ export function AccountDetailPage() {
           {assignStatus ? <p>{assignStatus}</p> : null}
         </Section>
       ) : null}
+      {isCustodial(data) ? (
+        <AdvisoryFeeSection account={data} followsPortfolio={locked} decimalPlaces={places} />
+      ) : null}
       <Section
         title="Holdings"
         actions={
@@ -607,7 +654,7 @@ export function AccountDetailPage() {
                           {item.id}
                         </Link>
                       </TableCell>
-                      <TableCell>{item.corporateAction ? transactionTypeLabel(item) : item.type}</TableCell>
+                      <TableCell>{item.corporateAction || item.advisoryFee ? transactionTypeLabel(item) : item.type}</TableCell>
                       <TableCell>
                         <BookedAtCell item={item} />
                       </TableCell>
@@ -615,6 +662,7 @@ export function AccountDetailPage() {
                         <ActivityAmount
                           legs={item.cash.filter((leg) => leg.accountId === data.id)}
                           decimalPlaces={currencies.data?.find((currency) => currency.code === data.currency)?.decimalPlaces}
+                          feeLine={!item.advisoryFee}
                         />
                         {item.fx ? <p className="text-muted-foreground text-xs">{rateLine(item.fx)}</p> : null}
                         {/* D74: a fill that has not settled. */}

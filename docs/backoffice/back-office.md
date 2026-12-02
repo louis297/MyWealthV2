@@ -4,7 +4,7 @@ status: accepted
 phase: 1
 language: en
 created: 2026-10-24
-updated: 2026-11-30
+updated: 2026-12-02
 related:
   - README.md
   - ../function-plan.md
@@ -28,6 +28,8 @@ related:
   - ../features/ledger-check.md
   - ../features/ledger-replay.md
   - ../features/period-close.md
+  - back-office-advisory-fees.md
+  - ../features/advisory-fee-accrual.md
 ---
 
 # Back Office
@@ -52,6 +54,7 @@ Accepted 2026-10-25. SystemAdmin still uses Scalar for the same verbs. The Back 
 - Report catalog page `/reports`: platform IsActive (disable cascades revoke of every tenant grant for that report) and AllowedTriggers (removing `"scheduled"` disables existing schedules for that report). List is `GET /reports/catalog`
 - Instruments catalog management for a chosen tenant: list / create / rename / disable / enable, and the tax attributes of an instrument. Contract: [back-office-instruments.md](back-office-instruments.md)
 - The ledger check of a Tenant with the Repair action, the ledger replay records, and the close date on the Tenant page, read only. Contract: [back-office-ledger.md](back-office-ledger.md)
+- The advisory fee runs of a Tenant on the tenant configuration page: the currencies the firm has a schedule in, the newest runs and a "Run through a date" form. Contract: [back-office-advisory-fees.md](back-office-advisory-fees.md)
 - Direct calls to existing `webapi` endpoints under policy `tenants.manage` (and `tenant-admins.manage`) and the instrument policies (`instruments.read` / `instruments.create` / `instruments.manage`)
 
 **Out**
@@ -342,6 +345,12 @@ Field rules: [ledger-check.md](../features/ledger-check.md), [ledger-replay.md](
 
 ---
 
+### Advisory fee runs
+
+Field rules: [advisory-fee-accrual.md](../features/advisory-fee-accrual.md), [advisory-fee-collection.md](../features/advisory-fee-collection.md) and [advisory-fee-at-closure.md](../features/advisory-fee-at-closure.md). The field bindings and the acceptance (BO-A1 to BO-A5) are in [back-office-advisory-fees.md](back-office-advisory-fees.md). Calls: `GET /fees/advisory-runs?tenantId=` (`advisory-fee-runs.read`), `POST /fees/advisory-runs` (`advisory-fee-runs.start`) and `GET /fees/advisory-schedules?tenantId=` (`fees.read`). The section sits on the tenant configuration page under "Valuation runs". It has no page for a run and no schedule form.
+
+---
+
 ## Tests
 
 Back Office tests assert routes, role gate, and that the UI client sends the shapes expected by the existing Feature Specs. Do not re-prove backend isolation or dual-write here.
@@ -353,7 +362,7 @@ Back Office tests assert routes, role gate, and that the UI client sends the sha
 - Advisers (requires policy amendment: grant `advisers.manage` to SystemAdmin and accept `tenantId` on create)
 - Cross-tenant ledger inspection (Accounts, Transactions, Holdings, Net worth)
 - Portfolios catalog management (same SystemAdmin + `tenantId` pattern as instruments; page contract not yet written)
-- Further tenant configuration (invitation settings, etc.) as those slices land. Trade fee schedules: no Back Office page for now (decided 2026-11-15); SystemAdmin uses `/fees/trade-schedules` through Scalar ([features/trade-fees.md](../features/trade-fees.md) §9)
+- Further tenant configuration (invitation settings, etc.) as those slices land. Trade fee schedules: no Back Office page for now (decided 2026-11-15); SystemAdmin uses `/fees/trade-schedules` through Scalar ([features/trade-fees.md](../features/trade-fees.md) §9). Advisory fee schedules: no Back Office page either; SystemAdmin uses `/fees/advisory-schedules` through Scalar, and the firm's TenantAdmin sets them in the Adviser Portal ([back-office-advisory-fees.md](back-office-advisory-fees.md))
 
 These stay out until their own page slices are written.
 
@@ -380,3 +389,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-26 | [valuation-run](../features/valuation-run.md) | Valuation runs |
 | 2026-11-30 | [back-office-ledger](back-office-ledger.md) | Ledger check, ledger repair and the close date |
 | 2026-11-30 | [closed-day-valuations](../features/closed-day-valuations.md) | Valuation runs: the counts cover both custody modes |
+| 2026-12-02 | [back-office-advisory-fees](back-office-advisory-fees.md) | Current slice, Advisory fee runs (BO-A1–BO-A5), Later slices |

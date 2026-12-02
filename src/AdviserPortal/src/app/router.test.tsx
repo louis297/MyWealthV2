@@ -141,6 +141,21 @@ describe("app routes", () => {
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
   });
 
+  it.each(["/fees/advisory/new", "/fees/advisory/a0000000-0000-0000-0000-000000000001/edit"])(
+    "sends an Adviser on %s to /forbidden (adviser-portal-advisory-fees FA4)",
+    async (path) => {
+      renderApp(user({ role: "adviser", name: "Sam Reed" }), path);
+
+      expect(await screen.findByRole("heading", { name: "Forbidden" })).toBeInTheDocument();
+    },
+  );
+
+  it("lets a TenantAdmin open the new advisory fee schedule form (FA4)", async () => {
+    renderApp(user(), "/fees/advisory/new");
+
+    expect(await screen.findByRole("heading", { name: "New advisory fee schedule" })).toBeInTheDocument();
+  });
+
   it("sends an Adviser on /period-close to /forbidden (period close CL1)", async () => {
     renderApp(user({ role: "adviser", name: "Sam Reed" }), "/period-close");
 

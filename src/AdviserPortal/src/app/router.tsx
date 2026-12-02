@@ -14,6 +14,14 @@ import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { CreateTradeSchedulePage } from "@/features/fees/CreateTradeSchedulePage";
 import { EditTradeSchedulePage } from "@/features/fees/EditTradeSchedulePage";
 import { FeesTradePage } from "@/features/fees/FeesTradePage";
+import { FeesAdvisoryPage } from "@/features/advisoryFees/FeesAdvisoryPage";
+import { AdvisoryFeeRunPage } from "@/features/advisoryFees/AdvisoryFeeRunPage";
+import { AccountAdvisoryFeePage } from "@/features/advisoryFees/AccountAdvisoryFeePage";
+import { AdvisoryFeeChargePage } from "@/features/advisoryFees/AdvisoryFeeChargePage";
+import { AdvisoryFeeRunsPage } from "@/features/advisoryFees/AdvisoryFeeRunsPage";
+import { AdvisoryScheduleDetailPage } from "@/features/advisoryFees/AdvisoryScheduleDetailPage";
+import { CreateAdvisorySchedulePage } from "@/features/advisoryFees/CreateAdvisorySchedulePage";
+import { EditAdvisorySchedulePage } from "@/features/advisoryFees/EditAdvisorySchedulePage";
 import { TradeScheduleDetailPage } from "@/features/fees/TradeScheduleDetailPage";
 import { InterestRateFormPage } from "@/features/interest/InterestRateFormPage";
 import { InterestRatesPage } from "@/features/interest/InterestRatesPage";
@@ -111,11 +119,18 @@ export const appRoutes: RouteObject[] = [
               { index: true, element: <Navigate to="/fees/trade" replace /> },
               { path: "trade", element: <FeesTradePage /> },
               { path: "trade/:id", element: <TradeScheduleDetailPage /> },
+              { path: "advisory", element: <FeesAdvisoryPage /> },
+              { path: "advisory/:id", element: <AdvisoryScheduleDetailPage /> },
+              // FA15, FA17: an Adviser reaches the routes and gets the 403 of webapi.
+              { path: "advisory-runs", element: <AdvisoryFeeRunsPage /> },
+              { path: "advisory-runs/:id", element: <AdvisoryFeeRunPage /> },
               {
                 element: <RoleGate allow={[roles.tenantAdmin]} />,
                 children: [
                   { path: "trade/new", element: <CreateTradeSchedulePage /> },
                   { path: "trade/:id/edit", element: <EditTradeSchedulePage /> },
+                  { path: "advisory/new", element: <CreateAdvisorySchedulePage /> },
+                  { path: "advisory/:id/edit", element: <EditAdvisorySchedulePage /> },
                 ],
               },
             ],
@@ -176,6 +191,9 @@ export const appRoutes: RouteObject[] = [
               { path: ":id/close", element: <CloseAccountPage /> },
               // adviser-portal-valuation-of-a-day VD1: the valuation of one day of the account.
               { path: ":id/valuation", element: <AccountValuationPage /> },
+              // adviser-portal-advisory-fees FA21–FA25: the advisory fee of the account and one charge.
+              { path: ":id/advisory-fee", element: <AccountAdvisoryFeePage /> },
+              { path: ":id/advisory-fee/charges/:chargeId", element: <AdvisoryFeeChargePage /> },
               {
                 element: <RoleGate allow={[roles.tenantAdmin]} />,
                 children: [{ path: ":id/adjust", element: <CreateAdjustmentPage /> }],

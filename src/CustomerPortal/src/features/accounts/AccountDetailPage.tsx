@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
+import { AdvisoryFeeSection } from "@/features/accounts/AdvisoryFeeSection";
 import { DetailGrid, DetailItem, Muted, Page, PageHeading, Section, StatusBadge } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -7,6 +8,7 @@ import {
   type Activity,
   type CustomerOrder,
   useGetAccountOrdersQuery,
+  useGetAccountClosureQuery,
   useGetAccountQuery,
   useGetAccountWithdrawalsQuery,
   useGetAccountInKindTransfersQuery,
@@ -69,6 +71,11 @@ function typeLabel(row: Activity) {
   // C25: a payout of a withdrawal is a TransferOut with a payment; its Reversal stays "Reversal".
   if (row.type === "TransferOut" && row.payment) {
     return "Withdrawal";
+  }
+
+  // customer-portal-advisory-fees C65: an advisory fee; a Fee without advisoryFee keeps its label.
+  if (row.advisoryFee) {
+    return "Advisory fee";
   }
 
   // C27: the remainder an account closure writes off; a CloseOut with another source keeps its label.
@@ -246,6 +253,13 @@ export function AccountDetailPage() {
   const withdrawals = useGetAccountWithdrawalsQuery(id, { skip: !custodial });
   const orders = useGetAccountOrdersQuery(id, { skip: !custodial });
   const transfers = useGetAccountInKindTransfersQuery(id, { skip: !custodial });
+  // customer-portal-advisory-fees C66: the advisory fee a closure took and waived, from the closure read.
+  const latestClosure = account.data?.closure;
+  const closureFee = useGetAccountClosureQuery(
+    { id, closureId: latestClosure?.id ?? "" },
+    // C67: an account held elsewhere sends none of the advisory fee reads.
+    { skip: !custodial || !latestClosure || !(latestClosure.status === "InProgress" || latestClosure.status === "Completed") },
+  );
 
   if (isNotFound(account.error)) {
     return <Muted>Not found</Muted>;
@@ -314,7 +328,22 @@ export function AccountDetailPage() {
     <Page>
       <PageHeading title={account.data.name} />
       {closingNote ? <p className="text-sm">{closingNote}</p> : null}
+      {closingNote && (closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
+        <p className="text-sm">
+          {`An advisory fee of ${formatPayout(closureFee.data?.advisoryFeeCollected ?? 0, account.data.currency)} was taken first.`}
+        </p>
+      ) : null}
       {closedOn ? <p className="text-sm text-muted-foreground">{closedOn}</p> : null}
+      {closedOn && (closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {`An advisory fee of ${formatPayout(closureFee.data?.advisoryFeeCollected ?? 0, account.data.currency)} was taken before the account was closed.`}
+        </p>
+      ) : null}
+      {closedOn && (closureFee.data?.advisoryFeeWaived ?? 0) > 0 ? (
+        <p className="text-sm text-muted-foreground">
+          {`${formatPayout(closureFee.data?.advisoryFeeWaived ?? 0, account.data.currency)} of advisory fee was waived by your adviser's firm.`}
+        </p>
+      ) : null}
       <Card>
         <CardContent>
           <DetailGrid>
@@ -339,6 +368,10 @@ export function AccountDetailPage() {
                 {cash.data.reservedCash} {cash.data.currency}
               </DetailItem>
             ) : null}
+            {custodial && cash.data && (cash.data.unpaidAdvisoryFee ?? 0) > 0 ? (
+              // customer-portal-advisory-fees C61: the advisory fee the Customer owes.
+              <DetailItem label="Advisory fee owed">{formatPayout(cash.data.unpaidAdvisoryFee ?? 0, cash.data.currency)}</DetailItem>
+            ) : null}
             {custodial && cash.data && (cash.data.unsettledCash ?? 0) !== 0 ? (
               <DetailItem label="From sales, not settled yet">
                 {cash.data.unsettledCash} {cash.data.currency}
@@ -347,6 +380,17 @@ export function AccountDetailPage() {
             {custodial && cash.data ? (
               <DetailItem label="Available to withdraw">
                 {cash.data.withdrawableCash ?? cash.data.availableCash ?? cash.data.cashBalance} {cash.data.currency}
+                {(cash.data.unpaidAdvisoryFee ?? 0) > 0 ? (
+                  // C61: why less can be withdrawn than the cash.
+                  <>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      The advisory fee you owe is taken off first. It is paid from the next money that comes into this account.
+                    </span>
+                    {(cash.data.withdrawableCash ?? 0) <= 0 ? (
+                      <span className="mt-1 block text-xs text-muted-foreground">Until then nothing can be withdrawn.</span>
+                    ) : null}
+                  </>
+                ) : null}
               </DetailItem>
             ) : null}
             {custodial && (account.data.accruedInterest ?? 0) > 0 ? (
@@ -373,6 +417,8 @@ export function AccountDetailPage() {
         </CardContent>
       </Card>
       {custodial || account.data.valuedThrough ? <AccountValueSection account={account.data} /> : null}
+      {/* customer-portal-advisory-fees C62: after the value chart and before "How to pay in". */}
+      {custodial ? <AdvisoryFeeSection account={account.data} /> : null}
       {payable ? (
         <Section title="How to pay in">
           {instructions.data ? (
@@ -570,6 +616,18 @@ export function AccountDetailPage() {
                         ) : null}
                         {row.interest ? (
                           <p className="text-muted-foreground text-xs">{`${row.interest.periodFrom} to ${row.interest.periodTo}`}</p>
+                        ) : null}
+                        {row.advisoryFee ? (
+                          // C65: the period of the charge, and the charge when this row paid part of it.
+                          <>
+                            <p className="text-muted-foreground text-xs">{`For ${row.advisoryFee.periodFrom} to ${row.advisoryFee.periodTo}`}</p>
+                            {Math.abs((row.cash ?? []).filter((leg) => leg.accountId === id)
+                              .reduce((sum, leg) => sum + Math.round(leg.amount * 10000), 0) / 10000) < row.advisoryFee.chargeAmount ? (
+                              <p className="text-muted-foreground text-xs">
+                                {`Part of a fee of ${formatPayout(row.advisoryFee.chargeAmount, row.cash[0]?.currency ?? account.data?.currency ?? "")}.`}
+                              </p>
+                            ) : null}
+                          </>
                         ) : null}
                         {row.dividend ? (
                           <>

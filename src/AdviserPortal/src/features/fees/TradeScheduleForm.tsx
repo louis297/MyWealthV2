@@ -35,7 +35,7 @@ function previewSchedule(draft: ScheduleDraft, decimalPlaces: number | undefined
   return { quoteCurrency, minimum, cap, bands };
 }
 
-function FormField({
+export function FormField({
   id,
   label,
   errors,

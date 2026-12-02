@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authentication.OpenIdConnect;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Options;
 
 namespace MyWealthV2.BackOffice;
@@ -8,6 +9,8 @@ public static class PlatformApiRegistration
     public static IHostApplicationBuilder AddPlatformApi(this IHostApplicationBuilder builder)
     {
         builder.Services.AddHttpContextAccessor();
+        // back-office-advisory-fees BO-A4: the default through date of a run reads the clock.
+        builder.Services.TryAddSingleton(TimeProvider.System);
         builder.Services.AddScoped<IAccessTokens, CookieAccessTokens>();
         builder.Services.AddSingleton(services =>
         {

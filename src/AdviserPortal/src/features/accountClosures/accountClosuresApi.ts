@@ -4,6 +4,8 @@ import { api } from "@/shared/api/api";
 export type RequestAccountClosureBody = {
   nominatedBankAccountId: string | null;
   memo: string;
+  /** advisory-fee-at-closure R1, R7: a TenantAdmin waives what the cash does not cover; left out otherwise. */
+  waiveAdvisoryFee?: boolean;
 };
 
 export const accountClosuresApi = api.injectEndpoints({

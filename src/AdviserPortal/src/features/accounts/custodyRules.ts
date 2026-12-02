@@ -57,6 +57,30 @@ export function closureAmounts(cashBalance: number, decimalPlaces: number | unde
   return { payout: payoutUnits / 10000, remainder: (units - payoutUnits) / 10000 };
 }
 
+/**
+ * adviser-portal-advisory-fees FA30: the estimate of the Close account page, from two fields of the account item.
+ * `fee` is the unpaid fee plus the accrued fee rounded half away from zero to the minor unit; `payout` is the cash
+ * after it rounded down; `shortfall` is what the cash, rounded down, may not cover. An accrual has 8 decimals, so the
+ * sums are done in units of 0.00000001 to avoid binary float drift.
+ */
+export function advisoryFeeEstimate(
+  cashBalance: number,
+  accruedAdvisoryFee: number,
+  unpaidAdvisoryFee: number,
+  decimalPlaces: number | undefined,
+) {
+  const scale = 1e8;
+  const step = 10 ** (8 - Math.min(decimalPlaces ?? 2, 4));
+  const accrued = Math.round(accruedAdvisoryFee * scale);
+  const roundedAccrued = Math.sign(accrued) * Math.floor((Math.abs(accrued) + step / 2) / step) * step;
+  const fee = Math.round(unpaidAdvisoryFee * scale) + roundedAccrued;
+  const cash = Math.round(cashBalance * scale);
+  const cashDown = Math.floor(cash / step) * step;
+  const payout = Math.max(0, Math.floor((cash - fee) / step) * step);
+  const shortfall = Math.max(0, fee - cashDown);
+  return { fee: fee / scale, payout: payout / scale, shortfall: shortfall / scale };
+}
+
 /** D44 (withdrawals R47): a Custodial account of another Customer is not a transfer destination. */
 export const anotherCustomer = "Another customer";
 

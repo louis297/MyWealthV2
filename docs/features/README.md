@@ -149,7 +149,7 @@ Required backend amendments (self-scope reads and report request for Customer) a
 
 ## Business domain — fees (opened 2026-11-15)
 
-Roadmap in [future-plans.md](../future-plans.md) §1. Each step amends the ledger specs it touches. The trade fee is step 1. The advisory fee is step 4, with its own plan, [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) (`note`): four items, AF1 to AF4. AF1 was accepted and landed on 2026-12-01. AF2 was opened, accepted and landed on 2026-12-02. AF3 was opened, accepted and landed on 2026-12-02.
+Roadmap in [future-plans.md](../future-plans.md) §1. Each step amends the ledger specs it touches. The trade fee is step 1. The advisory fee is step 4, with its own plan, [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) (`note`): four items, AF1 to AF4. AF1 was accepted and landed on 2026-12-01. AF2 was opened, accepted and landed on 2026-12-02. AF3 was opened, accepted and landed on 2026-12-02. AF4, the pages, was opened on 2026-12-02. It has no Feature Spec: its three portal specs are in `review`, [adviser-portal-advisory-fees](../adviser-portal/adviser-portal-advisory-fees.md), [customer-portal-advisory-fees](../customer-portal/customer-portal-advisory-fees.md) and [back-office-advisory-fees](../backoffice/back-office-advisory-fees.md), and none needs a server change.
 
 | Spec | Status | Who | Ships | Why it stays its own slice |
 | --- | --- | --- | --- | --- |

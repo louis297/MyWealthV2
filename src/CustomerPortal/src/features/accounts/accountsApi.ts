@@ -18,6 +18,12 @@ export type Account = {
   reinvestDividends?: boolean;
   /** valuation-run R20, closed-day-valuations R20: the last day stored, on either custody mode; null before the first. */
   valuedThrough?: string | null;
+  /** advisory-fee-accrual R25, advisory-fee-collection R26: the accruals not billed yet, 8 decimals. */
+  accruedAdvisoryFee?: number;
+  /** advisory-fee-accrual R25: the last UTC day accrued through, or null. */
+  advisoryFeeAccruedThrough?: string | null;
+  /** advisory-fee-collection R26: the advisory fee the Customer owes on the account. */
+  unpaidAdvisoryFee?: number;
   /** account-closure R27: the Account's latest account closure, or null. */
   closure?: {
     id: string;
@@ -28,6 +34,32 @@ export type Account = {
     completedAt: string | null;
   } | null;
 };
+
+/** advisory-fee-accrual R27: a schedule row as an Account reads it. */
+export type AdvisoryFeeRates = { id: string; effectiveFrom: string; bands: { from: number; ratePercent: number }[] };
+
+export type AccountAdvisoryFeeSchedule = {
+  currency: string;
+  current: AdvisoryFeeRates | null;
+  upcoming: AdvisoryFeeRates[];
+};
+
+/** advisory-fee-collection R27: a charge as a Customer reads it; a waiver has no note and no person. */
+export type AdvisoryFeeCharge = {
+  id: string;
+  currency: string;
+  periodFrom: string;
+  periodTo: string;
+  days: number;
+  averageValue: number;
+  amount: number;
+  collectedAmount: number;
+  waivedAmount: number;
+  unpaidAmount: number;
+};
+
+/** account-closure R25, advisory-fee-at-closure R14: the two amounts of a closure. */
+export type AccountClosureFee = { id: string; advisoryFeeCollected: number; advisoryFeeWaived: number };
 
 /** valuation-run R17: one stored valuation of an Account, in its currency. */
 export type StoredValuation = {
@@ -189,6 +221,8 @@ export type Activity = {
     quantityBefore: number;
     quantityAfter: number;
   } | null;
+  /** advisory-fee-collection R29: the charge behind an advisory fee; otherwise null. */
+  advisoryFee?: { chargeId: string; periodFrom: string; periodTo: string; days: number; chargeAmount: number } | null;
 };
 
 /** withdrawals R25: a withdrawal as the Customer reads it; the payee number is masked, no memo, no note. */
@@ -259,10 +293,24 @@ export const accountsApi = api.injectEndpoints({
         unsettledCash?: number;
         /** orders R44: available cash minus unsettled cash. */
         withdrawableCash?: number;
+        /** advisory-fee-collection R26: the advisory fee owed, taken off what can be withdrawn. */
+        unpaidAdvisoryFee?: number;
       },
       string
     >({
       query: (id) => `/accounts/${id}/cash-balance`,
+    }),
+    /** C62: the rates that apply to the account today and later. */
+    getAdvisoryFeeSchedule: builder.query<AccountAdvisoryFeeSchedule, string>({
+      query: (id) => `/accounts/${id}/advisory-fee-schedule`,
+    }),
+    /** C64: the charges of the account, the latest period first, 12 to a read. */
+    getAdvisoryFeeCharges: builder.query<PagedList<AdvisoryFeeCharge>, { id: string; page: number }>({
+      query: ({ id, page }) => `/accounts/${id}/advisory-fee-charges?page=${page}&pageSize=12`,
+    }),
+    /** C66: the advisory fee a closure took and waived. */
+    getAccountClosure: builder.query<AccountClosureFee, { id: string; closureId: string }>({
+      query: ({ id, closureId }) => `/accounts/${id}/closures/${closureId}`,
     }),
     /** C32: the Customer's orders on one account, newest first. */
     getAccountOrders: builder.query<PagedList<CustomerOrder>, string>({
@@ -305,4 +353,7 @@ export const {
   useGetDepositInstructionsQuery,
   useGetHoldingsQuery,
   useGetActivityQuery,
+  useGetAdvisoryFeeScheduleQuery,
+  useGetAdvisoryFeeChargesQuery,
+  useGetAccountClosureQuery,
 } = accountsApi;

@@ -148,7 +148,7 @@ describe("FeesTradePage", () => {
     renderFees(feeUser(), routes, "/fees/trade", listHandler(rows));
 
     expect(await screen.findByRole("link", { name: "New schedule" })).toHaveAttribute("href", "/fees/trade/new");
-    expect(screen.getByRole("tab", { name: "Trade fees" })).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Trade fees" })).toHaveAttribute("aria-current", "page");
   });
 
   it("does not offer New schedule to an Adviser (F4)", async () => {

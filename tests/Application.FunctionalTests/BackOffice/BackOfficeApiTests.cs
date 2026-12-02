@@ -577,6 +577,66 @@ public class BackOfficeApiTests
     }
 
     [Test]
+    public async Task AdvisoryFeeRunCalls_ReadTheNewestTenDailyRunsOrEveryTrigger_AndStartARunThroughADate()
+    {
+        var runId = Guid.Parse("99999999-8888-8888-8888-888888888888");
+        var accountId = Guid.Parse("99999999-7777-7777-7777-777777777777");
+        var personId = Guid.Parse("99999999-6666-6666-6666-666666666666");
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, $$"""
+            {"items":[{"id":"{{runId}}","throughDate":"2027-04-30","billingDate":"2027-04-30","trigger":"Scheduled","ranBy":null,
+              "accountId":null,"startedAt":"2027-05-02T13:30:01Z","completedAt":"2027-05-02T13:30:04Z","accountsProcessed":6,
+              "accountsFailed":1,"daysAccrued":6,"daysIncomplete":2,"chargesCreated":3,"collectionsPosted":2,
+              "totals":[{"currency":"NZD","daysAccrued":6,"amount":119.17808220,"chargedAmount":842.46,"collectedAmount":500.00}]}],
+              "page":1,"pageSize":10,"totalCount":1}
+            """);
+        api.Enqueue(HttpStatusCode.OK, $$"""
+            {"items":[{"id":"{{runId}}","throughDate":"2027-05-18","billingDate":"2027-05-18","trigger":"AccountClosure",
+              "ranBy":{"id":"{{personId}}","name":"Tina Admin"},"accountId":"{{accountId}}","startedAt":"2027-05-20T01:10:00Z",
+              "completedAt":"2027-05-20T01:10:01Z","accountsProcessed":1,"accountsFailed":0,"daysAccrued":1,"daysIncomplete":0,
+              "chargesCreated":1,"collectionsPosted":1,"totals":[]}],"page":1,"pageSize":10,"totalCount":1}
+            """);
+        api.Enqueue(HttpStatusCode.Created, $$"""{"id":"{{runId}}"}""");
+        var platform = Create(api);
+
+        var daily = (await platform.ListAdvisoryFeeRunsAsync(TenantId, includeClosures: false)).ShouldHaveSingleItem();
+        var closure = (await platform.ListAdvisoryFeeRunsAsync(TenantId, includeClosures: true)).ShouldHaveSingleItem();
+        var started = await platform.StartAdvisoryFeeRunAsync(TenantId, new DateOnly(2027, 5, 18));
+
+        (daily.ThroughDate, daily.BillingDate, daily.Trigger, daily.RanBy, daily.AccountId).ShouldBe(
+            (new DateOnly(2027, 4, 30), new DateOnly(2027, 4, 30), "Scheduled", (AdvisoryFeeRunPerson?)null, (Guid?)null));
+        (daily.AccountsProcessed, daily.AccountsFailed, daily.DaysAccrued, daily.DaysIncomplete, daily.ChargesCreated, daily.CollectionsPosted)
+            .ShouldBe((6, 1, 6, 2, 3, 2));
+        daily.Totals.ShouldHaveSingleItem().ShouldBe(new AdvisoryFeeRunTotal("NZD", 6, 119.17808220m, 842.46m, 500.00m));
+        closure.RanBy.ShouldBe(new AdvisoryFeeRunPerson(personId, "Tina Admin"));
+        closure.AccountId.ShouldBe(accountId);
+        started.ShouldBe(runId);
+        AssertRequest(api.Requests[0], "GET", $"/fees/advisory-runs?tenantId={TenantId}&trigger=Scheduled,Manual&pageSize=10");
+        AssertRequest(api.Requests[1], "GET", $"/fees/advisory-runs?tenantId={TenantId}&pageSize=10");
+        AssertRequest(api.Requests[2], "POST", "/fees/advisory-runs");
+        var body = Body(api.Requests[2]);
+        body.GetProperty("tenantId").GetGuid().ShouldBe(TenantId);
+        body.GetProperty("throughDate").GetString().ShouldBe("2027-05-18");
+        body.EnumerateObject().Count().ShouldBe(2);
+    }
+
+    [Test]
+    public async Task AdvisoryFeeScheduleList_ReadsTheRowsOfTheTenant()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, """
+            {"items":[{"id":"a0000000-0000-0000-0000-000000000001","currency":"USD","effectiveFrom":"2026-01-01",
+              "bands":[{"from":0,"ratePercent":1}],"inEffect":true,"rowVersion":"AAAA"}],"page":1,"pageSize":100,"totalCount":1}
+            """);
+        var platform = Create(api);
+
+        var row = (await platform.ListAdvisoryFeeSchedulesAsync(TenantId)).ShouldHaveSingleItem();
+
+        row.ShouldBe(new AdvisoryFeeScheduleItem(Guid.Parse("a0000000-0000-0000-0000-000000000001"), "USD", new DateOnly(2026, 1, 1)));
+        AssertRequest(api.Requests[0], "GET", $"/fees/advisory-schedules?tenantId={TenantId}&pageSize=100");
+    }
+
+    [Test]
     public async Task ReportGrantList_ReadsGranted()
     {
         var api = new ScriptedHandler();
