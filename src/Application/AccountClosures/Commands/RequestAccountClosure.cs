@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FluentValidation.Results;
+using MyWealthV2.Application.AdvisoryFees;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.CorporateActions;
@@ -12,6 +13,7 @@ using MyWealthV2.Application.Withdrawals;
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Valuations;
 using MyWealthV2.Domain.ValueObjects;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -35,6 +37,9 @@ public sealed class RequestAccountClosureCommand : IRequest<IdempotentResult>
     public Guid? NominatedBankAccountId { get; init; }
 
     public string? Memo { get; init; }
+
+    /// <summary>Advisory-fee-at-closure R1, R7: waive what the cash does not cover; only a caller who may waive.</summary>
+    public bool? WaiveAdvisoryFee { get; init; }
 
     /// <summary>Refused when present (R1).</summary>
     public Guid? TenantId { get; init; }
@@ -69,6 +74,7 @@ public class RequestAccountClosureCommandHandler(
     ICurrentUser currentUser,
     ICurrencyCatalog currencies,
     IAccountInterest accountInterest,
+    IAccountAdvisoryFee accountAdvisoryFee,
     TimeProvider time) : IRequestHandler<RequestAccountClosureCommand, IdempotentResult>
 {
     public const string ExternalMessage = "Only a Custodial account is closed with an account closure.";
@@ -78,8 +84,15 @@ public class RequestAccountClosureCommandHandler(
     public const string BrokenTradeMessage = "A broken trade on this account waits for a decision.";
     public const string OpenWithdrawalMessage =
         "Open withdrawals must be paid, rejected or cancelled before the account can be closed.";
+    /// <summary>Advisory-fee-at-closure R7: the note of a waiver by a closure.</summary>
+    public const string WaiveNote = "Not collected when the account was closed.";
+
     public const string AssignmentMessage = "Unassign the portfolio before closing the account.";
     public const string HoldingMessage = "Sell or transfer out every holding before closing the account.";
+
+    /// <summary>Advisory-fee-at-closure R7: the cash does not cover the advisory fee and the request does not waive it.</summary>
+    public static string CashShortMessage(decimal unpaid, string currency, int decimalPlaces) =>
+        $"The cash of this account does not cover its advisory fee: {unpaid.ToString($"F{decimalPlaces}", CultureInfo.InvariantCulture)} {currency} would be left unpaid. A firm administrator can close the account and waive it.";
 
     /// <summary>Dividends R46: an account is not closed while it is owed a dividend.</summary>
     public const string PendingDividendMessage = "A dividend is still to be paid on this account. Close it after the payment.";
@@ -92,20 +105,25 @@ public class RequestAccountClosureCommandHandler(
     public const string OpenAdjustmentRequestMessage =
         "Open adjustment requests must be approved, rejected or cancelled before the account can be closed.";
 
-    /// <summary>Advisory-fee-collection R21: the payout would take cash that is owed to the firm (until roadmap AF3).</summary>
-    public static string UnpaidAdvisoryFeeMessage(decimal unpaid, string currency, int decimalPlaces) =>
-        $"This account has an unpaid advisory fee of {unpaid.ToString($"F{decimalPlaces}", CultureInfo.InvariantCulture)} {currency}. It must be collected or waived before the account can be closed.";
-
     public async Task<IdempotentResult> Handle(RequestAccountClosureCommand request, CancellationToken cancellationToken)
     {
         var tenantId = currentUser.TenantId ?? throw new ForbiddenAccessException();
+
+        // Advisory-fee-at-closure R1: only a caller who may waive an advisory fee charge asks to waive, whatever is owed.
+        var waive = request.WaiveAdvisoryFee == true;
+        if (waive && (currentUser.Role is not { } role || !RolePermissions.Has(role, Policies.AdvisoryFeeChargesWaive)))
+        {
+            throw new ForbiddenAccessException();
+        }
+
         var key = Guid.Parse(request.IdempotencyKey!);
         var method = request.RequestMethod ?? "POST";
         var path = request.RequestPath ?? $"/accounts/{request.PathAccountId}/closures";
         var hash = TransactionRequestHash.Compute(method, path, new
         {
             nominatedBankAccountId = request.NominatedBankAccountId,
-            memo = request.Memo
+            memo = request.Memo,
+            waiveAdvisoryFee = waive
         });
 
         IdempotentResult? result = null;
@@ -239,15 +257,7 @@ public class RequestAccountClosureCommandHandler(
             throw Error(nameof(RequestAccountClosureCommand.AccountId), UnsettledFillMessage);
         }
 
-        // Advisory-fee-collection R21: a closure waits while an advisory fee is unpaid; accruals not billed do not stop it.
-        var unpaidFee = await AccountCash.UnpaidAdvisoryFeeAsync(db, account.Id, cancellationToken);
-        if (unpaidFee > 0m)
-        {
-            var feeCurrency = account.Currency.Trim();
-            throw Error(
-                nameof(RequestAccountClosureCommand.AccountId),
-                UnpaidAdvisoryFeeMessage(unpaidFee, feeCurrency, currencies.TryGet(feeCurrency)?.DecimalPlaces ?? 2));
-        }
+        // Advisory-fee-at-closure R9: an unpaid advisory fee no longer stops a closure; the fee step below collects it.
 
         // R6: the closure does not sell or move holdings.
         if (await db.Holdings.AnyAsync(row => row.AccountId == account.Id, cancellationToken))
@@ -273,9 +283,15 @@ public class RequestAccountClosureCommandHandler(
             await db.SaveChangesAsync(cancellationToken);
         }
 
-        // R7: no cash is reserved (R5), so the cash SUM is what is paid out and written off.
+        // Advisory-fee-at-closure R2–R6: after the interest, under the same lock, the advisory fee is accrued through the
+        // last final day, every row not billed yet is billed and every unpaid charge collected, for a run with trigger
+        // AccountClosure for this account and the requester. The run is kept only when the step wrote something.
+        var fee = await ChargeAdvisoryFeeAsync(account, tenantId, requester, now, cancellationToken);
         var currency = account.Currency.Trim();
         var places = currencies.TryGet(currency)!.DecimalPlaces;
+        var waived = await WaiveWhatIsLeftAsync(request, account, fee, requester, now, currency, places, cancellationToken);
+
+        // R7: no cash is reserved (R5), so the cash SUM after the interest and the fee is what is paid out and written off.
         var cash = await TransactionCash.SumAsync(db, account.Id, cancellationToken);
         var (payout, remainder) = ClosureAmounts.Split(cash, places);
         var closurePublicId = Guid.NewGuid();
@@ -283,7 +299,7 @@ public class RequestAccountClosureCommandHandler(
         if (payout > 0m)
         {
             return await StartWithPayoutAsync(
-                request, account, tenantId, requester, now, cash, payout, places, closurePublicId,
+                request, account, tenantId, requester, now, cash, payout, places, closurePublicId, fee.Collected,
                 (key, method, path, hash), cancellationToken);
         }
 
@@ -300,7 +316,8 @@ public class RequestAccountClosureCommandHandler(
         account.Close();
         db.AccountClosures.Add(AccountClosure.CompleteAtOnce(
             tenantId, account.Id, currency, requester, now, request.Memo!, cash,
-            writeOff is null ? null : remainder, writeOff?.Id, closurePublicId));
+            writeOff is null ? null : remainder, writeOff?.Id, closurePublicId, advisoryFeeCollected: fee.Collected,
+            advisoryFeeWaived: waived));
         return await SaveAsync(tenantId, key, method, path, hash, closurePublicId, now, cancellationToken);
     }
 
@@ -316,6 +333,7 @@ public class RequestAccountClosureCommandHandler(
         decimal payout,
         int places,
         Guid closurePublicId,
+        decimal advisoryFeeCollected,
         (Guid Key, string Method, string Path, string Hash) idempotency,
         CancellationToken cancellationToken)
     {
@@ -339,10 +357,76 @@ public class RequestAccountClosureCommandHandler(
 
         db.AccountClosures.Add(AccountClosure.StartWithPayout(
             tenantId, account.Id, currency, requester, now, request.Memo!, cash, payout, nominated.Id, withdrawal.Id,
-            closurePublicId));
+            closurePublicId, advisoryFeeCollected));
         return await SaveAsync(
             tenantId, idempotency.Key, idempotency.Method, idempotency.Path, idempotency.Hash, closurePublicId, now,
             cancellationToken);
+    }
+
+    /// <summary>Advisory-fee-at-closure R2–R6: the fee step of the request, stored as a run with trigger
+    /// <c>AccountClosure</c> through the last final day when it stored a row, wrote a charge or posted a Transaction;
+    /// otherwise the run is removed again. The run is saved first, because its rows and its charge name it.</summary>
+    private async Task<ClosureFee> ChargeAdvisoryFeeAsync(
+        Account account, int tenantId, int requester, DateTimeOffset now, CancellationToken cancellationToken)
+    {
+        var throughDate = ValuationRules.LastFinalDay(LedgerDay.Of(now));
+        var run = AdvisoryFeeRun.Start(tenantId, throughDate, AdvisoryFeeRunTrigger.AccountClosure, requester, now, accountId: account.Id);
+        run.CreatedBy = SystemActor.Name;
+        db.AdvisoryFeeRuns.Add(run);
+        await db.SaveChangesAsync(cancellationToken);
+
+        var fee = await accountAdvisoryFee.ChargeAtClosureAsync(account, throughDate, run, cancellationToken);
+        if (fee.Wrote)
+        {
+            run.Complete(1, 0, fee.Accrued, fee.Incomplete, now, fee.ChargesCreated, fee.CollectionsPosted);
+        }
+        else
+        {
+            db.AdvisoryFeeRuns.Remove(run);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return fee;
+    }
+
+    /// <summary>
+    /// Advisory-fee-at-closure R7: when the cash did not cover the fee, the request is refused, and the whole database
+    /// transaction rolled back, unless it asks to waive (R1 let only a caller who may waive ask); then the unpaid part of
+    /// each charge is waived with the fixed note, the requester and the time, and no Transaction is written. Returns the
+    /// amount waived. The collectable cash was taken in full, so such a closure has no payout (R8).
+    /// </summary>
+    private async Task<decimal> WaiveWhatIsLeftAsync(
+        RequestAccountClosureCommand request,
+        Account account,
+        ClosureFee fee,
+        int requester,
+        DateTimeOffset now,
+        string currency,
+        int places,
+        CancellationToken cancellationToken)
+    {
+        if (fee.Unpaid <= 0m)
+        {
+            return 0m;
+        }
+
+        if (request.WaiveAdvisoryFee != true)
+        {
+            throw Error(nameof(RequestAccountClosureCommand.AccountId), CashShortMessage(fee.Unpaid, currency, places));
+        }
+
+        var charges = await db.AdvisoryFeeCharges
+            .Where(charge => charge.AccountId == account.Id && charge.CollectedAmount + charge.WaivedAmount < charge.Amount)
+            .ToListAsync(cancellationToken);
+        var waived = 0m;
+        foreach (var charge in charges)
+        {
+            waived += charge.Unpaid;
+            charge.Waive(requester, WaiveNote, now);
+        }
+
+        await db.SaveChangesAsync(cancellationToken);
+        return waived;
     }
 
     private async Task<IdempotentResult> SaveAsync(

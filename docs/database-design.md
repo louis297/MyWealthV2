@@ -400,6 +400,9 @@ Beyond PK / unique constraints already listed:
 0067_period_close.sql                       -- Tenants.ClosedThrough; CloseDateChanges + CHECKs; CK_OrderFills_BreakHoldReason widened to 0-3
 0068_flow_ledger_replays.sql                -- CK_LedgerReplays_RanBy asks a person only of a Repair
 0069_closed_day_valuations.sql              -- drops CK_Accounts_ValuedThrough, so that an External account has ValuedThrough for its closed days
+0070_advisory_fee_accruals.sql              -- AdvisoryFeeSchedules, AdvisoryFeeBands, AdvisoryFeeRuns, AdvisoryFeeAccruals; Accounts.AdvisoryFeeAccruedThrough
+0071_advisory_fee_collection.sql            -- AdvisoryFeeCharges; the charge of an accrual and of a fee detail; the run's counts; type, source kind, fee kind and item kind checks widened
+0072_advisory_fee_at_closure.sql            -- AdvisoryFeeRuns.AccountId (trigger 2 only) and CK_AdvisoryFeeRuns_Trigger 0-2; AccountClosures.AdvisoryFeeCollected, AdvisoryFeeWaived + CHECKs
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -635,6 +638,8 @@ Feature spec: [features/account-closure.md](features/account-closure.md) (accept
 
 No back-fill: Accounts closed before the script have no closure.
 
+Script `0072_advisory_fee_at_closure.sql` ([features/advisory-fee-at-closure.md](features/advisory-fee-at-closure.md), accepted 2026-12-02, §6.1) adds `AdvisoryFeeCollected` and `AdvisoryFeeWaived` — `decimal(18,4) NOT NULL DEFAULT 0`, each CHECK `≥ 0`, and CHECK `AdvisoryFeeWaived = 0 OR PayoutAmount = 0`. Every closure before it reads `0` for both.
+
 ### 11.14 Tax profiles and interest (accepted)
 
 Feature spec: [features/interest-run.md](features/interest-run.md) (accepted 2026-11-22) §6. Scripts `0047_customer_tax_profiles.sql` and `0048_interest.sql`:
@@ -794,6 +799,13 @@ Script `0071_advisory_fee_collection.sql` ([features/advisory-fee-collection.md]
 
 No back-fill: no charge exists before the first advisory fee run after the deploy.
 
+Script `0072_advisory_fee_at_closure.sql` ([features/advisory-fee-at-closure.md](features/advisory-fee-at-closure.md), accepted 2026-12-02, §6.1):
+
+- `AdvisoryFeeRuns.AccountId int NULL` — FK `(TenantId, AccountId)` → `Accounts`; `CK_AdvisoryFeeRuns_Trigger` 0–2 (`AccountClosure` = 2); CHECK an Account if and only if `Trigger = 2`. `CK_AdvisoryFeeRuns_RanBy` is unchanged: a closure run has a person.
+- `AccountClosures.AdvisoryFeeCollected`, `AdvisoryFeeWaived` (§11.13).
+
+No back-fill: every existing run gets `AccountId` `NULL` and every existing closure `0` for both amounts. No index is added.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -839,6 +851,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-11-30 | `0069` | Stored valuations of closed days (§11.3, §11.22): `CK_Accounts_ValuedThrough` is dropped ([features/closed-day-valuations.md](features/closed-day-valuations.md)) |
 | 2026-12-01 | `0070` | Advisory fee accrual (§11.3, §11.25): `AdvisoryFeeSchedules`, `AdvisoryFeeBands`, `AdvisoryFeeRuns`, `AdvisoryFeeAccruals`, `Accounts.AdvisoryFeeAccruedThrough` ([features/advisory-fee-accrual.md](features/advisory-fee-accrual.md)) |
 | 2026-12-02 | `0071` | Advisory fee collection (§11.25): `AdvisoryFeeCharges`, the charge of an accrual and of a fee detail, the run's counts, the widened type, source kind, fee kind and reconciliation item kind checks ([features/advisory-fee-collection.md](features/advisory-fee-collection.md)) |
+| 2026-12-02 | `0072` | Advisory fee at account closure (§11.13, §11.25): `AdvisoryFeeRuns.AccountId` with the trigger `AccountClosure` (2); `AccountClosures.AdvisoryFeeCollected` and `AdvisoryFeeWaived` ([features/advisory-fee-at-closure.md](features/advisory-fee-at-closure.md)) |
 
 ---
 

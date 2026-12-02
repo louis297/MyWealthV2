@@ -37,7 +37,7 @@ public class GetAdvisoryFeeRunsQueryValidator : AbstractValidator<GetAdvisoryFee
         });
         RuleFor(query => query.Trigger)
             .Must(trigger => AdvisoryFeeRunReader.TryParseTriggers(trigger, out _))
-            .WithMessage("Trigger must be Scheduled or Manual, comma-separated.");
+            .WithMessage("Trigger must be Scheduled, Manual or AccountClosure, comma-separated.");
         RuleFor(query => query.From).Must(MarketDataDates.IsEmptyOrDate).WithMessage($"From {MarketDataDates.FormatMessage}");
         RuleFor(query => query.To).Must(MarketDataDates.IsEmptyOrDate).WithMessage($"To {MarketDataDates.FormatMessage}");
         RuleFor(query => query.From)
@@ -156,6 +156,11 @@ internal static class AdvisoryFeeRunReader
             .Where(user => personIds.Contains(user.Id))
             .Select(user => new { user.Id, user.PublicId, user.Name })
             .ToDictionaryAsync(user => user.Id, cancellationToken);
+        // Advisory-fee-at-closure R15: the Account of a run with the trigger AccountClosure.
+        var accountIds = runs.Where(run => run.AccountId is not null).Select(run => run.AccountId!.Value).Distinct().ToList();
+        var accounts = await db.Accounts.IgnoreQueryFilters().AsNoTracking()
+            .Where(account => accountIds.Contains(account.Id))
+            .ToDictionaryAsync(account => account.Id, account => account.PublicId, cancellationToken);
         var runIds = runs.Select(run => run.Id).ToList();
         var totals = (await (
                 from accrual in db.AdvisoryFeeAccruals.IgnoreQueryFilters()
@@ -195,11 +200,15 @@ internal static class AdvisoryFeeRunReader
         return runs.Select(run => new AdvisoryFeeRunDto(
                 run.PublicId,
                 run.ThroughDate,
-                BillingPeriod.LastEndOnOrBefore(run.ThroughDate),
+                // Advisory-fee-at-closure R15: a closure bills every day it accrued.
+                run.Trigger == AdvisoryFeeRunTrigger.AccountClosure
+                    ? run.ThroughDate
+                    : BillingPeriod.LastEndOnOrBefore(run.ThroughDate),
                 run.Trigger.ToString(),
                 run.RanByUserId is { } id && people.TryGetValue(id, out var person)
                     ? new AdvisoryFeeRunPersonDto(person.PublicId, person.Name)
                     : null,
+                run.AccountId is { } accountId ? accounts[accountId] : null,
                 run.StartedAt,
                 run.CompletedAt,
                 run.AccountsProcessed,

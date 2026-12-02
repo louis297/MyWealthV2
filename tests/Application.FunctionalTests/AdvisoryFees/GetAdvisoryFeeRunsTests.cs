@@ -60,7 +60,7 @@ public class GetAdvisoryFeeRunsTests : TestBase
 
         var item = await GetAsync(admin, $"{Runs}/{manual}");
         item.EnumerateObject().Select(property => property.Name).ShouldBe([
-            "id", "throughDate", "billingDate", "trigger", "ranBy", "startedAt", "completedAt", "accountsProcessed",
+            "id", "throughDate", "billingDate", "trigger", "ranBy", "accountId", "startedAt", "completedAt", "accountsProcessed",
             "accountsFailed", "daysAccrued", "daysIncomplete", "chargesCreated", "collectionsPosted", "totals"
         ]);
         item.GetProperty("ranBy").GetProperty("id").GetGuid().ShouldBe(world.Nominated.Adviser.PublicId);

@@ -34,6 +34,12 @@ public class AccountClosure : BaseAuditableEntity
 
     public decimal CashBalanceAtRequest { get; private set; }
 
+    /// <summary>Advisory-fee-at-closure R14: the sum of the <c>Fee</c> Transactions the request posted.</summary>
+    public decimal AdvisoryFeeCollected { get; private set; }
+
+    /// <summary>Advisory-fee-at-closure R14: the advisory fee the request waived (R7); only without a payout.</summary>
+    public decimal AdvisoryFeeWaived { get; private set; }
+
     public decimal PayoutAmount { get; private set; }
 
     public int? NominatedBankAccountId { get; private set; }
@@ -53,7 +59,8 @@ public class AccountClosure : BaseAuditableEntity
     /// <summary>R11: the Account is closing while its closure is in progress.</summary>
     public bool IsInProgress => Status == AccountClosureStatus.InProgress;
 
-    /// <summary>R8: a closure with a payout of <paramref name="payout"/>, paid by the withdrawal
+    /// <summary>R8: a closure with a payout of <paramref name="payout"/> after the advisory fee it collected
+    /// (advisory-fee-at-closure R8), paid by the withdrawal
     /// <paramref name="withdrawalId"/> to <paramref name="nominatedBankAccountId"/>. <c>InProgress</c>.</summary>
     public static AccountClosure StartWithPayout(
         int tenantId,
@@ -66,7 +73,8 @@ public class AccountClosure : BaseAuditableEntity
         decimal payout,
         int nominatedBankAccountId,
         int withdrawalId,
-        Guid? publicId = null)
+        Guid? publicId = null,
+        decimal advisoryFeeCollected = 0m)
     {
         if (payout <= 0m)
         {
@@ -79,6 +87,7 @@ public class AccountClosure : BaseAuditableEntity
         }
 
         var closure = Create(tenantId, accountId, currency, requestedByUserId, requestedAt, memo, cashBalance, publicId);
+        closure.SetAdvisoryFee(advisoryFeeCollected, 0m);
         closure.Status = AccountClosureStatus.InProgress;
         closure.PayoutAmount = payout;
         closure.NominatedBankAccountId = nominatedBankAccountId;
@@ -87,7 +96,8 @@ public class AccountClosure : BaseAuditableEntity
     }
 
     /// <summary>R9: a closure with nothing to pay out (the cash balance is a remainder), <c>Completed</c> at
-    /// <paramref name="requestedAt"/>, with the write-off when there was one.</summary>
+    /// <paramref name="requestedAt"/>, with the write-off when there was one and the advisory fee it collected and waived
+    /// (advisory-fee-at-closure R7, R8).</summary>
     public static AccountClosure CompleteAtOnce(
         int tenantId,
         int accountId,
@@ -98,7 +108,9 @@ public class AccountClosure : BaseAuditableEntity
         decimal cashBalance,
         decimal? writeOffAmount,
         int? writeOffTransactionId,
-        Guid? publicId = null)
+        Guid? publicId = null,
+        decimal advisoryFeeCollected = 0m,
+        decimal advisoryFeeWaived = 0m)
     {
         if (cashBalance < 0m || cashBalance != (writeOffAmount ?? 0m))
         {
@@ -106,6 +118,7 @@ public class AccountClosure : BaseAuditableEntity
         }
 
         var closure = Create(tenantId, accountId, currency, requestedByUserId, requestedAt, memo, cashBalance, publicId);
+        closure.SetAdvisoryFee(advisoryFeeCollected, advisoryFeeWaived);
         closure.SetWriteOff(writeOffAmount, writeOffTransactionId);
         closure.Status = AccountClosureStatus.Completed;
         closure.CompletedAt = requestedAt;
@@ -166,6 +179,18 @@ public class AccountClosure : BaseAuditableEntity
             CashBalanceAtRequest = cashBalance,
             PublicId = publicId ?? Guid.NewGuid()
         };
+    }
+
+    /// <summary>Advisory-fee-at-closure R8, R14: what the request collected and waived; set once, never below 0.</summary>
+    private void SetAdvisoryFee(decimal collected, decimal waived)
+    {
+        if (collected < 0m || waived < 0m)
+        {
+            throw new DomainException("The advisory fee a closure collected or waived cannot be negative.");
+        }
+
+        AdvisoryFeeCollected = collected;
+        AdvisoryFeeWaived = waived;
     }
 
     private void SetWriteOff(decimal? amount, int? transactionId)

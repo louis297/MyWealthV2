@@ -126,7 +126,7 @@ public class AdvisoryFeeAccrualsSchemaTests
 
     [TestCase(0, true, "0, 0, 0, 0", "CK_AdvisoryFeeRuns_RanBy")]
     [TestCase(1, false, "0, 0, 0, 0", "CK_AdvisoryFeeRuns_RanBy")]
-    [TestCase(2, true, "0, 0, 0, 0", "CK_AdvisoryFeeRuns_Trigger")]
+    [TestCase(3, true, "0, 0, 0, 0", "CK_AdvisoryFeeRuns_Trigger")]
     [TestCase(0, false, "-1, 0, 0, 0", "CK_AdvisoryFeeRuns_Counts")]
     [TestCase(0, false, "1, -1, 0, 0", "CK_AdvisoryFeeRuns_Counts")]
     [TestCase(0, false, "1, 0, -1, 0", "CK_AdvisoryFeeRuns_Counts")]

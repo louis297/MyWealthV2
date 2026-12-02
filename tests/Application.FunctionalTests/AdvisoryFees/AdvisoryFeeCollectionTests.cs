@@ -156,9 +156,12 @@ public class AdvisoryFeeCollectionTests : TestBase
         var tenantId = world.Tenant.Id;
         await InsertScheduleAsync(tenantId, "USD", On(4, 1), S1);
         await ValuationRunDb.SetCreatedAsync(world.AccountId, On(3, 25));
-        await ValueAsync(world.AccountId, On(4, 1), On(4, 30), 200_000m);
+        await StoreAsync(world.AccountId, On(4, 1), On(4, 30), 200_000m);
 
+        // The closure is requested before April is valued, so its own fee step (advisory-fee-at-closure R3) has nothing
+        // to accrue; April is valued while the account is closing.
         var closure = await AccountClosureHttp.RequestAsync(world.Adviser, world.AccountId, world.NominatedBankAccountId);
+        await SetValuedThroughAsync(world.AccountId, On(4, 30));
         var whileClosing = await RunAsync(tenantId, On(4, 30));
         (whileClosing.ChargesCreated, whileClosing.CollectionsPosted).ShouldBe((0, 0));
         (await ChargesAsync(world.AccountId)).ShouldBeEmpty();

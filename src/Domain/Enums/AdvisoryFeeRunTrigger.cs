@@ -7,5 +7,8 @@ public enum AdvisoryFeeRunTrigger
     Scheduled = 0,
 
     /// <summary>A SystemAdmin through a date (R23).</summary>
-    Manual = 1
+    Manual = 1,
+
+    /// <summary>The fee step of one account closure, for its Account and the requester (advisory-fee-at-closure R6).</summary>
+    AccountClosure = 2
 }

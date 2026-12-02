@@ -143,7 +143,7 @@ Confirmed 2026-09-21: (1) Adviser may read / open / rename / close / reopen acco
 | `interestAccruedThrough` | The last UTC day its daily accrual was worked out for; `null` before the first time. It only moves forward | `null` | interest-run R19 |
 | `valuedThrough` | The last UTC day a stored valuation exists for, on either custody mode; `null` before the first. On an External account it is never after the close date of the Tenant. It only moves forward, one day at a time | `null` | valuation-run R5, R20; closed-day-valuations R6, R20 |
 | `accruedAdvisoryFee` | The sum of the account's advisory fee accrual rows that no charge has billed and that may still be billed, 8 decimals. `0` on an External account | `0` | advisory-fee-accrual R25, advisory-fee-collection R26 |
-| `unpaidAdvisoryFee` | The sum of the unpaid parts of the account's advisory fee charges. `0` on an External account | `0` | advisory-fee-collection R15, R26 |
+| `unpaidAdvisoryFee` | The sum of the unpaid parts of the account's advisory fee charges. `0` on an External account, and `0` on a closing or a Closed Custodial account ([advisory-fee-at-closure.md](advisory-fee-at-closure.md) R10, R18) | `0` | advisory-fee-collection R15, R26 |
 | `advisoryFeeAccruedThrough` | The last UTC day its advisory fee was accrued through; `null` before the first time and on an External account. Never after `valuedThrough`. It only moves forward | `null` | advisory-fee-accrual R17, R25 |
 | `reinvestDividends` | `false` when opened; set by `PUT /accounts/{accountId}/dividend-reinvestment`, with who last changed it and when | `false` | dividends R17 |
 | `pendingDividends` | The number of `Pending` dividend entitlements | `0` | dividends R52 |
@@ -468,3 +468,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | The account item: `valuedThrough` on either custody mode |
 | 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | The account item: `accruedAdvisoryFee`, `advisoryFeeAccruedThrough`. §8: the two routes under the Account |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | The account item: `unpaidAdvisoryFee`, the new `availableCash`, `withdrawableCash` and `accruedAdvisoryFee`. R17: the filter `hasUnpaidAdvisoryFee`. §8: the charge routes |
+| 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | The closure item gains `advisoryFeeCollected` and `advisoryFeeWaived`; the accrual row gains `billable`; `unpaidAdvisoryFee` is 0 on a closing and a Closed account (note) |

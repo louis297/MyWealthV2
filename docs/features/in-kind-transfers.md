@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-24
-last_updated: 2026-11-28
+last_updated: 2026-12-02
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -877,6 +877,7 @@ Each point states the recommendation, written into the rules above, and the alte
 
 Still open, not this slice:
 
+- A transfer out on an Account that owes an advisory fee: it lowers no cash, so nothing waits for the fee, and the Account may be left with nothing to collect from ([advisory-fee-at-closure.md](advisory-fee-at-closure.md), "Found while writing")
 - A register of a Customer's verified accounts at other brokers and registries
 - Matching an arrived movement to a transfer or an account by hand
 - A partial arrival, a transfer that comes back, and a flow that reverses a completed transfer
@@ -913,3 +914,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [tax-cost-threshold.md](tax-cost-threshold.md) | §2 Out, R25: the cost and `acquiredOn` of a transfer in are read by the tax cost |
 | 2026-11-28 | [fif-income.md](fif-income.md) | R25: for FIF income an arrival is a purchase and a departure a sale, at the market value of the day |
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R37: `bookedAt` of the transfer by R11 there |
+| 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | "Still open": a transfer out on an Account that owes an advisory fee |

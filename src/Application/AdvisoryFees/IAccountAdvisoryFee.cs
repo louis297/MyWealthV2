@@ -9,6 +9,21 @@ public interface IAccountAdvisoryFee
     /// <summary>Accrues <paramref name="account"/> through <paramref name="throughDate"/> for <paramref name="run"/>, a
     /// stored run, in one database transaction under the Account lock. Returns what it did instead of throwing.</summary>
     Task<AccruedDays> AccrueThroughAsync(Account account, DateOnly throughDate, AdvisoryFeeRun run, CancellationToken cancellationToken);
+
+    /// <summary>Advisory-fee-at-closure R2–R5: the fee step of an account closure for <paramref name="locked"/>, an
+    /// Account its caller has locked, inside the caller's database transaction, for <paramref name="run"/>, a stored run:
+    /// accrue through <paramref name="throughDate"/>, bill every row not billed yet whatever its month, and collect every
+    /// unpaid charge from the whole cash. Throws on a failure, so the request fails with it.</summary>
+    Task<ClosureFee> ChargeAtClosureAsync(Account locked, DateOnly throughDate, AdvisoryFeeRun run, CancellationToken cancellationToken);
+}
+
+/// <summary>Advisory-fee-at-closure R6, R7: what the fee step of a closure did: the rows it stored (and of those the
+/// incomplete ones), the charges it wrote, the <c>Fee</c> Transactions it posted, the amount they collected, and the
+/// unpaid advisory fee of the Account after it.</summary>
+public sealed record ClosureFee(int Accrued, int Incomplete, int ChargesCreated, int CollectionsPosted, decimal Collected, decimal Unpaid)
+{
+    /// <summary>R6: the step stored a row, wrote a charge or posted a Transaction.</summary>
+    public bool Wrote => Accrued > 0 || ChargesCreated > 0 || CollectionsPosted > 0;
 }
 
 /// <summary>What accruing one account did (R21): whether it had a day to accrue, the rows stored, how many of them are

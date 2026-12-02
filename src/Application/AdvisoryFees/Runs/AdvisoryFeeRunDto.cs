@@ -8,6 +8,7 @@ public sealed record AdvisoryFeeRunDto(
     DateOnly BillingDate,
     string Trigger,
     AdvisoryFeeRunPersonDto? RanBy,
+    Guid? AccountId,
     DateTimeOffset StartedAt,
     DateTimeOffset? CompletedAt,
     int AccountsProcessed,

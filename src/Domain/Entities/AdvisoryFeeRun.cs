@@ -2,7 +2,7 @@ namespace MyWealthV2.Domain.Entities;
 
 /// <summary>
 /// One execution of the advisory fee work for one Tenant and one through date (advisory-fee-accrual R21): the trigger,
-/// the person (none for the daily job), start and end, and the counts. Each accrual names the run that stored it. It
+/// the person (none for the daily job), the Account of a closure run, start and end, and the counts. Each accrual names the run that stored it. It
 /// never changes after it ends.
 /// </summary>
 public class AdvisoryFeeRun : BaseAuditableEntity
@@ -20,6 +20,9 @@ public class AdvisoryFeeRun : BaseAuditableEntity
     public AdvisoryFeeRunTrigger Trigger { get; private set; }
 
     public int? RanByUserId { get; private set; }
+
+    /// <summary>Advisory-fee-at-closure R6: the Account of a run with trigger <c>AccountClosure</c>; none on any other.</summary>
+    public int? AccountId { get; private set; }
 
     public DateTimeOffset StartedAt { get; private set; }
 
@@ -45,7 +48,8 @@ public class AdvisoryFeeRun : BaseAuditableEntity
         AdvisoryFeeRunTrigger trigger,
         int? ranByUserId,
         DateTimeOffset startedAt,
-        Guid? publicId = null)
+        Guid? publicId = null,
+        int? accountId = null)
     {
         if (!Enum.IsDefined(trigger))
         {
@@ -57,6 +61,12 @@ public class AdvisoryFeeRun : BaseAuditableEntity
             throw new DomainException("A scheduled run has no person; a manual run names the person who started it.");
         }
 
+        // Advisory-fee-at-closure R6: the fee step of a closure names its Account; no other run does.
+        if ((trigger == AdvisoryFeeRunTrigger.AccountClosure) != (accountId is not null))
+        {
+            throw new DomainException("A closure run names its account; no other advisory fee run does.");
+        }
+
         return new AdvisoryFeeRun
         {
             PublicId = publicId ?? Guid.NewGuid(),
@@ -64,6 +74,7 @@ public class AdvisoryFeeRun : BaseAuditableEntity
             ThroughDate = throughDate,
             Trigger = trigger,
             RanByUserId = ranByUserId,
+            AccountId = accountId,
             StartedAt = startedAt
         };
     }

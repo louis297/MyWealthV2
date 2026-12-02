@@ -20,6 +20,8 @@ namespace MyWealthV2.Application.AdvisoryFees;
 /// date moves to <c>last</c>. Then the complete months are billed (advisory-fee-collection R3–R6) and the unpaid
 /// charges are collected from the cash that is not reserved (R8–R11). A day is accrued once, a row billed once and
 /// cash taken once, whoever asks. A failure rolls the account back and is returned, not thrown (R20).
+/// Advisory-fee-at-closure R2–R5: the request of an account closure runs the same three steps for one Account inside its
+/// own transaction and lock, billing every row not billed yet and collecting from the whole cash; a failure is thrown.
 /// </summary>
 public class AccountAdvisoryFee(IApplicationDbContext db, ICurrencyCatalog currencies, TimeProvider time) : IAccountAdvisoryFee
 {
@@ -44,10 +46,14 @@ public class AccountAdvisoryFee(IApplicationDbContext db, ICurrencyCatalog curre
 
                 var accrued = await AccrueAsync(locked, throughDate, run, current => day = current, token);
                 day = null;
-                var charges = await BillAsync(locked, run, token);
-                var collections = await CollectAsync(locked, run, token);
+                var billingDate = locked.AdvisoryFeeAccruedThrough is { } accruedThrough
+                    ? BillingPeriod.LastEndOnOrBefore(accruedThrough)
+                    : (DateOnly?)null;
+                var charges = billingDate is null ? 0 : await BillAsync(locked, run, billingDate, token);
+                var collections = await CollectAsync(locked, run, null, token);
                 result = new AccruedDays(
-                    accrued.HadDays, accrued.Accrued, accrued.Incomplete, ChargesCreated: charges, CollectionsPosted: collections);
+                    accrued.HadDays, accrued.Accrued, accrued.Incomplete, ChargesCreated: charges,
+                    CollectionsPosted: collections.Posted);
             }, cancellationToken);
             return result;
         }
@@ -56,6 +62,19 @@ public class AccountAdvisoryFee(IApplicationDbContext db, ICurrencyCatalog curre
             db.ClearTrackedChanges();
             return new AccruedDays(true, 0, 0, day, exception);
         }
+    }
+
+    public async Task<ClosureFee> ChargeAtClosureAsync(
+        Account locked, DateOnly throughDate, AdvisoryFeeRun run, CancellationToken cancellationToken)
+    {
+        // R3: through the last final day, so through valuedThrough, from stored valuations only.
+        var accrued = await AccrueAsync(locked, throughDate, run, _ => { }, cancellationToken);
+        // R4: every row not billed yet, whatever its month; the billing date of advisory-fee-collection R3 is not applied.
+        var charges = await BillAsync(locked, run, null, cancellationToken);
+        // R5: nothing is reserved, because account-closure R5 refuses a closure with an open withdrawal or a live order.
+        var collections = await CollectAsync(locked, run, 0m, cancellationToken);
+        return new ClosureFee(
+            accrued.Accrued, accrued.Incomplete, charges, collections.Posted, collections.Collected, collections.Unpaid);
     }
 
     /// <summary>Advisory-fee-accrual R17: the days of the account through <paramref name="throughDate"/>.</summary>
@@ -126,23 +145,18 @@ public class AccountAdvisoryFee(IApplicationDbContext db, ICurrencyCatalog curre
     /// <summary>
     /// Advisory-fee-collection R3–R6: every row of the account with no charge, a day on or before the billing date and
     /// after the latest completed closure, in one charge; none when there is no row or the sum rounds to 0, and then
-    /// the rows stay. Returns the number of charges written.
+    /// the rows stay. Without a billing date every such row, whatever its month (advisory-fee-at-closure R4, R13).
+    /// Returns the number of charges written.
     /// </summary>
-    private async Task<int> BillAsync(Account locked, AdvisoryFeeRun run, CancellationToken token)
+    private async Task<int> BillAsync(Account locked, AdvisoryFeeRun run, DateOnly? billingDate, CancellationToken token)
     {
-        if (locked.AdvisoryFeeAccruedThrough is not { } accruedThrough)
-        {
-            return 0;
-        }
-
-        var billingDate = BillingPeriod.LastEndOnOrBefore(accruedThrough);
         var closures = await ValuationDays.LastClosuresAsync(db, locked.TenantId, [locked.Id], token);
         var closedOn = closures.GetValueOrDefault(locked.Id) is { } completedAt ? LedgerDay.Of(completedAt) : (DateOnly?)null;
         var rows = (await db.AdvisoryFeeAccruals.IgnoreQueryFilters()
                 .Where(row => row.TenantId == locked.TenantId
                               && row.AccountId == locked.Id
                               && row.AdvisoryFeeChargeId == null
-                              && row.Date <= billingDate)
+                              && (billingDate == null || row.Date <= billingDate))
                 .OrderBy(row => row.Date)
                 .ToListAsync(token))
             .Where(row => closedOn is null || row.Date > closedOn)
@@ -168,9 +182,11 @@ public class AccountAdvisoryFee(IApplicationDbContext db, ICurrencyCatalog curre
     /// <summary>
     /// Advisory-fee-collection R8–R11: the collectable cash, read once, pays the charges with an unpaid part, the oldest
     /// first, each with its own <c>Fee</c> Transaction booked at the platform time, until none is left. Returns the
-    /// number of Transactions posted.
+    /// number of Transactions posted, the amount they collected and the unpaid advisory fee left after them. The reserved
+    /// cash is read when <paramref name="reserved"/> is null.
     /// </summary>
-    private async Task<int> CollectAsync(Account locked, AdvisoryFeeRun run, CancellationToken token)
+    private async Task<(int Posted, decimal Collected, decimal Unpaid)> CollectAsync(
+        Account locked, AdvisoryFeeRun run, decimal? reserved, CancellationToken token)
     {
         var charges = await db.AdvisoryFeeCharges.IgnoreQueryFilters()
             .Where(charge => charge.TenantId == locked.TenantId
@@ -181,13 +197,16 @@ public class AccountAdvisoryFee(IApplicationDbContext db, ICurrencyCatalog curre
             .ToListAsync(token);
         if (charges.Count == 0)
         {
-            return 0;
+            return (0, 0m, 0m);
         }
 
         var places = currencies.TryGet(locked.Currency)?.DecimalPlaces ?? 2;
         var left = AvailableCash.Collectable(
-            await TransactionCash.SumAsync(db, locked.Id, token), await AccountCash.ReservedAsync(db, locked.Id, token), places);
+            await TransactionCash.SumAsync(db, locked.Id, token),
+            reserved ?? await AccountCash.ReservedAsync(db, locked.Id, token),
+            places);
         var posted = 0;
+        var collected = 0m;
         foreach (var charge in charges)
         {
             var amount = Math.Min(charge.Unpaid, left);
@@ -209,11 +228,12 @@ public class AccountAdvisoryFee(IApplicationDbContext db, ICurrencyCatalog curre
             db.Transactions.Add(fee);
             charge.Collect(amount);
             left -= amount;
+            collected += amount;
             posted++;
         }
 
         await db.SaveChangesAsync(token);
-        return posted;
+        return (posted, collected, charges.Sum(charge => charge.Unpaid));
     }
 
     /// <summary>R17, R19: the first day the account may be accrued for.</summary>
