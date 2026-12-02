@@ -57,6 +57,17 @@ export function closureAmounts(cashBalance: number, decimalPlaces: number | unde
   return { payout: payoutUnits / 10000, remainder: (units - payoutUnits) / 10000 };
 }
 
+/** adviser-portal-advisory-fees FA30: the advisory fee a closure takes first, the payout after it, and what the cash
+ * may not cover. Stub. */
+export function advisoryFeeEstimate(
+  _cashBalance: number,
+  _accruedAdvisoryFee: number,
+  _unpaidAdvisoryFee: number,
+  _decimalPlaces: number | undefined,
+) {
+  return { fee: 0, payout: 0, shortfall: 0 };
+}
+
 /** D44 (withdrawals R47): a Custodial account of another Customer is not a transfer destination. */
 export const anotherCustomer = "Another customer";
 
