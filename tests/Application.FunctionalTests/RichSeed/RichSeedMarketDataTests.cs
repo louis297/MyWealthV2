@@ -1,0 +1,147 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Infrastructure.Data;
+using MyWealthV2.Infrastructure.Data.Entities;
+using MyWealthV2.Infrastructure.Data.RichSeeding;
+using MyWealthV2.Infrastructure.Identity;
+using RichSeedRunner = MyWealthV2.Infrastructure.Data.RichSeeding.RichSeed;
+
+namespace MyWealthV2.Application.FunctionalTests.RichSeed;
+
+// rich-demo-seed R22: a price per weekday and a rate per day over the seed window, only where no row exists.
+[Parallelizable]
+public class RichSeedMarketDataTests : TestBase
+{
+    private static readonly RichSeedSettings Small = new(RichSeedSettings.DefaultSeed, 0.125m);
+    private static readonly DateOnly OpeningDay = new(2026, 1, 1);
+
+    [SetUp]
+    public async Task SeedTheDemoFirm()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        await DevelopmentIdentitySeeder.SeedFirmsAsync(scope.ServiceProvider, CancellationToken.None);
+        await TestSeed.SeedAsync(scope.ServiceProvider, CancellationToken.None);
+    }
+
+    [Test]
+    public async Task Run_WritesAPriceForEveryWeekdayOfTheWindow_ForEachPricedDemoInstrument()
+    {
+        var window = SeedWindow.StartingAt(DateTimeOffset.UtcNow);
+
+        await RunAsync();
+
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var priced = await PricedDemoInstrumentsAsync(db);
+        priced.ShouldNotBeEmpty();
+        var weekdays = Days(window).Where(day => day.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday).ToList();
+        foreach (var instrument in priced)
+        {
+            var days = await db.InstrumentPrices.AsNoTracking()
+                .Where(row => row.InstrumentId == instrument.Id && row.AsOfDate >= window.From && row.AsOfDate <= window.To)
+                .Select(row => row.AsOfDate)
+                .ToListAsync();
+            days.Order().ToList().ShouldBe(weekdays, $"{instrument.Symbol} has a price for each weekday");
+        }
+    }
+
+    [Test]
+    public async Task Run_KeepsEveryPriceWithinFortyPercentOfItsOpening()
+    {
+        await RunAsync();
+
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        foreach (var instrument in await PricedDemoInstrumentsAsync(db))
+        {
+            var opening = await db.InstrumentPrices.AsNoTracking()
+                .Where(row => row.InstrumentId == instrument.Id && row.AsOfDate == OpeningDay)
+                .Select(row => row.Price)
+                .SingleAsync();
+            var prices = await db.InstrumentPrices.AsNoTracking()
+                .Where(row => row.InstrumentId == instrument.Id)
+                .Select(row => row.Price)
+                .ToListAsync();
+            prices.ShouldAllBe(price => price >= opening * 0.6m - 0.01m && price <= opening * 1.4m + 0.01m);
+        }
+    }
+
+    [Test]
+    public async Task Run_WritesARateForEveryDayOfTheWindow_ForEachSeededPair()
+    {
+        var window = SeedWindow.StartingAt(DateTimeOffset.UtcNow);
+
+        await RunAsync();
+
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var pairs = await db.FxRates.AsNoTracking()
+            .Where(row => row.AsOfDate == OpeningDay)
+            .Select(row => new { row.BaseCurrency, row.QuoteCurrency })
+            .ToListAsync();
+        pairs.ShouldNotBeEmpty();
+        foreach (var pair in pairs)
+        {
+            var days = await db.FxRates.AsNoTracking()
+                .Where(row => row.BaseCurrency == pair.BaseCurrency && row.QuoteCurrency == pair.QuoteCurrency
+                    && row.AsOfDate >= window.From && row.AsOfDate <= window.To)
+                .Select(row => row.AsOfDate)
+                .ToListAsync();
+            days.Order().ToList().ShouldBe(Days(window).ToList(), $"{pair.BaseCurrency}/{pair.QuoteCurrency} has a rate for each day");
+        }
+    }
+
+    [Test]
+    public async Task Run_KeepsAPriceAlreadyStored()
+    {
+        var window = SeedWindow.StartingAt(DateTimeOffset.UtcNow);
+        var day = Days(window).First(day => day.DayOfWeek == DayOfWeek.Wednesday && day > new DateOnly(2026, 4, 1));
+        int instrumentId;
+        using (var scope = FunctionalTestSetup.ScopeFactory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            instrumentId = (await PricedDemoInstrumentsAsync(db)).First().Id;
+            db.InstrumentPrices.Add(new InstrumentPrice
+            {
+                InstrumentId = instrumentId,
+                Price = 123.45m,
+                AsOfDate = day,
+                Source = "EODHD",
+                FetchedAt = DateTimeOffset.UtcNow
+            });
+            await db.SaveChangesAsync();
+        }
+
+        await RunAsync();
+
+        using (var scope = FunctionalTestSetup.ScopeFactory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            (await db.InstrumentPrices.AsNoTracking()
+                    .Where(row => row.InstrumentId == instrumentId && row.AsOfDate == day)
+                    .Select(row => row.Price)
+                    .ToListAsync())
+                .ShouldBe([123.45m]);
+        }
+    }
+
+    private static Task<RichSeedResult> RunAsync() =>
+        RichSeedRunner.RunAsync(FunctionalTestSetup.WebApiServices, isDevelopment: true, Small, CancellationToken.None);
+
+    private static IEnumerable<DateOnly> Days(SeedWindow window)
+    {
+        for (var day = window.From; day <= window.To; day = day.AddDays(1))
+        {
+            yield return day;
+        }
+    }
+
+    /// <summary>The active demo instruments with a price on 2026-01-01, the day TestSeed writes the opening prices.</summary>
+    private static Task<List<Instrument>> PricedDemoInstrumentsAsync(ApplicationDbContext db) =>
+        db.Instruments.AsNoTracking()
+            .Where(instrument => instrument.IsActive
+                && db.Tenants.Any(tenant => tenant.Id == instrument.TenantId && tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode)
+                && db.InstrumentPrices.Any(price => price.InstrumentId == instrument.Id && price.AsOfDate == OpeningDay))
+            .ToListAsync();
+}
