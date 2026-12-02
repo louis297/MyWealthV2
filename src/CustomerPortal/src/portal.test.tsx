@@ -94,6 +94,9 @@ function renderAt(
     valuations?: unknown;
     requestReport?: () => Response;
     taxYear?: () => Response | Promise<Response>;
+    advisorySchedule?: unknown;
+    advisoryCharges?: (params: URLSearchParams) => unknown;
+    closureItem?: unknown;
   } = {},
 ) {
   const accounts = options.accounts ?? [
@@ -121,6 +124,18 @@ function renderAt(
     }
     if (url.endsWith("/users/me")) {
       return json(person);
+    }
+    if (url.includes("/accounts/account-1/advisory-fee-schedule")) {
+      return options.advisorySchedule ? json(options.advisorySchedule) : new Response("", { status: 404 });
+    }
+    if (url.includes("/accounts/account-1/advisory-fee-charges")) {
+      const params = new URL(url, "http://localhost").searchParams;
+      return options.advisoryCharges
+        ? json(options.advisoryCharges(params))
+        : json({ items: [], page: 1, pageSize: 12, totalCount: 0 });
+    }
+    if (url.includes("/accounts/account-1/closures/")) {
+      return options.closureItem ? json(options.closureItem) : new Response("", { status: 404 });
     }
     if (url.includes("/net-worth/funds-under-management")) {
       return options.series ? json(options.series) : new Response("", { status: 404 });
@@ -2162,3 +2177,61 @@ describe("Customer Portal closed tax year in the tax year form (C60)", () => {
     expect(JSON.parse(raw)).toEqual({ reportId: fifReportId, parameters: { customerId: me.id, taxYear: 2026 } });
   });
 });
+
+describe("Customer Portal advisory fees (customer-portal-advisory-fees C61–C67)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("location", {
+      origin: "http://localhost:3000",
+      pathname: "/accounts/account-1",
+      search: "",
+      href: "http://localhost:3000/accounts/account-1",
+      assign: vi.fn(),
+    });
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+  });
+
+  const custodialNzd = { type: "Brokerage", currency: "NZD", depositReference: "K7M3Q9PXB" };
+  const owedLine = "The advisory fee you owe is taken off first. It is paid from the next money that comes into this account.";
+
+  it("shows the advisory fee owed after Reserved, with both sentences while nothing can be withdrawn, as A on 3 May (C61)", async () => {
+    renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: { ...custodialNzd, unpaidAdvisoryFee: 195.89 },
+      cash: { currency: "NZD", cashBalance: 0, reservedCash: 0, availableCash: -195.89, withdrawableCash: 0, unpaidAdvisoryFee: 195.89 },
+    });
+
+    expect(await screen.findByText("Advisory fee owed")).toBeInTheDocument();
+    expect(screen.getByText("195.89 NZD")).toBeInTheDocument();
+    const labels = [...document.querySelectorAll("dt")].map((item) => item.textContent);
+    expect(labels.indexOf("Advisory fee owed")).toBeLessThan(labels.indexOf("Available to withdraw"));
+    expect(screen.getByText(owedLine)).toBeInTheDocument();
+    expect(screen.getByText("Until then nothing can be withdrawn.")).toBeInTheDocument();
+  });
+
+  it("keeps the first sentence alone once something can be withdrawn, after the deposit of A (C61)", async () => {
+    renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: { ...custodialNzd, unpaidAdvisoryFee: 195.89 },
+      cash: { currency: "NZD", cashBalance: 1000, reservedCash: 0, availableCash: 804.11, withdrawableCash: 804.11, unpaidAdvisoryFee: 195.89 },
+    });
+
+    expect(await screen.findByText(owedLine)).toBeInTheDocument();
+    expect(screen.getByText("804.11 NZD")).toBeInTheDocument();
+    expect(screen.queryByText("Until then nothing can be withdrawn.")).not.toBeInTheDocument();
+  });
+
+  it("shows neither the row nor the line when nothing is owed (C61)", async () => {
+    renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: custodialNzd,
+      cash: { currency: "NZD", cashBalance: 1000, reservedCash: 0, availableCash: 1000, withdrawableCash: 1000, unpaidAdvisoryFee: 0 },
+    });
+
+    expect(await screen.findByText("Available to withdraw")).toBeInTheDocument();
+    expect(screen.queryByText("Advisory fee owed")).not.toBeInTheDocument();
+    expect(screen.queryByText(owedLine)).not.toBeInTheDocument();
+  });
+});
+
