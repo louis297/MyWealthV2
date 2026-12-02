@@ -2487,5 +2487,48 @@ describe("Customer Portal advisory fees (customer-portal-advisory-fees C61–C67
     const fee = await feeSection();
     expect(await fee.findByText("No fee has been charged yet.")).toBeInTheDocument();
   });
+
+  function feeRow(id: string, amount: number, advisoryFee: Record<string, unknown> | null) {
+    return {
+      id,
+      type: "Fee",
+      bookedAt: "2027-05-02T13:30:02Z",
+      memo: "Advisory fee",
+      source: { kind: "AdvisoryFeeRun", id: "run" },
+      cash: [{ accountId: "account-1", role: "Fee", amount, currency: "NZD" }],
+      security: [],
+      advisoryFee,
+    };
+  }
+
+  it("labels an advisory fee with its period, and a part of a fee with the fee it is part of (C65)", async () => {
+    const april = { chargeId: "chg-a1", periodFrom: "2027-04-01", periodTo: "2027-04-30", days: 30, chargeAmount: 595.89 };
+    renderAt(
+      "/accounts/account-1",
+      me,
+      [
+        feeRow("fee-2", -195.89, april),
+        feeRow("fee-1", -400, april),
+        feeRow("fee-3", -615.96, { chargeId: "chg-a2", periodFrom: "2027-05-01", periodTo: "2027-05-31", days: 31, chargeAmount: 615.96 }),
+        feeRow("fee-4", -10, null),
+      ],
+      "Custodial",
+      { account: custodialNzd },
+    );
+
+    const part = within((await screen.findByText("-400 NZD")).closest("tr") as HTMLElement);
+    expect(part.getByText("Advisory fee")).toBeInTheDocument();
+    expect(part.getByText("For 2027-04-01 to 2027-04-30")).toBeInTheDocument();
+    expect(part.getByText("Part of a fee of 595.89 NZD.")).toBeInTheDocument();
+    const rest = within(screen.getByText("-195.89 NZD").closest("tr") as HTMLElement);
+    expect(rest.getByText("For 2027-04-01 to 2027-04-30")).toBeInTheDocument();
+    const whole = within(screen.getByText("-615.96 NZD").closest("tr") as HTMLElement);
+    expect(whole.getByText("Advisory fee")).toBeInTheDocument();
+    expect(whole.getByText("For 2027-05-01 to 2027-05-31")).toBeInTheDocument();
+    expect(whole.queryByText(/Part of a fee/)).not.toBeInTheDocument();
+    const other = within(screen.getByText("-10 NZD").closest("tr") as HTMLElement);
+    expect(other.getByText("Fee")).toBeInTheDocument();
+    expect(other.queryByText(/^For /)).not.toBeInTheDocument();
+  });
 });
 
