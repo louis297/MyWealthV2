@@ -120,7 +120,8 @@ describe("advisory fee preview (adviser-portal-advisory-fees FA13)", () => {
     fireEvent.click(third.getByRole("button", { name: "Show bands for 1,000,000.00 NZD" }));
     const bands = within(screen.getByRole("table", { name: "Bands for 1,000,000.00 NZD" }));
     const second = within(bands.getByText("0.75%").closest("tr") as HTMLElement);
-    expect(second.getByText("500,000.00 NZD")).toBeInTheDocument();
+    // From and slice are both 500,000.00.
+    expect(second.getAllByText("500,000.00 NZD")).toHaveLength(2);
     expect(second.getByText("2,250.00 NZD")).toBeInTheDocument();
     expect(
       screen.getByText("A real day is charged on the stored value of the account on that day. This is not a quote."),

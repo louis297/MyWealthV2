@@ -6,6 +6,7 @@ import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { AdvisoryFeePreviewPanel, useAdvisoryFeePreview } from "@/features/advisoryFees/AdvisoryFeePreview";
 import { useDeleteAdvisoryScheduleMutation, useGetAdvisoryScheduleQuery } from "@/features/advisoryFees/advisoryFeesApi";
 import { advisoryInEffectMessage, advisoryTabLine } from "@/features/advisoryFees/advisoryFeeText";
 import { isNotFound } from "@/features/advisoryFees/problems";
@@ -27,6 +28,7 @@ export function AdvisoryScheduleDetailPage() {
   const [refused, setRefused] = useState(false);
   const [messages, setMessages] = useState<string[]>([]);
   const data = schedule.data;
+  const preview = useAdvisoryFeePreview(data ? { currency: data.currency, bands: data.bands } : null);
 
   async function onDelete() {
     if (!data) {
@@ -111,6 +113,7 @@ export function AdvisoryScheduleDetailPage() {
           </Table>
         </CardContent>
       </Card>
+      <AdvisoryFeePreviewPanel preview={preview} decimalPlaces={places} />
     </Page>
   );
 }

@@ -5,15 +5,34 @@ import { Card, CardContent } from "@/components/ui/card";
 import { FieldDescription, FieldError, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SelectItem } from "@/components/ui/select";
+import {
+  AdvisoryFeePreviewPanel,
+  type AdvisoryPreviewSchedule,
+  useAdvisoryFeePreview,
+} from "@/features/advisoryFees/AdvisoryFeePreview";
 import { advisoryChargedFromLine, advisoryUtcDaysHelp } from "@/features/advisoryFees/advisoryFeeText";
 import {
   advisoryDraftErrors,
+  advisoryDraftValues,
   type AdvisoryScheduleDraft,
 } from "@/features/advisoryFees/advisoryScheduleDraft";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { type DraftBand, type FieldErrors, hasErrors, maxBands } from "@/features/fees/scheduleDraft";
 import { nextDay, todayUtc } from "@/features/fees/scheduleState";
 import { FormField } from "@/features/fees/TradeScheduleForm";
+
+/** The form values the preview sends, or null while the schedule fields fail the form's checks (FA13). */
+function previewSchedule(
+  draft: AdvisoryScheduleDraft,
+  decimalPlaces: number | undefined,
+  earliest: string,
+): AdvisoryPreviewSchedule | null {
+  if (hasErrors(advisoryDraftErrors(draft, { decimalPlaces, earliest, required: true, effectiveFrom: false }))) {
+    return null;
+  }
+  const { currency, bands } = advisoryDraftValues(draft);
+  return { currency, bands };
+}
 
 /**
  * The create / edit form of one advisory fee schedule (adviser-portal-advisory-fees "Create / edit form"): the band
@@ -44,9 +63,10 @@ export function AdvisoryScheduleForm({
   const decimalPlaces = currencies.data?.find((item) => item.code === draft.currency)?.decimalPlaces;
   const earliest = nextDay(todayUtc());
   const ownErrors = advisoryDraftErrors(draft, { decimalPlaces, earliest, required: submitted, effectiveFrom: true });
+  const preview = useAdvisoryFeePreview(previewSchedule(draft, decimalPlaces, earliest));
 
   function errorsFor(key: string) {
-    return ownErrors[key] ?? serverErrors[key];
+    return ownErrors[key] ?? serverErrors[key] ?? preview.fieldErrors[key];
   }
 
   function updateBand(key: string, patch: Partial<DraftBand>) {
@@ -180,6 +200,7 @@ export function AdvisoryScheduleForm({
                 <p className="text-sm text-muted-foreground">A schedule can have at most 10 bands.</p>
               )}
             </FieldSet>
+            <AdvisoryFeePreviewPanel preview={preview} decimalPlaces={decimalPlaces} />
             <Muted>{advisoryChargedFromLine}</Muted>
             <Button type="submit" className="self-start" disabled={submitDisabled}>
               {submitLabel}
