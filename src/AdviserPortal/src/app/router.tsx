@@ -14,6 +14,7 @@ import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { CreateTradeSchedulePage } from "@/features/fees/CreateTradeSchedulePage";
 import { EditTradeSchedulePage } from "@/features/fees/EditTradeSchedulePage";
 import { FeesTradePage } from "@/features/fees/FeesTradePage";
+import { FeesAdvisoryPage } from "@/features/advisoryFees/FeesAdvisoryPage";
 import { TradeScheduleDetailPage } from "@/features/fees/TradeScheduleDetailPage";
 import { InterestRateFormPage } from "@/features/interest/InterestRateFormPage";
 import { InterestRatesPage } from "@/features/interest/InterestRatesPage";
@@ -111,6 +112,7 @@ export const appRoutes: RouteObject[] = [
               { index: true, element: <Navigate to="/fees/trade" replace /> },
               { path: "trade", element: <FeesTradePage /> },
               { path: "trade/:id", element: <TradeScheduleDetailPage /> },
+              { path: "advisory", element: <FeesAdvisoryPage /> },
               {
                 element: <RoleGate allow={[roles.tenantAdmin]} />,
                 children: [
