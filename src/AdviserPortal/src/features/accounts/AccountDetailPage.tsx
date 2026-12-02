@@ -58,6 +58,7 @@ import { BookedAtCell } from "@/features/transactions/BookedAtCell";
 import { accruedInterestNote } from "@/features/interest/interestText";
 import { AdvisoryFeeSection } from "@/features/advisoryFees/AdvisoryFeeSection";
 import { availableBelowZeroLine } from "@/features/advisoryFees/advisoryFeeText";
+import { useGetAccountClosureQuery } from "@/features/advisoryFees/advisoryFeesApi";
 import { cn } from "cn";
 
 function isStatus(error: unknown, status: number) {
@@ -145,6 +146,16 @@ export function AccountDetailPage() {
   const closureWithdrawal = useGetWithdrawalQuery(account.data?.closure?.withdrawalId ?? "", {
     skip: !closing || !account.data?.closure?.withdrawalId,
   });
+  // adviser-portal-advisory-fees FA33: the fee a closure took and waived, from the closure item.
+  const closureForFee = account.data?.closure;
+  const closureFee = useGetAccountClosureQuery(
+    { accountId: id ?? "", closureId: closureForFee?.id ?? "" },
+    {
+      skip:
+        !closureForFee ||
+        !(closureForFee.status === "InProgress" || (account.data?.status === "Closed" && closureForFee.status === "Completed")),
+    },
+  );
   // P13: only an Open Custodial account can hold a portfolio (custody-modes R14).
   const eligible = Boolean(account.data && account.data.status === "Open" && isCustodial(account.data));
   const assignment = useGetAccountPortfolioQuery(id ?? "", { skip: !id || !eligible });
@@ -337,6 +348,9 @@ export function AccountDetailPage() {
                 closureWithdrawal.data ? withdrawalStatusLabel(closureWithdrawal.data.status) : "…"
               }). The account accepts no new activity.`}
             </p>
+            {(closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
+              <p>{`An advisory fee of ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, data.currency, places)} was taken first.`}</p>
+            ) : null}
             {data.closure.withdrawalId ? (
               <Link to={`/withdrawals/${data.closure.withdrawalId}`} className={recordLinkClass}>
                 View the withdrawal
@@ -345,7 +359,17 @@ export function AccountDetailPage() {
           </CardContent>
         </Card>
       ) : null}
-      {closedByClosure ? <p className="text-muted-foreground text-sm">{`Closed by account closure on ${closedByClosure}`}</p> : null}
+      {closedByClosure ? (
+        <div className="text-muted-foreground text-sm">
+          <p>{`Closed by account closure on ${closedByClosure}`}</p>
+          {(closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
+            <p>{`Advisory fee taken at the closure: ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, data.currency, places)}.`}</p>
+          ) : null}
+          {(closureFee.data?.advisoryFeeWaived ?? 0) > 0 ? (
+            <p>{`Advisory fee waived at the closure: ${formatMoney(closureFee.data?.advisoryFeeWaived ?? 0, data.currency, places)}.`}</p>
+          ) : null}
+        </div>
+      ) : null}
       {actions.length > 0 || withdrawable ? (
         <nav aria-label="Transaction actions" className="flex flex-wrap gap-2">
           {withdrawable && (data.type === "Brokerage" || data.type === "Other") ? (
