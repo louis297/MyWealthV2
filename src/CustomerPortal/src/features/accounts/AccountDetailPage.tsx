@@ -1,5 +1,6 @@
 import { Link, useParams } from "react-router";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
+import { AdvisoryFeeSection } from "@/features/accounts/AdvisoryFeeSection";
 import { DetailGrid, DetailItem, Muted, Page, PageHeading, Section, StatusBadge } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -388,6 +389,8 @@ export function AccountDetailPage() {
         </CardContent>
       </Card>
       {custodial || account.data.valuedThrough ? <AccountValueSection account={account.data} /> : null}
+      {/* customer-portal-advisory-fees C62: after the value chart and before "How to pay in". */}
+      {custodial ? <AdvisoryFeeSection account={account.data} /> : null}
       {payable ? (
         <Section title="How to pay in">
           {instructions.data ? (
