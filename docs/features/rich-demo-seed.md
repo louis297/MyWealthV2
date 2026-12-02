@@ -66,7 +66,7 @@ The rule that distinguishes this slice: the rich seed produces data only through
 
 1. As a developer designing the portals, I start one resource and then another, and every list page of the Adviser Portal and the Customer Portal has rows, more than one page where a list pages, and each status of its workflow.
 2. As a developer, the funds under management chart and each account's value chart show a year of movement in both the Adviser Portal and the Customer Portal.
-3. As a developer, I see what the pages do with long names, names with diacritics or CJK characters, amounts in the billions, negative balances and an amount in JPY.
+3. As a developer, I see what the pages do with long names, names with diacritics or CJK characters, amounts in the billions, a balance of 0 and an amount in JPY.
 4. As a developer, two screenshots taken on two fresh databases on the same day show the same data, so a before-and-after comparison shows only the design change.
 5. As a developer, I start the seed twice by mistake and nothing changes the second time.
 
@@ -106,11 +106,11 @@ The rule that distinguishes this slice: the rich seed produces data only through
 
 | ID | Rule |
 | --- | --- |
-| R14 | **Accounts.** Each Customer gets one to four Accounts with `CreateAccount`, created by their Adviser: every account type (`Bank`, `Cash`, `Brokerage`, `Other`, `Property`, `Credit`), every currency of the demo catalog (NZD, AUD, USD, EUR, GBP, JPY), and one closed Account per five Customers. Most are External. |
+| R14 | **Accounts.** Each Customer gets one to four Accounts with `CreateAccount`, created by their Adviser: every account type a person can open (`Bank`, `Cash`, `Brokerage`, `Other`; accounts R8 still refuses `Property` and `Credit`), every currency of the demo catalog (NZD, AUD, USD, EUR, GBP, JPY), and one closed Account per five Customers, closed with `CloseAccount` after its cash is moved out. Every active Customer has an NZD bank account. Most are External. |
 | R15 | **History through the commands.** Every Transaction of an External account is created with `CreateTransaction`, `CreateDividend`, `CreateInternalTransfer` or `CreateFxConversion` by the Account's Adviser, with a `bookedAt` in the seed window. They pass the entry check and end with the ledger replay as any hand entry does ([backdated-entries.md](backdated-entries.md)). |
-| R16 | **Shape of the history.** A brokerage account starts with a `TransferIn` and `OpeningHoldings` near the start of the window, then buys and sells monthly, receives dividends, and has one `Split` or `Bonus` in the year. A bank account has monthly income and spending. A `Credit` account carries a negative balance. A `Property` account holds one value. About 1,500 Transactions at scale 1, so the Transactions list pages and an Account's activity is long. |
+| R16 | **Shape of the history.** A brokerage account starts with a `TransferIn` and `OpeningHoldings` near the start of the window, then buys and sells monthly, receives dividends, and has one `Split` or `Bonus` in the year. A bank account has monthly income and spending, and moves money into the Customer's NZD brokerage and converts some into the Customer's USD account (the seeded rates are to and from USD). No balance goes below 0: the entry check refuses it, and no account type that may be negative can be opened yet. About 1,500 Transactions at scale 1, so the Transactions list pages and an Account's activity is long. |
 | R17 | **Edge amounts.** At least one Account above 1,000,000,000 in its currency (a JPY brokerage), one above 10,000,000 in USD, one with a balance of exactly 0, and amounts with cents that do not round to whole units. |
-| R18 | **Out of order.** A few Transactions are created after a later one on the same holding, so each causes a ledger replay with the cause `Entry`, and three are reversed with `ReverseTransaction`. The Ledger replay records page and reversed rows then have content. |
+| R18 | **Out of order.** Up to three `StockIn`s are created after every other entry, each dated two days before the first `Sell` of a holding with no split or bonus, so each causes a ledger replay with the cause `Entry`; and three transfers out of bank accounts are reversed with `ReverseTransaction`. The Ledger replay records page and reversed rows then have content. |
 
 ### 4.5 Custodial accounts and their history
 

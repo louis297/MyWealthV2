@@ -178,10 +178,11 @@ public class RichSeedExternalPlanTests
         }
     }
 
+    // Compared as JSON: a record compares its Holdings list by reference.
     [Test]
     public void SameSettings_GiveTheSamePlan()
     {
-        Plan(Full).Entries.ShouldBe(Plan(Full).Entries);
-        Plan(Full).Accounts.ShouldBe(Plan(Full).Accounts);
+        System.Text.Json.JsonSerializer.Serialize(Plan(Full))
+            .ShouldBe(System.Text.Json.JsonSerializer.Serialize(Plan(Full)));
     }
 }
