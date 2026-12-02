@@ -72,6 +72,10 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedRequestsChecks.Run_LeavesAdjustmentsInEachStatus_ApprovedByTheSecondTenantAdmin();
         await RichSeedRequestsChecks.Run_LeavesInKindTransfersInEachStatus();
 
+        await RichSeedTradingChecks.Run_AssignsTheCustodialAccountsToTwoPortfolios();
+        await RichSeedTradingChecks.Run_LeavesARebalanceProposed_OneCancelled_AndOneConfirmed();
+        await RichSeedTradingChecks.Run_PlacesAnOrderByHand_AndCancelsAnother();
+
         // R5 (tenants R17): demo2 is untouched.
         (await RichSeedPeopleChecks.EmailsOfAsync(DevelopmentIdentitySeeder.SecondTenantCode)).ShouldBe(demo2);
 
