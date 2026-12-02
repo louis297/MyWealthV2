@@ -11,7 +11,7 @@ import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { bandsText } from "@/features/fees/feeText";
 import { FeesTabs } from "@/features/fees/FeesTabs";
 import { todayUtc } from "@/features/fees/scheduleState";
-import { canManageFees } from "@/features/session/roles";
+import { canManageFees, canReadAdvisoryFeeRuns } from "@/features/session/roles";
 import { cn } from "cn";
 
 function byCurrency(items: AdvisoryFeeSchedule[]) {
@@ -42,11 +42,18 @@ export function FeesAdvisoryPage() {
         title="Fees"
         description={advisoryTabLine}
         actions={
-          canManageFees(role) ? (
-            <Link to="/fees/advisory/new" className={cn(buttonVariants({ size: "sm" }))}>
-              New schedule
-            </Link>
-          ) : null
+          <>
+            {canReadAdvisoryFeeRuns(role) ? (
+              <Link to="/fees/advisory-runs" className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+                Advisory fee runs
+              </Link>
+            ) : null}
+            {canManageFees(role) ? (
+              <Link to="/fees/advisory/new" className={cn(buttonVariants({ size: "sm" }))}>
+                New schedule
+              </Link>
+            ) : null}
+          </>
         }
       />
       <FeesTabs />

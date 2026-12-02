@@ -16,3 +16,10 @@ export const advisoryChargedFromLine =
 
 /** FA8: a stale rowVersion. */
 export const staleScheduleMessage = "Someone else changed this schedule. Reload to see the latest version.";
+
+/** FA15, FA16: the note above the runs and on a run page. */
+export const advisoryRunsNote =
+  "The daily run works out each day two days later, when the value of that day is stored. The run of the 2nd bills the month before. Every run collects what is unpaid from cash that is not reserved.";
+
+/** FA17: the sentence of a 403 on the runs. */
+export const advisoryRunsForbidden = "Only a firm administrator can see advisory fee runs.";

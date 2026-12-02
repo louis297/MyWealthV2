@@ -110,6 +110,7 @@ describe("advisory fee runs (adviser-portal-advisory-fees FA15–FA17)", () => {
     const { requests } = renderFees(feeUser(), routes, "/fees/advisory-runs", serve());
 
     const table = await screen.findByRole("table", { name: "Advisory fee runs" });
+    await within(table).findByRole("link", { name: "2027-04-30" });
     expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
       "Through",
       "Trigger",
