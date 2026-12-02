@@ -200,6 +200,7 @@ internal static class AdvisoryFeeRunReader
                 run.RanByUserId is { } id && people.TryGetValue(id, out var person)
                     ? new AdvisoryFeeRunPersonDto(person.PublicId, person.Name)
                     : null,
+                null,
                 run.StartedAt,
                 run.CompletedAt,
                 run.AccountsProcessed,

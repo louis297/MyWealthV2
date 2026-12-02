@@ -36,7 +36,7 @@ public class GetAdvisoryFeeAccrualsTests : TestBase
             .ShouldBe((1, 20, 4));
         var items = page.GetProperty("items").EnumerateArray().ToList();
         items[0].EnumerateObject().Select(property => property.Name)
-            .ShouldBe(["date", "value", "complete", "ratePercent", "scheduleId", "amount", "chargeId"]);
+            .ShouldBe(["date", "value", "complete", "ratePercent", "scheduleId", "amount", "chargeId", "billable"]);
         items.Select(item => item.GetProperty("date").GetString())
             .ShouldBe(new[] { Day(2, 12), Day(2, 11), Day(2, 10), Day(2, 9) }.Select(day => (string?)day.ToString("yyyy-MM-dd")));
         items.Select(item => (item.GetProperty("value").GetDecimal(), item.GetProperty("complete").GetBoolean(),
@@ -137,6 +137,39 @@ public class GetAdvisoryFeeAccrualsTests : TestBase
     }
 
     /// <summary>R1: an Adviser and a Customer who may not read the Account, another Tenant and a missing id → 404.</summary>
+    /// <summary>Advisory-fee-at-closure R13, R16: a row that waits is billable; a billed row and a row before an
+    /// earlier completed closure are not; the billable rows sum to accruedAdvisoryFee.</summary>
+    [Test]
+    public async Task Billable_IsTrueOnlyOnARowThatMayStillBeBilled()
+    {
+        var world = await ClosureFeeWorld.CreateAsync(funding: 50_000m);
+        var account = world.AccountId;
+        await StoreAsync(account, CollectionWorld.On(4, 1), CollectionWorld.On(4, 12), 50_000m);
+        await SetValuedThroughAsync(account, CollectionWorld.On(4, 10));
+        await AccrueAsync(account, CollectionWorld.On(4, 10));
+        await ClosureFeeWorld.InsertCompletedClosureAsync(account, CollectionWorld.On(4, 12));
+        await StoreAsync(account, CollectionWorld.On(4, 13), CollectionWorld.On(5, 2), 0m);
+        await StoreAsync(account, CollectionWorld.On(5, 3), CollectionWorld.On(6, 5), 50_000m);
+        await SetValuedThroughAsync(account, CollectionWorld.On(6, 5));
+        await AccrueAsync(account, CollectionWorld.On(6, 5));
+
+        var items = (await GetAsync(world.TenantAdmin, $"{Accruals(account)}?pageSize=100")).GetProperty("items").EnumerateArray()
+            .Select(item => (
+                Date: DateOnly.Parse(item.GetProperty("date").GetString()!),
+                Billed: item.GetProperty("chargeId").ValueKind != JsonValueKind.Null,
+                Billable: item.GetProperty("billable").GetBoolean(),
+                Amount: item.GetProperty("amount").GetDecimal()))
+            .ToList();
+
+        items.Count.ShouldBe(44);
+        items.Where(item => item.Date <= CollectionWorld.On(4, 10)).ShouldAllBe(item => !item.Billed && !item.Billable);
+        items.Where(item => item.Date.Month == 5).ShouldAllBe(item => item.Billed && !item.Billable);
+        items.Where(item => item.Date.Month == 6).ShouldAllBe(item => !item.Billed && item.Billable);
+        var accountItem = await AccountClosureHttp.AccountAsync(world.TenantAdmin, account);
+        accountItem.GetProperty("accruedAdvisoryFee").GetDecimal()
+            .ShouldBe(items.Where(item => item.Billable).Sum(item => item.Amount));
+    }
+
     [Test]
     public async Task AnAccountTheCallerMayNotRead_Returns404()
     {

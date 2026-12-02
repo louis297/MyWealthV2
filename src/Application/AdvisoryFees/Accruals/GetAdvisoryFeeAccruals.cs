@@ -84,7 +84,7 @@ public class GetAdvisoryFeeAccrualsQueryHandler(IApplicationDbContext db, ICurre
                 orderby row.Date descending
                 select new AdvisoryFeeAccrualDto(
                     row.Date, row.Value, row.Complete, row.EffectiveRatePercent, schedule.PublicId, row.Amount,
-                    charge == null ? null : charge.PublicId))
+                    charge == null ? null : charge.PublicId, false))
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);
@@ -100,4 +100,5 @@ public class GetAdvisoryFeeAccrualsQueryHandler(IApplicationDbContext db, ICurre
 
 /// <summary>R26: one accrual row.</summary>
 public sealed record AdvisoryFeeAccrualDto(
-    DateOnly Date, decimal Value, bool Complete, decimal RatePercent, Guid ScheduleId, decimal Amount, Guid? ChargeId);
+    DateOnly Date, decimal Value, bool Complete, decimal RatePercent, Guid ScheduleId, decimal Amount, Guid? ChargeId,
+    bool Billable);

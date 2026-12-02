@@ -28,6 +28,12 @@ public sealed class AccountClosureDto
 
     public required decimal CashBalanceAtRequest { get; init; }
 
+    /// <summary>Advisory-fee-at-closure R14: the advisory fee the request collected, before the payout.</summary>
+    public decimal AdvisoryFeeCollected { get; init; }
+
+    /// <summary>Advisory-fee-at-closure R14: the advisory fee the request waived.</summary>
+    public decimal AdvisoryFeeWaived { get; init; }
+
     public required decimal PayoutAmount { get; init; }
 
     /// <summary>The payee with the number masked; null without a payout.</summary>
