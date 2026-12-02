@@ -144,7 +144,8 @@ public class RichSeedExternalTests : TestBase
 
     private static Task<List<int>> RichAccountIdsAsync(ApplicationDbContext db) =>
         db.Accounts.AsNoTracking()
-            .Where(account => db.DomainUsers.Any(person => person.Id == account.CustomerId && person.Email.StartsWith("rich-customer-")))
+            .Where(account => account.CustodyMode == CustodyMode.External
+                && db.DomainUsers.Any(person => person.Id == account.CustomerId && person.Email.StartsWith("rich-customer-")))
             .Select(account => account.Id)
             .ToListAsync();
 }

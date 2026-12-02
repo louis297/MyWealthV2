@@ -77,6 +77,9 @@ public static class RichSeed
                 "Rich seed: External accounts done, {Accounts} accounts and {Entries} entries",
                 external.Accounts.Count, external.Entries.Count);
 
+            await RichSeedCustodial.RunAsync(services, settings, window, people, directory, cancellationToken);
+            logger.LogInformation("Rich seed: Custodial accounts done, the ledger check agrees");
+
             logger.LogInformation("Rich seed: done");
             return RichSeedResult.Seeded;
         }
