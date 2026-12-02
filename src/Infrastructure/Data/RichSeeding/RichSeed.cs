@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Logging;
 using MyWealthV2.Infrastructure.Identity;
@@ -57,6 +58,15 @@ public static class RichSeed
                 logger.LogInformation("Rich seed: already seeded");
                 return RichSeedResult.AlreadySeeded;
             }
+
+            settings ??= RichSeedSettings.From(services.GetRequiredService<IConfiguration>());
+            logger.LogInformation("Rich seed: seed {Seed}, scale {Scale}", settings.Seed, settings.Scale);
+
+            var plan = RichSeedPeople.Plan(settings);
+            await RichSeedPeopleStep.RunAsync(services, plan, cancellationToken);
+            logger.LogInformation(
+                "Rich seed: people done, {Advisers} Advisers and {Customers} Customers",
+                plan.Advisers.Count, plan.Customers.Count);
 
             logger.LogInformation("Rich seed: done");
             return RichSeedResult.Seeded;

@@ -99,7 +99,7 @@ The rule that distinguishes this slice: the rich seed produces data only through
 | R9 | **Advisers.** Three Advisers, `rich-adviser-1@localhost` to `rich-adviser-3@localhost`, created with `CreateAdviser` by the demo TenantAdmin. With the seeded `Demo Adviser`, the firm has four. |
 | R10 | **Customers.** 24 Customers at scale 1, `rich-customer-01@localhost` onward, created with `CreateCustomer` by the demo TenantAdmin and spread over the four Advisers unevenly (one Adviser has more than 20 Customers with the seeded one, so the Adviser filter and the Customers list both page). Every password is the Development password of `DevelopmentIdentitySeeder`. |
 | R11 | **Names.** Names come from a fixed list in the seed that includes: one name longer than 60 characters, names with macrons and apostrophes (for example `Tāne Ngāwhika`, `Siobhán O'Connor`), a CJK name, and a hyphenated surname. |
-| R12 | **Statuses.** Two Customers and one rich-seed Adviser are disabled at the end of the run with the disable commands. Every other seeded person is Active. |
+| R12 | **Statuses.** Two Customers and one rich-seed Adviser are disabled with the disable commands right after the people are created: the two Customers belong to that Adviser, because an Adviser with a Customer who is not disabled cannot be disabled, and they get no Accounts, because a Customer with an active Account cannot be disabled. The second rich-seed Adviser gets no Customers. Every other seeded person is Active. |
 | R13 | **Tax details.** Two thirds of the Customers get a tax profile, with each RWT rate the profile allows; the rest stay not provided. |
 
 ### 4.4 External accounts and their history

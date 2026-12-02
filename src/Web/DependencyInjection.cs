@@ -25,6 +25,9 @@ public static class DependencyInjection
 
         builder.Services.AddHttpContextAccessor();
 
+        // Rich-demo-seed R24: the rich seed sends its commands as the person each step names.
+        builder.Services.AddSingleton<MyWealthV2.Infrastructure.Data.RichSeeding.IRichSeedActor, RichSeedActor>();
+
         var authorization = builder.Services.AddAuthorizationBuilder();
         foreach (var policy in new[]
                  {
