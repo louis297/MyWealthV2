@@ -1,15 +1,24 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
-import { DetailGrid, DetailItem, Muted, Page, PageHeading, recordLinkClass, Section } from "@/components/portal";
+import { DetailGrid, DetailItem, Messages, Muted, Page, PageHeading, recordLinkClass, Section } from "@/components/portal";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetAccountQuery } from "@/features/accounts/accountsApi";
 import { AdvisoryFeeDays } from "@/features/advisoryFees/AdvisoryFeeDays";
-import { type AdvisoryFeeWaiver, useGetAdvisoryFeeChargeQuery } from "@/features/advisoryFees/advisoryFeesApi";
+import {
+  type AdvisoryFeeWaiver,
+  useGetAdvisoryFeeChargeQuery,
+  useWaiveAdvisoryFeeChargeMutation,
+} from "@/features/advisoryFees/advisoryFeesApi";
 import { chargeStatus } from "@/features/advisoryFees/chargeStatus";
 import { isNotFound } from "@/features/advisoryFees/problems";
+import { WaiveChargeDialog } from "@/features/advisoryFees/WaiveChargeDialog";
+import { problemErrors } from "@/features/fees/scheduleDraft";
+import { problemCode, staleRowVersion } from "@/shared/api/problem";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
-import { canReadAdvisoryFeeRuns } from "@/features/session/roles";
+import { canReadAdvisoryFeeRuns, canWaiveAdvisoryFee } from "@/features/session/roles";
 import { formatMoney } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -27,6 +36,50 @@ export function AdvisoryFeeChargePage() {
   const account = useGetAccountQuery(id, { skip: !id });
   const charge = useGetAdvisoryFeeChargeQuery({ accountId: id, chargeId }, { skip: !id || !chargeId });
   const currencies = useGetCurrenciesQuery();
+  const [waive, waiving] = useWaiveAdvisoryFeeChargeMutation();
+  const [dialogOpen, setDialogOpen] = useState(false);
+  const [dialogKey, setDialogKey] = useState(0);
+  const [noteErrors, setNoteErrors] = useState<string[]>([]);
+  const [messages, setMessages] = useState<string[]>([]);
+
+  function closeDialog() {
+    setDialogOpen(false);
+    setNoteErrors([]);
+    setDialogKey((key) => key + 1);
+  }
+
+  /** FA24, FA25: the rowVersion of the item the page holds; a 204 reads the charge and the account again. */
+  async function onWaive(note: string) {
+    if (!charge.data) {
+      return;
+    }
+    setNoteErrors([]);
+    setMessages([]);
+    try {
+      await waive({ accountId: id, chargeId, body: { note, rowVersion: charge.data.rowVersion } }).unwrap();
+      closeDialog();
+    } catch (error: unknown) {
+      if (problemCode(error) === staleRowVersion) {
+        closeDialog();
+        setMessages(["This charge changed. Check it and try again."]);
+        void charge.refetch();
+        return;
+      }
+      const problems = problemErrors(error);
+      const data = (error as { data?: { errors?: Record<string, string[]> } }).data;
+      const atNote = Object.entries(data?.errors ?? {})
+        .filter(([key]) => key.toLowerCase() === "note")
+        .flatMap(([, value]) => value);
+      if (atNote.length > 0) {
+        setNoteErrors(atNote);
+        return;
+      }
+      closeDialog();
+      const others = Object.entries(data?.errors ?? {}).flatMap(([, value]) => value);
+      setMessages(others.length > 0 ? others : problems.general);
+      void charge.refetch();
+    }
+  }
 
   if (isNotFound(charge.error) || isNotFound(account.error)) {
     return <Muted>Not found</Muted>;
@@ -43,11 +96,28 @@ export function AdvisoryFeeChargePage() {
     <Page>
       <PageHeading
         title="Advisory fee charge"
+        actions={
+          canWaiveAdvisoryFee(role) && data.unpaidAmount > 0 ? (
+            <Button type="button" variant="outline" size="sm" onClick={() => setDialogOpen(true)}>
+              Waive
+            </Button>
+          ) : null
+        }
         description={
           <Link to={`/accounts/${id}/advisory-fee`} className={recordLinkClass}>
             {account.data ? `${account.data.name}: advisory fee` : "Advisory fee"}
           </Link>
         }
+      />
+      <Messages messages={messages} />
+      <WaiveChargeDialog
+        key={dialogKey}
+        open={dialogOpen}
+        amount={money(data.unpaidAmount)}
+        noteErrors={noteErrors}
+        busy={waiving.isLoading}
+        onConfirm={(note) => void onWaive(note)}
+        onClose={closeDialog}
       />
       <Card>
         <CardContent className="flex flex-col gap-3">
