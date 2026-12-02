@@ -60,6 +60,7 @@ How to use this document:
 | Counts in the nav | Three items show a count for a TenantAdmin: Transfers (status `Requested`), Custody movements (`Unmatched`), Adjustments (`Requested`). The shell sends three list calls with `pageSize=1` | Dashboard contract D88, D90, D103 |
 | Theme | The shadcn neutral tokens (greys in `oklch`, `--radius: 0.45rem`), Inter, a light and a dark set with a toggle. The Customer Portal has the same setup in its own tree | `src/AdviserPortal/src/index.css` |
 | Style rule | "Tailwind utilities only. No second CSS-in-JS stack." No rule about colour, density or type | frontend-conventions, "Style" |
+| Tables and statuses | Already compact: table text 12 px, controls 28 px high. No table aligns a number right. A status is a `StatusBadge` (35 uses), grey or outlined by its word. A warning is an amber text class written in the page, in nine places | `components/ui/table.tsx`, `components/portal.tsx` |
 | Amounts | "1,250.00 NZD": the amount, then the code, with the decimal places of the currency | `shared/format/money.ts` |
 | Dashboard, totals | A table per currency: Cash, Holdings, Assets, Liabilities, Net (D2). Under it one line, "Total in NZD: … at today's exchange rates" (D108) | `features/dashboard/NetWorthView.tsx` |
 | Dashboard, custody | "Funds under management" and "External assets", each as a list of totals per currency (D24), then the chart of funds under management (D107) | Dashboard contract |
@@ -123,6 +124,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Decided:** the dark theme stays, with a set of its own (Q1); the rules live in a doc of their own under `adviser-portal/` (Q2); a headline amount has the portal's format (Q9).
 - **Also decide:** the values of the dark set; what a test asserts for a visual rule (recommended: structure, text and the class that names a status, never a colour value); whether `--radius` moves from 0.45rem to the 8 px and 6 px of §10.1.
 - **Material:** §10.1.
+- **Spec:** [adviser-portal-visual-language.md](../adviser-portal/adviser-portal-visual-language.md), in `review` (2026-12-03). It proposes: the token values of both sets as hex, with five status tones, a count and a tint of the primary colour; table text of 13 px and a `numeric` cell; controls unchanged, because the portal is already more compact than the mockups assumed; the tone on the existing `StatusBadge`; the orders table, the nav count and the amber texts as first uses; a test that feature code names no colour and a test of the contrast of every text colour. Its "Where this differs from the mockups" lists the working values of §10.1 it changes.
 
 ### UI2. Nav groups
 
@@ -257,7 +259,7 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 
 | Step | Item | Kind of spec | Closes | Spec | Status |
 | --- | --- | --- | --- | --- | --- |
-| 1 | UI1 visual language | Portal | — | — | not opened |
+| 1 | UI1 visual language | Portal | — | [adviser-portal-visual-language](../adviser-portal/adviser-portal-visual-language.md) | in review 2026-12-03 |
 | 2 | UI2 nav groups | Portal | — | — | not opened |
 | 3 | UI3 Dashboard: work first and comparable currencies | Portal | "Exact widget layout and empty states" (Dashboard contract, "Still open") | — | not opened |
 | 4 | UI4 fold of the breakdowns | Feature Spec | "An FX fold of the breakdowns" (net-worth, Out); "Top-N limits on breakdowns" (Dashboard contract, "Still open") | — | not opened |
@@ -267,7 +269,7 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 | 8 | UI8 page pass | None (UI1 is its contract) | — | — | not opened |
 | 9 | UI9 Customer Portal look | Portal, in `customer-portal/` | — | — | not opened; after the others |
 
-UI7 is before UI6 because it needs no server change and no open question holds it but Q13.
+UI7 is before UI6 because it needs no server change.
 
 ---
 
@@ -293,7 +295,7 @@ Taken from the mockups A and A′. Working values: check them together, then mov
 
 ### 10.1 Visual language (UI1)
 
-Light set, as drawn. The dark set is not drawn (Q1).
+Light set, as drawn. The dark set is not drawn (Q1). The spec of UI1 proposes the final values of both sets and says where it differs from this table; when it is accepted this section becomes a pointer to it.
 
 | Token (working name) | Value | Use |
 | --- | --- | --- |
