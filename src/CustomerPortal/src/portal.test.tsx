@@ -2530,5 +2530,40 @@ describe("Customer Portal advisory fees (customer-portal-advisory-fees C61–C67
     expect(other.getByText("Fee")).toBeInTheDocument();
     expect(other.queryByText(/^For /)).not.toBeInTheDocument();
   });
+
+  const closingG = { id: "cl-g", status: "InProgress", payoutAmount: 199737.07, withdrawalId: null, requestedAt: "2027-05-20T01:10:00Z", completedAt: null };
+  const closedH = { id: "cl-h", status: "Completed", payoutAmount: 0, withdrawalId: null, requestedAt: "2027-05-21T01:10:00Z", completedAt: "2027-05-21T01:10:00Z" };
+
+  it("adds the fee a closure took first to the note of a closing account (C66)", async () => {
+    const { fetchMock } = renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: { ...custodialNzd, closure: closingG },
+      closureItem: { id: "cl-g", status: "InProgress", advisoryFeeCollected: 98.55, advisoryFeeWaived: 0 },
+    });
+
+    expect(await screen.findByText("An advisory fee of 98.55 NZD was taken first.")).toBeInTheDocument();
+    expect(screen.getByText(/This account is being closed\./)).toBeInTheDocument();
+    expect(urlsOf(fetchMock, "/closures/cl-g")).toHaveLength(1);
+  });
+
+  it("adds the fee taken and the fee waived to the note of an account closed by a closure, as H (C66)", async () => {
+    renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: { ...custodialNzd, status: "Closed", closure: closedH },
+      closureItem: { id: "cl-h", status: "Completed", advisoryFeeCollected: 3, advisoryFeeWaived: 40.84 },
+    });
+
+    expect(await screen.findByText("An advisory fee of 3.00 NZD was taken before the account was closed.")).toBeInTheDocument();
+    expect(screen.getByText("40.84 NZD of advisory fee was waived by your adviser's firm.")).toBeInTheDocument();
+    expect(screen.getByText("Closed on 2027-05-21.")).toBeInTheDocument();
+  });
+
+  it("keeps the note as before with both amounts 0, or when the read fails (C66)", async () => {
+    renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: { ...custodialNzd, status: "Closed", closure: closedH },
+    });
+
+    expect(await screen.findByText("Closed on 2027-05-21.")).toBeInTheDocument();
+    await new Promise((resolve) => setTimeout(resolve, 50));
+    expect(screen.queryByText(/advisory fee/i)).not.toBeInTheDocument();
+  });
 });
 
