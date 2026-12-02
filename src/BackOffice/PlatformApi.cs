@@ -262,6 +262,20 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         return created.Id;
     }
 
+    public Task<IReadOnlyList<AdvisoryFeeRunItem>> ListAdvisoryFeeRunsAsync(
+        Guid tenantId,
+        bool includeClosures,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<AdvisoryFeeRunItem>>([]);
+
+    public Task<Guid> StartAdvisoryFeeRunAsync(Guid tenantId, DateOnly throughDate, CancellationToken cancellationToken = default) =>
+        Task.FromResult(Guid.Empty);
+
+    public Task<IReadOnlyList<AdvisoryFeeScheduleItem>> ListAdvisoryFeeSchedulesAsync(
+        Guid tenantId,
+        CancellationToken cancellationToken = default) =>
+        Task.FromResult<IReadOnlyList<AdvisoryFeeScheduleItem>>([]);
+
     public Task DisableClientMoneyAccountAsync(Guid tenantId, Guid id, string rowVersion, CancellationToken cancellationToken = default) =>
         SendExpectingSuccessAsync(
             HttpMethod.Post,

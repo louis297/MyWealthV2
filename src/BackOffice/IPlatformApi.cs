@@ -114,6 +114,19 @@ public interface IPlatformApi
     /// <summary>Runs the valuations of the tenant through a date at once (valuation-run R15, BO35).</summary>
     Task<Guid> StartValuationRunAsync(Guid tenantId, DateOnly throughDate, CancellationToken cancellationToken = default);
 
+    /// <summary>The tenant's newest ten advisory fee runs: the daily and manual runs, or every trigger with
+    /// <paramref name="includeClosures"/> (back-office-advisory-fees BO-A1, BO-A2).</summary>
+    Task<IReadOnlyList<AdvisoryFeeRunItem>> ListAdvisoryFeeRunsAsync(
+        Guid tenantId,
+        bool includeClosures,
+        CancellationToken cancellationToken = default);
+
+    /// <summary>Runs the advisory fee of the tenant through a date at once (advisory-fee-accrual R23, BO-A4).</summary>
+    Task<Guid> StartAdvisoryFeeRunAsync(Guid tenantId, DateOnly throughDate, CancellationToken cancellationToken = default);
+
+    /// <summary>The tenant's advisory fee schedules, for the currencies they are in (BO-A3).</summary>
+    Task<IReadOnlyList<AdvisoryFeeScheduleItem>> ListAdvisoryFeeSchedulesAsync(Guid tenantId, CancellationToken cancellationToken = default);
+
     Task<InstrumentPage> ListInstrumentsAsync(
         int page,
         int pageSize,
