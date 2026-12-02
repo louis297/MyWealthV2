@@ -6,6 +6,8 @@ export type TransactionFee = {
   kind: string;
   /** The schedule used. Null for a fee kind without a schedule. */
   scheduleId: string | null;
+  /** advisory-fee-collection R29: the charge an `Advisory` fee collected for; null on any other kind. */
+  chargeId?: string | null;
   basisAmount: number;
   amount: number;
   currency: string;
@@ -112,6 +114,17 @@ export type Transaction = {
   inKindTransfer?: TransactionInKindTransfer | null;
   /** backdated-entries R31: on a Transaction that caused a ledger replay, the legs it restated; otherwise null. */
   ledgerReplay?: { restatedLegs: number } | null;
+  /** advisory-fee-collection R29: the charge behind a `Fee` of kind `Advisory`; otherwise null. */
+  advisoryFee?: TransactionAdvisoryFee | null;
+};
+
+/** advisory-fee-collection R29. */
+export type TransactionAdvisoryFee = {
+  chargeId: string;
+  periodFrom: string;
+  periodTo: string;
+  days: number;
+  chargeAmount: number;
 };
 
 /** in-kind-transfers R38: the transfer behind a StockIn or StockOut. The counterparty account is masked. */
