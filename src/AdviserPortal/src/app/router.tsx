@@ -15,6 +15,8 @@ import { CreateTradeSchedulePage } from "@/features/fees/CreateTradeSchedulePage
 import { EditTradeSchedulePage } from "@/features/fees/EditTradeSchedulePage";
 import { FeesTradePage } from "@/features/fees/FeesTradePage";
 import { FeesAdvisoryPage } from "@/features/advisoryFees/FeesAdvisoryPage";
+import { AdvisoryFeeRunPage } from "@/features/advisoryFees/AdvisoryFeeRunPage";
+import { AdvisoryFeeRunsPage } from "@/features/advisoryFees/AdvisoryFeeRunsPage";
 import { AdvisoryScheduleDetailPage } from "@/features/advisoryFees/AdvisoryScheduleDetailPage";
 import { CreateAdvisorySchedulePage } from "@/features/advisoryFees/CreateAdvisorySchedulePage";
 import { EditAdvisorySchedulePage } from "@/features/advisoryFees/EditAdvisorySchedulePage";
@@ -117,6 +119,9 @@ export const appRoutes: RouteObject[] = [
               { path: "trade/:id", element: <TradeScheduleDetailPage /> },
               { path: "advisory", element: <FeesAdvisoryPage /> },
               { path: "advisory/:id", element: <AdvisoryScheduleDetailPage /> },
+              // FA15, FA17: an Adviser reaches the routes and gets the 403 of webapi.
+              { path: "advisory-runs", element: <AdvisoryFeeRunsPage /> },
+              { path: "advisory-runs/:id", element: <AdvisoryFeeRunPage /> },
               {
                 element: <RoleGate allow={[roles.tenantAdmin]} />,
                 children: [
