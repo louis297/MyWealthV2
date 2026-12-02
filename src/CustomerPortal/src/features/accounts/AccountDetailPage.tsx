@@ -339,6 +339,10 @@ export function AccountDetailPage() {
                 {cash.data.reservedCash} {cash.data.currency}
               </DetailItem>
             ) : null}
+            {custodial && cash.data && (cash.data.unpaidAdvisoryFee ?? 0) > 0 ? (
+              // customer-portal-advisory-fees C61: the advisory fee the Customer owes.
+              <DetailItem label="Advisory fee owed">{formatPayout(cash.data.unpaidAdvisoryFee ?? 0, cash.data.currency)}</DetailItem>
+            ) : null}
             {custodial && cash.data && (cash.data.unsettledCash ?? 0) !== 0 ? (
               <DetailItem label="From sales, not settled yet">
                 {cash.data.unsettledCash} {cash.data.currency}
@@ -347,6 +351,17 @@ export function AccountDetailPage() {
             {custodial && cash.data ? (
               <DetailItem label="Available to withdraw">
                 {cash.data.withdrawableCash ?? cash.data.availableCash ?? cash.data.cashBalance} {cash.data.currency}
+                {(cash.data.unpaidAdvisoryFee ?? 0) > 0 ? (
+                  // C61: why less can be withdrawn than the cash.
+                  <>
+                    <span className="mt-1 block text-xs text-muted-foreground">
+                      The advisory fee you owe is taken off first. It is paid from the next money that comes into this account.
+                    </span>
+                    {(cash.data.withdrawableCash ?? 0) <= 0 ? (
+                      <span className="mt-1 block text-xs text-muted-foreground">Until then nothing can be withdrawn.</span>
+                    ) : null}
+                  </>
+                ) : null}
               </DetailItem>
             ) : null}
             {custodial && (account.data.accruedInterest ?? 0) > 0 ? (
