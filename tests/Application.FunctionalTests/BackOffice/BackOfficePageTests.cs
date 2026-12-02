@@ -45,7 +45,8 @@ public partial class BackOfficePageTests
         _factory = new BackOfficeFactory(
             identity.BaseAddress!.ToString(),
             FunctionalTestSetup.Identity.Server.CreateHandler(),
-            api: _api);
+            api: _api,
+            time: new FixedTime(PageClock));
         _client = _factory.CreateClient(new WebApplicationFactoryClientOptions
         {
             AllowAutoRedirect = false,

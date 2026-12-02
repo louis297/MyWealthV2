@@ -20,13 +20,15 @@ public sealed class BackOfficeFactory : WebApplicationFactory<BackOfficeHost::Pr
     private readonly string _environment;
     private readonly string? _publicOrigin;
     private readonly IPlatformApi? _api;
+    private readonly TimeProvider? _time;
 
     public BackOfficeFactory(
         string authority,
         HttpMessageHandler identityHandler,
         string environment = "Development",
         string? publicOrigin = null,
-        IPlatformApi? api = null)
+        IPlatformApi? api = null,
+        TimeProvider? time = null)
     {
         _authority = authority.TrimEnd('/');
         _identityHandler = identityHandler;
@@ -36,6 +38,7 @@ public sealed class BackOfficeFactory : WebApplicationFactory<BackOfficeHost::Pr
             : ProductionSettings.PublicHost();
         _publicOrigin = publicOrigin;
         _api = api;
+        _time = time;
     }
 
     // Extra configuration applied when the host starts. Outside Development it starts with the
@@ -65,6 +68,12 @@ public sealed class BackOfficeFactory : WebApplicationFactory<BackOfficeHost::Pr
             {
                 services.RemoveAll<IPlatformApi>();
                 services.AddSingleton(_api);
+            }
+
+            if (_time is not null)
+            {
+                services.RemoveAll<TimeProvider>();
+                services.AddSingleton(_time);
             }
         });
     }
