@@ -38,3 +38,8 @@ export function unpaidAdvisoryFeeSentence(followsPortfolio: boolean) {
     ? "The next daily run takes it from cash that is not reserved. This account follows a portfolio: start a rebalance, and its plan sells enough to pay the fee."
     : "The next daily run takes it from cash that is not reserved. Sell a holding, or ask the customer to pay in.";
 }
+
+/** FA28: the line on a form that shows available cash, when the account owes an advisory fee. */
+export function unpaidFeeFormLine(amount: string) {
+  return `An advisory fee of ${amount} is unpaid and is taken off first.`;
+}

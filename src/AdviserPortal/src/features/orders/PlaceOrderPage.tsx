@@ -12,6 +12,7 @@ import { type OrderPreview, useLazyPreviewOrderQuery, usePlaceOrderMutation } fr
 import { problemMessages } from "@/features/statementLines/statementLineLabels";
 import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
 import { formatAmount, formatMoney } from "@/shared/format/money";
+import { unpaidFeeFormLine } from "@/features/advisoryFees/advisoryFeeText";
 
 function FieldError({ messages }: { messages?: string[] }) {
   return messages?.length ? <p className="text-sm text-destructive">{messages.join(" ")}</p> : null;
@@ -117,6 +118,18 @@ export function PlaceOrderPage() {
   return (
     <Page className="max-w-lg">
       <PageHeading title="Place order" />
+      {(account.data?.unpaidAdvisoryFee ?? 0) > 0 && account.data ? (
+        // adviser-portal-advisory-fees FA28: the preview sentence is as before.
+        <Muted>
+          {unpaidFeeFormLine(
+            formatMoney(
+              account.data.unpaidAdvisoryFee ?? 0,
+              account.data.currency,
+              currencies.data?.find((item) => item.code === account.data?.currency)?.decimalPlaces ?? 2,
+            ),
+          )}
+        </Muted>
+      ) : null}
       <Messages messages={messages} />
       <FieldError messages={fields.accountid} />
       <Card>

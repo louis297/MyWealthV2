@@ -115,6 +115,8 @@ export type AccountListArgs = {
   custodyMode?: CustodyMode;
   /** deposit-matching R37: at most one Account, matched exactly. */
   depositReference?: string;
+  /** advisory-fee-collection R26: only the accounts that owe an advisory fee. */
+  hasUnpaidAdvisoryFee?: boolean;
 };
 
 export type CreateAccountBody = {
@@ -172,6 +174,9 @@ export const accountsApi = api.injectEndpoints({
         }
         if (args?.depositReference) {
           params.set("depositReference", args.depositReference);
+        }
+        if (args?.hasUnpaidAdvisoryFee) {
+          params.set("hasUnpaidAdvisoryFee", "true");
         }
         return `/accounts?${params.toString()}`;
       },
