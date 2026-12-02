@@ -197,6 +197,24 @@ var simulator = builder.AddProject<Projects.Simulator>(Services.Simulator)
         url.DisplayLocation = UrlDisplayLocation.DetailsOnly;
     });
 
+// Rich-demo-seed R1–R3, §8.1: the simulator side of the rich seed. The simulator with --seed-rich, the same database
+// and settings, started only by hand (dashboard or `aspire resource simulator-seed-rich start`) before seed-rich; it
+// never listens and exits when done.
+var simulatorSeedRich = builder.AddProject<Projects.Simulator>("simulator-seed-rich", launchProfileName: null)
+    .WithArgs("--seed-rich")
+    .WithReference(simulatorDatabase)
+    .WithReference(identity)
+    .WaitFor(simulator)
+    .WithAspNetCoreEnvironment()
+    .WithEnvironment("Authentication__Authority", identity.GetEndpoint("https"))
+    .WithEnvironment("Authentication__ClientSecret", simulatorClientSecret)
+    .WithEnvironment("Simulator__PartyApiKey", simulatorPartyApiKey)
+    .WithEnvironment("Authentication__PublicOrigin", simulator.GetEndpoint("https"))
+    .WithExplicitStart();
+
+// Both simulator hosts read the same standing accounts and instruments.
+IResourceBuilder<ProjectResource>[] simulatorHosts = [simulator, simulatorSeedRich];
+
 // Deposit matching R39, §9.1: the simulator bank opens the trust accounts TestSeed gives its client money accounts.
 string[][] standingAccounts =
 [
@@ -207,7 +225,7 @@ string[][] standingAccounts =
 ];
 for (var i = 0; i < standingAccounts.Length; i++)
 {
-    simulator.WithEnvironment($"Simulator__Bank__StandingAccounts__{i}__AccountNumber", standingAccounts[i][0])
+    foreach (var host in simulatorHosts) host.WithEnvironment($"Simulator__Bank__StandingAccounts__{i}__AccountNumber", standingAccounts[i][0])
         .WithEnvironment($"Simulator__Bank__StandingAccounts__{i}__Currency", standingAccounts[i][1])
         .WithEnvironment($"Simulator__Bank__StandingAccounts__{i}__Name", standingAccounts[i][2]);
 }
@@ -225,7 +243,7 @@ string[][] standingCustody =
 string[][] seededUsdPositions = [["VTI", "40"], ["AAPL", "20"]];
 for (var i = 0; i < standingCustody.Length; i++)
 {
-    simulator.WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__AccountNumber", standingCustody[i][0])
+    foreach (var host in simulatorHosts) host.WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__AccountNumber", standingCustody[i][0])
         .WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__Currency", standingCustody[i][1])
         .WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__Name", standingCustody[i][2])
         .WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__IncomeAccountNumber", standingCustody[i][3]);
@@ -236,7 +254,7 @@ for (var i = 0; i < standingCustody.Length; i++)
 
     for (var j = 0; j < seededUsdPositions.Length; j++)
     {
-        simulator.WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__Positions__{j}__Symbol", seededUsdPositions[j][0])
+        foreach (var host in simulatorHosts) host.WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__Positions__{j}__Symbol", seededUsdPositions[j][0])
             .WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__Positions__{j}__Quantity", seededUsdPositions[j][1]);
     }
 }
@@ -251,7 +269,7 @@ string[][] brokerBankAccounts =
 ];
 for (var i = 0; i < brokerBankAccounts.Length; i++)
 {
-    simulator.WithEnvironment($"Simulator__Broker__BankAccounts__{i}__Currency", brokerBankAccounts[i][0])
+    foreach (var host in simulatorHosts) host.WithEnvironment($"Simulator__Broker__BankAccounts__{i}__Currency", brokerBankAccounts[i][0])
         .WithEnvironment($"Simulator__Broker__BankAccounts__{i}__AccountNumber", brokerBankAccounts[i][1])
         .WithEnvironment($"Simulator__Broker__BankAccounts__{i}__Name", brokerBankAccounts[i][2]);
 }
@@ -265,7 +283,7 @@ string[][] standingInstruments =
 ];
 for (var i = 0; i < standingInstruments.Length; i++)
 {
-    simulator.WithEnvironment($"Simulator__Market__StandingInstruments__{i}__Symbol", standingInstruments[i][0])
+    foreach (var host in simulatorHosts) host.WithEnvironment($"Simulator__Market__StandingInstruments__{i}__Symbol", standingInstruments[i][0])
         .WithEnvironment($"Simulator__Market__StandingInstruments__{i}__Name", standingInstruments[i][1])
         .WithEnvironment($"Simulator__Market__StandingInstruments__{i}__Currency", standingInstruments[i][2])
         .WithEnvironment($"Simulator__Market__StandingInstruments__{i}__Price", standingInstruments[i][3]);
