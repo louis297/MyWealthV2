@@ -72,7 +72,8 @@ public class AccountClosure : BaseAuditableEntity
         decimal payout,
         int nominatedBankAccountId,
         int withdrawalId,
-        Guid? publicId = null)
+        Guid? publicId = null,
+        decimal advisoryFeeCollected = 0m)
     {
         if (payout <= 0m)
         {
@@ -104,7 +105,9 @@ public class AccountClosure : BaseAuditableEntity
         decimal cashBalance,
         decimal? writeOffAmount,
         int? writeOffTransactionId,
-        Guid? publicId = null)
+        Guid? publicId = null,
+        decimal advisoryFeeCollected = 0m,
+        decimal advisoryFeeWaived = 0m)
     {
         if (cashBalance < 0m || cashBalance != (writeOffAmount ?? 0m))
         {

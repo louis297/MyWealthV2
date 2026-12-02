@@ -48,7 +48,8 @@ public class AdvisoryFeeRun : BaseAuditableEntity
         AdvisoryFeeRunTrigger trigger,
         int? ranByUserId,
         DateTimeOffset startedAt,
-        Guid? publicId = null)
+        Guid? publicId = null,
+        int? accountId = null)
     {
         if (!Enum.IsDefined(trigger))
         {

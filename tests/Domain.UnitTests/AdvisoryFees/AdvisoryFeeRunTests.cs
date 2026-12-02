@@ -38,6 +38,35 @@ public class AdvisoryFeeRunTests
     }
 
     [Test]
+    public void Start_AClosureRun_NamesItsAccountAndPerson()
+    {
+        var run = AdvisoryFeeRun.Start(1, Through, AdvisoryFeeRunTrigger.AccountClosure, 5, Started, accountId: 42);
+
+        (run.Trigger, run.RanByUserId, run.AccountId).ShouldBe((AdvisoryFeeRunTrigger.AccountClosure, (int?)5, (int?)42));
+    }
+
+    [Test]
+    public void Start_AClosureRunWithoutAnAccountOrAPerson_IsRefused()
+    {
+        Should.Throw<DomainException>(() => AdvisoryFeeRun.Start(1, Through, AdvisoryFeeRunTrigger.AccountClosure, 5, Started));
+        Should.Throw<DomainException>(() =>
+            AdvisoryFeeRun.Start(1, Through, AdvisoryFeeRunTrigger.AccountClosure, null, Started, accountId: 42));
+    }
+
+    [TestCase(AdvisoryFeeRunTrigger.Scheduled, null)]
+    [TestCase(AdvisoryFeeRunTrigger.Manual, 5)]
+    public void Start_AnAccountOnAnotherTrigger_IsRefused(AdvisoryFeeRunTrigger trigger, int? ranBy)
+    {
+        Should.Throw<DomainException>(() => AdvisoryFeeRun.Start(1, Through, trigger, ranBy, Started, accountId: 42));
+    }
+
+    [Test]
+    public void Start_ARunOfAnotherTrigger_NamesNoAccount()
+    {
+        AdvisoryFeeRun.Start(1, Through, AdvisoryFeeRunTrigger.Manual, 5, Started).AccountId.ShouldBeNull();
+    }
+
+    [Test]
     public void Complete_Once_WithItsCounts()
     {
         var run = AdvisoryFeeRun.Start(1, Through, AdvisoryFeeRunTrigger.Scheduled, null, Started);

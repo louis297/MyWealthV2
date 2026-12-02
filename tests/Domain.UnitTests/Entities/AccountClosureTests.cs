@@ -192,6 +192,41 @@ public class AccountClosureTests
         Should.Throw<DomainException>(() => closure.Cancel(AccountClosureCancelReason.NotClosable, Later));
     }
 
+    [Test]
+    public void StartWithPayout_KeepsTheAdvisoryFeeCollected_AndWaivesNothing()
+    {
+        var closure = AccountClosure.StartWithPayout(
+            7, 3, "NZD", Requester, At, "Moving", 199_737.07m, 199_737.07m, 5, 9, advisoryFeeCollected: 98.55m);
+
+        (closure.AdvisoryFeeCollected, closure.AdvisoryFeeWaived).ShouldBe((98.55m, 0m));
+    }
+
+    [Test]
+    public void CompleteAtOnce_KeepsTheAdvisoryFeeCollectedAndWaived()
+    {
+        var closure = AccountClosure.CompleteAtOnce(
+            7, 3, "NZD", Requester, At, "Moving", 0m, null, null, advisoryFeeCollected: 3.00m, advisoryFeeWaived: 40.84m);
+
+        (closure.AdvisoryFeeCollected, closure.AdvisoryFeeWaived, closure.PayoutAmount).ShouldBe((3.00m, 40.84m, 0m));
+    }
+
+    [Test]
+    public void AClosureBeforeAnAdvisoryFee_CollectedAndWaivedNothing()
+    {
+        (Started().AdvisoryFeeCollected, Started().AdvisoryFeeWaived).ShouldBe((0m, 0m));
+    }
+
+    [Test]
+    public void ANegativeAdvisoryFeeAmount_IsRefused()
+    {
+        Should.Throw<DomainException>(() => AccountClosure.StartWithPayout(
+            7, 3, "NZD", Requester, At, "Moving", 300m, 300m, 5, 9, advisoryFeeCollected: -0.01m));
+        Should.Throw<DomainException>(() => AccountClosure.CompleteAtOnce(
+            7, 3, "NZD", Requester, At, "Moving", 0m, null, null, advisoryFeeCollected: -0.01m));
+        Should.Throw<DomainException>(() => AccountClosure.CompleteAtOnce(
+            7, 3, "NZD", Requester, At, "Moving", 0m, null, null, advisoryFeeWaived: -0.01m));
+    }
+
     private static AccountClosure Started() =>
         AccountClosure.StartWithPayout(7, 3, "USD", Requester, At, "Moving", 300.004m, 300.00m, 5, 9);
 }
