@@ -1,6 +1,6 @@
 ---
 title: Rich demo seed
-status: draft
+status: accepted
 phase: 3
 language: en
 owner: ""
@@ -22,7 +22,9 @@ related:
 
 # Rich demo seed
 
-A developer runs two one-shot commands against the local Development databases to fill the demo tenant with a year of realistic data: `simulator --seed-rich` writes the outside parties' side, `webapi --seed-rich` writes the platform side. Both are explicit, Development-only and idempotent. They add no script, no route and no policy. The test databases are never touched: functional and integration tests keep building their own data (tenants R17).
+A developer runs two one-shot commands against the local Development databases to fill the demo tenant with a year of realistic data: `simulator --seed-rich` writes the outside parties' side, `webapi --seed-rich` writes the platform side. Both are explicit, Development-only and idempotent. They add no script, no route and no policy.
+
+**Status is `accepted` (2026-12-02).** It is the build contract for §12. The test databases are never touched: functional and integration tests keep building their own data (tenants R17).
 
 ---
 
@@ -241,10 +243,10 @@ Still open, not this slice:
 
 - Using the rich seed for the visitors' demo ([future-plans.md](../future-plans.md) §6): whether it runs outside Development, and how it fits a nightly reset
 - Hand-matched statement lines, which need the worker to have pulled the lines first
-### Changes to other docs (plan; made when this spec is accepted)
+### Changes to other docs (made when this spec was accepted, 2026-12-02)
 
-- [glossary.md](../glossary.md): the *Rich seed* and *Seed window* rows, added with this draft, lose the word "Draft"
-- [features/README.md](README.md): the index row, added with this draft, gets the accepted status
+- [glossary.md](../glossary.md): the *Rich seed* and *Seed window* rows
+- [features/README.md](README.md): the index row
 - [future-plans.md](../future-plans.md) §6: the rich seed as a candidate data set for visitors
 - [demo-tenant-seed.md](demo-tenant-seed.md) §2 Out: a pointer to this spec for people and ledger data in Development
 

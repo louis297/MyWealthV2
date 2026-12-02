@@ -49,7 +49,7 @@ This is the first part of [future-plans.md](../future-plans.md) §6 (demo data f
 
 - Running the seed on start in any environment, or from `deploy.sh` or the deploy workflow
 - People: TenantAdmin, Adviser, Customer, or any login for visitors ([future-plans.md](../future-plans.md) §6)
-- Accounts, Transactions, Holdings, Portfolios, report schedules
+- Accounts, Transactions, Holdings, Portfolios, report schedules. In Development, the rich seed adds people and ledger data to the demo tenant ([rich-demo-seed.md](rich-demo-seed.md))
 - Instrument prices and FX rates. The worker jobs own both ([instrument-prices.md](instrument-prices.md), [fx-rates.md](fx-rates.md))
 - Changing or repairing an existing tenant, instrument or grant, apart from classifying an instrument with no tax attribute (R6)
 - A reset of the demo tenant, and deleting any row
@@ -223,3 +223,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-27 | [instrument-tax-attributes.md](instrument-tax-attributes.md) | §1, R6, R9, R12, R13, §5, §5.1, §10, §11: the seed writes the tax attributes of the demo catalog, also on an existing instrument with none |
 | 2026-11-28 | [fif-report.md](fif-report.md) | §1, R8, R12, §10: the seed also grants `customer-fif` |
 | 2026-11-28 | [income-summary.md](income-summary.md) | §1, R8, R12, §10: the seed also grants `customer-income-summary`; five grants |
+| 2026-12-02 | [rich-demo-seed.md](rich-demo-seed.md) | §2 Out: a pointer to the rich seed for people and ledger data in Development |

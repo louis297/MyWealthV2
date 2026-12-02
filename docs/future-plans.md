@@ -176,6 +176,8 @@ Today ([deployment.md](deployment.md) §13 item 7): the first deploy has no demo
 
 Specified and accepted 2026-11-14: [features/demo-tenant-seed.md](features/demo-tenant-seed.md). The operator command `webapi --seed-demo` creates the demo tenant `demo` (reporting `USD`), its 18-instrument catalog and its two report grants in any environment, and amends tenants R17. It seeds no people. The rest of this section is still open.
 
+Accepted 2026-12-02 for Development only: [features/rich-demo-seed.md](features/rich-demo-seed.md). The rich seed fills the demo tenant with people, a year of history and items in each workflow status, for designing the portals. It is a candidate data set for visitors; whether it runs outside Development, and how it fits a nightly reset, are still open.
+
 Direction chosen in discussion (2026-11-12), not yet a spec: a writable demo tenant with shared Adviser and Customer accounts, reset to a known state every night by a `worker` job. A read-only demo would need a new read-only role and a second authorization model, so it was not chosen.
 
 Questions to settle when this opens:
