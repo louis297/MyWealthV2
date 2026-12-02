@@ -55,7 +55,18 @@ After each **billing period** (a calendar month, UTC) the advisory fee run turns
 
 New: tables `AdvisoryFeeCharges`, and columns on `AdvisoryFeeAccruals`, `AdvisoryFeeRuns` and `TransactionFeeDetails`, in script `0071_advisory_fee_collection.sql`; `TransactionType` `Fee` (18); fee kind `Advisory` (1); source kind `AdvisoryFeeRun` (12); reconciliation item kind `AdvisoryFees` (22); permission `advisory-fee-charges.waive`; routes `GET /accounts/{accountId}/advisory-fee-charges`, `GET /accounts/{accountId}/advisory-fee-charges/{id}` and `POST /accounts/{accountId}/advisory-fee-charges/{id}/waive`; `unpaidAdvisoryFee` on the account item and on the cash balance; the filter `hasUnpaidAdvisoryFee` on `GET /accounts`. It changes the definition of available cash for every Custodial account. No new job, queue, port, setting, problem code, domain event or simulator change. No portal page.
 
-**Status is `accepted` (2026-12-02).** It is a build contract. The twenty points of §11 were confirmed as recommended on 2026-12-02.
+**Status is `accepted` (2026-12-02), landed 2026-12-02.** It is a build contract. The twenty points of §11 were confirmed as recommended on 2026-12-02.
+
+Notes from landing:
+
+- §5: `AdvisoryFeeCharge` is in `src/Domain/Entities` and `BillingPeriod` in `src/Domain/AdvisoryFees`. `AdvisoryFeeAccrual.MarkBilled` takes the charge, after the charge is saved. `Transaction.PostAdvisoryFee` builds the detail with `TransactionFeeDetail.CreateAdvisory`, and a fee detail's copy keeps its charge. `AvailableCash.Of`, `Allows`, `Withdrawable` and `AllowsLeaving` take the unpaid fee as a required parameter, and `AvailableCash.Collectable` is R8. `AdvisoryFeeRun.Complete` takes the two counts after the time.
+- §7: the bill and collect steps are private steps of `AccountAdvisoryFee`, which runs them after the accrual also when no day is accrued. `AccruedDays` gains `ChargesCreated` and `CollectionsPosted`, and `RunAdvisoryFees` sums them for every account. `WaiveAdvisoryFeeCharge`, `GetAdvisoryFeeCharges` and `GetAdvisoryFeeChargeById` are in `src/Application/AdvisoryFees/Charges`; the reads find the Account with `ValuationAccounts.FindAsync`. `AccountCash.UnpaidAdvisoryFeeAsync` reads the unpaid fee of one Account and of a page.
+- R17, R18: `AvailableCashGuard.EnsureAsync` takes the change the write made to the cash of the Account and refuses nothing when it did not lower it. The FX quote now runs the available cash guard as well as the withdrawable one. `PostOrderFills` and `BankRecalls` pass an unpaid fee of 0.
+- R14: `POST /transactions` answers a `Fee` from its validator with the message of the matrix.
+- R20: `PlaceRebalanceWave` needed no change: a plan with no buy places no buy wave, so its check is not reached with available cash at or below 0.
+- R26, R27, R28: the filters `unpaid`, `billed` and `hasUnpaidAdvisoryFee` are read as text and checked to be `true` or `false`, so another value is a 400 at that field. `accruedAdvisoryFee` leaves out the rows up to the latest completed closure (R6).
+- §10: the domain cases are in `Domain.UnitTests/AdvisoryFees` (`AdvisoryFeeChargeTests`, `BillingPeriodTests`, `AdvisoryFeeRunTests`), `Ledger/PostAdvisoryFeeTests` and `Custody/AvailableCashTests`. The functional cases are in `Application.FunctionalTests/AdvisoryFees` (`AdvisoryFeeBillingTests`, `AdvisoryFeeCollectionTests`, `UnpaidAdvisoryFeeCashTests`, `WaiveAdvisoryFeeChargeTests`, `GetAdvisoryFeeChargesTests`, `AdvisoryFeeTransactionTests`), `Rebalances/UnpaidAdvisoryFeeRebalanceTests`, `AccountClosures/UnpaidAdvisoryFeeClosureTests`, `BankReconciliations/AdvisoryFeeReconciliationTests` and `Reports/GenerateCustomerTransactionsTests`. The world `CollectionWorld` moves the days of §1.1 back six years to 2021 (313 weeks), so each keeps its weekday and every month its length; accounts in USD use the same figures. The schema cases are `AppliedSchema/AdvisoryFeeChargesSchemaTests` and the tenant composite keys; the schema tests that pinned the old upper bounds of the type, source kind and item kind checks now pin the next value. Two AF1 tests follow this spec: the worked example of advisory-fee-accrual bills January, and the accrual reads count only the rows not billed and list `chargeId`.
+- Not tested as their own case: the recall of a receipt against reserved cash alone (R18b; `BankRecalls` passes an unpaid fee of 0), a dividend and an interest posting on an Account that owes a fee (they never call the guard), and the `Fee` leg in the interest day balance (R32; it is read like any cash leg).
 
 ---
 
@@ -670,16 +681,4 @@ Made when this spec was accepted (2026-12-02):
 
 ## 13. Suggested commits
 
-Removed when the slice lands. Each line is one behaviour: a red commit, then a green commit, plus a refactor commit when it changes files. The tree compiles after every commit.
-
-1. Script `0071_advisory_fee_collection.sql`, the EF mappings and the schema tests (§6.1)
-2. Domain: `AdvisoryFeeCharge` (`Bill`, `Collect`, `Waive`), `BillingPeriod`, `AdvisoryFeeAccrual.MarkBilled` (§5)
-3. Domain: the type `Fee`, fee kind `Advisory`, the source kind, `Transaction.PostAdvisoryFee`, the matrix row and the hand reverse (R10–R12, R14)
-4. The bill step in `AccountAdvisoryFee`, §1.1 A, C, D and E (R3–R6)
-5. The collect step, §1.1 A and B, and the run's counts (R8, R9, R13, R23)
-6. Available cash less the unpaid fee: `AvailableCash`, `AccountCash`, the two guards and the writes of R17, with what R18 never stops (R15–R19)
-7. The rebalance plan and the closure refusal (R20, R21)
-8. The permission and the waive route, with the cross-tenant tests (R1, R22)
-9. The charge reads, the account fields and the filter, the accrual row fields, with the cross-tenant tests (R26–R28)
-10. The Transaction item and the run item (R29, R30)
-11. The bank reconciliation item `AdvisoryFees` and the Customer Transactions Report (R31, R32)
+Removed when the slice landed (2026-12-02). The commits are in git.

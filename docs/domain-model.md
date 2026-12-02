@@ -824,7 +824,7 @@ Billing and collection (accepted 2026-12-02, [features/advisory-fee-collection.m
 | Type | Kind | Notes |
 | --- | --- | --- |
 | `AdvisoryFeeCharge` | Aggregate | What one Custodial account owes for the complete billing periods not billed yet: `PeriodFrom`, `PeriodTo`, `Days`, `AverageValue`, `AccruedAmount`, `Amount` (rounded to the currency), the run that billed it, `ChargedAt`; `CollectedAmount` and `WaivedAmount` only rise, with the waiver's person, time and note; `RowVersion`. `Bill(account, rows, runId, decimalPlaces, at)` is the only way to build one and returns none when the amount rounds to 0; `Collect(amount)`; `Waive(by, note, at)` once, all that is unpaid. `Unpaid = Amount − CollectedAmount − WaivedAmount` |
-| `AdvisoryFeeAccrual` | Entity | Gains `AdvisoryFeeChargeId`; `MarkBilled(chargeId)` once |
+| `AdvisoryFeeAccrual` | Entity | Gains `AdvisoryFeeChargeId`; `MarkBilled(charge)` once, with a charge of its Account whose period holds its day |
 | `AdvisoryFeeRun` | Aggregate | Gains `ChargesCreated` and `CollectionsPosted`, set by `Complete` |
 | `BillingPeriod` | Static | `LastEndOnOrBefore(date)`: the last day of the latest calendar month that ended on or before the date |
 
