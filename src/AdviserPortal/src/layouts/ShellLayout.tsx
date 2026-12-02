@@ -301,7 +301,7 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
                           <Icon />
                           <span>{item.label}</span>
                           {item.count ? (
-                            <Badge variant="secondary" className="ml-auto group-data-[collapsible=icon]:hidden">
+                            <Badge variant="count" className="ml-auto group-data-[collapsible=icon]:hidden">
                               {item.count}
                             </Badge>
                           ) : null}

@@ -162,7 +162,7 @@ function DividendBlock({ action, places }: { action: CorporateAction; places?: n
           <p className="text-sm">{`Customers are owed ${money(payment.expectedAmount)}`}</p>
           <p className="text-sm">{payment.receivedAmount == null ? "Not received yet" : `The custodian paid ${money(payment.receivedAmount)}`}</p>
           {payment.difference != null && payment.difference !== 0 ? (
-            <p className="text-sm text-amber-600">{`Difference ${money(payment.difference)}`}</p>
+            <p className="text-sm text-status-attention-foreground">{`Difference ${money(payment.difference)}`}</p>
           ) : null}
           {payment.statementLineId ? (
             <Link to={`/statement-lines/${payment.statementLineId}`} className={recordLinkClass}>Statement line</Link>

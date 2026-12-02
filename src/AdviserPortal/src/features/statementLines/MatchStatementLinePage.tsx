@@ -213,7 +213,7 @@ export function MatchStatementLinePage() {
             <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
               <TextField id="match-note" label="Note" value={note} maxLength={200} onChange={(event) => setNote(event.target.value)} />
               {selectedDividend && selectedDividend.payment!.expectedAmount !== receipt.amount ? (
-                <p className="text-sm text-amber-600">
+                <p className="text-sm text-status-attention-foreground">
                   {`The custodian paid ${formatMoney(receipt.amount, receipt.currency, places)} and the customers are owed ${
                     formatMoney(selectedDividend.payment!.expectedAmount, receipt.currency, places)}. Matching pays the customers in full.`}
                 </p>
