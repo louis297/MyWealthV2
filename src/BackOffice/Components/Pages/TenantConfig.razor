@@ -1,5 +1,6 @@
 @page "/tenants/{TenantId:guid}/config"
 @inject IPlatformApi Api
+@inject TimeProvider Clock
 
 <PageTitle>Tenant configuration</PageTitle>
 
@@ -289,6 +290,69 @@ else
     </EditForm>
 </MudPaper>
 
+@* back-office-advisory-fees BO-A1–BO-A5. *@
+<MudText Typo="Typo.h5" Class="mt-8 mb-2">Advisory fee runs</MudText>
+
+<MudText Class="mb-2">
+    @(advisoryScheduleCurrencies.Count == 0
+        ? "This firm has no advisory fee schedule. The daily run skips it, and a run started here does nothing."
+        : $"Schedules in: {string.Join(", ", advisoryScheduleCurrencies)}.")
+</MudText>
+
+<label class="d-flex align-center gap-2 mb-2">
+    <input type="checkbox" @onchange="ToggleAdvisoryClosures" />
+    Show account closures
+</label>
+
+@if (advisoryFeeRuns.Count == 0)
+{
+    <MudText>No advisory fee runs yet.</MudText>
+}
+else
+{
+    <MudSimpleTable Hover="true" Dense="true" Bordered="true" Class="mt-2">
+        <thead>
+            <tr><th>Through</th><th>Trigger</th><th>Accounts</th><th>Failed</th><th>Days accrued</th><th>Incomplete</th><th>Charges</th><th>Collections</th></tr>
+        </thead>
+        <tbody>
+        @foreach (var run in advisoryFeeRuns)
+        {
+            <tr>
+                <td>@run.ThroughDate.ToString("yyyy-MM-dd")</td>
+                <td>
+                    @TriggerLabel(run.Trigger)
+                    @if (run.Trigger == "AccountClosure")
+                    {
+                        <div class="mud-text-secondary">@($"by {run.RanBy?.Name}")</div>
+                        <div class="mud-text-secondary">@run.AccountId</div>
+                    }
+                </td>
+                <td>@run.AccountsProcessed</td>
+                <td class="@(run.AccountsFailed > 0 ? "mud-error-text" : null)">@run.AccountsFailed</td>
+                <td>@run.DaysAccrued</td>
+                <td>@run.DaysIncomplete</td>
+                <td>@CountWithAmounts(run.ChargesCreated, run, total => total.ChargedAmount)</td>
+                <td>@CountWithAmounts(run.CollectionsPosted, run, total => total.CollectedAmount)</td>
+            </tr>
+        }
+        </tbody>
+    </MudSimpleTable>
+}
+
+<MudText Typo="Typo.h6" Class="mt-6 mb-2">Run through a date</MudText>
+<MudPaper Class="pa-4" Outlined="true">
+    <EditForm Model="advisoryFeeForm" OnValidSubmit="StartAdvisoryFeeRun" FormName="advisory-fee-run">
+        <MudStack Spacing="3" Style="max-width: 28rem;">
+            <MudTextField T="string" @bind-Value="advisoryFeeForm.ThroughDate" Label="Through date (UTC)" Variant="Variant.Outlined" InputType="InputType.Date"
+                          Error="@HasAdvisoryFeeError("ThroughDate")" ErrorText="@AdvisoryFeeError("ThroughDate")" />
+            <MudStack Row="true" Spacing="2">
+                <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary">Run</MudButton>
+            </MudStack>
+            <MudText Typo="Typo.body2">Runs every day by itself, after the valuation run. Use this after a missed run. A run bills each month that is accrued in full and takes the fee from customers' cash, as the daily run does. A day is accrued once and a month is billed once, so a repeat changes nothing. The last two days cannot be accrued yet.</MudText>
+        </MudStack>
+    </EditForm>
+</MudPaper>
+
 @code {
     [Parameter]
     public Guid TenantId { get; set; }
@@ -302,6 +366,11 @@ else
     private IReadOnlyList<InterestRunItem> interestRuns = [];
     private IReadOnlyList<ValuationRunItem> valuationRuns = [];
     private readonly ValuationRunForm valuationForm = new();
+    private IReadOnlyList<AdvisoryFeeRunItem> advisoryFeeRuns = [];
+    private IReadOnlyList<string> advisoryScheduleCurrencies = [];
+    private bool includeAdvisoryClosures;
+    private readonly AdvisoryFeeRunForm advisoryFeeForm = new();
+    private IReadOnlyDictionary<string, string> advisoryFeeErrors = new Dictionary<string, string>();
     private IReadOnlyList<SafekeepingAccountItem> safekeepingAccounts = [];
     private IReadOnlyList<CustodianConnectionItem> custodianConnections = [];
     private IReadOnlyDictionary<string, string> safekeepingErrors = new Dictionary<string, string>();
@@ -311,6 +380,8 @@ else
 
     protected override async Task OnInitializedAsync()
     {
+        // BO-A4: the through date defaults to the last final day, today minus two days (UTC).
+        advisoryFeeForm.ThroughDate = DateOnly.FromDateTime(Clock.GetUtcNow().UtcDateTime).AddDays(-2).ToString("yyyy-MM-dd");
         await Load();
         try
         {
@@ -336,6 +407,12 @@ else
             clientMoneyAccounts = await Api.ListClientMoneyAccountsAsync(TenantId);
             interestRuns = await Api.ListInterestRunsAsync(TenantId);
             valuationRuns = await Api.ListValuationRunsAsync(TenantId);
+            advisoryFeeRuns = await Api.ListAdvisoryFeeRunsAsync(TenantId, includeAdvisoryClosures);
+            advisoryScheduleCurrencies = (await Api.ListAdvisoryFeeSchedulesAsync(TenantId))
+                .Select(row => row.Currency)
+                .Distinct(StringComparer.Ordinal)
+                .Order(StringComparer.Ordinal)
+                .ToList();
             safekeepingAccounts = await Api.ListSafekeepingAccountsAsync(TenantId);
             error = null;
         }
@@ -515,6 +592,49 @@ else
         }
     }
 
+    /// <summary>BO-A2: the runs of every trigger, or the daily and manual runs again.</summary>
+    private async Task ToggleAdvisoryClosures(ChangeEventArgs change)
+    {
+        includeAdvisoryClosures = change.Value is true;
+        await Load();
+    }
+
+    private bool HasAdvisoryFeeError(string field) => advisoryFeeErrors.ContainsKey(field);
+
+    private string? AdvisoryFeeError(string field) => advisoryFeeErrors.GetValueOrDefault(field);
+
+    /// <summary>BO-A4: runs the advisory fee through the date at once; a 400 at ThroughDate is shown at the date.</summary>
+    private async Task StartAdvisoryFeeRun()
+    {
+        if (!DateOnly.TryParse(advisoryFeeForm.ThroughDate, System.Globalization.CultureInfo.InvariantCulture, out var throughDate))
+        {
+            advisoryFeeErrors = new Dictionary<string, string> { ["ThroughDate"] = "Enter a date." };
+            return;
+        }
+
+        try
+        {
+            await Api.StartAdvisoryFeeRunAsync(TenantId, throughDate);
+            advisoryFeeErrors = new Dictionary<string, string>();
+            await Load();
+        }
+        catch (PlatformApiException exception)
+        {
+            advisoryFeeErrors = ValidationErrors.From(exception);
+            error = advisoryFeeErrors.Count == 0 ? exception.Message : null;
+        }
+    }
+
+    /// <summary>BO-A1: "3 · 842.46 NZD", the count with the amount of each currency.</summary>
+    private static string CountWithAmounts(int count, AdvisoryFeeRunItem run, Func<AdvisoryFeeRunTotal, decimal> amount)
+    {
+        var amounts = run.Totals
+            .Where(total => amount(total) != 0)
+            .Select(total => $"{amount(total).ToString("0.00##", System.Globalization.CultureInfo.InvariantCulture)} {total.Currency}")
+            .ToList();
+        return amounts.Count == 0 ? count.ToString(System.Globalization.CultureInfo.InvariantCulture) : $"{count} · {string.Join(", ", amounts)}";
+    }
+
     /// <summary>BO20, BO34: the trigger words of interest-run D60, also used for valuation runs.</summary>
     private static string TriggerLabel(string trigger) => trigger switch
     {
@@ -532,6 +652,11 @@ else
     private sealed class ValuationRunForm
     {
         public string ThroughDate { get; set; } = DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-2).ToString("yyyy-MM-dd");
+    }
+
+    private sealed class AdvisoryFeeRunForm
+    {
+        public string ThroughDate { get; set; } = "";
     }
 
     private sealed class InterestRunForm

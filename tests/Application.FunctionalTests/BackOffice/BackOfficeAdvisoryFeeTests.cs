@@ -1,5 +1,6 @@
 extern alias BackOfficeHost;
 
+using System.Net;
 using System.Text.RegularExpressions;
 using BackOfficeHost::MyWealthV2.BackOffice;
 
@@ -68,12 +69,13 @@ public partial class BackOfficePageTests
         section.ShouldNotContain("Waive");
     }
 
-    /// <summary>The Advisory fee runs section: from its heading to the end of the page.</summary>
+    /// <summary>The Advisory fee runs section: from its heading to the end of the page, with entities such as the
+    /// middle dot decoded.</summary>
     private static string AdvisorySection(string body)
     {
         var start = body.IndexOf(">Advisory fee runs<", StringComparison.Ordinal);
         start.ShouldBeGreaterThanOrEqualTo(0, "no Advisory fee runs section");
-        return body[start..];
+        return WebUtility.HtmlDecode(body[start..]);
     }
 
     private sealed class FixedTime(DateTimeOffset now) : TimeProvider
