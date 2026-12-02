@@ -377,7 +377,7 @@ Add the `/fees` namespace and `/fees/trade-schedules` to the resource catalog in
 
 None in this slice.
 
-- Adviser Portal: a later portal spec under [adviser-portal/](../adviser-portal/). A settings page where TenantAdmin manages schedules and Adviser reads them, and fee legs on the activity rows. Until then, activity pages that show one amount per row show the sum (R22).
+- Adviser Portal: [adviser-portal-fees.md](../adviser-portal/adviser-portal-fees.md). The Fees page where a TenantAdmin manages schedules and an Adviser reads them, and fee legs on the activity rows. The page has a second tab, Advisory fees ([adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md)).
 - Back Office: none planned for now (decided 2026-11-15). SystemAdmin uses the API through Scalar.
 
 ---
@@ -450,3 +450,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [fif-income.md](fif-income.md) | §11 Still open: a fee is in the cost of a purchase and off the proceeds of a sale in FIF income |
 | 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | §2 Out: which advisory fee schedule applies to an Account is answered there. §5: `FeeBands` is reused. §8: `/fees/advisory-schedules` and `/fees/advisory-runs` exist |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | §2 Out: the standalone type `Fee` and fee kind `Advisory` exist. R18: a fee detail of kind `Advisory` names a charge and no schedule. R20: the type `Fee` has a `Fee` leg and no `Principal` leg |
+| 2026-12-02 | [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | §9: the Fees page has a second tab, Advisory fees |

@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-11-15
-updated: 2026-11-26
+updated: 2026-12-02
 related:
   - README.md
   - frontend-conventions.md
@@ -16,6 +16,8 @@ related:
   - ../api-design.md
   - ../features/custody-modes.md
   - ../features/external-caller-numbers.md
+  - adviser-portal-advisory-fees.md
+  - ../features/advisory-fee-accrual.md
 ---
 
 # Adviser Portal — Fees
@@ -38,7 +40,7 @@ Session stays the BFF cookie. All calls go through `/api`. The BFF prefix allow-
 
 **In**
 
-- Fees page (`/fees`) with one tab, Trade fees: schedules grouped by quote currency, with the state of each row. TenantAdmin and Adviser.
+- Fees page (`/fees`) with two tabs. Trade fees: schedules grouped by quote currency, with the state of each row. TenantAdmin and Adviser. The Advisory fees tab is [adviser-portal-advisory-fees.md](adviser-portal-advisory-fees.md).
 - Create a trade fee schedule. TenantAdmin.
 - Edit or delete a pending schedule. TenantAdmin.
 - Read-only schedule detail. TenantAdmin and Adviser.
@@ -47,7 +49,6 @@ Session stays the BFF cookie. All calls go through `/api`. The BFF prefix allow-
 
 **Out**
 
-- Other fee kinds and their tabs (advisory fees are roadmap step 4).
 - A fee calculation in TypeScript. The portal never computes a fee; it shows what the preview route returns.
 - A quote for a real trade on the `Buy` / `Sell` form (needs price and FX; not in the backend).
 - Fees in the rebalance result or on the portfolio pages (trade-fees §2 Out).
@@ -62,7 +63,7 @@ Session stays the BFF cookie. All calls go through `/api`. The BFF prefix allow-
 | Route | Who | Purpose |
 | --- | --- | --- |
 | `/fees` | TenantAdmin, Adviser | Redirect to `/fees/trade`. |
-| `/fees/trade` | TenantAdmin, Adviser | Trade fees tab: schedules grouped by quote currency. New schedule button for TenantAdmin. |
+| `/fees/trade` | TenantAdmin, Adviser | Trade fees tab: schedules grouped by quote currency. New schedule button for TenantAdmin. The tab row (Trade fees, Advisory fees) is on this route and on `/fees/advisory`. |
 | `/fees/trade/new` | TenantAdmin | Create form. Adviser → `/forbidden`. |
 | `/fees/trade/:id` | TenantAdmin, Adviser | Read-only detail. Edit and Delete for TenantAdmin when the row is pending. |
 | `/fees/trade/:id/edit` | TenantAdmin | Edit form for a pending row. Adviser → `/forbidden`. A row in effect shows the F9 message instead of the form. |
@@ -144,8 +145,8 @@ Requests start 300 ms after the last change to the form or the amounts. A newer 
 
 | ID | Behaviour |
 | --- | --- |
-| F1 | TenantAdmin and Adviser see Fees in the nav. `/fees` redirects to `/fees/trade`. |
-| F2 | `/fees/trade` lists `GET /fees/trade-schedules` grouped by quote currency with the columns above. Empty list shows the empty message. |
+| F1 | TenantAdmin and Adviser see Fees in the nav. `/fees` redirects to `/fees/trade`. The page shows two tabs, Trade fees and Advisory fees, each a link to its route ([adviser-portal-advisory-fees](adviser-portal-advisory-fees.md) FA1). |
+| F2 | `/fees/trade` lists `GET /fees/trade-schedules` grouped by quote currency with the columns above, under the tab row of F1. Empty list shows the empty message. |
 | F3 | Each row shows the state from the State table. |
 | F4 | TenantAdmin sees New schedule. Adviser does not, and `/fees/trade/new` and `/fees/trade/:id/edit` render `/forbidden` for an Adviser. |
 | F5 | Create posts `POST /fees/trade-schedules` without `tenantId`. 201 → `/fees/trade/{id}`. |
@@ -156,7 +157,7 @@ Requests start 300 ms after the last change to the form or the amounts. A newer 
 | F10 | Delete asks for confirmation, then sends `DELETE /fees/trade-schedules/{id}`. 204 → back to `/fees/trade`. |
 | F11 | The effective-from field explains UTC days: "Dates are UTC days. A schedule from 1 Dec applies to trades booked from 1 Dec 00:00 UTC (1 Dec 13:00 in New Zealand during daylight time)." |
 | F12 | A 400 with `errors.EffectiveFrom` (not after the cut-off date, or a duplicate date) shows under the effective-from field. |
-| F13 | Transaction detail, transactions list and account activity show fees as in "Fees on ledger pages". A transaction without a `Fee` leg looks as before. |
+| F13 | Transaction detail, transactions list and account activity show fees as in "Fees on ledger pages". A transaction without a `Fee` leg looks as before. An advisory fee collection has no "incl. fee" line and its own words ([adviser-portal-advisory-fees](adviser-portal-advisory-fees.md) FA26, FA27). |
 | F14 | Unknown or other-tenant schedule id → "Not found" on that URL, not 403. |
 | F15 | Every call goes through the BFF `/api` prefix. No token storage in the SPA. |
 | F16 | The create and edit forms show the preview for the current values. Changing a band, the minimum, the cap or an amount sends one preview request after 300 ms; an older response that arrives late does not overwrite a newer one. |
@@ -174,6 +175,12 @@ Field rules: [external-caller-numbers](../features/external-caller-numbers.md). 
 | --- | --- |
 | F20 | `/fees/trade` and `/fees/trade/:id` show one line under the page title: "Schedules apply to trades on Custodial accounts. A trade on an External account carries the fee entered with it." |
 | F21 | The `Buy` / `Sell` form shows the help text "Brokerage is added by the server from the trade fee schedule." on a Custodial account only. On an External account the form has a Fee input instead ([adviser-portal-dashboard](adviser-portal-dashboard.md) D22). A `Fee` leg with `fee.scheduleId` null shows no schedule link on `/transactions/:id`, as "Fees on ledger pages" already says. |
+
+---
+
+### Advisory fees
+
+The Advisory fees tab (`/fees/advisory`), its schedules, form and preview, the advisory fee runs, and the advisory fee on the account, transaction, Close account and reconciliation pages are in [adviser-portal-advisory-fees.md](adviser-portal-advisory-fees.md) (FA1 to FA35).
 
 ---
 
@@ -217,3 +224,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | --- | --- | --- |
 | 2026-11-18 | [external-caller-numbers](../features/external-caller-numbers.md) | External caller numbers |
 | 2026-11-26 | — | The amendments became the sections above. No behaviour changed |
+| 2026-12-02 | [adviser-portal-advisory-fees](adviser-portal-advisory-fees.md) | Current slice, Routes, F1, F2, F13, Advisory fees |

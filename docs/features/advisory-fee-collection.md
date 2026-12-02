@@ -188,7 +188,7 @@ What the example shows:
 **Out**
 
 - The fee at an account closure: collecting the accrued and the unpaid fee before the payout, and waiving what cannot be collected (roadmap AF3). It is [advisory-fee-at-closure.md](advisory-fee-at-closure.md), which replaces the refusal of R21
-- Every page (roadmap AF4): the account pages of both portals, the waive action, the reconciliation label, the Back Office run section. A TenantAdmin and a SystemAdmin use the API (Scalar)
+- Every page (roadmap AF4). The Adviser Portal pages are [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md)
 - GST on the fee: a rate, a Tenant setting, a GST amount on a charge or a Transaction, taxable supply information for the Customer (R7; roadmap Q3). It becomes an item of its own
 - A minimum fee per period or per year (roadmap Q4)
 - The fee sweep: paying the firm's money out of the trust account (roadmap §6). The fees stay there as `AdvisoryFees` (R31)
@@ -566,11 +566,7 @@ Cross-tenant or wrong-collection id → **404**, not 403. Keep the resource cata
 
 ## 9. UI
 
-None in this slice. Pages are roadmap AF4: the unpaid fee, the charges and the `Fee` Transactions on the account page of both portals, with the available cash below 0 explained; the waive action for a TenantAdmin; the label of `AdvisoryFees` on the bank reconciliation page; the Back Office run section. Until then:
-
-- A portal page that lists Transactions shows the type `Fee` by its name, and a page that shows `availableCash` shows a negative figure as it is. No page breaks: both are values of fields the pages already read. The pages get their labels and their explanation with AF4.
-- The bank reconciliation page shows the new item under its kind name `AdvisoryFees` until AF4 gives it the label "Advisory fees held in the trust account".
-- A refused withdrawal or order shows the server's message of R19, which names the unpaid fee.
+None in this slice. The pages are roadmap AF4, one page contract per portal. Adviser Portal: [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) (accepted 2026-12-02): the unpaid fee among the cash figures of an account with "Available" below 0 explained, the charges of an account and a page for one charge with the waive action for a TenantAdmin, the words of a `Fee` Transaction and its source, the unpaid fee on the forms that show available cash, a filter for the accounts that owe, and the label "Advisory fees held in the trust account" of `AdvisoryFees` on the bank reconciliation page. A refused withdrawal or order shows the server's message of R19, which names the unpaid fee.
 
 `bff-adviser-portal` already proxies the prefixes `/accounts` and `/fees`, and `bff-customer-portal` the prefix `/accounts`, so every route of §8 can be reached by a signed-in user who holds its permission. No BFF change.
 
@@ -661,7 +657,8 @@ Each point was confirmed as recommended on 2026-12-02. The alternatives are kept
 
 Still open, not this slice:
 
-- The pages (roadmap AF4)
+- The Customer Portal and Back Office pages (roadmap AF4)
+- A firm-wide list of charges (point 17)
 - GST on the advisory fee, as an item of its own (point 13)
 - A minimum fee (Q4); a billing period per Tenant
 - The fee sweep (roadmap §6)
@@ -692,3 +689,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | §2 Out and "Still open": the fee at a closure is that spec. R6: the two kinds of rows that are never billed. R21: the refusal is removed and replaced by the fee step. R22: a waiver by a closure (note). R23, R24: a third trigger, which the job and the manual run do not use. R28: `billable`. R30: `accountId` and the `billingDate` of a closure run |
+| 2026-12-02 | [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | §2 Out, §9, "Still open": the Adviser Portal pages; the label of `AdvisoryFees` |

@@ -4,7 +4,7 @@ status: accepted
 phase: 1
 language: en
 created: 2026-09-12
-updated: 2026-11-11
+updated: 2026-12-02
 related:
   - README.md
   - frontend-conventions.md
@@ -146,4 +146,4 @@ Suggested commits: [frontend-implementation-notes.md](frontend-implementation-no
 
 Dashboard, Accounts, Transactions, Instruments, Customer Portal, Back Office UI, SystemAdmin tenant screens (Back Office or Scalar).
 
-Phase 2 Dashboard and ledger pages (including Buy / Sell / Split / Reverse) live in [adviser-portal-dashboard.md](adviser-portal-dashboard.md) (accepted).
+Phase 2 Dashboard and ledger pages (including Buy / Sell / Split / Reverse) live in [adviser-portal-dashboard.md](adviser-portal-dashboard.md) (accepted). The Fees pages live in [adviser-portal-fees.md](adviser-portal-fees.md) (Trade fees) and [adviser-portal-advisory-fees.md](adviser-portal-advisory-fees.md) (Advisory fees), both accepted.

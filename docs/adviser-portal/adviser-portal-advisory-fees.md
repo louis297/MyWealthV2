@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Advisory fees
-status: review
+status: accepted
 phase: 3
 language: en
 created: 2026-12-02
@@ -41,7 +41,7 @@ Since AF1 to AF3 the server accrues the advisory fee every day, bills it every m
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (point 1).
 
-**Status is `review`.** It is not a build contract. The seventeen points of "Points to confirm" are recommendations. The changes listed in "Changes to other docs" are a plan; they are made when this file is accepted.
+**Status is `accepted`** (2026-12-02). It is the build contract of this cut. The seventeen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
 
 Backend prerequisites (landed):
 
@@ -474,9 +474,9 @@ The other words are in the sections that bind them.
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative that is not taken.
+Accepted 2026-12-02 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
 1. **Three portal specs, one per portal, and no Feature Spec.** Recommended: roadmap AF4 asks for one page contract per portal, and every route and field the pages need has landed with AF1 to AF3. Each portal is built and tested apart, so each file can be accepted apart. Alternatives: one file in this folder that carries the rows of the other two portals, as the steps of the ledger replay roadmap did; or rows straight into the accepted page contracts, with no `review`.
 2. **A second tab on the Fees page, with a route of its own.** Recommended: adviser-portal-fees left "other fee kinds and their tabs" to this step, the roadmap says "as the Trade fees tab", and a tab that is a route can be linked to from an account. Alternative: a nav item "Advisory fees", as "Interest rates" has.
@@ -526,7 +526,7 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-12-02). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |

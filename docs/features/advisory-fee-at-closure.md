@@ -161,7 +161,7 @@ What the example shows:
 
 **Out**
 
-- Every page (roadmap AF4): the fee on the Close account page, the waive option for a TenantAdmin, the closure's fee on the account page of both portals. Until then the Close account page shows a payout that is before the fee (§9)
+- Every page (roadmap AF4). The Adviser Portal pages are [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md)
 - A fee for the days after the last stored valuation, the days an account is closing, and the days it was Closed (roadmap Q6; R12)
 - A fee step when a closure completes. Nothing is owed by then (R10)
 - A preview of what a closure would collect
@@ -435,11 +435,7 @@ Cross-tenant or wrong-collection id → **404**, not 403. Keep the resource cata
 
 ## 9. UI
 
-None in this slice. Pages are roadmap AF4: the advisory fee on the Close account page, the waive option for a TenantAdmin, the closure's fee on the account page of both portals, and the run section of the Back Office. Until then:
-
-- The Close account page of the Adviser Portal (adviser-portal-dashboard D54) shows "To pay out" from the cash balance, which is before the fee. The withdrawal it creates shows the amount that is paid. D62 already warns that the amount may differ, for interest.
-- When the cash does not cover the fee, the page shows the server's message of R7 at the account, as it shows every refusal of account-closure R5. It has no control for `waiveAdvisoryFee`: a TenantAdmin closes such an account through the API (Scalar), or waives the unpaid charges first and then closes it, when nothing new is left to bill.
-- A page that lists the Transactions of an account shows the `Fee` Transaction of a closure like any other.
+None in this slice. The pages are roadmap AF4, one page contract per portal. Adviser Portal: [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) (accepted 2026-12-02). The Close account page (adviser-portal-dashboard D54) shows the advisory fee that is taken first, worked out as an estimate from `unpaidAdvisoryFee` and `accruedAdvisoryFee` of the account item, and "about" at the payout; the withdrawal it creates shows the amount that is paid. When the estimate leaves part of the fee unpaid, a TenantAdmin can tick the waive option, which sends `waiveAdvisoryFee`; otherwise the page shows the server's message of R7 at the account. The account page shows the fee a closure took and waived (D55). A page that lists the Transactions of an account shows the `Fee` Transaction of a closure as an advisory fee collection.
 
 `bff-adviser-portal` and `bff-customer-portal` already proxy the prefix `/accounts`, and `bff-adviser-portal` the prefix `/fees`. No BFF change.
 
@@ -519,7 +515,7 @@ Each point was confirmed as recommended on 2026-12-02. The alternatives are kept
 
 Still open, not this slice:
 
-- The pages (roadmap AF4), with the waive option on the Close account page
+- The Customer Portal and Back Office pages (roadmap AF4)
 - An in-kind transfer out on an Account that owes a fee
 - GST on the advisory fee, a minimum fee, the fee sweep (roadmap §6)
 - A fee for the last days before a closure from the ledger's cash (point 2)
@@ -539,3 +535,13 @@ Made when this spec was accepted (2026-12-02):
 ## 13. Suggested commits
 
 Removed when the slice landed (2026-12-02). The commits are in git.
+
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/advisory-fee-at-closure.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-02 | [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | §2 Out, §9, "Still open": the Adviser Portal pages, with the fee and the waive option on the Close account page |
