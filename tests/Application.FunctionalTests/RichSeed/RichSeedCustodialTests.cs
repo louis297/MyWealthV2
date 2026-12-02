@@ -69,9 +69,12 @@ public class RichSeedCustodialTests : TestBase
             history.First().BookedAt.ShouldBe(account.Created);
             history.Count(item => item.Type == TransactionType.Buy).ShouldBeGreaterThanOrEqualTo(3);
             history.ShouldContain(item => item.Type == TransactionType.Sell);
-            history.ShouldAllBe(item => item.SourceKind == TransactionSourceKind.Seed
-                && DateOnly.FromDateTime(item.BookedAt.UtcDateTime) >= window.From
+            history.Where(item => item.SourceKind == TransactionSourceKind.Seed).ShouldAllBe(item =>
+                DateOnly.FromDateTime(item.BookedAt.UtcDateTime) >= window.From
                 && DateOnly.FromDateTime(item.BookedAt.UtcDateTime) <= window.To);
+            // R30: the interest and advisory fee runs pay and collect at the time of the run.
+            history.Where(item => item.SourceKind != TransactionSourceKind.Seed).ShouldAllBe(item =>
+                item.SourceKind == TransactionSourceKind.InterestRun || item.SourceKind == TransactionSourceKind.AdvisoryFeeRun);
         }
     }
 

@@ -80,6 +80,9 @@ public static class RichSeed
             await RichSeedCustodial.RunAsync(services, settings, window, people, directory, cancellationToken);
             logger.LogInformation("Rich seed: Custodial accounts done, the ledger check agrees");
 
+            await RichSeedClose.RunAsync(services, window, directory, cancellationToken);
+            logger.LogInformation("Rich seed: period closed through {CloseThrough}; valuation, interest and advisory fee runs done", RichSeedClose.CloseThrough(window.RunDay));
+
             logger.LogInformation("Rich seed: done");
             return RichSeedResult.Seeded;
         }
