@@ -2,7 +2,7 @@ namespace MyWealthV2.Domain.Entities;
 
 /// <summary>
 /// One execution of the advisory fee work for one Tenant and one through date (advisory-fee-accrual R21): the trigger,
-/// the person (none for the daily job), start and end, and the counts. Each accrual names the run that stored it. It
+/// the person (none for the daily job), the Account of a closure run, start and end, and the counts. Each accrual names the run that stored it. It
 /// never changes after it ends.
 /// </summary>
 public class AdvisoryFeeRun : BaseAuditableEntity
@@ -61,6 +61,12 @@ public class AdvisoryFeeRun : BaseAuditableEntity
             throw new DomainException("A scheduled run has no person; a manual run names the person who started it.");
         }
 
+        // Advisory-fee-at-closure R6: the fee step of a closure names its Account; no other run does.
+        if ((trigger == AdvisoryFeeRunTrigger.AccountClosure) != (accountId is not null))
+        {
+            throw new DomainException("A closure run names its account; no other advisory fee run does.");
+        }
+
         return new AdvisoryFeeRun
         {
             PublicId = publicId ?? Guid.NewGuid(),
@@ -68,6 +74,7 @@ public class AdvisoryFeeRun : BaseAuditableEntity
             ThroughDate = throughDate,
             Trigger = trigger,
             RanByUserId = ranByUserId,
+            AccountId = accountId,
             StartedAt = startedAt
         };
     }
