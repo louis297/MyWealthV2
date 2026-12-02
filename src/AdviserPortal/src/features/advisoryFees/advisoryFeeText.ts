@@ -23,3 +23,18 @@ export const advisoryRunsNote =
 
 /** FA17: the sentence of a 403 on the runs. */
 export const advisoryRunsForbidden = "Only a firm administrator can see advisory fee runs.";
+
+/** FA18: under "Available" when it is below 0. */
+export const availableBelowZeroLine =
+  "Below 0: the unpaid advisory fee is more than the cash that is not reserved. Nothing can be withdrawn or spent until the fee is paid or waived. Cash coming in is still booked.";
+
+/** FA20: under the accrued amount. */
+export const accruedAdvisoryFeeNote =
+  "The daily run adds each day two days later, when the value of that day is stored. A month is billed by the run of the 2nd of the next month (UTC).";
+
+/** FA20: what to do about an unpaid fee, by the account's portfolio assignment (P13). */
+export function unpaidAdvisoryFeeSentence(followsPortfolio: boolean) {
+  return followsPortfolio
+    ? "The next daily run takes it from cash that is not reserved. This account follows a portfolio: start a rebalance, and its plan sells enough to pay the fee."
+    : "The next daily run takes it from cash that is not reserved. Sell a holding, or ask the customer to pay in.";
+}

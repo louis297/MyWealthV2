@@ -56,6 +56,8 @@ import { formatMoney, sumAmounts } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 import { BookedAtCell } from "@/features/transactions/BookedAtCell";
 import { accruedInterestNote } from "@/features/interest/interestText";
+import { AdvisoryFeeSection } from "@/features/advisoryFees/AdvisoryFeeSection";
+import { availableBelowZeroLine } from "@/features/advisoryFees/advisoryFeeText";
 import { cn } from "cn";
 
 function isStatus(error: unknown, status: number) {
@@ -426,8 +428,17 @@ export function AccountDetailPage() {
               // D69: withdrawals and orders.
               <DetailItem label="Reserved">{formatMoney(data.reservedCash ?? 0, data.currency, places)}</DetailItem>
             ) : null}
+            {isCustodial(data) && (data.unpaidAdvisoryFee ?? 0) > 0 ? (
+              // adviser-portal-advisory-fees FA18: the unpaid advisory fee is taken off available cash.
+              <DetailItem label="Advisory fee unpaid">{formatMoney(data.unpaidAdvisoryFee ?? 0, data.currency, places)}</DetailItem>
+            ) : null}
             {isCustodial(data) ? (
-              <DetailItem label="Available">{formatMoney(data.availableCash ?? data.cashBalance, data.currency, places)}</DetailItem>
+              <DetailItem label="Available">
+                {formatMoney(data.availableCash ?? data.cashBalance, data.currency, places)}
+                {(data.availableCash ?? 0) < 0 ? (
+                  <span className="text-muted-foreground mt-1 block text-xs">{availableBelowZeroLine}</span>
+                ) : null}
+              </DetailItem>
             ) : null}
             {isCustodial(data) && (data.unsettledCash ?? 0) !== 0 ? (
               <DetailItem label="Not settled">{formatMoney(data.unsettledCash ?? 0, data.currency, places)}</DetailItem>
@@ -521,6 +532,9 @@ export function AccountDetailPage() {
           {locked ? <AssignmentRebalanceLine rebalance={assignment.data?.rebalance ?? null} /> : null}
           {assignStatus ? <p>{assignStatus}</p> : null}
         </Section>
+      ) : null}
+      {isCustodial(data) ? (
+        <AdvisoryFeeSection account={data} followsPortfolio={locked} decimalPlaces={places} />
       ) : null}
       <Section
         title="Holdings"
