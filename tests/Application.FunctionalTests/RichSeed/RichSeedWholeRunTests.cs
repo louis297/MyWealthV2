@@ -76,6 +76,12 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedTradingChecks.Run_LeavesARebalanceProposed_OneCancelled_AndOneConfirmed();
         await RichSeedTradingChecks.Run_PlacesAnOrderByHand_AndCancelsAnother();
 
+        await RichSeedFirmWorkChecks.Run_LeavesMigrationBatchesDraftSubmittedAndCancelled();
+        await RichSeedFirmWorkChecks.Run_LeavesACorporateActionAnnouncedByHand_AndOneCancelled();
+        await RichSeedFirmWorkChecks.Run_RequestsThreeReports_AndSchedulesOne();
+        await RichSeedFirmWorkChecks.Run_ClosesACustodialAccountWithAnAccountClosure();
+        await RichSeedFirmWorkChecks.Run_ReconcilesEachClientMoneyAndSafekeepingAccount();
+
         // R5 (tenants R17): demo2 is untouched.
         (await RichSeedPeopleChecks.EmailsOfAsync(DevelopmentIdentitySeeder.SecondTenantCode)).ShouldBe(demo2);
 

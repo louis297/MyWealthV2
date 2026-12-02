@@ -1,0 +1,67 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using MyWealthV2.Domain.Enums;
+using MyWealthV2.Infrastructure.Data;
+using MyWealthV2.Infrastructure.Identity;
+
+namespace MyWealthV2.Application.FunctionalTests.RichSeed;
+
+// rich-demo-seed R24, R25, §9: the firm's own work in tenant demo.
+internal static class RichSeedFirmWorkChecks
+{
+    internal static async Task Run_LeavesMigrationBatchesDraftSubmittedAndCancelled()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.MigrationBatches.AsNoTracking().Where(row => Demo(db).Contains(row.TenantId)).Select(row => row.Status).Distinct().ToListAsync())
+            .Order().ShouldBe([MigrationBatchStatus.Draft, MigrationBatchStatus.Submitted, MigrationBatchStatus.Cancelled]);
+    }
+
+    internal static async Task Run_LeavesACorporateActionAnnouncedByHand_AndOneCancelled()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var tenantAdmin = await db.DomainUsers.AsNoTracking()
+            .Where(person => person.Email == DevelopmentIdentitySeeder.TenantAdminEmail && Demo(db).Contains(person.TenantId!.Value))
+            .Select(person => person.IdentityUserId)
+            .SingleAsync();
+        var statuses = await db.CorporateActions.AsNoTracking()
+            .Where(row => Demo(db).Contains(row.TenantId) && row.CreatedBy == tenantAdmin)
+            .Select(row => row.Status)
+            .ToListAsync();
+        statuses.ShouldContain(CorporateActionStatus.Announced);
+        statuses.ShouldContain(CorporateActionStatus.Cancelled);
+    }
+
+    internal static async Task Run_RequestsThreeReports_AndSchedulesOne()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.ReportExecutions.AsNoTracking().CountAsync(row => Demo(db).Contains(row.TenantId))).ShouldBeGreaterThanOrEqualTo(3);
+        (await db.ReportSchedules.AsNoTracking().CountAsync(row => Demo(db).Contains(row.TenantId))).ShouldBeGreaterThanOrEqualTo(1);
+    }
+
+    internal static async Task Run_ClosesACustodialAccountWithAnAccountClosure()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.AccountClosures.AsNoTracking()
+                .AnyAsync(row => db.Accounts.Any(account => account.Id == row.AccountId && account.CustodyMode == CustodyMode.Custodial
+                    && db.DomainUsers.Any(person => person.Id == account.CustomerId && person.Email.StartsWith("rich-customer-")))))
+            .ShouldBeTrue();
+    }
+
+    internal static async Task Run_ReconcilesEachClientMoneyAndSafekeepingAccount()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var clientMoney = await db.ClientMoneyAccounts.AsNoTracking().CountAsync(row => Demo(db).Contains(row.TenantId) && row.IsActive);
+        var safekeeping = await db.SafekeepingAccounts.AsNoTracking().CountAsync(row => Demo(db).Contains(row.TenantId) && row.IsActive);
+        clientMoney.ShouldBeGreaterThan(0);
+        (await db.BankReconciliations.AsNoTracking().CountAsync(row => Demo(db).Contains(row.TenantId))).ShouldBeGreaterThanOrEqualTo(clientMoney);
+        (await db.CustodianReconciliations.AsNoTracking().CountAsync(row => Demo(db).Contains(row.TenantId))).ShouldBeGreaterThanOrEqualTo(safekeeping);
+    }
+
+    private static IQueryable<int> Demo(ApplicationDbContext db) =>
+        db.Tenants.Where(tenant => tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode).Select(tenant => tenant.Id);
+}
