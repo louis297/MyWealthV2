@@ -33,7 +33,12 @@ public static class RichSeed
         result is RichSeedResult.Seeded or RichSeedResult.AlreadySeeded ? 0 : 1;
 
     public static async Task<RichSeedResult> RunAsync(
-        IServiceProvider services, bool isDevelopment, CancellationToken cancellationToken)
+        IServiceProvider services, bool isDevelopment, CancellationToken cancellationToken) =>
+        await RunAsync(services, isDevelopment, settings: null, cancellationToken);
+
+    /// <summary><paramref name="settings"/> null reads <c>RichSeed:Seed</c> and <c>RichSeed:Scale</c> (R6, R8).</summary>
+    public static async Task<RichSeedResult> RunAsync(
+        IServiceProvider services, bool isDevelopment, RichSeedSettings? settings, CancellationToken cancellationToken)
     {
         var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(RichSeed).FullName!);
 
