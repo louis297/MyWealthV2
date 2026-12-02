@@ -168,7 +168,7 @@ export function OrderDetailPage() {
                             Booked
                           </Link>
                         ) : (
-                          <span className="text-amber-600">{`Waiting: ${fillHoldReasonLabel(fill.holdReason)}`}</span>
+                          <span className="text-status-attention-foreground">{`Waiting: ${fillHoldReasonLabel(fill.holdReason)}`}</span>
                         )}
                       </TableCell>
                     </TableRow>
@@ -211,7 +211,7 @@ function BrokenFill({ fill, tenantAdmin, onResolve }: { fill: OrderFill; tenantA
           Reversed
         </Link>
       ) : (
-        <span className={fillBreak.outcome === "NotApplied" ? "text-amber-600" : "text-muted-foreground"}>
+        <span className={fillBreak.outcome === "NotApplied" ? "text-status-attention-foreground" : "text-muted-foreground"}>
           {breakOutcomeLabel(fillBreak)}
         </span>
       )}

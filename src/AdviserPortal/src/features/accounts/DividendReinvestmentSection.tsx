@@ -49,7 +49,7 @@ export function DividendReinvestmentSection({
             Reinvest dividends
           </CheckField>
           <p className="text-muted-foreground text-sm">{reinvestHelp}</p>
-          {followsPortfolio ? <p className="text-sm text-amber-600">{followsPortfolioSentence}</p> : null}
+          {followsPortfolio ? <p className="text-sm text-status-attention-foreground">{followsPortfolioSentence}</p> : null}
           {pending > 0 ? <p className="text-sm">{`${pending} dividend(s) to be paid`}</p> : null}
         </CardContent>
       </Card>

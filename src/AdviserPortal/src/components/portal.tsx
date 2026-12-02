@@ -7,7 +7,7 @@ import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectVa
 import { cn } from "cn";
 
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("mx-auto flex w-full max-w-6xl flex-col gap-6", className)}>{children}</div>;
+  return <div className={cn("mx-auto flex w-full max-w-7xl flex-col gap-4", className)}>{children}</div>;
 }
 
 export function PageHeading({
@@ -42,7 +42,7 @@ export function Section({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-medium">{title}</h2>
+        <h2 className="text-sm font-semibold">{title}</h2>
         {actions}
       </div>
       {children}
@@ -84,10 +84,28 @@ export function ConflictNotice() {
   );
 }
 
-const quietStatuses = new Set(["closed", "disabled", "inactive", "failed"]);
+/** adviser-portal-visual-language "Status tones". */
+export type StatusTone = "neutral" | "progress" | "attention" | "done" | "failed";
 
-export function StatusBadge({ status }: { status: string }) {
-  return <Badge variant={quietStatuses.has(status.toLowerCase()) ? "outline" : "secondary"}>{status}</Badge>;
+const toneClass: Record<StatusTone, string> = {
+  neutral: "bg-status-neutral text-status-neutral-foreground",
+  progress: "bg-status-progress text-status-progress-foreground",
+  attention: "bg-status-attention text-status-attention-foreground",
+  done: "bg-status-done text-status-done-foreground",
+  failed: "bg-status-failed text-status-failed-foreground",
+};
+
+/** The words that mean the same on every page. Any other word is neutral until its page passes a tone. */
+const toneOfWord: Record<string, StatusTone> = { open: "done", active: "done", failed: "failed" };
+
+/** VL5: the word, always shown, on the fill and in the text colour of its tone. */
+export function StatusBadge({ status, tone }: { status: string; tone?: StatusTone }) {
+  const shown = tone ?? toneOfWord[status.toLowerCase()] ?? "neutral";
+  return (
+    <Badge variant={null} data-tone={shown} className={toneClass[shown]}>
+      {status}
+    </Badge>
+  );
 }
 
 export function DetailGrid({ children }: { children: ReactNode }) {

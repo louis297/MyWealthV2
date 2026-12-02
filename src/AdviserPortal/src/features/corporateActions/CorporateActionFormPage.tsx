@@ -191,7 +191,7 @@ export function CorporateActionFormPage() {
             <TextField id="corporate-action-ex-date" label="Ex-date" type="date" value={exDate}
               onChange={(event) => setExDate(event.target.value)} />
             <p className="text-muted-foreground text-sm">{isDividend ? dividendExDateHelp : exDateHelp}</p>
-            {exDate && exDate < utcToday() ? <p className="text-sm text-amber-600">{pastExDateWarning}</p> : null}
+            {exDate && exDate < utcToday() ? <p className="text-sm text-status-attention-foreground">{pastExDateWarning}</p> : null}
             <FieldError messages={fields.exdate} />
             <TextField id="corporate-action-record-date" label="Record date" type="date" value={recordDate}
               onChange={(event) => setRecordDate(event.target.value)} />

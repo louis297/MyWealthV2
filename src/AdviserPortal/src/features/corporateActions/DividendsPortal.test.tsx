@@ -126,7 +126,7 @@ describe("Dividends (dividends D94–D101)", () => {
       };
     }
 
-    it("shows the terms, the payment with its difference in amber, the election and the entitlements", async () => {
+    it("shows the terms, the payment with its difference in the attention colour, the election and the entitlements", async () => {
       renderFees(feeUser(), routes, `/corporate-actions/${actionId}`, handler(dividend({ election: { ...dividend().election!, sharesReceived: 2.68 } })));
 
       expect(await screen.findByText("Foreign company")).toBeInTheDocument();
@@ -134,7 +134,7 @@ describe("Dividends (dividends D94–D101)", () => {
       expect(screen.getByText("25.00 USD")).toBeInTheDocument();
       expect(screen.getByText("Customers are owed 103.00 USD")).toBeInTheDocument();
       expect(screen.getByText("The custodian paid 103.02 USD")).toBeInTheDocument();
-      expect(screen.getByText("Difference 0.02 USD")).toHaveClass("text-amber-600");
+      expect(screen.getByText("Difference 0.02 USD")).toHaveClass("text-status-attention-foreground");
       expect(screen.getByText("Accepted by the custodian")).toBeInTheDocument();
       expect(screen.getByText("2.68 shares received")).toBeInTheDocument();
       const table = screen.getByRole("table", { name: "Entitlements" });

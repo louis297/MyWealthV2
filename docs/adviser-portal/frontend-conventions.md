@@ -3,10 +3,11 @@ title: Frontend conventions
 status: review
 language: en
 created: 2026-09-12
-updated: 2026-11-14
+updated: 2026-12-03
 related:
   - README.md
   - adviser-portal.md
+  - adviser-portal-visual-language.md
   - ../features/bff-adviser-portal.md
   - ../adr/0003-react-redux-typescript-vite-tailwind-frontend.md
   - ../adr/0016-bff-for-first-party-portals.md
@@ -59,6 +60,8 @@ Feature code lives under `features/<name>/` (`session`, then `profile`, `custome
 ## Style
 
 Tailwind utilities only. No second CSS-in-JS stack.
+
+Colours, type sizes and the measures of the shared components are the [visual language](adviser-portal-visual-language.md) (accepted). Feature code names a theme token, never a colour: no Tailwind palette colour (`text-amber-600`) and no colour literal (`#…`, `rgb(…)`) outside `src/components/ui` and `src/index.css` ("No colour in feature code"). A status is a `StatusBadge` with a status tone; a column of amounts or quantities is a numeric cell.
 
 ## Agent discipline
 

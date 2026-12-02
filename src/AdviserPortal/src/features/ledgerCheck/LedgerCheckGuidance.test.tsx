@@ -160,6 +160,8 @@ describe("LedgerCheckPage, what to do and the closed period", () => {
         "1 fault and 1 cash balance below 0 are in the open period. Correct them before you close a period that holds them. After a close they cannot be corrected until the close date is moved back, and the date cannot always be moved back.",
       ),
     ).toBeInTheDocument();
+    // visual language VL8: a warning box has the fill and the text colour of the attention tone.
+    expect(screen.getByText("Before you close").parentElement).toHaveClass("bg-status-attention", "text-status-attention-foreground");
   });
 
   it("leaves a count of 0 out of the sentence (LC10)", async () => {

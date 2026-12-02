@@ -96,7 +96,7 @@ describe("Corporate actions (corporate-actions D64–D68)", () => {
       { path: "/corporate-actions/new", element: <p>form</p> },
     ];
 
-    it("lists each action with its labels, and the not-applied count in amber", async () => {
+    it("lists each action with its labels, and the not-applied count in the attention colour", async () => {
       const rows = [
         action({ entitlements: { total: 3, posted: 2, pending: 0, notApplied: 1 }, status: "Applied" }),
         action({ id: "x2", kind: "Consolidation", ratioNew: 1, ratioHeld: 10, origin: "Feed", status: "Effective" }),
@@ -117,7 +117,7 @@ describe("Corporate actions (corporate-actions D64–D68)", () => {
       expect(within(table).getByText("Being applied")).toBeInTheDocument();
       expect(within(table).getByText("Cancelled")).toBeInTheDocument();
       expect(within(table).getByText("2 of 3")).toBeInTheDocument();
-      expect(within(table).getByText("1 not applied")).toHaveClass("text-amber-600");
+      expect(within(table).getByText("1 not applied")).toHaveClass("text-status-attention-foreground");
       expect(within(table).getAllByText("AAPL")).toHaveLength(3);
       expect(screen.getByRole("link", { name: "New corporate action" })).toBeInTheDocument();
     });

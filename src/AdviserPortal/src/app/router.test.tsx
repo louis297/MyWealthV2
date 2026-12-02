@@ -108,7 +108,8 @@ describe("app routes", () => {
   it("sends an Adviser on /advisers to /forbidden", async () => {
     renderApp(user({ role: "adviser", name: "Sam Reed" }), "/advisers");
 
-    expect(await screen.findByRole("heading", { name: "Forbidden" })).toBeInTheDocument();
+    // The first test of the file pays the first render of the whole app (about 0.6 s alone), which passes 1 s in a full run.
+    expect(await screen.findByRole("heading", { name: "Forbidden" }, { timeout: 3000 })).toBeInTheDocument();
     expect(screen.queryByText("advisers")).not.toBeInTheDocument();
   });
 

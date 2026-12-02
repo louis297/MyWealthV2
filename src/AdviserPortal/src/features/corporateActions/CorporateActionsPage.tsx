@@ -84,7 +84,7 @@ export function CorporateActionsPage() {
                   <TableCell>
                     <p>{`${item.entitlements.posted} of ${item.entitlements.total}`}</p>
                     {item.entitlements.notApplied > 0 ? (
-                      <p className="text-xs text-amber-600">{`${item.entitlements.notApplied} not applied`}</p>
+                      <p className="text-xs text-status-attention-foreground">{`${item.entitlements.notApplied} not applied`}</p>
                     ) : null}
                   </TableCell>
                 </TableRow>

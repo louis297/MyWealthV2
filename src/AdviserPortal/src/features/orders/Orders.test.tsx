@@ -186,6 +186,34 @@ describe("OrdersListPage (orders D71, D73)", () => {
     expect(within(rows[2]).queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
   });
 
+  it("gives each status its word and tone, Needs attention a badge of tone attention, and Quantity and Filled numeric (visual language VL6)", async () => {
+    const statuses = [
+      ["Placed", "Sending to the broker", "progress"],
+      ["Working", "At the broker", "progress"],
+      ["PartlyFilled", "Partly filled", "progress"],
+      ["Filled", "Filled", "done"],
+      ["Rejected", "Refused by the broker", "failed"],
+      ["Cancelled", "Cancelled", "neutral"],
+      ["Expired", "Expired", "neutral"],
+    ];
+    const items = statuses.map(([status], index) =>
+      order({ id: `99999999-0000-0000-0000-00000000010${index}`, status, quantity: 1250, filledQuantity: 4 }));
+    renderFees(me, routes, "/orders", serve(items, [items[2]]));
+
+    const table = await screen.findByRole("table", { name: "Orders" });
+    expect(await within(table).findByText("Expired")).toBeInTheDocument();
+    const rows = within(table).getAllByRole("row").slice(1);
+    statuses.forEach(([, word, tone], index) => {
+      expect(within(rows[index]).getByText(word)).toHaveAttribute("data-tone", tone);
+    });
+    expect(await within(rows[2]).findByText("Needs attention")).toHaveAttribute("data-tone", "attention");
+    for (const name of ["Quantity", "Filled"]) {
+      expect(within(table).getByRole("columnheader", { name })).toHaveClass("text-right", "tabular-nums");
+    }
+    expect(within(rows[0]).getByRole("cell", { name: "1250" })).toHaveClass("text-right", "tabular-nums");
+    expect(within(rows[0]).getByRole("cell", { name: "4" })).toHaveClass("text-right", "tabular-nums");
+  });
+
   it.each([
     ["Needs attention", null, "true"],
     ["All", null, null],

@@ -348,7 +348,7 @@ function BeforeYouClose({
   const cash = accounts.filter((row) => !isBookedInClosedPeriod(row.firstBelowZero.bookedAt, closedThrough)).length;
   const sentence = beforeYouClose(faults, cash);
   return sentence ? (
-    <div className="rounded-md border border-amber-500/50 bg-amber-500/10 p-3 text-sm">
+    <div className="rounded-md bg-status-attention p-3 text-sm text-status-attention-foreground">
       <p className="font-medium">Before you close</p>
       <p>{sentence}</p>
     </div>
