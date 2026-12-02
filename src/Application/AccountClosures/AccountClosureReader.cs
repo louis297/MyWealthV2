@@ -121,6 +121,8 @@ internal static class AccountClosureReader
             RequestedAt = row.RequestedAt,
             Currency = row.Currency.Trim(),
             CashBalanceAtRequest = row.CashBalanceAtRequest,
+            AdvisoryFeeCollected = row.AdvisoryFeeCollected,
+            AdvisoryFeeWaived = row.AdvisoryFeeWaived,
             PayoutAmount = row.PayoutAmount,
             NominatedBankAccount = row.NominatedBankAccountId is int nominated
                 ? new WithdrawalPayeeDto

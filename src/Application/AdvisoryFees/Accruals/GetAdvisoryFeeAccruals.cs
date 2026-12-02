@@ -3,6 +3,7 @@ using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.MarketData;
 using MyWealthV2.Application.Valuations;
+using MyWealthV2.Domain.Valuations;
 
 namespace MyWealthV2.Application.AdvisoryFees.Accruals;
 
@@ -88,6 +89,14 @@ public class GetAdvisoryFeeAccrualsQueryHandler(IApplicationDbContext db, ICurre
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);
+
+        // Advisory-fee-at-closure R13, R16: a row may still be billed while it has no charge and is after the latest
+        // completed closure, as accruedAdvisoryFee reads it (advisory-fee-collection R6, R26).
+        var closures = await ValuationDays.LastClosuresAsync(db, account.TenantId, [account.Id], cancellationToken);
+        var closedOn = closures.GetValueOrDefault(account.Id) is { } completedAt ? LedgerDay.Of(completedAt) : (DateOnly?)null;
+        items = items
+            .Select(item => item with { Billable = item.ChargeId is null && (closedOn is null || item.Date > closedOn) })
+            .ToList();
         return new PagedList<AdvisoryFeeAccrualDto>
         {
             Items = items,
@@ -98,7 +107,8 @@ public class GetAdvisoryFeeAccrualsQueryHandler(IApplicationDbContext db, ICurre
     }
 }
 
-/// <summary>R26: one accrual row.</summary>
+/// <summary>R26: one accrual row; advisory-fee-collection R28 adds its charge and advisory-fee-at-closure R16 whether
+/// it may still be billed.</summary>
 public sealed record AdvisoryFeeAccrualDto(
     DateOnly Date, decimal Value, bool Complete, decimal RatePercent, Guid ScheduleId, decimal Amount, Guid? ChargeId,
     bool Billable);
