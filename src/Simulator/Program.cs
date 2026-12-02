@@ -8,6 +8,7 @@ using MyWealthV2.Simulator.Data;
 using MyWealthV2.Simulator.Hosting;
 using MyWealthV2.Simulator.Market;
 using MyWealthV2.Simulator.Party;
+using MyWealthV2.Simulator.Seeding;
 using MyWealthV2.Simulator.Worlds;
 using Scalar.AspNetCore;
 
@@ -17,7 +18,10 @@ if (HealthCheckCommand.IsRequested(args))
     return;
 }
 
-var builder = WebApplication.CreateBuilder(args);
+// Rich-demo-seed R1–R3: a Development-only developer command, never part of a normal start.
+var seedRich = SimulatorRichSeed.IsRequested(args);
+
+var builder = WebApplication.CreateBuilder(seedRich ? args[1..] : args);
 
 builder.AddServiceDefaults();
 builder.AddPublicHostForwardedHeaders();
@@ -64,6 +68,14 @@ await WorldStartup.EnsureWorldAsync(app.Services, CancellationToken.None);
 await BankStandingAccounts.EnsureAsync(app.Services, CancellationToken.None);
 await MarketStandingInstruments.EnsureAsync(app.Services, CancellationToken.None);
 await MyWealthV2.Simulator.Custodian.CustodianStandingAccounts.EnsureAsync(app.Services, CancellationToken.None);
+
+// Rich-demo-seed R1, R27: after the world and the standing accounts exist; it never listens.
+if (seedRich)
+{
+    var result = await SimulatorRichSeed.RunAsync(app.Services, app.Environment.IsDevelopment(), CancellationToken.None);
+    Environment.ExitCode = SimulatorRichSeed.ExitCode(result);
+    return;
+}
 
 app.UsePublicHostForwardedHeaders(trustAnyProxyInDevelopment: true);
 app.UseSurfacePorts();

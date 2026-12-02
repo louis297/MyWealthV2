@@ -202,7 +202,7 @@ public static class CustodianControlEndpoints
     }
 
     /// <summary>R66: a movement nobody asked for, of kind <c>Transfer</c>, optionally left out of the feed.</summary>
-    private static async Task<IResult> AddMovementAsync(
+    internal static async Task<IResult> AddMovementAsync(
         AddCustodianMovementRequest body, HttpContext http, SimulatorDbContext db, TimeProvider time, BrokerBankAccounts brokerAccounts)
     {
         var world = await BrokerBook.UpToDateAsync(db, time, brokerAccounts, http.RequestAborted);

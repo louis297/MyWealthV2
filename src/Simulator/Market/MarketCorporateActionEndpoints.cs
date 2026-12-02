@@ -60,7 +60,7 @@ public static class MarketCorporateActionEndpoints
         return found is null ? Results.NotFound() : Results.Ok(await ItemAsync(db, world, found, cancellationToken));
     }
 
-    private static async Task<IResult> AnnounceAsync(
+    internal static async Task<IResult> AnnounceAsync(
         AnnounceCorporateActionRequest body,
         HttpContext http,
         SimulatorDbContext db,
@@ -154,7 +154,7 @@ public static class MarketCorporateActionEndpoints
         return await SaveAsync(db, http, world, time, ControlActions.CorporateActionAmended, new { id, body.RatioNew, body.RatioHeld, body.ExDate }, action);
     }
 
-    private static async Task<IResult> CancelAsync(string id, HttpContext http, SimulatorDbContext db, TimeProvider time)
+    internal static async Task<IResult> CancelAsync(string id, HttpContext http, SimulatorDbContext db, TimeProvider time)
     {
         var world = await MarketControlEndpoints.UpToDateAsync(db, time, http.RequestAborted);
         var action = await FindAsync(db, world, id, http.RequestAborted);

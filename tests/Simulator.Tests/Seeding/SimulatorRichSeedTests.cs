@@ -72,7 +72,7 @@ public class SimulatorRichSeedTests
                 && line.ReturnOfLineId == null && line.EndToEndId == null, $"a charge on {number}");
             lines.ShouldContain(line => line.Kind == BankLine.InterestKind, $"interest on {number}");
             lines.ShouldAllBe(line => line.OutsideId.Contains(world.WorldId.ToString("N")));
-            var today = DateOnly.FromDateTime(world.Now(DateTimeOffset.UtcNow).UtcDateTime);
+            var today = DateOnly.FromDateTime(world.Now(host.Clock.GetUtcNow()).UtcDateTime);
             lines.ShouldAllBe(line => line.ValueDate <= today && line.ValueDate >= today.AddDays(-30));
         }
 

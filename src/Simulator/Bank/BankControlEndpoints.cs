@@ -74,7 +74,7 @@ public static class BankControlEndpoints
         return Results.Created($"/control/bank/accounts/{Uri.EscapeDataString(account.AccountNumber)}", BankAccountItem.From(account, 0m, 0m));
     }
 
-    private static async Task<IResult> AddReceiptAsync(
+    internal static async Task<IResult> AddReceiptAsync(
         AddReceiptRequest body,
         HttpContext http,
         SimulatorDbContext db,
@@ -163,7 +163,7 @@ public static class BankControlEndpoints
     /// Bank-reconciliation R27, R28: a fee the bank takes from an open account, as a debit line with no payee and no
     /// payment ids. The fields follow a receipt's rules (deposit-matching R41); a 400 writes nothing.
     /// </summary>
-    private static async Task<IResult> AddChargeAsync(
+    internal static async Task<IResult> AddChargeAsync(
         AddChargeRequest body,
         HttpContext http,
         SimulatorDbContext db,
@@ -234,7 +234,7 @@ public static class BankControlEndpoints
     /// Interest-run R43: interest the bank pays on an open account, as a credit line of kind Interest. The operator types
     /// the amount; the fields follow a bank charge's rules (bank-reconciliation R27); a 400 writes nothing.
     /// </summary>
-    private static async Task<IResult> AddInterestAsync(
+    internal static async Task<IResult> AddInterestAsync(
         AddInterestRequest body,
         HttpContext http,
         SimulatorDbContext db,
@@ -354,7 +354,7 @@ public static class BankControlEndpoints
 
     /// <summary>Bank-returns R14: the payer's bank takes back a receipt, as a debit line that names it, available
     /// after <c>availableAfter</c>.</summary>
-    private static async Task<IResult> RecallAsync(
+    internal static async Task<IResult> RecallAsync(
         string outsideId,
         RecallRequest body,
         HttpContext http,
