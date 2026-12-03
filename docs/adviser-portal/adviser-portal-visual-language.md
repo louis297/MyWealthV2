@@ -122,7 +122,7 @@ Each is also named in the `@theme` block, so that a utility exists for it (`bg-s
 | `--status-done-foreground` | `#14532D` | `#86D9A5` | |
 | `--status-failed` | `#FDECEC` | `#3B1518` | Failed |
 | `--status-failed-foreground` | `#991B1B` | `#F8A5A5` | |
-| `--primary-subtle` | `#E3F1F6` | `#0E3340` | A tint of the primary colour: a chosen row, the Custodial tag |
+| `--primary-subtle` | `#E3F1F6` | `#0E3340` | A tint of the primary colour: a chosen row, the Custodial tag (`CustodyTag` in `components/portal.tsx`, first used on the accounts list, [adviser-portal-accounts-list.md](adviser-portal-accounts-list.md) AL7) |
 | `--primary-subtle-foreground` | `#08465A` | `#8AD3EA` | |
 | `--count` | `#F59E0B` | `#F59E0B` | A count of work that waits |
 | `--count-foreground` | `#1F1300` | `#1F1300` | |
@@ -327,3 +327,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | --- | --- | --- |
 | 2026-12-03 | [adviser-portal-dashboard-work-first](adviser-portal-dashboard-work-first.md) | Type and measures: the key figure and the share bar |
 | 2026-12-03 | [adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md) | Tokens: `--chart-2`. VL1: its values. Type and measures: the parts bar. Still open: `--chart-3` to `--chart-5` |
+| 2026-12-03 | [adviser-portal-accounts-list](adviser-portal-accounts-list.md) | Tokens, `--primary-subtle`: the Custodial tag is `CustodyTag` |

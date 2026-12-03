@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Accounts list
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-12-03
@@ -27,7 +27,7 @@ The accounts list has six columns: Name, Type, Custody, Currency, Cash balance, 
 
 This cut needs one server change, which is a Feature Spec of its own: [accounts-list-filters](../features/accounts-list-filters.md) adds `customerName` to the account item, matches `search` against the Customer's name and adds the `status` filter. This file adds no route, field or parameter. **It is accepted after that spec, and lands after it.**
 
-**Status is `review`.** It is not a build contract yet. "Points to confirm" lists what this file decides beyond the roadmap.
+**Status is `accepted`** (2026-12-03). It is the build contract of the page of UI6. "Points confirmed" lists what this file decides beyond the roadmap.
 
 Decided by the roadmap, and written as rules here: the customer's name is a field of the list item (Q12); the filters are separate controls, not one row of pills that mixes custody mode, status and the unpaid fee (K7); the page follows the visual language (U7), with a word for every status (U9).
 
@@ -241,9 +241,9 @@ Found while writing, by reading the portal's code, the mockup A and the Feature 
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative that is not taken. Points 1 to 3 are the roadmap's "Also decide".
+Accepted 2026-12-03 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken. Points 1 to 3 are the roadmap's "Also decide".
 
 1. **The list opens on the Open accounts.** Recommended by the roadmap: a Closed account takes no action and is looked for rarely; the option All is one choice away. Alternative: every account, as today.
 2. **The search matches the customer's name too, in one box, and is sent as the user types.** Recommended: the roadmap draws one box for both names, and the customers list already searches this way. Alternative: sent on Enter, with a button.
@@ -274,7 +274,7 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-12-03). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |

@@ -380,7 +380,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 None in this slice.
 
-Adviser Portal Accounts page is a later portal cut. Do not invent nav or form layout here.
+Adviser Portal Accounts page is a later portal cut. Do not invent nav or form layout here. The accounts list is now [adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-accounts-list.md) (2026-12-03); its rules on the server change by [accounts-list-filters.md](accounts-list-filters.md), not by that file.
 
 SystemAdmin uses Scalar (and later Back Office), not this portal.
 
@@ -471,3 +471,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | The account item: `unpaidAdvisoryFee`, the new `availableCash`, `withdrawableCash` and `accruedAdvisoryFee`. R17: the filter `hasUnpaidAdvisoryFee`. §8: the charge routes |
 | 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | The closure item gains `advisoryFeeCollected` and `advisoryFeeWaived`; the accrual row gains `billable`; `unpaidAdvisoryFee` is 0 on a closing and a Closed account (note) |
 | 2026-12-03 | [accounts-list-filters.md](accounts-list-filters.md) | The account item: `customerName`. R17: the `status` filter, `search` by the Customer's name too, and the complete order. §7: `GetAccounts`. §8.1: the item |
+| 2026-12-03 | [adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-accounts-list.md) | §9 and Still open: the accounts list of the Adviser Portal is that file |

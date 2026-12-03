@@ -190,7 +190,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Material:** §10.4.
 - **Specs:** two, because a portal spec adds no field and no parameter (§1).
   - [accounts-list-filters.md](../features/accounts-list-filters.md), the Feature Spec of the server part, accepted 2026-12-03, with every point as recommended. It sets: `customerName` on the account item, on the list and on the get, read from the Customer and never stored (Q12); `search` that also matches the Customer's name, inside the scope of the caller; a `status` parameter, `Open` or `Closed`, beside `enabledOnly`; and a complete order of the list, by the account's name, the Customer's name, the type and the order of opening. No route, permission, script or Domain type. It answers "to check in the spec": the route already takes `custodyMode`, so no custody filter is added. Its "Found while writing" says what a reader of the plan should know: the order of today has no last key, so two accounts of the same name and type can change places between two pages.
-  - [adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-accounts-list.md), the portal spec of the page, in `review` (2026-12-03); accepted and landed after the first. It proposes: a Customer column with a link to the customer; a row of filters, a search by account or customer name, Type, Custody, Status and the checkbox "Unpaid advisory fee", each kept in the address and left out of it at its default; the list opening on the Open accounts; "Clear filters", and three sentences for a list with no row; the cash balance as a numeric cell in the format of its currency, Custodial as a tag and the status as a badge with its tone. It answers "Also decide" as recommended. Its "Where this differs from the mockups" says what it does not take from §10.4: the path "Clients /" before the title, and the footer of the table, where the shared pager stays.
+  - [adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-accounts-list.md), the portal spec of the page, accepted 2026-12-03 after the first, with every point as recommended. It sets: a Customer column with a link to the customer; a row of filters, a search by account or customer name, Type, Custody, Status and the checkbox "Unpaid advisory fee", each kept in the address and left out of it at its default; the list opening on the Open accounts; "Clear filters", and three sentences for a list with no row; the cash balance as a numeric cell in the format of its currency, Custodial as a tag and the status as a badge with its tone. It answers "Also decide" as recommended. Its "Where this differs from the mockups" says what it does not take from §10.4: the path "Clients /" before the title, and the footer of the table, where the shared pager stays.
 
 ### UI7. Place order page
 
@@ -282,7 +282,7 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 | 4 | UI4 fold of the breakdowns | Feature Spec | "An FX fold of the breakdowns" (net-worth, Out); "Top-N limits on breakdowns" (Dashboard contract, "Still open") | [net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) | accepted and landed 2026-12-03 |
 | 5 | UI5 Dashboard: net worth in two parts, customers and holdings | Portal | — | [adviser-portal-dashboard-net-worth-parts](../adviser-portal/adviser-portal-dashboard-net-worth-parts.md) | accepted 2026-12-03 |
 | 6 | UI7 Place order page | Portal | — | — | not opened |
-| 7 | UI6 accounts list | Feature Spec for the server part, then Portal | — | [accounts-list-filters](../features/accounts-list-filters.md), [adviser-portal-accounts-list](../adviser-portal/adviser-portal-accounts-list.md) | Feature Spec accepted 2026-12-03; portal spec in review |
+| 7 | UI6 accounts list | Feature Spec for the server part, then Portal | — | [accounts-list-filters](../features/accounts-list-filters.md), [adviser-portal-accounts-list](../adviser-portal/adviser-portal-accounts-list.md) | both accepted 2026-12-03 |
 | 8 | UI8 page pass | None (UI1 is its contract) | — | — | not opened |
 | 9 | UI9 Customer Portal look | Portal, in `customer-portal/` | — | — | not opened; after the others |
 
@@ -329,13 +329,7 @@ The rows of UI5 moved into [adviser-portal-dashboard-net-worth-parts.md](../advi
 
 ### 10.4 Accounts list (UI6)
 
-As drawn in A; A′ did not redraw it. The spec of the page, [adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-accounts-list.md), proposes its final form and says where it differs from this list; when it is accepted this section becomes a pointer to it.
-
-- Path "Clients /" before the title.
-- One row of filters: a search ("Account or customer name"), Type (All, Bank, Brokerage, Cash, Other), Custody (All, Custodial, External), Status (Open, Closed, All; Open chosen), the checkbox "Unpaid advisory fee".
-- Columns: Account (a link), Customer, Type, Custody (a tint for Custodial, plain text for External), Currency, Cash balance (right-aligned), Status (a badge).
-- A footer in the table: "Page 1 of 5 · 20 per page", Previous, Next.
-- "Fee unpaid" under the cash balance (FA29) is not drawn and stays.
+Moved into [adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-accounts-list.md), accepted 2026-12-03. Its "Filters", "The address" and "The table" hold the row of filters and the columns as drawn in A; its "Where this differs from the mockups" says what it did not take from the drawing: the path "Clients /" before the title, and the footer of the table, where the shared pager stays.
 
 ### 10.5 Place order (UI7)
 
