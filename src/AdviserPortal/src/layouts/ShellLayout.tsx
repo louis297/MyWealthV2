@@ -141,6 +141,8 @@ function ShellNav({
     const holdsCurrent = group.items.some((item) => isCurrentNavItem(item, pathname));
     const open = holdsCurrent || !folded.includes(group.id);
     const listId = `nav-group-${group.id}`;
+    // NG7: a folded group shows the sum of the counts of its items; an open one shows none, its items do.
+    const sum = group.items.reduce((total, item) => total + ((item.count && counts[item.count]) || 0), 0);
     return (
       <SidebarGroup key={group.id} role="group" aria-label={group.label}>
         <SidebarGroupLabel
@@ -152,6 +154,11 @@ function ShellNav({
           className="w-full justify-between gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-disabled:cursor-default aria-disabled:hover:bg-transparent aria-disabled:hover:text-sidebar-foreground/70"
         >
           <span className="truncate">{group.label}</span>
+          {!open && sum > 0 ? (
+            <Badge variant="count" className="ml-auto">
+              {sum}
+            </Badge>
+          ) : null}
           <ChevronDownIcon
             className={cn("transition-transform", open ? null : "-rotate-90", holdsCurrent ? "opacity-40" : null)}
           />
