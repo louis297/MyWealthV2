@@ -212,7 +212,7 @@ After a pass the Adviser Portal suite is green and the forms and lists of the gr
 | Shared components | 2026-12-04 |
 | 1 Overview | 2026-12-04 |
 | 2 Customers and accounts | 2026-12-04 |
-| 3 Trading | — |
+| 3 Trading | 2026-12-04 |
 | 4 Cash and bank | — |
 | 5 Custody | — |
 | 6 Ledger | — |
