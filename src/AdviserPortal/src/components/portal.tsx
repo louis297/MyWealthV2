@@ -249,7 +249,7 @@ export function SelectField({
         required={required}
         disabled={disabled}
       >
-        <SelectTrigger id={id} className={cn("w-full", className)}>
+        <SelectTrigger id={id} className={className}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
