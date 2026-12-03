@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/portal";
 import type { RateBand } from "@/features/interest/interestApi";
 import { formatAmount } from "@/shared/format/money";
 
@@ -82,3 +83,8 @@ export const runsForbiddenSentence = "Only a firm administrator can see interest
 export const taxProfileConflictSentence = "Someone else changed these details.";
 
 export const irdNotStoredSentence = "We do not store the IRD number here.";
+
+/** adviser-portal-page-pass "Tones": an interest rate in effect is done; one that starts on a later date is progress. */
+export function interestRateStateTone(_inEffect: boolean): StatusTone {
+  return "neutral";
+}

@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/portal";
 import type { TradeFeeSchedule } from "@/features/fees/feesApi";
 
 export type ScheduleState = "Applies today" | "Earlier" | "Scheduled" | "Scheduled, locked";
@@ -38,4 +39,12 @@ export function todayUtc(now: Date = new Date()): string {
 export function nextDay(date: string): string {
   const [year, month, day] = date.split("-").map(Number);
   return new Date(Date.UTC(year, month - 1, day + 1)).toISOString().slice(0, 10);
+}
+
+/**
+ * adviser-portal-page-pass "Tones": the state of a trade or an advisory fee schedule. A schedule that waits for its
+ * date is progress, since the platform applies it on that date.
+ */
+export function scheduleStateTone(_state: string): StatusTone {
+  return "neutral";
 }

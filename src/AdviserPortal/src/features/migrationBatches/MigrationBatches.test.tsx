@@ -111,6 +111,22 @@ describe("MigrationBatchesListPage (D80)", () => {
     expect(screen.getByRole("link", { name: "New batch" })).toHaveAttribute("href", "/migration-batches/new");
   });
 
+  it("shows the status of each batch as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    const statuses = ["Draft", "Submitted", "Posted", "Cancelled"];
+    renderFees(me, routes, "/migration-batches", (request) =>
+      new URL(request.url).pathname === "/api/migration-batches"
+        ? page(statuses.map((status, index) => batch({ id: `bbbbbbbb-0000-0000-0000-00000000010${index}`, name: `Batch ${index}`, status })))
+        : undefined);
+
+    const table = await screen.findByRole("table", { name: "Migration batches" });
+    const badge = async (index: number, word: string) =>
+      within((await within(table).findByRole("link", { name: `Batch ${index}` })).closest("tr") as HTMLElement).getByText(word);
+    expect(await badge(0, "Draft")).toHaveAttribute("data-tone", "neutral");
+    expect(await badge(1, "Waiting to be posted")).toHaveAttribute("data-tone", "attention");
+    expect(await badge(2, "Posted")).toHaveAttribute("data-tone", "done");
+    expect(await badge(3, "Cancelled")).toHaveAttribute("data-tone", "neutral");
+  });
+
   it("shows the firm administrator sentence on a 403", async () => {
     renderFees(me, routes, "/migration-batches", (request) =>
       new URL(request.url).pathname === "/api/migration-batches" ? problem(403, { title: "Forbidden" }) : undefined);

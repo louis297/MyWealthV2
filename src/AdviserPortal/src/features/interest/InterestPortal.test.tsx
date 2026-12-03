@@ -268,6 +268,14 @@ describe("Interest (interest-run D58–D63)", () => {
       expect(screen.getByText(ratesSentence)).toBeInTheDocument();
     });
 
+    it("shows the state of each rate as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+      renderFees(adviser(), routes, "/interest/rates", list);
+
+      const usd = await screen.findByRole("table", { name: "USD interest rates" });
+      expect(await within(usd).findByText("In effect")).toHaveAttribute("data-tone", "done");
+      expect(within(usd).getByText("Starts 2027-02-01")).toHaveAttribute("data-tone", "progress");
+    });
+
     it("gives a TenantAdmin New, and Edit and Delete on a pending row; an Adviser sees none", async () => {
       renderFees(feeUser(), routes, "/interest/rates", list);
       const usd = await screen.findByRole("table", { name: "USD interest rates" });

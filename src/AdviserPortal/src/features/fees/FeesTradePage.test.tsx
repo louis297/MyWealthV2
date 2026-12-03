@@ -102,6 +102,16 @@ describe("FeesTradePage", () => {
     expect(jpy.getByText("500 JPY")).toBeInTheDocument();
   });
 
+  it("shows the state of each row as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    renderFees(feeUser(), routes, "/fees/trade", listHandler(rows));
+
+    const nzd = await screen.findByRole("table", { name: "NZD trade fee schedules" });
+    expect(within(rowFor(nzd, "2027-01-01")).getByText("Scheduled, locked")).toHaveAttribute("data-tone", "progress");
+    expect(within(rowFor(nzd, "2026-12-01")).getByText("Scheduled")).toHaveAttribute("data-tone", "progress");
+    expect(within(rowFor(nzd, "2026-11-01")).getByText("Applies today")).toHaveAttribute("data-tone", "done");
+    expect(within(rowFor(nzd, "2026-01-01")).getByText("Earlier")).toHaveAttribute("data-tone", "neutral");
+  });
+
   it("shows the state of each row from today's UTC date and inEffect (F3)", async () => {
     renderFees(feeUser(), routes, "/fees/trade", listHandler(rows));
 
