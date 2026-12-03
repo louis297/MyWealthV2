@@ -4,7 +4,7 @@ status: accepted
 phase: 3
 language: en
 created: 2026-12-02
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - README.md
   - frontend-conventions.md
@@ -350,7 +350,7 @@ A Transaction is **an advisory fee collection** when its `advisoryFee` is not `n
 | Form | Change |
 | --- | --- |
 | Withdraw (D45, D75), transfer and convert from a Custodial account (D19, D75) | When the from account's `unpaidAdvisoryFee` is above 0, a line under "Available to withdraw": "An advisory fee of 195.89 NZD is unpaid and is taken off first." |
-| Place order (D70) | The same line above the form when the account's `unpaidAdvisoryFee` is above 0. The preview sentence is as today |
+| Place order (D70) | The same line above the form when the account's `unpaidAdvisoryFee` is above 0. The preview sentence is as today. Since [adviser-portal-place-order.md](adviser-portal-place-order.md) (UI7) the unpaid fee is also a row of the Cash card beside the form, "Advisory fee unpaid" (PO12); the line above the form stays |
 
 A refused request shows the server's sentence as today; it names the unpaid fee (advisory-fee-collection R19).
 
@@ -570,3 +570,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Section |
 | --- | --- | --- |
 | 2026-12-03 | [adviser-portal-accounts-list](adviser-portal-accounts-list.md) | Accounts list: the checkbox is one of the filters of the page, the list opens on the Open accounts, and the sentence with no row is the first case of "No row" |
+| 2026-12-03 | [adviser-portal-place-order](adviser-portal-place-order.md) | Forms that show available cash, Place order: the unpaid fee is also a row of the Cash card; FA28 keeps its text |

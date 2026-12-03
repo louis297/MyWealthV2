@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Place order page
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-12-03
@@ -28,7 +28,7 @@ The page is one narrow column: Side, a search field, an Instrument select, Quant
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. Every figure is on the account item, the holding item or the order preview today. So it is a portal spec and not a Feature Spec (roadmap §1).
 
-**Status is `review`.** It is not a build contract yet. "Points to confirm" lists what this file decides beyond the roadmap.
+**Status is `accepted`** (2026-12-03). It is the build contract of UI7. "Points confirmed" lists what this file decides beyond the roadmap.
 
 Decided by the roadmap, and written as rules here: the account is beside the form, with the figures after the order (K6, U6); the order is said in words beside the button (K6, U5); a form of three fields has no numbered steps (K7); "after this order" subtracts the most the order reserves (Q13); the page follows the visual language (U7).
 
@@ -320,9 +320,9 @@ What a reader of the plan should know. None of these is changed here.
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative that is not taken. Points 7 and 8 are the roadmap's "Also decide" for the Sell side; an account that follows a portfolio is unchanged, as the roadmap says.
+Accepted 2026-12-03 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken. Points 7 and 8 are the roadmap's "Also decide" for the Sell side; an account that follows a portfolio is unchanged, as the roadmap says.
 
 1. **Side is two segments, a shared component.** Recommended: as drawn; two options are both seen, and one press changes the side where a select takes two. The convert form and the New account form have a choice of two that could take it later. Alternative: the select of today.
 2. **The instrument is one field with a list under it, in place of a search field and a select.** Recommended: as drawn, and it removes a step: today a user types in one field and then opens another control to pick. The search is the one D70 has, in the page. Alternative: the two controls of today.
@@ -356,7 +356,7 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-12-03). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
