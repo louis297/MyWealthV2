@@ -33,13 +33,13 @@ The pages of the portal were never laid out as pages. The first cut gave a Custo
 
 This file is the review of that state (2026-12-04) and the contract that came of it. It lists what was found, names the **secondary navigation** of the portal and gives it one form (page tabs, each a route), and gives the split of each page that needs one. It includes the Reports page, which has three tabs today and was looked at on its own: "Reports" below.
 
-**Status is `accepted`** (2026-12-04). It is the build contract of UI11, in five cuts; none has landed. Every point of "Points confirmed" was decided on 2026-12-04, each as recommended. One rule needs a server change: a filter by Customer on the lists of report runs and schedules (PS24). It is rule R18 of [reports](../features/reports.md), added there in place when this file was accepted, and not a Feature Spec of its own; "Server part" says why and lists its tests.
+**Status is `accepted`** (2026-12-04), landed 2026-12-04 in five cuts, every cut of "Cuts landed". It is the build contract of UI11. Every point of "Points confirmed" was decided on 2026-12-04, each as recommended. One rule needed a server change: a filter by Customer on the lists of report runs and schedules (PS24). It is rule R18 of [reports](../features/reports.md), added there in place when this file was accepted, and not a Feature Spec of its own; "Server part" says why and lists its tests.
 
 ## What was read
 
 Every page component of `src/AdviserPortal/src/features` (81 files named `*Page.tsx`, behind 86 route entries of `app/router.tsx`) and the components each one draws, as a TenantAdmin and as an Adviser, on 2026-12-04. For each page: the blocks it stacks, the actions it offers, the reads it sends when it opens, and how the reader gets to a page beside it.
 
-The pages were read in the source and **not drawn in a browser**. No height was measured. A count below is a count of blocks, buttons or calls in the code, for the account or the Customer that shows the most. Each cut looks at its pages in a browser before it lands, as the earlier cuts did.
+The pages were read in the source and **not drawn in a browser**. No height was measured. A count below is a count of blocks, buttons or calls in the code, for the account or the Customer that shows the most, before the cuts. Each cut was looked at in a browser before it landed, as the earlier cuts were.
 
 ## Findings
 
@@ -400,6 +400,18 @@ Five cuts, each landed alone, in this order. Each depends only on the first.
 
 Cut 1 is first because it proves the component on pages where nothing else moves. Cut 2 is before cut 3 because the Reports tab of a Customer is made of its components.
 
+### Cuts landed
+
+| Cut | Landed |
+| --- | --- |
+| 1 The shared page tabs and the tab sets | 2026-12-04 |
+| 2 Reports | 2026-12-04 |
+| 3 The customer page | 2026-12-04 |
+| 4 The account page | 2026-12-04 |
+| 5 The portfolio page and New transaction | 2026-12-04 |
+
+Each cut was looked at in a browser before it landed (2026-12-04): its pages, each tab of each, at 1,440 px and 600 px, in both themes, as a TenantAdmin, with the calls answered from fixtures; the account page also at 400 px, where its row of six tabs scrolls sideways inside itself.
+
 ---
 
 ## Acceptance (PS)
@@ -417,19 +429,39 @@ The rules above are the acceptance rows; each is asserted by a portal test of it
 
 ## Tests
 
-Portal tests, beside each page. For a page with tabs: the tabs a role sees, in order; the tab that is current at each route; the header on every tab; the blocks of each tab; the calls a tab does not send. For Reports: the list of reports with its "For" column, the table of schedules and "New schedule", the table of History, the run shown under the form. A test of the sources fails for a tab row drawn in feature code (PS2). No test asserts a colour or a width.
+Portal tests, beside each page, and functional tests for the server part. For a page with tabs: the tabs a role sees, in order; the tab that is current at each route; the header on every tab; the blocks of each tab; the calls a tab does not send. For Reports: the list of reports with its "For" column, the table of schedules and "New schedule", the table of History, the run shown under the form. No test asserts a colour or a width.
+
+| Rows | Where |
+| --- | --- |
+| PS1, PS6, PS7 | `components/PageTabs.test.tsx`: the tabs in order, the tab current by route and under it, a tab left out, one row that scrolls |
+| PS2 | `src/pageTabs.test.ts`, which reads every source under `src/features` that is not a test, as `src/controlWidth.test.ts` does, and names the file and the line of an import of the tabs of the ui kit, a `NavLink`, a `nav` element or a tab role |
+| PS9–PS15, PS35 | `features/accounts/AccountPageTabs.test.tsx`: the header, the tabs by custody mode, the blocks of each tab, the actions on their tabs, and the reads of each tab. The tests of each block are in the test file of its feature and open the tab that holds it, with `accountPageRoute` and `openAccountTab` of `src/test/accountPage.tsx` |
+| PS16–PS18, PS24 | `features/customers/CustomerDetailPage.test.tsx`; the return of Add bank account in `features/nominatedBankAccounts/NominatedBankAccounts.test.tsx` |
+| PS19–PS23, PS26 | `features/reports/ReportsPage.test.tsx`, with `reportRows`, `runReport` and `newSchedule` of `src/test/reports.ts` |
+| PS25 | `features/bankReconciliations/BankReconciliations.test.tsx`, "The reports of the firm in the tabs of /reports" |
+| PS27–PS30 | The test file of each set: `features/advisoryFees/AdvisoryFeeRunsPages.test.tsx`, `features/interest/InterestPortal.test.tsx`, `features/ledgerCheck/LedgerCheckPage.test.tsx` and `LedgerReplaysPage.test.tsx`, the two reconciliations; the label "Interest" in `layouts/ShellLayout.test.tsx` |
+| PS31 | `features/portfolios/PortfolioDetailPage.test.tsx` |
+| PS32 | `features/transactions/CreateTransactionPage.test.tsx`; the groups of a select in `components/SelectField.test.tsx` |
+| Reports R18 | `tests/Application.FunctionalTests/Reports/ReportsCustomerFilterTests.cs`, with two firms |
+| PS33, PS34, PS36 | Every other portal test, with its route and its heading where a block moved |
 
 ---
 
 ## Found while reading
 
-Not in this slice. Each is named so that it is not lost.
+Not in this slice. Each is named so that it is not lost. The first five were found while reading the pages, the others while building the cuts.
 
 - **The Transactions list filters by an id typed by hand.** The filters "Account" and "Customer" of `/transactions` are text fields that take a PublicId. A select of names, or a search, is the work of a cut of its own.
 - **Dividend and Interest on an External account cannot be reached by a link** (PF7). PS32 and the actions of the account page close it.
 - **The customer page reads the report catalog three times in three components**, which the cache makes one call. The three selects are the visible form of it.
 - **The schedules of a Customer are filtered in the page.** `GET /reports/schedules?scope=Customer` sends the schedules of every Customer the caller can see, and the page keeps those of its Customer. It is right while the list is not paged. R18 gives the schedules the filter of the runs, and the page stops filtering (PS24).
 - **`GET /reports/executions` may be called with no scope**, and then sends the runs of every scope the caller can read. The portal never does this. PS25 could use it in place of the filter "For"; it does not, because a run of scope `Customer` carries the id of its Customer and not the name.
+- **The schedules read does not check the assignment for every report of scope `Customer`.** `GetReportSchedules` checks the Customer of a Customer Transactions schedule against the Adviser's book, and lets any other schedule through for an Adviser. No other report of scope `Customer` can be scheduled today (the FIF Report and the Tax Year Income Summary are manual only), so no row is shown that should not be. R18 filters after that check, so it does not change it. The runs use `ReportExecutionVisibility` for every report; the schedules could use it too.
+- **An empty `customerId=` is 400**, as for any filter bound to a GUID by a route (`?rebalanceId=`, `?reportId=`): it is not a GUID. The portal never sends it.
+- **The assigned accounts of a portfolio are read one account at a time.** The page of a portfolio and its edit form read every Brokerage and Other account, then the assignment of each. It was so before PS31; the edit form now reads them too, for the confirm of a change of weights.
+- **The type select of New transaction lists the types by their names**, "StockIn", while the title names the type in words, "Stock in" (PS32 names the title only).
+- **An External account has no section In progress.** The open orders, transfers, withdrawals and adjustments are of a Custodial account only, as before, so Overview of an External account holds the cash figure and, once valued, the chart.
+- **The Advisory fee tab opens on its charges when its summary has nothing to say**, by FA19, the rule the section of the account page had.
 
 ---
 
@@ -463,7 +495,7 @@ Confirmed by the owner on 2026-12-04, every one as recommended. The alternative 
 
 ## Changes to other docs
 
-Made when this file was accepted (2026-12-04). Each doc is changed in place.
+Made when this file was accepted (2026-12-04); the last two rows, and the status in the row before them, when the cuts were built and landed (2026-12-04). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
@@ -477,52 +509,6 @@ Made when this file was accepted (2026-12-04). Each doc is changed in place.
 | [frontend-conventions.md](frontend-conventions.md) | A section "Pages": where a new block of a page goes, on the tab of its job or on a new tab of the secondary navigation, by PS8 |
 | [../features/reports.md](../features/reports.md), [../api-design.md](../api-design.md) | R18, §8, §8.1, §10 and a row of §13, by "Server part"; the parameter in the rows of the two routes |
 | [../glossary.md](../glossary.md) | "Secondary navigation" and "Page tabs", added on 2026-12-04, when the owner fixed the words |
-| [README.md](README.md), [../README.md](../README.md), [../roadmaps/adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | Name this file and its status: accepted, not landed |
-
----
-
-## Suggested commits
-
-One behaviour per cycle: a failing test, then the change. Each cut is landed alone: the Adviser Portal suite, its pages looked at in a browser at 1,440 px and 600 px in both themes, and a line under "Cuts landed".
-
-1. Cut 1, the shared page tabs and the tab sets:
-   1. The shared page tabs: the tabs in order, the current tab by route, a tab left out by role (PS1, PS6, PS7).
-   2. Fees on the shared tabs, with Advisory fee runs as its third tab; the button goes (PS27).
-   3. Interest: the tabs Rates and Runs, the title and the nav label "Interest" (PS28).
-   4. The ledger check: the tabs Check and Replay records (PS29).
-   5. The two reconciliations: the tabs Accounts and History (PS30).
-   6. The source test for a tab row drawn in feature code (PS2).
-2. Cut 2, Reports:
-   1. The page on `Page`, `PageHeading` and the page tabs, with a route for each tab (PS19, PS26).
-   2. The list of reports with "Run", and the form of the one chosen (PS20).
-   3. The run under the form (PS23).
-   4. Schedules as a table, the filter that only filters, and "New schedule" (PS21).
-   5. History as a table (PS22).
-   6. The reports of the firm in the tabs: the column and the filter "For" (PS25).
-3. Cut 3, the customer page:
-   1. Server: reports R18 on `GET /reports/executions`, by its failing tests.
-   2. Server: reports R18 on `GET /reports/schedules`.
-   3. The header and the four tabs, each with the block of today (PS16–PS18).
-   4. The Reports tab: the three views as sections, with `customerId` on both reads (PS24).
-4. Cut 4, the account page:
-   1. The header, with the Customer, and the tabs by custody mode (PS9, PS10).
-   2. Overview, with "In progress" (PS11).
-   3. Holdings, and Activity with its pager (PS12, PS13).
-   4. Valuation and Advisory fee under the header (PS14).
-   5. Settings (PS15).
-   6. The actions on their tabs (the table of "Actions").
-   7. No read of another tab (PS35).
-5. Cut 5:
-   1. The portfolio page that is read, and its form at `/edit` (PS31).
-   2. New transaction: the title and the groups of types (PS32).
-6. After cut 5: the full suite, and this file loses this section.
-
-### Cuts landed
-
-| Cut | Landed |
-| --- | --- |
-| 1 The shared page tabs and the tab sets | 2026-12-04 |
-| 2 Reports | 2026-12-04 |
-| 3 The customer page | 2026-12-04 |
-| 4 The account page | 2026-12-04 |
-| 5 The portfolio page and New transaction | 2026-12-04 |
+| [README.md](README.md), [../README.md](../README.md), [../roadmaps/adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | Name this file and its status: accepted, not landed; then accepted and landed (2026-12-04) |
+| [adviser-portal-reports.md](adviser-portal-reports.md) | "Customer page — Reports tab": the form keeps its button under the run just queued, so that a second run can be asked (PS23) |
+| [adviser-portal-advisory-fees.md](adviser-portal-advisory-fees.md) | "Files": `AdvisoryFeeSection.tsx` holds `AdvisoryFeeSummaryCard`, the summary at the head of the tab Advisory fee, in place of the section of the account page |
