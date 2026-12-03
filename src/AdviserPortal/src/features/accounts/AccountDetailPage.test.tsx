@@ -181,6 +181,26 @@ describe("AccountDetailPage", () => {
     expect(numericColumns(screen.getByRole("table", { name: "Holdings" }))).toEqual(numericOnly(["Quantity", "Cost"]));
   });
 
+  it.each([["Custodial", true], ["External", false]])(
+    "shows the custody mode %s with the custody tag only when Custodial (adviser-portal-page-pass PP7)",
+    async (custodyMode, tagged) => {
+      renderDetail((url, method) => {
+        if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
+          return json({ ...account, custodyMode });
+        }
+        if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
+          return json({ items: [] });
+        }
+        return new Response("", { status: 404 });
+      });
+
+      await screen.findByRole("heading", { name: "Everyday spending" });
+      const custody = screen.getByText("Custody", { selector: "dt" }).nextElementSibling as HTMLElement;
+      expect(custody.textContent).toBe(custodyMode);
+      expect(custody.querySelector('[data-slot="custody-tag"]') !== null).toBe(tagged);
+    },
+  );
+
   it("shows cash balance and holdings for the account", async () => {
     const { fetchMock } = renderDetail((url, method) => {
       if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {

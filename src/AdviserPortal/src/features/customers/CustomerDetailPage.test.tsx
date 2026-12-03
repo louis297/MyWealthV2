@@ -252,6 +252,25 @@ describe("CustomerDetailPage", () => {
     expect(numericColumns(table)).toEqual(numericOnly(["Cash balance"]));
   });
 
+  it("shows a Custodial account with the custody tag and an External one as text (adviser-portal-page-pass PP7)", async () => {
+    renderDetail(user(), (url, method) => {
+      if (url.includes("/api/accounts") && method === "GET") {
+        const custodial = { ...account, id: "dddddddd-dddd-dddd-dddd-dddddddddddd", name: "US shares", custodyMode: "Custodial" };
+        return json({ items: [custodial, account], page: 1, pageSize: 20, totalCount: 2 });
+      }
+      if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
+        return json(customer);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    const custodial = (await screen.findByRole("link", { name: "US shares" })).closest("tr") as HTMLElement;
+    const external = screen.getByRole("link", { name: "Everyday spending" }).closest("tr") as HTMLElement;
+    expect(within(custodial.children[2] as HTMLElement).getByText("Custodial")).toHaveAttribute("data-slot", "custody-tag");
+    expect(external.children[2].textContent).toBe("External");
+    expect(external.children[2].querySelector('[data-slot="custody-tag"]')).toBeNull();
+  });
+
   it("stays on the URL and shows Not found for a missing customer", async () => {
     const { router } = renderDetail(user(), () => new Response("", { status: 404 }));
 
