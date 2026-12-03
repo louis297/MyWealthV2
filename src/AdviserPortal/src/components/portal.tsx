@@ -6,8 +6,16 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "cn";
 
+/**
+ * A page, at most 1,280 px wide. A cap passed as `className` (`max-w-lg`, say) makes the page narrower from the
+ * right: it starts where every page starts (adviser-portal-control-widths CW9).
+ */
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("mx-auto flex w-full max-w-7xl flex-col gap-4", className)}>{children}</div>;
+  return (
+    <div className="mx-auto w-full max-w-7xl">
+      <div className={cn("flex w-full flex-col gap-4", className)}>{children}</div>
+    </div>
+  );
 }
 
 export function PageHeading({

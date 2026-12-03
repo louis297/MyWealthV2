@@ -59,7 +59,7 @@ const fieldVariants = cva(
         // adviser-portal-control-widths: the field is as wide as what holds it, at most 480 px, so a sentence under it
         // is not held to its control; the label is not wrapped; the control has the width of the field (CW10).
         vertical:
-          "max-w-[30rem] flex-col *:data-[slot=field-label]:whitespace-nowrap [&>:is([data-slot=input],[data-slot=select-trigger],[data-control])]:w-full [&>:is([data-slot=input],[data-slot=select-trigger],[data-control])]:max-w-full sm:[&>:is([data-slot=input],[data-slot=select-trigger],[data-control])]:w-(--control-width)",
+          "flex-col sm:max-w-[30rem] *:data-[slot=field-label]:whitespace-nowrap [&>:is([data-slot=input],[data-slot=select-trigger],[data-control])]:w-full [&>:is([data-slot=input],[data-slot=select-trigger],[data-control])]:max-w-full sm:[&>:is([data-slot=input],[data-slot=select-trigger],[data-control])]:w-(--control-width)",
         horizontal:
           "flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
         responsive:
