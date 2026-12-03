@@ -17,6 +17,7 @@ related:
   - ../adviser-portal/adviser-portal-place-order.md
   - ../adviser-portal/adviser-portal-page-pass.md
   - ../adviser-portal/adviser-portal-control-widths.md
+  - ../adviser-portal/adviser-portal-page-structure.md
   - ../adviser-portal/adviser-portal-advisory-fees.md
   - ../adviser-portal/frontend-conventions.md
   - ../customer-portal/customer-portal.md
@@ -51,7 +52,7 @@ How to use this document:
 
 ## 1. Assessment: one spec or several
 
-**Several: two Feature Specs and eight portal specs** (UI1, UI2, UI3, UI5, the page of UI6, UI7, UI8 and UI10, an item added on 2026-12-04), with one more for UI9. The plan first counted one Feature Spec; the server part of UI6 became a second, small one when its spec was written (2026-12-03). It planned no spec for the page pass; UI8 got one when the pass was looked at (2026-12-03), because the tone of each status is a decision that the visual language leaves open. Reasons:
+**Several: two Feature Specs and eight portal specs** (UI1, UI2, UI3, UI5, the page of UI6, UI7, UI8 and UI10, an item added on 2026-12-04), with one more for UI9 and one in review for UI11, the page structure, a second item added on 2026-12-04. The plan first counted one Feature Spec; the server part of UI6 became a second, small one when its spec was written (2026-12-03). It planned no spec for the page pass; UI8 got one when the pass was looked at (2026-12-03), because the tone of each status is a decision that the visual language leaves open. Reasons:
 
 1. **Two kinds of doc own the work.** A portal spec does not invent a route or a field ([README](../README.md), "What each kind of doc owns"). The fold of the breakdowns (UI4) changes a response of `webapi`, so it is a Feature Spec with isolation tests. So is the server part of the accounts list (UI6): a field, a filter and what the search matches. Everything else is page work.
 2. **The dependency is uneven.** Most of the redesign needs no server change (§2 shows that the value of each currency in the reporting currency is already sent). Three figures of the Dashboard do. One spec would hold the page work back until the server part is accepted.
@@ -102,6 +103,7 @@ The redesign is done when these hold in the Adviser Portal:
 | T4 | No list on the Dashboard ranks or lines up amounts of different currencies as if they could be compared | UI3, UI4, UI5 |
 | T5 | A user who places an order sees, before Review, what the order does to the cash and the holding, and reads the order in words beside the button | UI7 |
 | T6 | The accounts list says whose account each row is, and can be narrowed by type, custody mode and status | UI6 |
+| T7 | A page holds one job. A subject with several jobs (an account, a Customer, the reports) has a tab with an address for each, and pages beside each other are reached in one way | UI11 |
 
 ---
 
@@ -228,6 +230,16 @@ Added 2026-12-04, after UI8 landed and the portal was used.
 - **Depends on:** UI1. The passes follow the nav groups of UI2.
 - **Spec:** [adviser-portal-control-widths.md](../adviser-portal/adviser-portal-control-widths.md), accepted and landed 2026-12-04, with every point as recommended, in one landing of the shared components and seven passes, one per nav group. It sets: four widths of a control by what the field holds, `short` (160 px), `standard` (224 px, the default), `long` (320 px) and `full` (at most 480 px); a row of fields at their own widths in place of halves and thirds of a card; every filter of a list `standard` and in one row; a button as wide as its words, with the actions of a form in a row at its end, at the left; a page with a cap that starts at the left, where every page starts; Transfer and Convert with the cap of the other forms under an account; a test that reads the sources for a fixed width. One landing for the shared components, then seven passes, one per nav group. Its "What was measured" holds the widths read from forty pages, and its "Found while writing" says that thirteen filter bars ask for a width that is not applied, which is a defect and not a missing rule.
 
+### UI11. Page structure
+
+Added 2026-12-04, after UI10 landed, from a review of every page for pages that hold several jobs in one scroll.
+
+- **What:** how a page is divided. The first cut gave a Customer and an account one page each, and every later spec added its section under the last. The account page stacks up to 13 blocks under a row of up to 11 action links; the customer page holds four unrelated jobs; the Reports page has tabs with no address and repeats its three panels under them for the firm reports; and a page beside another is reached in five different ways.
+- **Changes:** a shared component for page tabs; the account page, the customer page and the Reports page; the tab sets of Fees, Interest, the ledger check and the two reconciliations; the portfolio page and New transaction. The rows of the contracts that own each block keep their words and name the tab.
+- **Server change:** one, not owned by the portal spec: a filter by Customer on the list of report runs. The History panel of the customer page lists the runs of every Customer the caller can see. It needs a Feature Spec that amends [reports](../features/reports.md).
+- **Depends on:** UI1 for the look of a tab, UI2 for the current nav item, UI10 for the widths of the forms that move.
+- **Spec:** [adviser-portal-page-structure.md](../adviser-portal/adviser-portal-page-structure.md), in `review` (2026-12-04). It holds ten findings (PF1 to PF10), read from the source of 81 page components and not drawn in a browser. It proposes: page tabs, each a route, drawn by one shared component, with the header of the subject above them, at most six and one level; the account page as Overview, Holdings, Activity, Valuation, Advisory fee and Settings, with each action on the tab of what it changes; the customer page as Accounts, Tax details, Bank accounts and Reports; Reports as three views in one form in both places, a list of reports with "Run" in place of a select, Schedules and History as tables, "New schedule" as a button, the run just queued shown under the form, and the firm reports in the tabs with a column "For"; Advisory fee runs, Interest runs, the ledger replay records and the history of each reconciliation as tabs; a portfolio page that is read, with its form at `/edit`; and a title and grouped types on New transaction. Five cuts. Its "Points to confirm" lists ten decisions for the owner, and its "Pages left as they are" the pages it does not change.
+
 ---
 
 ## 6. What this plan leaves out
@@ -301,10 +313,13 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 | 8 | UI8 page pass | Portal; first planned with none | The tone of every status (visual language, "Still open"); the custody tag of two pages and the pager (accounts list, "Still open") | [adviser-portal-page-pass](../adviser-portal/adviser-portal-page-pass.md) | accepted and landed 2026-12-03 |
 | 9 | UI9 Customer Portal look | Portal, in `customer-portal/` | — | — | not opened; after the others |
 | 10 | UI10 control widths | Portal | The form measures of T1 | [adviser-portal-control-widths](../adviser-portal/adviser-portal-control-widths.md) | accepted and landed 2026-12-04 |
+| 11 | UI11 page structure | Portal, with one Feature Spec for the runs of a Customer | — | [adviser-portal-page-structure](../adviser-portal/adviser-portal-page-structure.md) | in review 2026-12-04; the Feature Spec is not written |
 
 UI7 was placed before UI6 because it needs no server change. UI6 was written and landed first (2026-12-03), and UI7 follows it; neither depends on the other.
 
 UI10 was added on 2026-12-04. It does not wait for UI9: step 10 is its number, not its place in the order.
+
+UI11 was added on 2026-12-04, from a review of the pages. It does not wait for UI9 either. It needs one small Feature Spec, for the runs of one Customer, which is not written.
 
 ---
 
@@ -325,6 +340,7 @@ UI10 was added on 2026-12-04. It does not wait for UI9: step 10 is its number, n
 | [features/accounts.md](../features/accounts.md) | R17, §7 and §8.1: the customer's name on the item (Q12), the search by it, the `status` filter and the order of the list, by [accounts-list-filters](../features/accounts-list-filters.md). No custody mode filter is added: the route has one | UI6 |
 | [customer-portal/customer-portal.md](../customer-portal/customer-portal.md) | The order and the limit of the top holdings on its Dashboard, which shows the list as sent (UI4). Its pages only if the Customer route's new fields are shown (UI5), or with UI9 | UI4, UI5, UI9 |
 | [adviser-portal/adviser-portal-visual-language.md](../adviser-portal/adviser-portal-visual-language.md), [adviser-portal/adviser-portal-page-pass.md](../adviser-portal/adviser-portal-page-pass.md), [adviser-portal/adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-accounts-list.md), [adviser-portal/adviser-portal-place-order.md](../adviser-portal/adviser-portal-place-order.md), [adviser-portal/frontend-conventions.md](../adviser-portal/frontend-conventions.md) | The width of a control, the width of a button and a page with a cap in "Type and measures"; "The forms need no pass" holds for colour and height only; the filters of the accounts list and the fields of Place order have the widths of UI10; feature code names no fixed width | UI10 |
+| [adviser-portal/adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md), [adviser-portal/adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), [adviser-portal/adviser-portal-fees.md](../adviser-portal/adviser-portal-fees.md), [adviser-portal/adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md), [adviser-portal/adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md), [adviser-portal/adviser-portal-ledger-check.md](../adviser-portal/adviser-portal-ledger-check.md), [adviser-portal/adviser-portal-valuation-of-a-day.md](../adviser-portal/adviser-portal-valuation-of-a-day.md), [adviser-portal/adviser-portal-nav-groups.md](../adviser-portal/adviser-portal-nav-groups.md), [features/reports.md](../features/reports.md) | When UI11 is accepted: the rows that add a block to the account page or the customer page name its tab; the Reports page and the reports of a Customer in three views; the tab sets; the portfolio page that is read; the filter by Customer on the list of runs, by its own Feature Spec. The plan is "Changes to other docs" of the spec | UI11 |
 | [api-design.md](../api-design.md), [glossary.md](../glossary.md) | With each spec | all |
 | [README.md](../README.md), [adviser-portal/README.md](../adviser-portal/README.md) | Point here, and name each spec when it is accepted | now, each item |
 
