@@ -160,9 +160,12 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
+        // Accounts-list-filters R7: a complete order, so a page holds the same rows on every call.
         var items = await query
             .OrderBy(row => row.account.Name)
+            .ThenBy(row => row.customer.Name)
             .ThenBy(row => row.account.Type)
+            .ThenBy(row => row.account.Id)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);
