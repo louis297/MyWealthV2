@@ -1,8 +1,9 @@
 import { type ChangeEvent, type FormEvent, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { Messages, Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
+import { FieldRow, FormActions, Messages, Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
+import { Field, FieldLabel } from "@/components/ui/field";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAppDispatch } from "@/app/hooks";
 import { accountsApi } from "@/features/accounts/accountsApi";
@@ -242,15 +243,15 @@ export function MigrationBatchEditPage() {
     return (
       <div className="flex flex-col gap-2">
         {rows.map((row, index) => (
-          <div key={index} className="flex items-end gap-2">
-            <TextField id={`${label}-currency-${index}`} label={`${label} currency ${index + 1}`} className="w-24" value={row.currency}
+          <FieldRow key={index}>
+            <TextField id={`${label}-currency-${index}`} label={`${label} currency ${index + 1}`} width="short" value={row.currency}
               onChange={(event) => setRows(rows.map((item, at) => (at === index ? { ...item, currency: event.target.value } : item)))} />
             <TextField id={`${label}-amount-${index}`} label={`${label} amount ${index + 1}`} inputMode="decimal" value={row.amount}
               onChange={(event) => setRows(rows.map((item, at) => (at === index ? { ...item, amount: event.target.value } : item)))} />
-            <Button type="button" size="sm" variant="ghost" onClick={() => setRows(rows.filter((_, at) => at !== index))}>Remove</Button>
-          </div>
+            <Button type="button" variant="ghost" onClick={() => setRows(rows.filter((_, at) => at !== index))}>Remove</Button>
+          </FieldRow>
         ))}
-        <Button type="button" size="sm" variant="outline" className="self-start"
+        <Button type="button" size="sm" variant="outline"
           onClick={() => setRows([...rows, { currency: "", amount: "" }])}>
           {`Add ${label.toLowerCase()} total`}
         </Button>
@@ -264,32 +265,34 @@ export function MigrationBatchEditPage() {
       <Messages messages={messages} />
       <form className="flex flex-col gap-6" onSubmit={(event) => void onSubmit(event)}>
         <Card>
-          <CardContent className="grid gap-4 sm:grid-cols-3">
-            <TextField id="migration-name" label="Name" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
-            <TextField id="migration-provider" label="Previous provider" maxLength={100} value={previousProvider}
-              onChange={(event) => setPreviousProvider(event.target.value)} />
-            <TextField id="migration-as-of" label="As at" type="date" value={asOfDate} onChange={(event) => setAsOfDate(event.target.value)} />
+          <CardContent>
+            <FieldRow>
+              <TextField id="migration-name" label="Name" width="long" maxLength={100} value={name} onChange={(event) => setName(event.target.value)} />
+              <TextField id="migration-provider" label="Previous provider" width="long" maxLength={100} value={previousProvider}
+                onChange={(event) => setPreviousProvider(event.target.value)} />
+              <TextField id="migration-as-of" label="As at" width="short" type="date" value={asOfDate} onChange={(event) => setAsOfDate(event.target.value)} />
+            </FieldRow>
           </CardContent>
         </Card>
         <Section title="Control totals">
           <Card>
             <CardContent className="flex flex-col gap-4">
               <p className="text-sm text-muted-foreground">Type these from the previous provider's closing statement.</p>
-              <TextField id="migration-account-count" label="Number of accounts" type="number" min={0} className="w-32"
+              <TextField id="migration-account-count" label="Number of accounts" width="short" type="number" min={0}
                 value={accountCount} onChange={(event) => setAccountCount(event.target.value)} />
               {totalRows("Cash", cash, setCash)}
               {totalRows("Cost", cost, setCost)}
               <div className="flex flex-col gap-2">
                 {quantity.map((row, index) => (
-                  <div key={index} className="flex items-end gap-2">
-                    <TextField id={`quantity-symbol-${index}`} label={`Quantity symbol ${index + 1}`} className="w-32" value={row.symbol}
+                  <FieldRow key={index}>
+                    <TextField id={`quantity-symbol-${index}`} label={`Quantity symbol ${index + 1}`} width="short" value={row.symbol}
                       onChange={(event) => setQuantity(quantity.map((item, at) => (at === index ? { ...item, symbol: event.target.value } : item)))} />
                     <TextField id={`quantity-${index}`} label={`Quantity ${index + 1}`} inputMode="decimal" value={row.quantity}
                       onChange={(event) => setQuantity(quantity.map((item, at) => (at === index ? { ...item, quantity: event.target.value } : item)))} />
-                    <Button type="button" size="sm" variant="ghost" onClick={() => setQuantity(quantity.filter((_, at) => at !== index))}>Remove</Button>
-                  </div>
+                    <Button type="button" variant="ghost" onClick={() => setQuantity(quantity.filter((_, at) => at !== index))}>Remove</Button>
+                  </FieldRow>
                 ))}
-                <Button type="button" size="sm" variant="outline" className="self-start"
+                <Button type="button" size="sm" variant="outline"
                   onClick={() => setQuantity([...quantity, { symbol: "", quantity: "" }])}>
                   Add quantity total
                 </Button>
@@ -298,11 +301,11 @@ export function MigrationBatchEditPage() {
           </Card>
         </Section>
         <Section title="Entries">
-          <div className="flex flex-col gap-2">
-            <label htmlFor="migration-csv" className="text-sm font-medium">Import CSV</label>
-            <input id="migration-csv" type="file" accept=".csv,text/csv" onChange={(event) => void onFile(event)} />
+          <Field width="full">
+            <FieldLabel htmlFor="migration-csv">Import CSV</FieldLabel>
+            <input id="migration-csv" type="file" accept=".csv,text/csv" data-control onChange={(event) => void onFile(event)} />
             <p className="text-xs text-muted-foreground">Columns: account,externalReference,cash,symbol,quantity,cost. The account is its deposit reference.</p>
-          </div>
+          </Field>
           {csvErrors.length > 0 ? (
             <ul className="text-sm text-destructive">
               {csvErrors.map((error) => <li key={error}>{error}</li>)}
@@ -342,7 +345,9 @@ export function MigrationBatchEditPage() {
             </Card>
           )}
         </Section>
-        <Button type="submit" className="self-start" disabled={creating || replacing}>Save</Button>
+        <FormActions>
+          <Button type="submit" disabled={creating || replacing}>Save</Button>
+        </FormActions>
       </form>
     </Page>
   );

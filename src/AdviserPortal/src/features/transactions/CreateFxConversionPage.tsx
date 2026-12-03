@@ -1,7 +1,7 @@
 import { skipToken } from "@reduxjs/toolkit/query";
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { Messages, Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
+import { FormActions, Messages, Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { type Account, useGetAccountQuery, useGetAccountsQuery } from "@/features/accounts/accountsApi";
@@ -141,7 +141,7 @@ export function CreateFxConversionPage() {
 
   if (source.isError) {
     return (
-      <Page>
+      <Page className="max-w-lg">
         <PageHeading title="Convert" />
         <Messages messages={problemMessages(source.error)} />
       </Page>
@@ -149,7 +149,7 @@ export function CreateFxConversionPage() {
   }
   if (!from) {
     return (
-      <Page>
+      <Page className="max-w-lg">
         <PageHeading title="Convert" />
         <Muted>Loading…</Muted>
       </Page>
@@ -250,7 +250,7 @@ export function CreateFxConversionPage() {
   }
 
   return (
-    <Page>
+    <Page className="max-w-lg">
       <PageHeading title="Convert" description={`From ${from.name} (${sourceCustomer.data?.name ?? "…"})`} />
       <Messages messages={messages} />
       <Section title="Destination">
@@ -379,6 +379,7 @@ export function CreateFxConversionPage() {
             )}
             <TextField
               id="convert-memo"
+              width="full"
               label="Memo"
               value={memo}
               onChange={(event) => setMemo(event.target.value)}
@@ -386,6 +387,7 @@ export function CreateFxConversionPage() {
             />
             <TextField
               id="convert-reference"
+              width="long"
               label="Reference"
               value={reference}
               onChange={(event) => setReference(event.target.value)}
@@ -398,19 +400,21 @@ export function CreateFxConversionPage() {
                     ? `Convert ${format(currentQuote.sell.amount, currentQuote.sell.currency)} from ${from.name} to ${format(currentQuote.buy.amount, currentQuote.buy.currency)} in ${destination.name} at ${rateLine(currentQuote)}`
                     : `Convert ${format(sellValue!, from.currency)} from ${from.name} to ${format(buyValue!, destination.currency)} in ${destination.name} at ${impliedRate}`}
                 </p>
-                <div className="flex gap-2">
+                <FormActions>
                   <Button type="button" disabled={isLoading} onClick={() => void onConfirm()}>
                     Confirm conversion
                   </Button>
                   <Button type="button" variant="outline" onClick={resetReview}>
                     Edit
                   </Button>
-                </div>
+                </FormActions>
               </div>
             ) : (
-              <Button type="button" disabled={quoteMessages.length > 0} onClick={onReview}>
-                Review conversion
-              </Button>
+              <FormActions>
+                <Button type="button" disabled={quoteMessages.length > 0} onClick={onReview}>
+                  Review conversion
+                </Button>
+              </FormActions>
             )}
           </CardContent>
         </Card>

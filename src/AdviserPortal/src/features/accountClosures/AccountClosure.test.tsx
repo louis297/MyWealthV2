@@ -7,6 +7,7 @@ import { WithdrawalDetailPage } from "@/features/withdrawals/WithdrawalDetailPag
 import { WithdrawalsListPage } from "@/features/withdrawals/WithdrawalsListPage";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -271,6 +272,18 @@ describe("CloseAccountPage (account-closure D54)", () => {
     expect(await body(post)).toEqual({ nominatedBankAccountId: payeeId, memo: "Moving to another provider" });
   });
 
+  it("gives To a long field and the memo a full one, with Review and Confirm each a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderFees(adviser(), routes, `/accounts/${accountId}/close`, serve());
+
+    await chooseOption("To", "ANZ J Smith ****8900");
+    const form = screen.getByRole("button", { name: "Review" }).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({ To: "long", Memo: "full" });
+    fireEvent.change(screen.getByLabelText("Memo"), { target: { value: "Moving to another provider" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+
+    await screen.findByRole("button", { name: "Confirm" });
+    expect(formActions(document.body)).toEqual([["Review"], ["Confirm"]]);
+  });
   it("closes at once with nothing to pay out, and says what is written off", async () => {
     const { requests } = renderFees(adviser(), routes, `/accounts/${accountId}/close`,
       serve({ data: account({ cashBalance: 0.004, availableCash: 0.004 }) }));

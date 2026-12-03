@@ -1,5 +1,5 @@
 import { type FormEvent, useRef, useState } from "react";
-import { Messages, Muted, SelectField } from "@/components/portal";
+import { FieldRow, FormActions, Messages, Muted, SelectField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { FieldDescription, FieldError, FieldLegend, FieldSet } from "@/components/ui/field";
@@ -101,7 +101,7 @@ export function AdvisoryScheduleForm({
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
             {currencyLocked ? (
-              <FormField id="advisory-currency" label="Currency" errors={errorsFor("currency")}>
+              <FormField id="advisory-currency" label="Currency" width="short" errors={errorsFor("currency")}>
                 <Input id="advisory-currency" value={draft.currency} readOnly />
               </FormField>
             ) : (
@@ -109,6 +109,7 @@ export function AdvisoryScheduleForm({
                 <SelectField
                   id="advisory-currency"
                   label="Currency"
+                  width="short"
                   value={draft.currency}
                   onChange={(event) => setDraft((current) => ({ ...current, currency: event.target.value }))}
                   required
@@ -126,6 +127,7 @@ export function AdvisoryScheduleForm({
             <FormField
               id="advisory-effective-from"
               label="Effective from"
+              width="short"
               errors={errorsFor("effectivefrom")}
               description={advisoryUtcDaysHelp}
             >
@@ -146,7 +148,7 @@ export function AdvisoryScheduleForm({
               {draft.bands.map((band, index) => {
                 const number = index + 1;
                 return (
-                  <div key={band.key} className="grid items-start gap-4 sm:grid-cols-[1fr_1fr_auto]">
+                  <FieldRow key={band.key}>
                     <FormField
                       id={`advisory-band-${band.key}-from`}
                       label={`Band ${number} from`}
@@ -163,6 +165,7 @@ export function AdvisoryScheduleForm({
                     <FormField
                       id={`advisory-band-${band.key}-rate`}
                       label={`Band ${number} rate (%)`}
+                      width="short"
                       errors={errorsFor(`bands[${index}].ratepercent`)}
                     >
                       <Input
@@ -176,7 +179,6 @@ export function AdvisoryScheduleForm({
                       <Button
                         type="button"
                         variant="outline"
-                        className="sm:mt-6"
                         aria-label={`Remove band ${number}`}
                         onClick={() =>
                           setDraft((current) => ({
@@ -188,12 +190,12 @@ export function AdvisoryScheduleForm({
                         Remove
                       </Button>
                     ) : null}
-                  </div>
+                  </FieldRow>
                 );
               })}
               <FieldError errors={errorsFor("bands")?.map((message) => ({ message }))} />
               {draft.bands.length < maxBands ? (
-                <Button type="button" variant="outline" className="self-start" onClick={addBand}>
+                <Button type="button" variant="outline" onClick={addBand}>
                   Add band
                 </Button>
               ) : (
@@ -202,9 +204,11 @@ export function AdvisoryScheduleForm({
             </FieldSet>
             <AdvisoryFeePreviewPanel preview={preview} decimalPlaces={decimalPlaces} />
             <Muted>{advisoryChargedFromLine}</Muted>
-            <Button type="submit" className="self-start" disabled={submitDisabled}>
-              {submitLabel}
-            </Button>
+            <FormActions>
+              <Button type="submit" disabled={submitDisabled}>
+                {submitLabel}
+              </Button>
+            </FormActions>
           </form>
         </CardContent>
       </Card>

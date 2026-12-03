@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
-import { DetailGrid, DetailItem, Muted, Page, PageHeading, StatusBadge, TextField } from "@/components/portal";
+import { DetailGrid, DetailItem, FormActions, Muted, Page, PageHeading, StatusBadge, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useUpdateMeMutation, useUpdateMePasswordMutation } from "@/features/profile/profileApi";
@@ -59,12 +59,15 @@ export function ProfilePage() {
           <form className="flex flex-col gap-4" onSubmit={(event) => void onSaveName(event)}>
             <TextField
               id="profile-name"
+              width="long"
               label="Name"
               value={name}
               maxLength={200}
               onChange={(event) => setName(event.target.value)}
             />
-            <Button type="submit">Save name</Button>
+            <FormActions>
+              <Button type="submit">Save name</Button>
+            </FormActions>
           </form>
         </CardContent>
       </Card>
@@ -76,6 +79,7 @@ export function ProfilePage() {
           <form className="flex flex-col gap-4" onSubmit={(event) => void onChangePassword(event)}>
             <TextField
               id="profile-current-password"
+              width="long"
               label="Current password"
               type="password"
               value={currentPassword}
@@ -83,13 +87,16 @@ export function ProfilePage() {
             />
             <TextField
               id="profile-new-password"
+              width="long"
               label="New password"
               type="password"
               minLength={8}
               value={newPassword}
               onChange={(event) => setNewPassword(event.target.value)}
             />
-            <Button type="submit">Change password</Button>
+            <FormActions>
+              <Button type="submit">Change password</Button>
+            </FormActions>
           </form>
         </CardContent>
       </Card>

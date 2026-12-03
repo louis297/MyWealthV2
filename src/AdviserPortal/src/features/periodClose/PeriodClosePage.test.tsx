@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { PeriodClosePage } from "@/features/periodClose/PeriodClosePage";
 import { feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 const tenantPath = "/tenants/by-code/north-advisory";
 
@@ -164,6 +165,17 @@ describe("PeriodClosePage", () => {
     expect(requestsTo(requests, "POST", "/period-close/changes")).toHaveLength(0);
   });
 
+  it("gives the date a short field and the note a full one, with Review and then Confirm and Edit a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderPage(server(null));
+    await screen.findByText("No period is closed.");
+
+    expect(notStandard(document.body)).toEqual({ "Close through": "short", "Note (optional)": "full" });
+    expect(formActions(document.body)).toEqual([["Review"]]);
+    typeDate("2026-03-31");
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+
+    expect(formActions(document.body)).toEqual([["Confirm", "Edit"]]);
+  });
   it("reviews a close and posts it with a blank note as null and no Idempotency-Key (CL5)", async () => {
     let release: () => void = () => {};
     const held = new Promise<void>((resolve) => {

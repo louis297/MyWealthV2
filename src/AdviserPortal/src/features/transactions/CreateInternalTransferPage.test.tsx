@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { CreateInternalTransferPage } from "@/features/transactions/CreateInternalTransferPage";
 import { api } from "@/shared/api/api";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 const tenantId = "22222222-2222-2222-2222-222222222222";
 const nedId = "c1111111-1111-1111-1111-111111111111";
@@ -183,6 +184,18 @@ describe("CreateInternalTransferPage", () => {
     expect(urls(fetchMock).some((url) => url.includes(`/accounts?`) && url.includes(`customerId=${nedId}`) && url.includes("pageSize=100"))).toBe(true);
   });
 
+  it("gives the search a long field, the memo a full one and the reference a long one, with Review and then Confirm and Edit each a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderForm();
+
+    expect(await screen.findByRole("radio", { name: /Ned savings/ })).toBeEnabled();
+    fireEvent.click(screen.getByRole("radio", { name: /Ned savings/ }));
+    expect(notStandard(document.body)).toEqual({ "Search customers": "long", Memo: "full", Reference: "long" });
+    expect(formActions(document.body)).toEqual([["Review transfer"]]);
+    await fillAndReview();
+
+    await screen.findByRole("button", { name: "Confirm transfer" });
+    expect(formActions(document.body)).toEqual([["Confirm transfer", "Edit"]]);
+  });
   it("greys out Closed, different-currency and source Accounts with a reason", async () => {
     renderForm();
 

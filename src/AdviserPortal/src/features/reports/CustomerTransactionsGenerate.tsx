@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { CheckField, Messages, TextField } from "@/components/portal";
+import { CheckField, FormActions, Messages, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { useRequestReportMutation } from "@/features/reports/reportsApi";
 
@@ -76,6 +76,7 @@ export function CustomerTransactionsGenerate({
       <Messages messages={messages} />
       <TextField
         id={`from-${reportId}`}
+        width="short"
         label="From"
         type="date"
         value={from}
@@ -84,6 +85,7 @@ export function CustomerTransactionsGenerate({
       />
       <TextField
         id={`to-${reportId}`}
+        width="short"
         label="To"
         type="date"
         value={to}
@@ -93,9 +95,11 @@ export function CustomerTransactionsGenerate({
       <CheckField checked={includeClosedAccounts} onChange={(event) => setIncludeClosedAccounts(event.target.checked)}>
         Include closed accounts
       </CheckField>
-      <Button type="submit" size="sm" disabled={isLoading}>
-        Generate now
-      </Button>
+      <FormActions>
+        <Button type="submit" size="sm" disabled={isLoading}>
+          Generate now
+        </Button>
+      </FormActions>
     </form>
   );
 }

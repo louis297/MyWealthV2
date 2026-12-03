@@ -102,7 +102,8 @@ function DialogFooter({
     <div
       data-slot="dialog-footer"
       className={cn(
-        "flex flex-col-reverse gap-2 sm:flex-row sm:justify-end",
+        // adviser-portal-control-widths, Out: the footer of a dialog is as before, its buttons full width below 640 px.
+        "flex flex-col-reverse gap-2 max-sm:*:data-[slot=button]:w-full sm:flex-row sm:justify-end",
         className
       )}
       {...props}

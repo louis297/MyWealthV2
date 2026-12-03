@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CustomersListPage } from "@/features/customers/CustomersListPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
+import { filterBar } from "@/test/fieldWidths";
 
 const startLogin = vi.fn();
 
@@ -158,6 +159,12 @@ describe("CustomersListPage", () => {
     expect(urls.some((url) => url.includes("/users/advisers"))).toBe(false);
   });
 
+  it("has its filters standard and in the filter bar (adviser-portal-control-widths CW3)", async () => {
+    renderList(user());
+
+    await screen.findByText("Jordan Lee");
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
+  });
   it("reads list filters from the URL for TenantAdmin", async () => {
     const { fetchMock } = renderList(
       user(),

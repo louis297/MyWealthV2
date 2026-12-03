@@ -7,6 +7,7 @@ import { PortfolioDetailPage } from "@/features/portfolios/PortfolioDetailPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
 import { pickOption } from "@/test/chooseOption";
+import { fieldRows, formActions, notStandard } from "@/test/fieldWidths";
 
 const portfolioId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const accountId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
@@ -207,6 +208,15 @@ describe("PortfolioDetailPage edit", () => {
     });
   });
 
+  it("gives the name and the instrument long fields and the weight a short one, a line its row and the form its action (adviser-portal-control-widths CW2, CW4, CW5)", async () => {
+    renderDetail();
+
+    const form = (await screen.findByRole("button", { name: "Save" })).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({ Name: "long", Instrument: "long", Weight: "short" });
+    expect(fieldRows(form).every((row) => row[0] === "Instrument" && row[1] === "Weight")).toBe(true);
+    expect(fieldRows(form).length).toBeGreaterThan(0);
+    expect(formActions(form)).toEqual([["Save"]]);
+  });
   it("saves unchanged weights without a confirm and without base currency", async () => {
     const { fetchMock } = renderDetail();
 

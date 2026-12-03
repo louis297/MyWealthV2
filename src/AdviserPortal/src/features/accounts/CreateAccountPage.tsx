@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
-import { Messages, Muted, Page, PageHeading, SelectField, TextField } from "@/components/portal";
+import { FormActions, Messages, Muted, Page, PageHeading, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -104,7 +104,7 @@ export function CreateAccountPage() {
       <Card>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
-            <TextField id="account-name" label="Name" value={name} onChange={(event) => setName(event.target.value)} required />
+            <TextField id="account-name" width="long" label="Name" value={name} onChange={(event) => setName(event.target.value)} required />
             <fieldset className="flex flex-col gap-2">
               <legend className="mb-2 text-sm font-medium">Custody</legend>
               <div role="radiogroup" aria-label="Custody" aria-required="true" className="flex flex-col gap-2">
@@ -145,6 +145,7 @@ export function CreateAccountPage() {
             <div className="flex flex-col gap-2" data-field="currency">
               <SelectField
                 id="account-currency"
+                width="short"
                 label="Currency"
                 value={selectedCurrency}
                 onChange={(event) => setCurrency(event.target.value)}
@@ -160,9 +161,11 @@ export function CreateAccountPage() {
               {custodialBlocked ? <Muted>{noClientMoneyAccount}</Muted> : null}
               <Messages messages={messages.currency} />
             </div>
-            <Button type="submit" disabled={selectedCustody === "" || custodialBlocked}>
-              Create account
-            </Button>
+            <FormActions>
+              <Button type="submit" disabled={selectedCustody === "" || custodialBlocked}>
+                Create account
+              </Button>
+            </FormActions>
           </form>
         </CardContent>
       </Card>

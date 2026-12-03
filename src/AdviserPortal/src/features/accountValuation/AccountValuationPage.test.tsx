@@ -5,6 +5,7 @@ import type { AccountValuation, StoredValuationOfDay, ValuationHolding } from "@
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 import type { CurrentUser } from "@/features/session/sessionSlice";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { fieldRows, notStandard } from "@/test/fieldWidths";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const pagePath = `/accounts/${accountId}/valuation`;
@@ -145,6 +146,13 @@ describe("AccountValuationPage", () => {
       expect(screen.getByText("External · USD")).toBeInTheDocument();
     });
 
+    it("puts the day, a short field, in a row with Show (adviser-portal-control-widths CW2, CW4)", async () => {
+      renderPage(pagePath, server({ account: account(), live: () => json(valuation({ date: "2026-11-30" })) }));
+
+      const form = (await screen.findByRole("button", { name: "Show" })).closest("form") as HTMLElement;
+      expect(notStandard(form)).toEqual({ "Day (UTC)": "short" });
+      expect(fieldRows(form).map((row) => row.slice(0, 3))).toEqual([["Day (UTC)", "Show", "Previous day"]]);
+    });
     it("opens for an Adviser", async () => {
       renderPage(pagePath, server({ account: account(), live: () => json(valuation({ date: "2026-11-30" })) }), adviser());
 

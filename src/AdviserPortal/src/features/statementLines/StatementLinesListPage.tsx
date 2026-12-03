@@ -77,7 +77,6 @@ export function StatementLinesListPage() {
             <SelectField
               id="statement-lines-status"
               label="Status"
-              className="w-56"
               value={filter}
               onChange={(event) => update("status", event.target.value || null)}
             >
@@ -90,7 +89,6 @@ export function StatementLinesListPage() {
             <SelectField
               id="statement-lines-direction"
               label="Direction"
-              className="w-48"
               value={direction}
               onChange={(event) => update("direction", event.target.value || null)}
             >
@@ -103,7 +101,6 @@ export function StatementLinesListPage() {
             <SelectField
               id="statement-lines-kind"
               label="Kind"
-              className="w-56"
               value={kind}
               onChange={(event) => update("kind", event.target.value || null)}
             >

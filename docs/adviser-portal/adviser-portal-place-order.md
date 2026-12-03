@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-04
 related:
   - README.md
   - adviser-portal-dashboard.md
@@ -12,6 +12,7 @@ related:
   - adviser-portal-nav-groups.md
   - adviser-portal-advisory-fees.md
   - adviser-portal-accounts-list.md
+  - adviser-portal-control-widths.md
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - ../features/orders.md
   - ../features/accounts-list-filters.md
@@ -106,6 +107,8 @@ From the `lg` breakpoint, 2 and 3 are the left column and 4 is the right column,
 ## The form
 
 Four fields, in this order: Side, Instrument, Quantity, Memo. There is no price input and no booked-at input, as before.
+
+The fields have the widths of [adviser-portal-control-widths.md](adviser-portal-control-widths.md) (CW2): Instrument and Memo are `full`, at most 480 px, Quantity is `standard`, and Side is as wide as its two segments. The footer of the form is as this file sets it (CW5).
 
 ### Side
 
@@ -365,3 +368,13 @@ Made when this file was accepted (2026-12-03). Each doc is changed in place.
 | [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI7 and §8 step 6: accepted. §10.5 becomes a pointer to this file |
 | [docs/README.md](../README.md) | The roadmap row: UI7 accepted |
 | [glossary.md](../glossary.md) | None: no new term |
+
+---
+
+## History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/adviser-portal/adviser-portal-place-order.md`).
+
+| Date | With | Section |
+| --- | --- | --- |
+| 2026-12-04 | [adviser-portal-control-widths](adviser-portal-control-widths.md) | The form: the widths of its fields |

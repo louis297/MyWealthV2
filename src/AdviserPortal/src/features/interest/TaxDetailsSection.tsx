@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { CheckField, DetailGrid, DetailItem, Messages, Muted, Section, SelectField } from "@/components/portal";
+import { CheckField, DetailGrid, DetailItem, FormActions, Messages, Muted, Section, SelectField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -79,7 +79,7 @@ function TaxProfileForm({
         The firm holds the IRD number
       </CheckField>
       <Messages messages={fields.irdnumberheld ?? []} />
-      <SelectField id="rwt-rate" label="RWT rate" value={rateAllowed ? rate : ""} disabled={!rateAllowed}
+      <SelectField id="rwt-rate" width="short" label="RWT rate" value={rateAllowed ? rate : ""} disabled={!rateAllowed}
         onChange={(event) => setRate(event.target.value)}>
         <SelectItem value="">Not chosen</SelectItem>
         {rates.map((value) => (
@@ -88,10 +88,10 @@ function TaxProfileForm({
       </SelectField>
       <Messages messages={fields.rwtratepercent ?? []} />
       <p className="text-muted-foreground text-sm">{irdNotStoredSentence}</p>
-      <div className="flex gap-2">
+      <FormActions>
         <Button type="submit" disabled={isLoading}>Save</Button>
         <Button type="button" variant="outline" onClick={onDone}>Cancel</Button>
-      </div>
+      </FormActions>
     </form>
   );
 }

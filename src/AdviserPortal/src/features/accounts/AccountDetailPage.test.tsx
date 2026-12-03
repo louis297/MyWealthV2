@@ -10,6 +10,7 @@ import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { bookedAtExamples, handEntryAtDayEnd, reversalOfDepositOnOutsideDate } from "@/test/outsideDate";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { fieldRows } from "@/test/fieldWidths";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const customerId = "cccccccccccccccc-cccc-cccc-cccc-cccccccccccc";
@@ -1196,6 +1197,27 @@ describe("AccountDetailPage", () => {
     expect(new URL(request!.url).searchParams.has("tenantId")).toBe(false);
   });
 
+  it("puts the portfolio, a long field, in a row with Assign (adviser-portal-control-widths CW2, CW4)", async () => {
+    renderDetail((url, method) => {
+      if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
+        return json({ items: [] });
+      }
+      if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
+        return json(custodialAccount);
+      }
+      if (url.includes("/transactions") && method === "GET") {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (url.includes("/api/portfolios?") && method === "GET") {
+        return json({ items: [], page: 1, pageSize: 100, totalCount: 0 });
+      }
+      return new Response("", { status: 404 });
+    });
+
+    const field = (await screen.findByLabelText("Portfolio")).closest("[data-slot=field]") as HTMLElement;
+    expect(field).toHaveAttribute("data-width", "long");
+    expect(fieldRows(document.body)).toContainEqual(["Portfolio", "Assign"]);
+  });
   it("hides the portfolio dropdown and Assign until Unassign", async () => {
     const portfolioId = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
     let assigned = false;

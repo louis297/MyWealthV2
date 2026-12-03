@@ -2,6 +2,7 @@ import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PlaceOrderPage } from "@/features/orders/PlaceOrderPage";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 // adviser-portal-place-order PO1–PO18, with the account of its worked example: Mia Robinson's Custodial account
 // "US shares", a Brokerage account in USD, which holds 100 ACME.SIM (40 reserved by a sell) and 25 GLOBEX.SIM.
@@ -718,6 +719,30 @@ function reviewCard() {
   return screen.getByRole("button", { name: "Confirm order" }).closest<HTMLElement>("[data-slot=card]")!;
 }
 
+describe("PlaceOrderPage control widths (adviser-portal-control-widths CW2, CW5)", () => {
+  beforeEach(() => stubBrowser(path));
+
+  it("gives the instrument with its list and the memo full fields and the quantity a standard one", async () => {
+    renderFees(me, routes, path, serve());
+
+    expect(await screen.findByRole("option", { name: "ACME.SIM Acme Holdings USD" })).toBeInTheDocument();
+    const form = document.getElementById("place-order-form") as HTMLElement;
+    expect(notStandard(form)).toEqual({ Instrument: "full", Memo: "full" });
+    expect(screen.getByRole("listbox", { name: "Instruments" }).closest("[data-slot=field]")).toHaveAttribute("data-width", "full");
+  });
+
+  it("keeps Cancel and Review order in the footer and puts Confirm order in a form-actions", async () => {
+    renderFees(me, routes, path, serve());
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    typeQuantity("10");
+    await screen.findByText(buySentence);
+    expect(formActions(document.body)).toEqual([]);
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
+
+    expect(formActions(reviewCard())).toEqual([["Confirm order"]]);
+  });
+});
 describe("PlaceOrderPage review card (PO10)", () => {
   beforeEach(() => stubBrowser(path));
 

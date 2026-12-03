@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { Link } from "react-router";
 import { useAppSelector } from "@/app/hooks";
-import { Messages, recordLinkClass, SelectField } from "@/components/portal";
+import { FormActions, Messages, recordLinkClass, SelectField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { SelectItem } from "@/components/ui/select";
 import { closedTaxYearLine, taxYearOptionLabel, useFreshCloseDate } from "@/features/reports/closedTaxYear";
@@ -78,6 +78,7 @@ export function CustomerFifGenerate({
       <Messages messages={messages} />
       <SelectField
         id={`tax-year-${reportId}`}
+        width="short"
         label="Tax year"
         value={taxYear}
         onChange={(event) => setTaxYear(event.target.value)}
@@ -102,9 +103,11 @@ export function CustomerFifGenerate({
           ) : null}
         </p>
       ) : null}
-      <Button type="submit" size="sm" disabled={isLoading || taxYear === ""}>
-        Generate now
-      </Button>
+      <FormActions>
+        <Button type="submit" size="sm" disabled={isLoading || taxYear === ""}>
+          Generate now
+        </Button>
+      </FormActions>
     </form>
   );
 }

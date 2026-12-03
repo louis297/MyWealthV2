@@ -7,6 +7,7 @@ import { EditCustomerPage } from "@/features/customers/EditCustomerPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
 import { chooseOption } from "@/test/chooseOption";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 const startLogin = vi.fn();
 
@@ -155,6 +156,24 @@ describe("EditCustomerPage", () => {
     ]);
   });
 
+  it("gives the name and the adviser long fields, with the action a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderEdit(user(), (url, method) => {
+      if (url.includes("/users/advisers")) {
+        return new Response(JSON.stringify({ items: advisers, page: 1, pageSize: 100, totalCount: 2 }), {
+          status: 200,
+          headers: { "Content-Type": "application/json" },
+        });
+      }
+      if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
+        return new Response(JSON.stringify(customer), { status: 200, headers: { "Content-Type": "application/json" } });
+      }
+      return new Response("", { status: 404 });
+    });
+
+    const form = (await screen.findByLabelText("Name")).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({ Name: "long", Adviser: "long" });
+    expect(formActions(form)).toEqual([["Save"]]);
+  });
   it("omits the adviser control for an Adviser caller", async () => {
     const puts: string[] = [];
     renderEdit(

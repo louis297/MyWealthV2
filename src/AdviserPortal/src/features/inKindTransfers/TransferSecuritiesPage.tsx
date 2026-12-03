@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { Messages, Muted, Page, PageHeading, SelectField, TextField } from "@/components/portal";
+import { FormActions, Messages, Muted, Page, PageHeading, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -127,7 +127,7 @@ export function TransferSecuritiesPage() {
               <SelectItem value="Out">Out</SelectItem>
             </SelectField>
             <FieldError messages={fields.direction} />
-            <SelectField id="transfer-instrument" label="Instrument" value={instrumentId} required disabled={direction === ""}
+            <SelectField id="transfer-instrument" width="long" label="Instrument" value={instrumentId} required disabled={direction === ""}
               onChange={(event) => edit(setInstrumentId)(event.target.value)}>
               <SelectItem value="">Select an instrument</SelectItem>
               {choices.map((item) => (
@@ -146,7 +146,7 @@ export function TransferSecuritiesPage() {
                   onChange={(event) => edit(setCost)(event.target.value)} />
                 <p className="text-muted-foreground text-xs">{`What the customer paid for these shares in total, in ${from.currency}`}</p>
                 <FieldError messages={fields.cost} />
-                <TextField id="transfer-acquired-on" label="Acquired on (optional)" type="date" value={acquiredOn}
+                <TextField id="transfer-acquired-on" width="short" label="Acquired on (optional)" type="date" value={acquiredOn}
                   onChange={(event) => edit(setAcquiredOn)(event.target.value)} />
                 <FieldError messages={fields.acquiredon} />
               </>
@@ -166,21 +166,23 @@ export function TransferSecuritiesPage() {
               </label>
             </fieldset>
             <FieldError messages={fields.changesbeneficialowner} />
-            <TextField id="transfer-counterparty-name" label="Broker or registry" value={counterpartyName} required maxLength={140}
+            <TextField id="transfer-counterparty-name" width="long" label="Broker or registry" value={counterpartyName} required maxLength={140}
               onChange={(event) => edit(setCounterpartyName)(event.target.value)} />
             <FieldError messages={fields["counterparty.name"]} />
-            <TextField id="transfer-counterparty-account" label="Account or holder number" value={counterpartyAccount} required maxLength={34}
+            <TextField id="transfer-counterparty-account" width="long" label="Account or holder number" value={counterpartyAccount} required maxLength={34}
               onChange={(event) => edit(setCounterpartyAccount)(event.target.value)} />
             <FieldError messages={fields["counterparty.account"]} />
-            <TextField id="transfer-holder-name" label="Name on the account" value={holderName} required maxLength={140}
+            <TextField id="transfer-holder-name" width="long" label="Name on the account" value={holderName} required maxLength={140}
               onChange={(event) => edit(setHolderName)(event.target.value)} />
             <FieldError messages={fields["counterparty.holdername"]} />
-            <TextField id="transfer-memo" label="Memo" value={memo} maxLength={200}
+            <TextField id="transfer-memo" width="full" label="Memo" value={memo} maxLength={200}
               onChange={(event) => edit(setMemo)(event.target.value)} />
             <FieldError messages={fields.memo} />
-            <Button type="submit" variant="outline">
-              Review
-            </Button>
+            <FormActions>
+              <Button type="submit" variant="outline">
+                Review
+              </Button>
+            </FormActions>
           </form>
         </CardContent>
       </Card>
@@ -193,9 +195,11 @@ export function TransferSecuritiesPage() {
               } ${from.name}. ${ownerChangesText(ownerChanges)}.`}
             </p>
             <p className="text-sm">{approvalSentence}</p>
-            <Button type="button" disabled={isLoading} onClick={() => void onConfirm()}>
-              Confirm transfer
-            </Button>
+            <FormActions>
+              <Button type="button" disabled={isLoading} onClick={() => void onConfirm()}>
+                Confirm transfer
+              </Button>
+            </FormActions>
           </CardContent>
         </Card>
       ) : null}

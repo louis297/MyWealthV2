@@ -1,13 +1,21 @@
 import { Children, cloneElement, isValidElement, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel, type ControlWidth } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "cn";
 
+/**
+ * A page, at most 1,280 px wide. A cap passed as `className` (`max-w-lg`, say) makes the page narrower from the
+ * right: it starts where every page starts (adviser-portal-control-widths CW9).
+ */
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("mx-auto flex w-full max-w-7xl flex-col gap-4", className)}>{children}</div>;
+  return (
+    <div className="mx-auto w-full max-w-7xl">
+      <div className={cn("flex w-full flex-col gap-4", className)}>{children}</div>
+    </div>
+  );
 }
 
 export function PageHeading({
@@ -157,13 +165,59 @@ export function DetailItem({ label, children }: { label: string; children: React
   );
 }
 
+/**
+ * adviser-portal-control-widths "The filter bar": the filters of a list in one row, each field a direct child at its
+ * own width. A field moves to the next line when the row has no room; below 640 px each is as wide as the page.
+ */
 export function FilterBar({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-end gap-3">{children}</div>;
+  return (
+    <div
+      data-slot="filter-bar"
+      className="flex flex-wrap items-end gap-3 sm:*:data-[slot=field]:w-auto sm:*:data-[slot=field]:min-w-0"
+    >
+      {children}
+    </div>
+  );
 }
 
-export function TextField({ id, label, className, ...props }: ComponentProps<typeof Input> & { id: string; label: string }) {
+/**
+ * adviser-portal-control-widths "A row of fields": fields side by side at their own widths, 12 px apart, their
+ * controls on one line. A button or a link of the row has the default size and sits on the line of the controls: it
+ * is moved down by the height of a label (12 px at line height 1.375) and the 8 px under it (CW8). Below 640 px a
+ * field is as wide as the row, so a button is on a line of its own and is not moved.
+ */
+export function FieldRow({ children }: { children: ReactNode }) {
   return (
-    <Field>
+    <div
+      data-slot="field-row"
+      className="flex flex-wrap items-start gap-3 sm:*:data-[slot=field]:w-auto sm:*:data-[slot=field]:min-w-0 sm:*:not-data-[slot=field]:mt-[calc(0.75rem*1.375+0.5rem)]"
+    >
+      {children}
+    </div>
+  );
+}
+
+/**
+ * adviser-portal-control-widths "Buttons": the actions of a form in one row at its end, at the left, 8 px apart, in
+ * the order of the page.
+ */
+export function FormActions({ children }: { children: ReactNode }) {
+  return (
+    <div data-slot="form-actions" className="flex flex-wrap items-center gap-2">
+      {children}
+    </div>
+  );
+}
+
+export function TextField({
+  id,
+  label,
+  className,
+  width,
+  ...props
+}: ComponentProps<typeof Input> & { id: string; label: string; width?: ControlWidth }) {
+  return (
+    <Field width={width}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input id={id} className={className} {...props} />
     </Field>
@@ -218,11 +272,13 @@ export function SelectField({
   onChange,
   required,
   disabled,
+  width,
   children,
 }: {
   id: string;
   label: string;
   className?: string;
+  width?: ControlWidth;
   value?: string;
   onChange?: (event: { target: { value: string } }) => void;
   required?: boolean;
@@ -232,7 +288,7 @@ export function SelectField({
   const selected = value === "" || value == null ? null : value;
 
   return (
-    <Field>
+    <Field width={width}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Select
         items={readItems(children)}
@@ -241,7 +297,7 @@ export function SelectField({
         required={required}
         disabled={disabled}
       >
-        <SelectTrigger id={id} className={cn("w-full", className)}>
+        <SelectTrigger id={id} className={className}>
           <SelectValue />
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>

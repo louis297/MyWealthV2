@@ -1,6 +1,6 @@
 import { skipToken } from "@reduxjs/toolkit/query";
 import { Fragment, useRef, useState } from "react";
-import { Muted } from "@/components/portal";
+import { FieldRow, Muted } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Field, FieldError, FieldLabel } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
@@ -123,38 +123,36 @@ export function FeePreviewPanel({
         Fee preview
       </h2>
       <div className="flex flex-col gap-3">
-        <div className="grid gap-3 sm:grid-cols-2">
-          {preview.amounts.map((amount, index) => {
-            const errors = preview.amountErrors(index);
-            const id = `fee-preview-${amount.key}`;
-            return (
-              <Field key={amount.key} data-invalid={errors ? true : undefined}>
+        {preview.amounts.map((item, index) => {
+          const errors = preview.amountErrors(index);
+          const id = `fee-preview-${item.key}`;
+          return (
+            <FieldRow key={item.key}>
+              <Field data-invalid={errors ? true : undefined}>
                 <FieldLabel htmlFor={id}>{`Trade amount ${index + 1}`}</FieldLabel>
-                <div className="flex gap-2">
-                  <Input
-                    id={id}
-                    inputMode="decimal"
-                    value={amount.value}
-                    onChange={(event) => preview.setAmount(amount.key, event.target.value)}
-                  />
-                  {preview.amounts.length > 1 ? (
-                    <Button
-                      type="button"
-                      variant="outline"
-                      aria-label={`Remove amount ${index + 1}`}
-                      onClick={() => preview.removeAmount(amount.key)}
-                    >
-                      Remove
-                    </Button>
-                  ) : null}
-                </div>
+                <Input
+                  id={id}
+                  inputMode="decimal"
+                  value={item.value}
+                  onChange={(event) => preview.setAmount(item.key, event.target.value)}
+                />
                 <FieldError errors={errors?.map((message) => ({ message }))} />
               </Field>
-            );
-          })}
-        </div>
+              {preview.amounts.length > 1 ? (
+                <Button
+                  type="button"
+                  variant="outline"
+                  aria-label={`Remove amount ${index + 1}`}
+                  onClick={() => preview.removeAmount(item.key)}
+                >
+                  Remove
+                </Button>
+              ) : null}
+            </FieldRow>
+          );
+        })}
         {preview.amounts.length < maxPreviewAmounts ? (
-          <Button type="button" variant="outline" className="self-start" onClick={preview.addAmount}>
+          <Button type="button" variant="outline" onClick={preview.addAmount}>
             Add amount
           </Button>
         ) : (

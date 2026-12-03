@@ -97,7 +97,6 @@ export function CustomersListPage() {
         <TextField
           id="customers-search"
           label="Search"
-          className="w-56"
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
         />
@@ -108,7 +107,6 @@ export function CustomersListPage() {
           <SelectField
             id="customers-adviser"
             label="Adviser"
-            className="w-56"
             value={adviserId}
             onChange={(event) => updateParam("adviserId", event.target.value || null)}
           >

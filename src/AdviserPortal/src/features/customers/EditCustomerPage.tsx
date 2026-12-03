@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
-import { ConflictNotice, Muted, Page, PageHeading, SelectField, TextField } from "@/components/portal";
+import { ConflictNotice, FormActions, Muted, Page, PageHeading, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { SelectItem } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
@@ -74,6 +74,7 @@ export function EditCustomerPage() {
           <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
             <TextField
               id="edit-customer-name"
+              width="long"
               label="Name"
               value={name}
               onChange={(event) => setName(event.target.value)}
@@ -82,6 +83,7 @@ export function EditCustomerPage() {
             {isTenantAdmin ? (
               <SelectField
                 id="edit-customer-adviser"
+                width="long"
                 label="Adviser"
                 value={adviserId}
                 onChange={(event) => setAdviserId(event.target.value)}
@@ -96,7 +98,9 @@ export function EditCustomerPage() {
                   ))}
               </SelectField>
             ) : null}
-            <Button type="submit">Save</Button>
+            <FormActions>
+              <Button type="submit">Save</Button>
+            </FormActions>
           </form>
         </CardContent>
       </Card>

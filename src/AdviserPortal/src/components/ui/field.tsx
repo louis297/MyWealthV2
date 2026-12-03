@@ -56,7 +56,10 @@ const fieldVariants = cva(
   {
     variants: {
       orientation: {
-        vertical: "flex-col *:w-full [&>.sr-only]:w-auto",
+        // adviser-portal-control-widths: the field is as wide as what holds it, at most 480 px, so a sentence under it
+        // is not held to its control; the label is not wrapped; the control has the width of the field (CW10).
+        vertical:
+          "flex-col sm:max-w-[30rem] *:data-[slot=field-label]:whitespace-nowrap [&>:is([data-slot=input],[data-slot=select-trigger],[data-control])]:w-full [&>:is([data-slot=input],[data-slot=select-trigger],[data-control])]:max-w-full sm:[&>:is([data-slot=input],[data-slot=select-trigger],[data-control])]:w-(--control-width)",
         horizontal:
           "flex-row items-center has-[>[data-slot=field-content]]:items-start *:data-[slot=field-label]:flex-auto has-[>[data-slot=field-content]]:[&>[role=checkbox],[role=radio]]:mt-px",
         responsive:
@@ -69,17 +72,37 @@ const fieldVariants = cva(
   }
 )
 
+/**
+ * adviser-portal-control-widths "The four widths": how wide the control of a field is, by what it holds. The four
+ * measures are named here and nowhere else. Below 640 px every control is as wide as what holds it.
+ */
+type ControlWidth = "short" | "standard" | "long" | "full"
+
+const controlWidthClass: Record<ControlWidth, string> = {
+  short: "[--control-width:10rem]",
+  standard: "[--control-width:14rem]",
+  long: "[--control-width:20rem]",
+  full: "[--control-width:30rem]",
+}
+
+/**
+ * A field. Its control is an Input, a SelectTrigger, or an element of feature code marked `data-control` (the list
+ * of instruments of Place order, a file input); each takes the control width of the field. A field with a button
+ * beside it is a FieldRow of the field and the button.
+ */
 function Field({
   className,
   orientation = "vertical",
+  width = "standard",
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
+}: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants> & { width?: ControlWidth }) {
   return (
     <div
       role="group"
       data-slot="field"
       data-orientation={orientation}
-      className={cn(fieldVariants({ orientation }), className)}
+      data-width={width}
+      className={cn(fieldVariants({ orientation }), controlWidthClass[width], className)}
       {...props}
     />
   )
@@ -236,3 +259,4 @@ export {
   FieldContent,
   FieldTitle,
 }
+export type { ControlWidth }

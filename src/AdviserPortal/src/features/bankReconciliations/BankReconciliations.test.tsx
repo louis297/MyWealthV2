@@ -10,6 +10,7 @@ import { ReportsPage } from "@/features/reports/ReportsPage";
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { filterBar, formActions, notStandard } from "@/test/fieldWidths";
 import { numericColumns, numericOnly } from "@/test/numeric";
 
 const usdId = "bbbbbbbb-0000-0000-0000-000000000001";
@@ -292,6 +293,12 @@ describe("BankReconciliationHistoryPage (D51)", () => {
     expect(numericColumns(row.closest("table") as HTMLElement)).toEqual(numericOnly(["Difference"]));
   });
 
+  it("has its status filter standard in the filter bar (adviser-portal-control-widths CW3)", async () => {
+    renderFees(feeUser(), routes, `/bank-reconciliations/history?clientMoneyAccountId=${usdId}`, serve);
+
+    await screen.findByRole("row", { name: /2 breaks/ });
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
+  });
   it("lists the runs of the account and filters by status", async () => {
     const { requests } = renderFees(feeUser(), routes, `/bank-reconciliations/history?clientMoneyAccountId=${usdId}`, serve);
 
@@ -349,6 +356,16 @@ describe("Firm reports on the Reports tab (D52)", () => {
       reportId: bankReportId,
       parameters: { clientMoneyAccountId: usdId },
     });
+  });
+
+  it("gives the firm report and the client money account long fields and the time of the schedule short, with the action a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderFees(feeUser(), routes, "/reports", reports);
+
+    const section = (await screen.findByRole("heading", { name: "Firm reports" })).closest("section") as HTMLElement;
+    await chooseOption("Firm report", "Bank reconciliation");
+    const form = (await within(section).findByRole("button", { name: "Generate now" })).closest("form") as HTMLElement;
+    expect(notStandard(section)).toEqual({ "Firm report": "long", "Client money account": "long", Time: "short" });
+    expect(formActions(form)).toEqual([["Generate now"]]);
   });
 
   it("does not show Firm reports to an Adviser", async () => {

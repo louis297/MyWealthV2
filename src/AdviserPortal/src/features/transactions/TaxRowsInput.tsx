@@ -115,6 +115,7 @@ export function TaxRowsInput({
           </SelectField>
           <TextField
             id={`${idPrefix}-tax-${row.key}-rate`}
+            width="short"
             label="Rate %"
             value={row.ratePercent}
             onChange={(event) => update(row.key, { ratePercent: event.target.value })}

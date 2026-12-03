@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { Messages, Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
+import { FormActions, Messages, Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -89,7 +89,7 @@ export function CreateInternalTransferPage() {
 
   if (source.isError) {
     return (
-      <Page>
+      <Page className="max-w-lg">
         <PageHeading title="Transfer" />
         <Messages messages={problemMessages(source.error)} />
       </Page>
@@ -97,7 +97,7 @@ export function CreateInternalTransferPage() {
   }
   if (!source.data) {
     return (
-      <Page>
+      <Page className="max-w-lg">
         <PageHeading title="Transfer" />
         <Muted>Loading…</Muted>
       </Page>
@@ -169,7 +169,7 @@ export function CreateInternalTransferPage() {
   }
 
   return (
-    <Page>
+    <Page className="max-w-lg">
       <PageHeading title="Transfer" description={`From ${from.name} (${sourceCustomer.data?.name ?? "…"})`} />
       <Messages messages={messages} />
       <Section title="Destination">
@@ -178,6 +178,7 @@ export function CreateInternalTransferPage() {
             <p className="text-sm">{`Destination customer: ${destinationCustomerName ?? "…"}`}</p>
             <TextField
               id="transfer-customer-search"
+              width="long"
               label="Search customers"
               value={searchInput}
               onChange={(event) => setSearchInput(event.target.value)}
@@ -260,6 +261,7 @@ export function CreateInternalTransferPage() {
             )}
             <TextField
               id="transfer-memo"
+              width="full"
               label="Memo"
               value={memo}
               onChange={(event) => setMemo(event.target.value)}
@@ -267,6 +269,7 @@ export function CreateInternalTransferPage() {
             />
             <TextField
               id="transfer-reference"
+              width="long"
               label="Reference"
               value={reference}
               onChange={(event) => setReference(event.target.value)}
@@ -284,19 +287,21 @@ export function CreateInternalTransferPage() {
                     </AlertDescription>
                   </Alert>
                 ) : null}
-                <div className="flex gap-2">
+                <FormActions>
                   <Button type="button" disabled={isLoading} onClick={() => void onConfirm()}>
                     Confirm transfer
                   </Button>
                   <Button type="button" variant="outline" onClick={() => setReviewing(false)}>
                     Edit
                   </Button>
-                </div>
+                </FormActions>
               </div>
             ) : (
-              <Button type="button" onClick={onReview}>
-                Review transfer
-              </Button>
+              <FormActions>
+                <Button type="button" onClick={onReview}>
+                  Review transfer
+                </Button>
+              </FormActions>
             )}
           </CardContent>
         </Card>

@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { Messages, SelectField } from "@/components/portal";
+import { FormActions, Messages, SelectField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { SelectItem } from "@/components/ui/select";
 import { useGetBankReconciliationOverviewQuery } from "@/features/bankReconciliations/bankReconciliationsApi";
@@ -17,7 +17,7 @@ export function ClientMoneyAccountField({
 }) {
   const { data } = useGetBankReconciliationOverviewQuery();
   return (
-    <SelectField id={id} label="Client money account" value={value} onChange={(event) => onChange(event.target.value)} required>
+    <SelectField id={id} label="Client money account" width="long" value={value} onChange={(event) => onChange(event.target.value)} required>
       <SelectItem value="">Select a client money account</SelectItem>
       {(data?.items ?? []).map(({ clientMoneyAccount: account }) => (
         <SelectItem key={account.id} value={account.id}>
@@ -67,9 +67,11 @@ export function BankReconciliationGenerate({
     <form className="flex w-full flex-col gap-3 rounded-lg bg-muted/40 p-3" onSubmit={(event) => void onSubmit(event)}>
       <Messages messages={messages} />
       <ClientMoneyAccountField id={`client-money-account-${reportId}`} value={clientMoneyAccountId} onChange={setClientMoneyAccountId} />
-      <Button type="submit" variant="outline" size="sm" disabled={isLoading || clientMoneyAccountId === ""}>
-        Generate now
-      </Button>
+      <FormActions>
+        <Button type="submit" variant="outline" size="sm" disabled={isLoading || clientMoneyAccountId === ""}>
+          Generate now
+        </Button>
+      </FormActions>
     </form>
   );
 }

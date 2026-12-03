@@ -7,6 +7,7 @@ import { CreatePortfolioPage } from "@/features/portfolios/CreatePortfolioPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
 import { chooseOption } from "@/test/chooseOption";
+import { fieldRows, formActions, notStandard } from "@/test/fieldWidths";
 
 const portfolioId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const vti = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
@@ -109,6 +110,23 @@ describe("CreatePortfolioPage", () => {
     });
   });
 
+  it("gives each field its width, a line its row and the form its action (adviser-portal-control-widths CW2, CW4, CW5)", async () => {
+    renderCreate();
+    fireEvent.click(await screen.findByRole("button", { name: "Add line" }));
+
+    const form = screen.getByRole("button", { name: "Create portfolio" }).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({
+      Name: "long",
+      "Base currency": "short",
+      Instrument: "long",
+      Weight: "short",
+      "Drift absolute": "short",
+      "Drift relative": "short",
+      "Cash residual": "short",
+    });
+    expect(fieldRows(form)).toEqual([["Instrument", "Weight"], ["Instrument", "Weight", "Remove line"]]);
+    expect(formActions(form)).toEqual([["Create portfolio"]]);
+  });
   it("rejects weights that do not total 100.00", async () => {
     const { fetchMock } = renderCreate();
     await nameAndCurrency();

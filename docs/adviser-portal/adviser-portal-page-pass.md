@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-04
 related:
   - README.md
   - adviser-portal-visual-language.md
@@ -16,6 +16,7 @@ related:
   - adviser-portal-reports.md
   - adviser-portal-fees.md
   - adviser-portal-advisory-fees.md
+  - adviser-portal-control-widths.md
   - frontend-conventions.md
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - ../glossary.md
@@ -60,7 +61,7 @@ So the pass has this file. It adds no rule of look: every measure and colour sta
 - The words of any page. No label, sentence, message or column name changes. The one change of text is the form of an amount (PP6).
 - The order of the columns of a table, and the layout of any page.
 - A status that is written as a sentence or with its reason: the cell of the ledger check, a fill that waits ("Waiting: Not enough cash"), an entitlement with its reason, the reinvestment election. They stay text ("Statuses that stay text").
-- The forms. They are on the shared controls already ("Found while writing").
+- The forms. They are on the shared controls already ("Found while writing"). How wide their controls are is [adviser-portal-control-widths.md](adviser-portal-control-widths.md).
 - The shared pager. It stays as it is (point 7).
 - A path before the title, and one way to name the account on the pages under an account ([adviser-portal-place-order.md](adviser-portal-place-order.md), "Still open").
 - A new token, a new measure, a new shared component.
@@ -376,7 +377,7 @@ Not asserted by a test: a colour value and a size. Each pass was looked at in a 
 
 What a reader of the plan should know.
 
-- **The forms need no pass.** The roadmap lists "their tables, forms and status words". The forms are on `TextField`, `SelectField` and `CheckField` already. Feature code has 23 plain controls in 13 files: the radios of five choices, the label of nine note fields over a shared text area, and one file input. None sets a colour or a size of its own that the shared controls do not have.
+- **The forms need no pass.** The roadmap lists "their tables, forms and status words". The forms are on `TextField`, `SelectField` and `CheckField` already. Feature code has 23 plain controls in 13 files: the radios of five choices, the label of nine note fields over a shared text area, and one file input. None sets a colour or a height of its own that the shared controls do not have. This holds for colour and height only: the shared controls set no width, so a control fills whatever holds it, and [adviser-portal-control-widths.md](adviser-portal-control-widths.md) (roadmap UI10) gives each a width.
 - **No table sets its own text size or padding.** The classes that feature code puts on a cell are `whitespace-normal`, `align-top`, a quiet fill under the two fee previews and the `attention` text colour. So "a local size is removed" has nothing to remove in a table.
 - **A numeric column needs the format of an amount.** "5000" and "1250.5" aligned right do not line up on the decimal point. This is why the format of an amount is in the pass and is not left for later.
 - **"No contract row changes" holds for the rows, not for every word of the docs.** A doc that quotes an amount as a page prints it today changes with the pass of its page. One is known: [adviser-portal-advisory-fees.md](adviser-portal-advisory-fees.md) says the transactions list reads "fee -400 NZD".

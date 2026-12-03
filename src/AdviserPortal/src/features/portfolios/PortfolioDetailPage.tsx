@@ -1,6 +1,6 @@
 import { type FormEvent, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ConflictNotice, DetailGrid, DetailItem, Messages, Muted, Page, PageHeading, recordLinkClass, Section, SelectField, StatusBadge, TextField } from "@/components/portal";
+import { ConflictNotice, DetailGrid, DetailItem, FieldRow, FormActions, Messages, Muted, Page, PageHeading, recordLinkClass, Section, SelectField, StatusBadge, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -267,11 +267,12 @@ export function PortfolioDetailPage() {
       <Card>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
-            <TextField id="portfolio-name" label="Name" value={name} onChange={(event) => setName(event.target.value)} required />
+            <TextField id="portfolio-name" width="long" label="Name" value={name} onChange={(event) => setName(event.target.value)} required />
             {lines.map((line) => (
-              <div key={line.key} className="grid gap-4 sm:grid-cols-2">
+              <FieldRow key={line.key}>
                 <SelectField
                   id={`portfolio-instrument-${line.key}`}
+                  width="long"
                   label="Instrument"
                   value={line.instrumentId}
                   onChange={(event) =>
@@ -289,6 +290,7 @@ export function PortfolioDetailPage() {
                 </SelectField>
                 <TextField
                   id={`portfolio-weight-${line.key}`}
+                  width="short"
                   label="Weight"
                   value={line.weight}
                   onChange={(event) =>
@@ -307,7 +309,7 @@ export function PortfolioDetailPage() {
                     Remove line
                   </Button>
                 ) : null}
-              </div>
+              </FieldRow>
             ))}
             <Button
               type="button"
@@ -320,7 +322,9 @@ export function PortfolioDetailPage() {
             >
               Add line
             </Button>
-            <Button type="submit">Save</Button>
+            <FormActions>
+              <Button type="submit">Save</Button>
+            </FormActions>
           </form>
         </CardContent>
       </Card>

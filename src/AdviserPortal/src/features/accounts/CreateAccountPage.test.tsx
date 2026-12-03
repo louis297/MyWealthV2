@@ -8,6 +8,7 @@ import { sessionSlice, setCurrentUser, setTenant, type CurrentUser } from "@/fea
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import type { Tenant } from "@/shared/types/tenant";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 const customerId = "cccccccccccccccc-cccc-cccc-cccc-cccccccccccc";
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -175,6 +176,13 @@ describe("CreateAccountPage", () => {
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
+  it("gives the name a long field and the currency a short one, with the action a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderCreate(user());
+
+    const form = screen.getByRole("button", { name: "Create account" }).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({ Name: "long", Currency: "short" });
+    expect(formActions(form)).toEqual([["Create account"]]);
+  });
   it("omits tenantId for an Adviser", async () => {
     const { fetchMock } = renderCreate(user({ role: "adviser", name: "Sam Reed" }));
 

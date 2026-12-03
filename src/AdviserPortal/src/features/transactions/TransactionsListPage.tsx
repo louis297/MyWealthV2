@@ -93,14 +93,14 @@ export function TransactionsListPage() {
         <TextField
           id="transactions-account"
           label="Account"
-          className="w-72"
+          width="long"
           value={accountId}
           onChange={(event) => updateParam("accountId", event.target.value || null)}
         />
         <TextField
           id="transactions-customer"
           label="Customer"
-          className="w-72"
+          width="long"
           value={customerId}
           onChange={(event) => updateParam("customerId", event.target.value || null)}
         />

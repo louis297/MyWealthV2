@@ -41,7 +41,7 @@ export function RebalancesListPage() {
     <Page>
       <PageHeading title="Rebalances" />
       <FilterBar>
-        <SelectField id="rebalances-status" label="Status" className="w-64" value={filter}
+        <SelectField id="rebalances-status" label="Status" value={filter}
           onChange={(event) => update("status", event.target.value || null)}>
           {Object.entries(rebalanceFilters).map(([value, item]) => (
             <SelectItem key={value} value={value}>

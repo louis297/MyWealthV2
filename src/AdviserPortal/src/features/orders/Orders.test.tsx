@@ -12,6 +12,7 @@ import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption, openSelect } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { filterBar } from "@/test/fieldWidths";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -214,6 +215,12 @@ describe("OrdersListPage (orders D71, D73)", () => {
     expect(await screen.findByText("Refused by the broker")).toBeInTheDocument();
   });
 
+  it("has its status filter standard in the filter bar (adviser-portal-control-widths CW3)", async () => {
+    renderFees(me, routes, "/orders", serve([]));
+
+    await screen.findByLabelText("Status");
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
+  });
   it("offers every filter of D71", async () => {
     renderFees(me, routes, "/orders", serve([]));
 

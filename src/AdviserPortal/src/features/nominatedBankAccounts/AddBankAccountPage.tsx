@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { Messages, Page, PageHeading, SelectField, TextField } from "@/components/portal";
+import { FormActions, Messages, Page, PageHeading, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -47,16 +47,16 @@ export function AddBankAccountPage() {
       <Card>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
-            <TextField id="bank-name" label="Bank" value={bankName} maxLength={100} required
+            <TextField id="bank-name" width="long" label="Bank" value={bankName} maxLength={100} required
               onChange={(event) => setBankName(event.target.value)} />
             <FieldError messages={fields.bankname} />
-            <TextField id="account-name" label="Account name" value={accountName} maxLength={140} required
+            <TextField id="account-name" width="long" label="Account name" value={accountName} maxLength={140} required
               onChange={(event) => setAccountName(event.target.value)} />
             <FieldError messages={fields.accountname} />
-            <TextField id="account-number" label="Account number" value={accountNumber} maxLength={34} required
+            <TextField id="account-number" width="long" label="Account number" value={accountNumber} maxLength={34} required
               onChange={(event) => setAccountNumber(event.target.value)} />
             <FieldError messages={fields.accountnumber} />
-            <SelectField id="bank-account-currency" label="Currency" value={currency} required
+            <SelectField id="bank-account-currency" width="short" label="Currency" value={currency} required
               onChange={(event) => setCurrency(event.target.value)}>
               <SelectItem value="">Select a currency</SelectItem>
               {(currencies.data ?? []).map((item) => (
@@ -66,9 +66,11 @@ export function AddBankAccountPage() {
               ))}
             </SelectField>
             <FieldError messages={fields.currency} />
-            <Button type="submit" disabled={isLoading}>
-              Add bank account
-            </Button>
+            <FormActions>
+              <Button type="submit" disabled={isLoading}>
+                Add bank account
+              </Button>
+            </FormActions>
           </form>
         </CardContent>
       </Card>

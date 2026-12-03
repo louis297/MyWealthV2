@@ -8,6 +8,7 @@ import { advisorySchedule } from "@/test/advisoryFees";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { fieldRows, formActions, notStandard } from "@/test/fieldWidths";
 
 const id = "a0000000-0000-0000-0000-000000000001";
 const createdId = "a0000000-0000-0000-0000-0000000000ff";
@@ -87,6 +88,18 @@ describe("advisory fee schedule pages (adviser-portal-advisory-fees FA4–FA12, 
         ? json({ id: createdId }, 201)
         : undefined;
 
+    it("gives each field its width, a band and an account value with Remove their rows, and the action a form-actions (adviser-portal-control-widths CW2, CW4, CW5)", async () => {
+      renderFees(feeUser(), routes, "/fees/advisory/new", serve([], created));
+      expect(await screen.findByRole("heading", { name: "New advisory fee schedule" })).toBeInTheDocument();
+
+      const form = screen.getByRole("button", { name: "Create schedule" }).closest("form") as HTMLElement;
+      expect(notStandard(form)).toEqual({ Currency: "short", "Effective from": "short", "Band 1 rate (%)": "short" });
+      const rows = fieldRows(form);
+      expect(rows[0]).toEqual(["Band 1 from", "Band 1 rate (%)"]);
+      expect(rows.slice(1).length).toBeGreaterThan(0);
+      expect(rows.slice(1).every((row, index) => row.join() === `Account value ${index + 1},Remove`)).toBe(true);
+      expect(formActions(form)).toEqual([["Create schedule"]]);
+    });
     it("posts currency, effectiveFrom and bands, without tenantId, a minimum or a cap, and opens the row (FA5)", async () => {
       const { requests, router } = renderFees(feeUser(), routes, "/fees/advisory/new", serve([], created));
       expect(await screen.findByRole("heading", { name: "New advisory fee schedule" })).toBeInTheDocument();

@@ -7,6 +7,7 @@ import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { filterBar, formActions, notStandard } from "@/test/fieldWidths";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -138,6 +139,18 @@ describe("WithdrawPage (withdrawals D45)", () => {
     });
   });
 
+  it("gives To and the reference long fields and the memo a full one, with Review and Confirm each a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderFees(me, routes, `/accounts/${accountId}/withdraw`, serve([payee]));
+
+    await chooseOption("To", "ANZ J Smith ****8900");
+    const form = screen.getByRole("button", { name: "Review" }).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({ To: "long", Reference: "long", Memo: "full" });
+    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "300" } });
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+
+    await screen.findByRole("button", { name: "Confirm withdrawal" });
+    expect(formActions(document.body)).toEqual([["Review"], ["Confirm withdrawal"]]);
+  });
   it("says how to add an account when the Customer has none in the currency", async () => {
     renderFees(me, routes, `/accounts/${accountId}/withdraw`, serve([]));
 
@@ -164,6 +177,12 @@ describe("WithdrawalsListPage (withdrawals D46)", () => {
 
   beforeEach(() => stubBrowser("/withdrawals"));
 
+  it("has its status filter standard in the filter bar (adviser-portal-control-widths CW3)", async () => {
+    renderFees(me, routes, "/withdrawals", (request) => (request.url.includes("/withdrawals") ? page([]) : undefined));
+
+    await screen.findByLabelText("Status");
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
+  });
   it("lists Requested withdrawals by default with the columns and labels", async () => {
     const { requests } = renderFees(me, routes, "/withdrawals", (request) => {
       if (request.url.includes("/withdrawals")) {

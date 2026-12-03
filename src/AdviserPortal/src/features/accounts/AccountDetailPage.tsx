@@ -6,20 +6,7 @@ import { DividendReinvestmentSection } from "@/features/accounts/DividendReinves
 import { Link, useNavigate, useParams } from "react-router";
 import { AssignmentRebalanceLine } from "@/features/rebalances/AssignmentRebalanceLine";
 import { noChangeSentence } from "@/features/rebalances/rebalanceLabels";
-import {
-  ConflictNotice,
-  DetailGrid,
-  DetailItem,
-  Messages,
-  Muted,
-  Page,
-  PageHeading,
-  recordLinkClass,
-  Section,
-  SelectField,
-  StatusBadge,
-  CustodyTag,
-} from "@/components/portal";
+import { ConflictNotice, CustodyTag, DetailGrid, DetailItem, FieldRow, Messages, Muted, Page, PageHeading, recordLinkClass, Section, SelectField, StatusBadge } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -545,13 +532,13 @@ export function AccountDetailPage() {
               </Button>
             </div>
           ) : (
-            <div className="flex flex-wrap items-end gap-3">
+            <FieldRow>
               <SelectField
                 id="account-portfolio"
+                width="long"
                 label="Portfolio"
                 value={portfolioId}
                 onChange={(event) => setPortfolioId(event.target.value)}
-                className="w-64"
               >
                 <SelectItem value="">Select a portfolio</SelectItem>
                 {(portfolioChoices.data?.items ?? [])
@@ -565,7 +552,7 @@ export function AccountDetailPage() {
               <Button type="button" onClick={() => void onAssign()} disabled={!portfolioId}>
                 Assign
               </Button>
-            </div>
+            </FieldRow>
           )}
           {locked ? <AssignmentRebalanceLine rebalance={assignment.data?.rebalance ?? null} /> : null}
           {assignStatus ? <p>{assignStatus}</p> : null}

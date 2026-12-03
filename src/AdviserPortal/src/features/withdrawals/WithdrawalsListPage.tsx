@@ -33,7 +33,7 @@ export function WithdrawalsListPage() {
     <Page>
       <PageHeading title="Withdrawals" />
       <FilterBar>
-        <SelectField id="withdrawals-status" label="Status" className="w-56" value={filter}
+        <SelectField id="withdrawals-status" label="Status" value={filter}
           onChange={(event) => update("status", event.target.value || null)}>
           {Object.entries(withdrawalFilters).map(([value, item]) => (
             <SelectItem key={value} value={value}>

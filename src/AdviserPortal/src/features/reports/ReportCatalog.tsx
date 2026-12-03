@@ -68,6 +68,7 @@ export function ReportCatalog({
         <>
           <SelectField
             id={`report-${scope}`}
+            width="long"
             label={label ?? "Report"}
             value={selectedId}
             onChange={(event) => onSelectedId(event.target.value)}

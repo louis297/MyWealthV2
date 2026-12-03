@@ -1,8 +1,8 @@
 import { type FormEvent, type ReactNode, useRef, useState } from "react";
-import { Messages, SelectField } from "@/components/portal";
+import { FieldRow, FormActions, Messages, SelectField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
+import { type ControlWidth, Field, FieldDescription, FieldError, FieldLabel, FieldLegend, FieldSet } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { SelectItem } from "@/components/ui/select";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
@@ -40,16 +40,18 @@ export function FormField({
   label,
   errors,
   description,
+  width,
   children,
 }: {
   id: string;
   label: string;
   errors: string[] | undefined;
   description?: ReactNode;
+  width?: ControlWidth;
   children: ReactNode;
 }) {
   return (
-    <Field data-invalid={errors && errors.length > 0 ? true : undefined}>
+    <Field width={width} data-invalid={errors && errors.length > 0 ? true : undefined}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       {children}
       {description ? <FieldDescription>{description}</FieldDescription> : null}
@@ -130,7 +132,7 @@ export function TradeScheduleForm({
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={submit} noValidate>
             {currencyLocked ? (
-              <FormField id="fee-quote-currency" label="Quote currency" errors={errorsFor("quotecurrency")}>
+              <FormField id="fee-quote-currency" label="Quote currency" width="short" errors={errorsFor("quotecurrency")}>
                 <Input id="fee-quote-currency" value={draft.quoteCurrency} readOnly />
               </FormField>
             ) : (
@@ -138,6 +140,7 @@ export function TradeScheduleForm({
                 <SelectField
                   id="fee-quote-currency"
                   label="Quote currency"
+                  width="short"
                   value={draft.quoteCurrency}
                   onChange={(event) => update({ quoteCurrency: event.target.value })}
                   required
@@ -155,6 +158,7 @@ export function TradeScheduleForm({
             <FormField
               id="fee-effective-from"
               label="Effective from"
+              width="short"
               errors={errorsFor("effectivefrom")}
               description={utcDaysHelp}
             >
@@ -167,7 +171,7 @@ export function TradeScheduleForm({
                 required
               />
             </FormField>
-            <div className="grid gap-4 sm:grid-cols-2">
+            <FieldRow>
               <FormField id="fee-minimum" label="Minimum" errors={errorsFor("minimum")}>
                 <Input
                   id="fee-minimum"
@@ -185,7 +189,7 @@ export function TradeScheduleForm({
                   onChange={(event) => update({ cap: event.target.value })}
                 />
               </FormField>
-            </div>
+            </FieldRow>
             <FieldSet>
               <FieldLegend>Bands</FieldLegend>
               <FieldDescription>
@@ -194,7 +198,7 @@ export function TradeScheduleForm({
               {draft.bands.map((band, index) => {
                 const number = index + 1;
                 return (
-                  <div key={band.key} className="grid items-start gap-4 sm:grid-cols-[1fr_1fr_auto]">
+                  <FieldRow key={band.key}>
                     <FormField id={`fee-band-${band.key}-from`} label={`Band ${number} from`} errors={errorsFor(`bands[${index}].from`)}>
                       <Input
                         id={`fee-band-${band.key}-from`}
@@ -207,6 +211,7 @@ export function TradeScheduleForm({
                     <FormField
                       id={`fee-band-${band.key}-rate`}
                       label={`Band ${number} rate (%)`}
+                      width="short"
                       errors={errorsFor(`bands[${index}].ratepercent`)}
                     >
                       <Input
@@ -220,7 +225,6 @@ export function TradeScheduleForm({
                       <Button
                         type="button"
                         variant="outline"
-                        className="sm:mt-6"
                         aria-label={`Remove band ${number}`}
                         onClick={() =>
                           setDraft((current) => ({
@@ -232,12 +236,12 @@ export function TradeScheduleForm({
                         Remove
                       </Button>
                     ) : null}
-                  </div>
+                  </FieldRow>
                 );
               })}
               <FieldError errors={errorsFor("bands")?.map((message) => ({ message }))} />
               {draft.bands.length < maxBands ? (
-                <Button type="button" variant="outline" className="self-start" onClick={addBand}>
+                <Button type="button" variant="outline" onClick={addBand}>
                   Add band
                 </Button>
               ) : (
@@ -245,9 +249,11 @@ export function TradeScheduleForm({
               )}
             </FieldSet>
             <FeePreviewPanel preview={preview} decimalPlaces={decimalPlaces} />
-            <Button type="submit" className="self-start" disabled={submitDisabled}>
-              {submitLabel}
-            </Button>
+            <FormActions>
+              <Button type="submit" disabled={submitDisabled}>
+                {submitLabel}
+              </Button>
+            </FormActions>
           </form>
         </CardContent>
       </Card>

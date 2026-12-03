@@ -1,7 +1,7 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
 import { cn } from "cn";
-import { Messages, Muted, Page, PageHeading, SegmentedField, TextField } from "@/components/portal";
+import { FormActions, Messages, Muted, Page, PageHeading, SegmentedField, TextField } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { useGetAccountHoldingsQuery, useGetAccountQuery } from "@/features/accounts/accountsApi";
@@ -171,7 +171,7 @@ export function PlaceOrderPage() {
                 ) : null}
                 <FieldError messages={fields.quantity} />
                 {preview ? <p className="text-muted-foreground text-sm">{previewSentence(side, preview, places(preview.currency))}</p> : null}
-                <TextField id="order-memo" label="Memo" value={memo} maxLength={200}
+                <TextField id="order-memo" width="full" label="Memo" value={memo} maxLength={200}
                   onChange={(event) => { setMemo(event.target.value); setReviewing(false); }} />
                 <FieldError messages={fields.memo} />
               </form>
@@ -207,9 +207,11 @@ export function PlaceOrderPage() {
                 <p className="font-semibold">{`${side} ${Number(quantity)} ${chosen?.symbol ?? ""} in ${from.name} (${from.customerName})`}</p>
                 <p>{previewSentence(side, preview, places(preview.currency))}</p>
                 <p>{limitSentence(side, preview)}</p>
-                <Button type="button" disabled={isLoading} onClick={() => void onConfirm()}>
-                  Confirm order
-                </Button>
+                <FormActions>
+                  <Button type="button" disabled={isLoading} onClick={() => void onConfirm()}>
+                    Confirm order
+                  </Button>
+                </FormActions>
               </CardContent>
             </Card>
           ) : null}

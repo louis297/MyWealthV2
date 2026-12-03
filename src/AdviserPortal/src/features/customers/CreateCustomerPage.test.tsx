@@ -7,6 +7,7 @@ import { CreateCustomerPage } from "@/features/customers/CreateCustomerPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
 import { chooseOption } from "@/test/chooseOption";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 const startLogin = vi.fn();
 
@@ -131,6 +132,13 @@ describe("CreateCustomerPage", () => {
     });
   });
 
+  it("gives the name, the email, the passwords and the adviser long fields, with the action a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderCreate(user());
+
+    const form = screen.getByRole("button", { name: "Create customer" }).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({ Name: "long", Email: "long", Password: "long", "Confirm password": "long", Adviser: "long" });
+    expect(formActions(form)).toEqual([["Create customer"]]);
+  });
   it("omits adviserId for an Adviser caller", async () => {
     const { fetchMock } = renderCreate(
       user({

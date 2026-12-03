@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { Messages, Muted, Page, PageHeading, TextField } from "@/components/portal";
+import { FieldRow, FormActions, Messages, Muted, Page, PageHeading, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { type Account, useGetAccountsQuery } from "@/features/accounts/accountsApi";
@@ -152,30 +152,32 @@ export function MatchStatementLinePage() {
               ))}
             </div>
           ) : mode === "reference" ? (
-            <div className="flex items-end gap-2">
+            <FieldRow>
               <TextField
                 id="match-reference"
+                width="long"
                 label="Deposit reference"
                 value={referenceInput}
                 onChange={(event) => setReferenceInput(event.target.value)}
               />
-              <Button type="button" size="sm" onClick={() => { setSelected(null); setReference(referenceInput.trim() || null); }}>
+              <Button type="button" onClick={() => { setSelected(null); setReference(referenceInput.trim() || null); }}>
                 Find
               </Button>
-            </div>
+            </FieldRow>
           ) : (
             <>
-              <div className="flex items-end gap-2">
+              <FieldRow>
                 <TextField
                   id="match-customer"
+                  width="long"
                   label="Customer"
                   value={customerInput}
                   onChange={(event) => setCustomerInput(event.target.value)}
                 />
-                <Button type="button" size="sm" onClick={() => { setCustomer(null); setSelected(null); setCustomerSearch(customerInput.trim()); }}>
+                <Button type="button" onClick={() => { setCustomer(null); setSelected(null); setCustomerSearch(customerInput.trim()); }}>
                   Search
                 </Button>
-              </div>
+              </FieldRow>
               {!customer ? (
                 <div className="flex flex-col items-start gap-1">
                   {(customers.data?.items ?? []).map((item) => (
@@ -211,7 +213,7 @@ export function MatchStatementLinePage() {
           {accountError.length > 0 ? <p className="text-sm text-destructive">{accountError.join(" ")}</p> : null}
           {selected || selectedBatch || selectedDividend ? (
             <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
-              <TextField id="match-note" label="Note" value={note} maxLength={200} onChange={(event) => setNote(event.target.value)} />
+              <TextField id="match-note" width="full" label="Note" value={note} maxLength={200} onChange={(event) => setNote(event.target.value)} />
               {selectedDividend && selectedDividend.payment!.expectedAmount !== receipt.amount ? (
                 <p className="text-sm text-status-attention-foreground">
                   {`The custodian paid ${formatMoney(receipt.amount, receipt.currency, places)} and the customers are owed ${
@@ -225,9 +227,11 @@ export function MatchStatementLinePage() {
                   ? `Add ${formatMoney(receipt.amount, receipt.currency, places)} to ${selectedBatch.name} as its funding.`
                   : `Credit ${formatMoney(receipt.amount, receipt.currency, places)} to ${selected!.name} of ${ownerName ?? "…"}.`}
               </p>
-              <Button type="submit" disabled={isLoading}>
-                Confirm match
-              </Button>
+              <FormActions>
+                <Button type="submit" disabled={isLoading}>
+                  Confirm match
+                </Button>
+              </FormActions>
             </form>
           ) : null}
         </CardContent>

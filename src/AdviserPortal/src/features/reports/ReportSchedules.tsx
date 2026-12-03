@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { CheckField, Messages, Muted, SelectField, TextField } from "@/components/portal";
+import { CheckField, FormActions, Messages, Muted, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { SelectItem } from "@/components/ui/select";
 import { useGetAdvisersQuery } from "@/features/advisers/advisersApi";
@@ -219,6 +219,7 @@ export function ReportSchedules({
             <>
               <TextField
                 id={`schedule-from-${formReport.id}`}
+                width="short"
                 label="From"
                 type="date"
                 value={from}
@@ -227,6 +228,7 @@ export function ReportSchedules({
               />
               <TextField
                 id={`schedule-to-${formReport.id}`}
+                width="short"
                 label="To"
                 type="date"
                 value={to}
@@ -238,6 +240,7 @@ export function ReportSchedules({
           {needsAdviser ? (
             <SelectField
               id={`schedule-adviser-${formReport.id}`}
+              width="long"
               label="Adviser"
               value={adviserId}
               onChange={(event) => setAdviserId(event.target.value)}
@@ -277,6 +280,7 @@ export function ReportSchedules({
           </SelectField>
           <TextField
             id={`schedule-time-${formReport.id}`}
+            width="short"
             label="Time"
             type="time"
             value={time}
@@ -286,9 +290,11 @@ export function ReportSchedules({
           <CheckField checked={isActive} onChange={(event) => setIsActive(event.target.checked)}>
             Active
           </CheckField>
-          <Button type="submit" size="sm" disabled={isLoading || blocked}>
-            {editing ? "Save schedule" : "Create schedule"}
-          </Button>
+          <FormActions>
+            <Button type="submit" size="sm" disabled={isLoading || blocked}>
+              {editing ? "Save schedule" : "Create schedule"}
+            </Button>
+          </FormActions>
         </form>
       ) : null}
     </section>

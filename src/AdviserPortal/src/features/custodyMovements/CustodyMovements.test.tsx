@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { CustodyMovementsPage } from "@/features/custodyMovements/CustodyMovementsPage";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { filterBar } from "@/test/fieldWidths";
 
 const movementId = "88888888-0000-0000-0000-000000000001";
 const transferId = "99999999-0000-0000-0000-000000000001";
@@ -121,5 +122,12 @@ describe("CustodyMovementsPage (in-kind-transfers D90)", () => {
       new URL(request.url).pathname === "/api/custody-movements" ? problem(403, {}) : undefined);
 
     expect(await screen.findByText("Only a firm administrator can see custody movements.")).toBeInTheDocument();
+  });
+
+  it("has its status filter standard in the filter bar (adviser-portal-control-widths CW3)", async () => {
+    renderFees(feeUser(), routes, "/custody-movements", serve([movement()]));
+
+    await screen.findByLabelText("Status");
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
   });
 });

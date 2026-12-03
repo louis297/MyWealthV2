@@ -57,7 +57,6 @@ export function BankReconciliationHistoryPage() {
             <SelectField
               id="bank-reconciliations-status"
               label="Status"
-              className="w-56"
               value={status}
               onChange={(event) => update("status", event.target.value || null)}
             >

@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router";
-import { Messages, Page, PageHeading, SelectField, TextField } from "@/components/portal";
+import { FieldRow, FormActions, Messages, Page, PageHeading, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -130,9 +130,10 @@ export function CreatePortfolioPage() {
       <Card>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
-            <TextField id="portfolio-name" label="Name" value={name} onChange={(event) => setName(event.target.value)} required />
+            <TextField id="portfolio-name" width="long" label="Name" value={name} onChange={(event) => setName(event.target.value)} required />
             <SelectField
               id="portfolio-base-currency"
+              width="short"
               label="Base currency"
               value={baseCurrency}
               onChange={(event) => setBaseCurrency(event.target.value)}
@@ -146,9 +147,10 @@ export function CreatePortfolioPage() {
               ))}
             </SelectField>
             {lines.map((line, index) => (
-              <div key={line.key} className="grid gap-4 sm:grid-cols-2">
+              <FieldRow key={line.key}>
                 <SelectField
                   id={`portfolio-instrument-${line.key}`}
+                  width="long"
                   label="Instrument"
                   value={line.instrumentId}
                   onChange={(event) => updateLine(line.key, { instrumentId: event.target.value })}
@@ -162,6 +164,7 @@ export function CreatePortfolioPage() {
                 </SelectField>
                 <TextField
                   id={`portfolio-weight-${line.key}`}
+                  width="short"
                   label="Weight"
                   value={line.weight}
                   onChange={(event) => updateLine(line.key, { weight: event.target.value })}
@@ -177,7 +180,7 @@ export function CreatePortfolioPage() {
                     Remove line
                   </Button>
                 ) : null}
-              </div>
+              </FieldRow>
             ))}
             <Button
               type="button"
@@ -190,6 +193,7 @@ export function CreatePortfolioPage() {
             </Button>
             <TextField
               id="portfolio-drift-absolute"
+              width="short"
               label="Drift absolute"
               value={driftAbsolute}
               onChange={(event) => setDriftAbsolute(event.target.value)}
@@ -197,6 +201,7 @@ export function CreatePortfolioPage() {
             />
             <TextField
               id="portfolio-drift-relative"
+              width="short"
               label="Drift relative"
               value={driftRelative}
               onChange={(event) => setDriftRelative(event.target.value)}
@@ -211,12 +216,15 @@ export function CreatePortfolioPage() {
             />
             <TextField
               id="portfolio-cash-residual"
+              width="short"
               label="Cash residual"
               value={cashResidualPercent}
               onChange={(event) => setCashResidualPercent(event.target.value)}
               inputMode="decimal"
             />
-            <Button type="submit">Create portfolio</Button>
+            <FormActions>
+              <Button type="submit">Create portfolio</Button>
+            </FormActions>
           </form>
         </CardContent>
       </Card>
