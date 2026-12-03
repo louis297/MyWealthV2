@@ -209,6 +209,8 @@ export const appRoutes: RouteObject[] = [
                   { index: true, element: <AccountOverviewTab /> },
                   { path: "holdings", element: <AccountHoldingsTab /> },
                   { path: "activity", element: <AccountActivityTab /> },
+                  { path: "valuation", element: <AccountValuationPage /> },
+                  { path: "advisory-fee", element: <AccountAdvisoryFeePage /> },
                   { path: "settings", element: <AccountSettingsTab /> },
                 ],
               },
@@ -219,10 +221,7 @@ export const appRoutes: RouteObject[] = [
               { path: ":id/transfer-securities", element: <TransferSecuritiesPage /> },
               { path: ":id/order", element: <PlaceOrderPage /> },
               { path: ":id/close", element: <CloseAccountPage /> },
-              // adviser-portal-valuation-of-a-day VD1: the valuation of one day of the account.
-              { path: ":id/valuation", element: <AccountValuationPage /> },
-              // adviser-portal-advisory-fees FA21–FA25: the advisory fee of the account and one charge.
-              { path: ":id/advisory-fee", element: <AccountAdvisoryFeePage /> },
+              // adviser-portal-advisory-fees FA23–FA25: one charge, a page under the tab Advisory fee (page structure PS14).
               { path: ":id/advisory-fee/charges/:chargeId", element: <AdvisoryFeeChargePage /> },
               {
                 element: <RoleGate allow={[roles.tenantAdmin]} />,

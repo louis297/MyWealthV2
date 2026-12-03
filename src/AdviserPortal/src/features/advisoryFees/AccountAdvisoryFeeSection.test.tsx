@@ -6,6 +6,8 @@ import { accountPageRoute } from "@/test/accountPage";
 
 const routes = [accountPageRoute];
 const path = `/accounts/${accountA}`;
+/** adviser-portal-page-structure PS14: the summary of FA19 and FA20 is at the head of the tab Advisory fee. */
+const feeTab = `/accounts/${accountA}/advisory-fee`;
 
 const belowZeroLine =
   "Below 0: the unpaid advisory fee is more than the cash that is not reserved. Nothing can be withdrawn or spent until the fee is paid or waived. Cash coming in is still booked.";
@@ -46,16 +48,26 @@ function detail(label: string) {
   return screen.getByText(label, { selector: "dt" }).nextElementSibling as HTMLElement;
 }
 
+/** The summary at the head of the tab Advisory fee (FA19, FA20). */
 async function section() {
-  const heading = await screen.findByRole("heading", { name: "Advisory fee" });
-  return within(heading.closest("section") as HTMLElement);
+  await screen.findByRole("heading", { name: "Charges" });
+  const summary = await waitFor(() => {
+    const card = document.querySelector("[data-slot=advisory-fee-summary]");
+    expect(card).not.toBeNull();
+    return card as HTMLElement;
+  });
+  return within(summary);
+}
+
+function noSummary() {
+  return document.querySelector("[data-slot=advisory-fee-summary]") === null;
 }
 
 function scheduleReads(requests: Request[]) {
   return requestsTo(requests, "GET", `/accounts/${accountA}/advisory-fee-schedule`);
 }
 
-describe("the advisory fee on the account page (adviser-portal-advisory-fees FA18–FA20)", () => {
+describe("the advisory fee on the account page and its tab (adviser-portal-advisory-fees FA18–FA20; page structure PS14)", () => {
   beforeEach(() => {
     stubBrowser(path);
   });
@@ -99,7 +111,7 @@ describe("the advisory fee on the account page (adviser-portal-advisory-fees FA1
   });
 
   it("shows the rate that applies today, the later rates and the link on an Open account (FA19)", async () => {
-    renderFees(feeUser(), routes, path, serve(custodialAccount()));
+    renderFees(feeUser(), routes, feeTab, serve(custodialAccount()));
 
     const fee = await section();
     const rate = await fee.findByRole("link", { name: "1% to 500,000.00 · 0.75% above, a year, since 2027-01-18" });
@@ -107,14 +119,12 @@ describe("the advisory fee on the account page (adviser-portal-advisory-fees FA1
     expect(
       fee.getByRole("link", { name: "From 2027-02-08: 0.9% to 500,000.00 · 0.7% to 1,000,000.00 · 0.5% above" }),
     ).toHaveAttribute("href", "/fees/advisory/sch-later");
-    expect(fee.getByRole("link", { name: "Charges and daily amounts" })).toHaveAttribute(
-      "href",
-      `/accounts/${accountA}/advisory-fee`,
-    );
+    // The tab is the page of the charges, so the link to it goes.
+    expect(screen.queryByRole("link", { name: "Charges and daily amounts" })).not.toBeInTheDocument();
   });
 
   it("says the account is not charged when no schedule applies today (FA19)", async () => {
-    renderFees(feeUser(), routes, path, serve(custodialAccount(), { schedule: { ...accountSchedule, current: null } }));
+    renderFees(feeUser(), routes, feeTab, serve(custodialAccount(), { schedule: { ...accountSchedule, current: null } }));
 
     const fee = await section();
     expect(await fee.findByText("No advisory fee schedule in NZD. This account is not charged.")).toBeInTheDocument();
@@ -124,7 +134,7 @@ describe("the advisory fee on the account page (adviser-portal-advisory-fees FA1
     renderFees(
       feeUser(),
       routes,
-      path,
+      feeTab,
       serve(custodialAccount({ accruedAdvisoryFee: 98.5536, advisoryFeeAccruedThrough: "2027-05-18" })),
     );
 
@@ -139,7 +149,7 @@ describe("the advisory fee on the account page (adviser-portal-advisory-fees FA1
     renderFees(
       adviser(),
       routes,
-      path,
+      feeTab,
       serve(custodialAccount(), { assignment: { accountId: accountA, portfolioId: "p1", status: "Active", rebalance: null } }),
     );
 
@@ -151,7 +161,7 @@ describe("the advisory fee on the account page (adviser-portal-advisory-fees FA1
     const { requests } = renderFees(
       feeUser(),
       routes,
-      path,
+      feeTab,
       serve(
         custodialAccount({
           unpaidAdvisoryFee: 0,
@@ -163,7 +173,6 @@ describe("the advisory fee on the account page (adviser-portal-advisory-fees FA1
 
     const fee = await section();
     expect(fee.getByText("Not charged while the account is being closed.")).toBeInTheDocument();
-    expect(fee.getByRole("link", { name: "Charges and daily amounts" })).toBeInTheDocument();
     expect(scheduleReads(requests)).toHaveLength(0);
   });
 
@@ -171,7 +180,7 @@ describe("the advisory fee on the account page (adviser-portal-advisory-fees FA1
     const { requests } = renderFees(
       feeUser(),
       routes,
-      path,
+      feeTab,
       serve(custodialAccount({ status: "Closed", unpaidAdvisoryFee: 0, availableCash: 0 })),
     );
 
@@ -184,27 +193,27 @@ describe("the advisory fee on the account page (adviser-portal-advisory-fees FA1
     const { requests } = renderFees(
       feeUser(),
       routes,
-      path,
+      feeTab,
       serve(custodialAccount({ unpaidAdvisoryFee: 0, availableCash: 0, advisoryFeeAccruedThrough: null }), {
         schedule: { currency: "NZD", current: null, upcoming: [] },
       }),
     );
 
     await waitFor(() => expect(scheduleReads(requests)).toHaveLength(1));
-    await screen.findByText(/^Cash( balance)?$/, { selector: "dt" });
+    await screen.findByRole("heading", { name: "Charges" });
     await new Promise((resolve) => setTimeout(resolve, 50));
-    expect(screen.queryByRole("heading", { name: "Advisory fee" })).not.toBeInTheDocument();
+    expect(noSummary()).toBe(true);
   });
 
   it("shows no section on a Closed account that was never accrued (FA19)", async () => {
     renderFees(
       feeUser(),
       routes,
-      path,
+      feeTab,
       serve(custodialAccount({ status: "Closed", unpaidAdvisoryFee: 0, availableCash: 0, advisoryFeeAccruedThrough: null })),
     );
 
-    await screen.findByText(/^Cash( balance)?$/, { selector: "dt" });
-    expect(screen.queryByRole("heading", { name: "Advisory fee" })).not.toBeInTheDocument();
+    await screen.findByRole("heading", { name: "Charges" });
+    expect(noSummary()).toBe(true);
   });
 });

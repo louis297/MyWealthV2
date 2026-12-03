@@ -43,7 +43,6 @@ import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
 import { BookedAtCell } from "@/features/transactions/BookedAtCell";
 import { accruedInterestNote } from "@/features/interest/interestText";
-import { AdvisoryFeeSection } from "@/features/advisoryFees/AdvisoryFeeSection";
 import { availableBelowZeroLine } from "@/features/advisoryFees/advisoryFeeText";
 import { useGetAccountClosureQuery } from "@/features/advisoryFees/advisoryFeesApi";
 import { cn } from "cn";
@@ -569,9 +568,6 @@ export function AccountOverviewTab() {
           {assignStatus ? <p>{assignStatus}</p> : null}
         </Section>
       ) : null}
-      {isCustodial(data) ? (
-        <AdvisoryFeeSection account={data} followsPortfolio={locked} decimalPlaces={places} />
-      ) : null}
     </div>
   );
 }
@@ -633,68 +629,62 @@ export function AccountHoldingsTab() {
   ];
 
   return (
-  <Section
-      title="Holdings"
-      actions={
-        // adviser-portal-valuation-of-a-day VD1: on both custody modes and every status.
-        <Link to={`/accounts/${data.id}/valuation`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-          Value on a day
-        </Link>
-      }
-    >
+    <Section title="Holdings">
       {locked && targetPortfolio.data ? (
-      <p className="text-sm">
-        <span>{`This account follows the portfolio ${targetPortfolio.data.name}.`}</span>{" "}
-        <Link to={`/accounts/${data.id}/settings`} className={recordLinkClass}>
-          Portfolio settings
-        </Link>
-      </p>
-    ) : null}
-    {items.length === 0 ? <Muted>No holdings.</Muted> : (
-        <Card className="gap-0 py-0">
-          <CardContent className="px-0">
-            <Table aria-label="Holdings" className={locked ? "max-sm:[&_[data-slot=table-cell]]:block max-sm:[&_[data-slot=table-head]]:block" : undefined}>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Symbol</TableHead>
-                  <TableHead>Name</TableHead>
-                  <TableHead numeric>Quantity</TableHead>
-                  <TableHead numeric>Cost</TableHead>
-                  <TableHead>Cost currency</TableHead>
-                  {locked ? <TableHead numeric>Target</TableHead> : null}
+        <p className="text-sm">
+          <span>{`This account follows the portfolio ${targetPortfolio.data.name}.`}</span>{" "}
+          <Link to={`/accounts/${data.id}/settings`} className={recordLinkClass}>
+            Portfolio settings
+          </Link>
+        </p>
+      ) : null}
+      {items.length === 0 ? (
+        <Muted>No holdings.</Muted>
+      ) : (
+      <Card className="gap-0 py-0">
+        <CardContent className="px-0">
+          <Table aria-label="Holdings" className={locked ? "max-sm:[&_[data-slot=table-cell]]:block max-sm:[&_[data-slot=table-head]]:block" : undefined}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Symbol</TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead numeric>Quantity</TableHead>
+                <TableHead numeric>Cost</TableHead>
+                <TableHead>Cost currency</TableHead>
+                {locked ? <TableHead numeric>Target</TableHead> : null}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(locked ? holdingRows : items.map((item) => ({
+                key: item.id,
+                symbol: item.symbol,
+                name: item.name,
+                quantity: String(item.quantity),
+                reserved: item.reservedQuantity ?? 0,
+                unsettled: item.unsettledQuantity ?? 0,
+                cost: formatAmount(item.cost, placesOf(item.costCurrency)),
+                costCurrency: item.costCurrency,
+                target: "",
+              }))).map((item) => (
+                <TableRow key={item.key}>
+                  <TableCell>{item.symbol}</TableCell>
+                  <TableCell>{item.name}</TableCell>
+                  <TableCell numeric>
+                    {item.quantity}
+                    {/* D69: the part live sell orders reserve. */}
+                    {item.reserved > 0 ? <p className="text-muted-foreground text-xs">{`${item.reserved} reserved`}</p> : null}
+                    {/* in-kind-transfers D86: bought and not settled yet. */}
+                    {item.unsettled > 0 ? <p className="text-muted-foreground text-xs">{`${item.unsettled} not settled`}</p> : null}
+                  </TableCell>
+                  <TableCell numeric>{item.cost}</TableCell>
+                  <TableCell>{item.costCurrency}</TableCell>
+                  {locked ? <TableCell numeric>{item.target}</TableCell> : null}
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {(locked ? holdingRows : items.map((item) => ({
-                  key: item.id,
-                  symbol: item.symbol,
-                  name: item.name,
-                  quantity: String(item.quantity),
-                  reserved: item.reservedQuantity ?? 0,
-                  unsettled: item.unsettledQuantity ?? 0,
-                  cost: formatAmount(item.cost, placesOf(item.costCurrency)),
-                  costCurrency: item.costCurrency,
-                  target: "",
-                }))).map((item) => (
-                  <TableRow key={item.key}>
-                    <TableCell>{item.symbol}</TableCell>
-                    <TableCell>{item.name}</TableCell>
-                    <TableCell numeric>
-                      {item.quantity}
-                      {/* D69: the part live sell orders reserve. */}
-                      {item.reserved > 0 ? <p className="text-muted-foreground text-xs">{`${item.reserved} reserved`}</p> : null}
-                      {/* in-kind-transfers D86: bought and not settled yet. */}
-                      {item.unsettled > 0 ? <p className="text-muted-foreground text-xs">{`${item.unsettled} not settled`}</p> : null}
-                    </TableCell>
-                    <TableCell numeric>{item.cost}</TableCell>
-                    <TableCell>{item.costCurrency}</TableCell>
-                    {locked ? <TableCell numeric>{item.target}</TableCell> : null}
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
       )}
     </Section>
   );
@@ -710,59 +700,59 @@ export function AccountActivityTab() {
   const transactions = useGetTransactionsQuery({ accountId: data.id, page });
 
   return (
-  <Section title="Activity">
+    <Section title="Activity">
       {transactions.data && transactions.data.items.length === 0 ? <Muted>No activity.</Muted> : null}
-    {(transactions.data?.items.length ?? 0) === 0 ? null : (
-        <Card className="gap-0 py-0">
-          <CardContent className="px-0">
-            <Table aria-label="Activity">
-              <TableHeader>
-                <TableRow>
-                  <TableHead>Transaction</TableHead>
-                  <TableHead>Type</TableHead>
-                  <TableHead>Booked at</TableHead>
-                  <TableHead numeric>Amount</TableHead>
-                  <TableHead>
-                    <span className="sr-only">Actions</span>
-                  </TableHead>
+      {(transactions.data?.items.length ?? 0) === 0 ? null : (
+      <Card className="gap-0 py-0">
+        <CardContent className="px-0">
+          <Table aria-label="Activity">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Transaction</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Booked at</TableHead>
+                <TableHead numeric>Amount</TableHead>
+                <TableHead>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {transactions.data?.items.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>
+                    <Link to={`/transactions/${item.id}`} className="font-medium underline-offset-4 hover:underline">
+                      {item.id}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{item.corporateAction || item.advisoryFee ? transactionTypeLabel(item) : item.type}</TableCell>
+                  <TableCell>
+                    <BookedAtCell item={item} />
+                  </TableCell>
+                  <TableCell numeric>
+                    <ActivityAmount
+                      legs={item.cash.filter((leg) => leg.accountId === data.id)}
+                      decimalPlaces={places}
+                      feeLine={!item.advisoryFee}
+                    />
+                    {item.fx ? <p className="text-muted-foreground text-xs">{rateLine(item.fx)}</p> : null}
+                    {/* D74: a fill that has not settled. */}
+                    {item.execution && !item.execution.settledAt ? (
+                      <p className="text-muted-foreground text-xs">{`Settles ${shortDay(item.execution.settlementDate)}`}</p>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>{canReverse(item) && !closing ? <ListReverseAction item={item} /> : null}</TableCell>
                 </TableRow>
-              </TableHeader>
-              <TableBody>
-                {transactions.data?.items.map((item) => (
-                  <TableRow key={item.id}>
-                    <TableCell>
-                      <Link to={`/transactions/${item.id}`} className="font-medium underline-offset-4 hover:underline">
-                        {item.id}
-                      </Link>
-                    </TableCell>
-                    <TableCell>{item.corporateAction || item.advisoryFee ? transactionTypeLabel(item) : item.type}</TableCell>
-                    <TableCell>
-                      <BookedAtCell item={item} />
-                    </TableCell>
-                    <TableCell numeric>
-                      <ActivityAmount
-                        legs={item.cash.filter((leg) => leg.accountId === data.id)}
-                        decimalPlaces={places}
-                        feeLine={!item.advisoryFee}
-                      />
-                      {item.fx ? <p className="text-muted-foreground text-xs">{rateLine(item.fx)}</p> : null}
-                      {/* D74: a fill that has not settled. */}
-                      {item.execution && !item.execution.settledAt ? (
-                        <p className="text-muted-foreground text-xs">{`Settles ${shortDay(item.execution.settlementDate)}`}</p>
-                      ) : null}
-                    </TableCell>
-                    <TableCell>{canReverse(item) && !closing ? <ListReverseAction item={item} /> : null}</TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
-          </CardContent>
-        </Card>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
       )}
       {transactions.data ? (
-      <Pager page={page} pageSize={20} totalCount={transactions.data.totalCount} onPage={setPage} />
-    ) : null}
-  </Section>
+        <Pager page={page} pageSize={20} totalCount={transactions.data.totalCount} onPage={setPage} />
+      ) : null}
+    </Section>
   );
 }
 

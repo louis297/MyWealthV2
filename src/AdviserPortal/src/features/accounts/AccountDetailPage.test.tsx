@@ -2136,7 +2136,7 @@ describe("AccountDetailPage value over time (D109)", () => {
   });
 });
 
-describe("AccountDetailPage link to the value of a day (valuation of a day VD1)", () => {
+describe("AccountDetailPage tab Valuation (valuation of a day VD1; page structure PS9, PS14)", () => {
   beforeEach(() => {
     sessionStorage.clear();
     vi.stubGlobal("fetch", vi.fn());
@@ -2178,23 +2178,18 @@ describe("AccountDetailPage link to the value of a day (valuation of a day VD1)"
     ["an Open Custodial account", { ...custodialAccount, valuedThrough: null }],
     ["a closing account", { ...custodialAccount, valuedThrough: null, closure }],
     ["a Closed account", { ...account, status: "Closed", isActive: false }],
-  ])("links the head of the Holdings section to the value of a day on %s", async (_case, item) => {
+  ])("has the tab Valuation on %s", async (_case, item) => {
     renderDetail(serve(item));
 
-    await openAccountTab("Holdings");
-    const section = (await screen.findByRole("heading", { name: "Holdings" })).closest("section")!;
-    expect(within(section).getByRole("link", { name: "Value on a day" })).toHaveAttribute(
-      "href",
-      `/accounts/${accountId}/valuation`,
-    );
+    const tabs = await screen.findByRole("navigation", { name: "Account pages" });
+    expect(within(tabs).getByRole("link", { name: "Valuation" })).toHaveAttribute("href", `/accounts/${accountId}/valuation`);
   });
 
-  it("shows the link to an Adviser", async () => {
+  it("shows the tab to an Adviser", async () => {
     renderDetail(serve({ ...account }), user({ role: "adviser", name: "Sam Reed" }));
 
-    await openAccountTab("Holdings");
-    const section = (await screen.findByRole("heading", { name: "Holdings" })).closest("section")!;
-    expect(within(section).getByRole("link", { name: "Value on a day" })).toBeInTheDocument();
+    const tabs = await screen.findByRole("navigation", { name: "Account pages" });
+    expect(within(tabs).getByRole("link", { name: "Valuation" })).toBeInTheDocument();
   });
 });
 

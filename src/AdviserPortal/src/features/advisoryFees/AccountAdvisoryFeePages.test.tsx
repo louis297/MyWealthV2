@@ -97,9 +97,10 @@ describe("the advisory fee of an account and one charge (adviser-portal-advisory
   it("shows the rates, the unpaid fee and the charges with their status (FA21)", async () => {
     renderFees(feeUser(), routes, feePath, serve());
 
-    expect(await screen.findByRole("heading", { name: "Advisory fee" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "A Growth" })).toHaveAttribute("href", `/accounts/${accountA}`);
+    // adviser-portal-page-structure PS14: the tab has no title and no account line; the header of the account names it.
     expect(await screen.findByRole("link", { name: "1% to 500,000.00 · 0.75% above, a year, since 2027-01-18" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { level: 1, name: "Advisory fee" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "A Growth" })).not.toBeInTheDocument();
     const charges = await screen.findByRole("table", { name: "Charges" });
     expect(within(charges).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
       "Period",

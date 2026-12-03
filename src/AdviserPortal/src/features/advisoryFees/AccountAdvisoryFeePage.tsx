@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { CheckField, Muted, Page, PageHeading, recordLinkClass, Section, StatusBadge } from "@/components/portal";
+import { CheckField, Muted, recordLinkClass, Section, StatusBadge } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetAccountQuery } from "@/features/accounts/accountsApi";
 import { isCustodial } from "@/features/accounts/custodyRules";
 import { AdvisoryFeeDays } from "@/features/advisoryFees/AdvisoryFeeDays";
 import { useGetAdvisoryFeeChargesQuery } from "@/features/advisoryFees/advisoryFeesApi";
-import { AdvisoryFeeSummary, useAdvisoryFeeRates } from "@/features/advisoryFees/AdvisoryFeeSection";
+import { AdvisoryFeeSummaryCard } from "@/features/advisoryFees/AdvisoryFeeSection";
 import { chargeStatus, chargeStatusTone } from "@/features/advisoryFees/chargeStatus";
 import { isNotFound } from "@/features/advisoryFees/problems";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
@@ -83,21 +83,15 @@ function Charges({ account, decimalPlaces }: { account: Account; decimalPlaces: 
 }
 
 function CustodialFee({ account, decimalPlaces }: { account: Account; decimalPlaces: number | undefined }) {
-  const rates = useAdvisoryFeeRates(account);
   const open = account.status === "Open" && account.closure?.status !== "InProgress";
   const assignment = useGetAccountPortfolioQuery(account.id, { skip: !open });
   return (
     <>
-      <Card>
-        <CardContent>
-          <AdvisoryFeeSummary
-            account={account}
-            rates={rates.data}
-            followsPortfolio={assignment.isSuccess && assignment.data?.status === "Active"}
-            decimalPlaces={decimalPlaces}
-          />
-        </CardContent>
-      </Card>
+      <AdvisoryFeeSummaryCard
+        account={account}
+        followsPortfolio={assignment.isSuccess && assignment.data?.status === "Active"}
+        decimalPlaces={decimalPlaces}
+      />
       <Section title="Charges">
         <Charges account={account} decimalPlaces={decimalPlaces} />
       </Section>
@@ -108,7 +102,7 @@ function CustodialFee({ account, decimalPlaces }: { account: Account; decimalPla
   );
 }
 
-/** FA21, FA22: `/accounts/:id/advisory-fee`, the advisory fee of one account. */
+/** FA21, FA22: `/accounts/:id/advisory-fee`, the tab Advisory fee of the account page (page structure PS14). */
 export function AccountAdvisoryFeePage() {
   const { id } = useParams();
   const account = useGetAccountQuery(id ?? "", { skip: !id });
@@ -123,21 +117,14 @@ export function AccountAdvisoryFeePage() {
   const data = account.data;
   const places = currencies.data?.find((item) => item.code === data.currency)?.decimalPlaces;
 
+  // adviser-portal-page-structure PS14: the tab Advisory fee, under the header of the account, which names it.
   return (
-    <Page>
-      <PageHeading
-        title="Advisory fee"
-        description={
-          <Link to={`/accounts/${data.id}`} className={recordLinkClass}>
-            {data.name}
-          </Link>
-        }
-      />
+    <div className="flex flex-col gap-4">
       {isCustodial(data) ? (
         <CustodialFee account={data} decimalPlaces={places} />
       ) : (
         <Muted>An External account pays no advisory fee.</Muted>
       )}
-    </Page>
+    </div>
   );
 }
