@@ -3,7 +3,7 @@ import { fireEvent, render, screen, waitFor, within } from "@testing-library/rea
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ReportsPage } from "@/features/reports/ReportsPage";
+import { ReportsHistoryTab, ReportsPage, ReportsRunTab, ReportsSchedulesTab } from "@/features/reports/ReportsPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
@@ -60,6 +60,7 @@ function openTab(name: "Reports" | "Schedules" | "History") {
 function renderReports(
   me: CurrentUser,
   fetchImpl: (url: string, method: string) => Response | Promise<Response>,
+  path = "/reports",
 ) {
   const store = configureStore({
     reducer: {
@@ -77,9 +78,20 @@ function renderReports(
     return fetchImpl(url, method);
   });
 
-  const router = createMemoryRouter([{ path: "/reports", element: <ReportsPage /> }], {
-    initialEntries: ["/reports"],
-  });
+  const router = createMemoryRouter(
+    [
+      {
+        path: "/reports",
+        element: <ReportsPage />,
+        children: [
+          { index: true, element: <ReportsRunTab /> },
+          { path: "schedules", element: <ReportsSchedulesTab /> },
+          { path: "history", element: <ReportsHistoryTab /> },
+        ],
+      },
+    ],
+    { initialEntries: [path] },
+  );
 
   render(
     <Provider store={store}>
@@ -87,7 +99,7 @@ function renderReports(
     </Provider>,
   );
 
-  return { fetchMock };
+  return { fetchMock, router };
 }
 
 describe("ReportsPage", () => {
@@ -682,6 +694,76 @@ describe("ReportsPage", () => {
     expect(screen.queryByRole("heading", { name: "Schedules" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Report")).not.toBeInTheDocument();
     expect(await screen.findByText("No runs yet.")).toBeInTheDocument();
+  });
+
+  it("is a page with the title Reports and the page tabs Reports, Schedules and History, each a route (PS19, PS26)", async () => {
+    renderReports(user({ role: "adviser", name: "Sam Reed" }), (url, method) => {
+      if (method === "GET" && new URL(url).pathname === "/api/reports") {
+        return json([adviserBalances]);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Reports" })).toBeInTheDocument();
+    const tabs = screen.getByRole("navigation", { name: "Reports pages" });
+    expect(within(tabs).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Reports", "/reports"],
+      ["Schedules", "/reports/schedules"],
+      ["History", "/reports/history"],
+    ]);
+    expect(within(tabs).getByRole("link", { name: "Reports" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["/reports/schedules", "Schedules", "No schedules."],
+    ["/reports/history", "History", "No runs yet."],
+  ])("opens %s on its tab, as a reload does (PS1, PS19)", async (path, tab, empty) => {
+    renderReports(
+      user({ role: "adviser", name: "Sam Reed" }),
+      (url, method) => {
+        if (url.includes("/reports/schedules") && method === "GET") {
+          return json([]);
+        }
+        if (url.includes("/reports/executions") && method === "GET") {
+          return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+        }
+        if (method === "GET" && new URL(url).pathname === "/api/reports") {
+          return json([adviserBalances]);
+        }
+        return new Response("", { status: 404 });
+      },
+      path,
+    );
+
+    expect(await screen.findByText(empty)).toBeInTheDocument();
+    const tabs = screen.getByRole("navigation", { name: "Reports pages" });
+    expect(within(tabs).getByRole("link", { name: tab })).toHaveAttribute("aria-current", "page");
+    expect(within(tabs).getByRole("link", { name: "Reports" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("keeps the report chosen when the user leaves the Reports tab and comes back (PS26)", async () => {
+    renderReports(user({ role: "adviser", name: "Sam Reed" }), (url, method) => {
+      if (url.includes("/reports/schedules") && method === "GET") {
+        return json([]);
+      }
+      if (url.includes("/reports/executions") && method === "GET") {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (method === "GET" && new URL(url).pathname === "/api/reports") {
+        return json([adviserBalances]);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    await chooseOption("Report", "Adviser Balances");
+    expect(within(generateForm()).getByLabelText("Include closed accounts")).toBeInTheDocument();
+    const tabs = screen.getByRole("navigation", { name: "Reports pages" });
+    fireEvent.click(within(tabs).getByRole("link", { name: "History" }));
+    expect(await screen.findByText("No runs yet.")).toBeInTheDocument();
+    fireEvent.click(within(tabs).getByRole("link", { name: "Reports" }));
+    expect(await screen.findByText(adviserBalances.function)).toBeInTheDocument();
+    expect(within(generateForm()).getByLabelText("Include closed accounts")).toBeInTheDocument();
   });
 
   it("clears the selected report when switching tabs", async () => {

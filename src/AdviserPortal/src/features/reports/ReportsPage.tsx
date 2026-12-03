@@ -60,3 +60,18 @@ export function ReportsPage() {
     </section>
   );
 }
+
+/** adviser-portal-page-structure PS19: the tab Reports of `/reports`. */
+export function ReportsRunTab() {
+  return null;
+}
+
+/** PS19: the tab Schedules of `/reports`. */
+export function ReportsSchedulesTab() {
+  return null;
+}
+
+/** PS19: the tab History of `/reports`. */
+export function ReportsHistoryTab() {
+  return null;
+}
