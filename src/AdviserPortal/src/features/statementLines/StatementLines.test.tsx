@@ -6,6 +6,7 @@ import { StatementLinesListPage } from "@/features/statementLines/StatementLines
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const lineId = "3f2c0000-0000-0000-0000-0000000000e1";
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
@@ -169,6 +170,15 @@ describe("StatementLinesListPage (deposit-matching D34)", () => {
     expect(await tone(3, "To be returned")).toBe("progress");
     expect(await tone(4, "Return sent")).toBe("progress");
     expect(await tone(5, "Returned")).toBe("neutral");
+  });
+
+  it("has a numeric cell in the amount (adviser-portal-page-pass PP4)", async () => {
+    renderFees(feeUser(), routes, "/statement-lines", (request) =>
+      path(request) === "/statement-lines" ? page([unmatched]) : undefined,
+    );
+
+    const row = await screen.findByRole("row", { name: /J SMITH/ });
+    expect(numericColumns(row.closest("table") as HTMLElement)).toEqual(numericOnly(["Amount"]));
   });
 
   it("shows To be returned for a ReturnRequested line", async () => {

@@ -10,6 +10,7 @@ import { ReportsPage } from "@/features/reports/ReportsPage";
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const usdId = "bbbbbbbb-0000-0000-0000-000000000001";
 const nzdId = "bbbbbbbb-0000-0000-0000-000000000002";
@@ -179,6 +180,13 @@ describe("BankReconciliationOverviewPage (D51)", () => {
     expect(await badge("SIM-DEMO-AUD", "Agreed")).toHaveAttribute("data-tone", "done");
   });
 
+  it("has numeric cells in the bank balance, the custodial cash and the difference (adviser-portal-page-pass PP4)", async () => {
+    renderFees(feeUser(), routes, "/bank-reconciliations", serve);
+
+    const row = await screen.findByRole("row", { name: /SIM-DEMO-USD/ });
+    expect(numericColumns(row.closest("table") as HTMLElement)).toEqual(numericOnly(["Bank balance", "Custodial cash", "Difference"]));
+  });
+
   it("runs now and opens the new run", async () => {
     const { requests } = renderFees(feeUser(), routes, "/bank-reconciliations", (request) => {
       if (request.method === "POST" && path(request) === "/bank-reconciliations") {
@@ -276,6 +284,13 @@ describe("BankReconciliationHistoryPage (D51)", () => {
   const routes = [{ path: "/bank-reconciliations/history", element: <BankReconciliationHistoryPage /> }];
 
   beforeEach(() => stubBrowser("/bank-reconciliations/history"));
+
+  it("has a numeric cell in the difference (adviser-portal-page-pass PP4)", async () => {
+    renderFees(feeUser(), routes, `/bank-reconciliations/history?clientMoneyAccountId=${usdId}`, serve);
+
+    const row = await screen.findByRole("row", { name: /2 breaks/ });
+    expect(numericColumns(row.closest("table") as HTMLElement)).toEqual(numericOnly(["Difference"]));
+  });
 
   it("lists the runs of the account and filters by status", async () => {
     const { requests } = renderFees(feeUser(), routes, `/bank-reconciliations/history?clientMoneyAccountId=${usdId}`, serve);
