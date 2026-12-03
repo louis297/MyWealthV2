@@ -327,7 +327,7 @@ Rules:
 | Pass | Landed |
 | --- | --- |
 | 1 Overview | 2026-12-03 |
-| 2 Customers and accounts | — |
+| 2 Customers and accounts | 2026-12-03 |
 | 3 Trading | — |
 | 4 Cash and bank | — |
 | 5 Custody | — |
