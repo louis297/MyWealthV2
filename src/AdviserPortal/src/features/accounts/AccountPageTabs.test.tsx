@@ -132,3 +132,56 @@ describe("the header and the tabs of the account page (PS9, PS10)", () => {
     expect(currentTab()).toEqual(["Activity"]);
   });
 });
+
+describe("the tab Overview (PS11)", () => {
+  beforeEach(() => stubBrowser(`/accounts/${accountId}`));
+
+  const openWithdrawal = {
+    id: withdrawalId,
+    accountId,
+    customerId,
+    nominatedBankAccount: { id: "n1", bankName: "ANZ", accountName: "J Lee", accountNumber: "****8900" },
+    amount: 120,
+    currency: "USD",
+    reference: "K7M3Q9PXB",
+    memo: null,
+    status: "Requested",
+    requestedBy: { id: "e1", name: "Ann Adviser" },
+    requestedAt: "2026-11-22T03:00:00Z",
+    decision: null,
+    payment: null,
+    payoutTransactionId: null,
+    returnTransactionId: null,
+    failureReason: null,
+    returnReason: null,
+    accountClosureId: null,
+    rowVersion: "AAAA",
+  };
+
+  function follows(a: HTMLElement, b: HTMLElement) {
+    return Boolean(a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING);
+  }
+
+  it("says Nothing in progress. when no open order, transfer, withdrawal or adjustment has a row", async () => {
+    renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`, serve(account()));
+
+    const section = (await screen.findByRole("heading", { name: "In progress" })).closest("section") as HTMLElement;
+    expect(await within(section).findByText("Nothing in progress.")).toBeInTheDocument();
+  });
+
+  it("holds the cash figures, then the value chart, then In progress with the open withdrawals under their title", async () => {
+    const withWithdrawal: Handler = (request) =>
+      path(request) === "/withdrawals" ? page([openWithdrawal]) : serve(account())(request);
+    renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`, withWithdrawal);
+
+    const progress = await screen.findByRole("heading", { name: "In progress" });
+    const section = progress.closest("section") as HTMLElement;
+    const withdrawals = await within(section).findByRole("heading", { name: "Open withdrawals" });
+    expect(within(section).queryByText("Nothing in progress.")).not.toBeInTheDocument();
+    const cash = screen.getByText("Cash", { selector: "dt" });
+    const chart = screen.getByRole("heading", { name: "Value over the last 90 days" });
+    expect(follows(cash, chart)).toBe(true);
+    expect(follows(chart, progress)).toBe(true);
+    expect(follows(progress, withdrawals)).toBe(true);
+  });
+});
