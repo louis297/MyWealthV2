@@ -13,6 +13,7 @@ import { TransactionDetailPage } from "@/features/transactions/TransactionDetail
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { notStandard } from "@/test/fieldWidths";
 
 const actionId = "aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa";
 const instrumentId = "99999999-9999-9999-9999-999999999999";
@@ -206,6 +207,26 @@ describe("Dividends (dividends D94–D101)", () => {
     });
   });
 
+  it("gives the foreign tax rate and the dates of a dividend short fields (adviser-portal-control-widths CW2)", async () => {
+    renderFees(feeUser(), [{ path: "/corporate-actions/new", element: <CorporateActionFormPage /> }], "/corporate-actions/new", (request) =>
+      path(request) === "/api/instruments"
+        ? page([{ id: instrumentId, symbol: "AAPL", name: "Apple Inc.", isActive: true, marketDataConnection: null }])
+        : undefined);
+
+    fireEvent.change(await screen.findByLabelText("Instrument"), { target: { value: "AAPL" } });
+    fireEvent.click(await screen.findByRole("button", { name: "AAPL · Apple Inc." }));
+    await chooseOption("Kind", "Dividend");
+    await chooseOption("Company", "Foreign");
+    const form = screen.getByRole("button", { name: "Save" }).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({
+      Instrument: "long",
+      "Foreign tax rate": "short",
+      "Ex-date": "short",
+      "Record date": "short",
+      "Payment date": "short",
+      Memo: "full",
+    });
+  });
   it("D96 enters a dividend with its terms and no ratio", async () => {
     const { requests } = renderFees(feeUser(), [{ path: "/corporate-actions/new", element: <CorporateActionFormPage /> },
       { path: "/corporate-actions/:id", element: <p>saved</p> }], "/corporate-actions/new", (request) => {

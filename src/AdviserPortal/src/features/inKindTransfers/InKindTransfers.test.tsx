@@ -10,7 +10,7 @@ import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
-import { formActions, notStandard } from "@/test/fieldWidths";
+import { filterBar, formActions, notStandard } from "@/test/fieldWidths";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -262,6 +262,12 @@ describe("TransfersListPage (in-kind-transfers D88)", () => {
 
   beforeEach(() => stubBrowser("/transfers"));
 
+  it("has its status filter standard in the filter bar (adviser-portal-control-widths CW3)", async () => {
+    renderFees(me, routes, "/transfers", (request) => (new URL(request.url).pathname === "/api/in-kind-transfers" ? page([]) : undefined));
+
+    await screen.findByLabelText("Status");
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
+  });
   it("lists the open transfers by default with their labels", async () => {
     const { requests } = renderFees(me, routes, "/transfers", (request) => {
       const url = new URL(request.url);

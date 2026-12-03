@@ -11,6 +11,7 @@ import { TransactionsListPage } from "@/features/transactions/TransactionsListPa
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { fieldRows, filterBar, formActions, notStandard } from "@/test/fieldWidths";
 
 const actionId = "aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa";
 const instrumentId = "99999999-9999-9999-9999-999999999999";
@@ -140,6 +141,13 @@ describe("Corporate actions (corporate-actions D64–D68)", () => {
       expect(within(table).getByText("Cancelled")).toHaveAttribute("data-tone", "neutral");
     });
 
+    it("has Status and Kind standard in the filter bar (adviser-portal-control-widths CW3)", async () => {
+      renderFees(adviser(), routes, "/corporate-actions", (request) =>
+        path(request) === "/api/corporate-actions" ? page([action()]) : undefined);
+
+      await screen.findByText("Share split");
+      expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
+    });
     it("filters by status, and an Adviser sees no New button", async () => {
       const { requests } = renderFees(adviser(), routes, "/corporate-actions", (request) =>
         path(request) === "/api/corporate-actions" ? page([action()]) : undefined);
@@ -285,6 +293,22 @@ describe("Corporate actions (corporate-actions D64–D68)", () => {
         ])
         : undefined;
 
+    it("gives each field of a split its width, the ratio its row and Save a form-actions (adviser-portal-control-widths CW2, CW4, CW5)", async () => {
+      renderFees(feeUser(), routes, "/corporate-actions/new", catalog);
+
+      fireEvent.change(await screen.findByLabelText("Instrument"), { target: { value: "a" } });
+      fireEvent.click(await screen.findByRole("button", { name: "AAPL · Apple Inc." }));
+      const form = screen.getByRole("button", { name: "Save" }).closest("form") as HTMLElement;
+      expect(notStandard(form)).toEqual({
+        Instrument: "long",
+        "New shares": "short",
+        "For every held": "short",
+        "Ex-date": "short",
+        Memo: "full",
+      });
+      expect(fieldRows(form)).toEqual([["New shares", "For every held"]]);
+      expect(formActions(form)).toEqual([["Save"]]);
+    });
     it("searches the catalog, lists a served instrument as disabled, previews the ratio and posts the body", async () => {
       let body: unknown = null;
       const { router } = renderFees(feeUser(), routes, "/corporate-actions/new", async (request) => {
