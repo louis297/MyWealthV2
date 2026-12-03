@@ -281,6 +281,9 @@ describe("AccountDetailPage", () => {
       if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
         return json({ items: [{ ...holding, quantity: posted ? 150 : 100 }] });
       }
+      if (url.includes("/currencies") && method === "GET") {
+        return json(currencyCatalog);
+      }
       if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
         return json({ ...account, cashBalance: posted ? 0.5 : 1250.5 });
       }
@@ -320,7 +323,7 @@ describe("AccountDetailPage", () => {
       "href",
       `/transactions/${createdId}`,
     );
-    expect(screen.getByText("0.5")).toBeInTheDocument();
+    expect(screen.getByText("0.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("150")).toBeInTheDocument();
     expect(screen.queryByText("1,250.50 NZD")).not.toBeInTheDocument();
     expect(screen.queryByText("100")).not.toBeInTheDocument();
@@ -391,6 +394,9 @@ describe("AccountDetailPage", () => {
       if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
         return json({ items: [{ ...holding, quantity: posted ? 60 : 100, cost: posted ? 3000 : 5000 }] });
       }
+      if (url.includes("/currencies") && method === "GET") {
+        return json(currencyCatalog);
+      }
       if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
         return json({ ...account, cashBalance: posted ? 2500.5 : 1250.5 });
       }
@@ -424,9 +430,9 @@ describe("AccountDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
-    expect(await screen.findByText("2500.5")).toBeInTheDocument();
+    expect(await screen.findByText("2,500.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("60")).toBeInTheDocument();
-    expect(screen.getByText("3000")).toBeInTheDocument();
+    expect(screen.getByText("3,000.00")).toBeInTheDocument();
     expect(screen.queryByText("1,250.50 NZD")).not.toBeInTheDocument();
     expect(screen.queryByText("100")).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
@@ -572,6 +578,9 @@ describe("AccountDetailPage", () => {
       if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
         return json({ items: [] });
       }
+      if (url.includes("/currencies") && method === "GET") {
+        return json(currencyCatalog);
+      }
       if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
         return json({ ...account, type: "Bank", cashBalance: posted ? 1330.5 : 1250.5 });
       }
@@ -608,7 +617,7 @@ describe("AccountDetailPage", () => {
       "href",
       `/transactions/${createdId}`,
     );
-    expect(screen.getByText("1330.5")).toBeInTheDocument();
+    expect(screen.getByText("1,330.50 NZD")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
 
     const post = fetchMock.mock.calls

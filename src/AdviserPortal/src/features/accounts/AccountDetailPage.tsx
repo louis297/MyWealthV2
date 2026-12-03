@@ -52,7 +52,7 @@ import { shortDay } from "@/features/orders/orderLabels";
 import { rateLine } from "@/features/transactions/fxFormat";
 import { canReverse, ListReverseAction, transactionTypeLabel } from "@/features/transactions/ReverseTransactionButton";
 import { type TransactionCash, useGetTransactionsQuery } from "@/features/transactions/transactionsApi";
-import { formatMoney, sumAmounts } from "@/shared/format/money";
+import { formatAmount, formatMoney, sumAmounts } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 import { BookedAtCell } from "@/features/transactions/BookedAtCell";
 import { accruedInterestNote } from "@/features/interest/interestText";
@@ -105,7 +105,7 @@ function ActivityAmount({
   const taxes = legs.filter((leg) => leg.role === "Tax");
   return (
     <>
-      {`${sumAmounts(legs.map((leg) => leg.amount))} ${currency}`}
+      {formatMoney(sumAmounts(legs.map((leg) => leg.amount)), currency, decimalPlaces)}
       {feeLine && fees.length > 0 ? (
         <p className="text-muted-foreground text-xs">
           {`incl. fee ${formatMoney(Math.abs(sumAmounts(fees.map((leg) => leg.amount))), currency, decimalPlaces)}`}
@@ -279,6 +279,7 @@ export function AccountDetailPage() {
   const weights = new Map((targetPortfolio.data?.lines ?? []).map((line) => [line.instrumentId, line.targetWeight]));
   const catalogById = new Map((catalog.data?.items ?? []).map((item) => [item.id, item]));
   const held = new Set(items.map((item) => item.instrumentId));
+  const placesOf = (code: string) => currencies.data?.find((currency) => currency.code === code)?.decimalPlaces;
   const holdingRows = [
     ...items.map((item) => ({
       key: item.id,
@@ -287,7 +288,7 @@ export function AccountDetailPage() {
       quantity: String(item.quantity),
       reserved: item.reservedQuantity ?? 0,
       unsettled: item.unsettledQuantity ?? 0,
-      cost: String(item.cost),
+      cost: formatAmount(item.cost, placesOf(item.costCurrency)),
       costCurrency: item.costCurrency,
       target: weights.has(item.instrumentId) ? String(weights.get(item.instrumentId)) : "—",
     })),
@@ -457,7 +458,7 @@ export function AccountDetailPage() {
             <DetailItem label="Status">
               <StatusBadge status={data.status} tone={accountStatusTone(data.status)} />
             </DetailItem>
-            <DetailItem label={isCustodial(data) ? "Cash" : "Cash balance"}>{data.cashBalance}</DetailItem>
+            <DetailItem label={isCustodial(data) ? "Cash" : "Cash balance"}>{formatMoney(data.cashBalance, data.currency, places)}</DetailItem>
             {isCustodial(data) && (data.reservedCash ?? 0) !== 0 ? (
               // D69: withdrawals and orders.
               <DetailItem label="Reserved">{formatMoney(data.reservedCash ?? 0, data.currency, places)}</DetailItem>
@@ -601,7 +602,7 @@ export function AccountDetailPage() {
                     quantity: String(item.quantity),
                     reserved: item.reservedQuantity ?? 0,
                     unsettled: item.unsettledQuantity ?? 0,
-                    cost: String(item.cost),
+                    cost: formatAmount(item.cost, placesOf(item.costCurrency)),
                     costCurrency: item.costCurrency,
                     target: "",
                   }))).map((item) => (

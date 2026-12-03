@@ -27,6 +27,8 @@ import { Pager } from "@/shared/components/Pager";
 import { cn } from "cn";
 import { personStatusTone } from "@/shared/status/personStatus";
 import { accountStatusTone } from "@/features/accounts/accountStatus";
+import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
+import { formatAmount } from "@/shared/format/money";
 
 function isStatus(error: unknown, status: number) {
   return typeof error === "object" && error !== null && "status" in error && error.status === status;
@@ -36,6 +38,7 @@ export function CustomerDetailPage() {
   const { id } = useParams();
   const [accountsPage, setAccountsPage] = useState(1);
   const { data, error, isLoading, refetch } = useGetCustomerQuery(id ?? "", { skip: !id });
+  const currencies = useGetCurrenciesQuery();
   const accounts = useGetAccountsQuery(
     { page: accountsPage, customerId: id },
     { skip: !id },
@@ -143,7 +146,9 @@ export function CustomerDetailPage() {
                       <TableCell>{item.type}</TableCell>
                       <TableCell>{item.custodyMode}</TableCell>
                       <TableCell>{item.currency}</TableCell>
-                      <TableCell numeric>{item.cashBalance}</TableCell>
+                      <TableCell numeric>
+                        {formatAmount(item.cashBalance, currencies.data?.find((currency) => currency.code === item.currency)?.decimalPlaces)}
+                      </TableCell>
                       <TableCell>
                         <StatusBadge status={item.status} tone={accountStatusTone(item.status)} />
                       </TableCell>

@@ -383,8 +383,7 @@ describe("Account page with orders (orders D69, D74)", () => {
     for (const [label, value] of [
       ["Reserved", "1,055.25 USD"], ["Available", "5,144.75 USD"], ["Not settled", "2,000.00 USD"], ["Available to withdraw", "3,144.75 USD"],
     ]) {
-      expect(screen.getByText(label)).toBeInTheDocument();
-      expect(screen.getByText(value)).toBeInTheDocument();
+      expect(screen.getByText(label, { selector: "dt" }).nextElementSibling).toHaveTextContent(value);
     }
     expect(within(screen.getByRole("table", { name: "Holdings" })).getByText("40 reserved")).toBeInTheDocument();
     const orders = await screen.findByRole("table", { name: "Orders" });
