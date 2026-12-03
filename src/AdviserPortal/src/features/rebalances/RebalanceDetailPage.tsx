@@ -137,24 +137,24 @@ function ProposalLines({ rebalance }: { rebalance: Rebalance }) {
             <TableHeader>
               <TableRow>
                 <TableHead>Instrument</TableHead>
-                <TableHead>Holding</TableHead>
-                <TableHead>Now %</TableHead>
-                <TableHead>Target %</TableHead>
+                <TableHead numeric>Holding</TableHead>
+                <TableHead numeric>Now %</TableHead>
+                <TableHead numeric>Target %</TableHead>
                 <TableHead>Trade</TableHead>
-                <TableHead>About</TableHead>
-                <TableHead>Fee</TableHead>
+                <TableHead numeric>About</TableHead>
+                <TableHead numeric>Fee</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {(rebalance.lines ?? []).map((line) => (
                 <TableRow key={line.instrument.id}>
                   <TableCell>{line.instrument.symbol}</TableCell>
-                  <TableCell>{Number(line.quantity)}</TableCell>
-                  <TableCell>{formatAmount(line.weight, 2)}</TableCell>
-                  <TableCell>{line.targetWeight === null ? "—" : formatAmount(line.targetWeight, 2)}</TableCell>
+                  <TableCell numeric>{Number(line.quantity)}</TableCell>
+                  <TableCell numeric>{formatAmount(line.weight, 2)}</TableCell>
+                  <TableCell numeric>{line.targetWeight === null ? "—" : formatAmount(line.targetWeight, 2)}</TableCell>
                   <TableCell>{tradeLabel(line)}</TableCell>
-                  <TableCell>{amount(line.estimatedGross, line.currency)}</TableCell>
-                  <TableCell>{amount(line.estimatedFee, line.currency)}</TableCell>
+                  <TableCell numeric>{amount(line.estimatedGross, line.currency)}</TableCell>
+                  <TableCell numeric>{amount(line.estimatedFee, line.currency)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -178,8 +178,8 @@ function OrdersByWave({ rebalance }: { rebalance: Rebalance }) {
                 <TableHead>Wave</TableHead>
                 <TableHead>Side</TableHead>
                 <TableHead>Instrument</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Filled</TableHead>
+                <TableHead numeric>Quantity</TableHead>
+                <TableHead numeric>Filled</TableHead>
                 <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>
@@ -191,8 +191,8 @@ function OrdersByWave({ rebalance }: { rebalance: Rebalance }) {
                   </TableCell>
                   <TableCell>{order.side}</TableCell>
                   <TableCell>{order.instrument.symbol}</TableCell>
-                  <TableCell>{Number(order.quantity)}</TableCell>
-                  <TableCell>{Number(order.filledQuantity)}</TableCell>
+                  <TableCell numeric>{Number(order.quantity)}</TableCell>
+                  <TableCell numeric>{Number(order.filledQuantity)}</TableCell>
                   <TableCell><StatusBadge status={orderStatusLabel(order.status)} tone={orderStatusTone(order.status)} /></TableCell>
                 </TableRow>
               ))}

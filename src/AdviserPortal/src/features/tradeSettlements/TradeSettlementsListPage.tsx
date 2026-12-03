@@ -56,7 +56,7 @@ export function TradeSettlementsListPage() {
                   <TableHead>Settled date</TableHead>
                   <TableHead>Broker reference</TableHead>
                   <TableHead>Currency</TableHead>
-                  <TableHead>Trades</TableHead>
+                  <TableHead numeric>Trades</TableHead>
                   <TableHead>Net</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
@@ -69,7 +69,7 @@ export function TradeSettlementsListPage() {
                     </TableCell>
                     <TableCell>{item.brokerSettlementId}</TableCell>
                     <TableCell>{item.clientMoneyAccount.currency}</TableCell>
-                    <TableCell>{item.fillCount}</TableCell>
+                    <TableCell numeric>{item.fillCount}</TableCell>
                     <TableCell>{netLabel(item.netAmount)}</TableCell>
                     <TableCell><StatusBadge status={tradeSettlementStatusLabel(item.status)} tone={tradeSettlementStatusTone(item.status)} /></TableCell>
                   </TableRow>

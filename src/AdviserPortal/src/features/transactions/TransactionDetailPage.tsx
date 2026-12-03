@@ -220,7 +220,7 @@ export function TransactionDetailPage() {
                   <TableRow>
                     <TableHead>Account</TableHead>
                     <TableHead>Role</TableHead>
-                    <TableHead>Amount</TableHead>
+                    <TableHead numeric>Amount</TableHead>
                     <TableHead>Currency</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -233,7 +233,7 @@ export function TransactionDetailPage() {
                         </Link>
                       </TableCell>
                       <TableCell>{leg.role}</TableCell>
-                      <TableCell>
+                      <TableCell numeric>
                         <p>{formatAmount(leg.amount, places(leg.currency))}</p>
                         {leg.fee && data.advisoryFee ? (
                           // FA27: the line of an advisory fee collection, with no schedule link.
@@ -266,8 +266,8 @@ export function TransactionDetailPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Account</TableHead>
-                    <TableHead>Quantity</TableHead>
-                    <TableHead>Cost</TableHead>
+                    <TableHead numeric>Quantity</TableHead>
+                    <TableHead numeric>Cost</TableHead>
                     <TableHead>Currency</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -279,8 +279,8 @@ export function TransactionDetailPage() {
                           {leg.accountId}
                         </Link>
                       </TableCell>
-                      <TableCell>{leg.quantity}</TableCell>
-                      <TableCell>
+                      <TableCell numeric>{leg.quantity}</TableCell>
+                      <TableCell numeric>
                         <p>{formatAmount(leg.cost, 2)}</p>
                         {leg.restated ? (
                           <p className="text-muted-foreground text-xs">
