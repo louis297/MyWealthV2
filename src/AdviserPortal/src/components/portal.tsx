@@ -252,6 +252,19 @@ export function SelectField({
   );
 }
 
+export type SegmentOption = { value: string; label: string };
+
+/** adviser-portal-visual-language "Type and measures": a choice of a few options as segments of one control. */
+export function SegmentedField(_props: {
+  id: string;
+  label: string;
+  value: string;
+  options: SegmentOption[];
+  onChange: (value: string) => void;
+}) {
+  return null;
+}
+
 export function CheckField({ children, ...props }: ComponentProps<"input"> & { children: ReactNode }) {
   return (
     <label className="flex h-7 items-center gap-2 text-sm">
