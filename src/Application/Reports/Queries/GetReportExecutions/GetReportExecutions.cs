@@ -74,6 +74,13 @@ public class GetReportExecutionsQueryHandler(IApplicationDbContext db, ICurrentU
                 continue;
             }
 
+            // R18: the runs of one Customer, inside what the caller can see and before paging.
+            if (request.CustomerId is { } customerId
+                && (!ReportExecutionVisibility.TryReadCustomerId(parameters, out var runCustomerId) || runCustomerId != customerId))
+            {
+                continue;
+            }
+
             items.Add(new ReportExecutionDto
             {
                 Id = row.PublicId,
