@@ -1,4 +1,4 @@
-import { Children, cloneElement, isValidElement, type ComponentProps, type ReactNode } from "react";
+import { Children, cloneElement, isValidElement, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
 import { Field, FieldLabel } from "@/components/ui/field";
@@ -255,14 +255,65 @@ export function SelectField({
 export type SegmentOption = { value: string; label: string };
 
 /** adviser-portal-visual-language "Type and measures": a choice of a few options as segments of one control. */
-export function SegmentedField(_props: {
+export function SegmentedField({
+  id,
+  label,
+  value,
+  options,
+  onChange,
+}: {
   id: string;
   label: string;
   value: string;
   options: SegmentOption[];
   onChange: (value: string) => void;
 }) {
-  return null;
+  const labelId = `${id}-label`;
+
+  function onKeyDown(event: KeyboardEvent<HTMLButtonElement>, index: number) {
+    const step = event.key === "ArrowRight" || event.key === "ArrowDown" ? 1 : event.key === "ArrowLeft" || event.key === "ArrowUp" ? -1 : 0;
+    if (step === 0) {
+      return;
+    }
+    event.preventDefault();
+    const next = (index + step + options.length) % options.length;
+    const group = event.currentTarget.parentElement;
+    onChange(options[next].value);
+    group?.querySelectorAll<HTMLButtonElement>("[role=radio]")[next]?.focus();
+  }
+
+  return (
+    <Field>
+      <FieldLabel id={labelId}>{label}</FieldLabel>
+      <div
+        id={id}
+        role="radiogroup"
+        aria-labelledby={labelId}
+        className="flex h-7 w-fit overflow-hidden rounded-md border border-input"
+      >
+        {options.map((option, index) => {
+          const checked = option.value === value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              role="radio"
+              aria-checked={checked}
+              tabIndex={checked ? 0 : -1}
+              onClick={() => onChange(option.value)}
+              onKeyDown={(event) => onKeyDown(event, index)}
+              className={cn(
+                "px-4 text-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50 [&+&]:border-l [&+&]:border-input",
+                checked ? "bg-primary-subtle font-semibold text-primary-subtle-foreground" : "text-foreground hover:bg-muted",
+              )}
+            >
+              {option.label}
+            </button>
+          );
+        })}
+      </div>
+    </Field>
+  );
 }
 
 export function CheckField({ children, ...props }: ComponentProps<"input"> & { children: ReactNode }) {
