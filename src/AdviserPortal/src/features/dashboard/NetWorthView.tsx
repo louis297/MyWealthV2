@@ -30,6 +30,8 @@ export function NetWorthView({ data }: { data: NetWorth }) {
   const topHoldings = data.breakdowns.topHoldings;
   const byCustodyMode = data.breakdowns.byCustodyMode;
   const reporting = data.folded.currency;
+  // NP15, work first WF13: with one currency, the reporting currency, a value column would repeat Market value.
+  const converted = !(currencies.length === 1 && currencies[0].currency === reporting);
   // NP12: no share of a total of 0 or below.
   const shares = data.folded.total > 0;
   const accountTypes = orderEntries(byAccountType, (row) => row.folded, (a, b) => a.type.localeCompare(b.type));
@@ -142,7 +144,7 @@ export function NetWorthView({ data }: { data: NetWorth }) {
                 <TableHead>Symbol</TableHead>
                 <TableHead numeric>Quantity</TableHead>
                 <TableHead numeric>Market value</TableHead>
-                <TableHead numeric>{`In ${reporting}`}</TableHead>
+                {converted ? <TableHead numeric>{`In ${reporting}`}</TableHead> : null}
                 {shares ? <TableHead numeric>Share</TableHead> : null}
               </TableRow>
             </TableHeader>
@@ -155,7 +157,7 @@ export function NetWorthView({ data }: { data: NetWorth }) {
                   <TableCell numeric>{formatMoney(row.marketValue, row.currency, places(row.currency))}</TableCell>
                   {row.folded.status === "Folded" && row.folded.value !== null ? (
                     <>
-                      <TableCell numeric>{formatAmount(row.folded.value, places(reporting))}</TableCell>
+                      {converted ? <TableCell numeric>{formatAmount(row.folded.value, places(reporting))}</TableCell> : null}
                       {shares ? <TableCell numeric>{formatShare(row.folded.value, data.folded.total)}</TableCell> : null}
                     </>
                   ) : (
