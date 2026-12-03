@@ -30,15 +30,8 @@ import {
   useSidebar,
 } from "@/components/ui/sidebar";
 import { startEndSession } from "@/features/session/session";
-import {
-  canAccessProfile,
-  canApproveInKindTransfers,
-  canManageAdjustments,
-  canManageCustodyMovements,
-} from "@/features/session/roles";
-import { useGetCustodyMovementsQuery } from "@/features/custodyMovements/custodyMovementsApi";
-import { useGetAdjustmentRequestsQuery } from "@/features/adjustmentRequests/adjustmentRequestsApi";
-import { useGetInKindTransfersQuery } from "@/features/inKindTransfers/inKindTransfersApi";
+import { canAccessProfile } from "@/features/session/roles";
+import { useNavCounts } from "@/layouts/navCounts";
 import { cn } from "cn";
 import { ModeToggle } from "@/components/mode-toggle";
 import {
@@ -55,16 +48,12 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
   const firmName = tenant?.name;
   const { pathname } = useLocation();
   const role = me?.role;
-  // D88: a TenantAdmin sees the transfers waiting for approval; D90: the custody movements in suspense.
-  const waiting = useGetInKindTransfersQuery({ status: "Requested", pageSize: 1 }, { skip: !canApproveInKindTransfers(role) });
-  const suspense = useGetCustodyMovementsQuery({ status: "Unmatched", pageSize: 1 }, { skip: !canManageCustodyMovements(role) });
-  // adjustment-review D103: a TenantAdmin sees the adjustments waiting for approval.
-  const adjustments = useGetAdjustmentRequestsQuery({ status: "Requested", pageSize: 1 }, { skip: !canManageAdjustments(role) });
-
+  // D88, D90, D103: the three counts of the nav. The Dashboard reads the same requests.
+  const states = useNavCounts(role);
   const counts: Record<NavCount, number | undefined> = {
-    transfers: waiting.data?.totalCount,
-    custodyMovements: suspense.data?.totalCount,
-    adjustments: adjustments.data?.totalCount,
+    transfers: states.transfers.count,
+    custodyMovements: states.custodyMovements.count,
+    adjustments: states.adjustments.count,
   };
 
   return (

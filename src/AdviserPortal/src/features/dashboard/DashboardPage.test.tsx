@@ -880,13 +880,19 @@ describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
     const card = await panel();
     expect(card).toBeInTheDocument();
     await waitFor(() => expect(within(card!).getByText("9")).toBeInTheDocument());
-    await waitFor(() => expect(screen.getByRole("link", { name: /^Transfers 2/ })).toBeInTheDocument());
+    // The nav shows the same number beside its item.
+    const navItem = document.querySelector<HTMLElement>('[data-slot="sidebar-group"] a[href="/transfers"]');
+    await waitFor(() => expect(navItem).toHaveTextContent("Transfers2"));
     for (const list of lists) {
       expect(requestsTo(requests, "GET", list)).toHaveLength(1);
     }
-    expect(new URL(requestsTo(requests, "GET", "/in-kind-transfers")[0].url).search).toBe("?status=Requested&pageSize=1");
-    expect(new URL(requestsTo(requests, "GET", "/custody-movements")[0].url).search).toBe("?status=Unmatched&pageSize=1");
-    expect(new URL(requestsTo(requests, "GET", "/adjustment-requests")[0].url).search).toBe("?status=Requested&pageSize=1");
+    const sent = (list: string) => {
+      const params = new URL(requestsTo(requests, "GET", list)[0].url).searchParams;
+      return [params.get("status"), params.get("pageSize")];
+    };
+    expect(sent("/in-kind-transfers")).toEqual(["Requested", "1"]);
+    expect(sent("/custody-movements")).toEqual(["Unmatched", "1"]);
+    expect(sent("/adjustment-requests")).toEqual(["Requested", "1"]);
   });
 
   it("says Nothing is waiting. and lists the three lines with 0 when every count is 0 (WF7)", async () => {
