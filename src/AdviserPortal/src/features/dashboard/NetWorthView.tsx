@@ -3,6 +3,7 @@ import { Link } from "react-router";
 import { Muted, Section } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ByCurrencyTable } from "@/features/dashboard/ByCurrencyTable";
 import type { NetWorth } from "@/features/dashboard/dashboardApi";
 import { NetWorthCard } from "@/features/dashboard/NetWorthCard";
 
@@ -16,7 +17,9 @@ export function NetWorthView({ data, chart }: { data: NetWorth; chart?: ReactNod
   return (
     <div className="flex flex-col gap-6">
       <NetWorthCard data={data} />
-      {currencies.length === 0 ? <Muted>No balances.</Muted> : <CurrencyTable currencies={currencies} />}
+      <Section title="By currency">
+        {currencies.length === 0 ? <Muted>No balances.</Muted> : <ByCurrencyTable data={data} />}
+      </Section>
       <div className="grid gap-6 md:grid-cols-2">
         <CustodyFigure
           title="Funds under management"
@@ -145,34 +148,5 @@ function TableCard({ label, children }: { label?: string; children: ReactNode })
         <Table aria-label={label}>{children}</Table>
       </CardContent>
     </Card>
-  );
-}
-
-function CurrencyTable({ currencies }: { currencies: NetWorth["currencies"] }) {
-  return (
-    <TableCard>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Currency</TableHead>
-          <TableHead>Cash</TableHead>
-          <TableHead>Holdings</TableHead>
-          <TableHead>Assets</TableHead>
-          <TableHead>Liabilities</TableHead>
-          <TableHead>Net</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {currencies.map((row) => (
-          <TableRow key={row.currency}>
-            <TableHead>{row.currency}</TableHead>
-            <TableCell>{row.assets.cash}</TableCell>
-            <TableCell>{row.assets.holdings}</TableCell>
-            <TableCell>{row.assets.total}</TableCell>
-            <TableCell>{row.liabilities.total}</TableCell>
-            <TableCell>{row.net}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </TableCard>
   );
 }
