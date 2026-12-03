@@ -271,6 +271,26 @@ function stubDashboardBrowser() {
   });
 }
 
+/** The table By currency, once the read and the currencies have answered. */
+async function byCurrency() {
+  await screen.findByRole("heading", { name: "By customer" });
+  await screen.findByText("Total net worth");
+  const table = screen.queryByRole("table", { name: "By currency" });
+  expect(table).toBeInTheDocument();
+  return table!;
+}
+
+/** The text of each cell of each row of a table, the header row first. */
+function cellTexts(table: HTMLElement) {
+  return within(table)
+    .getAllByRole("row")
+    .map((row) => [...row.children].map((cell) => cell.textContent));
+}
+
+function rowOf(table: HTMLElement, code: string) {
+  return cellTexts(table).find(([first]) => first === code);
+}
+
 /** The net worth card, once the read has answered. */
 async function netWorthCard() {
   await screen.findByRole("heading", { name: "By customer" });
@@ -301,33 +321,6 @@ describe("DashboardPage", () => {
       href: "http://localhost:3000/dashboard",
       assign: vi.fn(),
     });
-  });
-
-  it("renders per-currency assets, liabilities, and net from GET /net-worth", async () => {
-    const { fetchMock } = renderDashboard(netWorth);
-
-    const nzd = await screen.findByRole("row", { name: /NZD/ });
-    expect(within(nzd).getByText("1000")).toBeInTheDocument();
-    expect(within(nzd).getByText("5000")).toBeInTheDocument();
-    expect(within(nzd).getAllByText("6000")).toHaveLength(2);
-    expect(within(nzd).getByText("0")).toBeInTheDocument();
-
-    const usd = screen.getByRole("row", { name: /USD/ });
-    expect(within(usd).getByText("5")).toBeInTheDocument();
-    expect(within(usd).getByText("15")).toBeInTheDocument();
-    expect(within(usd).getAllByText("20")).toHaveLength(2);
-    expect(within(usd).getByText("0")).toBeInTheDocument();
-
-    expect(screen.getByRole("heading", { name: "Dashboard" })).toBeInTheDocument();
-    expect(screen.queryByRole("row", { name: /account/i })).not.toBeInTheDocument();
-
-    const urls = requestedUrls(fetchMock);
-    expect(urls.filter((url) => url.endsWith("/net-worth"))).toEqual(["http://localhost:3000/api/net-worth"]);
-    expect(urls.every((url) => /\/api\/(net-worth|currencies)/.test(url))).toBe(true);
-    const request = fetchMock.mock.calls[0][0] as Request;
-    expect(request.headers.get("Authorization")).toBeNull();
-    expect(request.credentials).toBe("include");
-    expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
   it("renders by customer, by account type, and top holdings in API order", async () => {
@@ -521,6 +514,60 @@ describe("DashboardPage valuation history", () => {
 
     const point = await screen.findByRole("button", { name: /^2026-03-11/ });
     expect(point).toHaveAttribute("aria-label", "2026-03-11: 0.00 NZD. Incomplete: AUD not converted (exchange rate too old)");
+  });
+});
+
+describe("DashboardPage By currency (work first WF9–WF13, D2)", () => {
+  beforeEach(stubDashboardBrowser);
+
+  it("shows Cash, Holdings, Net and the value in the reporting currency, with no Assets column (WF9)", async () => {
+    const { fetchMock } = renderDashboard(workedComplete);
+
+    const table = await byCurrency();
+    expect(screen.getByRole("heading", { name: "By currency" })).toBeInTheDocument();
+    await waitFor(() => expect(rowOf(table, "NZD")?.[1]).toBe("1,000.00"));
+    expect(cellTexts(table)[0]).toEqual(["Currency", "Cash", "Holdings", "Net", "In NZD", "Share of net worth"]);
+    // An amount has the decimal places of its currency: the row's for Cash, Holdings and Net, the reporting currency's for the value.
+    expect(rowOf(table, "JPY")?.slice(0, 5)).toEqual(["JPY", "20,000", "100,000", "120,000", "1,260.00"]);
+    expect(rowOf(table, "NZD")?.slice(0, 5)).toEqual(["NZD", "1,000.00", "5,000.00", "6,000.00", "6,000.00"]);
+    expect(rowOf(table, "USD")?.slice(0, 5)).toEqual(["USD", "300.00", "500.00", "800.00", "1,385.60"]);
+    expect(screen.queryByRole("row", { name: /account/i })).not.toBeInTheDocument();
+
+    const urls = requestedUrls(fetchMock);
+    expect(urls.filter((url) => url.endsWith("/net-worth"))).toEqual(["http://localhost:3000/api/net-worth"]);
+    const request = fetchMock.mock.calls[0][0] as Request;
+    expect(request.headers.get("Authorization")).toBeNull();
+    expect(request.credentials).toBe("include");
+    expect(document.querySelector('input[type="password"]')).toBeNull();
+  });
+
+  it("makes every column but Currency numeric, in its header and its cells (WF9)", async () => {
+    renderDashboard(workedComplete);
+
+    const table = await byCurrency();
+    const [header, ...rows] = within(table).getAllByRole("row");
+    const [currencyHead, ...numericHeads] = [...header.children];
+    expect(currencyHead).toHaveClass("text-left");
+    expect(numericHeads).toHaveLength(5);
+    for (const head of numericHeads) {
+      expect(head).toHaveClass("text-right", "tabular-nums");
+    }
+    const nzd = rows.find((row) => row.children[0].textContent === "NZD")!;
+    expect(nzd.children[0]).toHaveClass("text-left");
+    expect([...nzd.children].slice(1)).toHaveLength(5);
+    for (const cell of [...nzd.children].slice(1)) {
+      expect(cell).toHaveClass("text-right", "tabular-nums");
+    }
+  });
+
+  it("shows a Liabilities column, before Net, only when a row has liabilities that are not 0 (WF13)", async () => {
+    renderDashboard(netWorth);
+
+    const table = await byCurrency();
+    await waitFor(() => expect(rowOf(table, "NZD")?.[1]).toBe("1,000.00"));
+    expect(cellTexts(table)[0]).toEqual(["Currency", "Cash", "Holdings", "Liabilities", "Net", "In NZD", "Share of net worth"]);
+    expect(rowOf(table, "NZD")?.slice(0, 6)).toEqual(["NZD", "1,000.00", "5,000.00", "0.00", "6,000.00", "6,000.00"]);
+    expect(rowOf(table, "USD")?.slice(0, 6)).toEqual(["USD", "20.00", "0.00", "5.00", "15.00", "24.00"]);
   });
 });
 
