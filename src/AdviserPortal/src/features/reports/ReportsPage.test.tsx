@@ -8,6 +8,7 @@ import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/sessi
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { formActions, notStandard } from "@/test/fieldWidths";
+import { reportRows, runReport } from "@/test/reports";
 
 const customerTransactions = {
   id: "8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11",
@@ -697,6 +698,49 @@ describe("ReportsPage", () => {
     expect(screen.queryByRole("heading", { name: "Schedules" })).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Report")).not.toBeInTheDocument();
     expect(await screen.findByText("No runs yet.")).toBeInTheDocument();
+  });
+
+  it("lists each report as a row with its name, what it shows and Run, and no select (PS20)", async () => {
+    const futureReport = {
+      id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      code: "future-report",
+      name: "Future Report",
+      function: "Not in this version.",
+      scope: "Book",
+      allowedTriggers: ["manual"],
+    };
+    renderReports(user({ role: "adviser", name: "Sam Reed" }), (url, method) => {
+      if (method === "GET" && new URL(url).pathname === "/api/reports") {
+        return json([adviserBalances, futureReport]);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    expect(await reportRows()).toEqual([
+      ["Adviser Balances", adviserBalances.function, "Run"],
+      ["Future Report", futureReport.function, "Run"],
+    ]);
+    const table = screen.getByRole("table", { name: "Reports" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Report", "What it shows", ""]);
+    expect(screen.queryByRole("combobox", { name: "Report" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Generate now" })).not.toBeInTheDocument();
+  });
+
+  it("shows the form of the report run under the list, with the report named above it (PS20)", async () => {
+    renderReports(user({ role: "adviser", name: "Sam Reed" }), (url, method) => {
+      if (method === "GET" && new URL(url).pathname === "/api/reports") {
+        return json([adviserBalances]);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    await runReport("Adviser Balances");
+    const form = generateForm();
+    const heading = screen.getByRole("heading", { level: 2, name: "Adviser Balances" });
+    const table = screen.getByRole("table", { name: "Reports" });
+    expect(table.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(heading.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(form).getByLabelText("Include closed accounts")).toBeInTheDocument();
   });
 
   it("is a page with the title Reports and the page tabs Reports, Schedules and History, each a route (PS19, PS26)", async () => {
