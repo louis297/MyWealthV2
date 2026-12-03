@@ -117,6 +117,20 @@ describe("AdjustmentsListPage (adjustment-review D103)", () => {
     expect(new URL(requestsTo(requests, "GET", "/adjustment-requests")[0].url).searchParams.get("status")).toBe("Requested");
   });
 
+  it("shows the status of each request as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    const statuses = ["Requested", "Approved", "Rejected", "Cancelled"];
+    renderFees(me, routes, "/adjustments", (request) =>
+      new URL(request.url).pathname === "/api/adjustment-requests"
+        ? page(statuses.map((status, index) => adjustment({ id: `99999999-0000-0000-0000-00000000010${index}`, status })))
+        : serve(request));
+
+    const table = await screen.findByRole("table", { name: "Adjustments" });
+    expect(await within(table).findByText("Waiting for approval")).toHaveAttribute("data-tone", "attention");
+    expect(within(table).getByText("Approved")).toHaveAttribute("data-tone", "done");
+    expect(within(table).getByText("Rejected")).toHaveAttribute("data-tone", "failed");
+    expect(within(table).getByText("Cancelled")).toHaveAttribute("data-tone", "neutral");
+  });
+
   it("filters by status, and All sends none", async () => {
     const { requests } = renderFees(me, routes, "/adjustments", serve);
 

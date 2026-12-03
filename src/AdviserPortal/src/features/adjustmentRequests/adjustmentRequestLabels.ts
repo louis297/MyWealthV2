@@ -1,8 +1,14 @@
+import type { StatusTone } from "@/components/portal";
 import { formatMoney } from "@/shared/format/money";
 
 /** adjustment-review D103: the status labels of an adjustment request. */
 export function adjustmentStatusLabel(status: string) {
   return status === "Requested" ? "Waiting for approval" : status;
+}
+
+/** adviser-portal-page-pass "Tones", an adjustment request. */
+export function adjustmentStatusTone(_status: string): StatusTone {
+  return "neutral";
 }
 
 /** D103: the filter values of the Adjustments page. All sends no status. */
