@@ -105,7 +105,12 @@ public class GetReportSchedulesQueryHandler(IApplicationDbContext db, ICurrentUs
                 row.RowVersion));
         }
 
-        return items;
+        // R18: the schedules of one Customer, inside what the caller can see.
+        return request.CustomerId is { } customerId
+            ? items
+                .Where(item => ReportExecutionVisibility.TryReadCustomerId(item.Parameters, out var id) && id == customerId)
+                .ToList()
+            : items;
     }
 
     private static ReportScheduleDto ToDto(
