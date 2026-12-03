@@ -571,6 +571,103 @@ describe("DashboardPage By currency (work first WF9–WF13, D2)", () => {
   });
 });
 
+describe("DashboardPage By currency order and share (work first WF10)", () => {
+  beforeEach(stubDashboardBrowser);
+
+  it("lists the folded currencies by their value, the largest first, each with its value and share (WF10)", async () => {
+    renderDashboard(workedComplete);
+
+    const table = await byCurrency();
+    await waitFor(() => expect(rowOf(table, "NZD")?.[1]).toBe("1,000.00"));
+    // JPY has the longest number and is third: the order is by the value in NZD, not by the amount.
+    expect(cellTexts(table).slice(1).map((row) => [row[0], row[3], row[4], row[5]])).toEqual([
+      ["NZD", "6,000.00", "6,000.00", "69.4%"],
+      ["USD", "800.00", "1,385.60", "16.0%"],
+      ["JPY", "120,000", "1,260.00", "14.6%"],
+    ]);
+  });
+
+  it("orders currencies of the same value by their code (WF10)", async () => {
+    renderDashboard({
+      ...worked,
+      currencies: [currency("AUD", 0, 0), currency("NZD", 0, 100), currency("USD", 50, 0), currency("EUR", 0, 0)].sort(
+        (a, b) => a.currency.localeCompare(b.currency),
+      ),
+      folded: {
+        currency: "NZD",
+        total: 200,
+        complete: true,
+        currencies: [
+          { currency: "AUD", total: 0, status: "Folded", fx: { rate: 1.1, date: "2026-12-03", source: "Frankfurter" }, value: 0 },
+          { currency: "EUR", total: 0, status: "Folded", fx: { rate: 1.9, date: "2026-12-03", source: "Frankfurter" }, value: 0 },
+          { currency: "NZD", total: 100, status: "Folded", fx: null, value: 100 },
+          { currency: "USD", total: 50, status: "Folded", fx: { rate: 2, date: "2026-12-03", source: "Frankfurter" }, value: 100 },
+        ],
+      },
+    });
+
+    const table = await byCurrency();
+    expect(cellTexts(table).slice(1).map((row) => [row[0], row[5]])).toEqual([
+      ["NZD", "50.0%"],
+      ["USD", "50.0%"],
+      ["AUD", "0.0%"],
+      ["EUR", "0.0%"],
+    ]);
+  });
+
+  it("draws a share bar beside each percentage, hidden from a screen reader, and <0.1% for a share that rounds to 0.0 (WF10)", async () => {
+    renderDashboard({
+      ...worked,
+      currencies: [currency("NZD", 1000, 9000), currency("USD", 2, 0)],
+      folded: {
+        currency: "NZD",
+        total: 10004,
+        complete: true,
+        currencies: [
+          { currency: "NZD", total: 10000, status: "Folded", fx: null, value: 10000 },
+          { currency: "USD", total: 2, status: "Folded", fx: { rate: 2, date: "2026-12-03", source: "Frankfurter" }, value: 4 },
+        ],
+      },
+    });
+
+    const table = await byCurrency();
+    expect(cellTexts(table).slice(1).map((row) => [row[0], row[5]])).toEqual([
+      ["NZD", "100.0%"],
+      ["USD", "<0.1%"],
+    ]);
+    const bars = [...table.querySelectorAll<HTMLElement>('[data-slot="share-bar"]')];
+    expect(bars).toHaveLength(2);
+    for (const bar of bars) {
+      expect(bar).toHaveAttribute("aria-hidden", "true");
+    }
+    expect(bars[1].querySelector('[data-slot="share-bar-fill"]')).not.toBeNull();
+  });
+
+  it("shows no share when the total is 0 (WF10)", async () => {
+    renderDashboard({
+      ...worked,
+      currencies: [currency("NZD", 0, 0), currency("USD", 0, 0)],
+      folded: {
+        currency: "NZD",
+        total: 0,
+        complete: true,
+        currencies: [
+          { currency: "NZD", total: 0, status: "Folded", fx: null, value: 0 },
+          { currency: "USD", total: 0, status: "Folded", fx: { rate: 2, date: "2026-12-03", source: "Frankfurter" }, value: 0 },
+        ],
+      },
+    });
+
+    const table = await byCurrency();
+    await waitFor(() => expect(rowOf(table, "NZD")?.[4]).toBe("0.00"));
+    expect(cellTexts(table).slice(1).map((row) => [row[0], row[5]])).toEqual([
+      ["NZD", ""],
+      ["USD", ""],
+    ]);
+    expect(table.querySelectorAll('[data-slot="share-bar"]')).toHaveLength(0);
+  });
+});
+
 describe("DashboardPage net worth card (work first WF2–WF4, D108)", () => {
   beforeEach(stubDashboardBrowser);
 
