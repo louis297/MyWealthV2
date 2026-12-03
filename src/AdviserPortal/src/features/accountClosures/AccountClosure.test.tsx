@@ -1,13 +1,13 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CloseAccountPage } from "@/features/accountClosures/CloseAccountPage";
-import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { TransactionDetailPage } from "@/features/transactions/TransactionDetailPage";
 import { WithdrawalDetailPage } from "@/features/withdrawals/WithdrawalDetailPage";
 import { WithdrawalsListPage } from "@/features/withdrawals/WithdrawalsListPage";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { formActions, notStandard } from "@/test/fieldWidths";
+import { accountPageRoute } from "@/test/accountPage";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -105,7 +105,7 @@ describe("Close action on the account page (account-closure D53)", () => {
   }
 
   it("opens the Close account page on an Open Custodial account instead of closing it", async () => {
-    const routes = [{ path: "/accounts/:id", element: <AccountDetailPage /> }];
+    const routes = [accountPageRoute];
     const { requests } = renderFees(feeUser(), routes, `/accounts/${accountId}`, serve(account()));
 
     expect(await screen.findByRole("link", { name: "Close" })).toHaveAttribute("href", `/accounts/${accountId}/close`);
@@ -114,7 +114,7 @@ describe("Close action on the account page (account-closure D53)", () => {
   });
 
   it("keeps the Close button on an External account", async () => {
-    const routes = [{ path: "/accounts/:id", element: <AccountDetailPage /> }];
+    const routes = [accountPageRoute];
     renderFees(feeUser(), routes, `/accounts/${accountId}`, serve(account({ custodyMode: "External", depositReference: null })));
 
     expect(await screen.findByRole("button", { name: "Close" })).toBeInTheDocument();
@@ -122,7 +122,7 @@ describe("Close action on the account page (account-closure D53)", () => {
   });
 
   it("does not offer CloseOut on a Custodial account, even for a remainder below the minor unit", async () => {
-    const routes = [{ path: "/accounts/:id", element: <AccountDetailPage /> }];
+    const routes = [accountPageRoute];
     renderFees(feeUser(), routes, `/accounts/${accountId}`, serve(account({ cashBalance: 0.004, availableCash: 0.004 })));
 
     const nav = await screen.findByRole("navigation", { name: "Transaction actions" });
@@ -133,7 +133,7 @@ describe("Close action on the account page (account-closure D53)", () => {
 describe("A closing account (account-closure D55)", () => {
   beforeEach(() => stubBrowser(`/accounts/${accountId}`));
 
-  const routes = [{ path: "/accounts/:id", element: <AccountDetailPage /> }];
+  const routes = [accountPageRoute];
 
   function serve(data: Record<string, unknown>) {
     return (request: Request) => {

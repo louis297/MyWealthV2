@@ -3,13 +3,13 @@ import { render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider, type RouteObject } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { sessionSlice, setCurrentUser, setTenant, type CurrentUser } from "@/features/session/sessionSlice";
 import { TransactionDetailPage } from "@/features/transactions/TransactionDetailPage";
 import { TransactionsListPage } from "@/features/transactions/TransactionsListPage";
 import { api } from "@/shared/api/api";
 import type { Tenant } from "@/shared/types/tenant";
 import { adviser, currencies, feeUser, json, requestsTo, stubBrowser, tenantId } from "@/test/fees";
+import { accountPageRoute } from "@/test/accountPage";
 
 /** adviser-portal-period-close CL12, CL13, CL15: Reverse is not offered for a Transaction booked in the closed period. */
 
@@ -196,7 +196,7 @@ describe.each([
   },
   {
     name: "the activity of /accounts/:id",
-    routes: [{ path: "/accounts/:id", element: <AccountDetailPage /> }] as RouteObject[],
+    routes: [accountPageRoute] as RouteObject[],
     path: `/accounts/${accountId}`,
     table: () => screen.findByRole("table", { name: "Activity" }),
   },

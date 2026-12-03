@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { CreateTransactionPage } from "@/features/transactions/CreateTransactionPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
@@ -11,6 +10,7 @@ import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { bookedAtExamples, handEntryAtDayEnd, reversalOfDepositOnOutsideDate } from "@/test/outsideDate";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { fieldRows } from "@/test/fieldWidths";
+import { accountPageRoute } from "@/test/accountPage";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const customerId = "cccccccccccccccc-cccc-cccc-cccc-cccccccccccc";
@@ -102,7 +102,7 @@ function renderDetail(
   const router = createMemoryRouter(
     [
       { path: "/accounts", element: <p>accounts list</p> },
-      { path: "/accounts/:id", element: <AccountDetailPage /> },
+      accountPageRoute,
       { path: "/rebalances/:id", element: <p>rebalance page</p> },
     ],
     { initialEntries: [`/accounts/${accountId}`] },
@@ -313,7 +313,7 @@ describe("AccountDetailPage", () => {
 
     const router = createMemoryRouter(
       [
-        { path: "/accounts/:id", element: <AccountDetailPage /> },
+        accountPageRoute,
         { path: "/accounts/:id/transactions/new", element: <CreateTransactionPage /> },
       ],
       { initialEntries: [`/accounts/${accountId}`] },
@@ -426,7 +426,7 @@ describe("AccountDetailPage", () => {
 
     const router = createMemoryRouter(
       [
-        { path: "/accounts/:id", element: <AccountDetailPage /> },
+        accountPageRoute,
         { path: "/accounts/:id/transactions/new", element: <CreateTransactionPage /> },
       ],
       { initialEntries: [`/accounts/${accountId}`] },
@@ -613,7 +613,7 @@ describe("AccountDetailPage", () => {
 
     const router = createMemoryRouter(
       [
-        { path: "/accounts/:id", element: <AccountDetailPage /> },
+        accountPageRoute,
         { path: "/accounts/:id/transactions/new", element: <CreateTransactionPage /> },
       ],
       { initialEntries: [`/accounts/${accountId}`] },

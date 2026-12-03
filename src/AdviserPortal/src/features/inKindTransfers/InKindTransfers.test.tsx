@@ -1,6 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { TransferDetailPage } from "@/features/inKindTransfers/TransferDetailPage";
 import { TransferSecuritiesPage } from "@/features/inKindTransfers/TransferSecuritiesPage";
 import { TransfersListPage } from "@/features/inKindTransfers/TransfersListPage";
@@ -11,6 +10,7 @@ import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { filterBar, formActions, notStandard } from "@/test/fieldWidths";
+import { accountPageRoute } from "@/test/accountPage";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -412,7 +412,7 @@ describe("TransferDetailPage (in-kind-transfers D89)", () => {
 });
 
 describe("AccountDetailPage with in-kind transfers (in-kind-transfers D86)", () => {
-  const routes = [{ path: "/accounts/:id", element: <AccountDetailPage /> }];
+  const routes = [accountPageRoute];
 
   beforeEach(() => stubBrowser(`/accounts/${accountId}`));
 

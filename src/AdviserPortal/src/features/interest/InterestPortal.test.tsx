@@ -1,6 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { CloseAccountPage } from "@/features/accountClosures/CloseAccountPage";
 import { kindLabel } from "@/features/bankReconciliations/bankReconciliationLabels";
 import { InterestRateFormPage } from "@/features/interest/InterestRateFormPage";
@@ -16,6 +15,7 @@ import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { fieldRows, formActions, notStandard } from "@/test/fieldWidths";
+import { accountPageRoute } from "@/test/accountPage";
 
 const customerId = "cccccccc-cccc-cccc-cccc-cccccccccccc";
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -479,7 +479,7 @@ describe("Interest (interest-run D58–D63)", () => {
 
   describe("D62 accrued interest", () => {
     it("shows the interest accrued and not yet paid on a Custodial account", async () => {
-      renderFees(feeUser(), [{ path: "/accounts/:id", element: <AccountDetailPage /> }], `/accounts/${accountId}`, (request) =>
+      renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`, (request) =>
         path(request) === `/api/accounts/${accountId}` ? json(account()) : accountPages(request));
 
       expect(await screen.findByText("Interest accrued, not yet paid")).toBeInTheDocument();
@@ -487,7 +487,7 @@ describe("Interest (interest-run D58–D63)", () => {
     });
 
     it("shows the incl. tax line in the account activity", async () => {
-      renderFees(feeUser(), [{ path: "/accounts/:id", element: <AccountDetailPage /> }], `/accounts/${accountId}`, (request) => {
+      renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`, (request) => {
         if (path(request) === `/api/accounts/${accountId}`) {
           return json(account({ accruedInterest: 0 }));
         }
@@ -539,7 +539,7 @@ describe("Interest (interest-run D58–D63)", () => {
   });
 
   describe("interest through the last final day (adviser-portal-outside-date OD8–OD10)", () => {
-    const accountRoutes = [{ path: "/accounts/:id", element: <AccountDetailPage /> }];
+    const accountRoutes = [accountPageRoute];
 
     it("shows the note under the accrued interest of a Custodial account (OD8)", async () => {
       renderFees(feeUser(), accountRoutes, `/accounts/${accountId}`, (request) =>

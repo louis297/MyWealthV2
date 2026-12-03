@@ -1,10 +1,10 @@
 import { screen, waitFor, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { accountA, accountSchedule, custodialAccount } from "@/test/advisoryFees";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { accountPageRoute } from "@/test/accountPage";
 
-const routes = [{ path: "/accounts/:id", element: <AccountDetailPage /> }];
+const routes = [accountPageRoute];
 const path = `/accounts/${accountA}`;
 
 const belowZeroLine =

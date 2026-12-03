@@ -1,7 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CloseAccountPage } from "@/features/accountClosures/CloseAccountPage";
-import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { OrderDetailPage } from "@/features/orders/OrderDetailPage";
 import { OrdersListPage } from "@/features/orders/OrdersListPage";
 import { CreateFxConversionPage } from "@/features/transactions/CreateFxConversionPage";
@@ -13,6 +12,7 @@ import { chooseOption, openSelect } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { filterBar } from "@/test/fieldWidths";
+import { accountPageRoute } from "@/test/accountPage";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -354,7 +354,7 @@ describe("OrderDetailPage (orders D72, D73)", () => {
 });
 
 describe("Account page with orders (orders D69, D74)", () => {
-  const routes = [{ path: "/accounts/:id", element: <AccountDetailPage /> }];
+  const routes = [accountPageRoute];
 
   beforeEach(() => stubBrowser(`/accounts/${accountId}`));
 

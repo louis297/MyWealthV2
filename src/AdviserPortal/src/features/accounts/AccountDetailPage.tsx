@@ -674,3 +674,23 @@ export function AccountDetailPage() {
     </Page>
   );
 }
+
+/** adviser-portal-page-structure PS11: the tab Overview of the account page. */
+export function AccountOverviewTab() {
+  return null;
+}
+
+/** PS12: the tab Holdings of the account page. */
+export function AccountHoldingsTab() {
+  return null;
+}
+
+/** PS13: the tab Activity of the account page. */
+export function AccountActivityTab() {
+  return null;
+}
+
+/** PS15: the tab Settings of the account page. */
+export function AccountSettingsTab() {
+  return null;
+}

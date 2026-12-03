@@ -1,6 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { kindLabel as reconciliationKindLabel } from "@/features/bankReconciliations/bankReconciliationLabels";
 import { CorporateActionFormPage } from "@/features/corporateActions/CorporateActionFormPage";
 import { CorporateActionPage } from "@/features/corporateActions/CorporateActionPage";
@@ -14,6 +13,7 @@ import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { notStandard } from "@/test/fieldWidths";
+import { accountPageRoute } from "@/test/accountPage";
 
 const actionId = "aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa";
 const instrumentId = "99999999-9999-9999-9999-999999999999";
@@ -318,7 +318,7 @@ describe("Dividends (dividends D94–D101)", () => {
     };
 
     it("switches dividend reinvestment and counts the dividends to be paid", async () => {
-      const { requests } = renderFees(feeUser(), [{ path: "/accounts/:id", element: <AccountDetailPage /> }], `/accounts/${accountId}`,
+      const { requests } = renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`,
         (request) => {
           if (path(request) === `/api/accounts/${accountId}` && request.method === "GET") {
             return json(custodial);

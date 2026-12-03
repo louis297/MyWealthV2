@@ -1,0 +1,23 @@
+import type { RouteObject } from "react-router";
+import {
+  AccountActivityTab,
+  AccountDetailPage,
+  AccountHoldingsTab,
+  AccountOverviewTab,
+  AccountSettingsTab,
+} from "@/features/accounts/AccountDetailPage";
+
+/**
+ * adviser-portal-page-structure PS9: the account page as the router has it, its header with its tabs as children. A
+ * test of a block of the account page renders this route at the address of the tab that holds the block.
+ */
+export const accountPageRoute: RouteObject = {
+  path: "/accounts/:id",
+  element: <AccountDetailPage />,
+  children: [
+    { index: true, element: <AccountOverviewTab /> },
+    { path: "holdings", element: <AccountHoldingsTab /> },
+    { path: "activity", element: <AccountActivityTab /> },
+    { path: "settings", element: <AccountSettingsTab /> },
+  ],
+};
