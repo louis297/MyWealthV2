@@ -1,6 +1,6 @@
 ---
 title: "Accounts list: the customer's name, a search by it and a status filter"
-status: review
+status: accepted
 phase: 2
 language: en
 owner: ""
@@ -32,7 +32,7 @@ This slice adds the Customer's name to the account item, matches the search agai
 
 New: field `customerName` on the account item, on `GET /accounts` and `GET /accounts/{id}`; query parameter `status` on `GET /accounts`. Changed: what `search` matches, and the order of the list. No script, table, route, permission, problem code, domain event, port, job, setting or Domain type. Nothing is stored. No portal page changes here.
 
-**Status is `review`.** It is not a build contract yet. The eight points of §11 state what this file decides, each with the alternative that is not taken.
+**Status is `accepted`** (2026-12-03). It is the build contract of the server part of UI6. The eight points of §11 state what this file decides, each with the alternative that was not taken.
 
 ---
 
@@ -253,9 +253,9 @@ No new ADR.
 | Order | The account's name, the Customer's name, the type, the order of opening |
 | Routes, policies, scripts, problem codes, events, Domain types | None added |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative that is not taken. Point 1 is the one the roadmap decided (Q12); points 3 and 4 are its "Also decide".
+Accepted 2026-12-03 as recommended. Each point states the choice, written into the rules above, and the alternative that was not taken. Point 1 is the one the roadmap decided (Q12); points 3 and 4 are its "Also decide".
 
 1. **The name is a field of the item, on the list and on the get** (R2). Recommended: Q12 decided the field for the list; the two reads share one item, and a second shape of it would need a rule of its own. The Place order page (roadmap UI7) shows the account with its Customer and reads the get. Alternative: on the list only.
 2. **It is `customerName`, a flat field beside `customerId`** (R2). Recommended: `customerId` stays where every client reads it, and another item names a Customer the same way (a corporate action entitlement). Alternative: a nested `customer` `{ id, name }`, which says the id twice or moves it.
@@ -287,12 +287,12 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-A plan while this spec is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this spec was accepted (2026-12-03). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
 | [accounts.md](accounts.md) | R17: every item includes `customerName`; `search` also matches the Customer's name; the optional `status`; the sort. §7: `GetAccounts`. §8.1: `customerName` in the item. §11 "Still open": "Adviser Portal Accounts page" names the page contract. History row |
-| [customers.md](customers.md) | None expected: no rule of a Customer changes. Checked on accept |
+| [customers.md](customers.md) | None: no rule of a Customer changes (checked on accept) |
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | None: no route and no prefix |
 | [api-design.md](../api-design.md) | §6 the Accounts resource row; §7.6: `customerName`, `status`, the search and the order. Change log |
 | [domain-model.md](../domain-model.md), [database-design.md](../database-design.md) | None: no Domain type and no script |
