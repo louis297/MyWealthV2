@@ -88,15 +88,14 @@ public static class RichSeedPeopleStep
         return people;
     }
 
-    /// <summary>The people <c>DevelopmentIdentitySeeder</c> wrote in tenant <c>demo</c>.</summary>
+    /// <summary>The people of the seed base in tenant <c>demo</c> (rich-seed-outside-development R6), and its other staff.</summary>
     private static async Task<RichSeedPeopleDirectory> SeededPeopleAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var rows = await db.DomainUsers.AsNoTracking()
             .Where(person => person.Role != UserRole.Customer || person.Email == TestSeed.DemoCustomerEmail)
-            .Where(person => person.TenantId == null
-                || db.Tenants.Any(tenant => tenant.Id == person.TenantId && tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode))
+            .Where(person => db.Tenants.Any(tenant => tenant.Id == person.TenantId && tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode))
             .Select(person => new { person.Email, person.PublicId })
             .ToListAsync(cancellationToken);
 
