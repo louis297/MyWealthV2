@@ -274,7 +274,7 @@ describe("PortfolioDetailPage edit", () => {
   });
 
   it("gives the name and the instrument long fields and the weight a short one, a line its row and the form its action (adviser-portal-control-widths CW2, CW4, CW5)", async () => {
-    renderDetail();
+    renderDetail({ path: editPath });
 
     const form = (await screen.findByRole("button", { name: "Save" })).closest("form") as HTMLElement;
     expect(notStandard(form)).toEqual({ Name: "long", Instrument: "long", Weight: "short" });
@@ -283,12 +283,11 @@ describe("PortfolioDetailPage edit", () => {
     expect(formActions(form)).toEqual([["Save"]]);
   });
   it("saves unchanged weights without a confirm and without base currency", async () => {
-    const { fetchMock } = renderDetail();
+    const { fetchMock } = renderDetail({ path: editPath });
 
-    expect(await screen.findByRole("heading", { name: "Balanced Growth" })).toBeInTheDocument();
-    expect(screen.getByText("NZD")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Edit portfolio" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Base currency")).not.toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Save" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Save" }));
 
     const request = await vi.waitFor(() => {
       const found = putRequest(fetchMock);
@@ -311,9 +310,9 @@ describe("PortfolioDetailPage edit", () => {
   });
 
   it("adds a line and posts the new instrument and weight", async () => {
-    const { fetchMock } = renderDetail();
+    const { fetchMock } = renderDetail({ path: editPath });
 
-    expect(await screen.findByRole("heading", { name: "Balanced Growth" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Edit portfolio" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Add line" }));
     const instrumentFields = screen.getAllByLabelText("Instrument");
     const weights = screen.getAllByLabelText("Weight");
@@ -340,9 +339,9 @@ describe("PortfolioDetailPage edit", () => {
   });
 
   it("removes a line and posts the remaining weight", async () => {
-    const { fetchMock } = renderDetail();
+    const { fetchMock } = renderDetail({ path: editPath });
 
-    expect(await screen.findByRole("heading", { name: "Balanced Growth" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Edit portfolio" })).toBeInTheDocument();
     const removeButtons = screen.getAllByRole("button", { name: "Remove line" });
     fireEvent.click(removeButtons[1]);
     const weights = screen.getAllByLabelText("Weight");
@@ -362,7 +361,7 @@ describe("PortfolioDetailPage edit", () => {
   });
 
   it("confirms a weight change when an account is assigned and shows the queued proposals (P20)", async () => {
-    const { fetchMock } = renderDetail({
+    const { fetchMock } = renderDetail({ path: editPath,
       assigned: true,
       putStatus: 202,
       putBody: {
@@ -371,7 +370,7 @@ describe("PortfolioDetailPage edit", () => {
       },
     });
 
-    expect(await screen.findByRole("heading", { name: "Balanced Growth" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Edit portfolio" })).toBeInTheDocument();
     const weights = await screen.findAllByLabelText("Weight");
     fireEvent.change(weights[0], { target: { value: "70" } });
     fireEvent.change(weights[1], { target: { value: "30" } });
@@ -396,9 +395,9 @@ describe("PortfolioDetailPage edit", () => {
 
   it("does not save when the weight-change confirm is cancelled", async () => {
     vi.stubGlobal("confirm", vi.fn(() => false));
-    const { fetchMock } = renderDetail({ assigned: true });
+    const { fetchMock } = renderDetail({ path: editPath, assigned: true });
 
-    expect(await screen.findByRole("heading", { name: "Balanced Growth" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Edit portfolio" })).toBeInTheDocument();
     const weights = await screen.findAllByLabelText("Weight");
     fireEvent.change(weights[0], { target: { value: "70" } });
     fireEvent.change(weights[1], { target: { value: "30" } });
@@ -474,7 +473,7 @@ describe("PortfolioDetailPage edit", () => {
   });
 
   it("shows the server detail when an update is refused as portfolio_shared and keeps the edits", async () => {
-    const { fetchMock } = renderDetail({ putStatus: 409, putBody: sharedProblem });
+    const { fetchMock } = renderDetail({ path: editPath, putStatus: 409, putBody: sharedProblem });
 
     const nameInput = await screen.findByLabelText("Name");
     fireEvent.change(nameInput, { target: { value: "Renamed" } });
@@ -500,9 +499,9 @@ describe("PortfolioDetailPage edit", () => {
   });
 
   it("shows the conflict notice and reloads on stale_row_version", async () => {
-    const { fetchMock } = renderDetail({ putStatus: 409, putBody: staleProblem });
+    const { fetchMock } = renderDetail({ path: editPath, putStatus: 409, putBody: staleProblem });
 
-    expect(await screen.findByRole("heading", { name: "Balanced Growth" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Edit portfolio" })).toBeInTheDocument();
     const getsBefore = portfolioGets(fetchMock);
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
@@ -511,9 +510,9 @@ describe("PortfolioDetailPage edit", () => {
   });
 
   it("shows the server detail for a 409 with a code the page does not know", async () => {
-    renderDetail({ putStatus: 409, putBody: { ...sharedProblem, code: "some_future_code", detail: "Something else." } });
+    renderDetail({ path: editPath, putStatus: 409, putBody: { ...sharedProblem, code: "some_future_code", detail: "Something else." } });
 
-    expect(await screen.findByRole("heading", { name: "Balanced Growth" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Edit portfolio" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Save" }));
 
     expect(await screen.findByText("Something else.")).toBeInTheDocument();

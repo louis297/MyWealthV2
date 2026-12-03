@@ -44,6 +44,7 @@ import { InterestRunPage } from "@/features/interest/InterestRunPage";
 import { InterestRunsPage } from "@/features/interest/InterestRunsPage";
 import { CreatePortfolioPage } from "@/features/portfolios/CreatePortfolioPage";
 import { PortfolioDetailPage } from "@/features/portfolios/PortfolioDetailPage";
+import { PortfolioEditPage } from "@/features/portfolios/PortfolioEditPage";
 import { PortfoliosListPage } from "@/features/portfolios/PortfoliosListPage";
 import { ReportsHistoryTab, ReportsPage, ReportsRunTab, ReportsSchedulesTab } from "@/features/reports/ReportsPage";
 import { CreateAdjustmentPage } from "@/features/transactions/CreateAdjustmentPage";
@@ -131,6 +132,7 @@ export const appRoutes: RouteObject[] = [
               { index: true, element: <PortfoliosListPage /> },
               { path: "new", element: <CreatePortfolioPage /> },
               { path: ":id", element: <PortfolioDetailPage /> },
+              { path: ":id/edit", element: <PortfolioEditPage /> },
             ],
           },
           {
