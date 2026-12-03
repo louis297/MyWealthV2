@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useGetAdvisersQuery } from "@/features/advisers/advisersApi";
 import { Pager } from "@/shared/components/Pager";
 import { cn } from "cn";
+import { personStatusTone } from "@/shared/status/personStatus";
 
 export function AdvisersListPage() {
   const [params, setParams] = useSearchParams();
@@ -99,7 +100,7 @@ export function AdvisersListPage() {
                   </TableCell>
                   <TableCell>{item.email}</TableCell>
                   <TableCell>
-                    <StatusBadge status={item.status} />
+                    <StatusBadge status={item.status} tone={personStatusTone(item.status)} />
                   </TableCell>
                   <TableCell>{item.created.slice(0, 10)}</TableCell>
                 </TableRow>

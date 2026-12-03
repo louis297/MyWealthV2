@@ -10,7 +10,7 @@ import { advisoryScheduleStates } from "@/features/advisoryFees/advisorySchedule
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { bandsText } from "@/features/fees/feeText";
 import { FeesTabs } from "@/features/fees/FeesTabs";
-import { todayUtc } from "@/features/fees/scheduleState";
+import { scheduleStateTone, todayUtc } from "@/features/fees/scheduleState";
 import { canManageFees, canReadAdvisoryFeeRuns } from "@/features/session/roles";
 import { cn } from "cn";
 
@@ -83,7 +83,7 @@ export function FeesAdvisoryPage() {
                         </TableCell>
                         <TableCell>{bandsText(row.bands, places.get(currency), "value")}</TableCell>
                         <TableCell>
-                          <StatusBadge status={states.get(row.id) ?? ""} />
+                          <StatusBadge status={states.get(row.id) ?? ""} tone={scheduleStateTone(states.get(row.id) ?? "")} />
                         </TableCell>
                       </TableRow>
                     ))}

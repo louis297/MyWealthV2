@@ -4,7 +4,7 @@ import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { forbiddenSentence, migrationBatchFilters, migrationBatchStatusLabel } from "@/features/migrationBatches/migrationBatchLabels";
+import { forbiddenSentence, migrationBatchFilters, migrationBatchStatusLabel, migrationBatchStatusTone } from "@/features/migrationBatches/migrationBatchLabels";
 import { useGetMigrationBatchesQuery } from "@/features/migrationBatches/migrationBatchesApi";
 import { problemStatus } from "@/features/statementLines/statementLineLabels";
 import { cn } from "@/lib/utils";
@@ -83,7 +83,7 @@ export function MigrationBatchesListPage() {
                     </TableCell>
                     <TableCell>{item.previousProvider}</TableCell>
                     <TableCell>{item.asOfDate}</TableCell>
-                    <TableCell><StatusBadge status={migrationBatchStatusLabel(item.status)} /></TableCell>
+                    <TableCell><StatusBadge status={migrationBatchStatusLabel(item.status)} tone={migrationBatchStatusTone(item.status)} /></TableCell>
                     <TableCell>{item.entryCount}</TableCell>
                     <TableCell>{item.holdingCount}</TableCell>
                     <TableCell>{formatInstant(item.createdAt)}</TableCell>

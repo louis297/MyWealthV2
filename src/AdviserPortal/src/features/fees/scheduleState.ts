@@ -45,6 +45,14 @@ export function nextDay(date: string): string {
  * adviser-portal-page-pass "Tones": the state of a trade or an advisory fee schedule. A schedule that waits for its
  * date is progress, since the platform applies it on that date.
  */
-export function scheduleStateTone(_state: string): StatusTone {
-  return "neutral";
+export function scheduleStateTone(state: string): StatusTone {
+  switch (state) {
+    case "Applies today":
+      return "done";
+    case "Scheduled":
+    case "Scheduled, locked":
+      return "progress";
+    default:
+      return "neutral";
+  }
 }

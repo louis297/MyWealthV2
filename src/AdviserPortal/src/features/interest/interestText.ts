@@ -85,6 +85,6 @@ export const taxProfileConflictSentence = "Someone else changed these details.";
 export const irdNotStoredSentence = "We do not store the IRD number here.";
 
 /** adviser-portal-page-pass "Tones": an interest rate in effect is done; one that starts on a later date is progress. */
-export function interestRateStateTone(_inEffect: boolean): StatusTone {
-  return "neutral";
+export function interestRateStateTone(inEffect: boolean): StatusTone {
+  return inEffect ? "done" : "progress";
 }

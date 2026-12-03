@@ -8,7 +8,7 @@ import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { bandsText, custodialOnlyLine } from "@/features/fees/feeText";
 import { useGetAllTradeSchedulesQuery, type TradeFeeSchedule } from "@/features/fees/feesApi";
 import { FeesTabs } from "@/features/fees/FeesTabs";
-import { scheduleStates, todayUtc } from "@/features/fees/scheduleState";
+import { scheduleStates, scheduleStateTone, todayUtc } from "@/features/fees/scheduleState";
 import { canManageFees } from "@/features/session/roles";
 import { formatMoney } from "@/shared/format/money";
 import { cn } from "cn";
@@ -80,7 +80,7 @@ export function FeesTradePage() {
                             {row.cap === null ? "None" : formatMoney(row.cap, currency, places.get(currency))}
                           </TableCell>
                           <TableCell>
-                            <StatusBadge status={states.get(row.id) ?? ""} />
+                            <StatusBadge status={states.get(row.id) ?? ""} tone={scheduleStateTone(states.get(row.id) ?? "")} />
                           </TableCell>
                         </TableRow>
                       ))}

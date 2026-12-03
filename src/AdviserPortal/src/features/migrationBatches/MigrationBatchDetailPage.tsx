@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import {
   forbiddenSentence,
   migrationBatchStatusLabel,
+  migrationBatchStatusTone,
   moneyText,
   postQuestion,
 } from "@/features/migrationBatches/migrationBatchLabels";
@@ -203,7 +204,7 @@ export function MigrationBatchDetailPage() {
       <Card>
         <CardContent>
           <DetailGrid>
-            <DetailItem label="Status"><StatusBadge status={migrationBatchStatusLabel(batch.status)} /></DetailItem>
+            <DetailItem label="Status"><StatusBadge status={migrationBatchStatusLabel(batch.status)} tone={migrationBatchStatusTone(batch.status)} /></DetailItem>
             <DetailItem label="Previous provider">{batch.previousProvider}</DetailItem>
             <DetailItem label="As at">{batch.asOfDate}</DetailItem>
             <DetailItem label="Created">{`${formatInstant(batch.createdAt)} by ${batch.createdBy?.name ?? "—"}`}</DetailItem>
