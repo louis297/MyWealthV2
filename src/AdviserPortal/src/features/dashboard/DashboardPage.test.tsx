@@ -340,8 +340,24 @@ const withCustodyModes = {
   breakdowns: {
     ...netWorth.breakdowns,
     byCustodyMode: [
-      { custodyMode: "Custodial", currencies: [currency("NZD", 1000, 5000)] },
-      { custodyMode: "External", currencies: [currency("NZD", 2500, 0), currency("USD", 0, 800)] },
+      {
+        custodyMode: "Custodial",
+        currencies: [currency("NZD", 1000, 5000)],
+        folded: { currency: "NZD", total: 6000, complete: true, currencies: [{ currency: "NZD", total: 6000, status: "Folded", fx: null, value: 6000 }] },
+      },
+      {
+        custodyMode: "External",
+        currencies: [currency("NZD", 2500, 0), currency("USD", 0, 800)],
+        folded: {
+          currency: "NZD",
+          total: 3780,
+          complete: true,
+          currencies: [
+            { currency: "NZD", total: 2500, status: "Folded", fx: null, value: 2500 },
+            { currency: "USD", total: 800, status: "Folded", fx: { rate: 1.6, date: "2026-10-12", source: "Frankfurter" }, value: 1280 },
+          ],
+        },
+      },
     ],
   },
 };
@@ -428,54 +444,15 @@ describe("DashboardPage", () => {
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
-  it("shows funds under management and external assets per currency under By currency and above By customer (D24, WF14)", async () => {
+  it("has no section Funds under management and no section External assets: the card holds them (D24, NP1)", async () => {
     renderDashboard(withCustodyModes);
 
-    const managedHeading = await screen.findByRole("heading", { name: "Funds under management" });
-    const managed = managedHeading.closest("section")!;
-    await waitFor(() => expect(within(managed).queryByText("6,000.00")).toBeInTheDocument());
-    expect(cellTexts(within(managed).getByRole("table"))).toEqual([
-      ["Currency", "Assets"],
-      ["NZD", "6,000.00"],
-    ]);
-    const [managedHeader, managedNzd] = within(managed).getAllByRole("row");
-    expect(managedHeader.children[1]).toHaveClass("text-right", "tabular-nums");
-    expect(managedNzd.children[1]).toHaveClass("text-right", "tabular-nums");
-    expect(within(managed).queryByText("USD")).not.toBeInTheDocument();
-
-    const externalHeading = screen.getByRole("heading", { name: "External assets" });
-    const external = externalHeading.closest("section")!;
-    expect(cellTexts(within(external).getByRole("table"))).toEqual([
-      ["Currency", "Assets"],
-      ["NZD", "2,500.00"],
-      ["USD", "800.00"],
-    ]);
-
-    const totals = screen.getByRole("table", { name: "By currency" });
-    const byCustomer = screen.getByRole("heading", { name: "By customer" });
-    const chart = screen.getByRole("heading", { name: "Funds under management over time" });
-    expect(totals.compareDocumentPosition(managedHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // The chart is no longer between the two figures and By customer.
-    expect(chart.compareDocumentPosition(totals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(managedHeading.compareDocumentPosition(externalHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(externalHeading.compareDocumentPosition(byCustomer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await screen.findByRole("heading", { name: "By customer" });
+    await screen.findByText("Total net worth");
+    expect(screen.queryByRole("heading", { name: "Funds under management" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "External assets" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: /Funds under management|External assets/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/has not checked/)).not.toBeInTheDocument();
-  });
-
-  it("shows None. under a custody mode that has no entry", async () => {
-    renderDashboard({
-      ...netWorth,
-      breakdowns: {
-        ...netWorth.breakdowns,
-        byCustodyMode: [{ custodyMode: "External", currencies: [currency("NZD", 2500, 0)] }],
-      },
-    });
-
-    const managed = (await screen.findByRole("heading", { name: "Funds under management" })).closest("section")!;
-    expect(within(managed).getByText("None.")).toBeInTheDocument();
-    expect(within(managed).queryByRole("row")).not.toBeInTheDocument();
-    const external = screen.getByRole("heading", { name: "External assets" }).closest("section")!;
-    await waitFor(() => expect(within(external).queryByText("2,500.00")).toBeInTheDocument());
   });
 });
 
@@ -881,7 +858,7 @@ describe("DashboardPage layout (work first WF1, WF5, WF15)", () => {
 
   const card = (element: Element | null) => element?.closest('[data-slot="card"]') ?? null;
 
-  it("shows a TenantAdmin the parts of the page in the order of the spec, with no recent activity (WF1, WF5)", async () => {
+  it("shows a TenantAdmin the parts of the page in the order of the spec, with no recent activity (WF1, WF5, NP1)", async () => {
     renderFees(feeUser(), alone, "/dashboard", serve);
 
     expect(await partsInOrder()).toEqual([
@@ -890,13 +867,22 @@ describe("DashboardPage layout (work first WF1, WF5, WF15)", () => {
       "Total net worth",
       "Funds under management over time",
       "By currency",
-      "Funds under management",
-      "External assets",
       "By customer",
-      "By account type",
       "Top holdings",
+      "By account type",
     ]);
     expect(screen.queryByText(/recent activity/i)).not.toBeInTheDocument();
+  });
+
+  it("holds By customer and Top holdings in one row, and By account type after it (NP1)", async () => {
+    renderFees(feeUser(), alone, "/dashboard", serve);
+    await partsInOrder();
+
+    const section = (title: string) => screen.getByRole("heading", { name: title }).closest("section")!;
+    const row = section("By customer").parentElement!;
+    expect([...row.children]).toEqual([section("By customer"), section("Top holdings")]);
+    expect(row.contains(section("By account type"))).toBe(false);
+    expect(row.contains(screen.getByRole("heading", { name: "By currency" }))).toBe(false);
   });
 
   it("holds the panel, the net worth card and the chart in one row, each a card (WF1, WF5)", async () => {
@@ -923,11 +909,9 @@ describe("DashboardPage layout (work first WF1, WF5, WF15)", () => {
       "Total net worth",
       "Funds under management over time",
       "By currency",
-      "Funds under management",
-      "External assets",
       "By customer",
-      "By account type",
       "Top holdings",
+      "By account type",
     ]);
     const chart = card(screen.getByRole("heading", { name: "Funds under management over time" }));
     expect(chart).not.toBeNull();
@@ -937,7 +921,7 @@ describe("DashboardPage layout (work first WF1, WF5, WF15)", () => {
   it.each([
     ["a TenantAdmin", feeUser(), ["/adjustment-requests", "/currencies", "/custody-movements", "/in-kind-transfers", "/net-worth", "/net-worth/funds-under-management"]],
     ["an Adviser", adviser(), ["/currencies", "/net-worth", "/net-worth/funds-under-management"]],
-  ])("reads net worth, the series, the currencies and the counts of %s, and nothing else (WF15)", async (_who, me, expected) => {
+  ])("reads net worth, the series, the currencies and the counts of %s, and nothing else (WF15, NP16)", async (_who, me, expected) => {
     const { requests } = renderFees(me, alone, "/dashboard", serve);
     await partsInOrder();
     await screen.findByText("8,645.60 NZD");
