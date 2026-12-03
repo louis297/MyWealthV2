@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { type AdvisoryFeeRun, useGetAdvisoryFeeRunsQuery } from "@/features/advisoryFees/advisoryFeesApi";
 import { advisoryRunsForbidden, advisoryRunsNote } from "@/features/advisoryFees/advisoryFeeText";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
+import { FeesTabs } from "@/features/fees/FeesTabs";
 import { FailedCount } from "@/features/interest/InterestRunsPage";
 import { triggerLabel } from "@/features/interest/interestText";
 import { problemStatus } from "@/features/statementLines/statementLineLabels";
@@ -51,7 +52,8 @@ export function AdvisoryFeeRunsPage() {
 
   return (
     <Page>
-      <PageHeading title="Advisory fee runs" />
+      <PageHeading title="Fees" />
+      <FeesTabs />
       {problemStatus(error) === 403 ? (
         <Muted>{advisoryRunsForbidden}</Muted>
       ) : (
