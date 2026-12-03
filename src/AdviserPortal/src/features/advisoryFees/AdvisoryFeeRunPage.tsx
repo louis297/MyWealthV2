@@ -56,20 +56,20 @@ export function AdvisoryFeeRunPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead>Currency</TableHead>
-                  <TableHead>Days accrued</TableHead>
-                  <TableHead>Accrued</TableHead>
-                  <TableHead>Charged</TableHead>
-                  <TableHead>Collected</TableHead>
+                  <TableHead numeric>Days accrued</TableHead>
+                  <TableHead numeric>Accrued</TableHead>
+                  <TableHead numeric>Charged</TableHead>
+                  <TableHead numeric>Collected</TableHead>
                 </TableRow>
               </TableHeader>
               <TableBody>
                 {data.totals.map((total) => (
                   <TableRow key={total.currency}>
                     <TableCell>{total.currency}</TableCell>
-                    <TableCell>{total.daysAccrued}</TableCell>
-                    <TableCell>{totals.money(total.amount, total.currency)}</TableCell>
-                    <TableCell>{totals.money(total.chargedAmount, total.currency)}</TableCell>
-                    <TableCell>{totals.money(total.collectedAmount, total.currency)}</TableCell>
+                    <TableCell numeric>{total.daysAccrued}</TableCell>
+                    <TableCell numeric>{totals.money(total.amount, total.currency)}</TableCell>
+                    <TableCell numeric>{totals.money(total.chargedAmount, total.currency)}</TableCell>
+                    <TableCell numeric>{totals.money(total.collectedAmount, total.currency)}</TableCell>
                   </TableRow>
                 ))}
               </TableBody>

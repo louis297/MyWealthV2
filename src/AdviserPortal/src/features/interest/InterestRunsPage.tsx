@@ -43,10 +43,10 @@ export function InterestRunsPage() {
                   <TableRow>
                     <TableHead>As of</TableHead>
                     <TableHead>Trigger</TableHead>
-                    <TableHead>Accounts</TableHead>
-                    <TableHead>Failed</TableHead>
-                    <TableHead>Interest paid</TableHead>
-                    <TableHead>Tax withheld</TableHead>
+                    <TableHead numeric>Accounts</TableHead>
+                    <TableHead numeric>Failed</TableHead>
+                    <TableHead numeric>Interest paid</TableHead>
+                    <TableHead numeric>Tax withheld</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -56,10 +56,10 @@ export function InterestRunsPage() {
                         <Link to={`/interest/runs/${run.id}`} className={recordLinkClass}>{run.asOfDate}</Link>
                       </TableCell>
                       <TableCell>{triggerLabel(run.trigger)}</TableCell>
-                      <TableCell>{run.accountsProcessed}</TableCell>
-                      <TableCell><FailedCount count={run.accountsFailed} /></TableCell>
-                      <TableCell>{totals(run, "grossAmount")}</TableCell>
-                      <TableCell>{totals(run, "taxAmount")}</TableCell>
+                      <TableCell numeric>{run.accountsProcessed}</TableCell>
+                      <TableCell numeric><FailedCount count={run.accountsFailed} /></TableCell>
+                      <TableCell numeric>{totals(run, "grossAmount")}</TableCell>
+                      <TableCell numeric>{totals(run, "taxAmount")}</TableCell>
                     </TableRow>
                   ))}
                 </TableBody>

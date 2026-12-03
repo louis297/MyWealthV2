@@ -61,8 +61,8 @@ export function FeesTradePage() {
                       <TableRow>
                         <TableHead>Effective from</TableHead>
                         <TableHead>Rates</TableHead>
-                        <TableHead>Minimum</TableHead>
-                        <TableHead>Cap</TableHead>
+                        <TableHead numeric>Minimum</TableHead>
+                        <TableHead numeric>Cap</TableHead>
                         <TableHead>State</TableHead>
                       </TableRow>
                     </TableHeader>
@@ -75,8 +75,8 @@ export function FeesTradePage() {
                             </Link>
                           </TableCell>
                           <TableCell>{bandsText(row.bands, places.get(currency))}</TableCell>
-                          <TableCell>{formatMoney(row.minimum, currency, places.get(currency))}</TableCell>
-                          <TableCell>
+                          <TableCell numeric>{formatMoney(row.minimum, currency, places.get(currency))}</TableCell>
+                          <TableCell numeric>
                             {row.cap === null ? "None" : formatMoney(row.cap, currency, places.get(currency))}
                           </TableCell>
                           <TableCell>

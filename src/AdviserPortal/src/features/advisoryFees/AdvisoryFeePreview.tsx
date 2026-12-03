@@ -153,10 +153,10 @@ export function AdvisoryFeePreviewPanel({
           <Table aria-label="Fee preview">
             <TableHeader>
               <TableRow>
-                <TableHead>Account value</TableHead>
-                <TableHead>Fee of a year</TableHead>
-                <TableHead>Rate</TableHead>
-                <TableHead>One day</TableHead>
+                <TableHead numeric>Account value</TableHead>
+                <TableHead numeric>Fee of a year</TableHead>
+                <TableHead numeric>Rate</TableHead>
+                <TableHead numeric>One day</TableHead>
                 <TableHead>
                   <span className="sr-only">Bands</span>
                 </TableHead>
@@ -169,10 +169,10 @@ export function AdvisoryFeePreviewPanel({
                 return (
                   <Fragment key={`${index}-${item.value}`}>
                     <TableRow>
-                      <TableCell>{label}</TableCell>
-                      <TableCell>{money(item.annualFee)}</TableCell>
-                      <TableCell>{`${item.effectiveRatePercent}%`}</TableCell>
-                      <TableCell>{item.dailyAccrual.toFixed(8)}</TableCell>
+                      <TableCell numeric>{label}</TableCell>
+                      <TableCell numeric>{money(item.annualFee)}</TableCell>
+                      <TableCell numeric>{`${item.effectiveRatePercent}%`}</TableCell>
+                      <TableCell numeric>{item.dailyAccrual.toFixed(8)}</TableCell>
                       <TableCell>
                         <Button
                           type="button"
@@ -192,19 +192,19 @@ export function AdvisoryFeePreviewPanel({
                           <Table aria-label={`Bands for ${label}`}>
                             <TableHeader>
                               <TableRow>
-                                <TableHead>From</TableHead>
-                                <TableHead>Rate</TableHead>
-                                <TableHead>Slice</TableHead>
-                                <TableHead>Band fee</TableHead>
+                                <TableHead numeric>From</TableHead>
+                                <TableHead numeric>Rate</TableHead>
+                                <TableHead numeric>Slice</TableHead>
+                                <TableHead numeric>Band fee</TableHead>
                               </TableRow>
                             </TableHeader>
                             <TableBody>
                               {item.bands.map((band) => (
                                 <TableRow key={band.from}>
-                                  <TableCell>{money(band.from)}</TableCell>
-                                  <TableCell>{`${band.ratePercent}%`}</TableCell>
-                                  <TableCell>{money(band.slice)}</TableCell>
-                                  <TableCell>{money(band.fee)}</TableCell>
+                                  <TableCell numeric>{money(band.from)}</TableCell>
+                                  <TableCell numeric>{`${band.ratePercent}%`}</TableCell>
+                                  <TableCell numeric>{money(band.slice)}</TableCell>
+                                  <TableCell numeric>{money(band.fee)}</TableCell>
                                 </TableRow>
                               ))}
                             </TableBody>

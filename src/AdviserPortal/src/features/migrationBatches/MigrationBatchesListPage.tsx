@@ -68,8 +68,8 @@ export function MigrationBatchesListPage() {
                   <TableHead>Previous provider</TableHead>
                   <TableHead>As at</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Accounts</TableHead>
-                  <TableHead>Holdings</TableHead>
+                  <TableHead numeric>Accounts</TableHead>
+                  <TableHead numeric>Holdings</TableHead>
                   <TableHead>Created</TableHead>
                   <TableHead>Submitted by</TableHead>
                   <TableHead>Posted</TableHead>
@@ -84,8 +84,8 @@ export function MigrationBatchesListPage() {
                     <TableCell>{item.previousProvider}</TableCell>
                     <TableCell>{item.asOfDate}</TableCell>
                     <TableCell><StatusBadge status={migrationBatchStatusLabel(item.status)} tone={migrationBatchStatusTone(item.status)} /></TableCell>
-                    <TableCell>{item.entryCount}</TableCell>
-                    <TableCell>{item.holdingCount}</TableCell>
+                    <TableCell numeric>{item.entryCount}</TableCell>
+                    <TableCell numeric>{item.holdingCount}</TableCell>
                     <TableCell>{formatInstant(item.createdAt)}</TableCell>
                     <TableCell>{item.submittedBy?.name ?? "—"}</TableCell>
                     <TableCell>{item.postedAt ? formatInstant(item.postedAt) : "—"}</TableCell>
