@@ -1,7 +1,6 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PlaceOrderPage } from "@/features/orders/PlaceOrderPage";
-import { chooseOption } from "@/test/chooseOption";
 import { feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 
 // adviser-portal-place-order PO1–PO18, with the account of its worked example: Mia Robinson's Custodial account
@@ -142,7 +141,15 @@ async function chooseSide(name: "Buy" | "Sell") {
 }
 
 async function chooseInstrument(name: string) {
-  await chooseOption("Instrument", name);
+  fireEvent.click(await screen.findByRole("option", { name }));
+}
+
+function instrumentField() {
+  return screen.getByRole("textbox", { name: "Instrument" });
+}
+
+function rowNames() {
+  return within(screen.getByRole("listbox")).queryAllByRole("option").map((option) => option.textContent);
 }
 
 function typeQuantity(value: string) {
@@ -163,7 +170,7 @@ describe("PlaceOrderPage side (PO2)", () => {
   it("clears the instrument, the preview and the review card on a change of the side", async () => {
     const { requests } = renderFees(me, routes, path, serve());
 
-    await chooseInstrument("ACME.SIM Acme Holdings");
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
     typeQuantity("10");
     expect(await screen.findByText(buySentence)).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
@@ -174,11 +181,138 @@ describe("PlaceOrderPage side (PO2)", () => {
     expect(screen.queryByText(buySentence)).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Confirm order" })).not.toBeInTheDocument();
 
+    fireEvent.change(instrumentField(), { target: { value: "acme" } });
     await chooseSide("Buy");
+    expect(instrumentField()).toHaveValue("");
     await wait(400);
     // No instrument is chosen any more, so the quantity alone sends no second preview.
     expect(requestsTo(requests, "POST", "/orders/preview")).toHaveLength(1);
     expect(screen.queryByText(buySentence)).not.toBeInTheDocument();
+  });
+});
+
+describe("PlaceOrderPage instrument list (PO3–PO5, PO18)", () => {
+  beforeEach(() => stubBrowser(path));
+
+  it("lists every instrument of a buy with its symbol, its name and its quote currency, one in another currency disabled", async () => {
+    renderFees(me, routes, path, serve());
+
+    expect(await screen.findByRole("option", { name: "ACME.SIM Acme Holdings USD" })).toBeInTheDocument();
+    expect(instrumentField()).toHaveAttribute("placeholder", "Symbol or name");
+    expect(screen.queryByRole("combobox", { name: "Instrument" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("Search instruments")).not.toBeInTheDocument();
+    expect(rowNames()).toEqual(["ACME.SIM Acme Holdings USD", "KIWI.SIM Kiwi Fund Quoted in NZD", "GLOBEX.SIM Globex Corporation USD"]);
+    const kiwi = screen.getByRole("option", { name: "KIWI.SIM Kiwi Fund Quoted in NZD" });
+    expect(kiwi).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(kiwi);
+    expect(kiwi).toHaveAttribute("aria-selected", "false");
+  });
+
+  it("keeps the rows whose symbol and name contain the text, whatever the case", async () => {
+    renderFees(me, routes, path, serve());
+    await screen.findByRole("option", { name: "ACME.SIM Acme Holdings USD" });
+
+    fireEvent.change(instrumentField(), { target: { value: "acme" } });
+    expect(rowNames()).toEqual(["ACME.SIM Acme Holdings USD"]);
+    fireEvent.change(instrumentField(), { target: { value: "  CORPORATION " } });
+    expect(rowNames()).toEqual(["GLOBEX.SIM Globex Corporation USD"]);
+    fireEvent.change(instrumentField(), { target: { value: "sim globex" } });
+    expect(rowNames()).toEqual(["GLOBEX.SIM Globex Corporation USD"]);
+  });
+
+  it("chooses a row on a press, marks it and keeps it whatever the text", async () => {
+    renderFees(me, routes, path, serve());
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    expect(screen.getByRole("option", { name: "ACME.SIM Acme Holdings USD" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByRole("option", { name: "ACME.SIM Acme Holdings USD" })).toHaveClass("bg-primary-subtle");
+    expect(screen.getByRole("option", { name: "GLOBEX.SIM Globex Corporation USD" })).toHaveAttribute("aria-selected", "false");
+
+    fireEvent.change(instrumentField(), { target: { value: "globex" } });
+    expect(rowNames()).toEqual(["ACME.SIM Acme Holdings USD", "GLOBEX.SIM Globex Corporation USD"]);
+    expect(screen.getByRole("option", { name: "ACME.SIM Acme Holdings USD" })).toHaveAttribute("aria-selected", "true");
+  });
+
+  it("lists the holdings of a sell with their available quantity", async () => {
+    renderFees(me, routes, path, serve());
+
+    await chooseSide("Sell");
+
+    expect(await screen.findByRole("option", { name: "ACME.SIM Acme Holdings 60 available" })).toBeInTheDocument();
+    expect(rowNames()).toEqual(["ACME.SIM Acme Holdings 60 available", "GLOBEX.SIM Globex Corporation 25 available"]);
+    fireEvent.change(instrumentField(), { target: { value: "glob" } });
+    expect(rowNames()).toEqual(["GLOBEX.SIM Globex Corporation 25 available"]);
+  });
+
+  it("says that an account with no holding has none to sell, in place of the list", async () => {
+    renderFees(me, routes, path, serve({ holdings: [] }));
+
+    await chooseSide("Sell");
+
+    expect(await screen.findByText("This account has no holdings to sell.")).toBeInTheDocument();
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+  });
+
+  it("shows at most 8 rows and how many more match, and the chosen row whatever its place", async () => {
+    const funds = Array.from({ length: 10 }, (_, index) =>
+      instrument(`11111111-0000-0000-0001-0000000000${String(index + 10)}`, `FUND${index + 1}.SIM`, `Fund ${index + 1}`));
+    renderFees(me, routes, path, serve({ instruments: funds }));
+
+    await screen.findByRole("option", { name: "FUND1.SIM Fund 1 USD" });
+    expect(rowNames()).toHaveLength(8);
+    expect(rowNames()[7]).toBe("FUND8.SIM Fund 8 USD");
+    expect(screen.getByText("2 more. Type more of the symbol or the name.")).toBeInTheDocument();
+
+    fireEvent.change(instrumentField(), { target: { value: "fund10" } });
+    expect(rowNames()).toEqual(["FUND10.SIM Fund 10 USD"]);
+    expect(screen.queryByText(/more\. Type more/)).not.toBeInTheDocument();
+    await chooseInstrument("FUND10.SIM Fund 10 USD");
+    fireEvent.change(instrumentField(), { target: { value: "" } });
+
+    expect(rowNames()).toHaveLength(9);
+    expect(screen.getByRole("option", { name: "FUND10.SIM Fund 10 USD" })).toHaveAttribute("aria-selected", "true");
+    expect(screen.getByText("1 more. Type more of the symbol or the name.")).toBeInTheDocument();
+  });
+
+  it("shows a 400 at the instrument under the list", async () => {
+    const refusal = "ACME.SIM has no price from the last 4 days.";
+    renderFees(me, routes, path, serve({ preview: () => problem(400, { errors: { InstrumentId: [refusal] } }) }));
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    typeQuantity("10");
+
+    const message = await screen.findByText(refusal);
+    expect(screen.getByRole("listbox").compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.getByRole("button", { name: "Review" })).toBeDisabled();
+  });
+
+  it("sends the six calls of the page and none for a key typed in the Instrument field", async () => {
+    const { requests } = renderFees(me, routes, path, serve());
+
+    await screen.findByRole("option", { name: "ACME.SIM Acme Holdings USD" });
+    for (const text of ["a", "ac", "acm", "acme"]) {
+      fireEvent.change(instrumentField(), { target: { value: text } });
+    }
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    typeQuantity("10");
+    await screen.findByText(buySentence);
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    fireEvent.click(await screen.findByRole("button", { name: "Confirm order" }));
+    await screen.findByText("Order page");
+
+    const calls = new Set(requests.map((request) => {
+      const url = new URL(request.url);
+      return `${request.method} ${url.pathname}${url.search}`;
+    }));
+    expect([...calls].sort()).toEqual([
+      `GET /api/accounts/${accountId}`,
+      `GET /api/accounts/${accountId}/holdings`,
+      "GET /api/currencies",
+      "GET /api/instruments?enabledOnly=true&page=1&pageSize=100",
+      "POST /api/orders",
+      "POST /api/orders/preview",
+    ]);
+    expect(requestsTo(requests, "GET", "/instruments")).toHaveLength(1);
   });
 });
 
@@ -192,7 +326,7 @@ describe("PlaceOrderPage preview and order (orders D70; PO7, PO10)", () => {
     expect(screen.queryByLabelText(/Price/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Booked at")).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Review" })).toBeDisabled();
-    await chooseInstrument("ACME.SIM Acme Holdings");
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
     typeQuantity("10");
     fireEvent.change(screen.getByLabelText("Memo"), { target: { value: "Monthly top-up" } });
 
@@ -215,7 +349,7 @@ describe("PlaceOrderPage preview and order (orders D70; PO7, PO10)", () => {
     const { requests } = renderFees(me, routes, path, serve({ preview: () => json(sellPreview) }));
 
     await chooseSide("Sell");
-    await chooseInstrument("ACME.SIM Acme Holdings (60 available)");
+    await chooseInstrument("ACME.SIM Acme Holdings 60 available");
     typeQuantity("10");
 
     expect(await screen.findByText(sellSentence)).toBeInTheDocument();
@@ -228,7 +362,7 @@ describe("PlaceOrderPage preview and order (orders D70; PO7, PO10)", () => {
     const refusal = "This order can cost up to 10552.50 USD with fees. The account's available cash is 5000.00 USD.";
     renderFees(me, routes, path, serve({ preview: () => problem(400, { errors: { Quantity: [refusal] } }) }));
 
-    await chooseInstrument("ACME.SIM Acme Holdings");
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
     typeQuantity("100");
 
     expect(await screen.findByText(refusal)).toBeInTheDocument();
@@ -240,7 +374,7 @@ describe("PlaceOrderPage preview and order (orders D70; PO7, PO10)", () => {
     const refusal = "The latest price of ACME.SIM is from 2026-11-18. An order needs a price from the last 4 days.";
     renderFees(me, routes, path, serve({ post: () => problem(400, { errors: { InstrumentId: [refusal] } }) }));
 
-    await chooseInstrument("ACME.SIM Acme Holdings");
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
     typeQuantity("10");
     await screen.findByText(buySentence);
     fireEvent.click(screen.getByRole("button", { name: "Review" }));
