@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/portal";
 import { custodianFailureLabel } from "@/features/inKindTransfers/inKindTransferLabels";
 
 /** D91: the status of a run: "Agreed", "<n> breaks" or "No positions yet"; no run yet is empty. */
@@ -13,6 +14,11 @@ export function custodianRunStatusLabel(run: { status: string; breakCount: numbe
     default:
       return run.status;
   }
+}
+
+/** adviser-portal-page-pass "Tones", a custodian reconciliation run. */
+export function custodianRunStatusTone(_run: { status: string }): StatusTone {
+  return "neutral";
 }
 
 /** D91: the feed state of a safekeeping account, as BO23 shows a feed: never read, last success, or failing since. */

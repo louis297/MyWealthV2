@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/portal";
 /** D88: the status labels of an in-kind transfer. */
 export function transferStatusLabel(status: string) {
   switch (status) {
@@ -14,6 +15,11 @@ export function transferStatusLabel(status: string) {
     default:
       return status;
   }
+}
+
+/** adviser-portal-page-pass "Tones", a transfer of securities. */
+export function transferStatusTone(_status: string): StatusTone {
+  return "neutral";
 }
 
 /** D88: an open transfer is Requested, Approved or Sent. */

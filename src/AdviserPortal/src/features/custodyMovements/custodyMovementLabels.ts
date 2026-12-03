@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/portal";
 /** D90: why a custody movement is in suspense (in-kind-transfers R15). */
 export function movementReasonLabel(reason: string | null) {
   switch (reason) {
@@ -47,6 +48,11 @@ export function ignoreHint(reason: string | null) {
     default:
       return undefined;
   }
+}
+
+/** adviser-portal-page-pass "Tones", a custody movement. */
+export function movementStatusTone(_status: string): StatusTone {
+  return "neutral";
 }
 
 export function movementStatusLabel(status: string) {

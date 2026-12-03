@@ -93,6 +93,22 @@ describe("CustodianReconciliationOverviewPage (in-kind-transfers D91)", () => {
     expect(JSON.parse(await requestsTo(requests, "POST", "/custodian-reconciliations")[0].text())).toEqual({ safekeepingAccountId: safekeepingId });
   });
 
+  it("shows the status of each last run as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    const other = (n: number, status: string) => ({
+      safekeepingAccount: { ...safekeeping, id: `55555555-0000-0000-0000-00000000010${n}`, accountNumber: `SIM-${status}` },
+      custodianFeed: null,
+      latest: { ...listItem, id: `66666666-0000-0000-0000-00000000010${n}`, status, breakCount: 0 },
+    });
+    renderFees(feeUser(), routes, "/custodian-reconciliations", (request) =>
+      new URL(request.url).pathname === "/api/custodian-reconciliations/overview"
+        ? page([{ safekeepingAccount: safekeeping, custodianFeed: null, latest: listItem }, other(1, "Agreed"), other(2, "NoPositions")])
+        : undefined);
+
+    expect(await screen.findByText("2 breaks")).toHaveAttribute("data-tone", "attention");
+    expect(screen.getByText("Agreed")).toHaveAttribute("data-tone", "done");
+    expect(screen.getByText("No positions yet")).toHaveAttribute("data-tone", "progress");
+  });
+
   it("tells a firm with no safekeeping account that holdings are not checked", async () => {
     renderFees(feeUser(), routes, "/custodian-reconciliations", (request) =>
       new URL(request.url).pathname === "/api/custodian-reconciliations/overview" ? page([]) : undefined);

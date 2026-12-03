@@ -69,6 +69,20 @@ describe("CustodyMovementsPage (in-kind-transfers D90)", () => {
     expect(new URL(requestsTo(requests, "GET", "/custody-movements")[0].url).searchParams.get("status")).toBe("Unmatched");
   });
 
+  it("shows the status of each movement as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    const statuses = ["Unmatched", "Received", "Matched", "Ignored"];
+    renderFees(feeUser(), routes, "/custody-movements", serve(statuses.map((status, index) =>
+      movement({ id: `88888888-0000-0000-0000-00000000010${index}`, symbol: `SYM${index}`, instrument: null, status }))));
+
+    const table = await screen.findByRole("table", { name: "Custody movements" });
+    const badge = async (index: number, word: string) =>
+      within((await within(table).findByText(`SYM${index} USD`)).closest("tr") as HTMLElement).getByText(word);
+    expect(await badge(0, "In suspense")).toHaveAttribute("data-tone", "attention");
+    expect(await badge(1, "Received")).toHaveAttribute("data-tone", "progress");
+    expect(await badge(2, "Matched")).toHaveAttribute("data-tone", "done");
+    expect(await badge(3, "Ignored")).toHaveAttribute("data-tone", "neutral");
+  });
+
   it("ignores a movement with a required note, showing the hint of its reason", async () => {
     const { requests } = renderFees(feeUser(), routes, "/custody-movements", serve([movement()]));
 
