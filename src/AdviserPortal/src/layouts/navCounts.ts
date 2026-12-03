@@ -1,0 +1,44 @@
+import { useGetAdjustmentRequestsQuery } from "@/features/adjustmentRequests/adjustmentRequestsApi";
+import { useGetCustodyMovementsQuery } from "@/features/custodyMovements/custodyMovementsApi";
+import { useGetInKindTransfersQuery } from "@/features/inKindTransfers/inKindTransfersApi";
+import { canApproveInKindTransfers, canManageAdjustments, canManageCustodyMovements } from "@/features/session/roles";
+import type { NavCount } from "@/layouts/navGroups";
+
+/** Who sees each count of the nav (Dashboard contract D88, D90, D103). An item may be shown to a role that sees no count. */
+export const navCountVisible: Record<NavCount, (role: string | null | undefined) => boolean> = {
+  transfers: canApproveInKindTransfers,
+  custodyMovements: canManageCustodyMovements,
+  adjustments: canManageAdjustments,
+};
+
+/** One count: its number once the call has answered, or that the call failed. */
+export type NavCountState = { count: number | undefined; failed: boolean };
+
+/**
+ * The three counts of the nav, each a list call with `pageSize=1` that is skipped for a role that sees no count. The
+ * shell and the Waiting for someone panel of the Dashboard both read them here, with the same arguments, so the store
+ * answers both from one request (adviser-portal-dashboard-work-first WF7).
+ */
+export function useNavCounts(role: string | null | undefined): Record<NavCount, NavCountState> {
+  // D88: the transfers waiting for approval.
+  const transfers = useGetInKindTransfersQuery(
+    { status: "Requested", pageSize: 1 },
+    { skip: !navCountVisible.transfers(role) },
+  );
+  // D90: the custody movements in suspense.
+  const custodyMovements = useGetCustodyMovementsQuery(
+    { status: "Unmatched", pageSize: 1 },
+    { skip: !navCountVisible.custodyMovements(role) },
+  );
+  // D103: the adjustments waiting for approval.
+  const adjustments = useGetAdjustmentRequestsQuery(
+    { status: "Requested", pageSize: 1 },
+    { skip: !navCountVisible.adjustments(role) },
+  );
+
+  return {
+    transfers: { count: transfers.data?.totalCount, failed: transfers.isError },
+    custodyMovements: { count: custodyMovements.data?.totalCount, failed: custodyMovements.isError },
+    adjustments: { count: adjustments.data?.totalCount, failed: adjustments.isError },
+  };
+}

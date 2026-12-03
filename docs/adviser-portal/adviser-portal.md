@@ -4,11 +4,12 @@ status: accepted
 phase: 1
 language: en
 created: 2026-09-12
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - README.md
   - frontend-conventions.md
   - frontend-implementation-notes.md
+  - adviser-portal-nav-groups.md
   - ../function-plan.md
   - ../features/identity-auth.md
   - ../features/tenants.md
@@ -119,8 +120,8 @@ Requires A and B in the running hosts. Do not re-test A1–A10 or B1–B11 here 
 | Id | Given | When | Then |
 | --- | --- | --- | --- |
 | C1 | TenantAdmin, no session | Open `/customers` | Authorize → hosted login → callback → land on `/customers`. No React password page. |
-| C2 | Same session as C1 | Shell | Firm **Name** from `GET /tenants/by-code/{tenantCode}`. Code may appear as secondary. Nav: Customers, Advisers, Profile. |
-| C3 | Adviser session | Shell and `/advisers` | Nav has Customers + Profile, no Advisers. `/advisers` and `/advisers/new` render `/forbidden`, not a fake 404. |
+| C2 | Same session as C1 | Shell | Firm **Name** from `GET /tenants/by-code/{tenantCode}`. Code may appear as secondary. Nav: Customers and Advisers, each in its group ([adviser-portal-nav-groups.md](adviser-portal-nav-groups.md) NG1). Profile is in the menu on the user's name (NG9). |
+| C3 | Adviser session | Shell and `/advisers` | Nav has Customers, no Advisers (NG2). Profile is in the menu on the user's name (NG9). `/advisers` and `/advisers/new` render `/forbidden`, not a fake 404. |
 | C4 | SystemAdmin + correct password | Hosted login for this client | Amended 2026-11-11. No code, no BFF cookie (identity-auth A22). A leftover SystemAdmin session sends `/`, `/customers`, `/profile`, and `/session` to `/forbidden` (A24). Back Office is the SystemAdmin host. |
 | C5 | Customer + correct password | Hosted login for this client | Covered by A1. Portal never stores a Customer session. If a leftover token appears, `/forbidden`. |
 | C6 | TenantAdmin | Create customer (`name`, `email`, `password`, `adviserId` of an Active adviser) | `POST /users/customers` includes `adviserId`. 201 → `/customers/{id}`. Password is not shown again. |
@@ -130,7 +131,7 @@ Requires A and B in the running hosts. Do not re-test A1–A10 or B1–B11 here 
 | C10 | TenantAdmin | Disable / enable customer with current `rowVersion` | 204. Stale `rowVersion` → page tells the user to reload; it does not replay the old version. |
 | C11 | TenantAdmin | Create / rename / disable adviser | Same route split as customers. Disable while assigned customers are Active → ordinary 400 sentence + link to `/customers?adviserId=`. Not painted as `code=disabled`. |
 | C12 | TenantAdmin | `PUT /users/me` and `PUT /users/me/password` | Name updates. Password 204 then the app clears tokens and starts authorize again. |
-| C13 | Any allowed role | Sign out | BFF cookie cleared. Refresh revoked. IdentityHost end-session clears the hosted-login cookie. Next visit is hosted `/login`, not a silent authorize. No token keys in `sessionStorage`. |
+| C13 | Any allowed role | Sign out, from the menu on the user's name (NG9) | BFF cookie cleared. Refresh revoked. IdentityHost end-session clears the hosted-login cookie. Next visit is hosted `/login`, not a silent authorize. No token keys in `sessionStorage`. |
 | C14 | Deep link `/customers/{id}` while signed out | After callback | Returns to that path when it is an in-app path (draft default 13.6). |
 | C15 | Cross-tenant or unassigned customer id | Open `/customers/{id}` | “Not found” on that URL. Not 403. Not a bounce to the list before the message. |
 

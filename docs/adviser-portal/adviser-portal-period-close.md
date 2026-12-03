@@ -4,13 +4,14 @@ status: accepted
 phase: 2
 language: en
 created: 2026-11-30
-updated: 2026-12-01
+updated: 2026-12-03
 related:
   - README.md
   - frontend-conventions.md
   - adviser-portal.md
   - adviser-portal-dashboard.md
   - adviser-portal-fees.md
+  - adviser-portal-nav-groups.md
   - ../roadmaps/ledger-replay-roadmap.md
   - ../features/period-close.md
   - ../features/tenants.md
@@ -89,7 +90,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 | --- | --- | --- |
 | `/period-close` | TenantAdmin | The close date, the change form and the list of changes. Adviser → `/forbidden`. |
 
-Nav: a **Period close** item after Transactions, visible to a TenantAdmin only.
+Nav: a **Period close** item, visible to a TenantAdmin only. Its place is the group "Ledger" of [adviser-portal-nav-groups.md](adviser-portal-nav-groups.md).
 
 No other route is added. The entry forms, the transaction pages and the order page keep their routes.
 
@@ -208,7 +209,7 @@ The fills table of `/orders/:id` (D77) gains one label: `PeriodClosed` "The trad
 
 | ID | Behaviour |
 | --- | --- |
-| CL1 | A TenantAdmin sees "Period close" in the nav, after Transactions. An Adviser does not, and `/period-close` renders `/forbidden` for an Adviser. |
+| CL1 | A TenantAdmin sees "Period close" in the nav, in the group "Ledger" ([adviser-portal-nav-groups.md](adviser-portal-nav-groups.md) NG1). An Adviser does not, and `/period-close` renders `/forbidden` for an Adviser. |
 | CL2 | `/period-close` shows the close date now from the Tenant item: "No period is closed." for `null`; for a date, "Closed through 2026-03-31 UTC." with the sentence that names the first open instant in local time. Under it the line of the stored days of External accounts (SD10). |
 | CL3 | The change form has a date input whose latest date is the last final day and whose earliest date is the stored-through date, when there is one (SD11), and a note. Under the date it shows the line of a close or of a reopening, worked out from the current close date and the typed date, and the note label follows the kind. |
 | CL4 | The form does not open Review while the date is missing, later than the last final day, earlier than the stored-through date (SD11) or equal to the current close date, while a reopening has no note, or while the note is longer than 200 characters. Each case shows its message at its field. |
@@ -270,7 +271,7 @@ Accepted 2026-11-30 as recommended. Each point states the choice, written into t
 9. **The Tenant item is read again when a page that uses the date opens.** Recommended: the shell loads the item once at sign-in, so an Adviser who stays signed in would not see a close made by the TenantAdmin. One small `GET` per page open. The two lists use the copy the shell holds; a click on a stale Reverse button gets the 400. Alternative: read it at sign-in only.
 10. **One help sentence about the ledger check.** Recommended: a TenantAdmin cannot read the ledger check, and a fault in a closed period is locked in until a reopening (period-close R27). The sentence says so until PA7 gives the read. Alternative: say nothing on the page. Since [adviser-portal-ledger-check](adviser-portal-ledger-check.md) (accepted 2026-11-30) the sentence links to the Ledger check page and no longer names the platform team (its LC16).
 11. **The label of `PeriodClosed`, and one more sentence for a TenantAdmin.** Recommended: "The trade is in a closed period", and "Moving the close date back does not reverse this trade.", because a held break is not tried again (period-close R22). Alternative: the label alone.
-12. **The nav item sits after Transactions, the acceptance ids are `CL`, and no glossary term is added.** Recommended: the date bounds what the Transactions page can enter and reverse. "Close date", "Closed period", "Period close" and "Last final day" are glossary terms already; "first open instant" is a phrase of this file for `ClosedPeriod.OpensAt`. Alternative: the item at the end of the TenantAdmin items; a glossary term "First open instant".
+12. **The nav item sits in the group "Ledger" of [adviser-portal-nav-groups.md](adviser-portal-nav-groups.md), the acceptance ids are `CL`, and no glossary term is added.** Recommended: the date bounds what can be entered and reversed in the ledger, so the item sits with the other work on the ledger. "Close date", "Closed period", "Period close" and "Last final day" are glossary terms already; "first open instant" is a phrase of this file for `ClosedPeriod.OpensAt`. Alternative: the item at the end of the TenantAdmin items; a glossary term "First open instant".
 
 ### Found while writing
 
@@ -304,3 +305,13 @@ Made when this file was accepted (2026-11-30). Each doc is changed in place.
 | [features/period-close.md](../features/period-close.md) | §9 and "Still open": the page, the hint and the Reverse button are this file |
 | [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) | §10.2 PA1 to PA3 and §10.3 step 1: accepted. PA2: the hint names the first open instant in local time |
 | [docs/README.md](../README.md) | The roadmap row: step 1 of §10.3 accepted |
+
+---
+
+## History
+
+What changed in this file after it was accepted. Each row is a section above. The text of each change is in git (`git log -p -- docs/adviser-portal/adviser-portal-period-close.md`).
+
+| Date | With | Section |
+| --- | --- | --- |
+| 2026-12-03 | [adviser-portal-nav-groups](adviser-portal-nav-groups.md) | Routes, CL1, point 12: the place of the nav item |

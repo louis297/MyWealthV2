@@ -4,13 +4,14 @@ status: accepted
 phase: 2
 language: en
 created: 2026-11-15
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - README.md
   - frontend-conventions.md
   - adviser-portal.md
   - adviser-portal-dashboard.md
   - adviser-portal-portfolios.md
+  - adviser-portal-nav-groups.md
   - ../features/trade-fees.md
   - ../features/bff-adviser-portal.md
   - ../api-design.md
@@ -68,7 +69,7 @@ Session stays the BFF cookie. All calls go through `/api`. The BFF prefix allow-
 | `/fees/trade/:id` | TenantAdmin, Adviser | Read-only detail. Edit and Delete for TenantAdmin when the row is pending. |
 | `/fees/trade/:id/edit` | TenantAdmin | Edit form for a pending row. Adviser → `/forbidden`. A row in effect shows the F9 message instead of the form. |
 
-Nav: a **Fees** item after Portfolios, visible to TenantAdmin and Adviser. Portal routes say `trade`; the API path is `/fees/trade-schedules`.
+Nav: a **Fees** item, visible to TenantAdmin and Adviser. Its place is the group "Firm setup" of [adviser-portal-nav-groups.md](adviser-portal-nav-groups.md). Portal routes say `trade`; the API path is `/fees/trade-schedules`.
 
 ---
 
@@ -225,3 +226,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-18 | [external-caller-numbers](../features/external-caller-numbers.md) | External caller numbers |
 | 2026-11-26 | — | The amendments became the sections above. No behaviour changed |
 | 2026-12-02 | [adviser-portal-advisory-fees](adviser-portal-advisory-fees.md) | Current slice, Routes, F1, F2, F13, Advisory fees |
+| 2026-12-03 | [adviser-portal-nav-groups](adviser-portal-nav-groups.md) | Routes: the place of the nav item |

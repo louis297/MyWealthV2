@@ -9,6 +9,8 @@ related:
   - ../features/client-money-accounts.md
   - adviser-portal-advisory-fees.md
   - adviser-portal-visual-language.md
+  - adviser-portal-nav-groups.md
+  - adviser-portal-dashboard-work-first.md
   - README.md
   - frontend-conventions.md
   - frontend-implementation-notes.md
@@ -69,7 +71,6 @@ Session remains the BFF cookie. All API calls go through `/api`. Do not re-intro
 - Dashboard as the new default home (replaces `/customers` as the landing page for TenantAdmin / Adviser).
 - Per-currency net-worth totals and the three breakdowns from `GET /net-worth`.
 - Customer list with net-worth summary (click-through to the customer detail). The detail shows the person and that customer's accounts. Firm breakdowns stay on the dashboard.
-- Recent activity widget (reuse `GET /transactions` or the existing list shape).
 - Accounts list / detail (read-only first; open / close deferred or minimal).
 - Holdings list on an account (`GET /accounts/{id}/holdings`).
 - Activity / transactions list (filter by account or customer; reuse existing posting reads).
@@ -97,7 +98,7 @@ Session remains the BFF cookie. All API calls go through `/api`. Do not re-intro
 | Path | Who | Behaviour |
 | --- | --- | --- |
 | `/` | TenantAdmin, Adviser | Redirect to `/dashboard`. SystemAdmin still does not land on a workspace (C4 from Phase 1). |
-| `/dashboard` | TenantAdmin, Adviser | Firm / adviser net-worth. Widgets: per-currency totals, byCustomer, byAccountType, topHoldings, recent activity. |
+| `/dashboard` | TenantAdmin, Adviser | Firm / adviser net-worth. Its parts, in the order of [adviser-portal-dashboard-work-first.md](adviser-portal-dashboard-work-first.md) "Layout": "Waiting for someone" for a TenantAdmin, the net worth card, the chart of funds under management, By currency, the two figures per custody mode, By customer, By account type, Top holdings. |
 | `/customers/:id` | Same as Phase 1 | Person fields and that customer's accounts, with New account. No firm net-worth breakdowns. |
 | `/customers/:id/accounts/new` | TenantAdmin, Adviser | New account for that customer. `POST /accounts` with `customerId`, name, type, and currency. Omit `tenantId`. |
 | `/accounts` | TenantAdmin, Adviser (assigned) | List of accounts the caller can see. |
@@ -156,7 +157,7 @@ Unchanged from the BFF cut. Probe is still `GET /api/users/me`. 401 does not ref
 | ID | Behaviour |
 | --- | --- |
 | D1 | TenantAdmin / Adviser open `/` → land on `/dashboard`. SystemAdmin still has no Customers workspace. |
-| D2 | Dashboard loads `GET /net-worth` and renders per-currency assets / liabilities / net. Closed accounts do not appear. |
+| D2 | Dashboard loads `GET /net-worth` and renders the table "By currency": for each currency Cash, Holdings and Net, its value in the reporting currency and its share of the total, the largest value first, and a total row ([adviser-portal-dashboard-work-first.md](adviser-portal-dashboard-work-first.md) WF9–WF13). There is no Assets column, and a Liabilities column only when a row has one. Closed accounts do not appear. |
 | D3 | Breakdowns render: by customer (name), by account type, top holdings (market value descending). |
 | D4 | Customer list on Dashboard (or existing `/customers`) shows a net-worth summary per customer; click navigates to `/customers/:id`. |
 | D5 | `/customers/:id` shows the person and that customer's accounts. It does not render by customer, by account type, or top holdings. Unassigned / other-tenant customer id remains 404. |
@@ -235,7 +236,7 @@ Field rules: [custody-mode-grouping](../features/custody-mode-grouping.md). D24 
 
 | ID | Behaviour |
 | --- | --- |
-| D24 | `/dashboard` shows two figures below the per-currency totals and above "By customer": "Funds under management" and "External assets". Each lists, per currency, `assets.total` of the `Custodial` or the `External` entry of `breakdowns.byCustodyMode` from `GET /net-worth`. |
+| D24 | `/dashboard` shows two figures under "By currency" (D2) and above "By customer": "Funds under management" and "External assets". Each lists, per currency, `assets.total` of the `Custodial` or the `External` entry of `breakdowns.byCustodyMode` from `GET /net-worth`, in a numeric cell with the decimal places of the currency (work first WF14). |
 | D25 | A custody mode with no entry in `byCustodyMode` shows "None." under its figure. The figures show no note; the "not checked" note is for the Customer only. |
 
 The Reports page does not change. The Adviser Balances and Customer Transactions PDFs gain a Custody column (custody-mode-grouping R10, R14); that is server output.
@@ -353,7 +354,7 @@ Field rules: [interest-run](../features/interest-run.md). D58 adds the tax detai
 | ID | Behaviour |
 | --- | --- |
 | D58 | The customer page gains a "Tax details" section from `GET /users/customers/{id}/tax-profile`: Tax residency ("New Zealand" / "Overseas"), IRD number ("Held" / "Not held"), RWT rate (the rate, or "Not chosen"), and the line "Tax withheld from interest: <kind label> <rate> %" with the basis in words (Elected "chosen rate", Default "no rate chosen", NonDeclaration "no IRD number held", NonResident "overseas resident"). Kind labels: Rwt "RWT", Nrwt "NRWT". Never saved → "Not provided" above the same line. Edit opens a form with the three fields; the rate select is disabled unless the residency is New Zealand and the IRD number is held. Save sends the PUT with the `rowVersion` read. A 400 is shown at its field; a 409 reloads with "Someone else changed these details." The form says: "We do not store the IRD number here." |
-| D59 | TenantAdmin and Adviser see "Interest rates" under Fees in the nav (`/interest/rates`). The page lists `GET /interest/rate-schedules` grouped by currency: Effective from, Rates (each band as "3 % up to 100,000.00, then 2 %"), State ("In effect" / "Starts <date>"). A TenantAdmin sees New, and Edit and Delete on a pending row; an Adviser sees none, and the form routes render `/forbidden`. The form is the band editor of the fees page (adviser-portal-fees F6) without minimum and cap. 409 `interest_schedule_in_effect` shows "This rate has already been used and cannot be changed. Add a new one from a later date." and reloads. The effective-from field carries the UTC day note of F11, and: "Rates are per year. Interest is worked out on each day's closing balance, two days later, when the day is final. A month is paid by the daily run of the 2nd of the next month (UTC)." |
+| D59 | TenantAdmin and Adviser see "Interest rates" in the nav (`/interest/rates`); its place is that of [adviser-portal-nav-groups.md](adviser-portal-nav-groups.md). The page lists `GET /interest/rate-schedules` grouped by currency: Effective from, Rates (each band as "3 % up to 100,000.00, then 2 %"), State ("In effect" / "Starts <date>"). A TenantAdmin sees New, and Edit and Delete on a pending row; an Adviser sees none, and the form routes render `/forbidden`. The form is the band editor of the fees page (adviser-portal-fees F6) without minimum and cap. 409 `interest_schedule_in_effect` shows "This rate has already been used and cannot be changed. Add a new one from a later date." and reloads. The effective-from field carries the UTC day note of F11, and: "Rates are per year. Interest is worked out on each day's closing balance, two days later, when the day is final. A month is paid by the daily run of the 2nd of the next month (UTC)." |
 | D60 | A TenantAdmin sees "Interest runs" (`/interest/runs`) from the Interest rates page; an Adviser does not, and a 403 shows "Only a firm administrator can see interest runs." The page lists `GET /interest/runs`: As of, Trigger (Scheduled "Daily run", Manual "Run by the platform team", AccountClosure "Account closure"), Accounts, Failed (in red when above 0), Interest paid and Tax withheld per currency. A run page shows the same with the posting date. Above the table and on the run page: "The daily run works out interest up to the last final day, two days before the day it runs. The run of the 2nd pays the month before." There is no start button: a run is started by the platform team (R32). |
 | D61 | `/transactions/:id` of an interest posting shows "Interest <periodFrom> to <periodTo> (<days> days)", Gross, Tax withheld with kind and rate, and Net; the Source line (D26) shows "Interest run". An expandable "Daily interest" table reads `GET /accounts/{id}/interest-accruals?transactionId=`: Day, Balance, Rate, Interest. Reverse is not offered (D27). The transactions list and account activity show the net amount with "incl. tax <amount>" under it, as they show a fee (adviser-portal-fees F13). |
 | D62 | The page of a Custodial account shows "Interest accrued, not yet paid: <accruedInterest>" (4 decimals) with "up to <interestAccruedThrough>" when `accruedInterest` is above 0, and under it: "The daily run adds each day two days later, when the day is final. Days are UTC days." The Close account page (D54) adds, when it is above 0: "Interest accrued so far is added before the payout. The amount to pay out may be higher than shown." |
@@ -482,8 +483,8 @@ Field rules: [valuation-history](../features/valuation-history.md). Calls: `GET 
 
 | ID | Behaviour |
 | --- | --- |
-| D107 | `/dashboard`: under the "Funds under management" and "External assets" figures (D24), a chart "Funds under management over time" from `GET /net-worth/funds-under-management` with a range choice of 30 days, 90 days (the default) and 1 year, sent as `from` with no `to`. Above it: "In <reportingCurrency>, at each day's exchange rate. Up to <to>; a day is added once its prices are final." The line starts at the first day with `accounts` above 0; with none in the range the chart shows "No funds under management in this period." The point of an incomplete day says "Incomplete:" with the parts that apply: "<n> accounts not fully valued", "<n> accounts not valued yet", "<currency> not converted (no exchange rate)" or "(exchange rate too old)". |
-| D108 | `/dashboard`: under the per-currency totals (D2), one line "Total in <folded.currency>: <folded.total> at today's exchange rates". When `folded.complete` is `false` it adds "Not counted: <currency> (no exchange rate)" or "(exchange rate too old)" for each such line. With one currency only, which is the reporting currency, the line is not shown. |
+| D107 | `/dashboard`: in the first row of the page, after the net worth card and before "By currency" (work first WF5), a chart "Funds under management over time" from `GET /net-worth/funds-under-management` with a range choice of 30 days, 90 days (the default) and 1 year, sent as `from` with no `to`. Above it: "In <reportingCurrency>, at each day's exchange rate. Up to <to>; a day is added once its prices are final." The line starts at the first day with `accounts` above 0; with none in the range the chart shows "No funds under management in this period." The point of an incomplete day says "Incomplete:" with the parts that apply: "<n> accounts not fully valued", "<n> accounts not valued yet", "<currency> not converted (no exchange rate)" or "(exchange rate too old)". |
+| D108 | `/dashboard`: the total in the reporting currency is shown twice, and by no line under the table. The net worth card of the first row shows "Total net worth" with `folded.total` in `folded.currency` and the line "In <currency> at today's exchange rates · <n> currencies"; the last row of "By currency" (D2) is "Total at today's rates" (work first WF2, WF12). When `folded.complete` is `false` the card adds "Not counted: <currency> (no exchange rate)" or "(exchange rate too old)" for each such line, in the `attention` text colour, and the total row names the currencies it does not count (WF3, WF12). With one currency only, which is the reporting currency, the card reads "<currency> only", and the table has no value column, no share and no total row (WF13). |
 | D109 | `/accounts/:id` of a Custodial account: a chart "Value over the last 90 days" from `GET /accounts/{id}/valuations?from=&to=&pageSize=100` (`to` the account's `valuedThrough`, `from` 89 days before it), in the account's currency, oldest day first, with the hollow marker for `complete` `false` ("Some holdings were not valued on this day."). With `valuedThrough` `null`: "Not valued yet. The first value appears two days after the account was opened." An External account with a `valuedThrough` gets the same chart, titled "Value over the 90 days to <valuedThrough>", with a sentence under the title; one with `valuedThrough` `null` shows no chart and sends no request ([adviser-portal-closed-day-valuations.md](adviser-portal-closed-day-valuations.md) SD1–SD3). Each date of the "Show figures" table links to `/accounts/:id/valuation?date=<date>` ([adviser-portal-valuation-of-a-day.md](adviser-portal-valuation-of-a-day.md) VD14). |
 
 ---
@@ -521,7 +522,7 @@ Field rules: [outside-date-booking](../features/outside-date-booking.md). Page s
 
 ### Ledger check
 
-Field rules: [ledger-check](../features/ledger-check.md), [ledger-replay](../features/ledger-replay.md) and [tenant-admin-ledger-reads](../features/tenant-admin-ledger-reads.md). Page scope, bindings and acceptance: [adviser-portal-ledger-check.md](adviser-portal-ledger-check.md) (LC1–LC18). It adds the routes `/ledger-check`, `/ledger-replays` and `/ledger-replays/:id` (TenantAdmin), the nav item "Ledger check" after Period close, a link from the Period close page, and the link of D114 and D115 to the records of a holding. It has no Repair action. The rows here are not repeated there.
+Field rules: [ledger-check](../features/ledger-check.md), [ledger-replay](../features/ledger-replay.md) and [tenant-admin-ledger-reads](../features/tenant-admin-ledger-reads.md). Page scope, bindings and acceptance: [adviser-portal-ledger-check.md](adviser-portal-ledger-check.md) (LC1–LC18). It adds the routes `/ledger-check`, `/ledger-replays` and `/ledger-replays/:id` (TenantAdmin), the nav item "Ledger check", whose place is that of [adviser-portal-nav-groups.md](adviser-portal-nav-groups.md), a link from the Period close page, and the link of D114 and D115 to the records of a holding. It has no Repair action. The rows here are not repeated there.
 
 ### Stored days of an External account
 
@@ -531,6 +532,10 @@ Field rules: [closed-day-valuations](../features/closed-day-valuations.md). Page
 
 Field rules: [advisory-fee-accrual](../features/advisory-fee-accrual.md), [advisory-fee-collection](../features/advisory-fee-collection.md) and [advisory-fee-at-closure](../features/advisory-fee-at-closure.md). Page scope, bindings and acceptance: [adviser-portal-advisory-fees.md](adviser-portal-advisory-fees.md) (FA1–FA35). It adds the routes `/accounts/:id/advisory-fee` and `/accounts/:id/advisory-fee/charges/:chargeId` (TenantAdmin, Adviser) and `/fees/advisory-runs` and `/fees/advisory-runs/:id` (TenantAdmin), the "Advisory fee" section of `/accounts/:id`, the row "Advisory fee unpaid" of D44 and D69, the line of D45, D70 and D75, the filter of D6, the label of D26 and D51, and the fee of a closure on D54 and D55. The rows here are not repeated there.
 
+### Work first and comparable currencies
+
+Field rules: [net-worth](../features/net-worth.md) and [valuation-history](../features/valuation-history.md). Page scope, bindings and acceptance: [adviser-portal-dashboard-work-first.md](adviser-portal-dashboard-work-first.md) (WF1–WF15). It adds no route and no call. It gives `/dashboard` a first row with the "Waiting for someone" panel of a TenantAdmin, the net worth card and the chart of D107; the table "By currency" of D2, with the value of each currency in the reporting currency and its share of the total; and the format of every amount of the page. D2, D24, D107 and D108 point there. The rows here are not repeated there.
+
 ## Tests
 
 Portal tests assert routes, role visibility, and that the Dashboard consumes the net-worth shape. Do not re-prove backend isolation or net-worth aggregation rules here.
@@ -539,7 +544,6 @@ Portal tests assert routes, role visibility, and that the Dashboard consumes the
 
 ## Still open
 
-- Exact widget layout and empty states.
 - Top-N limits on breakdowns (sort is locked in the Feature Spec; limit is not).
 - A chart on the customer page (`/customers/:id`) and a series of one Customer (valuation-history, Out).
 - Multi-instrument tickets, lots, realized-gain views.
@@ -589,3 +593,5 @@ What changed in this file after it was accepted. Each row is a subsection of "Ac
 | 2026-12-01 | [adviser-portal-closed-day-valuations](adviser-portal-closed-day-valuations.md) | D109: the chart of an External account that has a stored day. Stored days of an External account |
 | 2026-12-02 | [adviser-portal-advisory-fees](adviser-portal-advisory-fees.md) | Routes: the two account routes and the advisory fee runs. D6: the filter. D26: `AdvisoryFeeRun`. D44, D69: the unpaid fee and "Available" below 0. D45, D70, D75: the line on the forms. D51: `TradeFees`, `AdvisoryFees`. D54, D55: the fee and the waive option of a closure. Advisory fees |
 | 2026-12-03 | [adviser-portal-visual-language](adviser-portal-visual-language.md) | Orders and settlement, D71: "Needs attention" is a status of tone `attention`. Dividends, D95: the difference has the `attention` text colour |
+| 2026-12-03 | [adviser-portal-nav-groups](adviser-portal-nav-groups.md) | Interest run, D59: the place of the nav item is that file's. Ledger check: the same |
+| 2026-12-03 | [adviser-portal-dashboard-work-first](adviser-portal-dashboard-work-first.md) | Current slice: no recent activity. Routes: `/dashboard`. D2, D24, D107, D108. Work first and comparable currencies. Still open: the widget layout is decided |

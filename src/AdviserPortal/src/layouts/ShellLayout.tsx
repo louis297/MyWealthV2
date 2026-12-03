@@ -1,36 +1,16 @@
-import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
-import {
-  ArrowLeftRightIcon,
-  BriefcaseIcon,
-  FileChartColumnIcon,
-  LandmarkIcon,
-  LayoutDashboardIcon,
-  LogOutIcon,
-  ReceiptIcon,
-  UserRoundCogIcon,
-  UserRoundIcon,
-  UsersIcon,
-  WalletIcon,
-  ShieldCheckIcon,
-  BanknoteArrowUpIcon,
-  ClipboardListIcon,
-  HandCoinsIcon,
-  ImportIcon,
-  RefreshCwIcon,
-  ScaleIcon,
-  PercentIcon,
-  SplitIcon,
-  PackageIcon,
-  PencilLineIcon,
-  PackageSearchIcon,
-  CalendarCheckIcon,
-  ListChecksIcon,
-} from "lucide-react";
-import { NavLink, Outlet, useLocation } from "react-router";
+import { useState, type ReactNode } from "react";
+import { ChevronDownIcon, LandmarkIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
+import { Link, Outlet, useLocation } from "react-router";
 import { useAppSelector } from "@/app/hooks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLinkItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import {
   Sidebar,
@@ -45,50 +25,22 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarRail,
+  SidebarSeparator,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { startEndSession } from "@/features/session/session";
+import { canAccessProfile } from "@/features/session/roles";
+import { useNavCounts } from "@/layouts/navCounts";
+import { cn } from "cn";
+import { ModeToggle } from "@/components/mode-toggle";
 import {
-  canAccessAccounts,
-  canAccessAdvisers,
-  canAccessTransactions,
-  canAccessCustomers,
-  canAccessDashboard,
-  canAccessFees,
-  canAccessInterestRates,
-  canAccessCorporateActions,
-  canAccessPortfolios,
-  canAccessProfile,
-  canAccessReports,
-  canAccessOrders,
-  canAccessRebalances,
-  canManageTradeSettlements,
-  canManageMigrationBatches,
-  canAccessWithdrawals,
-  canCheckBankAccounts,
-  canManageBankReconciliations,
-  canManageStatementLines,
-  canAccessInKindTransfers,
-  canApproveInKindTransfers,
-  canManageAdjustments,
-  canManageCustodyMovements,
-  canManageCustodianReconciliations,
-  canManagePeriodClose,
-  canReadLedgerCheck,
-} from "@/features/session/roles";
-import { useGetCustodyMovementsQuery } from "@/features/custodyMovements/custodyMovementsApi";
-import { useGetAdjustmentRequestsQuery } from "@/features/adjustmentRequests/adjustmentRequestsApi";
-import { useGetInKindTransfersQuery } from "@/features/inKindTransfers/inKindTransfersApi";
-import { ModeToggle } from '@/components/mode-toggle';
-
-type ShellNavItem = {
-  to: string;
-  label: string;
-  icon: LucideIcon;
-  visible: boolean;
-  /** in-kind-transfers D88, D90: a count shown beside the label when above 0. */
-  count?: number;
-};
+  isCurrentNavItem,
+  type NavCount,
+  readFoldedNavGroups,
+  visibleNavGroups,
+  writeFoldedNavGroups,
+} from "@/layouts/navGroups";
 
 export function ShellLayout({ children }: { children?: ReactNode }) {
   const me = useAppSelector((state) => state.session.currentUser);
@@ -96,178 +48,13 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
   const firmName = tenant?.name;
   const { pathname } = useLocation();
   const role = me?.role;
-  // D88: a TenantAdmin sees the transfers waiting for approval; D90: the custody movements in suspense.
-  const waiting = useGetInKindTransfersQuery({ status: "Requested", pageSize: 1 }, { skip: !canApproveInKindTransfers(role) });
-  const suspense = useGetCustodyMovementsQuery({ status: "Unmatched", pageSize: 1 }, { skip: !canManageCustodyMovements(role) });
-  // adjustment-review D103: a TenantAdmin sees the adjustments waiting for approval.
-  const adjustments = useGetAdjustmentRequestsQuery({ status: "Requested", pageSize: 1 }, { skip: !canManageAdjustments(role) });
-
-  const nav: ShellNavItem[] = [
-    {
-      to: "/dashboard",
-      label: "Dashboard",
-      icon: LayoutDashboardIcon,
-      visible: canAccessDashboard(role),
-    },
-    {
-      to: "/reports",
-      label: "Reports",
-      icon: FileChartColumnIcon,
-      visible: canAccessReports(role),
-    },
-    {
-      to: "/portfolios",
-      label: "Portfolios",
-      icon: BriefcaseIcon,
-      visible: canAccessPortfolios(role),
-    },
-    {
-      to: "/fees",
-      label: "Fees",
-      icon: ReceiptIcon,
-      visible: canAccessFees(role),
-    },
-    {
-      // interest-run D59: under Fees.
-      to: "/interest/rates",
-      label: "Interest rates",
-      icon: PercentIcon,
-      visible: canAccessInterestRates(role),
-    },
-    {
-      // corporate-actions D64.
-      to: "/corporate-actions",
-      label: "Corporate actions",
-      icon: SplitIcon,
-      visible: canAccessCorporateActions(role),
-    },
-    {
-      to: "/accounts",
-      label: "Accounts",
-      icon: WalletIcon,
-      visible: canAccessAccounts(role),
-    },
-    {
-      to: "/transactions",
-      label: "Transactions",
-      icon: ArrowLeftRightIcon,
-      visible: canAccessTransactions(role),
-    },
-    {
-      // adviser-portal-period-close CL1: after Transactions, TenantAdmin only.
-      to: "/period-close",
-      label: "Period close",
-      icon: CalendarCheckIcon,
-      visible: canManagePeriodClose(role),
-    },
-    {
-      // adviser-portal-ledger-check LC1: after Period close, TenantAdmin only. The records have no item.
-      to: "/ledger-check",
-      label: "Ledger check",
-      icon: ListChecksIcon,
-      visible: canReadLedgerCheck(role),
-    },
-    {
-      to: "/statement-lines",
-      label: "Bank receipts",
-      icon: LandmarkIcon,
-      visible: canManageStatementLines(role),
-    },
-    {
-      to: "/bank-reconciliations",
-      label: "Bank reconciliation",
-      icon: ScaleIcon,
-      visible: canManageBankReconciliations(role),
-    },
-    {
-      to: "/orders",
-      label: "Orders",
-      icon: ClipboardListIcon,
-      visible: canAccessOrders(role),
-    },
-    {
-      // rebalances P19.
-      to: "/rebalances",
-      label: "Rebalances",
-      icon: RefreshCwIcon,
-      visible: canAccessRebalances(role),
-    },
-    {
-      // trade-settlement D76.
-      to: "/trade-settlements",
-      label: "Trade settlements",
-      icon: HandCoinsIcon,
-      visible: canManageTradeSettlements(role),
-    },
-    {
-      // migration-batches D80.
-      to: "/migration-batches",
-      label: "Migration batches",
-      icon: ImportIcon,
-      visible: canManageMigrationBatches(role),
-    },
-    {
-      // in-kind-transfers D88.
-      to: "/transfers",
-      label: "Transfers",
-      icon: PackageIcon,
-      visible: canAccessInKindTransfers(role),
-      count: waiting.data?.totalCount,
-    },
-    {
-      // adjustment-review D103.
-      to: "/adjustments",
-      label: "Adjustments",
-      icon: PencilLineIcon,
-      visible: canManageAdjustments(role),
-      count: adjustments.data?.totalCount,
-    },
-    {
-      // in-kind-transfers D90.
-      to: "/custody-movements",
-      label: "Custody movements",
-      icon: PackageSearchIcon,
-      visible: canManageCustodyMovements(role),
-      count: suspense.data?.totalCount,
-    },
-    {
-      // in-kind-transfers D91.
-      to: "/custodian-reconciliations",
-      label: "Custodian reconciliation",
-      icon: ScaleIcon,
-      visible: canManageCustodianReconciliations(role),
-    },
-    {
-      to: "/withdrawals",
-      label: "Withdrawals",
-      icon: BanknoteArrowUpIcon,
-      visible: canAccessWithdrawals(role),
-    },
-    {
-      to: "/nominated-bank-accounts",
-      label: "Bank account checks",
-      icon: ShieldCheckIcon,
-      visible: canCheckBankAccounts(role),
-    },
-    {
-      to: "/customers",
-      label: "Customers",
-      icon: UsersIcon,
-      visible: canAccessCustomers(role),
-    },
-    {
-      to: "/advisers",
-      label: "Advisers",
-      icon: UserRoundCogIcon,
-      visible: canAccessAdvisers(role),
-    },
-    {
-      to: "/profile",
-      label: "Profile",
-      icon: UserRoundIcon,
-      visible: canAccessProfile(role),
-    },
-  ];
+  // D88, D90, D103: the three counts of the nav. The Dashboard reads the same requests.
+  const states = useNavCounts(role);
+  const counts: Record<NavCount, number | undefined> = {
+    transfers: states.transfers.count,
+    custodyMovements: states.custodyMovements.count,
+    adjustments: states.adjustments.count,
+  };
 
   return (
     <SidebarProvider>
@@ -283,35 +70,7 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
           </div>
         </SidebarHeader>
         <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupLabel>Navigate</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {nav
-                  .filter((item) => item.visible)
-                  .map((item) => {
-                    const Icon = item.icon;
-                    return (
-                      <SidebarMenuItem key={item.to}>
-                        <SidebarMenuButton
-                          render={<NavLink to={item.to} />}
-                          isActive={isNavActive(pathname, item.to)}
-                          tooltip={item.label}
-                        >
-                          <Icon />
-                          <span>{item.label}</span>
-                          {item.count ? (
-                            <Badge variant="count" className="ml-auto group-data-[collapsible=icon]:hidden">
-                              {item.count}
-                            </Badge>
-                          ) : null}
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+          <ShellNav role={role} pathname={pathname} counts={counts} />
         </SidebarContent>
         <SidebarRail />
       </Sidebar>
@@ -324,13 +83,9 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
             <span className="text-sm text-muted-foreground">{me.tenantCode}</span>
           ) : null}
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {me?.name ? <span className="text-sm">{me.name}</span> : null}
+            <UserMenu name={me?.name ?? me?.email ?? "Account"} profile={canAccessProfile(role)} />
             {me?.role ? <Badge variant="secondary">{me.role}</Badge> : null}
             <ModeToggle />
-            <Button variant="outline" size="sm" onClick={() => void startEndSession()}>
-              <LogOutIcon />
-              Sign out
-            </Button>
           </div>
         </header>
         <div className="flex flex-1 flex-col p-4">{children ?? <Outlet />}</div>
@@ -339,6 +94,115 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
   );
 }
 
-function isNavActive(pathname: string, to: string) {
-  return pathname === to || pathname.startsWith(`${to}/`);
+/** adviser-portal-nav-groups: the groups the user sees, each with a label that folds it. */
+function ShellNav({
+  role,
+  pathname,
+  counts,
+}: {
+  role: string | null | undefined;
+  pathname: string;
+  counts: Record<NavCount, number | undefined>;
+}) {
+  const [folded, setFolded] = useState(readFoldedNavGroups);
+  const sidebar = useSidebar();
+  // NG8: the rail has no group labels, so it shows every item whatever is folded. The sheet of a narrow window is the full nav.
+  const rail = sidebar.state === "collapsed" && !sidebar.isMobile;
+
+  function toggle(id: string) {
+    const next = folded.includes(id) ? folded.filter((other) => other !== id) : [...folded, id];
+    setFolded(next);
+    writeFoldedNavGroups(next);
+  }
+
+  return visibleNavGroups(role).map((group, index) => {
+    // NG5: the group of the current page is open whatever is kept, and its label does not fold it.
+    const holdsCurrent = group.items.some((item) => isCurrentNavItem(item, pathname));
+    const open = rail || holdsCurrent || !folded.includes(group.id);
+    const listId = `nav-group-${group.id}`;
+    // NG7: a folded group shows the sum of the counts of its items; an open one shows none, its items do.
+    const sum = group.items.reduce((total, item) => total + ((item.count && counts[item.count]) || 0), 0);
+    return (
+      <SidebarGroup key={group.id} role="group" aria-label={group.label}>
+        {rail ? (
+          index > 0 ? <SidebarSeparator className="mx-0 mb-2" /> : null
+        ) : (
+          <SidebarGroupLabel
+            render={<button type="button" />}
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-disabled={holdsCurrent || undefined}
+            onClick={holdsCurrent ? undefined : () => toggle(group.id)}
+            className="w-full justify-between gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-disabled:cursor-default aria-disabled:hover:bg-transparent aria-disabled:hover:text-sidebar-foreground/70"
+          >
+            <span className="truncate">{group.label}</span>
+            {!open && sum > 0 ? (
+              <Badge variant="count" className="ml-auto">
+                {sum}
+              </Badge>
+            ) : null}
+            <ChevronDownIcon
+              className={cn("transition-transform", open ? null : "-rotate-90", holdsCurrent ? "opacity-40" : null)}
+            />
+          </SidebarGroupLabel>
+        )}
+        <SidebarGroupContent id={listId} hidden={!open}>
+          {open ? (
+            <SidebarMenu>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const count = item.count ? counts[item.count] : undefined;
+                const current = isCurrentNavItem(item, pathname);
+                return (
+                  <SidebarMenuItem key={item.to}>
+                    <SidebarMenuButton
+                      render={<Link to={item.to} aria-current={current ? "page" : undefined} />}
+                      isActive={current}
+                      tooltip={item.label}
+                    >
+                      <Icon />
+                      <span>{item.label}</span>
+                      {count && !rail ? (
+                        <Badge variant="count" className="ml-auto">
+                          {count}
+                        </Badge>
+                      ) : null}
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+          ) : null}
+        </SidebarGroupContent>
+      </SidebarGroup>
+    );
+  });
+}
+
+/** NG9: the user's name as a button, with Profile and Sign out in its menu. */
+function UserMenu({ name, profile }: { name: string; profile: boolean }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button variant="ghost" size="sm">
+            <span className="max-w-48 truncate">{name}</span>
+            <ChevronDownIcon />
+          </Button>
+        }
+      />
+      <DropdownMenuContent align="end" className="w-auto">
+        {profile ? (
+          <DropdownMenuLinkItem render={<Link to="/profile" />}>
+            <UserRoundIcon />
+            Profile
+          </DropdownMenuLinkItem>
+        ) : null}
+        <DropdownMenuItem onClick={() => void startEndSession()}>
+          <LogOutIcon />
+          Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }

@@ -9,6 +9,9 @@ related:
   - ../adviser-portal/README.md
   - ../adviser-portal/adviser-portal.md
   - ../adviser-portal/adviser-portal-dashboard.md
+  - ../adviser-portal/adviser-portal-visual-language.md
+  - ../adviser-portal/adviser-portal-nav-groups.md
+  - ../adviser-portal/adviser-portal-dashboard-work-first.md
   - ../adviser-portal/adviser-portal-advisory-fees.md
   - ../adviser-portal/frontend-conventions.md
   - ../customer-portal/customer-portal.md
@@ -57,12 +60,15 @@ How to use this document:
 | --- | --- | --- |
 | Shell | The shadcn `Sidebar` (inset, folds to an icon rail) and a header with the firm name, the tenant code, the user's name, a role badge, the theme toggle and Sign out | `src/AdviserPortal/src/layouts/ShellLayout.tsx` |
 | Nav | One group, "Navigate", with 25 items in one flat list, each with an icon. An item is shown by role. The order was set item by item by the spec that added each one ("after Transactions", "under Fees") | `ShellLayout.tsx`, `features/session/roles.ts` |
+| Current item | An item is current when the path is its route or starts with it. Two pages mark none: Interest runs (`/interest/runs`) and the ledger replay records (`/ledger-replays`), each reached from the page of another item | `ShellLayout.tsx` |
+| Page title | Each page draws its own title with `PageHeading`, which also holds a description and the action buttons of the page. 78 pages use it. The header bar holds no title | `components/portal.tsx` |
 | Counts in the nav | Three items show a count for a TenantAdmin: Transfers (status `Requested`), Custody movements (`Unmatched`), Adjustments (`Requested`). The shell sends three list calls with `pageSize=1` | Dashboard contract D88, D90, D103 |
 | Theme | The shadcn neutral tokens (greys in `oklch`, `--radius: 0.45rem`), Inter, a light and a dark set with a toggle. The Customer Portal has the same setup in its own tree | `src/AdviserPortal/src/index.css` |
 | Style rule | "Tailwind utilities only. No second CSS-in-JS stack." No rule about colour, density or type | frontend-conventions, "Style" |
 | Tables and statuses | Already compact: table text 12 px, controls 28 px high. No table aligns a number right. A status is a `StatusBadge` (35 uses), grey or outlined by its word. A warning is an amber text class written in the page, in nine places | `components/ui/table.tsx`, `components/portal.tsx` |
 | Amounts | "1,250.00 NZD": the amount, then the code, with the decimal places of the currency | `shared/format/money.ts` |
 | Dashboard, totals | A table per currency: Cash, Holdings, Assets, Liabilities, Net (D2). Under it one line, "Total in NZD: … at today's exchange rates" (D108) | `features/dashboard/NetWorthView.tsx` |
+| Dashboard, amounts | Printed as the server sent them, with no grouping and no fixed decimals ("5000"). By customer and By account type write the code before the amount ("NZD 6000") | `NetWorthView.tsx` |
 | Dashboard, custody | "Funds under management" and "External assets", each as a list of totals per currency (D24), then the chart of funds under management (D107) | Dashboard contract |
 | Dashboard, breakdowns | By customer (name, net per currency), By account type, Top holdings (symbol, quantity, market value, currency). Top holdings is sorted by market value, each in its own currency, so 645,150,132 JPY is listed above 6,799,085.27 USD | net-worth, "Breakdown sort" |
 | Dashboard, recent activity | The contract lists a recent activity widget ("Current slice" In, and the route table). The page shows none | Dashboard contract; `DashboardPage.tsx` |
@@ -136,6 +142,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Also decide:** whether the page title moves into the header bar, as the mockups draw it (today each page shows its own title).
 - **Amends:** the rows that place a nav item by its neighbour, in the Dashboard contract (D59, D64, D71 and the like) and in adviser-portal-period-close (CL1), adviser-portal-ledger-check (LC1), adviser-portal-portfolios, adviser-portal-reports, adviser-portal-fees, adviser-portal-advisory-fees: each keeps its item and its role, and points to the new spec for the place.
 - **Material:** §10.2.
+- **Spec:** [adviser-portal-nav-groups.md](../adviser-portal/adviser-portal-nav-groups.md), accepted and landed 2026-12-03, with every point as recommended. It sets: the 24 items in seven groups with one order, stated in one table; a group that folds from its label, with the folded groups kept in `localStorage`; the group of the current page open whatever is kept, and not to be folded; the sum of its counts on a folded group; every item on the icon rail whatever is folded; Interest runs and the ledger replay records marking the item they are reached from; a menu on the user's name with Profile and Sign out; and a rule that a later spec places its nav item in that file. It answers "Also decide": each page keeps its title. It refines Q6 in one name: the second group is "Customers and accounts", because the glossary keeps "Client" for the firm. Of the docs under "Amends", only the Dashboard contract (D59), period close, ledger check and fees name a place; portfolios, reports and advisory fees name none and do not change.
 
 ### UI3. Dashboard: work first and comparable currencies
 
@@ -146,6 +153,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Decided:** the panel has the three counts of the nav, and an Adviser sees no panel (Q7); By account type stays and recent activity leaves the contract (Q8).
 - **Also decide:** a currency whose `status` is not `Folded` (recommended: no value, no share, listed last, with the words of D108).
 - **Material:** §10.3.
+- **Spec:** [adviser-portal-dashboard-work-first.md](../adviser-portal/adviser-portal-dashboard-work-first.md), accepted and landed 2026-12-03, with every point as recommended. It sets: a first row with the panel, a net worth card with the folded total, and the chart; the panel first in the document and at the right at a wide window, with every queue listed also at 0, read from the store of the shell; the table By currency with Cash, Holdings, Net, the value in the reporting currency and the share to one decimal, the largest value first, and a total row; no Assets column, and a Liabilities column only when there is one; a currency that is not folded listed last as "Not converted", and named in the card and in the label of the total row; no value column and no total row when the only currency is the reporting currency, as D108 today; every amount of the page formatted and in numeric cells; a key figure and a share bar as shared components. It answers "Also decide" as recommended. Its "Where this differs from the mockups" says what it does not take from §10.3: the date beside the title, and the counts of customers and advisers.
 
 ### UI4. Fold of the breakdowns
 
@@ -260,8 +268,8 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 | Step | Item | Kind of spec | Closes | Spec | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | UI1 visual language | Portal | — | [adviser-portal-visual-language](../adviser-portal/adviser-portal-visual-language.md) | accepted and landed 2026-12-03 |
-| 2 | UI2 nav groups | Portal | — | — | not opened |
-| 3 | UI3 Dashboard: work first and comparable currencies | Portal | "Exact widget layout and empty states" (Dashboard contract, "Still open") | — | not opened |
+| 2 | UI2 nav groups | Portal | — | [adviser-portal-nav-groups](../adviser-portal/adviser-portal-nav-groups.md) | accepted and landed 2026-12-03 |
+| 3 | UI3 Dashboard: work first and comparable currencies | Portal | "Exact widget layout and empty states" (Dashboard contract, "Still open") | [adviser-portal-dashboard-work-first](../adviser-portal/adviser-portal-dashboard-work-first.md) | accepted and landed 2026-12-03 |
 | 4 | UI4 fold of the breakdowns | Feature Spec | "An FX fold of the breakdowns" (net-worth, Out); "Top-N limits on breakdowns" (Dashboard contract, "Still open") | — | not opened |
 | 5 | UI5 Dashboard: net worth in two parts, customers and holdings | Portal | — | — | not opened |
 | 6 | UI7 Place order page | Portal | — | — | not opened |
@@ -279,13 +287,14 @@ UI7 is before UI6 because it needs no server change.
 | --- | --- | --- |
 | [adviser-portal/frontend-conventions.md](../adviser-portal/frontend-conventions.md) | "Style" points to the visual language | UI1 |
 | [adviser-portal/adviser-portal.md](../adviser-portal/adviser-portal.md) | The shell: the nav in groups; Profile (Q4) | UI2 |
+| [adviser-portal/adviser-portal-visual-language.md](../adviser-portal/adviser-portal-visual-language.md) | "Type and measures": the key figure and the share bar | UI3 |
 | [adviser-portal/adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) | The rows that place a nav item (UI2); D2, D24, D107, D108, "Current slice" and "Still open" (UI3); D3, D4, D24, D25 (UI5); D6 (UI6); D70 (UI7) | UI2, UI3, UI5, UI6, UI7 |
 | [adviser-portal-period-close.md](../adviser-portal/adviser-portal-period-close.md), [adviser-portal-ledger-check.md](../adviser-portal/adviser-portal-ledger-check.md), [adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md), [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), [adviser-portal-fees.md](../adviser-portal/adviser-portal-fees.md), [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | The place of their nav item; FA29 on the accounts list (UI6) | UI2, UI6 |
 | [features/net-worth.md](../features/net-worth.md), [features/valuation-history.md](../features/valuation-history.md), [features/custody-mode-grouping.md](../features/custody-mode-grouping.md) | The fold of the breakdowns; the sort of `topHoldings` | UI4 |
 | [features/accounts.md](../features/accounts.md) | The customer's name on a list item (Q12); a custody mode filter if there is none | UI6 |
 | [customer-portal/customer-portal.md](../customer-portal/customer-portal.md) | Only if the Customer route's new fields are shown (UI5), or with UI9 | UI5, UI9 |
 | [api-design.md](../api-design.md), [glossary.md](../glossary.md) | With each spec | all |
-| [README.md](../README.md), [adviser-portal/README.md](../adviser-portal/README.md) | Point here, and name each spec when it is accepted | now, UI1 |
+| [README.md](../README.md), [adviser-portal/README.md](../adviser-portal/README.md) | Point here, and name each spec when it is accepted | now, each item |
 
 ---
 
@@ -299,37 +308,23 @@ Moved into [adviser-portal-visual-language.md](../adviser-portal/adviser-portal-
 
 ### 10.2 Nav groups (UI2)
 
-As drawn in A′, and as decided in Q6. The groups of UI2 are the right-hand column:
-
-| Group | As drawn | Decided (Q6) |
-| --- | --- | --- |
-| Overview | Dashboard, Reports | The same |
-| Clients | Customers, Accounts, Portfolios | The same |
-| Trading | Orders, Rebalances, Trade settlements, Transactions | The same |
-| Cash and bank | Bank receipts, Bank reconciliation, Withdrawals, Bank account checks | The same |
-| Custody | Custody movements, Custodian reconciliation, Transfers, Corporate actions | The same |
-| Period end | Period close, Ledger check, Interest rates, Fees | "Ledger": Adjustments, Period close, Ledger check |
-| Admin | Advisers, Adjustments, Migration batches | "Firm setup": Fees, Interest rates, Advisers, Migration batches |
-
-Behaviour drawn: the group label is a button with a chevron; a folded group shows no item and one count, the sum of its items' counts; the current item has the lighter ground. Profile is in no group (Q4).
+Moved into [adviser-portal-nav-groups.md](../adviser-portal/adviser-portal-nav-groups.md), accepted 2026-12-03. Its "Groups" holds the seven groups and the order of every item; "Folding", "Counts" and "The user menu" hold the behaviour; its "Where this differs from the mockups" says what it changed from the groups as drawn, which were here.
 
 ### 10.3 Dashboard (UI3, UI5)
 
-Rows, top to bottom, at a wide window. Each row wraps at a narrow one.
+The rows of UI3 moved into [adviser-portal-dashboard-work-first.md](../adviser-portal/adviser-portal-dashboard-work-first.md), accepted 2026-12-03. Its "Layout" holds the rows of the page, with the place of By account type, of the "Show figures" table and of the Dashboard of an Adviser; its "By currency" holds the rules of a share and of a currency that is not folded; its "Where this differs from the mockups" says what it did not take from the drawing.
+
+The rows of UI5 stay here, as drawn at a wide window:
 
 | Row | Content | Item |
 | --- | --- | --- |
-| Header bar | "Dashboard", and beside it "Prices final to <date> · <reporting currency> at today's rates" | UI3 |
-| 1, left | Net worth card: "Total net worth", the folded total, a line "<n> customers · <n> advisers · <n> currencies". Then (UI5) a bar in two parts and two lines: "Funds under management / Custodial accounts" and "External assets / External accounts", each with its value and its share | UI3, UI5 |
-| 1, middle | "Funds under management over time", the chart of D107 with its range choice | UI3 |
-| 1, right | "Waiting for someone" with the total count, then one line per queue: its name, what waits in a few words, its count; each line a link to the page | UI3 |
-| 2 | By currency: Currency, Cash, Holdings, Net, In <reporting currency>, Share of net worth (a small bar and a percentage). The largest value first. A last row "Total at today's rates" | UI3 |
+| 1, left | Net worth card, under the total of UI3: a bar in two parts and two lines, "Funds under management / Custodial accounts" and "External assets / External accounts", each with its value and its share | UI5 |
 | 3, left | By customer: the name, under it the amounts per currency in 12 px; at the right the net in the reporting currency. A link "All <n> customers" | UI5 |
 | 3, right | Top holdings: Symbol, Quantity, Market value with its code, In <reporting currency>, Share. The largest value first | UI5 |
 
-Not drawn, and to place in the specs: By account type (Q8); the "Show figures" table under the chart (D107); the words for a currency that is not folded (D108); the Dashboard of an Adviser with no panel (Q7); the line of how many customers and advisers, which the net-worth read does not send (an Adviser cannot read advisers at all).
+Not drawn, and to place in the spec of UI5: By account type, folded by UI4 (Q8).
 
-Rules the drawing implies: the share of a row is its value in the reporting currency over the folded total, to one decimal; the bar of a share is that share of a fixed track, with a least width so that 0.5% can be seen; a percentage is never the only sign of size (the value is beside it).
+Rules the drawing implies, as UI3 wrote them for a currency: the share of a row is its value in the reporting currency over the folded total, to one decimal; the bar is the share bar of the visual language; a percentage is never the only sign of size (the value is beside it).
 
 ### 10.4 Accounts list (UI6)
 

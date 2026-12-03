@@ -1,8 +1,8 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const startEndSession = vi.fn();
 
@@ -18,6 +18,7 @@ import {
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { api } from "@/shared/api/api";
 import type { Tenant } from "@/shared/types/tenant";
+import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 
 const tenant: Tenant = {
   id: "22222222-2222-2222-2222-222222222222",
@@ -46,7 +47,7 @@ function user(overrides: Partial<CurrentUser> = {}): CurrentUser {
   };
 }
 
-function renderShell(me: CurrentUser, withTenant = true) {
+function renderShell(me: CurrentUser, withTenant = true, path = "/") {
   const store = configureStore({
     reducer: {
       session: sessionSlice.reducer,
@@ -69,13 +70,14 @@ function renderShell(me: CurrentUser, withTenant = true) {
           { path: "/advisers", element: <p>advisers</p> },
           { path: "/profile", element: <p>profile</p> },
           { path: "/session", element: <p>session probe</p> },
+          { path: "*", element: <p>page</p> },
         ],
       },
     ],
-    { initialEntries: ["/"] },
+    { initialEntries: [path] },
   );
 
-  render(
+  return render(
     <Provider store={store}>
       <RouterProvider router={router} />
     </Provider>,
@@ -100,7 +102,6 @@ describe("ShellLayout", () => {
     expect(screen.getByRole("link", { name: "Transactions" })).toHaveAttribute("href", "/transactions");
     expect(screen.getByRole("link", { name: "Customers" })).toHaveAttribute("href", "/customers");
     expect(screen.getByRole("link", { name: "Advisers" })).toHaveAttribute("href", "/advisers");
-    expect(screen.getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile");
     expect(screen.getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports");
     expect(screen.getByRole("link", { name: "Portfolios" })).toHaveAttribute("href", "/portfolios");
     expect(screen.getByRole("link", { name: "Fees" })).toHaveAttribute("href", "/fees");
@@ -108,7 +109,7 @@ describe("ShellLayout", () => {
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
-  it("hides Advisers for an Adviser and still shows Customers and Profile", () => {
+  it("hides Advisers for an Adviser and still shows Customers", () => {
     renderShell(user({ role: "adviser", name: "Sam Reed" }));
 
     expect(screen.getByText("North Advisory")).toBeInTheDocument();
@@ -118,24 +119,12 @@ describe("ShellLayout", () => {
     expect(screen.getByRole("link", { name: "Customers" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports");
     expect(screen.getByRole("link", { name: "Portfolios" })).toHaveAttribute("href", "/portfolios");
-    expect(screen.getByRole("link", { name: "Profile" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Advisers" })).not.toBeInTheDocument();
   });
 
-  it("shows Period close right after Transactions for a TenantAdmin only (period close CL1)", () => {
+  it("shows no item for the ledger replay records (ledger check LC1)", () => {
     renderShell(user());
 
-    const labels = screen.getAllByRole("link").map((link) => link.textContent);
-    expect(labels.indexOf("Period close")).toBe(labels.indexOf("Transactions") + 1);
-    expect(screen.getByRole("link", { name: "Period close" })).toHaveAttribute("href", "/period-close");
-  });
-
-  it("shows Ledger check right after Period close for a TenantAdmin, and no item for the records (ledger check LC1)", () => {
-    renderShell(user());
-
-    const labels = screen.getAllByRole("link").map((link) => link.textContent);
-    expect(labels.indexOf("Ledger check")).toBe(labels.indexOf("Period close") + 1);
-    expect(screen.getByRole("link", { name: "Ledger check" })).toHaveAttribute("href", "/ledger-check");
     expect(screen.queryByRole("link", { name: /ledger replay/i })).not.toBeInTheDocument();
   });
 
@@ -150,17 +139,6 @@ describe("ShellLayout", () => {
 
     expect(screen.getByRole("link", { name: "Transactions" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Period close" })).not.toBeInTheDocument();
-  });
-
-  it.each([
-    ["TenantAdmin", "tenantAdmin"],
-    ["Adviser", "adviser"],
-  ] as const)("shows Fees right after Portfolios for %s (adviser-portal-fees F1)", (_label, role) => {
-    renderShell(user({ role }));
-
-    const labels = screen.getAllByRole("link").map((link) => link.textContent);
-    expect(labels.indexOf("Fees")).toBe(labels.indexOf("Portfolios") + 1);
-    expect(screen.getByRole("link", { name: "Fees" })).toHaveAttribute("href", "/fees");
   });
 
   it("shows no Platform label and no product links for SystemAdmin", () => {
@@ -181,12 +159,509 @@ describe("ShellLayout", () => {
     expect(screen.queryByRole("link", { name: "Advisers" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Fees" })).not.toBeInTheDocument();
   });
+});
 
-  it("starts end-session when Sign out is clicked", () => {
+/** adviser-portal-nav-groups "Groups": the one place a test states the order of the nav. */
+const adminNav: [string, ...[string, string][]][] = [
+  ["Overview", ["Dashboard", "/dashboard"], ["Reports", "/reports"]],
+  ["Customers and accounts", ["Customers", "/customers"], ["Accounts", "/accounts"], ["Portfolios", "/portfolios"]],
+  [
+    "Trading",
+    ["Orders", "/orders"],
+    ["Rebalances", "/rebalances"],
+    ["Trade settlements", "/trade-settlements"],
+    ["Transactions", "/transactions"],
+  ],
+  [
+    "Cash and bank",
+    ["Bank receipts", "/statement-lines"],
+    ["Bank reconciliation", "/bank-reconciliations"],
+    ["Withdrawals", "/withdrawals"],
+    ["Bank account checks", "/nominated-bank-accounts"],
+  ],
+  [
+    "Custody",
+    ["Custody movements", "/custody-movements"],
+    ["Custodian reconciliation", "/custodian-reconciliations"],
+    ["Transfers", "/transfers"],
+    ["Corporate actions", "/corporate-actions"],
+  ],
+  ["Ledger", ["Adjustments", "/adjustments"], ["Period close", "/period-close"], ["Ledger check", "/ledger-check"]],
+  [
+    "Firm setup",
+    ["Fees", "/fees"],
+    ["Interest rates", "/interest/rates"],
+    ["Advisers", "/advisers"],
+    ["Migration batches", "/migration-batches"],
+  ],
+];
+
+const adviserNav: [string, ...[string, string][]][] = [
+  ["Overview", ["Dashboard", "/dashboard"], ["Reports", "/reports"]],
+  ["Customers and accounts", ["Customers", "/customers"], ["Accounts", "/accounts"], ["Portfolios", "/portfolios"]],
+  ["Trading", ["Orders", "/orders"], ["Rebalances", "/rebalances"], ["Transactions", "/transactions"]],
+  ["Cash and bank", ["Withdrawals", "/withdrawals"]],
+  ["Custody", ["Transfers", "/transfers"], ["Corporate actions", "/corporate-actions"]],
+  ["Firm setup", ["Fees", "/fees"], ["Interest rates", "/interest/rates"]],
+];
+
+/** Each nav group in document order: its label, then the label and the route of each of its links. */
+function shownNav() {
+  return screen
+    .queryAllByRole("group")
+    .map((group) => [
+      group.getAttribute("aria-label"),
+      ...within(group)
+        .queryAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ]);
+}
+
+const foldedKey = "adviser-portal-nav-folded";
+const adminNavIds = ["overview", "customers", "trading", "cash-and-bank", "custody", "ledger", "firm-setup"];
+
+/** The label of a nav group, which folds and opens it. */
+function groupLabel(name: string | RegExp) {
+  return screen.queryByRole("button", { name });
+}
+
+function linksOf(group: string) {
+  return shownNav()
+    .find(([label]) => label === group)
+    ?.slice(1)
+    .map((link) => link?.[0]);
+}
+
+function keptFolded() {
+  return JSON.parse(localStorage.getItem(foldedKey) ?? "[]");
+}
+
+describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+
+  it("shows a TenantAdmin the seven groups and their 24 items in the order of the spec (NG1; CL1, LC1, F1)", () => {
     renderShell(user());
 
-    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
+    expect(shownNav()).toEqual(adminNav);
+    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(24);
+    expect(screen.queryByText("Navigate")).not.toBeInTheDocument();
+    for (const label of adminNav.map(([group]) => group)) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+    for (const group of screen.getAllByRole("group")) {
+      for (const link of within(group).getAllByRole("link")) {
+        expect(link.querySelector("svg")).not.toBeNull();
+      }
+    }
+  });
+
+  it("shows an Adviser six groups and 13 items, and no Ledger (NG2; F1)", () => {
+    renderShell(user({ role: "adviser", name: "Sam Reed" }));
+
+    expect(shownNav()).toEqual(adviserNav);
+    expect(adviserNav.flatMap(([, ...items]) => items)).toHaveLength(13);
+    expect(screen.queryByText("Ledger")).not.toBeInTheDocument();
+  });
+
+  it("shows a leftover session of another role no group and no item (NG2)", () => {
+    renderShell(user({ role: "systemAdmin", name: "System Admin", tenantId: null, tenantCode: null }), false);
+
+    expect(shownNav()).toEqual([]);
+    expect(screen.queryAllByRole("link")).toEqual([]);
+  });
+
+  it("folds and opens a group from its label (NG3)", () => {
+    renderShell(user());
+
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "true");
+    expect(linksOf("Trading")).toEqual(["Orders", "Rebalances", "Trade settlements", "Transactions"]);
+
+    fireEvent.click(groupLabel("Trading")!);
+
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "false");
+    expect(linksOf("Trading")).toEqual([]);
+    expect(screen.queryByRole("link", { name: "Orders" })).not.toBeInTheDocument();
+    expect(linksOf("Custody")).toHaveLength(4);
+
+    fireEvent.click(groupLabel("Trading")!);
+
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "true");
+    expect(linksOf("Trading")).toEqual(["Orders", "Rebalances", "Trade settlements", "Transactions"]);
+  });
+
+  it("names the list a label controls (NG3)", () => {
+    renderShell(user());
+
+    const label = groupLabel("Trading");
+    const list = document.getElementById(label?.getAttribute("aria-controls") ?? "");
+    expect(list).not.toBeNull();
+    expect(within(list!).getByRole("link", { name: "Orders" })).toBeInTheDocument();
+  });
+
+  it("opens every group when nothing is kept (NG4)", () => {
+    renderShell(user());
+
+    expect(adminNav.map(([group]) => groupLabel(group)?.getAttribute("aria-expanded"))).toEqual(
+      adminNav.map(() => "true"),
+    );
+    expect(localStorage.getItem(foldedKey)).toBeNull();
+  });
+
+  it("keeps the folded groups in the browser (NG4)", () => {
+    const first = renderShell(user());
+
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(groupLabel("Trading")!);
+    fireEvent.click(groupLabel("Custody")!);
+    expect(keptFolded()).toEqual(["trading", "custody"]);
+
+    fireEvent.click(groupLabel("Trading")!);
+    expect(keptFolded()).toEqual(["custody"]);
+
+    first.unmount();
+    renderShell(user());
+
+    expect(groupLabel("Custody")).toHaveAttribute("aria-expanded", "false");
+    expect(linksOf("Custody")).toEqual([]);
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "true");
+    expect(linksOf("Trading")).toHaveLength(4);
+  });
+
+  it.each([
+    ["text that is not JSON", "trading"],
+    ["JSON that is not a list", '{"trading":true}'],
+    ["a list of things that are not ids", "[1, null, {}]"],
+  ])("ignores a kept value that cannot be read: %s (NG4)", (_case, value) => {
+    localStorage.setItem(foldedKey, value);
+    renderShell(user());
+
+    expect(shownNav()).toEqual(adminNav);
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("ignores a kept id that is no group, and folds the ones that are (NG4)", () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["period-end", "ledger"]));
+    renderShell(user());
+
+    expect(linksOf("Ledger")).toEqual([]);
+    expect(shownNav().filter(([, ...links]) => links.length === 0).map(([label]) => label)).toEqual(["Ledger"]);
+  });
+
+  it("keeps the group of the current page open whatever is kept, and does not fold it from its label (NG5)", () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["trading", "custody"]));
+    renderShell(user(), true, "/orders");
+
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "true");
+    expect(groupLabel("Trading")).toHaveAttribute("aria-disabled", "true");
+    expect(linksOf("Trading")).toHaveLength(4);
+    expect(groupLabel("Custody")).toHaveAttribute("aria-expanded", "false");
+    expect(groupLabel("Custody")).not.toHaveAttribute("aria-disabled");
+    expect(groupLabel("Overview")).not.toHaveAttribute("aria-disabled");
+
+    fireEvent.click(groupLabel("Trading")!);
+
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "true");
+    expect(linksOf("Trading")).toHaveLength(4);
+    expect(keptFolded()).toEqual(["trading", "custody"]);
+  });
+
+  it("does not fold the group of the current page that is not kept as folded (NG5)", () => {
+    renderShell(user(), true, "/customers");
+
+    expect(groupLabel("Customers and accounts")).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(groupLabel("Customers and accounts")!);
+
+    expect(linksOf("Customers and accounts")).toHaveLength(3);
+    expect(keptFolded()).toEqual([]);
+  });
+
+  it("folds a group that is kept as folded again when the user goes to a page of another group (NG5)", () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["trading"]));
+    renderShell(user(), true, "/orders");
+    expect(linksOf("Trading")).toHaveLength(4);
+
+    fireEvent.click(screen.getByRole("link", { name: "Customers" }));
+
+    expect(screen.getByText("customers")).toBeInTheDocument();
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "false");
+    expect(groupLabel("Trading")).not.toHaveAttribute("aria-disabled");
+    expect(linksOf("Trading")).toEqual([]);
+    expect(groupLabel("Customers and accounts")).toHaveAttribute("aria-disabled", "true");
+    expect(keptFolded()).toEqual(["trading"]);
+  });
+
+  it.each([
+    ["/dashboard", "Dashboard"],
+    ["/accounts/aaaa/orders/new", "Accounts"],
+    ["/interest/rates", "Interest rates"],
+    ["/interest/rates/new", "Interest rates"],
+    ["/interest/runs", "Interest rates"],
+    ["/interest/runs/aaaa", "Interest rates"],
+    ["/ledger-check", "Ledger check"],
+    ["/ledger-replays", "Ledger check"],
+    ["/ledger-replays/aaaa", "Ledger check"],
+  ])("marks one current item on %s: %s (NG6)", (path, label) => {
+    renderShell(user(), true, path);
+
+    const current = screen.getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
+    expect(current.map((link) => link.textContent)).toEqual([label]);
+  });
+
+  it("opens the group of a page that is reached from another item (NG6)", () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["ledger", "firm-setup"]));
+    renderShell(user(), true, "/ledger-replays/aaaa");
+
+    expect(linksOf("Ledger")).toEqual(["Adjustments", "Period close", "Ledger check"]);
+    expect(groupLabel("Ledger")).toHaveAttribute("aria-disabled", "true");
+    expect(linksOf("Firm setup")).toEqual([]);
+  });
+
+  it.each(["/profile", "/forbidden", "/session"])("marks no current item and opens no group on %s (NG6)", (path) => {
+    localStorage.setItem(foldedKey, JSON.stringify(adminNavIds));
+    renderShell(user(), true, path);
+
+    expect(adminNav.map(([group]) => groupLabel(group)?.getAttribute("aria-expanded"))).toEqual(
+      adminNav.map(() => "false"),
+    );
+    expect(adminNav.map(([group]) => groupLabel(group)?.getAttribute("aria-disabled"))).toEqual(adminNav.map(() => null));
+    const inGroups = screen.getAllByRole("group").flatMap((group) => within(group).queryAllByRole("link"));
+    expect(inGroups).toEqual([]);
+  });
+});
+
+describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
+  beforeEach(() => {
+    stubBrowser("/reports");
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const shell = [{ path: "*", element: <ShellLayout /> }];
+
+  /** Answers the three list calls of the shell with a total count each. */
+  function serve(counts: { transfers: number; movements: number; adjustments: number }) {
+    const totals: Record<string, number> = {
+      "/api/in-kind-transfers": counts.transfers,
+      "/api/custody-movements": counts.movements,
+      "/api/adjustment-requests": counts.adjustments,
+    };
+    return (request: Request) => {
+      const total = totals[new URL(request.url).pathname];
+      return total === undefined ? undefined : json({ items: [], page: 1, pageSize: 1, totalCount: total });
+    };
+  }
+
+  function countIn(element: HTMLElement | null) {
+    return element?.querySelector('[data-slot="badge"]')?.textContent ?? null;
+  }
+
+  it("shows the count of each item, and on a folded group the sum of its counts (NG7)", async () => {
+    const { requests } = renderFees(feeUser(), shell, "/reports", serve({ transfers: 2, movements: 3, adjustments: 4 }));
+
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Transfers/ }))).toBe("2"));
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Custody movements/ }))).toBe("3"));
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Adjustments/ }))).toBe("4"));
+    // An open group shows no count on its label.
+    expect(adminNav.map(([group]) => countIn(groupLabel(group)))).toEqual(adminNav.map(() => null));
+
+    fireEvent.click(groupLabel("Custody")!);
+    fireEvent.click(groupLabel("Ledger")!);
+
+    expect(countIn(groupLabel(/^Custody/))).toBe("5");
+    expect(groupLabel(/^Custody/)!.querySelector('[data-slot="badge"]')).toHaveClass("bg-count", "text-count-foreground");
+    expect(countIn(groupLabel(/^Ledger/))).toBe("4");
+    expect(countIn(groupLabel("Trading"))).toBeNull();
+
+    fireEvent.click(groupLabel(/^Custody/)!);
+    expect(countIn(groupLabel("Custody"))).toBeNull();
+
+    // The same three calls and no other.
+    expect(requestsTo(requests, "GET", "/in-kind-transfers")).toHaveLength(1);
+    expect(requestsTo(requests, "GET", "/custody-movements")).toHaveLength(1);
+    expect(requestsTo(requests, "GET", "/adjustment-requests")).toHaveLength(1);
+    expect(requests).toHaveLength(3);
+  });
+
+  it("shows the sum on a group that is kept as folded (NG7)", async () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["custody"]));
+    renderFees(feeUser(), shell, "/reports", serve({ transfers: 0, movements: 7, adjustments: 0 }));
+
+    await waitFor(() => expect(countIn(groupLabel(/^Custody/))).toBe("7"));
+  });
+
+  it("shows no count on a folded group whose sum is 0 (NG7)", async () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["custody"]));
+    const { requests } = renderFees(feeUser(), shell, "/reports", serve({ transfers: 0, movements: 0, adjustments: 6 }));
+
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Adjustments/ }))).toBe("6"));
+    await waitFor(() => expect(requests).toHaveLength(3));
+    expect(groupLabel("Custody")).toHaveAttribute("aria-expanded", "false");
+    expect(countIn(groupLabel("Custody"))).toBeNull();
+  });
+
+  it("shows an Adviser no count on any item or group (NG7)", async () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["custody"]));
+    const { requests } = renderFees(adviser(), shell, "/reports", serve({ transfers: 2, movements: 3, adjustments: 4 }));
+
+    expect(await screen.findByRole("link", { name: "Reports" })).toBeInTheDocument();
+    expect(groupLabel("Custody")).toHaveAttribute("aria-expanded", "false");
+    expect(document.querySelectorAll('[data-slot="sidebar-group"] [data-slot="badge"]')).toHaveLength(0);
+    expect(requests).toHaveLength(0);
+  });
+});
+
+describe("ShellLayout icon rail (adviser-portal-nav-groups NG8)", () => {
+  beforeEach(() => {
+    stubBrowser("/reports");
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const shell = [{ path: "*", element: <ShellLayout /> }];
+
+  function serve(request: Request) {
+    const lists = ["/api/in-kind-transfers", "/api/custody-movements", "/api/adjustment-requests"];
+    return lists.includes(new URL(request.url).pathname)
+      ? json({ items: [], page: 1, pageSize: 1, totalCount: 2 })
+      : undefined;
+  }
+
+  function toggleRail() {
+    fireEvent.click(screen.getAllByRole("button", { name: "Toggle Sidebar" })[0]);
+  }
+
+  it("shows every item on the rail, also of a group kept as folded, with no group label and no count (NG8)", async () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["trading", "custody"]));
+    renderFees(feeUser(), shell, "/reports", serve);
+    await waitFor(() => expect(groupLabel(/^Custody/)).toHaveTextContent("4"));
+    expect(linksOf("Trading")).toEqual([]);
+
+    toggleRail();
+
+    expect(shownNav()).toEqual(adminNav);
+    for (const link of screen.getAllByRole("group").flatMap((group) => within(group).getAllByRole("link"))) {
+      expect(link.querySelector("svg")).not.toBeNull();
+    }
+    for (const [label] of adminNav) {
+      expect(screen.queryByRole("button", { name: new RegExp(`^${label}`) })).not.toBeInTheDocument();
+      expect(screen.queryByText(label)).not.toBeInTheDocument();
+    }
+    expect(document.querySelectorAll('[data-slot="sidebar-group"] [data-slot="badge"]')).toHaveLength(0);
+    // A thin line separates one group from the next.
+    expect(document.querySelectorAll('[data-slot="sidebar-group"] [data-slot="sidebar-separator"]')).toHaveLength(6);
+    expect(keptFolded()).toEqual(["trading", "custody"]);
+  });
+
+  it("shows the groups as kept again when the rail opens to the full nav (NG8)", async () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["trading"]));
+    renderFees(feeUser(), shell, "/reports", serve);
+    expect(await screen.findByRole("link", { name: "Reports" })).toBeInTheDocument();
+
+    toggleRail();
+    expect(linksOf("Trading")).toHaveLength(4);
+    toggleRail();
+
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "false");
+    expect(linksOf("Trading")).toEqual([]);
+    expect(document.querySelectorAll('[data-slot="sidebar-group"] [data-slot="sidebar-separator"]')).toHaveLength(0);
+  });
+
+  it("shows an Adviser on the rail the 13 items of an Adviser (NG8)", async () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["firm-setup"]));
+    renderFees(adviser(), shell, "/reports", serve);
+    expect(await screen.findByRole("link", { name: "Reports" })).toBeInTheDocument();
+
+    toggleRail();
+
+    expect(shownNav()).toEqual(adviserNav);
+  });
+});
+
+describe("ShellLayout user menu (adviser-portal-nav-groups NG9, NG10)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    startEndSession.mockReset();
+  });
+
+  function userButton(name: string) {
+    return screen.queryByRole("button", { name });
+  }
+
+  it("opens a menu with Profile and Sign out from the user's name (NG9)", async () => {
+    renderShell(user());
+
+    expect(userButton("Pat Admin")).toBeInTheDocument();
+    expect(screen.queryByText("Sign out")).not.toBeInTheDocument();
+    expect(screen.queryByText("Profile")).not.toBeInTheDocument();
+
+    fireEvent.click(userButton("Pat Admin")!);
+
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Profile", "Sign out"]);
+    expect(within(menu).getByRole("menuitem", { name: "Profile" })).toHaveAttribute("href", "/profile");
+  });
+
+  it("opens the Profile page from the menu (NG9, NG11)", async () => {
+    renderShell(user());
+    expect(userButton("Pat Admin")).toBeInTheDocument();
+
+    fireEvent.click(userButton("Pat Admin")!);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Profile" }));
+
+    expect(await screen.findByText("profile")).toBeInTheDocument();
+  });
+
+  it("starts the end of the session once from Sign out in the menu (NG9, C13)", async () => {
+    renderShell(user());
+    expect(userButton("Pat Admin")).toBeInTheDocument();
+
+    fireEvent.click(userButton("Pat Admin")!);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
 
     expect(startEndSession).toHaveBeenCalledOnce();
   });
+
+  it.each([
+    ["TenantAdmin", user(), 24],
+    ["Adviser", user({ role: "adviser", name: "Sam Reed" }), 13],
+  ] as const)("has no Profile item in the nav and no Sign out button in the header for %s (NG9)", (_label, me, items) => {
+    renderShell(me);
+
+    expect(userButton(me.name)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Profile" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link")).toHaveLength(items);
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+  });
+
+  it("offers a leftover session of another role Sign out only (NG9)", async () => {
+    renderShell(user({ role: "systemAdmin", name: "System Admin", tenantId: null, tenantCode: null }), false);
+    expect(userButton("System Admin")).toBeInTheDocument();
+
+    fireEvent.click(userButton("System Admin")!);
+
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Sign out"]);
+  });
+
+  it("keeps the firm's name, the tenant code, the role and the theme toggle in the header (NG10)", () => {
+    renderShell(user());
+
+    const header = screen.getByRole("banner");
+    expect(within(header).getByText("North Advisory")).toBeInTheDocument();
+    expect(within(header).getByText("north-advisory")).toBeInTheDocument();
+    expect(within(header).getByText("tenantAdmin")).toBeInTheDocument();
+    expect(within(header).getByRole("button", { name: "Toggle theme" })).toBeInTheDocument();
+    expect(within(header).queryByRole("button", { name: "Pat Admin" })).toBeInTheDocument();
+  });
 });
+

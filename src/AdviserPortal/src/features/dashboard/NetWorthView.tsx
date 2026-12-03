@@ -3,12 +3,21 @@ import { Link } from "react-router";
 import { Muted, Section } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { ByCurrencyTable } from "@/features/dashboard/ByCurrencyTable";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
-import type { FoldedTotal, NetWorth } from "@/features/dashboard/dashboardApi";
-import { notFoldedReason } from "@/features/dashboard/valuationText";
-import { formatAmount } from "@/shared/format/money";
+import type { NetWorth, NetWorthCurrency } from "@/features/dashboard/dashboardApi";
+import { formatAmount, formatMoney } from "@/shared/format/money";
 
-export function NetWorthView({ data, chart }: { data: NetWorth; chart?: ReactNode }) {
+/** The decimal places of a currency, once the currencies have answered. */
+type Places = (code: string) => number | undefined;
+
+/**
+ * The tables of the Dashboard under its first row (adviser-portal-dashboard-work-first "Layout", rows 2 to 6). Every
+ * amount is written with the decimal places of its currency (WF14).
+ */
+export function NetWorthView({ data }: { data: NetWorth }) {
+  const catalogue = useGetCurrenciesQuery();
+  const places: Places = (code) => catalogue.data?.find((currency) => currency.code === code)?.decimalPlaces;
   const currencies = data.currencies;
   const byCustomer = data.breakdowns.byCustomer;
   const byAccountType = data.breakdowns.byAccountType;
@@ -17,19 +26,21 @@ export function NetWorthView({ data, chart }: { data: NetWorth; chart?: ReactNod
 
   return (
     <div className="flex flex-col gap-6">
-      {currencies.length === 0 ? <Muted>No balances.</Muted> : <CurrencyTable currencies={currencies} />}
-      {data.folded ? <FoldedLine folded={data.folded} /> : null}
+      <Section title="By currency">
+        {currencies.length === 0 ? <Muted>No balances.</Muted> : <ByCurrencyTable data={data} />}
+      </Section>
       <div className="grid gap-6 md:grid-cols-2">
         <CustodyFigure
           title="Funds under management"
           entry={byCustodyMode.find((row) => row.custodyMode === "Custodial")}
+          places={places}
         />
         <CustodyFigure
           title="External assets"
           entry={byCustodyMode.find((row) => row.custodyMode === "External")}
+          places={places}
         />
       </div>
-      {chart}
       <Section title="By customer">
         {byCustomer.length === 0 ? <Muted>None.</Muted> : (
           <TableCard>
@@ -48,11 +59,7 @@ export function NetWorthView({ data, chart }: { data: NetWorth; chart?: ReactNod
                     </Link>
                   </TableCell>
                   <TableCell>
-                    {row.currencies.map((currency) => (
-                      <span key={currency.currency} className="mr-3">
-                        <span>{currency.currency}</span> <span>{currency.net}</span>
-                      </span>
-                    ))}
+                    <NetList currencies={row.currencies} places={places} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -74,11 +81,7 @@ export function NetWorthView({ data, chart }: { data: NetWorth; chart?: ReactNod
                 <TableRow key={row.type}>
                   <TableCell>{row.type}</TableCell>
                   <TableCell>
-                    {row.currencies.map((currency) => (
-                      <span key={currency.currency} className="mr-3">
-                        <span>{currency.currency}</span> <span>{currency.net}</span>
-                      </span>
-                    ))}
+                    <NetList currencies={row.currencies} places={places} />
                   </TableCell>
                 </TableRow>
               ))}
@@ -92,8 +95,8 @@ export function NetWorthView({ data, chart }: { data: NetWorth; chart?: ReactNod
             <TableHeader>
               <TableRow>
                 <TableHead>Symbol</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Market value</TableHead>
+                <TableHead numeric>Quantity</TableHead>
+                <TableHead numeric>Market value</TableHead>
                 <TableHead>Currency</TableHead>
               </TableRow>
             </TableHeader>
@@ -101,8 +104,8 @@ export function NetWorthView({ data, chart }: { data: NetWorth; chart?: ReactNod
               {topHoldings.map((row) => (
                 <TableRow key={row.instrumentId}>
                   <TableCell>{row.symbol}</TableCell>
-                  <TableCell>{row.quantity}</TableCell>
-                  <TableCell>{row.marketValue}</TableCell>
+                  <TableCell numeric>{formatAmount(row.quantity)}</TableCell>
+                  <TableCell numeric>{formatAmount(row.marketValue, places(row.currency))}</TableCell>
                   <TableCell>{row.currency}</TableCell>
                 </TableRow>
               ))}
@@ -114,31 +117,16 @@ export function NetWorthView({ data, chart }: { data: NetWorth; chart?: ReactNod
   );
 }
 
-/**
- * D108: the per-currency net in the reporting currency at today's rates, with the currencies it leaves out. Not shown
- * when the only currency is the reporting currency.
- */
-function FoldedLine({ folded }: { folded: FoldedTotal }) {
-  const currencies = useGetCurrenciesQuery();
-  const lines = folded.currencies;
-  if (lines.length === 0 || (lines.length === 1 && lines[0].currency === folded.currency)) {
-    return null;
-  }
-
-  const places = currencies.data?.find((currency) => currency.code === folded.currency)?.decimalPlaces;
-  const left = lines.filter((line) => line.status !== "Folded");
-  return (
-    <div className="flex flex-col gap-1 text-sm">
-      <p>{`Total in ${folded.currency}: ${formatAmount(folded.total, places)} at today's exchange rates`}</p>
-      {folded.complete || left.length === 0 ? null : (
-        <Muted>{`Not counted: ${left.map((line) => `${line.currency} (${notFoldedReason(line)})`).join(", ")}`}</Muted>
-      )}
-    </div>
-  );
-}
-
 /** One custody mode's assets per currency (custody-mode-grouping D24, D25). */
-function CustodyFigure({ title, entry }: { title: string; entry?: NetWorth["breakdowns"]["byCustodyMode"][number] }) {
+function CustodyFigure({
+  title,
+  entry,
+  places,
+}: {
+  title: string;
+  entry?: NetWorth["breakdowns"]["byCustodyMode"][number];
+  places: Places;
+}) {
   return (
     <Section title={title}>
       {!entry || entry.currencies.length === 0 ? <Muted>None.</Muted> : (
@@ -146,14 +134,14 @@ function CustodyFigure({ title, entry }: { title: string; entry?: NetWorth["brea
           <TableHeader>
             <TableRow>
               <TableHead>Currency</TableHead>
-              <TableHead>Assets</TableHead>
+              <TableHead numeric>Assets</TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {entry.currencies.map((row) => (
               <TableRow key={row.currency}>
                 <TableCell>{row.currency}</TableCell>
-                <TableCell>{row.assets.total}</TableCell>
+                <TableCell numeric>{formatAmount(row.assets.total, places(row.currency))}</TableCell>
               </TableRow>
             ))}
           </TableBody>
@@ -163,6 +151,18 @@ function CustodyFigure({ title, entry }: { title: string; entry?: NetWorth["brea
   );
 }
 
+/**
+ * The net of an entry per currency. It is a list of amounts in several currencies, not one number, so it is aligned
+ * left; roadmap UI5 replaces it with one value in the reporting currency.
+ */
+function NetList({ currencies, places }: { currencies: NetWorthCurrency[]; places: Places }) {
+  return currencies.map((currency) => (
+    <span key={currency.currency} className="mr-3">
+      {formatMoney(currency.net, currency.currency, places(currency.currency))}
+    </span>
+  ));
+}
+
 function TableCard({ label, children }: { label?: string; children: ReactNode }) {
   return (
     <Card className="gap-0 py-0">
@@ -170,34 +170,5 @@ function TableCard({ label, children }: { label?: string; children: ReactNode })
         <Table aria-label={label}>{children}</Table>
       </CardContent>
     </Card>
-  );
-}
-
-function CurrencyTable({ currencies }: { currencies: NetWorth["currencies"] }) {
-  return (
-    <TableCard>
-      <TableHeader>
-        <TableRow>
-          <TableHead>Currency</TableHead>
-          <TableHead>Cash</TableHead>
-          <TableHead>Holdings</TableHead>
-          <TableHead>Assets</TableHead>
-          <TableHead>Liabilities</TableHead>
-          <TableHead>Net</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {currencies.map((row) => (
-          <TableRow key={row.currency}>
-            <TableHead>{row.currency}</TableHead>
-            <TableCell>{row.assets.cash}</TableCell>
-            <TableCell>{row.assets.holdings}</TableCell>
-            <TableCell>{row.assets.total}</TableCell>
-            <TableCell>{row.liabilities.total}</TableCell>
-            <TableCell>{row.net}</TableCell>
-          </TableRow>
-        ))}
-      </TableBody>
-    </TableCard>
   );
 }
