@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountsListPage } from "@/features/accounts/AccountsListPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
-import { chooseOption } from "@/test/chooseOption";
+import { chooseOption, openSelect } from "@/test/chooseOption";
 import { adviser, currencies, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -338,5 +338,67 @@ describe("AccountsListPage Status filter (accounts list AL2–AL4)", () => {
     await chooseOption("Status", "Closed");
     await waitFor(() => expect(router.state.location.search).toBe("?status=Closed"));
     await waitFor(async () => expect((await lastQuery(requests)).get("page")).toBe("1"));
+  });
+});
+
+describe("AccountsListPage Type and Custody filters (accounts list AL3, AL4)", () => {
+  beforeEach(() => stubBrowser("/accounts"));
+
+  it("offers All and the four account types, and sends type for one, kept in the address (AL3, AL4)", async () => {
+    const { requests, router } = openList();
+    await table();
+
+    await openSelect("Type");
+    expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual([
+      "All",
+      "Bank",
+      "Brokerage",
+      "Cash",
+      "Other",
+    ]);
+    await chooseOption("Type", "Bank");
+    await waitFor(() => expect(router.state.location.search).toBe("?type=Bank"));
+    await waitFor(async () =>
+      expect(params(await lastQuery(requests))).toEqual(["page=1", "pageSize=20", "status=Open", "type=Bank"]),
+    );
+
+    await chooseOption("Type", "All");
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+  });
+
+  it("offers All, Custodial and External, and sends custodyMode for one, kept in the address (AL3, AL4)", async () => {
+    const { requests, router } = openList();
+    await table();
+
+    await openSelect("Custody");
+    expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(["All", "Custodial", "External"]);
+    await chooseOption("Custody", "Custodial");
+    await waitFor(() => expect(router.state.location.search).toBe("?custodyMode=Custodial"));
+    await waitFor(async () => expect((await lastQuery(requests)).get("custodyMode")).toBe("Custodial"));
+  });
+
+  it("opens an address with every filter set and sends them together (AL3, AL4)", async () => {
+    const { requests } = openList("/accounts?type=Brokerage&custodyMode=External&status=Closed&unpaidFee=1&page=2");
+
+    await table();
+    expect(params(await lastQuery(requests))).toEqual([
+      "custodyMode=External",
+      "hasUnpaidAdvisoryFee=true",
+      "page=2",
+      "pageSize=20",
+      "status=Closed",
+      "type=Brokerage",
+    ]);
+    expect(screen.getByRole("combobox", { name: "Type" })).toHaveTextContent("Brokerage");
+    expect(screen.getByRole("combobox", { name: "Custody" })).toHaveTextContent("External");
+  });
+
+  it("reads a type or a custody mode it does not know as All, and sends nothing for it (AL4)", async () => {
+    const { requests } = openList("/accounts?type=Property&custodyMode=external");
+
+    await table();
+    expect(params(await lastQuery(requests))).toEqual(["page=1", "pageSize=20", "status=Open"]);
+    expect(screen.getByRole("combobox", { name: "Type" })).toHaveTextContent("All");
+    expect(screen.getByRole("combobox", { name: "Custody" })).toHaveTextContent("All");
   });
 });
