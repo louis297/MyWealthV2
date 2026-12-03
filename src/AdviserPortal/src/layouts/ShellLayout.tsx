@@ -1,5 +1,5 @@
-import type { ReactNode } from "react";
-import { LandmarkIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
+import { useState, type ReactNode } from "react";
+import { ChevronDownIcon, LandmarkIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useAppSelector } from "@/app/hooks";
 import { Badge } from "@/components/ui/badge";
@@ -31,7 +31,7 @@ import { useGetCustodyMovementsQuery } from "@/features/custodyMovements/custody
 import { useGetAdjustmentRequestsQuery } from "@/features/adjustmentRequests/adjustmentRequestsApi";
 import { useGetInKindTransfersQuery } from "@/features/inKindTransfers/inKindTransfersApi";
 import { ModeToggle } from "@/components/mode-toggle";
-import { type NavCount, visibleNavGroups } from "@/layouts/navGroups";
+import { type NavCount, readFoldedNavGroups, visibleNavGroups, writeFoldedNavGroups } from "@/layouts/navGroups";
 
 export function ShellLayout({ children }: { children?: ReactNode }) {
   const me = useAppSelector((state) => state.session.currentUser);
@@ -65,36 +65,7 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
           </div>
         </SidebarHeader>
         <SidebarContent>
-          {visibleNavGroups(role).map((group) => (
-            <SidebarGroup key={group.id} role="group" aria-label={group.label}>
-              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  {group.items.map((item) => {
-                    const Icon = item.icon;
-                    const count = item.count ? counts[item.count] : undefined;
-                    return (
-                      <SidebarMenuItem key={item.to}>
-                        <SidebarMenuButton
-                          render={<NavLink to={item.to} />}
-                          isActive={isNavActive(pathname, item.to)}
-                          tooltip={item.label}
-                        >
-                          <Icon />
-                          <span>{item.label}</span>
-                          {count ? (
-                            <Badge variant="count" className="ml-auto group-data-[collapsible=icon]:hidden">
-                              {count}
-                            </Badge>
-                          ) : null}
-                        </SidebarMenuButton>
-                      </SidebarMenuItem>
-                    );
-                  })}
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          ))}
+          <ShellNav role={role} pathname={pathname} counts={counts} />
           {canAccessProfile(role) ? (
             <SidebarGroup>
               <SidebarGroupContent>
@@ -138,6 +109,71 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
       </SidebarInset>
     </SidebarProvider>
   );
+}
+
+/** adviser-portal-nav-groups: the groups the user sees, each with a label that folds it. */
+function ShellNav({
+  role,
+  pathname,
+  counts,
+}: {
+  role: string | null | undefined;
+  pathname: string;
+  counts: Record<NavCount, number | undefined>;
+}) {
+  const [folded, setFolded] = useState(readFoldedNavGroups);
+
+  function toggle(id: string) {
+    const next = folded.includes(id) ? folded.filter((other) => other !== id) : [...folded, id];
+    setFolded(next);
+    writeFoldedNavGroups(next);
+  }
+
+  return visibleNavGroups(role).map((group) => {
+    const open = !folded.includes(group.id);
+    const listId = `nav-group-${group.id}`;
+    return (
+      <SidebarGroup key={group.id} role="group" aria-label={group.label}>
+        <SidebarGroupLabel
+          render={<button type="button" />}
+          aria-expanded={open}
+          aria-controls={listId}
+          onClick={() => toggle(group.id)}
+          className="w-full justify-between gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+        >
+          <span className="truncate">{group.label}</span>
+          <ChevronDownIcon className={open ? "transition-transform" : "-rotate-90 transition-transform"} />
+        </SidebarGroupLabel>
+        <SidebarGroupContent id={listId} hidden={!open}>
+          {open ? (
+            <SidebarMenu>
+              {group.items.map((item) => {
+                const Icon = item.icon;
+                const count = item.count ? counts[item.count] : undefined;
+                return (
+                  <SidebarMenuItem key={item.to}>
+                    <SidebarMenuButton
+                      render={<NavLink to={item.to} />}
+                      isActive={isNavActive(pathname, item.to)}
+                      tooltip={item.label}
+                    >
+                      <Icon />
+                      <span>{item.label}</span>
+                      {count ? (
+                        <Badge variant="count" className="ml-auto group-data-[collapsible=icon]:hidden">
+                          {count}
+                        </Badge>
+                      ) : null}
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                );
+              })}
+            </SidebarMenu>
+          ) : null}
+        </SidebarGroupContent>
+      </SidebarGroup>
+    );
+  });
 }
 
 function isNavActive(pathname: string, to: string) {

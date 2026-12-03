@@ -159,3 +159,24 @@ export function visibleNavGroups(role: string | null | undefined): NavGroup[] {
     .map((group) => ({ ...group, items: group.items.filter((item) => item.visible(role)) }))
     .filter((group) => group.items.length > 0);
 }
+
+/** NG4: where the browser keeps the ids of the folded groups, as a JSON list. Not a token, so `localStorage` is allowed. */
+export const navFoldedKey = "adviser-portal-nav-folded";
+
+/** NG4: the kept ids of the folded groups. A value that cannot be read, and an id that is no group, are ignored. */
+export function readFoldedNavGroups(): string[] {
+  try {
+    const kept: unknown = JSON.parse(localStorage.getItem(navFoldedKey) ?? "[]");
+    return Array.isArray(kept) ? navGroups.map((group) => group.id).filter((id) => kept.includes(id)) : [];
+  } catch {
+    return [];
+  }
+}
+
+export function writeFoldedNavGroups(ids: string[]) {
+  try {
+    localStorage.setItem(navFoldedKey, JSON.stringify(ids));
+  } catch {
+    // A browser that refuses storage keeps the state for this visit only.
+  }
+}
