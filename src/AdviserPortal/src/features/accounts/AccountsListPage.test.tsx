@@ -514,3 +514,39 @@ describe("AccountsListPage Clear filters and no row (accounts list AL5, AL10)", 
     expect(screen.queryByText(/^No (open )?account/)).not.toBeInTheDocument();
   });
 });
+
+describe("AccountsListPage parts and calls (accounts list AL1, AL12)", () => {
+  beforeEach(() => stubBrowser("/accounts"));
+
+  it("shows the heading, the filters in the order Search, Type, Custody, Status, Unpaid advisory fee, the table and the pager (AL1)", async () => {
+    openList();
+    const list = await table();
+
+    const parts = [
+      screen.getByRole("heading", { name: "Accounts" }),
+      screen.getByRole("textbox", { name: "Search" }),
+      screen.getByRole("combobox", { name: "Type" }),
+      screen.getByRole("combobox", { name: "Custody" }),
+      screen.getByRole("combobox", { name: "Status" }),
+      screen.getByRole("checkbox", { name: "Unpaid advisory fee" }),
+      list,
+      screen.getByRole("button", { name: "Next" }),
+    ];
+    for (let index = 1; index < parts.length; index++) {
+      expect(parts[index - 1].compareDocumentPosition(parts[index]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    }
+  });
+
+  it.each([
+    ["a TenantAdmin", feeUser()],
+    ["an Adviser", adviser()],
+  ])("sends GET /accounts and GET /currencies and no other call for %s (AL11, AL12)", async (_who, me) => {
+    const { requests } = openList("/accounts", undefined, me);
+    await table();
+    await screen.findByText("1,250.50");
+
+    const paths = requests.map((request) => `${request.method} ${new URL(request.url).pathname}`);
+    expect([...new Set(paths)].sort()).toEqual(["GET /api/accounts", "GET /api/currencies"]);
+    expect(requestsTo(requests, "GET", "/accounts")).toHaveLength(1);
+  });
+});
