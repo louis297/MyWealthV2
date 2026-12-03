@@ -173,7 +173,7 @@ describe("PlaceOrderPage side (PO2)", () => {
     await chooseInstrument("ACME.SIM Acme Holdings USD");
     typeQuantity("10");
     expect(await screen.findByText(buySentence)).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
     expect(await screen.findByRole("button", { name: "Confirm order" })).toBeInTheDocument();
 
     await chooseSide("Sell");
@@ -283,7 +283,7 @@ describe("PlaceOrderPage instrument list (PO3–PO5, PO18)", () => {
 
     const message = await screen.findByText(refusal);
     expect(screen.getByRole("listbox").compareDocumentPosition(message) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(screen.getByRole("button", { name: "Review" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Review order" })).toBeDisabled();
   });
 
   it("sends the six calls of the page and none for a key typed in the Instrument field", async () => {
@@ -296,7 +296,7 @@ describe("PlaceOrderPage instrument list (PO3–PO5, PO18)", () => {
     await chooseInstrument("ACME.SIM Acme Holdings USD");
     typeQuantity("10");
     await screen.findByText(buySentence);
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
     fireEvent.click(await screen.findByRole("button", { name: "Confirm order" }));
     await screen.findByText("Order page");
 
@@ -348,6 +348,66 @@ describe("PlaceOrderPage what the account holds (PO6)", () => {
   });
 });
 
+function orderInWords(text: string) {
+  return screen.queryByText((_, element) => element?.tagName === "P" && element.textContent === text);
+}
+
+describe("PlaceOrderPage footer (PO8, PO9)", () => {
+  beforeEach(() => stubBrowser(path));
+
+  it("has Cancel, a link to the account, and Review order, disabled with no preview and no words", async () => {
+    renderFees(me, routes, path, serve());
+
+    const cancel = await screen.findByRole("link", { name: "Cancel" });
+    expect(cancel).toHaveAttribute("href", `/accounts/${accountId}`);
+    const review = screen.getByRole("button", { name: "Review order" });
+    expect(review).toBeDisabled();
+    expect(cancel.compareDocumentPosition(review) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText(/^Buy \d/)).not.toBeInTheDocument();
+  });
+
+  it("says a buy in words beside Review order while the page holds its preview", async () => {
+    renderFees(me, routes, path, serve());
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    typeQuantity("10");
+
+    await screen.findByText(buySentence);
+    const words = orderInWords("Buy 10 ACME.SIM, about 1,000.00 USD");
+    expect(words).toBeInTheDocument();
+    expect(within(words!).getByText("10 ACME.SIM").tagName).toBe("STRONG");
+    expect(within(words!).getByText("1,000.00 USD").tagName).toBe("STRONG");
+    expect(screen.getByRole("button", { name: "Review order" })).toBeEnabled();
+
+    typeQuantity("0.50");
+    expect(orderInWords("Buy 10 ACME.SIM, about 1,000.00 USD")).not.toBeInTheDocument();
+    expect(await screen.findByText((_, element) => element?.tagName === "P" && element.textContent === "Buy 0.5 ACME.SIM, about 1,000.00 USD"))
+      .toBeInTheDocument();
+  });
+
+  it("says a sell in words", async () => {
+    renderFees(me, routes, path, serve({ preview: () => json(sellPreview) }));
+
+    await chooseSide("Sell");
+    await chooseInstrument("ACME.SIM Acme Holdings 60 available");
+    typeQuantity("10");
+
+    await screen.findByText(sellSentence);
+    expect(orderInWords("Sell 10 ACME.SIM, about 1,000.00 USD")).toBeInTheDocument();
+  });
+
+  it("has no words after a 400", async () => {
+    renderFees(me, routes, path, serve({ preview: () => problem(400, { errors: { Quantity: ["Too much."] } }) }));
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    typeQuantity("100");
+
+    await screen.findByText("Too much.");
+    expect(screen.queryByText(/^Buy \d/)).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Review order" })).toBeDisabled();
+  });
+});
+
 describe("PlaceOrderPage preview and order (orders D70; PO7, PO10)", () => {
   beforeEach(() => stubBrowser(path));
 
@@ -357,7 +417,7 @@ describe("PlaceOrderPage preview and order (orders D70; PO7, PO10)", () => {
     await screen.findByRole("radiogroup", { name: "Side" });
     expect(screen.queryByLabelText(/Price/)).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Booked at")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Review" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Review order" })).toBeDisabled();
     await chooseInstrument("ACME.SIM Acme Holdings USD");
     typeQuantity("10");
     fireEvent.change(screen.getByLabelText("Memo"), { target: { value: "Monthly top-up" } });
@@ -365,7 +425,7 @@ describe("PlaceOrderPage preview and order (orders D70; PO7, PO10)", () => {
     expect(await screen.findByText(buySentence)).toBeInTheDocument();
     expect(await body(requestsTo(requests, "POST", "/orders/preview")[0]))
       .toEqual({ accountId, instrumentId: acmeId, side: "Buy", quantity: 10 });
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
 
     expect(await screen.findByText("The broker fills at the market price, not above 105.00.")).toBeInTheDocument();
     expect(screen.getAllByText(buySentence)).toHaveLength(2);
@@ -386,7 +446,7 @@ describe("PlaceOrderPage preview and order (orders D70; PO7, PO10)", () => {
 
     expect(await screen.findByText(sellSentence)).toBeInTheDocument();
     expect((await body(requestsTo(requests, "POST", "/orders/preview")[0])).side).toBe("Sell");
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
     expect(await screen.findByText("The broker fills at the market price, not below 95.00.")).toBeInTheDocument();
   });
 
@@ -398,7 +458,7 @@ describe("PlaceOrderPage preview and order (orders D70; PO7, PO10)", () => {
     typeQuantity("100");
 
     expect(await screen.findByText(refusal)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Review" })).toBeDisabled();
+    expect(screen.getByRole("button", { name: "Review order" })).toBeDisabled();
     expect(screen.queryByRole("button", { name: "Confirm order" })).not.toBeInTheDocument();
   });
 
@@ -409,7 +469,7 @@ describe("PlaceOrderPage preview and order (orders D70; PO7, PO10)", () => {
     await chooseInstrument("ACME.SIM Acme Holdings USD");
     typeQuantity("10");
     await screen.findByText(buySentence);
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
     fireEvent.click(await screen.findByRole("button", { name: "Confirm order" }));
 
     expect(await screen.findByText(refusal)).toBeInTheDocument();
