@@ -39,24 +39,24 @@ public static class DemoCatalog
 
     public static IReadOnlyList<DemoInstrument> Instruments { get; } =
     [
-        new("VTI", "Vanguard Total Stock Market ETF", "USD", "US", FifTreatment.Attributing),
-        new("AAPL", "Apple Inc.", "USD", "US", FifTreatment.Attributing),
-        new("MSFT", "Microsoft Corporation", "USD", "US", FifTreatment.Attributing),
-        new("AIA", "Auckland International Airport", "NZD", "NZ", FifTreatment.NotForeign),
-        new("FPH", "Fisher & Paykel Healthcare", "NZD", "NZ", FifTreatment.NotForeign),
-        new("MEL", "Meridian Energy", "NZD", "NZ", FifTreatment.NotForeign),
-        new("BHP", "BHP Group", "AUD", "AU", FifTreatment.ExemptAsxListed, AsxNote),
-        new("CBA", "Commonwealth Bank of Australia", "AUD", "AU", FifTreatment.ExemptAsxListed, AsxNote),
-        new("WOW", "Woolworths Group", "AUD", "AU", FifTreatment.ExemptAsxListed, AsxNote),
-        new("SAP", "SAP SE", "EUR", "DE", FifTreatment.Attributing),
-        new("AIR", "Airbus SE", "EUR", "NL", FifTreatment.Attributing),
-        new("OR", "L'Oréal", "EUR", "FR", FifTreatment.Attributing),
-        new("SHEL", "Shell plc", "GBP", "GB", FifTreatment.Attributing),
-        new("HSBA", "HSBC Holdings", "GBP", "GB", FifTreatment.Attributing),
-        new("ULVR", "Unilever", "GBP", "GB", FifTreatment.Attributing),
-        new("7203", "Toyota Motor", "JPY", "JP", FifTreatment.Attributing),
-        new("6758", "Sony Group", "JPY", "JP", FifTreatment.Attributing),
-        new("9984", "SoftBank Group", "JPY", "JP", FifTreatment.Attributing)
+        new("VTI", "Vanguard Total Stock Market ETF", "USD", "US", FifTreatment.Attributing, 0m),
+        new("AAPL", "Apple Inc.", "USD", "US", FifTreatment.Attributing, 0m),
+        new("MSFT", "Microsoft Corporation", "USD", "US", FifTreatment.Attributing, 0m),
+        new("AIA", "Auckland International Airport", "NZD", "NZ", FifTreatment.NotForeign, 0m),
+        new("FPH", "Fisher & Paykel Healthcare", "NZD", "NZ", FifTreatment.NotForeign, 0m),
+        new("MEL", "Meridian Energy", "NZD", "NZ", FifTreatment.NotForeign, 0m),
+        new("BHP", "BHP Group", "AUD", "AU", FifTreatment.ExemptAsxListed, 0m, AsxNote),
+        new("CBA", "Commonwealth Bank of Australia", "AUD", "AU", FifTreatment.ExemptAsxListed, 0m, AsxNote),
+        new("WOW", "Woolworths Group", "AUD", "AU", FifTreatment.ExemptAsxListed, 0m, AsxNote),
+        new("SAP", "SAP SE", "EUR", "DE", FifTreatment.Attributing, 0m),
+        new("AIR", "Airbus SE", "EUR", "NL", FifTreatment.Attributing, 0m),
+        new("OR", "L'Oréal", "EUR", "FR", FifTreatment.Attributing, 0m),
+        new("SHEL", "Shell plc", "GBP", "GB", FifTreatment.Attributing, 0m),
+        new("HSBA", "HSBC Holdings", "GBP", "GB", FifTreatment.Attributing, 0m),
+        new("ULVR", "Unilever", "GBP", "GB", FifTreatment.Attributing, 0m),
+        new("7203", "Toyota Motor", "JPY", "JP", FifTreatment.Attributing, 0m),
+        new("6758", "Sony Group", "JPY", "JP", FifTreatment.Attributing, 0m),
+        new("9984", "SoftBank Group", "JPY", "JP", FifTreatment.Attributing, 0m)
     ];
 
     /// <summary>
@@ -93,4 +93,5 @@ public sealed record DemoInstrument(
     string QuoteCurrency,
     string IssuerCountry,
     FifTreatment Treatment,
+    decimal OpeningPrice,
     string? Note = null);
