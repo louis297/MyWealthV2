@@ -96,9 +96,13 @@ describe("theme tokens", () => {
     expect(theme.get("--text-data")).toBe("var(--text-data)");
   });
 
-  it("keeps the second to fifth chart colours (VL1)", () => {
+  it("gives the second chart colour, the second part of a parts bar, a value in each set (VL1, net worth parts NP5)", () => {
+    expect(sets.light.get("--chart-2")).toBe("#B8C4CC");
+    expect(sets.dark.get("--chart-2")).toBe("#56657A");
+  });
+
+  it("keeps the third to fifth chart colours (VL1)", () => {
     for (const tokens of Object.values(sets)) {
-      expect(tokens.get("--chart-2")).toBe("oklch(0.556 0 0)");
       expect(tokens.get("--chart-3")).toBe("oklch(0.439 0 0)");
       expect(tokens.get("--chart-4")).toBe("oklch(0.371 0 0)");
       expect(tokens.get("--chart-5")).toBe("oklch(0.269 0 0)");
