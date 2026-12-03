@@ -51,7 +51,7 @@ export function ReportSchedules({
   /** The schedules of the firm too, with the column For (PS25). */
   withFirm?: boolean;
 }) {
-  const own = useGetReportSchedulesQuery({ scope });
+  const own = useGetReportSchedulesQuery({ scope, customerId });
   const firm = useGetReportSchedulesQuery({ scope: "Tenant" }, { skip: !withFirm });
   const schedules = {
     data: own.data ? [...own.data, ...(withFirm ? (firm.data ?? []) : [])] : undefined,
@@ -69,13 +69,7 @@ export function ReportSchedules({
     if (!item.parameters || typeof item.cron !== "string") {
       return false;
     }
-    if (filterId && item.reportId !== filterId) {
-      return false;
-    }
-    if (customerId && item.parameters.customerId !== customerId) {
-      return false;
-    }
-    return true;
+    return !filterId || item.reportId === filterId;
   });
 
   function reportName(id: string) {

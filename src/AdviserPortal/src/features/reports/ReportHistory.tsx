@@ -15,7 +15,16 @@ import { parametersSummary, reportExecutionStatusTone, reportFor } from "@/featu
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
 
-export function ReportHistory({ scope, withFirm = false }: { scope: ReportScope; withFirm?: boolean }) {
+export function ReportHistory({
+  scope,
+  customerId,
+  withFirm = false,
+}: {
+  scope: ReportScope;
+  /** The runs of this Customer only (reports R18; adviser-portal-page-structure PS24). */
+  customerId?: string;
+  withFirm?: boolean;
+}) {
   const [page, setPage] = useState(1);
   const [reportId, setReportId] = useState("");
   const [shown, setShown] = useState<ReportScope>(scope);
@@ -24,7 +33,7 @@ export function ReportHistory({ scope, withFirm = false }: { scope: ReportScope;
   // PS25: the runs are read by scope and are paged, so a TenantAdmin of a firm with a report of its own chooses one.
   const forFilter = withFirm && hasFirmReport(firm.data);
   const catalog = useGetReportsQuery({ scope: shown });
-  const history = useGetReportExecutionsQuery({ scope: shown, page, reportId: reportId || undefined });
+  const history = useGetReportExecutionsQuery({ scope: shown, page, reportId: reportId || undefined, customerId });
   const rows = history.data?.items ?? [];
 
   function reportName(id: string) {

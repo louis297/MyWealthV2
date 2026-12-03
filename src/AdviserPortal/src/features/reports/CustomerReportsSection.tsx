@@ -45,7 +45,7 @@ export function CustomerReportsSection({ customerId }: { customerId: string }) {
         customerId={customerId}
         role={role}
       />
-      <ReportHistory scope="Customer" />
+      <ReportHistory scope="Customer" customerId={customerId} />
     </ReportCatalog>
   );
 }
