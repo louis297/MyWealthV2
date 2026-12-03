@@ -106,6 +106,8 @@ export function PlaceOrderPage() {
       name: item.name,
       note: `${item.availableQuantity ?? item.quantity} available`,
     }));
+  const chosen = rows.find((row) => row.id === instrumentId);
+  const holding = held.find((item) => item.instrumentId === instrumentId);
 
   function change(apply: () => void) {
     apply();
@@ -156,6 +158,12 @@ export function PlaceOrderPage() {
             <FieldError messages={fields.instrumentid} />
             <TextField id="order-quantity" label="Quantity" inputMode="decimal" value={quantity} required
               onChange={(event) => change(() => setQuantity(event.target.value))} />
+            {chosen ? (
+              // adviser-portal-place-order PO6.
+              <Muted>
+                {holding ? `You hold ${holding.quantity} ${chosen.symbol} in this account.` : `You hold no ${chosen.symbol} in this account.`}
+              </Muted>
+            ) : null}
             <FieldError messages={fields.quantity} />
             {preview ? <p className="text-muted-foreground text-sm">{previewSentence(side, preview, places(preview.currency))}</p> : null}
             <TextField id="order-memo" label="Memo" value={memo} maxLength={200}
