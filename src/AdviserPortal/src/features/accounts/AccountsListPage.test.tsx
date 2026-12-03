@@ -1,11 +1,12 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, within } from "@testing-library/react";
+import { render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountsListPage } from "@/features/accounts/AccountsListPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
+import { chooseOption } from "@/test/chooseOption";
 import { adviser, currencies, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -267,5 +268,72 @@ describe("AccountsListPage cells (accounts list AL7–AL9)", () => {
     const [, open, shut] = screen.getAllByRole("row");
     expect(within(open).getByText("Open")).toHaveAttribute("data-tone", "done");
     expect(within(shut).getByText("Closed")).toHaveAttribute("data-tone", "neutral");
+  });
+});
+
+/** The query of the last GET /accounts, once the page has sent one. */
+async function lastQuery(requests: Request[]) {
+  await waitFor(() => expect(requestsTo(requests, "GET", "/accounts").length).toBeGreaterThan(0));
+  return new URL(requestsTo(requests, "GET", "/accounts").at(-1)!.url).searchParams;
+}
+
+/** The parameters of a query, as name=value, sorted. */
+function params(query: URLSearchParams) {
+  return [...query.entries()].map(([name, value]) => `${name}=${value}`).sort();
+}
+
+describe("AccountsListPage Status filter (accounts list AL2–AL4)", () => {
+  beforeEach(() => stubBrowser("/accounts"));
+
+  it("opens on the Open accounts: the call sends status=Open and no other filter (AL2)", async () => {
+    const { requests, router } = openList();
+
+    await table();
+    expect(params(await lastQuery(requests))).toEqual(["page=1", "pageSize=20", "status=Open"]);
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent("Open");
+    expect(router.state.location.search).toBe("");
+  });
+
+  it("sends status=Closed for Closed and no status for All, and keeps each in the address (AL3, AL4)", async () => {
+    const { requests, router } = openList();
+    await table();
+
+    await chooseOption("Status", "Closed");
+    await waitFor(() => expect(router.state.location.search).toBe("?status=Closed"));
+    await waitFor(async () => expect((await lastQuery(requests)).get("status")).toBe("Closed"));
+
+    await chooseOption("Status", "All");
+    await waitFor(() => expect(router.state.location.search).toBe("?status=All"));
+    await waitFor(async () => expect((await lastQuery(requests)).has("status")).toBe(false));
+
+    await chooseOption("Status", "Open");
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+    await waitFor(async () => expect((await lastQuery(requests)).get("status")).toBe("Open"));
+  });
+
+  it("opens an address with status=Closed on the Closed accounts (AL4)", async () => {
+    const { requests } = openList("/accounts?status=Closed", [closed]);
+
+    await screen.findByRole("link", { name: "Old savings" });
+    expect((await lastQuery(requests)).get("status")).toBe("Closed");
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent("Closed");
+  });
+
+  it("reads a status it does not know as Open (AL4)", async () => {
+    const { requests } = openList("/accounts?status=open");
+
+    await table();
+    expect((await lastQuery(requests)).get("status")).toBe("Open");
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent("Open");
+  });
+
+  it("shows page 1 after a change of the filter (AL4)", async () => {
+    const { requests, router } = openList("/accounts?page=3");
+
+    await table();
+    expect((await lastQuery(requests)).get("page")).toBe("3");
+    await chooseOption("Status", "Closed");
+    await waitFor(() => expect(router.state.location.search).toBe("?status=Closed"));
+    await waitFor(async () => expect((await lastQuery(requests)).get("page")).toBe("1"));
   });
 });

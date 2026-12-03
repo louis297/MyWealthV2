@@ -96,6 +96,8 @@ describe("the unpaid advisory fee on the forms and the accounts list (adviser-po
     );
     await waitFor(() => expect(screen.queryByRole("link", { name: "B Income" })).not.toBeInTheDocument());
     expect(requestsTo(requests, "GET", "/accounts")[0].url).not.toContain("hasUnpaidAdvisoryFee");
+    // adviser-portal-accounts-list AL2: the list holds the Open accounts, which are every account that owes.
+    expect(requestsTo(requests, "GET", "/accounts").at(-1)?.url).toContain("status=Open");
   });
 
   it("reads the filter from the address and says when no account owes (FA29)", async () => {
@@ -110,5 +112,6 @@ describe("the unpaid advisory fee on the forms and the accounts list (adviser-po
     expect(await screen.findByText("No account has an unpaid advisory fee.")).toBeInTheDocument();
     expect(screen.getByRole("checkbox", { name: "Unpaid advisory fee" })).toBeChecked();
     expect(requestsTo(requests, "GET", "/accounts")[0].url).toContain("hasUnpaidAdvisoryFee=true");
+    expect(requestsTo(requests, "GET", "/accounts")[0].url).toContain("status=Open");
   });
 });
