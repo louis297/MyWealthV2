@@ -20,11 +20,11 @@ related:
 
 Portal cut for how wide an input, a select and a button are. It is item **UI10** of [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md), step 10 of its §8. It owns the rows `CW` below. It owns no page: each page contract keeps its rows.
 
-The [visual language](adviser-portal-visual-language.md) set the height and the text size of a control and left its width to each page. No page decides it: a control takes the width of whatever holds it. So a date is as wide as a memo, a select with three options is as wide as the page, and the button of a form is as wide as its card. This file gives a control one of four widths by what it holds, and makes a button as wide as its words.
+The [visual language](adviser-portal-visual-language.md) set the height and the text size of a control and left its width to each page. No page decided it: a control took the width of whatever held it. So a date was as wide as a memo, a select with three options as wide as the page, and the button of a form as wide as its card. This file gives a control one of four widths by what it holds, and makes a button as wide as its words.
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix.
 
-**Status is `accepted`** (2026-12-04). It is the build contract of UI10, with the [visual language](adviser-portal-visual-language.md) for every other measure. It has not landed: "Passes landed" says what has. "Points confirmed" lists what this file decides.
+**Status is `accepted`** (2026-12-04), landed 2026-12-04, every pass of "Passes landed". It is the build contract of UI10, with the [visual language](adviser-portal-visual-language.md) for every other measure. "Points confirmed" lists what this file decides.
 
 ## What was measured
 
@@ -41,7 +41,7 @@ Forty pages were drawn in a browser at a window of 1,440 px, where a page is 1,1
 
 Six pages did not draw a control with these fixtures and were not measured: New transaction, Withdraw, Close account, the customer page, the Dashboard and the ledger check.
 
-Three causes, by reading the code:
+Three causes, by reading the code before this cut:
 
 1. **A width that a page asks for is not applied.** Thirteen of the 16 filter bars pass a width to the field (`className="w-56"`, 224 px), and one, the corporate actions list, passes none. `Field` gives each of its children the full width by a child selector, and that selector wins over the class on the control. The page asks for 224 px and the control is drawn at 1,144 px. The field itself is also full width, so each filter takes a line of its own. The accounts list and the advisory fee days of an account are right because they put each field in a `div` that has the width.
 2. **A button that is a direct child of a form is stretched.** The forms are a column (`flex flex-col`), and a column stretches each child to its width. Eleven buttons of feature code carry `self-start` and two carry `w-fit` to undo this, each in its page.
@@ -184,14 +184,14 @@ Where the rules live, so that a page does not write a width.
 | --- | --- |
 | `TextField`, `SelectField` (`components/portal.tsx`) | Take `width`: `short`, `standard`, `long` or `full`. With none, `standard`. The field has `data-width` with the value |
 | `Field` (`components/ui/field.tsx`) | Takes `width` in the same way, for a field that feature code builds itself (the fee schedule forms and the two previews). It no longer gives every child the full width |
-| `FieldRow` (`components/portal.tsx`), new | A row of fields, with `data-slot="field-row"` |
+| `FieldRow` (`components/portal.tsx`), new | A row of fields, with `data-slot="field-row"`. From 640 px it moves each child that is not a field (a button, a link drawn as a button) down to the line of the controls |
 | `FilterBar` (`components/portal.tsx`) | Has `data-slot="filter-bar"`. Its fields need no wrapper |
 | `FormActions` (`components/portal.tsx`), new | The row of actions of a form, with `data-slot="form-actions"` |
-| `Button` (`components/ui/button.tsx`) | As wide as its content by default |
+| `Button` (`components/ui/button.tsx`) | As wide as its content by default. It writes its size as `data-size`, which the tests of CW8 read |
 | `Textarea` (`components/ui/textarea.tsx`) | At most 480 px wide |
 | `Page` (`components/portal.tsx`) | A cap makes the page narrower from the right |
 
-The four measures are named in one place, the `Field` component.
+The four measures are named in one place, the `Field` component. Its control is an `Input`, a `SelectTrigger`, or an element of feature code marked `data-control`: the list of instruments of Place order and the file input of the migration batch form.
 
 **Feature code names no fixed width.** No file under `src/features` has a class that sets a fixed width (`w-56`, `w-[14rem]` and the like), and no `Button` of feature code has a width class or `self-start`. `w-full`, `w-fit`, `w-auto`, `min-w-*` and `max-w-*` on an element that is not a control are not part of the rule: they are layout. Today feature code has 27 fixed widths, every one on a field or around one.
 
@@ -244,15 +244,17 @@ CW1, CW6, CW9, CW10 and CW12 hold from the first landing. The other rows hold fo
 
 ## Tests
 
-Portal tests assert the meaning, never a class or a size in pixels: the test environment has no layout.
+Portal tests assert the meaning, never a class or a size in pixels: the test environment has no layout. The portal tests of `src/AdviserPortal` are the executable form of these rules. Each block is in the test file of its page and is named after the rows it asserts ("adviser-portal-control-widths CW2, CW5" and the like):
 
-- CW1 in a test of the shared fields: the default, and each value of `width`.
-- CW2 and CW3 by one test per form and per filter bar, with a helper that reads the fields of a page as pairs of label and `data-width`. The test names the fields that are not `standard`; every other field is `standard`.
-- CW4 and CW5 in the same tests: the fields of a row share one `field-row`, and each action of a form is inside its `form-actions`.
-- CW12 by a test that reads the sources, as `src/noColour.test.ts` and `src/statusTone.test.ts` do. It names the file and the line. Until the seventh pass lands it holds the list of the folders not passed yet, and each pass removes its folders.
-- CW13 by every other portal test, unchanged.
+| Rows | Where |
+| --- | --- |
+| CW1 | `components/FieldWidth.test.tsx`: the default and each value of `width` on `TextField`, `SelectField` and `Field` |
+| `FieldRow`, `FormActions`, the filter bar | `components/FieldRow.test.tsx`: the slot of each, with its fields and buttons inside |
+| CW2–CW5, CW8 | One test per form and per filter bar, in the test file of its page, with the helpers of `src/test/fieldWidths.ts`: `notStandard` reads the fields of a form as pairs of label and `data-width` and names those that are not `standard`; `fieldRows` the labels and buttons of each `field-row`; `formActions` the words of the buttons of each `form-actions`; `filterBar` the fields of the bar that are not its direct children, and those that are not `standard`. A row's button is read by its `data-size` |
+| CW12 | `src/controlWidth.test.ts`, which reads every source under `src/features` that is not a test, as `src/statusTone.test.ts` does, and names the file and the line of a fixed width class, and of a `Button` with a width class or `self-start` |
+| CW13 | Every other portal test, unchanged |
 
-Not asserted by a test: CW6, CW7, CW9, CW10 and every measure. Each landing is looked at in the browser before it lands: the forms and the lists of the group, at a wide and a narrow window, in both themes, as a TenantAdmin. The widths of the controls are read from the page again, as in "What was measured", and no control of a page with a form or a filter is wider than 480 px.
+Not asserted by a test: CW6, CW7, CW9, CW10, CW11 and every measure. Each landing was looked at in a browser before it landed (2026-12-04): the forms and the lists of the group, at 1,440 px and 600 px, in both themes, as a TenantAdmin, with the calls answered from fixtures. The widths of the controls were read from the page again, as in "What was measured".
 
 ---
 
@@ -265,7 +267,11 @@ What a reader of the plan should know.
 - **A select is a `button` element.** A rule or a style for "every button" would also make a select as wide as its words. CW6 names the select for this reason.
 - **A help text inside a narrow field wraps at the width of the control.** The trade fee schedule form has its help under "Effective from" inside the field. At 160 px it takes six lines. This is why CW7 frees the sentences under a field.
 - **80 of the 173 buttons of feature code are the small size (24 px), and a control is 28 px.** Beside an input the two heights show. CW8 mends the buttons of a row; one size for the others is left open.
-- **The report forms of `/reports` and of the customer page were not drawn**, because the fixtures had no report. Their fields and their "Generate" button are written like the others and follow the same rules.
+- **The report forms of `/reports` and of the customer page were not drawn**, because the fixtures had no report. Their fields and their "Generate" button are written like the others and follow the same rules. They were drawn when pass 1 landed, with a report in the fixtures.
+- **A portfolio line does not fit the cap of New portfolio.** An instrument (320 px) and a weight (160 px) with the 12 px between them are 492 px; the card of a page capped at 512 px holds 478 px. So on New portfolio the weight is under the instrument, as a row with no room does. The page of a portfolio has no cap, and its lines are one row each. "One set of caps" in "Still open" would decide it.
+- **A filter of a list that is not in a filter bar stays `standard`.** The schedules and the history of `/reports` filter by a report with a select above the list, not in a `FilterBar`; it is `standard`, as a filter is, and not `long`, as a select of reports in a form is.
+- **No dialog holds a `TextField` or a `SelectField`.** Every field of a dialog is a text area, which is as wide as the dialog up to 480 px. "A field in a dialog is `full`" had no case.
+- **An existing test and the suite are not safe under load, before and after this cut.** "lists the movements in suspense by default" of custody movements finds its table before the rows arrive, and failed in two full runs during this cut while it passed alone every time; it now runs before the filter test of its file, in its old place. A full run of the portal suite also reports, in about one run in two, an unhandled jsdom error ("Cannot read properties of null (reading '_location')") from a test file that changes from run to run, which the run before this cut reports as well. Neither comes from a test of this file, and neither was mended here.
 
 ---
 
@@ -313,22 +319,3 @@ Made when this file was accepted (2026-12-04), but for the last row, which is ma
 | [docs/README.md](../README.md) | The roadmap row: UI10 accepted |
 | [glossary.md](../glossary.md) | Control width |
 | This file, with each pass | "Passes landed": the date of the pass |
-
----
-
-## Suggested commits
-
-One behaviour per cycle: a failing test, then the change.
-
-1. The shared components:
-   1. `width` and `data-width` on `TextField`, `SelectField` and `Field`, with the four measures (CW1, CW10).
-   2. `FieldRow`, `FormActions` and the slot of `FilterBar`.
-   3. The defaults that no test can read, as one change looked at in the browser: `Button`, `Textarea`, `Page`, and the sentences under a field (CW6, CW7, CW9).
-   4. The source test, with every folder in its list (CW12).
-   5. Landing: the full suite, the forty pages measured again.
-2. For each pass:
-   1. The widths of the fields and the filters of the group (CW2, CW3).
-   2. Its rows and its actions (CW4, CW5, CW8), and in pass 2 the cap of Transfer and Convert (CW11).
-   3. Its folders out of the list of the source test (CW12).
-   4. Landing of the pass: the Adviser Portal suite, the pages of the group looked at in the browser, "Passes landed".
-3. After the seventh pass: the source test holds no list, and the full suite.
