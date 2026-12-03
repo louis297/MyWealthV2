@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { Messages, Muted, Page, PageHeading, SelectField, TextField } from "@/components/portal";
+import { Messages, Muted, Page, PageHeading, SegmentedField, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -30,6 +30,8 @@ export function previewSentence(side: string, preview: OrderPreview, places: num
 export function limitSentence(side: string, preview: OrderPreview) {
   return `The broker fills at the market price, not ${side === "Buy" ? "above" : "below"} ${formatAmount(preview.priceLimit, 2)}.`;
 }
+
+const sides = [{ value: "Buy", label: "Buy" }, { value: "Sell", label: "Sell" }];
 
 /** D70: place a market order on a Custodial account. No price and no booked-at input. */
 export function PlaceOrderPage() {
@@ -135,11 +137,8 @@ export function PlaceOrderPage() {
       <Card>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={(event: FormEvent) => { event.preventDefault(); setReviewing(true); }}>
-            <SelectField id="order-side" label="Side" value={side}
-              onChange={(event) => change(() => { setSide(event.target.value || "Buy"); setInstrumentId(""); })}>
-              <SelectItem value="Buy">Buy</SelectItem>
-              <SelectItem value="Sell">Sell</SelectItem>
-            </SelectField>
+            <SegmentedField id="order-side" label="Side" value={side} options={sides}
+              onChange={(next) => change(() => { setSide(next); setInstrumentId(""); setSearch(""); })} />
             {side === "Buy" ? (
               <TextField id="order-instrument-search" label="Search instruments" value={search}
                 onChange={(event) => setSearch(event.target.value)} />
