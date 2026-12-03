@@ -10,6 +10,7 @@ import { ReportsPage } from "@/features/reports/ReportsPage";
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { formActions, notStandard } from "@/test/fieldWidths";
 import { numericColumns, numericOnly } from "@/test/numeric";
 
 const usdId = "bbbbbbbb-0000-0000-0000-000000000001";
@@ -349,6 +350,16 @@ describe("Firm reports on the Reports tab (D52)", () => {
       reportId: bankReportId,
       parameters: { clientMoneyAccountId: usdId },
     });
+  });
+
+  it("gives the firm report and the client money account long fields, with the action a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderFees(feeUser(), routes, "/reports", reports);
+
+    const section = (await screen.findByRole("heading", { name: "Firm reports" })).closest("section") as HTMLElement;
+    await chooseOption("Firm report", "Bank reconciliation");
+    const form = (await within(section).findByRole("button", { name: "Generate now" })).closest("form") as HTMLElement;
+    expect(notStandard(section)).toEqual({ "Firm report": "long", "Client money account": "long" });
+    expect(formActions(form)).toEqual([["Generate now"]]);
   });
 
   it("does not show Firm reports to an Adviser", async () => {

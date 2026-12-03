@@ -7,6 +7,7 @@ import { ReportsPage } from "@/features/reports/ReportsPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 const customerTransactions = {
   id: "8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11",
@@ -872,5 +873,70 @@ describe("ReportsPage status of a run (adviser-portal-page-pass PP2, PP3)", () =
     expect(await screen.findByText("Queued")).toHaveAttribute("data-tone", "progress");
     expect(screen.getByText("Succeeded")).toHaveAttribute("data-tone", "done");
     expect(screen.getByText("Failed")).toHaveAttribute("data-tone", "failed");
+  });
+});
+
+describe("ReportsPage control widths (adviser-portal-control-widths CW2, CW5)", () => {
+  const sam = {
+    id: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa",
+    tenantId: "22222222-2222-2222-2222-222222222222",
+    name: "Sam Reed",
+    email: "sam@north.example",
+    status: "active",
+    rowVersion: "AAAA",
+    created: "2026-09-14T00:00:00+00:00",
+  };
+
+  function serve(url: string, method: string) {
+    if (url.includes("/reports/schedules") && method === "GET") {
+      return json([]);
+    }
+    if (url.includes("/reports/executions") && method === "GET") {
+      return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+    }
+    if (url.includes("/api/reports") && method === "GET") {
+      return json([adviserBalances]);
+    }
+    if (url.includes("/users/advisers") && method === "GET") {
+      return json({ items: [sam], page: 1, pageSize: 100, totalCount: 1 });
+    }
+    return new Response("", { status: 404 });
+  }
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("gives the report and the generate form of Adviser Balances their widths, and its action a form-actions", async () => {
+    renderReports(user(), serve);
+
+    await chooseOption("Report", "Adviser Balances");
+    await within(generateForm()).findByLabelText("Adviser");
+    expect(notStandard(document.body)).toEqual({ Report: "long", Adviser: "long", "Balances at the end of": "short" });
+    expect(formActions(generateForm())).toEqual([["Generate now"]]);
+  });
+
+  it("gives the schedule form its widths and its action a form-actions, with the report filter standard", async () => {
+    renderReports(user(), serve);
+
+    openTab("Schedules");
+    await chooseOption("Schedule report", "Adviser Balances");
+    const form = (await screen.findByRole("button", { name: "Create schedule" })).closest("form") as HTMLElement;
+    await within(form).findByLabelText("Adviser");
+    expect(notStandard(document.body)).toEqual({ Adviser: "long", Time: "short" });
+    expect(formActions(form)).toEqual([["Create schedule"]]);
+  });
+
+  it("keeps the report filter of the history standard", async () => {
+    renderReports(user(), serve);
+
+    openTab("History");
+    expect(await screen.findByLabelText("History report")).toBeInTheDocument();
+    expect(notStandard(document.body)).toEqual({});
   });
 });

@@ -7,6 +7,7 @@ import { CustomerDetailPage } from "@/features/customers/CustomerDetailPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
+import { fieldWidths, formActions, notStandard } from "@/test/fieldWidths";
 import { numericColumns, numericOnly } from "@/test/numeric";
 
 const startLogin = vi.fn();
@@ -1650,4 +1651,72 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
       expect(await screen.findByText("Report queued")).toBeInTheDocument();
     },
   );
+});
+
+describe("CustomerDetailPage report widths (adviser-portal-control-widths CW2, CW5)", () => {
+  const fifReport = {
+    id: "7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44",
+    code: "customer-fif",
+    name: "FIF Report",
+    function: "Foreign investment fund (FIF) figures of one customer for one New Zealand tax year.",
+    scope: "Customer",
+    allowedTriggers: ["manual"],
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function formOf(button: string) {
+    return screen.getByRole("button", { name: button }).closest("form") as HTMLElement;
+  }
+
+  async function open(report: string) {
+    renderDetail(user(), (url, method) => {
+      if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
+        return json(customer);
+      }
+      if (url.includes("/api/accounts") && method === "GET") {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (url.includes("/reports/schedules") && method === "GET") {
+        return json([]);
+      }
+      if (url.includes("/reports/executions") && method === "GET") {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (url.includes("/api/reports") && method === "GET") {
+        return json([customerTransactions, fifReport]);
+      }
+      return new Response("", { status: 404 });
+    });
+    await chooseOption("Report", report);
+  }
+
+  it("gives the report a long field and the dates of Customer Transactions short, with its action a form-actions", async () => {
+    await open("Customer Transactions");
+
+    expect(fieldWidths(document.body)).toContainEqual(["Report", "long"]);
+    expect(notStandard(formOf("Generate now"))).toEqual({ From: "short", To: "short" });
+    expect(formActions(formOf("Generate now"))).toEqual([["Generate now"]]);
+  });
+
+  it("gives the tax year of the FIF Report a short field, with its action a form-actions", async () => {
+    await open("FIF Report");
+
+    expect(notStandard(formOf("Generate now"))).toEqual({ "Tax year": "short" });
+    expect(formActions(formOf("Generate now"))).toEqual([["Generate now"]]);
+  });
+
+  it("gives the dates and the time of the schedule form short fields, with its action a form-actions", async () => {
+    await open("Customer Transactions");
+
+    const form = (await screen.findByRole("button", { name: "Create schedule" })).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({ From: "short", To: "short", Time: "short" });
+    expect(formActions(form)).toEqual([["Create schedule"]]);
+  });
 });
