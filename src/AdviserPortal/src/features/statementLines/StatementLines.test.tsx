@@ -153,6 +153,24 @@ describe("StatementLinesListPage (deposit-matching D34)", () => {
     expect(await screen.findByRole("row", { name: /J SMITH/ })).toHaveTextContent(label);
   });
 
+  it("shows the status of each receipt as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    const statuses = ["Unmatched", "Matched", "Ignored", "ReturnRequested", "ReturnSent", "Returned"];
+    renderFees(feeUser(), routes, "/statement-lines", (request) =>
+      path(request) === "/statement-lines"
+        ? page(statuses.map((status, index) => ({ ...unmatched, id: `3f2c0000-0000-0000-0000-00000000010${index}`, payerName: `PAYER ${index}`, status })))
+        : undefined,
+    );
+
+    const tone = async (index: number, word: string) =>
+      within(await screen.findByRole("row", { name: new RegExp(`PAYER ${index}`) })).getByText(word).getAttribute("data-tone");
+    expect(await tone(0, "Unmatched")).toBe("attention");
+    expect(await tone(1, "Matched")).toBe("done");
+    expect(await tone(2, "Ignored")).toBe("neutral");
+    expect(await tone(3, "To be returned")).toBe("progress");
+    expect(await tone(4, "Return sent")).toBe("progress");
+    expect(await tone(5, "Returned")).toBe("neutral");
+  });
+
   it("shows To be returned for a ReturnRequested line", async () => {
     renderFees(feeUser(), routes, "/statement-lines", (request) =>
       path(request) === "/statement-lines" ? page([{ ...unmatched, status: "ReturnRequested" }]) : undefined,

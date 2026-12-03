@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/portal";
 /** D34, D50: the status labels of the Bank receipts pages. */
 export function statusLabel(status: string) {
   switch (status) {
@@ -8,6 +9,11 @@ export function statusLabel(status: string) {
     default:
       return status;
   }
+}
+
+/** adviser-portal-page-pass "Tones", a bank receipt. A receipt that was returned ended as a TenantAdmin decided. */
+export function statementLineStatusTone(_status: string): StatusTone {
+  return "neutral";
 }
 
 /** D34: the reason labels of an unmatched receipt. */

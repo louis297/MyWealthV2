@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/portal";
 import type { BankReconciliationListItem } from "@/features/bankReconciliations/bankReconciliationsApi";
 
 /** D51: the label of a run's status, or of an account without a run. */
@@ -13,6 +14,11 @@ export function runStatusLabel(run: Pick<BankReconciliationListItem, "status" | 
     default:
       return run.status;
   }
+}
+
+/** adviser-portal-page-pass "Tones", a bank reconciliation run, or an account without one. */
+export function runStatusTone(_run: Pick<BankReconciliationListItem, "status"> | null): StatusTone {
+  return "neutral";
 }
 
 /** D51: the label of each item kind. */

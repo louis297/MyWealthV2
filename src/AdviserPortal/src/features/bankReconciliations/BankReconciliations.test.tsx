@@ -162,6 +162,23 @@ describe("BankReconciliationOverviewPage (D51)", () => {
     expect(old).toHaveTextContent("No bank balance yet");
   });
 
+  it("shows the status of each account as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    const agreed = {
+      clientMoneyAccount: { ...usd, id: "bbbbbbbb-0000-0000-0000-000000000004", currency: "AUD", accountNumber: "SIM-DEMO-AUD" },
+      bankFeed: null,
+      latest: { ...listItem, id: "3f2c0000-0000-0000-0000-0000000000f4", status: "Agreed", difference: 0, totals: totals(0, 0) },
+    };
+    renderFees(feeUser(), routes, "/bank-reconciliations", (request) =>
+      request.method === "GET" && path(request) === "/bank-reconciliations/overview" ? envelope([...overview, agreed]) : serve(request));
+
+    const badge = async (account: string, word: string) =>
+      within(await screen.findByRole("row", { name: new RegExp(account) })).getByText(word);
+    expect(await badge("SIM-DEMO-USD", "2 breaks")).toHaveAttribute("data-tone", "attention");
+    expect(await badge("SIM-DEMO-NZD", "Not run yet")).toHaveAttribute("data-tone", "neutral");
+    expect(await badge("SIM-OLD-USD", "No bank balance yet")).toHaveAttribute("data-tone", "progress");
+    expect(await badge("SIM-DEMO-AUD", "Agreed")).toHaveAttribute("data-tone", "done");
+  });
+
   it("runs now and opens the new run", async () => {
     const { requests } = renderFees(feeUser(), routes, "/bank-reconciliations", (request) => {
       if (request.method === "POST" && path(request) === "/bank-reconciliations") {

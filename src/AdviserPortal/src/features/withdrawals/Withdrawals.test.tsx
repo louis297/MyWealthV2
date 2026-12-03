@@ -1,4 +1,4 @@
-import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { WithdrawalDetailPage } from "@/features/withdrawals/WithdrawalDetailPage";
 import { WithdrawalsListPage } from "@/features/withdrawals/WithdrawalsListPage";
@@ -183,6 +183,32 @@ describe("WithdrawalsListPage (withdrawals D46)", () => {
     expect(await screen.findByText("Ned North")).toBeInTheDocument();
     expect(await screen.findByText("Managed portfolio")).toBeInTheDocument();
     expect(screen.getByText("Ann Adviser")).toBeInTheDocument();
+  });
+
+  it("shows the status of each withdrawal as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    const statuses = ["Requested", "Approved", "Sent", "Paid", "Rejected", "Failed", "Returned", "Cancelled"];
+    renderFees(me, routes, "/withdrawals?status=All", (request) =>
+      request.url.includes("/withdrawals")
+        ? page(statuses.map((status, index) => withdrawal({ id: `77777777-0000-0000-0000-00000000010${index}`, status })))
+        : undefined);
+
+    const table = await screen.findByRole("table", { name: "Withdrawals" });
+    await within(table).findByText("Bank refused");
+    const tones = Object.fromEntries(
+      ["Waiting for approval", "Approved, sending", "Sent to bank", "Paid", "Rejected", "Bank refused", "Returned by bank", "Cancelled"].map(
+        (word) => [word, within(table).getByText(word).getAttribute("data-tone")],
+      ),
+    );
+    expect(tones).toEqual({
+      "Waiting for approval": "attention",
+      "Approved, sending": "progress",
+      "Sent to bank": "progress",
+      Paid: "done",
+      Rejected: "failed",
+      "Bank refused": "failed",
+      "Returned by bank": "failed",
+      Cancelled: "neutral",
+    });
   });
 
   it.each([
