@@ -96,6 +96,17 @@ describe("RebalancesListPage (rebalances P19)", () => {
     expect(within(table).getAllByRole("link")[0]).toHaveAttribute("href", `/rebalances/${rebalanceId}`);
   });
 
+  it("shows the status of each rebalance as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    const running = rebalance({ id: "12121212-0000-0000-0000-000000000002", status: "Buying", cancelRequest: { by: null, at: "2026-11-23T03:00:00Z", note: null } });
+    const ended = rebalance({ id: "12121212-0000-0000-0000-000000000003", status: "Incomplete" });
+    renderFees(me, routes, "/rebalances", (request) =>
+      new URL(request.url).pathname === "/api/rebalances" ? page([rebalance(), running, ended]) : undefined);
+
+    expect(await screen.findByText("Waiting for confirmation")).toHaveAttribute("data-tone", "attention");
+    expect(screen.getByText("Cancelling")).toHaveAttribute("data-tone", "progress");
+    expect(screen.getByText("Ended early")).toHaveAttribute("data-tone", "failed");
+  });
+
   it("filters by status", async () => {
     const { requests } = renderFees(me, routes, "/rebalances", (request) =>
       new URL(request.url).pathname === "/api/rebalances" ? page([]) : undefined);
@@ -238,6 +249,35 @@ describe("RebalanceDetailPage (rebalances P15–P18)", () => {
       expect(screen.getByText(overrides.failure.message)).toBeInTheDocument();
     }
     expect(screen.queryByRole("button", { name: "Cancel" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [{ status: "Buying" }, "Buying", "progress"],
+    [{ status: "Completed", endedAt: "2026-11-23T05:00:00Z" }, "Completed", "done"],
+    [{ status: "Failed", lines: [], failure: { code: "missing_price", message: "No price." }, endedAt: "2026-11-23T05:00:00Z" }, "Could not be planned", "failed"],
+    [{ status: "NoChange", lines: [], endedAt: "2026-11-23T05:00:00Z" }, "Nothing to trade", "neutral"],
+    [{ status: "Cancelled", cancelReason: "Superseded", endedAt: "2026-11-23T05:00:00Z" }, "Cancelled: replaced by a newer proposal", "neutral"],
+  ])("shows the status %o as a status badge with its tone (adviser-portal-page-pass PP2)", async (overrides, word, tone) => {
+    renderFees(me, routes, `/rebalances/${rebalanceId}`, serve(rebalance(overrides)));
+
+    expect(await screen.findByText(word)).toHaveAttribute("data-tone", tone);
+  });
+
+  it("gives each order of the waves the tone of the orders table (adviser-portal-page-pass PP2)", async () => {
+    renderFees(me, routes, `/rebalances/${rebalanceId}`, serve(rebalance({
+      status: "Buying",
+      waves: 2,
+      confirmedAt: "2026-11-23T02:15:00Z",
+      orders: [
+        { id: orderId, wave: 1, side: "Sell", instrument: old, quantity: 40, filledQuantity: 40, status: "Filled" },
+        { id: "99999999-0000-0000-0000-000000000002", wave: 2, side: "Buy", instrument: acme, quantity: 56.86, filledQuantity: 0, status: "Working" },
+      ],
+    })));
+
+    const table = await screen.findByRole("table", { name: "Rebalance orders" });
+    const first = within(table).getByRole("link", { name: "1" }).closest("tr") as HTMLElement;
+    expect(within(first).getByText("Filled")).toHaveAttribute("data-tone", "done");
+    expect(within(table).getByText("At the broker")).toHaveAttribute("data-tone", "progress");
   });
 
   it("shows Cancelling and the follow-up line on a rebalance in progress", async () => {

@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/portal";
 import type { Rebalance, RebalanceLine } from "@/features/rebalances/rebalancesApi";
 
 /** P17: the status labels of a rebalance. */
@@ -32,6 +33,11 @@ export function rebalanceStatusText(rebalance: Pick<Rebalance, "status" | "cance
     }
   }
   return rebalanceStatusLabel(rebalance.status);
+}
+
+/** adviser-portal-page-pass "Tones", a rebalance. */
+export function rebalanceStatusTone(_rebalance: Pick<Rebalance, "status" | "cancelRequest">): StatusTone {
+  return "neutral";
 }
 
 /** P19: what started a rebalance. */

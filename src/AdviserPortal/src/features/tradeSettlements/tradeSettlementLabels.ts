@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/portal";
 import { rejectReasonLabel } from "@/features/withdrawals/withdrawalLabels";
 import { formatAmount } from "@/shared/format/money";
 
@@ -17,6 +18,11 @@ export function tradeSettlementStatusLabel(status: string) {
     default:
       return status;
   }
+}
+
+/** adviser-portal-page-pass "Tones", a trade settlement. A payment that failed waits for Pay again (D76). */
+export function tradeSettlementStatusTone(_status: string): StatusTone {
+  return "neutral";
 }
 
 /** D76: the filter values of the Trade settlements page; Open reads `open=true`, All sends nothing. */
