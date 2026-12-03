@@ -1,3 +1,4 @@
+using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -62,8 +63,9 @@ public static class RichSeed
             settings ??= RichSeedSettings.From(services.GetRequiredService<IConfiguration>());
             logger.LogInformation("Rich seed: seed {Seed}, scale {Scale}", settings.Seed, settings.Scale);
 
+            var password = await PasswordAsync(services, settings, isDevelopment, cancellationToken);
             var people = RichSeedPeople.Plan(settings);
-            var directory = await RichSeedPeopleStep.RunAsync(services, people, cancellationToken);
+            var directory = await RichSeedPeopleStep.RunAsync(services, people, password, cancellationToken);
             logger.LogInformation(
                 "Rich seed: people done, {Advisers} Advisers and {Customers} Customers",
                 people.Advisers.Count, people.Customers.Count);
@@ -101,6 +103,16 @@ public static class RichSeed
             logger.LogError(exception, "Rich seed failed. Part of its data may be written; recreate the local database before running it again.");
             return RichSeedResult.Failed;
         }
+    }
+
+    /// <summary>Rich-seed-outside-development R2: the password of every person the platform side creates.</summary>
+    private static async Task<string> PasswordAsync(
+        IServiceProvider services, RichSeedSettings settings, bool isDevelopment, CancellationToken cancellationToken)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var result = await RichSeedPassword.ResolveAsync(
+            settings.Password, isDevelopment, scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>());
+        return result.Password ?? throw new InvalidOperationException(result.Problem);
     }
 
     private static async Task<bool> IsSeededAsync(IServiceProvider services, CancellationToken cancellationToken)

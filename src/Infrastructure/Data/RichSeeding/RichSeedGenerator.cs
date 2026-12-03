@@ -53,6 +53,7 @@ public sealed record RichSeedSettings(int Seed, decimal Scale, string? Password 
 {
     public const string SeedKey = "RichSeed:Seed";
     public const string ScaleKey = "RichSeed:Scale";
+    public const string PasswordKey = RichSeedPassword.Key;
     public const int DefaultSeed = 2026;
     public const decimal DefaultScale = 1m;
 
@@ -74,7 +75,14 @@ public sealed record RichSeedSettings(int Seed, decimal Scale, string? Password 
             throw new InvalidOperationException($"{ScaleKey} must be a number above 0.");
         }
 
-        return new RichSeedSettings(seed, scale);
+        return new RichSeedSettings(seed, scale, configuration[PasswordKey]);
+    }
+
+    /// <summary>R2 of rich-seed-outside-development: the password never reaches a log, so the record does not print it.</summary>
+    private bool PrintMembers(System.Text.StringBuilder builder)
+    {
+        builder.Append(FormattableString.Invariant($"Seed = {Seed}, Scale = {Scale}, Password = {(Password is null ? "null" : "***")}"));
+        return true;
     }
 
     /// <summary>R8: <paramref name="baseCount"/> at scale 1, scaled and rounded, and never below one.</summary>
