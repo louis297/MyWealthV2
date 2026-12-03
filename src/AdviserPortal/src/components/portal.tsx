@@ -129,6 +129,21 @@ export function StatusBadge({ status, tone }: { status: string; tone?: StatusTon
   );
 }
 
+/**
+ * adviser-portal-accounts-list AL7: a Custodial account is marked with a tag on the tint of the primary colour; an
+ * External one is plain text. The word is always shown, so the tint is never the only sign.
+ */
+export function CustodyTag({ custodyMode }: { custodyMode: string }) {
+  if (custodyMode !== "Custodial") {
+    return <>{custodyMode}</>;
+  }
+  return (
+    <Badge variant={null} data-slot="custody-tag" className="bg-primary-subtle text-primary-subtle-foreground">
+      {custodyMode}
+    </Badge>
+  );
+}
+
 export function DetailGrid({ children }: { children: ReactNode }) {
   return <dl className="grid gap-4 sm:grid-cols-2">{children}</dl>;
 }

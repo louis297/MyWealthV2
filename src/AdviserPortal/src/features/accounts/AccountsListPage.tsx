@@ -1,10 +1,10 @@
 import { Link, useSearchParams } from "react-router";
-import { CheckField, FilterBar, Muted, Page, PageHeading, recordLinkClass, StatusBadge } from "@/components/portal";
+import { CheckField, CustodyTag, FilterBar, Muted, Page, PageHeading, recordLinkClass, StatusBadge } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetAccountsQuery } from "@/features/accounts/accountsApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
-import { formatMoney } from "@/shared/format/money";
+import { formatAmount, formatMoney } from "@/shared/format/money";
 import { Pager } from "@/shared/components/Pager";
 
 export function AccountsListPage() {
@@ -48,7 +48,7 @@ export function AccountsListPage() {
                 <TableHead>Type</TableHead>
                 <TableHead>Custody</TableHead>
                 <TableHead>Currency</TableHead>
-                <TableHead>Cash balance</TableHead>
+                <TableHead numeric>Cash balance</TableHead>
                 <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>
@@ -66,10 +66,12 @@ export function AccountsListPage() {
                     </Link>
                   </TableCell>
                   <TableCell>{item.type}</TableCell>
-                  <TableCell>{item.custodyMode}</TableCell>
-                  <TableCell>{item.currency}</TableCell>
                   <TableCell>
-                    {item.cashBalance}
+                    <CustodyTag custodyMode={item.custodyMode} />
+                  </TableCell>
+                  <TableCell>{item.currency}</TableCell>
+                  <TableCell numeric>
+                    {formatAmount(item.cashBalance, places(item.currency))}
                     {(item.unpaidAdvisoryFee ?? 0) > 0 ? (
                       <p className="text-muted-foreground text-xs">
                         {`Fee unpaid ${formatMoney(item.unpaidAdvisoryFee ?? 0, item.currency, places(item.currency))}`}
