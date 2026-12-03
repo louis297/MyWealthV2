@@ -4,11 +4,12 @@ status: accepted
 phase: 3
 language: en
 created: 2026-10-14
-updated: 2026-12-01
+updated: 2026-12-04
 related:
   - adviser-portal.md
   - adviser-portal-dashboard.md
   - adviser-portal-closed-tax-year.md
+  - adviser-portal-page-structure.md
   - frontend-conventions.md
   - ../function-plan.md
   - ../features/reports.md
@@ -48,8 +49,8 @@ Backend prerequisites (landed):
 
 **In**
 
-- Customer page (`/customers/:id`): a Reports section that lists only Customer-scoped reports granted to the tenant and active in the catalog. Implicit `customerId` = the page’s Customer.
-- Shell: a Reports tab (`/reports`) that lists only Book-scoped reports granted to the tenant and active in the catalog.
+- Customer page: a Reports tab (`/customers/:id/reports`) that lists only Customer-scoped reports granted to the tenant and active in the catalog. Implicit `customerId` = the page’s Customer.
+- Shell: a Reports page (`/reports`, with the tabs Reports, Schedules and History) that lists only Book-scoped reports granted to the tenant and active in the catalog, and for a TenantAdmin the Tenant-scoped ones.
 - For each listed report: Generate now, create / edit / disable schedule, list executions (paged), download PDF when status is `Succeeded`.
 - Poll execution status until terminal (`Succeeded` or `Failed`). No SignalR.
 - Role difference on Book-scoped reports: Adviser omits `adviserId` (server defaults to self). TenantAdmin must pick a subordinate Adviser.
@@ -65,7 +66,7 @@ Backend prerequisites (landed):
 - FX fold, live vendor prices. A relative date in a schedule. The Adviser Balances Report for a past date is [Adviser Balances for a past date](#adviser-balances-for-a-past-date).
 - Event-triggered executions in the UI (plumbing exists on the backend; no concrete events are bound).
 - SystemAdmin reports screens.
-- Parameter schema driven dynamic forms (first phase hard-codes the two known parameter shapes; the Generate dropdown still switches on the selected report’s code / PublicId).
+- Parameter schema driven dynamic forms (first phase hard-codes the two known parameter shapes; the list of reports still switches on the code of the report chosen / PublicId).
 
 ---
 
@@ -73,8 +74,10 @@ Backend prerequisites (landed):
 
 | Path | Who | Behaviour |
 | --- | --- | --- |
-| `/customers/:id` | TenantAdmin, Adviser | Existing customer detail. Adds a Reports section below the person + accounts. Customer-scoped reports only. |
-| `/reports` | TenantAdmin, Adviser | New shell nav item. Book-scoped reports only. Generate, schedules, history. |
+| `/customers/:id/reports` | TenantAdmin, Adviser | The Reports tab of the customer page ([adviser-portal-page-structure.md](adviser-portal-page-structure.md) PS16). Customer-scoped reports only. The three views as sections. |
+| `/reports` | TenantAdmin, Adviser | Shell nav item. The Reports tab: the list of Book-scoped reports, and of Tenant-scoped ones for a TenantAdmin, and the form of the one chosen. |
+| `/reports/schedules` | TenantAdmin, Adviser | The Schedules tab. |
+| `/reports/history` | TenantAdmin, Adviser | The History tab. |
 | `/` | TenantAdmin, Adviser | Unchanged (Dashboard). Reports is a peer nav item, not the default home. |
 
 SystemAdmin still has no workspace and receives none of the report policies. Customer role has no portal client. Unassigned or other-tenant customer id on `/customers/:id` remains 404 (existing rule).
@@ -93,14 +96,14 @@ All routes are under `/api`. Policy is enforced by the backend; the portal only 
 
 | Call | When | Notes |
 | --- | --- | --- |
-| `GET /reports?scope=Customer` | Customer page Reports section | Granted + active only. |
+| `GET /reports?scope=Customer` | Customer page, Reports tab | Granted + active only. |
 | `GET /reports?scope=Book` | Reports tab | Granted + active only. |
 | `POST /reports/request` | Generate now | Body: `{ reportId, parameters }`. 202 `{ id }`. |
 | `POST /reports/schedules` | Create schedule | Body: `{ reportId, parameters, cron, isActive }`. 201 `{ id }`. |
-| `GET /reports/schedules?scope=…` | Schedules list | Array. Includes disabled. |
+| `GET /reports/schedules?scope=…&customerId=` | Schedules list | Array. Includes disabled. `customerId` on the customer page only (reports R18). |
 | `PUT /reports/schedules/{id}` | Edit schedule | Body includes `rowVersion`. 204. Stale → 409. |
 | `POST /reports/schedules/{id}/disable` | Disable | No body. 204. |
-| `GET /reports/executions?scope=…&reportId=&page=&pageSize=` | History | Paged `{ items, page, pageSize, totalCount }`. Optional `reportId` filters to one report. Sort created desc. |
+| `GET /reports/executions?scope=…&reportId=&customerId=&page=&pageSize=` | History | Paged `{ items, page, pageSize, totalCount }`. Optional `reportId` filters to one report. `customerId` on the customer page only (reports R18). Sort created desc. |
 | `GET /reports/executions/{id}` | Poll / detail | Single execution. |
 | `GET /reports/executions/{id}/download` | Download | 200 `application/pdf` only when `Succeeded`. |
 | `GET /tenants/by-code/{code}` | Customer page, the tax year form | Read again when the form is shown, for `closedThrough`: the mark of a closed tax year ([adviser-portal-closed-tax-year](adviser-portal-closed-tax-year.md) TY1). |
@@ -118,18 +121,18 @@ Do not treat a cross-tenant or out-of-scope 404 as 403.
 
 ## Page structure
 
-The Customer page shows a Generate section, a Schedules panel, and a History panel in one section. `/reports` shows those same three panels on three tabs: Reports, Schedules, and History. Reports is selected by default, and only the selected panel is shown. Scope and implicit parameters differ by entry point: `customerId` on the Customer page, and the adviserId rules on `/reports`.
+Three views, the same in both places: **Reports** (what can be run, and the form of the one chosen), **Schedules** and **History**. On `/reports` they are three page tabs, each a route. On the customer page they are three sections of the Reports tab, in this order, because a tab holds no tabs ([adviser-portal-page-structure.md](adviser-portal-page-structure.md) PS7, PS19). The components are shared. Scope and implicit parameters differ by place: `customerId` on the customer page, and the adviserId rules on `/reports`.
 
-### Customer page — Reports section
+### Customer page — Reports tab
 
-Appears on `/customers/:id` after the existing person fields and accounts list. Visible only to TenantAdmin and Adviser.
+The tab **Reports** of the customer page, `/customers/:id/reports` (page structure PS16). Visible only to TenantAdmin and Adviser.
 
-**Header.** “Reports” with a short note that these run for this customer.
+**Header.** The header of the Customer, on every tab of the customer page. The tab shows a short note that these run for this customer.
 
-**Generate section.**
+**Reports.**
 
-- Report dropdown: items from `GET /reports?scope=Customer`. Shows name (and function as secondary text if space allows). Empty: “No reports available for this customer.”
-- Selecting a report reveals its parameter form and a Generate button. The form is hard-coded per known report (switch on code / PublicId). Unknown reports in the list show a short “parameters not available in this version” note and disable Generate.
+- A list of the reports from `GET /reports?scope=Customer`, one row each: the name, what it shows (`function`), and "Run" (page structure PS20). Empty: “No reports available for this customer.”
+- "Run" shows the parameter form of that report under the list, with the report named above it, and a Generate button. The form is hard-coded per known report (switch on code / PublicId). Unknown reports in the list show a short “parameters not available in this version” note and disable Generate.
 - customerId is always hidden and set to the page’s Customer PublicId.
 
 **Generate form (Customer Transactions).**
@@ -155,34 +158,34 @@ Submit calls `POST /reports/request` with:
 }
 ```
 
-On 202: show a toast “Report queued”, clear or leave the form, and refresh the History panel (the new row appears with status Queued). On 400: show the server message next to the form. On 404: “Report is not available.”
+On 202: under the form, which keeps its button, the run that was queued: the name of the report, its status as a status badge, read as "Polling" says, Download when it has succeeded, and a link to History (page structure PS23). The History section also shows the new row. On 400: show the server message next to the form. On 404: “Report is not available.”
 
-**Schedules panel.**
+**Schedules.**
 
-- Lists `GET /reports/schedules?scope=Customer`. Optional client-side filter by report (dropdown of the same Customer-scoped reports, plus All). Backend already scopes by caller; further filter to the page customer’s `parameters.customerId` is allowed.
-- Each item shows report name (resolved from reportId), cron (humanised from the preset if possible), isActive, and actions Edit / Disable.
-- Create schedule is available only when the selected report’s `allowedTriggers` includes `"scheduled"`. The form uses the same parameter fields as Generate now, plus frequency / time / active (see Cron presets).
-- Edit sends `PUT` with the same shape plus `rowVersion` from the list item. Disable calls the disable endpoint. No hard delete.
-- If the selected report does not allow scheduled, the create form is hidden and an existing schedule for that report is shown as read-only (or with Disable only).
+- A table from `GET /reports/schedules?scope=Customer&customerId=<page customer>` (reports R18; page structure PS24): Report (name resolved from reportId), Frequency (the cron, humanised from the preset), Parameters, Status ("Active" or "Inactive", a status badge), and Edit and "Disable schedule" (page structure PS21). The page does not filter the list by Customer itself.
+- A select "Report" filters the table (the same Customer-scoped reports, plus All). It does nothing else.
+- **"New schedule"** opens the form under the table: the report, from those whose `allowedTriggers` includes `"scheduled"`, then the same parameter fields as Generate now, plus frequency / time / active (see Cron presets). When no report of the list can be scheduled, the button is not shown.
+- Edit opens the same form for the row and sends `PUT` with the same shape plus `rowVersion` from the list item. Disable calls the disable endpoint. No hard delete.
+- A schedule of a report that no longer allows scheduled is shown with "Disable schedule" only.
 
-**History panel.** Separate panel.
+**History.**
 
-- Default: `GET /reports/executions?scope=Customer&page=1&pageSize=20` (all Customer-scoped executions the caller can see).
-- Report filter dropdown (All + the Customer-scoped reports). Selecting one report calls the same endpoint with `&reportId=<PublicId>`. Pagination uses the returned `totalCount` after the filter.
-- Columns: report name, status, triggerKind, created, parameters summary (date range), asOf if present. Download link only when status is `Succeeded`. Failed rows show status only (no error text in the list payload). The status is a status badge with the tone of [adviser-portal-page-pass.md](adviser-portal-page-pass.md), "Tones" (PP3), here and in the History tab of `/reports`.
+- `GET /reports/executions?scope=Customer&customerId=<page customer>&page=1&pageSize=20`: the executions of this Customer, and of no other (reports R18; page structure PS24).
+- A select "Report" filters it (All + the Customer-scoped reports). Selecting one report calls the same endpoint with `&reportId=<PublicId>`. Pagination uses the returned `totalCount` after the filter.
+- A table (page structure PS22) with the columns Report, Status, Trigger (`triggerKind`), Created, Parameters (the summary: the date range, the tax year), As of when present, and Download only when status is `Succeeded`. Failed rows show status only (no error text in the list payload). The status is a status badge with the tone of [adviser-portal-page-pass.md](adviser-portal-page-pass.md), "Tones" (PP3), here and in the History tab of `/reports`.
 
 ### Reports page (`/reports`)
 
 Shell nav item labelled “Reports”. Visible to TenantAdmin and Adviser. SystemAdmin does not see it.
 
-**Header.** “Reports” with a short note that these run for an adviser’s book. The header stays above the tabs.
+**Header.** “Reports”, on the shared page components (page structure PS26). The header stays above the tabs.
 
-**Tabs.** Reports, Schedules, and History. Reports is selected when the page opens. Selecting a tab shows that panel.
+**Tabs.** Page tabs, each a route: Reports (`/reports`), Schedules (`/reports/schedules`) and History (`/reports/history`). A reload stays on the tab. Nothing is cleared by leaving a tab: each tab keeps its own state.
 
-**Reports tab (Generate).**
+**Reports tab.**
 
-- Report dropdown: items from `GET /reports?scope=Book`. Empty: “No reports available.”
-- Selecting a report reveals its parameter form and a Generate button (hard-coded per known report). Switching to Schedules or History clears this selection.
+- A list of the reports from `GET /reports?scope=Book` and, for a TenantAdmin, from `GET /reports?scope=Tenant`: the name, what it shows, a column **For** ("An adviser's book" or "The firm"), and "Run" (page structure PS20, PS25). The column is shown only when the list has a report of scope `Tenant`. Empty: “No reports available.”
+- "Run" shows the parameter form of that report under the list and a Generate button (hard-coded per known report). On 202 the run is shown under the form, as on the customer page.
 
 **Generate form (Adviser Balances).**
 
@@ -205,9 +208,9 @@ Adviser submit body:
 
 TenantAdmin submit body includes `"adviserId": "<selected PublicId>"` inside `parameters`. Omitting it as TenantAdmin is a 400; the form must prevent submit until an Adviser is selected.
 
-**Schedules tab.** The Schedules panel from the Customer section, scoped to Book. Schedule create uses the Schedule report dropdown on this tab. It is shown only when that report’s `allowedTriggers` includes `"scheduled"`, and it requires the Adviser picker for TenantAdmin. Leaving the tab clears that selection.
+**Schedules tab.** The Schedules view of the customer page, over the schedules of `GET /reports/schedules?scope=Book` and, for a TenantAdmin, of `scope=Tenant`, in one table with the column **For**. "New schedule" offers the reports of both scopes that can be scheduled, and the form requires the Adviser picker for a TenantAdmin on a Book-scoped report.
 
-**History tab.** The History panel from the Customer section, scoped to Book. The list is `GET /reports/executions?scope=Book` (optional `reportId`). An Adviser sees only executions whose snapshot `adviserId` is self. A TenantAdmin sees the tenant. A run queued from the Reports tab appears in this list.
+**History tab.** The History view of the customer page, scoped to Book: `GET /reports/executions?scope=Book` (optional `reportId`). An Adviser sees only executions whose snapshot `adviserId` is self. A TenantAdmin sees the tenant. For a TenantAdmin of a firm with a report of scope `Tenant`, a filter **For** chooses "An adviser's book" (first, `scope=Book`) or "The firm" (`scope=Tenant`): the runs are read by scope and are paged, so the table shows one scope at a time (page structure PS25).
 
 ---
 
@@ -229,11 +232,11 @@ Weekly day-of-week is fixed to Monday in this phase (no day picker). Monthly is 
 
 After a successful Generate now (202 with an execution id):
 
-1. Immediately insert or refresh the history list so the new row appears with status `Queued`.
+1. Show the run under the form with status `Queued` (page structure PS23), and refresh the history list when it is on the page.
 2. Poll `GET /reports/executions/{id}` every 2 seconds while status is `Queued` or `Running`.
 3. Stop on `Succeeded` (enable Download) or `Failed` (show Failed, no download).
 4. Cap at 60 seconds (30 polls). After the cap, stop and leave the row as-is; the user can refresh the history list.
-5. Do not poll in the background when the section is unmounted. Cancel the timer on unmount.
+5. Do not poll in the background when the form is unmounted. Cancel the timer on unmount.
 
 No SignalR. No optimistic “Succeeded”.
 
@@ -243,10 +246,10 @@ No SignalR. No optimistic “Succeeded”.
 
 | Surface | Loading | Empty | Error | Success |
 | --- | --- | --- | --- | --- |
-| Report list | Skeleton or “Loading reports…” | “No reports available.” | Inline message + Retry | Cards / rows |
-| Generate form | Disable submit while in flight | — | Field or form-level message from 400 / 404 | Toast “Report queued” + history refresh |
-| Schedules list | “Loading schedules…” | “No schedules.” | Inline + Retry | Rows with Edit / Disable |
-| History list | “Loading history…” | “No runs yet.” | Inline + Retry | Rows; Download only on Succeeded |
+| Report list | “Loading reports…” | “No reports available.” | Inline message + Retry | A row per report, with "Run" |
+| Generate form | Disable submit while in flight | — | Field or form-level message from 400 / 404 | The run under the form, with its status and Download |
+| Schedules list | “Loading schedules…” | “No schedules.” | Inline + Retry | A table with Edit / Disable |
+| History list | “Loading history…” | “No runs yet.” | Inline + Retry | A table; Download only on Succeeded |
 | Download | Button shows spinner | — | 409 or network → “Download not available.” | Browser receives PDF |
 
 Use the existing portal empty / error patterns. Do not invent a second toast library.
@@ -257,8 +260,8 @@ Use the existing portal empty / error patterns. Do not invent a second toast lib
 
 | Action | Adviser | TenantAdmin | SystemAdmin | Customer |
 | --- | --- | --- | --- | --- |
-| See Customer page Reports section | yes (assigned customers) | yes | no | no portal |
-| See Reports tab | yes | yes | no | no portal |
+| See the Reports tab of the customer page | yes (assigned customers) | yes | no | no portal |
+| See the Reports page | yes | yes | no | no portal |
 | Generate / schedule Customer-scoped | yes (assigned) | yes | no | no |
 | Generate / schedule Book-scoped | yes (self only; no adviser picker) | yes (must pick Adviser) | no | no |
 | Download Succeeded PDF | yes (in scope) | yes | no | no |
@@ -270,15 +273,15 @@ Use the existing portal empty / error patterns. Do not invent a second toast lib
 
 | ID | Behaviour |
 | --- | --- |
-| R1 | `/customers/:id` shows a Reports section whose Generate dropdown lists only Customer-scoped granted active reports. Book-scoped reports do not appear. |
-| R2 | `/reports` shows a Generate dropdown of only Book-scoped granted active reports. Customer-scoped reports do not appear. Empty list when the tenant has none. |
-| R3 | Generate now on a selected Customer Transactions report sends `POST /reports/request` with `reportId` + `parameters.customerId` (page customer) + `from` + `to` + optional `includeClosedAccounts`. 202 queues the run and the History panel refreshes. |
+| R1 | `/customers/:id/reports` shows the Reports tab of the customer page, whose list of reports holds only Customer-scoped granted active reports, each with "Run". Book-scoped reports do not appear. |
+| R2 | `/reports` shows a list of only Book-scoped granted active reports, and for a TenantAdmin the Tenant-scoped ones (D52), each with "Run". Customer-scoped reports do not appear. Empty list when the tenant has none. The tabs Reports, Schedules and History are routes (page structure PS19). |
+| R3 | Generate now on a selected Customer Transactions report sends `POST /reports/request` with `reportId` + `parameters.customerId` (page customer) + `from` + `to` + optional `includeClosedAccounts`. 202 queues the run, which is shown under the form with its status (page structure PS23), and the History section refreshes. |
 | R4 | Generate now on a selected Adviser Balances report: Adviser omits `adviserId`. TenantAdmin must select an Adviser or the form blocks submit. `asOf` is never sent. |
-| R5 | Schedule create / edit / disable use the schedule endpoints. Create is offered only when the selected report’s `allowedTriggers` includes `"scheduled"`. Edit sends `rowVersion`. Stale rowVersion shows the 409. Disable leaves the row visible with `isActive` false. |
-| R6 | History is its own panel on the customer page and the History tab on `/reports`. It is paged and defaults to all reports in the scope. A report filter dropdown adds `reportId` to the executions query. Download appears only for `Succeeded`. |
+| R5 | Schedule create / edit / disable use the schedule endpoints. Schedules is a table, and "New schedule" opens the form (page structure PS21); the filter "Report" opens no form. The form offers only the reports whose `allowedTriggers` includes `"scheduled"`. Edit sends `rowVersion`. Stale rowVersion shows the 409. Disable leaves the row visible with `isActive` false. |
+| R6 | History is a section of the Reports tab on the customer page and the History tab on `/reports`. It is a table, paged, and defaults to all reports in the scope. On the customer page it sends `customerId` and lists the executions of that Customer only (reports R18; page structure PS24). A report filter adds `reportId` to the executions query. Download appears only for `Succeeded`. |
 | R7 | After Generate now the UI polls the execution until Succeeded / Failed or 60 s. Polling stops on unmount. |
-| R8 | TenantAdmin sees the Adviser picker on the Reports tab. Adviser does not. |
-| R9 | All calls go through the BFF `/api` prefix. No SPA token storage. SystemAdmin does not see the Reports tab or the Customer page Reports section. |
+| R8 | TenantAdmin sees the Adviser picker in the forms of a Book-scoped report. Adviser does not. |
+| R9 | All calls go through the BFF `/api` prefix. No SPA token storage. SystemAdmin does not see the Reports page or the Reports tab of the customer page. |
 | R10 | 400 (bad parameters) and 404 (not granted / out of scope) are shown as form or inline messages. Cross-tenant or unassigned customer remains 404 on the page itself. |
 | R11 | Cron is chosen from presets only. No free-text cron field is rendered. |
 | R12 | Forms omit `tenantId`. Parameters contain only the known fields for that report. |
@@ -291,7 +294,7 @@ Field rules: [bank-reconciliation](../features/bank-reconciliation.md). Report s
 
 | ID | Behaviour |
 | --- | --- |
-| D52 | The Reports tab (`/reports`) also lists Tenant-scoped reports for a TenantAdmin (`GET /reports?scope=Tenant`), under the heading "Firm reports". For `bank-reconciliation` the generate and schedule forms ask for the client money account (from the overview of D51) and send no `reconciliationId`. An Adviser does not see the heading. The run page of D51 has no PDF button. |
+| D52 | The Reports page (`/reports`) also lists Tenant-scoped reports for a TenantAdmin (`GET /reports?scope=Tenant`), in the same list, table of schedules and History as the Book-scoped ones, told apart by "The firm" in the column and the filter **For** (page structure PS25). There is no heading "Firm reports". For `bank-reconciliation` the generate and schedule forms ask for the client money account (from the overview of D51) and send no `reconciliationId`. An Adviser sees no Tenant-scoped report and no column or filter **For**. The run page of D51 has no PDF button. |
 
 ### FIF Report
 
@@ -299,7 +302,7 @@ Field rules: [fif-report](../features/fif-report.md) R6, R7, R27 (report `custom
 
 | ID | Behaviour |
 | --- | --- |
-| D114 | Customer page, Reports section: when `customer-fif` is selected, the generate form has one field, "Tax year", a select of every tax year that can be reported today, the latest first and selected, each as "<Y> (1 April <Y − 1> to 31 March <Y>)". Tax year `Y` is offered from 2 April `Y` (UTC), down to 2009. Generate sends `{ reportId, parameters: { customerId: <page customer>, taxYear: <Y> } }`, `taxYear` a number. No schedule form, because the report does not allow `scheduled`. A 400 is shown at the form with the server's message (for example the `Overseas` refusal on `customerId`). History shows "Tax year <taxYear>" in the parameters summary when the snapshot has `taxYear`. The select marks a closed tax year and has a line under it ([adviser-portal-closed-tax-year](adviser-portal-closed-tax-year.md) TY1–TY6). |
+| D114 | Customer page, Reports tab: when "Run" of `customer-fif` is chosen, the generate form has one field, "Tax year", a select of every tax year that can be reported today, the latest first and selected, each as "<Y> (1 April <Y − 1> to 31 March <Y>)". Tax year `Y` is offered from 2 April `Y` (UTC), down to 2009. Generate sends `{ reportId, parameters: { customerId: <page customer>, taxYear: <Y> } }`, `taxYear` a number. No schedule form, because the report does not allow `scheduled`. A 400 is shown at the form with the server's message (for example the `Overseas` refusal on `customerId`). History shows "Tax year <taxYear>" in the parameters summary when the snapshot has `taxYear`. The select marks a closed tax year and has a line under it ([adviser-portal-closed-tax-year](adviser-portal-closed-tax-year.md) TY1–TY6). |
 
 ### Tax Year Income Summary
 
@@ -307,7 +310,7 @@ Field rules: [income-summary](../features/income-summary.md) R18, R34 (report `c
 
 | ID | Behaviour |
 | --- | --- |
-| D115 | Customer page, Reports section: when `customer-income-summary` is selected, the generate form is the tax year form of D114: one field, "Tax year", the same select, latest first and selected. Generate sends `{ reportId, parameters: { customerId: <page customer>, taxYear: <Y> } }`. No schedule form, because the report does not allow `scheduled`. A 400 is shown at the form with the server's message (for example a tax year that cannot be reported yet). There is no `Overseas` refusal for this report. History shows "Tax year <taxYear>" as for D114. The mark and the line of D114 apply. |
+| D115 | Customer page, Reports tab: when "Run" of `customer-income-summary` is chosen, the generate form is the tax year form of D114: one field, "Tax year", the same select, latest first and selected. Generate sends `{ reportId, parameters: { customerId: <page customer>, taxYear: <Y> } }`. No schedule form, because the report does not allow `scheduled`. A 400 is shown at the form with the server's message (for example a tax year that cannot be reported yet). There is no `Overseas` refusal for this report. History shows "Tax year <taxYear>" as for D114. The mark and the line of D114 apply. |
 
 ### Closed tax year
 
@@ -325,13 +328,12 @@ Field rules: [valuation-history](../features/valuation-history.md) R16–R20 (th
 
 ## Tests
 
-Portal tests assert routes, role visibility, that the Customer section calls `scope=Customer` and the Reports page calls `scope=Book`, that the Generate dropdown switches the hard-coded parameter form, that Generate and Schedule send the documented body shapes, that Schedule create is hidden when `allowedTriggers` omits `"scheduled"`, that History defaults to all reports and the report filter adds `reportId`, that the Adviser picker is present only for TenantAdmin, and that Download is offered only for `Succeeded`. On `/reports`, tests also assert Reports, Schedules, and History are tabs and that only the selected panel is shown. The customer Reports section keeps the three panels in one section. Do not re-prove backend isolation, PDF content, or Hangfire behaviour here.
+Portal tests assert routes, role visibility, that the Reports tab of a Customer calls `scope=Customer` with `customerId` on the schedules and the executions, that the Reports page calls `scope=Book`, that "Run" of a report shows its hard-coded parameter form and the run under it after a 202, that Generate and Schedule send the documented body shapes, that "New schedule" opens the form and offers no report whose `allowedTriggers` omits `"scheduled"`, that Schedules and History are tables, that History defaults to all reports and the report filter adds `reportId`, that the Adviser picker is present only for TenantAdmin, and that Download is offered only for `Succeeded`. On `/reports`, tests also assert that Reports, Schedules and History are page tabs with a route each, and the column and the filter **For** of a TenantAdmin. The Reports tab of a Customer keeps the three views as sections. Do not re-prove backend isolation, PDF content, or Hangfire behaviour here.
 
 ---
 
 ## Still open
 
-- Exact visual layout (cards vs table, modal vs inline form).
 - Whether weekly allows a day-of-week picker (locked to Monday for now).
 - Timezone display vs UTC cron (help text documents the first-cut limitation).
 - Result retention / purge (no UI for it).
@@ -355,3 +357,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-30 | [closed-tax-year](../features/closed-tax-year.md) | Still open: the PDFs say whether the tax year is closed; the form does not mark it |
 | 2026-12-01 | [adviser-portal-closed-tax-year](adviser-portal-closed-tax-year.md) | API calls used by the portal: the Tenant item. D114, D115: the mark and the line. Closed tax year. Still open: the bullet of the mark goes |
 | 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | Page structure, History panel: the status of an execution is a status badge with its tone |
+| 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Current slice, Routes, API calls, Page structure, Polling, States, Role matrix, R1–R3, R5, R6, R8, R9, D52, D114, D115, Tests, Still open: three views in both places (PS19); the reports as a list with "Run" (PS20); Schedules and History as tables, and "New schedule" (PS21, PS22); the run under the form (PS23); the runs and schedules of one Customer by `customerId` (PS24, reports R18); the firm reports in the tabs (PS25); the tabs as routes on the shared page components (PS26) |

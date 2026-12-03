@@ -10,7 +10,7 @@ using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationE
 namespace MyWealthV2.Application.Reports.Queries.GetReportSchedules;
 
 [Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead)]
-public record GetReportSchedulesQuery(string? Scope) : IRequest<IReadOnlyList<ReportScheduleDto>>;
+public record GetReportSchedulesQuery(string? Scope, Guid? CustomerId = null) : IRequest<IReadOnlyList<ReportScheduleDto>>;
 
 public class GetReportSchedulesQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetReportSchedulesQuery, IReadOnlyList<ReportScheduleDto>>
@@ -105,7 +105,12 @@ public class GetReportSchedulesQueryHandler(IApplicationDbContext db, ICurrentUs
                 row.RowVersion));
         }
 
-        return items;
+        // R18: the schedules of one Customer, inside what the caller can see.
+        return request.CustomerId is { } customerId
+            ? items
+                .Where(item => ReportExecutionVisibility.TryReadCustomerId(item.Parameters, out var id) && id == customerId)
+                .ToList()
+            : items;
     }
 
     private static ReportScheduleDto ToDto(

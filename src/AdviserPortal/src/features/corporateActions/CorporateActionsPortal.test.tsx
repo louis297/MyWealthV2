@@ -1,6 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { CorporateActionFormPage } from "@/features/corporateActions/CorporateActionFormPage";
 import { CorporateActionPage } from "@/features/corporateActions/CorporateActionPage";
 import { CorporateActionsPage } from "@/features/corporateActions/CorporateActionsPage";
@@ -12,6 +11,7 @@ import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { fieldRows, filterBar, formActions, notStandard } from "@/test/fieldWidths";
+import { accountPageRoute } from "@/test/accountPage";
 
 const actionId = "aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa";
 const instrumentId = "99999999-9999-9999-9999-999999999999";
@@ -406,7 +406,7 @@ describe("Corporate actions (corporate-actions D64–D68)", () => {
     });
 
     it("labels the posting in the account activity", async () => {
-      renderFees(feeUser(), [{ path: "/accounts/:id", element: <AccountDetailPage /> }], `/accounts/${accountId}`, (request) => {
+      renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}/activity`, (request) => {
         if (path(request) === `/api/accounts/${accountId}`) {
           return json({
             id: accountId, tenantId: "22222222-2222-2222-2222-222222222222", customerId, name: "Managed", type: "Brokerage",

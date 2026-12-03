@@ -118,6 +118,53 @@ describe("CustodianReconciliationOverviewPage (in-kind-transfers D91)", () => {
   });
 });
 
+describe("Custodian reconciliation tabs (adviser-portal-page-structure PS30)", () => {
+  const routes = [
+    { path: "/custodian-reconciliations", element: <CustodianReconciliationOverviewPage /> },
+    { path: "/custodian-reconciliations/history", element: <CustodianReconciliationHistoryPage /> },
+  ];
+
+  const serveBoth = (request: Request) => {
+    const pathname = new URL(request.url).pathname;
+    if (pathname === "/api/custodian-reconciliations/overview") {
+      return page([]);
+    }
+    return pathname === "/api/custodian-reconciliations" ? page([listItem]) : undefined;
+  };
+
+  function tabsShown() {
+    const tabs = screen.getByRole("navigation", { name: "Custodian reconciliation pages" });
+    return within(tabs)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")]);
+  }
+
+  it("shows the accounts under the tabs Accounts and History, Accounts current", async () => {
+    stubBrowser("/custodian-reconciliations");
+    renderFees(feeUser(), routes, "/custodian-reconciliations", serveBoth);
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Custodian reconciliation" })).toBeInTheDocument();
+    expect(tabsShown()).toEqual([
+      ["Accounts", "/custodian-reconciliations", "page"],
+      ["History", "/custodian-reconciliations/history", null],
+    ]);
+  });
+
+  it("opens History for every account under the same title, History current", async () => {
+    stubBrowser("/custodian-reconciliations/history");
+    const { requests } = renderFees(feeUser(), routes, "/custodian-reconciliations/history", serveBoth);
+
+    expect(await screen.findByText("2 breaks")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Custodian reconciliation" })).toBeInTheDocument();
+    expect(tabsShown()).toEqual([
+      ["Accounts", "/custodian-reconciliations", null],
+      ["History", "/custodian-reconciliations/history", "page"],
+    ]);
+    const sent = new URL(requestsTo(requests, "GET", "/custodian-reconciliations")[0].url);
+    expect(sent.searchParams.has("safekeepingAccountId")).toBe(false);
+  });
+});
+
 describe("CustodianReconciliationDetailPage (in-kind-transfers D92)", () => {
   beforeEach(() => stubBrowser(`/custodian-reconciliations/${runId}`));
 

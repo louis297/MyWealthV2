@@ -1,30 +1,21 @@
-import { NavLink } from "react-router";
-import { cn } from "cn";
+import { useAppSelector } from "@/app/hooks";
+import { PageTabs } from "@/components/portal";
+import { canReadAdvisoryFeeRuns } from "@/features/session/roles";
 
-const tabs = [
-  { to: "/fees/trade", label: "Trade fees" },
-  { to: "/fees/advisory", label: "Advisory fees" },
-];
-
-/** adviser-portal-advisory-fees FA1: the tab row of the Fees page. Each tab is a link to its route. */
+/**
+ * adviser-portal-advisory-fees FA1, FA15; adviser-portal-page-structure PS27: the page tabs of Fees. Advisory fee
+ * runs is a tab for a TenantAdmin only.
+ */
 export function FeesTabs() {
+  const role = useAppSelector((state) => state.session.currentUser?.role);
   return (
-    <nav aria-label="Fee kinds" className="inline-flex w-fit items-center gap-1 rounded-lg bg-muted p-[3px] text-muted-foreground">
-      {tabs.map((tab) => (
-        <NavLink
-          key={tab.to}
-          to={tab.to}
-          end
-          className={({ isActive }) =>
-            cn(
-              "rounded-md px-3 py-1 text-sm font-medium transition-colors hover:text-foreground",
-              isActive && "bg-background text-foreground shadow-sm",
-            )
-          }
-        >
-          {tab.label}
-        </NavLink>
-      ))}
-    </nav>
+    <PageTabs
+      label="Fee kinds"
+      tabs={[
+        { to: "/fees/trade", label: "Trade fees" },
+        { to: "/fees/advisory", label: "Advisory fees" },
+        ...(canReadAdvisoryFeeRuns(role) ? [{ to: "/fees/advisory-runs", label: "Advisory fee runs" }] : []),
+      ]}
+    />
   );
 }

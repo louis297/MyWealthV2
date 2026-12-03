@@ -138,12 +138,13 @@ describe("AccountValuationPage", () => {
   });
 
   describe("the page (VD1)", () => {
-    it("shows the heading and the account as a link, with its custody mode and currency", async () => {
+    it("shows the heading Value on a day, and no account line of its own: the header of the account names it (VD2; page structure PS14)", async () => {
       renderPage(pagePath, server({ account: account(), live: () => json(valuation({ date: "2026-11-30" })) }));
 
-      expect(await screen.findByRole("heading", { name: "Value on a day" })).toBeInTheDocument();
-      expect(await screen.findByRole("link", { name: "Everyday spending" })).toHaveAttribute("href", `/accounts/${accountId}`);
-      expect(screen.getByText("External · USD")).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { level: 2, name: "Value on a day" })).toBeInTheDocument();
+      expect(screen.queryByRole("heading", { level: 1 })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "Everyday spending" })).not.toBeInTheDocument();
+      expect(screen.queryByText("External · USD")).not.toBeInTheDocument();
     });
 
     it("puts the day, a short field, in a row with Show (adviser-portal-control-widths CW2, CW4)", async () => {
@@ -156,7 +157,8 @@ describe("AccountValuationPage", () => {
     it("opens for an Adviser", async () => {
       renderPage(pagePath, server({ account: account(), live: () => json(valuation({ date: "2026-11-30" })) }), adviser());
 
-      expect(await screen.findByRole("link", { name: "Everyday spending" })).toBeInTheDocument();
+      expect(await screen.findByRole("heading", { name: "Value on a day" })).toBeInTheDocument();
+      expect(await screen.findByLabelText("Day (UTC)")).toBeInTheDocument();
     });
 
     it("shows Not found for an account the caller cannot read, and asks no valuation", async () => {

@@ -190,7 +190,7 @@ const adminNav: [string, ...[string, string][]][] = [
   [
     "Firm setup",
     ["Fees", "/fees"],
-    ["Interest rates", "/interest/rates"],
+    ["Interest", "/interest/rates"],
     ["Advisers", "/advisers"],
     ["Migration batches", "/migration-batches"],
   ],
@@ -202,7 +202,7 @@ const adviserNav: [string, ...[string, string][]][] = [
   ["Trading", ["Orders", "/orders"], ["Rebalances", "/rebalances"], ["Transactions", "/transactions"]],
   ["Cash and bank", ["Withdrawals", "/withdrawals"]],
   ["Custody", ["Transfers", "/transfers"], ["Corporate actions", "/corporate-actions"]],
-  ["Firm setup", ["Fees", "/fees"], ["Interest rates", "/interest/rates"]],
+  ["Firm setup", ["Fees", "/fees"], ["Interest", "/interest/rates"]],
 ];
 
 /** Each nav group in document order: its label, then the label and the route of each of its links. */
@@ -396,10 +396,10 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
   it.each([
     ["/dashboard", "Dashboard"],
     ["/accounts/aaaa/orders/new", "Accounts"],
-    ["/interest/rates", "Interest rates"],
-    ["/interest/rates/new", "Interest rates"],
-    ["/interest/runs", "Interest rates"],
-    ["/interest/runs/aaaa", "Interest rates"],
+    ["/interest/rates", "Interest"],
+    ["/interest/rates/new", "Interest"],
+    ["/interest/runs", "Interest"],
+    ["/interest/runs/aaaa", "Interest"],
     ["/ledger-check", "Ledger check"],
     ["/ledger-replays", "Ledger check"],
     ["/ledger-replays/aaaa", "Ledger check"],

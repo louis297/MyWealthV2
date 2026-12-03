@@ -49,9 +49,9 @@ export const reportsApi = api.injectEndpoints({
     }),
     getReportExecutions: builder.query<
       PagedList<ReportExecution>,
-      { scope: ReportScope; page: number; reportId?: string }
+      { scope: ReportScope; page: number; reportId?: string; customerId?: string }
     >({
-      query: ({ scope, page, reportId }) => {
+      query: ({ scope, page, reportId, customerId }) => {
         const params = new URLSearchParams();
         params.set("scope", scope);
         params.set("page", String(page));
@@ -59,12 +59,18 @@ export const reportsApi = api.injectEndpoints({
         if (reportId) {
           params.set("reportId", reportId);
         }
+        // reports R18: the runs of one Customer, on the customer page.
+        if (customerId) {
+          params.set("customerId", customerId);
+        }
         return `/reports/executions?${params.toString()}`;
       },
       providesTags: ["Report"],
     }),
-    getReportSchedules: builder.query<ReportSchedule[], { scope: ReportScope }>({
-      query: ({ scope }) => `/reports/schedules?scope=${encodeURIComponent(scope)}`,
+    getReportSchedules: builder.query<ReportSchedule[], { scope: ReportScope; customerId?: string }>({
+      // reports R18: the schedules of one Customer, on the customer page.
+      query: ({ scope, customerId }) =>
+        `/reports/schedules?scope=${encodeURIComponent(scope)}${customerId ? `&customerId=${encodeURIComponent(customerId)}` : ""}`,
       providesTags: ["Report"],
     }),
     createReportSchedule: builder.mutation<

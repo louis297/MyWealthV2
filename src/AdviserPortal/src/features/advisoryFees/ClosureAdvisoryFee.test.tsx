@@ -1,11 +1,11 @@
 import { screen, waitFor } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { kindLabel } from "@/features/bankReconciliations/bankReconciliationLabels";
 import { accountA, custodialAccount } from "@/test/advisoryFees";
 import { feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { accountPageRoute } from "@/test/accountPage";
 
-const routes = [{ path: "/accounts/:id", element: <AccountDetailPage /> }];
+const routes = [accountPageRoute];
 const path = `/accounts/${accountA}`;
 
 const closing = custodialAccount({

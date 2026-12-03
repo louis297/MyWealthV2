@@ -12,6 +12,7 @@ related:
   - ../features/bff-adviser-portal.md
   - ../adr/0003-react-redux-typescript-vite-tailwind-frontend.md
   - ../adr/0016-bff-for-first-party-portals.md
+  - adviser-portal-page-structure.md
 ---
 
 # Frontend conventions
@@ -65,6 +66,10 @@ Tailwind utilities only. No second CSS-in-JS stack.
 Colours, type sizes and the measures of the shared components are the [visual language](adviser-portal-visual-language.md) (accepted). Feature code names a theme token, never a colour: no Tailwind palette colour (`text-amber-600`) and no colour literal (`#…`, `rgb(…)`) outside `src/components/ui` and `src/index.css` ("No colour in feature code"). A status is a `StatusBadge` with a status tone; a column of amounts or quantities is a numeric cell.
 
 Feature code names no fixed width ([adviser-portal-control-widths.md](adviser-portal-control-widths.md), accepted): a field has its control width through `width` of `TextField`, `SelectField` or `Field`, fields side by side are a `FieldRow`, the actions of a form are a `FormActions`, and a `Button` carries no width class.
+
+## Pages
+
+The portal has two levels of navigation: the nav, in nav groups ([adviser-portal-nav-groups.md](adviser-portal-nav-groups.md)), and the secondary navigation, the page tabs of one subject ([adviser-portal-page-structure.md](adviser-portal-page-structure.md), accepted). A spec that adds a view to a subject adds a tab, drawn by the shared page tabs, with a route of its own; it does not add a section under the last one of a page, a button in a heading that opens a sibling page, or tabs kept in the state of a page. A block goes on the tab of its job, or on a new tab when it is a job of its own (PS8). A form that writes stays a page of its own and returns to the tab it was opened from. Feature code draws no tab row of its own.
 
 ## Agent discipline
 

@@ -1,9 +1,8 @@
-import { type FormEvent, useRef, useState } from "react";
-import { Link, useParams } from "react-router";
-import { ConflictNotice, DetailGrid, DetailItem, FieldRow, FormActions, Messages, Muted, Page, PageHeading, recordLinkClass, Section, SelectField, StatusBadge, TextField } from "@/components/portal";
-import { Button } from "@/components/ui/button";
+import { useState } from "react";
+import { Link, useLocation, useParams } from "react-router";
+import { ConflictNotice, DetailGrid, DetailItem, Messages, Muted, Page, PageHeading, recordLinkClass, Section, StatusBadge } from "@/components/portal";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetInstrumentsQuery } from "@/features/instruments/instrumentsApi";
 import { problemCode, staleRowVersion } from "@/shared/api/problem";
@@ -13,17 +12,10 @@ import {
   useGetAssignedAccountsQuery,
   useGetPortfolioQuery,
   useRebalancePortfolioMutation,
-  useUpdatePortfolioMutation,
-  type PortfolioLine,
 } from "@/features/portfolios/portfoliosApi";
 import { AssignmentRebalanceLine } from "@/features/rebalances/AssignmentRebalanceLine";
 import { useConfirmRebalanceMutation, useLazyGetRebalancesQuery } from "@/features/rebalances/rebalancesApi";
-
-type DraftLine = {
-  key: string;
-  instrumentId: string;
-  weight: string;
-};
+import { cn } from "cn";
 
 function isNotFound(error: unknown) {
   return typeof error === "object" && error !== null && "status" in error && error.status === 404;
@@ -48,76 +40,25 @@ function problemMessages(error: unknown): string[] {
   return [];
 }
 
-function draftFrom(lines: PortfolioLine[]): DraftLine[] {
-  return lines.map((line, index) => ({
-    key: `${line.instrumentId}-${index}`,
-    instrumentId: line.instrumentId,
-    weight: String(line.targetWeight),
-  }));
-}
-
-function weightsChanged(loaded: PortfolioLine[], draft: DraftLine[]) {
-  if (loaded.length !== draft.length) {
-    return true;
-  }
-  return loaded.some(
-    (line, index) =>
-      line.instrumentId !== draft[index]?.instrumentId || Number(line.targetWeight) !== Number(draft[index]?.weight),
-  );
-}
-
-function lineMessages(lines: DraftLine[], activeIds: ReadonlySet<string>): string[] {
-  const messages: string[] = [];
-  const seen = new Set<string>();
-  let cents = 0;
-  let weightsValid = true;
-  for (const line of lines) {
-    const weight = Number(line.weight);
-    const rounded = Math.round(weight * 100);
-    if (line.weight.trim() === "" || !Number.isFinite(weight) || rounded <= 0 || rounded > 10000) {
-      weightsValid = false;
-    } else {
-      cents += rounded;
-    }
-    if (!line.instrumentId || (activeIds.size > 0 && !activeIds.has(line.instrumentId)) || seen.has(line.instrumentId)) {
-      messages.push("Choose an active instrument.");
-    }
-    if (line.instrumentId) {
-      seen.add(line.instrumentId);
-    }
-  }
-  if (!weightsValid) {
-    messages.push("Each weight must be greater than 0 and no more than 100.");
-  } else if (cents !== 10000) {
-    messages.push("Weights must total 100.00.");
-  }
-  return [...new Set(messages)];
-}
-
+/**
+ * adviser-portal-page-structure PS31; adviser-portal-portfolios P3: the page of a portfolio, which is read: the base
+ * currency and the status, the target lines and the assigned accounts with their two actions. Edit opens the form.
+ */
 export function PortfolioDetailPage() {
   const { id } = useParams();
   const portfolio = useGetPortfolioQuery(id ?? "", { skip: !id });
   const assigned = useGetAssignedAccountsQuery(id ?? "", { skip: !id });
   const instruments = useGetInstrumentsQuery();
-  const [updatePortfolio] = useUpdatePortfolioMutation();
   const [disablePortfolio] = useDisablePortfolioMutation();
   const [rebalancePortfolio] = useRebalancePortfolioMutation();
-  const [name, setName] = useState("");
-  const [lines, setLines] = useState<DraftLine[]>([]);
-  const [syncedId, setSyncedId] = useState<string | null>(null);
   const [messages, setMessages] = useState<string[]>([]);
   const [conflict, setConflict] = useState(false);
-  const [queued, setQueued] = useState(false);
+  // PS31: the edit form says, when it returns here, that its save queued proposals.
+  const location = useLocation();
+  const [queued, setQueued] = useState(Boolean((location.state as { queued?: boolean } | null)?.queued));
   const [confirmed, setConfirmed] = useState<string[]>([]);
   const [listProposals] = useLazyGetRebalancesQuery();
   const [confirmRebalance] = useConfirmRebalanceMutation();
-  const lineSeq = useRef(0);
-
-  if (portfolio.data && syncedId !== portfolio.data.id) {
-    setName(portfolio.data.name);
-    setLines(draftFrom(portfolio.data.lines));
-    setSyncedId(portfolio.data.id);
-  }
 
   async function onRebalance() {
     if (!id) {
@@ -182,72 +123,32 @@ export function PortfolioDetailPage() {
     }
   }
 
-  async function onSubmit(event: FormEvent) {
-    event.preventDefault();
-    const current = portfolio.data;
-    if (!current) {
-      return;
-    }
-    const activeIds = new Set((instruments.data?.items ?? []).filter((item) => item.isActive).map((item) => item.id));
-    const problems = lineMessages(lines, activeIds);
-    if (problems.length > 0) {
-      setMessages(problems);
-      return;
-    }
-    if (weightsChanged(current.lines, lines) && (assigned.data?.length ?? 0) > 0) {
-      if (!window.confirm("This will propose a rebalance for every account assigned to this portfolio. Nothing is traded until each proposal is confirmed. Continue?")) {
-        return;
-      }
-    }
-    try {
-      const result = await updatePortfolio({
-        id: current.id,
-        body: {
-          rowVersion: current.rowVersion,
-          name: name.trim(),
-          lines: lines.map((line) => ({
-            instrumentId: line.instrumentId,
-            targetWeight: Number(line.weight),
-          })),
-        },
-      }).unwrap();
-      setConflict(false);
-      setMessages([]);
-      setQueued(Boolean(result && typeof result === "object" && "jobId" in result));
-    } catch (error: unknown) {
-      setQueued(false);
-      if (isStaleRowVersion(error)) {
-        setConflict(true);
-        setMessages([]);
-        void portfolio.refetch();
-        return;
-      }
-      setConflict(false);
-      setMessages(problemMessages(error));
-    }
-  }
-
   if (isNotFound(portfolio.error)) {
     return <Muted>Not found</Muted>;
   }
 
-  if (portfolio.isLoading || assigned.isLoading || !portfolio.data || !assigned.data || lines.length === 0) {
+  if (portfolio.isLoading || assigned.isLoading || !portfolio.data || !assigned.data) {
     return <Muted>Loading…</Muted>;
   }
 
   const data = portfolio.data;
-  const activeInstruments = instruments.data?.items ?? [];
+  const symbols = new Map((instruments.data?.items ?? []).map((item) => [item.id, item.symbol]));
 
   return (
     <Page>
       <PageHeading
         title={data.name}
         actions={
-          data.isActive ? (
-            <Button type="button" variant="destructive" onClick={() => void onDisable()}>
-              Disable
-            </Button>
-          ) : null
+          <>
+            <Link to={`/portfolios/${data.id}/edit`} className={cn(buttonVariants({ variant: "outline" }))}>
+              Edit
+            </Link>
+            {data.isActive ? (
+              <Button type="button" variant="destructive" onClick={() => void onDisable()}>
+                Disable
+              </Button>
+            ) : null}
+          </>
         }
       />
       {queued ? <p>Proposals queued.</p> : null}
@@ -264,70 +165,28 @@ export function PortfolioDetailPage() {
           </DetailGrid>
         </CardContent>
       </Card>
-      <Card>
-        <CardContent>
-          <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
-            <TextField id="portfolio-name" width="long" label="Name" value={name} onChange={(event) => setName(event.target.value)} required />
-            {lines.map((line) => (
-              <FieldRow key={line.key}>
-                <SelectField
-                  id={`portfolio-instrument-${line.key}`}
-                  width="long"
-                  label="Instrument"
-                  value={line.instrumentId}
-                  onChange={(event) =>
-                    setLines((current) =>
-                      current.map((item) => (item.key === line.key ? { ...item, instrumentId: event.target.value } : item)),
-                    )
-                  }
-                >
-                  <SelectItem value="">Select an instrument</SelectItem>
-                  {activeInstruments.map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.symbol}
-                    </SelectItem>
-                  ))}
-                </SelectField>
-                <TextField
-                  id={`portfolio-weight-${line.key}`}
-                  width="short"
-                  label="Weight"
-                  value={line.weight}
-                  onChange={(event) =>
-                    setLines((current) =>
-                      current.map((item) => (item.key === line.key ? { ...item, weight: event.target.value } : item)),
-                    )
-                  }
-                  inputMode="decimal"
-                />
-                {lines.length > 1 ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    onClick={() => setLines((current) => current.filter((item) => item.key !== line.key))}
-                  >
-                    Remove line
-                  </Button>
-                ) : null}
-              </FieldRow>
-            ))}
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => {
-                lineSeq.current += 1;
-                const key = `line-${lineSeq.current}`;
-                setLines((current) => [...current, { key, instrumentId: "", weight: "" }]);
-              }}
-            >
-              Add line
-            </Button>
-            <FormActions>
-              <Button type="submit">Save</Button>
-            </FormActions>
-          </form>
-        </CardContent>
-      </Card>
+      <Section title="Target lines">
+        <Card className="gap-0 py-0">
+          <CardContent className="px-0">
+            <Table aria-label="Target lines">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Instrument</TableHead>
+                  <TableHead numeric>Weight</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {data.lines.map((line) => (
+                  <TableRow key={line.instrumentId}>
+                    <TableCell>{symbols.get(line.instrumentId) ?? line.instrumentId}</TableCell>
+                    <TableCell numeric>{String(line.targetWeight)}</TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      </Section>
       <Section
         title="Assigned accounts"
         actions={

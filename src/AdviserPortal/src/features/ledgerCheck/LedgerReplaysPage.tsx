@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from "react-router";
 import { Muted, Page, PageHeading, recordLinkClass } from "@/components/portal";
+import { LedgerCheckTabs } from "@/features/ledgerCheck/LedgerCheckTabs";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ledgerReplaysPageSize, useGetLedgerReplaysQuery, type LedgerReplay } from "@/features/ledgerCheck/ledgerApi";
@@ -67,21 +68,17 @@ export function LedgerReplaysPage() {
 
   return (
     <Page>
-      <PageHeading title="Ledger replay records" />
+      <PageHeading title="Ledger check" />
+      <LedgerCheckTabs />
       <Muted>{recordsNote}</Muted>
-      <div className="flex flex-wrap items-baseline gap-3 text-sm">
-        <Link to="/ledger-check" className={recordLinkClass}>
-          Ledger check
-        </Link>
-        {filtered ? (
-          <>
-            <p>{filterTitle(data?.items[0], instrumentId)}</p>
-            <Link to="/ledger-replays" className={recordLinkClass}>
-              All records
-            </Link>
-          </>
-        ) : null}
-      </div>
+      {filtered ? (
+        <div className="flex flex-wrap items-baseline gap-3 text-sm">
+          <p>{filterTitle(data?.items[0], instrumentId)}</p>
+          <Link to="/ledger-replays" className={recordLinkClass}>
+            All records
+          </Link>
+        </div>
+      ) : null}
       {status === 403 ? (
         <Muted>{recordsForbidden}</Muted>
       ) : status === 404 ? (

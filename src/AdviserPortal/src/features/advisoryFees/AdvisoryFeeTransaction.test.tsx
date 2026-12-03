@@ -1,15 +1,15 @@
 import { screen, within } from "@testing-library/react";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { TransactionDetailPage } from "@/features/transactions/TransactionDetailPage";
 import { TransactionsListPage } from "@/features/transactions/TransactionsListPage";
 import { accountA, custodialAccount, page } from "@/test/advisoryFees";
 import { adviser, feeUser, json, renderFees, stubBrowser, type Handler } from "@/test/fees";
+import { accountPageRoute } from "@/test/accountPage";
 
 const routes = [
   { path: "/transactions", element: <TransactionsListPage /> },
   { path: "/transactions/:id", element: <TransactionDetailPage /> },
-  { path: "/accounts/:id", element: <AccountDetailPage /> },
+  accountPageRoute,
 ];
 
 /** advisory-fee-collection §8.1: the first collection of A1, 400.00 of 595.89. */
@@ -126,7 +126,7 @@ describe("an advisory fee collection on the transaction pages (adviser-portal-ad
   });
 
   it("reads Advisory fee in the account activity, with the leg and no incl. fee line (FA26)", async () => {
-    renderFees(feeUser(), routes, `/accounts/${accountA}`, serve([feeTransaction()]));
+    renderFees(feeUser(), routes, `/accounts/${accountA}/activity`, serve([feeTransaction()]));
 
     const link = await screen.findByRole("link", { name: "tx-fee-1" });
     const row = within(link.closest("tr") as HTMLElement);

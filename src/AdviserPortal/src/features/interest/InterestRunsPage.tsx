@@ -5,6 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { type InterestRun, useGetInterestRunsQuery } from "@/features/interest/interestApi";
+import { InterestTabs } from "@/features/interest/InterestTabs";
 import { runsForbiddenSentence, runsNote, triggerLabel } from "@/features/interest/interestText";
 import { problemStatus } from "@/features/statementLines/statementLineLabels";
 import { Pager } from "@/shared/components/Pager";
@@ -30,7 +31,8 @@ export function InterestRunsPage() {
 
   return (
     <Page>
-      <PageHeading title="Interest runs" />
+      <PageHeading title="Interest" />
+      <InterestTabs />
       {problemStatus(error) === 403 ? (
         <Muted>{runsForbiddenSentence}</Muted>
       ) : (

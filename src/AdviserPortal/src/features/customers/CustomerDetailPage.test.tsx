@@ -3,12 +3,19 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CustomerDetailPage } from "@/features/customers/CustomerDetailPage";
+import {
+  CustomerAccountsTab,
+  CustomerBankAccountsTab,
+  CustomerDetailPage,
+  CustomerReportsTab,
+  CustomerTaxTab,
+} from "@/features/customers/CustomerDetailPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
-import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
-import { fieldWidths, formActions, notStandard } from "@/test/fieldWidths";
+import { chooseOption, openSelect } from "@/test/chooseOption";
+import { formActions, notStandard } from "@/test/fieldWidths";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { newSchedule, reportRows, runReport } from "@/test/reports";
 
 const startLogin = vi.fn();
 
@@ -116,6 +123,7 @@ function renderDetail(
     method: string,
     body: string | undefined,
   ) => Response | Promise<Response>,
+  path = `/customers/${customerId}`,
 ) {
   const store = configureStore({
     reducer: {
@@ -142,10 +150,19 @@ function renderDetail(
   const router = createMemoryRouter(
     [
       { path: "/customers", element: <p>customers list</p> },
-      { path: "/customers/:id", element: <CustomerDetailPage /> },
+      {
+        path: "/customers/:id",
+        element: <CustomerDetailPage />,
+        children: [
+          { index: true, element: <CustomerAccountsTab /> },
+          { path: "tax", element: <CustomerTaxTab /> },
+          { path: "bank-accounts", element: <CustomerBankAccountsTab /> },
+          { path: "reports", element: <CustomerReportsTab /> },
+        ],
+      },
       { path: "/customers/:id/edit", element: <p>edit customer</p> },
     ],
-    { initialEntries: [`/customers/${customerId}`] },
+    { initialEntries: [path] },
   );
 
   const view = render(
@@ -155,6 +172,11 @@ function renderDetail(
   );
 
   return { fetchMock, router, unmount: view.unmount };
+}
+
+/** adviser-portal-page-structure PS16: the reports of a Customer are its tab Reports. */
+function renderReports(...[me, fetchImpl]: Parameters<typeof renderDetail>) {
+  return renderDetail(me, fetchImpl, `/customers/${customerId}/reports`);
 }
 
 describe("CustomerDetailPage", () => {
@@ -167,6 +189,109 @@ describe("CustomerDetailPage", () => {
     sessionStorage.clear();
     vi.stubGlobal("fetch", vi.fn());
     vi.spyOn(window, "confirm").mockReturnValue(true);
+  });
+
+  describe("the header and the tabs (adviser-portal-page-structure PS16, PS17)", () => {
+    const tabs = [
+      ["Accounts", `/customers/${customerId}`],
+      ["Tax details", `/customers/${customerId}/tax`],
+      ["Bank accounts", `/customers/${customerId}/bank-accounts`],
+      ["Reports", `/customers/${customerId}/reports`],
+    ];
+
+    function serve(url: string, method: string) {
+      if (method !== "GET") {
+        return new Response("", { status: 404 });
+      }
+      if (url.endsWith(`/users/customers/${customerId}`)) {
+        return json(customer);
+      }
+      if (url.includes("/api/accounts")) {
+        return json({ items: [account], page: 1, pageSize: 20, totalCount: 1 });
+      }
+      if (url.includes(`/users/customers/${customerId}/tax-profile`)) {
+        return json({ customerId, residency: "Resident", rate: 0.105, withholding: true, rowVersion: "AAAA" });
+      }
+      if (url.includes("/nominated-bank-accounts")) {
+        return json({ items: [], page: 1, pageSize: 100, totalCount: 0 });
+      }
+      if (url.includes("/reports/executions")) {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (url.includes("/reports/schedules")) {
+        return json([]);
+      }
+      if (url.includes("/api/reports")) {
+        return json([customerTransactions]);
+      }
+      if (url.includes("/currencies")) {
+        return json([{ code: "NZD", name: "New Zealand dollar", decimalPlaces: 2, isActive: true }]);
+      }
+      return new Response("", { status: 404 });
+    }
+
+    function paths(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
+      return fetchMock.mock.calls.map(([input]) => {
+        const raw = input instanceof Request ? input.url : String(input);
+        return new URL(raw, "http://localhost:3000").pathname;
+      });
+    }
+
+    it("shows the name, the email and the status, Edit and Disable, Created and Id under them, and the four tabs", async () => {
+      renderDetail(user(), serve);
+
+      expect(await screen.findByRole("heading", { level: 1, name: "Jordan Lee" })).toBeInTheDocument();
+      expect(screen.getByText("jordan@north.example")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", `/customers/${customerId}/edit`);
+      expect(screen.getByRole("button", { name: "Disable" })).toBeInTheDocument();
+      expect(screen.getByText(`Created 2026-09-14 · Id ${customerId}`)).toBeInTheDocument();
+      const nav = screen.getByRole("navigation", { name: "Customer pages" });
+      expect(within(nav).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual(tabs);
+      expect(within(nav).getByRole("link", { name: "Accounts" })).toHaveAttribute("aria-current", "page");
+    });
+
+    it("gives an Adviser the four tabs", async () => {
+      renderDetail(user({ role: "adviser", name: "Sam Reed", adviserId }), serve);
+
+      const nav = await screen.findByRole("navigation", { name: "Customer pages" });
+      expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(tabs.map(([label]) => label));
+    });
+
+    it.each([
+      [`/customers/${customerId}`, "Accounts", "Accounts"],
+      [`/customers/${customerId}/tax`, "Tax details", "Tax details"],
+      [`/customers/${customerId}/bank-accounts`, "Bank accounts", "Bank accounts"],
+      [`/customers/${customerId}/reports`, "Reports", "Schedules"],
+    ])("opens %s on the tab %s, with the header and the block of the tab only", async (path, tab, heading) => {
+      renderDetail(user(), serve, path);
+
+      expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "Jordan Lee" })).toBeInTheDocument();
+      const nav = screen.getByRole("navigation", { name: "Customer pages" });
+      const current = within(nav)
+        .getAllByRole("link")
+        .filter((link) => link.getAttribute("aria-current") === "page");
+      expect(current.map((link) => link.textContent)).toEqual([tab]);
+      const blocks = ["Accounts", "Tax details", "Bank accounts", "Schedules"];
+      for (const other of blocks.filter((block) => block !== heading)) {
+        expect(screen.queryByRole("heading", { name: other })).not.toBeInTheDocument();
+      }
+    });
+
+    it.each([
+      [`/customers/${customerId}`, "/api/accounts", ["/tax-profile", "/nominated-bank-accounts", "/api/reports"]],
+      [`/customers/${customerId}/tax`, "/tax-profile", ["/api/accounts", "/nominated-bank-accounts", "/api/reports"]],
+      [`/customers/${customerId}/bank-accounts`, "/nominated-bank-accounts", ["/api/accounts", "/tax-profile", "/api/reports"]],
+      [`/customers/${customerId}/reports`, "/api/reports", ["/api/accounts", "/tax-profile", "/nominated-bank-accounts"]],
+    ])("sends on %s the read of its tab, %s, and no read of another tab (PS5)", async (path, own, others) => {
+      const { fetchMock } = renderDetail(user(), serve, path);
+
+      await waitFor(() => expect(paths(fetchMock).some((sent) => sent.includes(own))).toBe(true));
+      await screen.findByRole("heading", { level: 1, name: "Jordan Lee" });
+      for (const other of others) {
+        expect(paths(fetchMock).filter((sent) => sent.includes(other))).toEqual([]);
+      }
+    });
   });
 
   it("lists the customer's accounts and links to a new account", async () => {
@@ -379,7 +504,7 @@ describe("CustomerDetailPage", () => {
     });
 
     expect(await screen.findByText("Jordan Lee")).toBeInTheDocument();
-    expect(screen.getByText(customerId)).toBeInTheDocument();
+    expect(screen.getByText(`Created 2026-09-14 · Id ${customerId}`)).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute(
       "href",
@@ -425,7 +550,7 @@ describe("CustomerDetailPage", () => {
   });
 
   it("lists customer-scoped reports and does not request book scope", async () => {
-    const { fetchMock } = renderDetail(user(), (url, method) => {
+    const { fetchMock } = renderReports(user(), (url, method) => {
       if (url.includes("/api/reports") && method === "GET") {
         const scope = new URL(url).searchParams.get("scope");
         return json(scope === "Customer" ? [customerTransactions] : [adviserBalances]);
@@ -441,13 +566,9 @@ describe("CustomerDetailPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Reports" })).toBeInTheDocument();
     expect(screen.getByText("These run for this customer.")).toBeInTheDocument();
-    await openSelect("Report");
-    expect(screen.getByRole("option", { name: "Customer Transactions" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "Adviser Balances" })).not.toBeInTheDocument();
-    expect(screen.queryByText(customerTransactions.function)).not.toBeInTheDocument();
+    expect(await reportRows()).toEqual([["Customer Transactions", customerTransactions.function, "Run"]]);
     expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
-    await pickOption("Customer Transactions");
-    expect(screen.getByText(customerTransactions.function)).toBeInTheDocument();
+    await runReport("Customer Transactions");
     expect(within(generateForm()).getByLabelText("From")).toBeInTheDocument();
     expect(within(generateForm()).queryByLabelText("Adviser")).not.toBeInTheDocument();
 
@@ -473,7 +594,7 @@ describe("CustomerDetailPage", () => {
   });
 
   it("shows an empty customer report list", async () => {
-    renderDetail(user(), (url, method) => {
+    renderReports(user(), (url, method) => {
       if (url.includes("/api/reports") && method === "GET") {
         return json([]);
       }
@@ -492,7 +613,7 @@ describe("CustomerDetailPage", () => {
     const pending = new Promise<void>((resolve) => {
       release = resolve;
     });
-    renderDetail(user(), async (url, method) => {
+    renderReports(user(), async (url, method) => {
       if (method === "GET" && new URL(url).pathname === "/api/reports") {
         await pending;
         return json([]);
@@ -516,7 +637,7 @@ describe("CustomerDetailPage", () => {
 
   it("retries a failed customer report list", async () => {
     let reportGets = 0;
-    renderDetail(user(), (url, method) => {
+    renderReports(user(), (url, method) => {
       if (method === "GET" && new URL(url).pathname === "/api/reports") {
         reportGets += 1;
         if (reportGets === 1) {
@@ -538,8 +659,7 @@ describe("CustomerDetailPage", () => {
 
     expect(await screen.findByText("Reports could not be loaded.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    await openSelect("Report");
-    expect(screen.getByRole("option", { name: "Customer Transactions" })).toBeInTheDocument();
+    expect(await reportRows()).toEqual([["Customer Transactions", customerTransactions.function, "Run"]]);
     expect(reportGets).toBeGreaterThan(1);
   });
 
@@ -552,7 +672,7 @@ describe("CustomerDetailPage", () => {
       scope: "Customer",
       allowedTriggers: ["manual"],
     };
-    renderDetail(user(), (url, method) => {
+    renderReports(user(), (url, method) => {
       if (url.includes("/api/reports") && method === "GET") {
         return json([futureReport]);
       }
@@ -562,7 +682,7 @@ describe("CustomerDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Future Report");
+    await runReport("Future Report");
     expect(screen.getByText("parameters not available in this version")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Generate now" })).toBeDisabled();
   });
@@ -572,7 +692,7 @@ describe("CustomerDetailPage", () => {
   }
 
   async function openGenerate(fetchImpl: Parameters<typeof renderDetail>[1]) {
-    const rendered = renderDetail(user(), (url, method, body) => {
+    const rendered = renderReports(user(), (url, method, body) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -584,7 +704,7 @@ describe("CustomerDetailPage", () => {
       }
       return fetchImpl(url, method, body);
     });
-    await chooseOption("Report", "Customer Transactions");
+    await runReport("Customer Transactions");
     return rendered;
   }
 
@@ -607,8 +727,9 @@ describe("CustomerDetailPage", () => {
 
     release(json({ id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee" }, 202));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Generate now" })).not.toBeInTheDocument();
+    const run = await screen.findByRole("region", { name: "Run queued" });
+    // adviser-portal-page-structure PS23: the run is shown under the form that queued it.
+    expect(generateForm().compareDocumentPosition(run) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     const request = fetchMock.mock.calls
       .map(([input]) => input)
@@ -642,7 +763,7 @@ describe("CustomerDetailPage", () => {
     fireEvent.click(within(generateForm()).getByLabelText("Include closed accounts"));
     fireEvent.click(screen.getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     const request = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.url.includes("/reports/request"));
@@ -667,7 +788,7 @@ describe("CustomerDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Generate now" }));
 
     expect(await screen.findByText("From is required.")).toBeInTheDocument();
-    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
     expect(within(generateForm()).getByLabelText("From")).toBeInTheDocument();
   });
 
@@ -684,7 +805,7 @@ describe("CustomerDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Generate now" }));
 
     expect(await screen.findByText("Report is not available.")).toBeInTheDocument();
-    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
   });
 
   it("does not submit a customer report when to is before from", async () => {
@@ -704,7 +825,7 @@ describe("CustomerDetailPage", () => {
   });
 
   it("creates a daily customer schedule from presets", async () => {
-    const { fetchMock } = renderDetail(user(), (url, method) => {
+    const { fetchMock } = renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -721,7 +842,7 @@ describe("CustomerDetailPage", () => {
     });
 
     expect(screen.queryByRole("button", { name: "Schedules" })).not.toBeInTheDocument();
-    await chooseOption("Report", "Customer Transactions");
+    await newSchedule();
     const schedule = (await screen.findByText("Times are sent as chosen. The server interprets the schedule in UTC.")).closest("form");
     expect(schedule).not.toBeNull();
     const fields = within(schedule as HTMLElement);
@@ -762,8 +883,8 @@ describe("CustomerDetailPage", () => {
     });
   });
 
-  it("lists this customer's schedules and hides another customer's", async () => {
-    renderDetail(user(), (url, method) => {
+  it("reads the schedules of this customer with customerId, and shows them as the server sends them (PS24)", async () => {
+    const { fetchMock } = renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -771,8 +892,8 @@ describe("CustomerDetailPage", () => {
         return json([customerTransactions]);
       }
       if (url.includes("/reports/schedules") && method === "GET") {
-        const scope = new URL(url).searchParams.get("scope");
-        if (scope !== "Customer") {
+        const params = new URL(url).searchParams;
+        if (params.get("scope") !== "Customer" || params.get("customerId") !== customerId) {
           return json([]);
         }
         return json([
@@ -801,11 +922,15 @@ describe("CustomerDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
-    expect(await screen.findByLabelText("Schedule report")).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "Schedules" })).toBeInTheDocument();
     expect(await screen.findByText("every day at 09:00")).toBeInTheDocument();
     expect(screen.getAllByText("Customer Transactions").length).toBeGreaterThan(0);
-    expect(screen.queryByText("every Monday at 09:00")).not.toBeInTheDocument();
-    expect(screen.queryByText("2026-04-01")).not.toBeInTheDocument();
+    // The server keeps the schedules of the Customer (reports R18); the page does not filter them again.
+    expect(screen.getByText("every Monday at 09:00")).toBeInTheDocument();
+    const reads = fetchMock.mock.calls
+      .map(([input]) => new URL(input instanceof Request ? input.url : String(input)))
+      .filter((url) => url.pathname === "/api/reports/schedules");
+    expect(reads.map((url) => url.searchParams.get("customerId"))).toEqual(reads.map(() => customerId));
   });
 
   const customerSchedule = {
@@ -824,7 +949,7 @@ describe("CustomerDetailPage", () => {
 
   it("sends rowVersion when a schedule is edited and shows a stale row", async () => {
     const puts: string[] = [];
-    renderDetail(user(), (url, method, body) => {
+    renderReports(user(), (url, method, body) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -841,7 +966,7 @@ describe("CustomerDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Customer Transactions");
+    await runReport("Customer Transactions");
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     fireEvent.change(screen.getByLabelText("Time"), { target: { value: "10:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Save schedule" }));
@@ -860,7 +985,7 @@ describe("CustomerDetailPage", () => {
   it("disables a schedule and keeps the inactive row", async () => {
     let scheduleGets = 0;
     const posted: Array<{ url: string; body: string | undefined }> = [];
-    renderDetail(user(), (url, method, body) => {
+    renderReports(user(), (url, method, body) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -912,8 +1037,8 @@ describe("CustomerDetailPage", () => {
     return json({ items, page: 1, pageSize: 20, totalCount });
   }
 
-  it("lists this customer's runs and offers download only when succeeded", async () => {
-    const { fetchMock } = renderDetail(user(), (url, method) => {
+  it("lists this customer's runs, read with customerId, and offers download only when succeeded (PS24)", async () => {
+    const { fetchMock } = renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -924,6 +1049,9 @@ describe("CustomerDetailPage", () => {
         const parsed = new URL(url);
         expect(parsed.searchParams.get("scope")).toBe("Customer");
         expect(parsed.searchParams.get("pageSize")).toBe("20");
+        if (parsed.searchParams.get("customerId") !== customerId) {
+          return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+        }
         if (parsed.searchParams.get("page") === "2") {
           return json({ items: [], page: 2, pageSize: 20, totalCount: 21 });
         }
@@ -965,6 +1093,8 @@ describe("CustomerDetailPage", () => {
         .map(([input]) => (input instanceof Request ? input.url : String(input)))
         .filter((url) => url.includes("/reports/executions"));
       expect(pages.some((url) => new URL(url).searchParams.get("page") === "2")).toBe(true);
+      // PS24: every read of the runs is of this Customer (reports R18).
+      expect(pages.map((url) => new URL(url).searchParams.get("customerId"))).toEqual(pages.map(() => customerId));
     });
   });
 
@@ -972,7 +1102,7 @@ describe("CustomerDetailPage", () => {
     const createObjectURL = vi.fn((_blob: Blob) => "blob:report");
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectURL });
     let downloads = 0;
-    renderDetail(user(), (url, method) => {
+    renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -1007,7 +1137,7 @@ describe("CustomerDetailPage", () => {
   });
 
   it("shows an empty run list", async () => {
-    renderDetail(user(), (url, method) => {
+    renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -1062,8 +1192,8 @@ describe("CustomerDetailPage", () => {
       await vi.advanceTimersByTimeAsync(500);
     });
 
-    expect(screen.getByText("Report queued")).toBeInTheDocument();
-    expect(screen.getByText("Queued")).toBeInTheDocument();
+    const run = screen.getByRole("region", { name: "Run queued" });
+    expect(within(run).getByText("Queued")).toBeInTheDocument();
     expect(polls).toBe(0);
 
     await act(async () => {
@@ -1078,7 +1208,7 @@ describe("CustomerDetailPage", () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
     expect(polls).toBe(3);
-    expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
+    expect(within(run).getByRole("button", { name: "Download" })).toBeInTheDocument();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10000);
@@ -1115,7 +1245,7 @@ describe("CustomerDetailPage", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(screen.getByText("Report queued")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Run queued" })).toBeInTheDocument();
 
     unmount();
     await vi.advanceTimersByTimeAsync(10000);
@@ -1148,7 +1278,7 @@ describe("CustomerDetailPage FIF report (D114)", () => {
   }
 
   async function openFif(fetchImpl: (url: string, method: string) => Response | Promise<Response>) {
-    const rendered = renderDetail(user(), (url, method) => {
+    const rendered = renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -1160,7 +1290,7 @@ describe("CustomerDetailPage FIF report (D114)", () => {
       }
       return fetchImpl(url, method);
     });
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     return rendered;
   }
 
@@ -1208,7 +1338,7 @@ describe("CustomerDetailPage FIF report (D114)", () => {
     expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     const request = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.url.includes("/reports/request"));
@@ -1230,7 +1360,7 @@ describe("CustomerDetailPage FIF report (D114)", () => {
     await chooseOption("Tax year", "2024 (1 April 2023 to 31 March 2024)");
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     const request = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.url.includes("/reports/request"));
@@ -1255,11 +1385,11 @@ describe("CustomerDetailPage FIF report (D114)", () => {
     expect(
       await within(generateForm()).findByText("A FIF report is made for a customer whose tax residency is New Zealand."),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
   });
 
   it("shows Tax year in the History summary", async () => {
-    renderDetail(user(), (url, method) => {
+    renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -1324,7 +1454,7 @@ describe("CustomerDetailPage Tax Year Income Summary (D115)", () => {
   });
 
   function render(fetchImpl: (url: string, method: string) => Response | Promise<Response>) {
-    return renderDetail(user(), (url, method) => {
+    return renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -1357,7 +1487,7 @@ describe("CustomerDetailPage Tax Year Income Summary (D115)", () => {
 
   it("offers the tax year form for the report, queues it with the page's customer, and has no schedule form", async () => {
     const { fetchMock } = render(queued);
-    await chooseOption("Report", "Tax Year Income Summary");
+    await runReport("Tax Year Income Summary");
 
     expect(await screen.findByLabelText("Tax year")).toHaveTextContent("2026 (1 April 2025 to 31 March 2026)");
     expect(screen.queryByLabelText("Frequency")).not.toBeInTheDocument();
@@ -1366,7 +1496,7 @@ describe("CustomerDetailPage Tax Year Income Summary (D115)", () => {
     expect(screen.queryByText("parameters not available in this version")).not.toBeInTheDocument();
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     expect(await requestBody(fetchMock)).toEqual({
       reportId: incomeReport.id,
       parameters: { customerId, taxYear: 2026 },
@@ -1375,13 +1505,13 @@ describe("CustomerDetailPage Tax Year Income Summary (D115)", () => {
 
   it("leaves the FIF Report's form as it is", async () => {
     const { fetchMock } = render(queued);
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
 
     expect(await screen.findByLabelText("Tax year")).toBeInTheDocument();
     await chooseOption("Tax year", "2025 (1 April 2024 to 31 March 2025)");
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     expect(await requestBody(fetchMock)).toEqual({
       reportId: fifReport.id,
       parameters: { customerId, taxYear: 2025 },
@@ -1395,13 +1525,13 @@ describe("CustomerDetailPage Tax Year Income Summary (D115)", () => {
       }
       return new Response("", { status: 404 });
     });
-    await chooseOption("Report", "Tax Year Income Summary");
+    await runReport("Tax Year Income Summary");
 
     expect(await screen.findByLabelText("Tax year")).toBeInTheDocument();
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
 
     expect(await within(generateForm()).findByText("Tax year 2027 can be reported from 2 April 2027.")).toBeInTheDocument();
-    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
   });
 
   it("shows Tax year in the History summary", async () => {
@@ -1488,7 +1618,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
   }
 
   function render(tenant: Tenant, me: CurrentUser = user()) {
-    return renderDetail(me, (url, method) => {
+    return renderReports(me, (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -1536,17 +1666,17 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
 
   it("reads the Tenant item again when the FIF Report or the Income Summary is selected, and not for Customer Transactions (TY1)", async () => {
     const { fetchMock } = render({ closedThrough: "2026-03-31" });
-    await chooseOption("Report", "Customer Transactions");
+    await runReport("Customer Transactions");
     expect(await screen.findByRole("button", { name: "Generate now" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Tax year")).not.toBeInTheDocument();
     expect(tenantReads(fetchMock)).toEqual([]);
     expect(screen.queryByText(/^Tax year \d{4} is/)).not.toBeInTheDocument();
 
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     expect(await screen.findByText(closedLine)).toBeInTheDocument();
     expect(tenantReads(fetchMock)).toHaveLength(1);
 
-    await chooseOption("Report", "Tax Year Income Summary");
+    await runReport("Tax Year Income Summary");
     await waitFor(() => expect(tenantReads(fetchMock)).toHaveLength(2));
     expect(await screen.findByText(closedLine)).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([input]) => String(input instanceof Request ? input.url : input).includes("/tax-years/"))).toBe(false);
@@ -1554,7 +1684,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
 
   it("marks tax year 2026 and every earlier one closed with the close date 31 March 2026 (TY2)", async () => {
     render({ closedThrough: "2026-03-31" });
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     await screen.findByText(closedLine);
 
     const options = await taxYearOptions();
@@ -1565,7 +1695,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
 
   it("does not mark tax year 2026 with the close date 30 March 2026, and marks 2025 (TY2)", async () => {
     render({ closedThrough: "2026-03-30" });
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     await screen.findByText(/^Tax year 2026 is not closed/);
 
     const options = await taxYearOptions();
@@ -1575,7 +1705,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
 
   it("marks no tax year with no close date (TY2)", async () => {
     render({ closedThrough: null });
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     await screen.findByText(noCloseLine);
 
     const options = await taxYearOptions();
@@ -1584,7 +1714,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
 
   it("says under the select whether the selected tax year is closed, and follows the selection (TY3)", async () => {
     render({ closedThrough: "2026-02-28" });
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
 
     expect(await screen.findByText(openLine)).toBeInTheDocument();
     await chooseOption("Tax year", "2025 (1 April 2024 to 31 March 2025), closed");
@@ -1602,7 +1732,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
     [{ closedThrough: null }, noCloseLine],
   ])("links a TenantAdmin to the Period close page after the line (TY4)", async (tenant, line) => {
     render(tenant);
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     await screen.findByText(line);
 
     expect(within(generateForm()).getByRole("link", { name: "Period close" })).toHaveAttribute("href", "/period-close");
@@ -1610,7 +1740,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
 
   it("gives an Adviser the line and no link (TY4)", async () => {
     render({ closedThrough: "2026-03-31" }, user({ role: "adviser", adviserId: "abababab-abab-abab-abab-abababababab" }));
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     await screen.findByText(closedLine);
 
     expect(within(generateForm()).queryByRole("link", { name: "Period close" })).not.toBeInTheDocument();
@@ -1621,12 +1751,12 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
     ["a tax year that is not closed", "2026-02-28", openLine],
   ])("generates %s with no step in between (TY5)", async (_case, closedThrough, line) => {
     const { fetchMock } = render({ closedThrough });
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     await screen.findByText(line);
 
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     const request = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.url.includes("/reports/request"));
@@ -1640,7 +1770,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
     "shows no mark and no line while the Tenant item is %s, and Generate works (TY6)",
     async (tenant) => {
       render(tenant);
-      await chooseOption("Report", "FIF Report");
+      await runReport("FIF Report");
       expect(await screen.findByLabelText("Tax year")).toBeInTheDocument();
       await new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -1648,7 +1778,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
       const options = await taxYearOptions();
       expect(options.some((option) => option!.endsWith(", closed"))).toBe(false);
       fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
-      expect(await screen.findByText("Report queued")).toBeInTheDocument();
+      expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     },
   );
 });
@@ -1676,7 +1806,7 @@ describe("CustomerDetailPage report widths (adviser-portal-control-widths CW2, C
   }
 
   async function open(report: string) {
-    renderDetail(user(), (url, method) => {
+    renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -1694,13 +1824,12 @@ describe("CustomerDetailPage report widths (adviser-portal-control-widths CW2, C
       }
       return new Response("", { status: 404 });
     });
-    await chooseOption("Report", report);
+    await runReport(report);
   }
 
-  it("gives the report a long field and the dates of Customer Transactions short, with its action a form-actions", async () => {
+  it("gives the dates of Customer Transactions short fields, with its action a form-actions", async () => {
     await open("Customer Transactions");
 
-    expect(fieldWidths(document.body)).toContainEqual(["Report", "long"]);
     expect(notStandard(formOf("Generate now"))).toEqual({ From: "short", To: "short" });
     expect(formActions(formOf("Generate now"))).toEqual([["Generate now"]]);
   });
@@ -1712,11 +1841,11 @@ describe("CustomerDetailPage report widths (adviser-portal-control-widths CW2, C
     expect(formActions(formOf("Generate now"))).toEqual([["Generate now"]]);
   });
 
-  it("gives the dates and the time of the schedule form short fields, with its action a form-actions", async () => {
+  it("gives the report of the schedule form a long field and its dates and time short fields, with its actions a form-actions", async () => {
     await open("Customer Transactions");
 
-    const form = (await screen.findByRole("button", { name: "Create schedule" })).closest("form") as HTMLElement;
-    expect(notStandard(form)).toEqual({ From: "short", To: "short", Time: "short" });
-    expect(formActions(form)).toEqual([["Create schedule"]]);
+    const form = await newSchedule();
+    expect(notStandard(form)).toEqual({ Report: "long", From: "short", To: "short", Time: "short" });
+    expect(formActions(form)).toEqual([["Create schedule", "Cancel"]]);
   });
 });

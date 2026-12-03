@@ -1,13 +1,14 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { ReportsPage } from "@/features/reports/ReportsPage";
+import { ReportsHistoryTab, ReportsPage, ReportsRunTab, ReportsSchedulesTab } from "@/features/reports/ReportsPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
-import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
+import { chooseOption, pickOption } from "@/test/chooseOption";
 import { formActions, notStandard } from "@/test/fieldWidths";
+import { newSchedule, reportRows, runReport } from "@/test/reports";
 
 const customerTransactions = {
   id: "8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11",
@@ -53,13 +54,16 @@ function generateForm() {
   return screen.getByRole("button", { name: "Generate now" }).closest("form") as HTMLElement;
 }
 
+/** Follows the page tab of that name (adviser-portal-page-structure PS19). */
 function openTab(name: "Reports" | "Schedules" | "History") {
-  fireEvent.click(screen.getByRole("tab", { name }));
+  const tabs = screen.getByRole("navigation", { name: "Reports pages" });
+  fireEvent.click(within(tabs).getByRole("link", { name }));
 }
 
 function renderReports(
   me: CurrentUser,
   fetchImpl: (url: string, method: string) => Response | Promise<Response>,
+  path = "/reports",
 ) {
   const store = configureStore({
     reducer: {
@@ -77,9 +81,20 @@ function renderReports(
     return fetchImpl(url, method);
   });
 
-  const router = createMemoryRouter([{ path: "/reports", element: <ReportsPage /> }], {
-    initialEntries: ["/reports"],
-  });
+  const router = createMemoryRouter(
+    [
+      {
+        path: "/reports",
+        element: <ReportsPage />,
+        children: [
+          { index: true, element: <ReportsRunTab /> },
+          { path: "schedules", element: <ReportsSchedulesTab /> },
+          { path: "history", element: <ReportsHistoryTab /> },
+        ],
+      },
+    ],
+    { initialEntries: [path] },
+  );
 
   render(
     <Provider store={store}>
@@ -87,7 +102,7 @@ function renderReports(
     </Provider>,
   );
 
-  return { fetchMock };
+  return { fetchMock, router };
 }
 
 describe("ReportsPage", () => {
@@ -107,13 +122,9 @@ describe("ReportsPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Reports" })).toBeInTheDocument();
     expect(screen.getByText("These run for an adviser's book.")).toBeInTheDocument();
-    await openSelect("Report");
-    expect(screen.getByRole("option", { name: "Adviser Balances" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "Customer Transactions" })).not.toBeInTheDocument();
-    expect(screen.queryByText(adviserBalances.function)).not.toBeInTheDocument();
+    expect(await reportRows()).toEqual([["Adviser Balances", adviserBalances.function, "Run"]]);
     expect(screen.queryByLabelText("Include closed accounts")).not.toBeInTheDocument();
-    await pickOption("Adviser Balances");
-    expect(screen.getByText(adviserBalances.function)).toBeInTheDocument();
+    await runReport("Adviser Balances");
     expect(within(generateForm()).getByLabelText("Include closed accounts")).toBeInTheDocument();
     expect(within(generateForm()).queryByLabelText("From")).not.toBeInTheDocument();
 
@@ -195,8 +206,7 @@ describe("ReportsPage", () => {
 
     expect(await screen.findByText("Reports could not be loaded.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    await openSelect("Report");
-    expect(screen.getByRole("option", { name: "Adviser Balances" })).toBeInTheDocument();
+    expect(await reportRows()).toEqual([["Adviser Balances", adviserBalances.function, "Run"]]);
     expect(reportGets).toBeGreaterThan(1);
   });
 
@@ -216,7 +226,7 @@ describe("ReportsPage", () => {
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Future Report");
+    await runReport("Future Report");
     expect(screen.getByText("parameters not available in this version")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Generate now" })).toBeDisabled();
   });
@@ -239,15 +249,15 @@ describe("ReportsPage", () => {
       },
     );
 
-    expect(await screen.findByLabelText("Report")).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "Reports" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Adviser")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Include closed accounts")).not.toBeInTheDocument();
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     expect(screen.queryByLabelText("Adviser")).not.toBeInTheDocument();
     expect(within(generateForm()).getByLabelText("Include closed accounts")).not.toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     const request = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.url.includes("/reports/request"));
@@ -303,13 +313,13 @@ describe("ReportsPage", () => {
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     expect(within(generateForm()).getByLabelText("Adviser")).toBeInTheDocument();
     expect(within(generateForm()).getByRole("button", { name: "Generate now" })).toBeDisabled();
     await chooseOption("Adviser", "Sam Reed", within(generateForm()));
     fireEvent.click(screen.getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     const request = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.url.includes("/reports/request"));
@@ -354,10 +364,10 @@ describe("ReportsPage", () => {
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
     expect(await screen.findByText("Adviser is required.")).toBeInTheDocument();
-    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
   });
 
   it("shows that a missing balances report is not available", async () => {
@@ -377,10 +387,10 @@ describe("ReportsPage", () => {
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
     expect(await screen.findByText("Report is not available.")).toBeInTheDocument();
-    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
   });
 
   it("creates an adviser balances schedule without an adviser id", async () => {
@@ -405,7 +415,7 @@ describe("ReportsPage", () => {
     );
 
     openTab("Schedules");
-    await chooseOption("Schedule report", "Adviser Balances");
+    await newSchedule();
     expect(await screen.findByRole("heading", { name: "Schedules" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Adviser")).not.toBeInTheDocument();
     expect(document.querySelector('input[name="cron"]')).toBeNull();
@@ -462,7 +472,7 @@ describe("ReportsPage", () => {
     });
 
     openTab("Schedules");
-    await chooseOption("Schedule report", "Adviser Balances");
+    await newSchedule();
     const schedule = (await screen.findByText("Times are sent as chosen. The server interprets the schedule in UTC.")).closest("form");
     expect(schedule).not.toBeNull();
     expect(within(schedule as HTMLElement).getByRole("button", { name: "Create schedule" })).toBeDisabled();
@@ -506,7 +516,8 @@ describe("ReportsPage", () => {
     openTab("Schedules");
     expect(await screen.findByRole("heading", { name: "Schedules" })).toBeInTheDocument();
     expect(await screen.findByText("every day at 09:00")).toBeInTheDocument();
-    await chooseOption("Schedule report", "Adviser Balances");
+    expect(screen.queryByRole("button", { name: "New schedule" })).not.toBeInTheDocument();
+    await chooseOption("Report", "Adviser Balances");
     expect(screen.getAllByText("Adviser Balances").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Create schedule" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
@@ -550,13 +561,13 @@ describe("ReportsPage", () => {
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     openTab("History");
     expect(await screen.findByText("No runs yet.")).toBeInTheDocument();
     openTab("Reports");
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     openTab("History");
     expect(await screen.findByText("Queued")).toBeInTheDocument();
     expect(listGets).toBeGreaterThan(1);
@@ -635,7 +646,7 @@ describe("ReportsPage", () => {
     expect(screen.getByRole("button", { name: "Next" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Download" })).toHaveLength(1);
 
-    await chooseOption("History report", "Adviser Balances");
+    await chooseOption("Report", "Adviser Balances");
     await waitFor(() => {
       expect(screen.queryByText("Failed")).not.toBeInTheDocument();
     });
@@ -661,61 +672,460 @@ describe("ReportsPage", () => {
     });
 
     expect(await screen.findByRole("heading", { name: "Reports" })).toBeInTheDocument();
-    const reportsTab = screen.getByRole("tab", { name: "Reports" });
-    const schedulesTab = screen.getByRole("tab", { name: "Schedules" });
-    const historyTab = screen.getByRole("tab", { name: "History" });
-    expect(reportsTab).toHaveAttribute("aria-selected", "true");
-    expect(schedulesTab).toHaveAttribute("aria-selected", "false");
-    expect(historyTab).toHaveAttribute("aria-selected", "false");
-    expect(await screen.findByLabelText("Report")).toBeInTheDocument();
+    const tabs = screen.getByRole("navigation", { name: "Reports pages" });
+    const reportsTab = within(tabs).getByRole("link", { name: "Reports" });
+    const schedulesTab = within(tabs).getByRole("link", { name: "Schedules" });
+    const historyTab = within(tabs).getByRole("link", { name: "History" });
+    expect(reportsTab).toHaveAttribute("aria-current", "page");
+    expect(schedulesTab).not.toHaveAttribute("aria-current");
+    expect(historyTab).not.toHaveAttribute("aria-current");
+    expect(await screen.findByRole("table", { name: "Reports" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Schedules" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "History" })).not.toBeInTheDocument();
 
     fireEvent.click(schedulesTab);
     expect(await screen.findByRole("heading", { name: "Schedules" })).toBeInTheDocument();
-    expect(screen.queryByLabelText("Report")).not.toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Reports" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "History" })).not.toBeInTheDocument();
     expect(await screen.findByText("No schedules.")).toBeInTheDocument();
 
     fireEvent.click(historyTab);
     expect(await screen.findByRole("heading", { name: "History" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Schedules" })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Report")).not.toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Reports" })).not.toBeInTheDocument();
     expect(await screen.findByText("No runs yet.")).toBeInTheDocument();
   });
 
-  it("clears the selected report when switching tabs", async () => {
+  it("lists each report as a row with its name, what it shows and Run, and no select (PS20)", async () => {
+    const futureReport = {
+      id: "aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee",
+      code: "future-report",
+      name: "Future Report",
+      function: "Not in this version.",
+      scope: "Book",
+      allowedTriggers: ["manual"],
+    };
     renderReports(user({ role: "adviser", name: "Sam Reed" }), (url, method) => {
-      if (url.includes("/api/reports") && method === "GET" && !url.includes("/executions") && !url.includes("/schedules")) {
+      if (method === "GET" && new URL(url).pathname === "/api/reports") {
+        return json([adviserBalances, futureReport]);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    expect(await reportRows()).toEqual([
+      ["Adviser Balances", adviserBalances.function, "Run"],
+      ["Future Report", futureReport.function, "Run"],
+    ]);
+    const table = screen.getByRole("table", { name: "Reports" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual(["Report", "What it shows", ""]);
+    expect(screen.queryByRole("combobox", { name: "Report" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Generate now" })).not.toBeInTheDocument();
+  });
+
+  it("shows the form of the report run under the list, with the report named above it (PS20)", async () => {
+    renderReports(user({ role: "adviser", name: "Sam Reed" }), (url, method) => {
+      if (method === "GET" && new URL(url).pathname === "/api/reports") {
         return json([adviserBalances]);
       }
+      return new Response("", { status: 404 });
+    });
+
+    await runReport("Adviser Balances");
+    const form = generateForm();
+    const heading = screen.getByRole("heading", { level: 2, name: "Adviser Balances" });
+    const table = screen.getByRole("table", { name: "Reports" });
+    expect(table.compareDocumentPosition(heading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(heading.compareDocumentPosition(form) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(within(form).getByLabelText("Include closed accounts")).toBeInTheDocument();
+  });
+
+  it("is a page with the title Reports and the page tabs Reports, Schedules and History, each a route (PS19, PS26)", async () => {
+    renderReports(user({ role: "adviser", name: "Sam Reed" }), (url, method) => {
+      if (method === "GET" && new URL(url).pathname === "/api/reports") {
+        return json([adviserBalances]);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Reports" })).toBeInTheDocument();
+    const tabs = screen.getByRole("navigation", { name: "Reports pages" });
+    expect(within(tabs).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Reports", "/reports"],
+      ["Schedules", "/reports/schedules"],
+      ["History", "/reports/history"],
+    ]);
+    expect(within(tabs).getByRole("link", { name: "Reports" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("tab")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["/reports/schedules", "Schedules", "No schedules."],
+    ["/reports/history", "History", "No runs yet."],
+  ])("opens %s on its tab, as a reload does (PS1, PS19)", async (path, tab, empty) => {
+    renderReports(
+      user({ role: "adviser", name: "Sam Reed" }),
+      (url, method) => {
+        if (url.includes("/reports/schedules") && method === "GET") {
+          return json([]);
+        }
+        if (url.includes("/reports/executions") && method === "GET") {
+          return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+        }
+        if (method === "GET" && new URL(url).pathname === "/api/reports") {
+          return json([adviserBalances]);
+        }
+        return new Response("", { status: 404 });
+      },
+      path,
+    );
+
+    expect(await screen.findByText(empty)).toBeInTheDocument();
+    const tabs = screen.getByRole("navigation", { name: "Reports pages" });
+    expect(within(tabs).getByRole("link", { name: tab })).toHaveAttribute("aria-current", "page");
+    expect(within(tabs).getByRole("link", { name: "Reports" })).not.toHaveAttribute("aria-current");
+  });
+
+  it("keeps the report chosen when the user leaves the Reports tab and comes back (PS26)", async () => {
+    renderReports(user({ role: "adviser", name: "Sam Reed" }), (url, method) => {
       if (url.includes("/reports/schedules") && method === "GET") {
         return json([]);
       }
       if (url.includes("/reports/executions") && method === "GET") {
         return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
       }
+      if (method === "GET" && new URL(url).pathname === "/api/reports") {
+        return json([adviserBalances]);
+      }
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Adviser Balances");
-    expect(screen.getByText(adviserBalances.function)).toBeInTheDocument();
-    expect(screen.getByLabelText("Include closed accounts")).toBeInTheDocument();
+    await runReport("Adviser Balances");
+    expect(within(generateForm()).getByLabelText("Include closed accounts")).toBeInTheDocument();
+    const tabs = screen.getByRole("navigation", { name: "Reports pages" });
+    fireEvent.click(within(tabs).getByRole("link", { name: "History" }));
+    expect(await screen.findByText("No runs yet.")).toBeInTheDocument();
+    fireEvent.click(within(tabs).getByRole("link", { name: "Reports" }));
+    expect(await screen.findByText(adviserBalances.function)).toBeInTheDocument();
+    expect(within(generateForm()).getByLabelText("Include closed accounts")).toBeInTheDocument();
+  });
+});
 
-    openTab("Schedules");
+describe("ReportsPage schedules as a table (adviser-portal-page-structure PS21)", () => {
+  const manualReport = {
+    id: "99999999-9999-9999-9999-999999999999",
+    code: "future-book",
+    name: "Future Book",
+    function: "Later.",
+    scope: "Book",
+    allowedTriggers: ["manual"],
+  };
+  const daily = {
+    id: "51515151-5151-5151-5151-515151515151",
+    reportId: adviserBalances.id,
+    parameters: { includeClosedAccounts: false },
+    cron: "0 9 * * *",
+    isActive: true,
+    rowVersion: "AAAA",
+  };
+  const monthly = {
+    id: "52525252-5252-5252-5252-525252525252",
+    reportId: adviserBalances.id,
+    parameters: { includeClosedAccounts: true },
+    cron: "30 6 1 * *",
+    isActive: false,
+    rowVersion: "AAAB",
+  };
+  const manualSchedule = {
+    id: "53535353-5353-5353-5353-535353535353",
+    reportId: manualReport.id,
+    parameters: { from: "2026-01-01", to: "2026-03-31" },
+    cron: "0 9 * * 1",
+    isActive: true,
+    rowVersion: "AAAC",
+  };
+  const adviser = user({ role: "adviser", name: "Sam Reed", adviserId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" });
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function serve(catalog: unknown[], schedules: unknown[]) {
+    return (url: string, method: string) => {
+      const path = new URL(url).pathname;
+      if (method === "GET" && path === "/api/reports/schedules") {
+        return json(schedules);
+      }
+      if (method === "POST" && path === "/api/reports/schedules") {
+        return json({ id: "ssssssss-ssss-ssss-ssss-ssssssssssss" }, 201);
+      }
+      if (method === "GET" && path === "/api/reports") {
+        return json(catalog);
+      }
+      return new Response("", { status: 404 });
+    };
+  }
+
+  function rowsOf(table: HTMLElement) {
+    return within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent));
+  }
+
+  it("lists the schedules as a table: Report, Frequency, Parameters, Status, and Edit and Disable schedule", async () => {
+    renderReports(adviser, serve([adviserBalances, manualReport], [daily, monthly, manualSchedule]), "/reports/schedules");
+
+    const table = await screen.findByRole("table", { name: "Schedules" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Report",
+      "Frequency",
+      "Parameters",
+      "Status",
+      "",
+    ]);
+    expect(rowsOf(table)).toEqual([
+      ["Adviser Balances", "every day at 09:00", "", "Active", "EditDisable schedule"],
+      ["Adviser Balances", "1st of the month at 06:30", "", "Inactive", ""],
+      ["Future Book", "every Monday at 09:00", "2026-01-01 to 2026-03-31", "Active", "Disable schedule"],
+    ]);
+    expect(within(table).getAllByText("Active")[0]).toHaveAttribute("data-tone", "done");
+    expect(within(table).getByText("Inactive")).toHaveAttribute("data-tone", "neutral");
+  });
+
+  it("filters the table by Report and opens no form", async () => {
+    renderReports(adviser, serve([adviserBalances, manualReport], [daily, manualSchedule]), "/reports/schedules");
+
+    const table = await screen.findByRole("table", { name: "Schedules" });
+    await chooseOption("Report", "Future Book");
+    await waitFor(() => expect(rowsOf(table).map((row) => row[0])).toEqual(["Future Book"]));
     expect(screen.queryByRole("button", { name: "Create schedule" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Times are sent as chosen. The server interprets the schedule in UTC.")).not.toBeInTheDocument();
-
-    openTab("Reports");
-    expect(screen.getByRole("combobox", { name: "Report" })).toHaveTextContent("Select a report");
-    expect(screen.queryByText(adviserBalances.function)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Include closed accounts")).not.toBeInTheDocument();
-
     await chooseOption("Report", "Adviser Balances");
-    openTab("History");
-    openTab("Reports");
-    expect(screen.getByRole("combobox", { name: "Report" })).toHaveTextContent("Select a report");
-    expect(screen.queryByLabelText("Include closed accounts")).not.toBeInTheDocument();
+    await waitFor(() => expect(rowsOf(table).map((row) => row[0])).toEqual(["Adviser Balances"]));
+    expect(screen.queryByRole("button", { name: "Create schedule" })).not.toBeInTheDocument();
+  });
+
+  it("opens the form with New schedule, the report chosen there from those that can be scheduled", async () => {
+    const { fetchMock } = renderReports(adviser, serve([adviserBalances, manualReport], []), "/reports/schedules");
+
+    expect(await screen.findByText("No schedules.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create schedule" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "New schedule" }));
+    const form = (await screen.findByRole("button", { name: "Create schedule" })).closest("form") as HTMLElement;
+    fireEvent.click(within(form).getByLabelText("Report"));
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "Select a report",
+      "Adviser Balances",
+    ]);
+    await pickOption("Adviser Balances");
+    fireEvent.change(within(form).getByLabelText("Time"), { target: { value: "09:00" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Create schedule" }));
+
+    expect(await screen.findByText("Schedule saved")).toBeInTheDocument();
+    const request = fetchMock.mock.calls
+      .map(([input]) => input)
+      .find((input): input is Request => input instanceof Request && input.method === "POST");
+    expect(JSON.parse(await request!.clone().text())).toEqual({
+      reportId: adviserBalances.id,
+      parameters: { includeClosedAccounts: false },
+      cron: "0 9 * * *",
+      isActive: true,
+    });
+  });
+
+  it("shows no New schedule when no report can be scheduled", async () => {
+    renderReports(adviser, serve([manualReport], [manualSchedule]), "/reports/schedules");
+
+    expect(await screen.findByRole("table", { name: "Schedules" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New schedule" })).not.toBeInTheDocument();
+  });
+
+  it("opens the same form for a row with Edit, with its frequency and time", async () => {
+    renderReports(adviser, serve([adviserBalances], [{ ...daily, cron: "15 7 * * 1" }]), "/reports/schedules");
+
+    const table = await screen.findByRole("table", { name: "Schedules" });
+    fireEvent.click(within(table).getByRole("button", { name: "Edit" }));
+    const form = (await screen.findByRole("button", { name: "Save schedule" })).closest("form") as HTMLElement;
+    expect(within(form).getByText("Adviser Balances")).toBeInTheDocument();
+    expect(within(form).getByLabelText("Time")).toHaveValue("07:15");
+    expect(within(form).getByRole("combobox", { name: "Frequency" })).toHaveTextContent("Weekly");
+  });
+});
+
+describe("ReportsPage history as a table (adviser-portal-page-structure PS22)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const succeeded = {
+    id: "e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1",
+    reportId: adviserBalances.id,
+    status: "Succeeded",
+    triggerKind: "Scheduled",
+    created: "2026-10-16T08:30:00+00:00",
+    asOf: "2026-10-16T08:30:00+00:00",
+    parameters: { includeClosedAccounts: false, date: "2026-10-14" },
+  };
+  const failed = {
+    id: "e2e2e2e2-e2e2-e2e2-e2e2-e2e2e2e2e2e2",
+    reportId: adviserBalances.id,
+    status: "Failed",
+    triggerKind: "Manual",
+    created: "2026-10-15T08:30:00+00:00",
+    parameters: { includeClosedAccounts: false },
+  };
+
+  function serve(url: string, method: string) {
+    if (url.includes("/reports/executions") && method === "GET") {
+      return json({ items: [succeeded, failed], page: 1, pageSize: 20, totalCount: 2 });
+    }
+    if (method === "GET" && new URL(url).pathname === "/api/reports") {
+      return json([adviserBalances]);
+    }
+    return new Response("", { status: 404 });
+  }
+
+  it("lists the runs as a table: Report, Status, Trigger, Created, Parameters, As of, and Download for a run that succeeded", async () => {
+    renderReports(user({ role: "adviser", name: "Sam Reed" }), serve, "/reports/history");
+
+    const table = await screen.findByRole("table", { name: "History" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Report",
+      "Status",
+      "Trigger",
+      "Created",
+      "Parameters",
+      "As of",
+      "",
+    ]);
+    const rows = within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent));
+    expect(rows).toEqual([
+      ["Adviser Balances", "Succeeded", "Scheduled", "2026-10-16", "At the end of 2026-10-14", "2026-10-16 21:30", "Download"],
+      ["Adviser Balances", "Failed", "Manual", "2026-10-15", "", "", ""],
+    ]);
+  });
+
+  it("filters the runs by a select Report in a filter bar", async () => {
+    renderReports(user({ role: "adviser", name: "Sam Reed" }), serve, "/reports/history");
+
+    await screen.findByRole("table", { name: "History" });
+    const filter = screen.getByRole("combobox", { name: "Report" });
+    expect(filter.closest("[data-slot=field]")?.parentElement).toHaveAttribute("data-slot", "filter-bar");
+  });
+});
+
+describe("ReportsPage the run under the form (adviser-portal-page-structure PS23)", () => {
+  const executionId = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
+  const adviser = user({ role: "adviser", name: "Sam Reed", adviserId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" });
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function serve(statusOfPoll: (poll: number) => string) {
+    let polls = 0;
+    const served = (url: string, method: string) => {
+      const path = new URL(url, "http://localhost").pathname;
+      if (method === "GET" && path === "/api/reports") {
+        return json([adviserBalances]);
+      }
+      if (method === "POST" && path === "/api/reports/request") {
+        return json({ id: executionId }, 202);
+      }
+      if (method === "GET" && path === `/api/reports/executions/${executionId}`) {
+        polls += 1;
+        return json({
+          id: executionId,
+          reportId: adviserBalances.id,
+          status: statusOfPoll(polls),
+          triggerKind: "Manual",
+          created: "2026-10-16T08:30:00+00:00",
+          parameters: { includeClosedAccounts: false },
+        });
+      }
+      return new Response("", { status: 404 });
+    };
+    return { served, polls: () => polls };
+  }
+
+  async function queue() {
+    await runReport("Adviser Balances");
+    vi.useFakeTimers();
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+
+  it("shows the run queued under the form: the report, its status and a link to History, in place of Report queued", async () => {
+    const { served } = serve(() => "Queued");
+    renderReports(adviser, served);
+
+    await queue();
+    const run = screen.getByRole("region", { name: "Run queued" });
+    expect(within(run).getByText("Adviser Balances")).toBeInTheDocument();
+    expect(within(run).getByText("Queued")).toHaveAttribute("data-tone", "progress");
+    expect(within(run).getByRole("link", { name: "History" })).toHaveAttribute("href", "/reports/history");
+    expect(within(run).queryByRole("button", { name: "Download" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    const form = generateForm();
+    expect(form.compareDocumentPosition(run) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("reads the status of the run every 2 seconds until it has succeeded, then offers Download", async () => {
+    const { served, polls } = serve((poll) => (poll < 3 ? "Running" : "Succeeded"));
+    renderReports(adviser, served);
+
+    await queue();
+    expect(polls()).toBe(0);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(polls()).toBe(1);
+    const run = screen.getByRole("region", { name: "Run queued" });
+    expect(within(run).getByText("Running")).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4000);
+    });
+    expect(polls()).toBe(3);
+    expect(within(run).getByText("Succeeded")).toHaveAttribute("data-tone", "done");
+    expect(within(run).getByRole("button", { name: "Download" })).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000);
+    });
+    expect(polls()).toBe(3);
+  });
+
+  it("stops reading a run that failed, and offers no Download", async () => {
+    const { served, polls } = serve(() => "Failed");
+    renderReports(adviser, served);
+
+    await queue();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000);
+    });
+    expect(polls()).toBe(1);
+    const run = screen.getByRole("region", { name: "Run queued" });
+    expect(within(run).getByText("Failed")).toHaveAttribute("data-tone", "failed");
+    expect(within(run).queryByRole("button", { name: "Download" })).not.toBeInTheDocument();
   });
 });
 
@@ -762,7 +1172,7 @@ describe("ReportsPage Adviser Balances for a past date (D110)", () => {
   it("offers an empty date up to the last final day and sends it when set, with closed accounts off", async () => {
     const { fetchMock } = renderReports(adviser, serve());
 
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     const form = generateForm();
     const date = within(form).getByLabelText("Balances at the end of");
     expect(date).toHaveAttribute("type", "date");
@@ -780,7 +1190,7 @@ describe("ReportsPage Adviser Balances for a past date (D110)", () => {
     ).toBeInTheDocument();
     fireEvent.click(within(form).getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     expect(await requestBody(fetchMock)).toEqual({
       reportId: adviserBalances.id,
       parameters: { includeClosedAccounts: false, date: "2026-03-11" },
@@ -793,7 +1203,7 @@ describe("ReportsPage Adviser Balances for a past date (D110)", () => {
       serve(() => json({ errors: { date: ["A report for a past date can be made up to the day before yesterday (UTC)."] } }, 400)),
     );
 
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     const form = generateForm();
     const date = within(form).getByLabelText("Balances at the end of");
     fireEvent.change(date, { target: { value: "2026-03-11" } });
@@ -802,14 +1212,14 @@ describe("ReportsPage Adviser Balances for a past date (D110)", () => {
     const message = await within(form).findByText("A report for a past date can be made up to the day before yesterday (UTC).");
     expect(date).toHaveAttribute("aria-invalid", "true");
     expect(date.getAttribute("aria-describedby")).toBe(message.id);
-    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
   });
 
   it("has no date on the schedule form", async () => {
     renderReports(adviser, serve());
 
     openTab("Schedules");
-    await chooseOption("Schedule report", "Adviser Balances");
+    await newSchedule();
     expect(await screen.findByRole("heading", { name: "Schedules" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Balances at the end of")).not.toBeInTheDocument();
   });
@@ -912,31 +1322,35 @@ describe("ReportsPage control widths (adviser-portal-control-widths CW2, CW5)", 
     vi.unstubAllGlobals();
   });
 
-  it("gives the report and the generate form of Adviser Balances their widths, and its action a form-actions", async () => {
+  it("gives the generate form of Adviser Balances its widths, and its action a form-actions", async () => {
     renderReports(user(), serve);
 
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     await within(generateForm()).findByLabelText("Adviser");
-    expect(notStandard(document.body)).toEqual({ Report: "long", Adviser: "long", "Balances at the end of": "short" });
+    expect(notStandard(document.body)).toEqual({ Adviser: "long", "Balances at the end of": "short" });
     expect(formActions(generateForm())).toEqual([["Generate now"]]);
   });
 
-  it("gives the schedule form its widths and its action a form-actions, with the report filter standard", async () => {
+  it("gives the schedule form its widths and its actions a form-actions, with the report filter standard", async () => {
     renderReports(user(), serve);
 
     openTab("Schedules");
-    await chooseOption("Schedule report", "Adviser Balances");
-    const form = (await screen.findByRole("button", { name: "Create schedule" })).closest("form") as HTMLElement;
+    const form = await newSchedule();
     await within(form).findByLabelText("Adviser");
-    expect(notStandard(document.body)).toEqual({ Adviser: "long", Time: "short" });
-    expect(formActions(form)).toEqual([["Create schedule"]]);
+    expect(notStandard(form)).toEqual({ Report: "long", Adviser: "long", Time: "short" });
+    expect(notStandard(screen.getByRole("heading", { name: "Schedules" }).closest("section") as HTMLElement)).toEqual({
+      Report: "long",
+      Adviser: "long",
+      Time: "short",
+    });
+    expect(formActions(form)).toEqual([["Create schedule", "Cancel"]]);
   });
 
   it("keeps the report filter of the history standard", async () => {
     renderReports(user(), serve);
 
     openTab("History");
-    expect(await screen.findByLabelText("History report")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Report")).toBeInTheDocument();
     expect(notStandard(document.body)).toEqual({});
   });
 });

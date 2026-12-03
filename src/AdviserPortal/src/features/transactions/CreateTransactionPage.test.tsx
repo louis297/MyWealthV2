@@ -214,7 +214,7 @@ describe("CreateTransactionPage", () => {
   it("posts an External Buy with the executed price, the fee and the FX rate and returns to the account (D22)", async () => {
     const { fetchMock, router } = renderForm();
 
-    expect(await screen.findByRole("heading", { name: "New transaction" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Buy" })).toBeInTheDocument();
     await chooseOption("Type", "Buy");
     await chooseOption("Instrument", "DEMO Demo Fund");
     fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "50" } });
@@ -272,7 +272,7 @@ describe("CreateTransactionPage", () => {
   it("gives the instrument of a Buy a long field and its FX rate a short one, with the action a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
     renderForm();
 
-    expect(await screen.findByRole("heading", { name: "New transaction" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Buy" })).toBeInTheDocument();
     await chooseOption("Type", "Buy");
     await chooseOption("Instrument", "DEMO Demo Fund");
     const form = screen.getByRole("button", { name: "Post transaction" }).closest("form") as HTMLElement;
@@ -283,7 +283,7 @@ describe("CreateTransactionPage", () => {
   it("gives the memo of Interest a full field and its reference a long one (adviser-portal-control-widths CW2)", async () => {
     renderForm();
 
-    expect(await screen.findByRole("heading", { name: "New transaction" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Buy" })).toBeInTheDocument();
     await chooseOption("Type", "Interest");
     const form = screen.getByRole("button", { name: "Post transaction" }).closest("form") as HTMLElement;
     expect(notStandard(form)).toEqual({ Memo: "full", Reference: "long" });
@@ -292,7 +292,7 @@ describe("CreateTransactionPage", () => {
   it("gives the fields of a dividend their widths (adviser-portal-control-widths CW2)", async () => {
     renderForm(user(), 201, "", {}, "errors", "?type=Dividend");
 
-    expect(await screen.findByRole("heading", { name: "New transaction" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Dividend" })).toBeInTheDocument();
     await chooseOption("Type", "Dividend");
     await chooseOption("Instrument", "DEMO Demo Fund");
     const form = screen.getByRole("button", { name: "Post transaction" }).closest("form") as HTMLElement;
@@ -380,7 +380,7 @@ describe("CreateTransactionPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
     expect(await screen.findByText("Price is not available.")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "New transaction" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Buy" })).toBeInTheDocument();
     expect(screen.queryByText("account detail")).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}/transactions/new`);
     expect(document.querySelector('input[type="password"]')).toBeNull();
@@ -799,7 +799,7 @@ describe("CreateTransactionPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
     expect(await screen.findByText("Not found")).toBeInTheDocument();
-    expect(screen.getByRole("heading", { name: "New transaction" })).toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Transfer out" })).toBeInTheDocument();
     expect(screen.queryByText("account detail")).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}/transactions/new`);
     expect(document.querySelector('input[type="password"]')).toBeNull();
@@ -1128,5 +1128,55 @@ describe("CreateTransactionPage", () => {
       expect(await screen.findByText("Gross interest must be above 0.")).toBeInTheDocument();
       expect(fetchMock.mock.calls.some(([input]) => input instanceof Request && input.method === "POST")).toBe(false);
     });
+  });
+});
+
+describe("CreateTransactionPage title and groups of types (adviser-portal-page-structure PS32)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  function groups() {
+    return within(screen.getByRole("listbox")).getAllByRole("group").map((group) => [
+      group.getAttribute("aria-labelledby") ? document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent : "",
+      within(group)
+        .getAllByRole("option")
+        .map((option) => option.textContent?.trim()),
+    ]);
+  }
+
+  it("names the type in the title, and follows the type chosen", async () => {
+    renderForm(user(), 201, "", {}, "errors", "?type=StockIn");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Stock in" })).toBeInTheDocument();
+    await chooseOption("Type", "Dividend");
+    expect(await screen.findByRole("heading", { level: 1, name: "Dividend" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "New transaction" })).not.toBeInTheDocument();
+  });
+
+  it("offers the types of a Brokerage account in the groups Trade, Securities in or out, Corporate action, Income and Cash", async () => {
+    renderForm(user(), 201, "", {}, "errors", "?type=Buy");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Buy" })).toBeInTheDocument();
+    await openSelect("Type");
+    expect(groups()).toEqual([
+      ["Trade", ["Buy", "Sell"]],
+      ["Securities in or out", ["StockIn", "StockOut"]],
+      ["Corporate action", ["Split", "Bonus", "Scrip"]],
+      ["Income", ["Dividend", "Interest"]],
+      ["Cash", ["TransferIn", "TransferOut"]],
+    ]);
+  });
+
+  it("offers a Bank account only the groups of the types it takes, Income and Cash", async () => {
+    renderForm(user(), 201, "", { type: "Bank" }, "errors", "?type=TransferIn");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Transfer in" })).toBeInTheDocument();
+    await openSelect("Type");
+    expect(groups()).toEqual([
+      ["Income", ["Dividend", "Interest"]],
+      ["Cash", ["TransferIn", "TransferOut"]],
+    ]);
   });
 });

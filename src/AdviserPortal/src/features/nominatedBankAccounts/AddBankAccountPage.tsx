@@ -29,7 +29,7 @@ export function AddBankAccountPage() {
     event.preventDefault();
     try {
       await add({ customerId, currency, bankName, accountName, accountNumber }).unwrap();
-      void navigate(`/customers/${customerId}`);
+      void navigate(`/customers/${customerId}/bank-accounts`);
     } catch (error: unknown) {
       const result = problemMessages(error);
       setFields(result.fields);

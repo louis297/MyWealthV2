@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { useAppSelector } from "@/app/hooks";
+import type { QueuedReport } from "@/features/reports/QueuedRun";
 import { CustomerFifGenerate } from "@/features/reports/CustomerFifGenerate";
 import { CustomerTransactionsGenerate } from "@/features/reports/CustomerTransactionsGenerate";
 import { ReportCatalog, ReportParametersUnavailable } from "@/features/reports/ReportCatalog";
@@ -13,9 +14,8 @@ const taxYearReportCodes = ["customer-fif", "customer-income-summary"];
 export function CustomerReportsSection({ customerId }: { customerId: string }) {
   const role = useAppSelector((state) => state.session.currentUser?.role) ?? "";
   const [selectedId, setSelectedId] = useState("");
-  const [focusId, setFocusId] = useState<string | null>(null);
+  const [queued, setQueued] = useState<QueuedReport | null>(null);
   const { data: reports = [] } = useGetReportsQuery({ scope: "Customer" });
-  const selected = reports.find((item) => item.id === selectedId) ?? null;
 
   return (
     <ReportCatalog
@@ -25,24 +25,27 @@ export function CustomerReportsSection({ customerId }: { customerId: string }) {
       emptyMessage="No reports available for this customer."
       selectedId={selectedId}
       onSelectedId={setSelectedId}
-      renderSelected={(item) =>
-        item.code === "customer-transactions" ? (
-          <CustomerTransactionsGenerate reportId={item.id} customerId={customerId} onQueued={setFocusId} />
+      queued={queued}
+      historyTo="#report-history"
+      renderSelected={(item) => {
+        const onQueued = (id: string) => setQueued({ id, reportId: item.id });
+        return item.code === "customer-transactions" ? (
+          <CustomerTransactionsGenerate reportId={item.id} customerId={customerId} onQueued={onQueued} />
         ) : taxYearReportCodes.includes(item.code) ? (
-          <CustomerFifGenerate key={item.id} reportId={item.id} customerId={customerId} onQueued={setFocusId} />
+          <CustomerFifGenerate key={item.id} reportId={item.id} customerId={customerId} onQueued={onQueued} />
         ) : (
           <ReportParametersUnavailable />
-        )
-      }
+        );
+      }}
     >
       <ReportSchedules
         reports={reports}
         scope="Customer"
-        selected={selected}
+       
         customerId={customerId}
         role={role}
       />
-      <ReportHistory scope="Customer" focusId={focusId} />
+      <ReportHistory scope="Customer" customerId={customerId} />
     </ReportCatalog>
   );
 }

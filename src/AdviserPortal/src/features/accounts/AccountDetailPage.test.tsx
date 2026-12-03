@@ -3,7 +3,6 @@ import { cleanup, fireEvent, render, screen, waitFor, within } from "@testing-li
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
-import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { CreateTransactionPage } from "@/features/transactions/CreateTransactionPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
@@ -11,6 +10,7 @@ import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { bookedAtExamples, handEntryAtDayEnd, reversalOfDepositOnOutsideDate } from "@/test/outsideDate";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { fieldRows } from "@/test/fieldWidths";
+import { accountPageRoute, openAccountTab } from "@/test/accountPage";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const customerId = "cccccccccccccccc-cccc-cccc-cccc-cccccccccccc";
@@ -70,6 +70,34 @@ const currencyCatalog = [
   { code: "USD", name: "US dollar", decimalPlaces: 2, isActive: true },
 ];
 
+/** The action links of the account page that are on the screen, in their order (page structure "Actions"). */
+function actionLinks() {
+  const actions = [
+    "Place order",
+    "Transfer securities",
+    "Transfer",
+    "Convert",
+    "Withdraw",
+    "Cash in or out",
+    "Adjust",
+    "New transaction",
+    "TransferIn",
+    "TransferOut",
+    "Buy",
+    "Sell",
+    "StockIn",
+    "StockOut",
+    "Split",
+    "Bonus",
+    "Scrip",
+    "CloseOut",
+  ];
+  return screen
+    .queryAllByRole("link")
+    .map((link) => link.textContent ?? "")
+    .filter((text) => actions.includes(text));
+}
+
 function renderDetail(
   fetchImpl: (url: string, method: string, body?: string) => Response,
   me: CurrentUser = user(),
@@ -102,7 +130,7 @@ function renderDetail(
   const router = createMemoryRouter(
     [
       { path: "/accounts", element: <p>accounts list</p> },
-      { path: "/accounts/:id", element: <AccountDetailPage /> },
+      accountPageRoute,
       { path: "/rebalances/:id", element: <p>rebalance page</p> },
     ],
     { initialEntries: [`/accounts/${accountId}`] },
@@ -177,9 +205,11 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Holdings");
+    expect(numericColumns(await screen.findByRole("table", { name: "Holdings" }))).toEqual(numericOnly(["Quantity", "Cost"]));
+    await openAccountTab("Activity");
     const activity = await screen.findByRole("table", { name: "Activity" });
     expect(numericColumns(activity)).toEqual(numericOnly(["Amount"]));
-    expect(numericColumns(screen.getByRole("table", { name: "Holdings" }))).toEqual(numericOnly(["Quantity", "Cost"]));
   });
 
   it.each([["Custodial", true], ["External", false]])(
@@ -196,9 +226,10 @@ describe("AccountDetailPage", () => {
       });
 
       await screen.findByRole("heading", { name: "Everyday spending" });
-      const custody = screen.getByText("Custody", { selector: "dt" }).nextElementSibling as HTMLElement;
-      expect(custody.textContent).toBe(custodyMode);
-      expect(custody.querySelector('[data-slot="custody-tag"]') !== null).toBe(tagged);
+      // adviser-portal-page-structure PS10: the custody is in the line of the header.
+      const line = screen.getByRole("heading", { level: 1, name: "Everyday spending" }).nextElementSibling as HTMLElement;
+      expect(within(line).getByText(custodyMode)).toBeInTheDocument();
+      expect(line.querySelector('[data-slot="custody-tag"]') !== null).toBe(tagged);
     },
   );
 
@@ -214,14 +245,14 @@ describe("AccountDetailPage", () => {
     });
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
-    expect(screen.getByText("1,250.50 NZD")).toBeInTheDocument();
+    expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("Brokerage")).toBeInTheDocument();
-    expect(screen.getByText("Custody")).toBeInTheDocument();
     expect(screen.getByText("External")).toBeInTheDocument();
     expect(screen.queryByText("Forbidden")).not.toBeInTheDocument();
     expect(document.querySelector('input[type="password"]')).toBeNull();
 
-    const holdings = screen.getByRole("table", { name: "Holdings" });
+    await openAccountTab("Holdings");
+    const holdings = await screen.findByRole("table", { name: "Holdings" });
     expect(within(holdings).getByText("DEMO")).toBeInTheDocument();
     expect(within(holdings).getByText("Demo Fund")).toBeInTheDocument();
     expect(within(holdings).getByText("100")).toBeInTheDocument();
@@ -313,7 +344,7 @@ describe("AccountDetailPage", () => {
 
     const router = createMemoryRouter(
       [
-        { path: "/accounts/:id", element: <AccountDetailPage /> },
+        accountPageRoute,
         { path: "/accounts/:id/transactions/new", element: <CreateTransactionPage /> },
       ],
       { initialEntries: [`/accounts/${accountId}`] },
@@ -326,8 +357,10 @@ describe("AccountDetailPage", () => {
     );
 
     expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
-    expect(screen.getByText("100")).toBeInTheDocument();
-    const buy = screen.getByRole("link", { name: "Buy" });
+    await openAccountTab("Holdings");
+    expect(await screen.findByText("100")).toBeInTheDocument();
+    // Page structure "Actions": New transaction on Holdings opens the form on Buy.
+    const buy = await screen.findByRole("link", { name: "New transaction" });
     expect(buy).toHaveAttribute("href", `/accounts/${accountId}/transactions/new?type=Buy`);
     fireEvent.click(buy);
 
@@ -340,15 +373,17 @@ describe("AccountDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
+    expect(await screen.findByText("0.50 NZD")).toBeInTheDocument();
+    expect(screen.queryByText("1,250.50 NZD")).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
+    await openAccountTab("Holdings");
+    expect(await screen.findByText("150")).toBeInTheDocument();
+    expect(screen.queryByText("100")).not.toBeInTheDocument();
+    await openAccountTab("Activity");
     expect(await screen.findByRole("link", { name: createdId })).toHaveAttribute(
       "href",
       `/transactions/${createdId}`,
     );
-    expect(screen.getByText("0.50 NZD")).toBeInTheDocument();
-    expect(screen.getByText("150")).toBeInTheDocument();
-    expect(screen.queryByText("1,250.50 NZD")).not.toBeInTheDocument();
-    expect(screen.queryByText("100")).not.toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
@@ -426,7 +461,7 @@ describe("AccountDetailPage", () => {
 
     const router = createMemoryRouter(
       [
-        { path: "/accounts/:id", element: <AccountDetailPage /> },
+        accountPageRoute,
         { path: "/accounts/:id/transactions/new", element: <CreateTransactionPage /> },
       ],
       { initialEntries: [`/accounts/${accountId}`] },
@@ -439,8 +474,11 @@ describe("AccountDetailPage", () => {
     );
 
     expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
-    expect(screen.getByText("100")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "Sell" }));
+    await openAccountTab("Holdings");
+    expect(await screen.findByText("100")).toBeInTheDocument();
+    // Page structure "Actions": the type is chosen on the form that New transaction opens.
+    fireEvent.click(await screen.findByRole("link", { name: "New transaction" }));
+    await chooseOption("Type", "Sell");
 
     await chooseOption("Instrument", "DEMO Demo Fund");
     fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "40" } });
@@ -452,11 +490,12 @@ describe("AccountDetailPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
     expect(await screen.findByText("2,500.50 NZD")).toBeInTheDocument();
-    expect(screen.getByText("60")).toBeInTheDocument();
-    expect(screen.getByText("3,000.00")).toBeInTheDocument();
     expect(screen.queryByText("1,250.50 NZD")).not.toBeInTheDocument();
-    expect(screen.queryByText("100")).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
+    await openAccountTab("Holdings");
+    expect(await screen.findByText("60")).toBeInTheDocument();
+    expect(screen.getByText("3,000.00")).toBeInTheDocument();
+    expect(screen.queryByText("100")).not.toBeInTheDocument();
 
     const post = fetchMock.mock.calls
       .map(([input]) => input)
@@ -508,11 +547,12 @@ describe("AccountDetailPage", () => {
     });
 
     expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
-    expect(screen.getByText("No holdings.")).toBeInTheDocument();
+    await openAccountTab("Holdings");
+    expect(await screen.findByText("No holdings.")).toBeInTheDocument();
   });
 
   it.each(["Bank", "Cash", "Brokerage", "Other"] as const)(
-    "links an open %s account to TransferIn and TransferOut",
+    "links an open %s account to Cash in or out, Transfer and Convert, and to New transaction where it holds securities",
     async (type) => {
       renderDetail((url, method) => {
         if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
@@ -528,14 +568,13 @@ describe("AccountDetailPage", () => {
       });
 
       expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "TransferIn" })).toHaveAttribute(
+      // Page structure "Actions": TransferIn and TransferOut are chosen on the form that "Cash in or out" opens.
+      expect(await screen.findByRole("link", { name: "Cash in or out" })).toHaveAttribute(
         "href",
         `/accounts/${accountId}/transactions/new?type=TransferIn`,
       );
-      expect(screen.getByRole("link", { name: "TransferOut" })).toHaveAttribute(
-        "href",
-        `/accounts/${accountId}/transactions/new?type=TransferOut`,
-      );
+      expect(screen.queryByRole("link", { name: "TransferIn" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "TransferOut" })).not.toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Transfer" })).toHaveAttribute(
         "href",
         `/accounts/${accountId}/transfer`,
@@ -544,10 +583,10 @@ describe("AccountDetailPage", () => {
         "href",
         `/accounts/${accountId}/convert`,
       );
-      if (type === "Bank" || type === "Cash") {
-        expect(screen.queryByRole("link", { name: "Buy" })).not.toBeInTheDocument();
-        expect(screen.queryByRole("link", { name: "Sell" })).not.toBeInTheDocument();
-      }
+      await openAccountTab("Holdings");
+      await screen.findByRole("heading", { name: "Holdings" });
+      expect(screen.queryByRole("link", { name: "New transaction" }) !== null).toBe(type === "Brokerage" || type === "Other");
+      expect(screen.queryByRole("link", { name: "Buy" })).not.toBeInTheDocument();
       expect(document.querySelector('input[type="password"]')).toBeNull();
     },
   );
@@ -613,7 +652,7 @@ describe("AccountDetailPage", () => {
 
     const router = createMemoryRouter(
       [
-        { path: "/accounts/:id", element: <AccountDetailPage /> },
+        accountPageRoute,
         { path: "/accounts/:id/transactions/new", element: <CreateTransactionPage /> },
       ],
       { initialEntries: [`/accounts/${accountId}`] },
@@ -625,7 +664,7 @@ describe("AccountDetailPage", () => {
       </Provider>,
     );
 
-    fireEvent.click(await screen.findByRole("link", { name: "TransferIn" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Cash in or out" }));
     fireEvent.change(await screen.findByLabelText("Amount"), { target: { value: "80" } });
     fireEvent.change(screen.getByLabelText("Memo"), { target: { value: "Salary" } });
     fireEvent.change(screen.getByLabelText("Booked at"), {
@@ -634,12 +673,13 @@ describe("AccountDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
+    expect(await screen.findByText("1,330.50 NZD")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
+    await openAccountTab("Activity");
     expect(await screen.findByRole("link", { name: createdId })).toHaveAttribute(
       "href",
       `/transactions/${createdId}`,
     );
-    expect(screen.getByText("1,330.50 NZD")).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
 
     const post = fetchMock.mock.calls
       .map(([input]) => input)
@@ -663,13 +703,11 @@ describe("AccountDetailPage", () => {
   it.each([
     // D39: deposits to a Custodial account come from the bank statement. D44 (withdrawals R45): money leaves it as a
     // withdrawal, not a hand TransferOut. D69 (orders R48): a trade on it is an order. In-kind-transfers D86 (R48):
-    // securities move in or out by an in-kind transfer.
-    ["Custodial", ["Place order", "Transfer securities", "Transfer", "Convert", "Adjust", "Withdraw"]],
-    [
-      "External",
-      ["TransferIn", "TransferOut", "Buy", "Sell", "StockIn", "StockOut", "Split", "Bonus", "Scrip", "Transfer", "Convert"],
-    ],
-  ])("offers the manual entry matrix actions on a %s Brokerage account (D18)", async (custodyMode, expected) => {
+    // securities move in or out by an in-kind transfer. Page structure "Actions": each action is on the tab of what it
+    // changes, and an External account enters a hand type from "Cash in or out" and "New transaction" (PS32).
+    ["Custodial", ["Transfer", "Convert", "Withdraw", "Adjust"], ["Place order", "Transfer securities"]],
+    ["External", ["Transfer", "Convert", "Cash in or out"], ["New transaction"]],
+  ])("offers the manual entry matrix actions on a %s Brokerage account, each on its tab (D18)", async (custodyMode, overview, holdings) => {
     renderDetail((url, method) => {
       if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
         return json({ items: [] });
@@ -683,8 +721,11 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
-    const nav = await screen.findByRole("navigation", { name: "Transaction actions" });
-    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(expected);
+    await screen.findByRole("link", { name: "Transfer" });
+    expect(actionLinks()).toEqual(overview);
+    await openAccountTab("Holdings");
+    await screen.findByRole("heading", { name: "Holdings" });
+    expect(actionLinks()).toEqual(holdings);
   });
 
   it("hides transfer actions when the account is closed", async () => {
@@ -749,6 +790,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Activity");
     const activity = await screen.findByRole("table", { name: "Activity" });
     expect(within(activity).getByRole("columnheader", { name: "Amount" })).toBeInTheDocument();
     const row = within(activity).getByRole("row", { name: /InternalTransfer/ });
@@ -802,6 +844,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Activity");
     const activity = await screen.findByRole("table", { name: "Activity" });
     const buy = within(activity).getByRole("row", { name: /Buy/ });
     expect(buy).toHaveTextContent("-1,260.00 NZD");
@@ -850,6 +893,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Activity");
     const activity = await screen.findByRole("table", { name: "Activity" });
     const row = within(activity).getByRole("row", { name: /FxConversion/ });
     expect(row).toHaveTextContent("-845.74 NZD");
@@ -1025,8 +1069,7 @@ describe("AccountDetailPage", () => {
     expect(await screen.findByText("Open")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reopen" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "TransferIn" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Buy" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Cash in or out" })).toBeInTheDocument();
     expect(posted).toEqual([JSON.stringify({ rowVersion: "AAAA" })]);
     expect(window.confirm).toHaveBeenCalledWith("Reopen this account?");
 
@@ -1180,6 +1223,7 @@ describe("AccountDetailPage", () => {
     });
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
+    await openAccountTab("Settings");
     await openSelect("Portfolio");
     expect(screen.getByRole("option", { name: "Balanced Growth" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Retired" })).not.toBeInTheDocument();
@@ -1214,6 +1258,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Settings");
     const field = (await screen.findByLabelText("Portfolio")).closest("[data-slot=field]") as HTMLElement;
     expect(field).toHaveAttribute("data-width", "long");
     expect(fieldRows(document.body)).toContainEqual(["Portfolio", "Assign"]);
@@ -1274,6 +1319,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Settings");
     await chooseOption("Portfolio", "Balanced Growth");
     fireEvent.click(screen.getByRole("button", { name: "Assign" }));
     await waitFor(() => {
@@ -1314,6 +1360,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Settings");
     expect(await screen.findByLabelText("Portfolio")).toBeInTheDocument();
     await chooseOption("Portfolio", "Balanced Growth");
     fireEvent.click(screen.getByRole("button", { name: "Assign" }));
@@ -1374,6 +1421,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Settings");
     await chooseOption("Portfolio", "Balanced Growth");
     fireEvent.click(screen.getByRole("button", { name: "Assign" }));
     expect(await screen.findByText("Missing price for VTI.")).toBeInTheDocument();
@@ -1410,19 +1458,21 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
-    expect(await screen.findByRole("button", { name: "Unassign" })).toBeInTheDocument();
+    // D44 (withdrawals R45): cash leaves a Custodial account as a withdrawal, also while a portfolio is assigned.
+    expect(await screen.findByRole("link", { name: "Withdraw" })).toBeInTheDocument();
+    await openAccountTab("Holdings");
     // D69: an assigned account follows its portfolio, so no order can be placed.
+    expect(await screen.findByRole("button", { name: "Place order" })).toBeDisabled();
     expect(screen.queryByRole("link", { name: "Place order" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Place order" })).toBeDisabled();
     // In-kind-transfers D86: Transfer securities is disabled with the same sentence.
     expect(screen.getAllByText("This account follows a portfolio.")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Transfer securities" })).toBeDisabled();
-    // D44 (withdrawals R45): cash leaves a Custodial account as a withdrawal, also while a portfolio is assigned.
-    expect(screen.getByRole("link", { name: "Withdraw" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Unassign" }));
-    expect(await screen.findByRole("link", { name: "Place order" })).toHaveAttribute("href", `/accounts/${accountId}/order`);
+    await openAccountTab("Settings");
+    fireEvent.click(await screen.findByRole("button", { name: "Unassign" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Unassign" })).not.toBeInTheDocument());
     expect(deleted.some((url) => url.includes(`/api/accounts/${accountId}/portfolio`))).toBe(true);
-    expect(screen.queryByRole("button", { name: "Unassign" })).not.toBeInTheDocument();
+    await openAccountTab("Holdings");
+    expect(await screen.findByRole("link", { name: "Place order" })).toHaveAttribute("href", `/accounts/${accountId}/order`);
   });
 
   it("shows a failed rebalance with its message and proposes again (P14, P17)", async () => {
@@ -1458,6 +1508,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Settings");
     expect(await screen.findByText("Missing price for VTI.", { exact: false })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Could not be planned" })).toHaveAttribute(
       "href", "/rebalances/12121212-0000-0000-0000-000000000001");
@@ -1488,6 +1539,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Settings");
     expect(await screen.findByText("No rebalance yet.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
@@ -1517,6 +1569,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Settings");
     expect(await screen.findByRole("button", { name: "Unassign" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Rebalance" }));
 
@@ -1586,6 +1639,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Holdings");
     const table = await screen.findByRole("table", { name: "Holdings" });
     expect(await within(table).findByRole("columnheader", { name: "Target" })).toBeInTheDocument();
     const demo = within(table).getByText("DEMO").closest("tr");
@@ -1677,6 +1731,7 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
   it("offers Reverse on Manual rows only, never on a Rebalance, Seed, reversed or Reversal row (D27, rebalances R28)", async () => {
     serve();
 
+    await openAccountTab("Activity");
     const table = await screen.findByRole("table", { name: "Activity" });
     expect(within(table).getAllByRole("button", { name: "Reverse" })).toHaveLength(1);
     expect(row(manualId).getByRole("button", { name: "Reverse" })).toBeInTheDocument();
@@ -1694,6 +1749,7 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
       return json({ status: 400, errors: { "": [sentence] } }, 400);
     });
 
+    await openAccountTab("Activity");
     await screen.findByRole("table", { name: "Activity" });
     fireEvent.click(row(manualId).getByRole("button", { name: "Reverse" }));
 
@@ -1731,7 +1787,7 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
     ])("does not offer Adjust to %s", async (_case, served, me) => {
       renderDetail(serveAccount(served), me);
 
-      await screen.findByRole("navigation", { name: "Transaction actions" });
+      await screen.findByRole("link", { name: "Transfer" });
       expect(screen.queryByRole("link", { name: "Adjust" })).not.toBeInTheDocument();
     });
 
@@ -1785,6 +1841,7 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
     it("never offers Reverse on an adjustment to a TenantAdmin", async () => {
       serveAdjustment(user());
 
+      await openAccountTab("Activity");
       const table = await screen.findByRole("table", { name: "Activity" });
       expect(within(table).getByRole("link", { name: adjustmentId })).toBeInTheDocument();
       expect(within(table).queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
@@ -1793,6 +1850,7 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
     it("hides Reverse on an adjustment from an Adviser", async () => {
       serveAdjustment(user({ role: "adviser", name: "Sam Reed" }));
 
+      await openAccountTab("Activity");
       const table = await screen.findByRole("table", { name: "Activity" });
       expect(within(table).getByRole("link", { name: adjustmentId })).toBeInTheDocument();
       expect(within(table).queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
@@ -1854,8 +1912,10 @@ describe("AccountDetailPage deposit instructions (client-money-accounts D32)", (
   it("shows the reference and the instructions panel on an Open Custodial account", async () => {
     serve({ ...custodialAccount, currency: "USD", depositReference: reference }, () => json(instructions));
 
-    const panel = (await screen.findByRole("heading", { name: "Deposit instructions" })).closest("section")!;
+    await screen.findByText("Deposit reference");
     expect(detailValue("Deposit reference")).toBe(reference);
+    await openAccountTab("Settings");
+    const panel = (await screen.findByRole("heading", { name: "Deposit instructions" })).closest("section")!;
     expect(await within(panel).findByText("Simulator Bank")).toBeInTheDocument();
     expect(within(panel).getByText("North Advisory Ltd Client Funds Trust Account")).toBeInTheDocument();
     expect(within(panel).getByText("02-0100-0123456-00")).toBeInTheDocument();
@@ -1873,6 +1933,7 @@ describe("AccountDetailPage deposit instructions (client-money-accounts D32)", (
     );
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
+    await screen.findByText("Deposit reference");
     expect(detailValue("Deposit reference")).toBe(reference);
     expect(screen.queryByRole("heading", { name: "Deposit instructions" })).not.toBeInTheDocument();
     expect(instructionCalls(fetchMock)).toHaveLength(0);
@@ -1881,6 +1942,7 @@ describe("AccountDetailPage deposit instructions (client-money-accounts D32)", (
   it("says to ask the platform operator when the instructions route returns 404", async () => {
     serve({ ...custodialAccount, currency: "USD", depositReference: reference }, () => new Response("", { status: 404 }));
 
+    await openAccountTab("Settings");
     const panel = (await screen.findByRole("heading", { name: "Deposit instructions" })).closest("section")!;
     expect(
       await within(panel).findByText("No client money account in USD. Ask the platform operator to add one."),
@@ -2115,7 +2177,7 @@ describe("AccountDetailPage value over time (D109)", () => {
   });
 });
 
-describe("AccountDetailPage link to the value of a day (valuation of a day VD1)", () => {
+describe("AccountDetailPage tab Valuation (valuation of a day VD1; page structure PS9, PS14)", () => {
   beforeEach(() => {
     sessionStorage.clear();
     vi.stubGlobal("fetch", vi.fn());
@@ -2157,21 +2219,18 @@ describe("AccountDetailPage link to the value of a day (valuation of a day VD1)"
     ["an Open Custodial account", { ...custodialAccount, valuedThrough: null }],
     ["a closing account", { ...custodialAccount, valuedThrough: null, closure }],
     ["a Closed account", { ...account, status: "Closed", isActive: false }],
-  ])("links the head of the Holdings section to the value of a day on %s", async (_case, item) => {
+  ])("has the tab Valuation on %s", async (_case, item) => {
     renderDetail(serve(item));
 
-    const section = (await screen.findByRole("heading", { name: "Holdings" })).closest("section")!;
-    expect(within(section).getByRole("link", { name: "Value on a day" })).toHaveAttribute(
-      "href",
-      `/accounts/${accountId}/valuation`,
-    );
+    const tabs = await screen.findByRole("navigation", { name: "Account pages" });
+    expect(within(tabs).getByRole("link", { name: "Valuation" })).toHaveAttribute("href", `/accounts/${accountId}/valuation`);
   });
 
-  it("shows the link to an Adviser", async () => {
+  it("shows the tab to an Adviser", async () => {
     renderDetail(serve({ ...account }), user({ role: "adviser", name: "Sam Reed" }));
 
-    const section = (await screen.findByRole("heading", { name: "Holdings" })).closest("section")!;
-    expect(within(section).getByRole("link", { name: "Value on a day" })).toBeInTheDocument();
+    const tabs = await screen.findByRole("navigation", { name: "Account pages" });
+    expect(within(tabs).getByRole("link", { name: "Valuation" })).toBeInTheDocument();
   });
 });
 
@@ -2204,6 +2263,7 @@ describe("AccountDetailPage activity Booked at (adviser-portal-outside-date OD1â
   it("shows the outside date with UTC and the end of that day in local time, in the order of the server (OD1, OD3)", async () => {
     serve(bookedAtExamples);
 
+    await openAccountTab("Activity");
     const cells = await bookedAtCells();
     expect(cells.map((cell) => cell.textContent)).toEqual([
       "2026-12-08 10:00",
@@ -2220,6 +2280,7 @@ describe("AccountDetailPage activity Booked at (adviser-portal-outside-date OD1â
   it("shows bookedAt in local time for a Reversal and a Transaction with none of the four details, and keeps Reverse (OD2, OD3)", async () => {
     serve([reversalOfDepositOnOutsideDate, handEntryAtDayEnd]);
 
+    await openAccountTab("Activity");
     const cells = await bookedAtCells();
     expect(cells.map((cell) => cell.textContent)).toEqual(["2026-12-08 12:59", "2026-12-08 12:59"]);
     const row = within(screen.getByRole("link", { name: handEntryAtDayEnd.id }).closest("tr") as HTMLElement);

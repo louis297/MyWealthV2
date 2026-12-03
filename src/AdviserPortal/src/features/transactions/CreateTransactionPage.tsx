@@ -4,7 +4,7 @@ import { FormActions, Messages, Muted, Page, PageHeading, recordLinkClass, Selec
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { FieldDescription } from "@/components/ui/field";
-import { SelectItem } from "@/components/ui/select";
+import { SelectGroup, SelectItem, SelectLabel } from "@/components/ui/select";
 import { useGetAccountHoldingsQuery, useGetAccountQuery } from "@/features/accounts/accountsApi";
 import { allowsManualEntry, isCustodial, transferSentence } from "@/features/accounts/custodyRules";
 import { BookedAtInput } from "@/features/periodClose/BookedAtInput";
@@ -33,6 +33,30 @@ const cashTypes = ["TransferIn", "TransferOut", "Interest"] as const;
 // external-income D111: a dividend an outside party paid, on any account type, on its own route.
 const incomeTypes = ["Dividend"] as const;
 const types = [...securityTypes, ...incomeTypes, ...cashTypes] as const;
+
+/** adviser-portal-page-structure PS32: the title of the form, which names its type. */
+const typeTitles: Record<string, string> = {
+  Buy: "Buy",
+  Sell: "Sell",
+  StockIn: "Stock in",
+  StockOut: "Stock out",
+  Split: "Split",
+  Bonus: "Bonus",
+  Scrip: "Scrip",
+  Dividend: "Dividend",
+  Interest: "Interest",
+  TransferIn: "Transfer in",
+  TransferOut: "Transfer out",
+};
+
+/** PS32: the groups the type is chosen from, in their order. */
+const typeGroups: { label: string; types: readonly string[] }[] = [
+  { label: "Trade", types: ["Buy", "Sell"] },
+  { label: "Securities in or out", types: ["StockIn", "StockOut"] },
+  { label: "Corporate action", types: ["Split", "Bonus", "Scrip"] },
+  { label: "Income", types: ["Dividend", "Interest"] },
+  { label: "Cash", types: ["TransferIn", "TransferOut"] },
+];
 
 function initialType(value: string | null) {
   if (value !== null && types.includes(value as (typeof types)[number])) {
@@ -400,7 +424,7 @@ export function CreateTransactionPage() {
 
   return (
     <Page className="max-w-lg">
-      <PageHeading title="New transaction" />
+      <PageHeading title={typeTitles[type] ?? "New transaction"} />
       {account.data ? (
         <p className="text-sm">
           Cash balance{" "}
@@ -423,11 +447,19 @@ export function CreateTransactionPage() {
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
             <SelectField id="transaction-type" label="Type" value={type} onChange={(event) => setType(event.target.value)}>
-              {offeredTypes.map((item) => (
-                <SelectItem key={item} value={item}>
-                  {item}
-                </SelectItem>
-              ))}
+              {typeGroups
+                .map((group) => ({ ...group, offered: group.types.filter((item) => (offeredTypes as readonly string[]).includes(item)) }))
+                .filter((group) => group.offered.length > 0)
+                .map((group) => (
+                  <SelectGroup key={group.label}>
+                    <SelectLabel>{group.label}</SelectLabel>
+                    {group.offered.map((item) => (
+                      <SelectItem key={item} value={item}>
+                        {item}
+                      </SelectItem>
+                    ))}
+                  </SelectGroup>
+                ))}
             </SelectField>
             {securityBlocked ? (
               <p>Manual security trades are blocked while a portfolio is assigned.</p>

@@ -87,9 +87,10 @@ public class Reports : IEndpointGroup
     [EndpointDescription("Returns the caller's tenant schedules for reports they can read. Optional scope is Customer or Book.")]
     public static async Task<Ok<IReadOnlyList<ReportScheduleDto>>> GetSchedules(
         ISender sender,
-        string? scope = null)
+        string? scope = null,
+        Guid? customerId = null)
     {
-        var result = await sender.Send(new GetReportSchedulesQuery(scope));
+        var result = await sender.Send(new GetReportSchedulesQuery(scope, customerId));
         return TypedResults.Ok(result);
     }
 
@@ -136,9 +137,10 @@ public class Reports : IEndpointGroup
         int page = 1,
         int pageSize = 20,
         string? scope = null,
-        Guid? reportId = null)
+        Guid? reportId = null,
+        Guid? customerId = null)
     {
-        var result = await sender.Send(new GetReportExecutionsQuery(page, pageSize, scope, reportId));
+        var result = await sender.Send(new GetReportExecutionsQuery(page, pageSize, scope, reportId, customerId));
         return TypedResults.Ok(result);
     }
 

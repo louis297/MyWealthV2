@@ -44,7 +44,6 @@ export function CustomerFifGenerate({
   const [years] = useState(() => reportableTaxYears());
   const [taxYear, setTaxYear] = useState(years.length > 0 ? String(years[0]) : "");
   const [messages, setMessages] = useState<string[]>([]);
-  const [queued, setQueued] = useState(false);
   const [requestReport, { isLoading }] = useRequestReportMutation();
   const close = useFreshCloseDate();
   const role = useAppSelector((state) => state.session.currentUser?.role);
@@ -57,20 +56,14 @@ export function CustomerFifGenerate({
         parameters: { customerId, taxYear: Number(taxYear) },
       }).unwrap();
       setMessages([]);
-      setQueued(true);
       onQueued?.(created.id);
     } catch (error: unknown) {
-      setQueued(false);
       if (isStatus(error, 404)) {
         setMessages(["Report is not available."]);
         return;
       }
       setMessages(problemMessages(error));
     }
-  }
-
-  if (queued) {
-    return <p className="text-sm text-muted-foreground">Report queued</p>;
   }
 
   return (

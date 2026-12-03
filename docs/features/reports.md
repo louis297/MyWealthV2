@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-10-12
-last_updated: 2026-12-02
+last_updated: 2026-12-04
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -133,6 +133,7 @@ Note: the Customer's client is the Customer Portal (client `customer-portal`). T
 | R15 | Catalog `IsActive` may be written by SystemAdmin (`tenants.manage`). Transition to false revokes every `TenantReports` row for that report (Hangfire jobs removed; `ReportSchedule` and `ReportExecution` rows stay; schedule `IsActive` is unchanged). Transition to true restores no grants. |
 | R16 | Catalog `AllowedTriggers` may be written by SystemAdmin (`tenants.manage`). Removing `"scheduled"` disables every existing schedule for that report (IsActive false + Hangfire RemoveIfExists) but leaves the rows and does not revoke grants. Adding `"scheduled"` does not re-enable those schedules. |
 | R17 | `GET /tenants/{tenantId}/reports` returns active catalog rows only. Granting a platform-inactive report is 404 and inserts no row. `GET /reports/catalog` returns every catalog row, including inactive, and has no `granted` field. |
+| R18 | `GET /reports/executions` and `GET /reports/schedules` take an optional `customerId`, the PublicId of a Customer. With it the list keeps the rows whose stored `parameters.customerId` is that id, and no other: a row of a Book-scoped or Tenant-scoped report has none and is left off. It is a filter inside what the caller can see (R5, R6, R8), applied before paging, and `totalCount` counts the filtered set. It joins `scope` and `reportId`. An id the caller cannot see (another Tenant's Customer, for an Adviser a Customer that is not assigned, for a Customer another Customer), and an id that is no Customer, give an empty list with 200: the id is a filter of a list, not a resource, so there is no 404 and no 403. A value that is not a GUID is 400. A caller that sends no `customerId` gets the list as before ([../adviser-portal/adviser-portal-page-structure.md](../adviser-portal/adviser-portal-page-structure.md), "Server part"). |
 
 ---
 
@@ -297,11 +298,11 @@ First phase may hard-code the two parameter forms in the Adviser Portal. A param
 | GET | `/reports` | `reports.customer.read` or `reports.book.read` (filter by scope) | 200 list (granted + active only) | 401 / 403 |
 | PUT | `/reports/{id}` | `tenants.manage` | 204. Body may include `isActive` and/or `allowedTriggers`. Neither field → 400. Unknown trigger value → 400. `isActive` false cascades revoke of every TenantReports row for that report (Hangfire cleaned; schedule and execution rows stay; schedule `IsActive` unchanged). `isActive` true restores no grants. `allowedTriggers` removing `"scheduled"` disables every schedule for that report (IsActive false + Hangfire RemoveIfExists; rows stay; no grant revoke). Adding `"scheduled"` does not re-enable schedules. Unknown report → 404 | 400 / 401 / 403 / 404 |
 | POST | `/reports/schedules` | by report scope (`*.create`) | 201 `{ "id" }` | 400 / 403 / 404 |
-| GET | `/reports/schedules` | by scope (`*.read`) | 200 list | 401 / 403 |
+| GET | `/reports/schedules` | by scope (`*.read`) | 200 list. Optional `customerId`: R18 | 400 / 401 / 403 |
 | PUT | `/reports/schedules/{id}` | by report scope | 204 | 400 / 403 / 404 / 409 |
 | POST | `/reports/schedules/{id}/disable` | by report scope | 204 | 403 / 404 |
 | POST | `/reports/request` | by report scope (`*.create`) | 202 `{ "id" }` | 400 / 403 / 404 |
-| GET | `/reports/executions` | by scope of the listed reports | 200 paged list | 400 / 401 / 403 |
+| GET | `/reports/executions` | by scope of the listed reports | 200 paged list. Optional `customerId`: R18 | 400 / 401 / 403 |
 | GET | `/reports/executions/{id}` | by that execution’s report scope | 200 | 403 / 404 |
 | GET | `/reports/executions/{id}/download` | by that execution’s report scope | 200 file | 403 / 404 / 409 |
 
@@ -372,9 +373,9 @@ Manual request omits `cron` / `isActive`. A schedule create or update requires b
 }
 ```
 
-`parameters` is the stored snapshot object. Active and disabled schedules are both listed. There is no DELETE.
+`parameters` is the stored snapshot object. Active and disabled schedules are both listed. There is no DELETE. Optional `customerId` keeps the schedules whose `parameters.customerId` is that Customer, inside what the caller can see; an id the caller cannot see gives an empty list, and a value that is not a GUID is 400 (R18).
 
-`GET /reports/executions` returns `{ items, page, pageSize, totalCount }`. `page` defaults to 1. `pageSize` defaults to 20 and the maximum is 100. A `page` or `pageSize` outside 1..100 is 400. Optional `scope` is `Customer` or `Book`, the same rule as `GET /reports`. Optional `reportId` filters to one report after the caller scope filter; `totalCount` counts the filtered set. Sort is `created` descending, then id descending. A page past the end returns an empty `items` array and the same `totalCount`. Revoking a grant leaves the execution rows on this list.
+`GET /reports/executions` returns `{ items, page, pageSize, totalCount }`. `page` defaults to 1. `pageSize` defaults to 20 and the maximum is 100. A `page` or `pageSize` outside 1..100 is 400. Optional `scope` is `Customer` or `Book`, the same rule as `GET /reports`. Optional `reportId` filters to one report after the caller scope filter; `totalCount` counts the filtered set. Optional `customerId` keeps the executions whose snapshot `customerId` is that Customer, after the caller scope filter and before paging; an id the caller cannot see gives an empty list, and a value that is not a GUID is 400 (R18). Sort is `created` descending, then id descending. A page past the end returns an empty `items` array and the same `totalCount`. Revoking a grant leaves the execution rows on this list.
 
 Each item is:
 
@@ -483,22 +484,25 @@ Scope: `Customer`, manual only. Parameters `{ customerId, taxYear }`. It prints 
 
 Adviser Portal only in this phase.
 
+The page contract is [../adviser-portal/adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), with the three views of [../adviser-portal/adviser-portal-page-structure.md](../adviser-portal/adviser-portal-page-structure.md) (PS19–PS26). The same three views are shown in both places: **Reports**, **Schedules** and **History**.
+
 **Customer page**
 
-- Generate section with a report dropdown (Customer-scoped granted active reports). Selecting a report shows its hard-coded parameter form.
-- Schedules panel and History panel are separate. History defaults to all Customer-scoped executions; a report filter adds `reportId`.
+- The three views are three sections of the Reports tab of the customer page (`/customers/:id/reports`).
+- Reports: a list of the Customer-scoped granted active reports, each with "Run". "Run" shows the hard-coded parameter form of that report.
+- Schedules and History each read with `customerId`, the page's Customer (R18): the schedules and the executions of that Customer. A report filter adds `reportId` on History.
 - Implicit customerId = the page’s Customer.
 - Two hard-coded forms: Customer Transactions (from, to, include closed) and the tax year form (a tax year; [fif-report.md](fif-report.md) R27), which serves the FIF Report and the Tax Year Income Summary ([income-summary.md](income-summary.md) R34).
-- Schedule create is offered only when the selected report’s `allowedTriggers` includes `"scheduled"`.
+- "New schedule" offers only the reports whose `allowedTriggers` includes `"scheduled"`.
 
 **Reports page (`/reports`)**
 
-- Three tabs: Reports, Schedules, and History. Reports is selected by default, and only the selected panel is shown.
-- Reports tab: Generate section with a report dropdown (Book-scoped granted active reports). Selecting a report shows its hard-coded parameter form.
-- Schedules and History tabs use the panels above, scoped to Book. Optional `reportId` on history.
+- The three views are three page tabs, each a route: `/reports`, `/reports/schedules`, `/reports/history`.
+- Reports tab: a list of the Book-scoped granted active reports and, for a TenantAdmin, the Tenant-scoped ones, each with what it is for and "Run". "Run" shows the hard-coded parameter form of that report.
+- Schedules: one table over both scopes. History: one scope at a time, by a filter, with an optional `reportId`.
 - Adviser: adviserId defaults to self (hidden).
 - TenantAdmin: Adviser picker.
-- Schedule create is offered only when the selected report’s `allowedTriggers` includes `"scheduled"`.
+- "New schedule" offers only the reports whose `allowedTriggers` includes `"scheduled"`.
 
 Catalog `IsActive` and `AllowedTriggers` are managed by SystemAdmin on the Back Office `/reports` page via `GET /reports/catalog` and `PUT /reports/{id}` (`tenants.manage`). Setting `IsActive` to false cascades a revoke of every `TenantReports` row for that report (Hangfire recurring jobs removed; `ReportSchedule` and `ReportExecution` rows stay; schedule `IsActive` is unchanged). Setting it back to true does not restore any grants. The report then reappears on each tenant configuration page as not granted. Tenant grants remain `/tenants/{id}/config`, which lists active catalog rows only and calls the existing grant and revoke verbs. A platform-inactive report is not shown there. Scalar can call the same verbs.
 
@@ -573,3 +577,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [fif-report.md](fif-report.md) | Intro, §6, §6.1, §7.1, §9.2b, §10, §12: a fourth report `customer-fif`, scope `Customer`, manual only, script `0062`, four demo grants |
 | 2026-11-28 | [income-summary.md](income-summary.md) | Intro, §6, §6.1, §7.1, §9.2c, §10, §12: a fifth report `customer-income-summary`, scope `Customer`, manual only, script `0063`, five demo grants; the tax year form serves two reports |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | §9.1: a `Fee` Transaction in the Customer Transactions Report |
+| 2026-12-04 | [../adviser-portal/adviser-portal-page-structure.md](../adviser-portal/adviser-portal-page-structure.md) | R18, §8, §8.1, §10: an optional `customerId` on `GET /reports/executions` and `GET /reports/schedules`. §10: the Reports page and the reports of a Customer in three views, by that file |

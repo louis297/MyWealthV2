@@ -3,6 +3,7 @@ import { skipToken } from "@reduxjs/toolkit/query";
 import { Link, useSearchParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
 import { Muted, Page, PageHeading, recordLinkClass } from "@/components/portal";
+import { LedgerCheckTabs } from "@/features/ledgerCheck/LedgerCheckTabs";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -371,14 +372,12 @@ export function LedgerCheckPage() {
   return (
     <Page>
       <PageHeading title="Ledger check" />
+      <LedgerCheckTabs />
       <Muted>{checkNote}</Muted>
       <div className="flex flex-wrap items-center gap-3 text-sm">
         <Button type="button" variant="outline" size="sm" onClick={() => void query.refetch()} disabled={!tenant}>
           Check again
         </Button>
-        <Link to="/ledger-replays" className={recordLinkClass}>
-          Ledger replay records
-        </Link>
         <Link to="/period-close" className={recordLinkClass}>
           Period close
         </Link>

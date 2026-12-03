@@ -1,12 +1,12 @@
 import type { ReactNode } from "react";
-import { Muted, SelectField } from "@/components/portal";
+import { Muted } from "@/components/portal";
 import { Button } from "@/components/ui/button";
-import { SelectItem } from "@/components/ui/select";
-import {
-  useGetReportsQuery,
-  type ReportCatalogItem,
-  type ReportScope,
-} from "@/features/reports/reportsApi";
+import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { QueuedRun, type QueuedReport } from "@/features/reports/QueuedRun";
+import { hasFirmReport, useReportCatalog } from "@/features/reports/reportCatalog";
+import { reportFor } from "@/features/reports/reportLabels";
+import type { ReportCatalogItem, ReportScope } from "@/features/reports/reportsApi";
 
 export function ReportParametersUnavailable() {
   return (
@@ -19,6 +19,10 @@ export function ReportParametersUnavailable() {
   );
 }
 
+/**
+ * adviser-portal-page-structure PS20: the reports the user can run, as a list. Each row has the name of the report,
+ * what it shows and "Run". "Run" shows the form of that report under the list, with the report named above it.
+ */
 export function ReportCatalog({
   scope,
   title,
@@ -28,22 +32,34 @@ export function ReportCatalog({
   selectedId,
   onSelectedId,
   renderSelected,
+  queued,
+  historyTo,
+  withFirm,
   children,
 }: {
   scope: ReportScope;
   title?: "h1" | "h2";
-  /** The label of the report picker; "Report" unless a page shows more than one catalog. */
+  /** The name of the list; "Reports" unless a page shows more than one list. */
   label?: string;
   note?: string;
   emptyMessage: string;
   selectedId: string;
   onSelectedId: (id: string) => void;
   renderSelected?: (item: ReportCatalogItem) => ReactNode;
+  /** The run queued from the form, shown under it while its report is the one chosen (PS23). */
+  queued?: QueuedReport | null;
+  /** Where the link of the run queued goes: the History of the place. */
+  historyTo: string;
+  /** The reports of the firm too, with the column For (PS25). */
+  withFirm?: boolean;
   children?: ReactNode;
 }) {
-  const { data, isLoading, isError, refetch } = useGetReportsQuery({ scope });
+  const { data, isLoading, isError, refetch } = useReportCatalog(scope, withFirm);
+  const forColumn = hasFirmReport(data);
   const Title = title ?? "h2";
   const titleClass = title === "h1" ? "text-lg font-semibold tracking-tight" : "text-base font-medium";
+  // The report run is named one level under the title of the section, or as a section of the page.
+  const Named = title ? "h3" : "h2";
   const selected = data?.find((item) => item.id === selectedId) ?? null;
 
   return (
@@ -66,22 +82,43 @@ export function ReportCatalog({
       {!isLoading && !isError && data && data.length === 0 ? <Muted>{emptyMessage}</Muted> : null}
       {data && data.length > 0 ? (
         <>
-          <SelectField
-            id={`report-${scope}`}
-            width="long"
-            label={label ?? "Report"}
-            value={selectedId}
-            onChange={(event) => onSelectedId(event.target.value)}
-          >
-            <SelectItem value="">Select a report</SelectItem>
-            {data.map((item) => (
-              <SelectItem key={item.id} value={item.id}>
-                {item.name}
-              </SelectItem>
-            ))}
-          </SelectField>
-          {selected ? <p className="text-sm text-muted-foreground">{selected.function}</p> : null}
-          {selected && renderSelected ? renderSelected(selected) : null}
+          <Card className="gap-0 py-0">
+            <CardContent className="px-0">
+              <Table aria-label={label ?? "Reports"}>
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>Report</TableHead>
+                    <TableHead>What it shows</TableHead>
+                    {forColumn ? <TableHead>For</TableHead> : null}
+                    <TableHead />
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {data.map((item) => (
+                    <TableRow key={item.id} data-state={item.id === selectedId ? "selected" : undefined}>
+                      <TableCell className="font-medium">{item.name}</TableCell>
+                      <TableCell className="whitespace-normal text-muted-foreground">{item.function}</TableCell>
+                      {forColumn ? <TableCell>{reportFor(item.scope)}</TableCell> : null}
+                      <TableCell className="text-right">
+                        <Button type="button" variant="outline" size="sm" onClick={() => onSelectedId(item.id)}>
+                          Run
+                        </Button>
+                      </TableCell>
+                    </TableRow>
+                  ))}
+                </TableBody>
+              </Table>
+            </CardContent>
+          </Card>
+          {selected ? (
+            <section className="flex flex-col gap-2">
+              <Named className="text-sm font-semibold">{selected.name}</Named>
+              {renderSelected ? renderSelected(selected) : null}
+              {queued && queued.reportId === selected.id ? (
+                <QueuedRun key={queued.id} executionId={queued.id} reportName={selected.name} historyTo={historyTo} />
+              ) : null}
+            </section>
+          ) : null}
         </>
       ) : null}
       {children}

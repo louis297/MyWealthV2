@@ -79,7 +79,14 @@ describe("LedgerCheckPage", () => {
     ).toBeInTheDocument();
     expect(screen.getByText("All accounts")).toBeInTheDocument();
     expect(screen.getByText("Closed through 2026-03-31 UTC.")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ledger replay records" })).toHaveAttribute("href", "/ledger-replays");
+    // adviser-portal-page-structure PS29: the records are the tab Replay records, not a link of the line under the note.
+    const tabs = screen.getByRole("navigation", { name: "Ledger check pages" });
+    expect(within(tabs).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+      ["Check", "/ledger-check"],
+      ["Replay records", "/ledger-replays"],
+    ]);
+    expect(within(tabs).getByRole("link", { name: "Check" })).toHaveAttribute("aria-current", "page");
+    expect(screen.queryByRole("link", { name: "Ledger replay records" })).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Period close" })).toHaveAttribute("href", "/period-close");
     expect(requestsTo(requests, "GET", tenantPath)).toHaveLength(1);
     const checks = requestsTo(requests, "GET", checkPath);

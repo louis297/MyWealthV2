@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-11-02
-updated: 2026-11-26
+updated: 2026-12-04
 related:
   - README.md
   - frontend-conventions.md
@@ -17,6 +17,7 @@ related:
   - ../features/bff-adviser-portal.md
   - ../features/custody-modes.md
   - ../features/rebalances.md
+  - adviser-portal-page-structure.md
 ---
 
 # Adviser Portal — Portfolios
@@ -73,7 +74,8 @@ Session remains the BFF cookie. All API calls go through `/api`. The BFF proxies
 | --- | --- | --- |
 | `/portfolios` | TenantAdmin, Adviser | List of portfolios. Create button. |
 | `/portfolios/new` | TenantAdmin, Adviser | Create form. |
-| `/portfolios/:id` | TenantAdmin, Adviser | Detail + edit. Target weights table. Assigned accounts with last rebalance status. Bulk rebalance. Disable. |
+| `/portfolios/:id` | TenantAdmin, Adviser | The page of a portfolio, which is read ([adviser-portal-page-structure.md](adviser-portal-page-structure.md) PS31): the base currency, the status, the target lines as a table (Instrument, Weight). Assigned accounts with last rebalance status. Bulk rebalance. Edit and Disable in the heading. |
+| `/portfolios/:id/edit` | TenantAdmin, Adviser | The form of the name and the target lines. It returns to `/portfolios/:id`. |
 | Account detail (existing) | TenantAdmin, Adviser | Assign / Unassign / Manual rebalance. Current assignment summary. Trade lock indicator. |
 
 No new top-level routes beyond the portfolios list and detail. Assignment and single-account rebalance live on the existing account detail.
@@ -92,11 +94,11 @@ Unchanged. BFF cookie. Missing / dead session → authorize flow. Wrong role →
 | --- | --- |
 | P1 | TenantAdmin / Adviser open `/portfolios` and see the list from `GET /portfolios`. Adviser sees only portfolios in the current tenant. |
 | P2 | Create form posts `POST /portfolios`. Base currency is required and immutable after create. Lines must sum to 100.00. Optional settings (drift, minimum trade, cash residual) accept the Feature Spec defaults when omitted. |
-| P3 | Edit form on `/portfolios/:id` loads `GET /portfolios/{id}` and posts `PUT /portfolios/{id}`. The editor can add a line and remove a line while more than one line remains. Changing weights or lines on a portfolio that has Active assignments returns 202 and enqueues rebalance for every assignment. Unchanged weights or no assignments return 204. |
+| P3 | "Edit" on `/portfolios/:id` opens the edit form at `/portfolios/:id/edit` (page structure PS31), which loads `GET /portfolios/{id}` and posts `PUT /portfolios/{id}`. `/portfolios/:id` itself shows the name and the target lines and has no field. The editor can add a line and remove a line while more than one line remains. Changing weights or lines on a portfolio that has Active assignments returns 202 and enqueues rebalance for every assignment. Unchanged weights or no assignments return 204. |
 | P4 | Disable button calls `POST /portfolios/{id}/disable`. All Active assignments are removed. Existing holdings are left untouched. The portfolio no longer appears as assignable. |
-| P5 | On an Open Custodial account with no Active assignment, the Assign control is present (P13). Selecting a portfolio calls `POST /accounts/{id}/portfolio`; the outcome is shown as P14 says. While an Active assignment exists, the portfolio dropdown and Assign button are hidden. An External account of any type and a Closed account do not offer the control. |
+| P5 | On an Open Custodial account with no Active assignment, the Assign control is present (P13), in the section Portfolio of the tab Settings of the account page (page structure PS15). Selecting a portfolio calls `POST /accounts/{id}/portfolio`; the outcome is shown as P14 says. While an Active assignment exists, the portfolio dropdown and Assign button are hidden. An External account of any type and a Closed account do not offer the control. |
 | P6 | Unassign calls the unassign endpoint. The assignment is marked Removed. No trades are written. The portfolio dropdown and Assign button return. Manual security trade buttons become available again. |
-| P7 | An assigned account shows its `rebalance` status line with a link (P17, P20), or "No rebalance yet." It offers Rebalance, which calls `POST /accounts/{id}/rebalance` (P14), including after cash arrives or leaves. |
+| P7 | An assigned account shows, in the section Portfolio of the tab Settings (page structure PS15), its `rebalance` status line with a link (P17, P20), or "No rebalance yet." The tab Holdings names the portfolio the account follows, with a link to that tab (PS12). It offers Rebalance, which calls `POST /accounts/{id}/rebalance` (P14), including after cash arrives or leaves. |
 | P8 | Bulk rebalance on the portfolio detail calls `POST /portfolios/{id}/rebalance` and returns 202; the page says "Proposals queued." The 202 lists only accounts in the Adviser's Book. The assigned accounts table shows each account's `rebalance` status with a link (P20). |
 | P9 | While an account has an Active assignment, only its rebalance trades it: Place order and Transfer securities are disabled with "This account follows a portfolio." ([adviser-portal-dashboard](adviser-portal-dashboard.md) D69, D86). Transfer, Convert, Withdraw and Adjust stay available. |
 | P10 | Cross-tenant or unknown id returns 404. Customer never receives a session on this portal. |
@@ -110,7 +112,7 @@ Field rules: [portfolios.md](../features/portfolios.md). Backend rules: PB1–PB
 
 | ID | Behaviour |
 | --- | --- |
-| P12 | The portfolio detail page branches on the problem `code` of a 409 from `PUT /portfolios/{id}` and `POST /portfolios/{id}/disable` ([../api-design.md](../api-design.md) §4.2 C2, C8), not on the status alone. `stale_row_version`: today's behaviour ("This row changed. Reload and try again." notice and refetch). `portfolio_shared`, or any other code: show the server `detail` as a message, do not refetch, and keep the Adviser's edits (§4.2 C7). |
+| P12 | The portfolio page (for Disable) and its edit form (for the `PUT`) branch on the problem `code` of a 409 from `PUT /portfolios/{id}` and `POST /portfolios/{id}/disable` ([../api-design.md](../api-design.md) §4.2 C2, C8), not on the status alone. `stale_row_version`: today's behaviour ("This row changed. Reload and try again." notice and refetch). `portfolio_shared`, or any other code: show the server `detail` as a message, do not refetch, and keep the Adviser's edits (§4.2 C7). |
 
 The edit page lists only the accounts the Adviser can see, so the weight-change confirmation copy holds. The Disable button and the edit form stay visible to an Adviser; the portal does not try to predict PB3 / PB4, because it cannot see accounts outside the Book.
 
@@ -151,6 +153,10 @@ Field rules: [rebalances](../features/rebalances.md). The BFF proxies `/rebalanc
 **Tests.** As rebalances §10, Adviser Portal row: P14 the three outcomes; P15 the table, the sentence, the expired state; P16 confirm and the orders by wave; P17 labels; P18 cancel; P19 list and filter; P20 the portfolio page, the new confirmation copy and "Confirm proposals".
 
 ---
+
+### Page structure
+
+By [adviser-portal-page-structure.md](adviser-portal-page-structure.md) (PS12, PS15, PS31): the page of a portfolio is read, and its form is at `/portfolios/:id/edit`, as a Customer, an Adviser and a fee schedule have a page and a form; on the account page the Portfolio block (Assign, Unassign, Rebalance and the status line) is a section of the tab Settings, and the Target column stays in the holdings table of the tab Holdings. No call and no sentence changes.
 
 ### Page pass
 
@@ -207,3 +213,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-23 | [rebalances](../features/rebalances.md) | Rebalance through orders |
 | 2026-11-26 | — | The amendments became the sections above. No behaviour changed |
 | 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | Page pass: the status of a portfolio is a status badge with its tone |
+| 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Routes, P3, P5, P7, P12, Page structure: the portfolio page is read, with its form at `/portfolios/:id/edit`; the Portfolio block of the account page is on the tab Settings |

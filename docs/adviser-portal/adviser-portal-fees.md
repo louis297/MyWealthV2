@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-11-15
-updated: 2026-12-03
+updated: 2026-12-04
 related:
   - README.md
   - frontend-conventions.md
@@ -19,6 +19,7 @@ related:
   - ../features/external-caller-numbers.md
   - adviser-portal-advisory-fees.md
   - ../features/advisory-fee-accrual.md
+  - adviser-portal-page-structure.md
 ---
 
 # Adviser Portal — Fees
@@ -64,7 +65,7 @@ Session stays the BFF cookie. All calls go through `/api`. The BFF prefix allow-
 | Route | Who | Purpose |
 | --- | --- | --- |
 | `/fees` | TenantAdmin, Adviser | Redirect to `/fees/trade`. |
-| `/fees/trade` | TenantAdmin, Adviser | Trade fees tab: schedules grouped by quote currency. New schedule button for TenantAdmin. The tab row (Trade fees, Advisory fees) is on this route and on `/fees/advisory`. |
+| `/fees/trade` | TenantAdmin, Adviser | Trade fees tab: schedules grouped by quote currency. New schedule button for TenantAdmin. The tab row (Trade fees, Advisory fees, and Advisory fee runs for a TenantAdmin) is on this route, on `/fees/advisory` and on `/fees/advisory-runs`: the page tabs of [adviser-portal-page-structure.md](adviser-portal-page-structure.md) PS27. |
 | `/fees/trade/new` | TenantAdmin | Create form. Adviser → `/forbidden`. |
 | `/fees/trade/:id` | TenantAdmin, Adviser | Read-only detail. Edit and Delete for TenantAdmin when the row is pending. |
 | `/fees/trade/:id/edit` | TenantAdmin | Edit form for a pending row. Adviser → `/forbidden`. A row in effect shows the F9 message instead of the form. |
@@ -146,7 +147,7 @@ Requests start 300 ms after the last change to the form or the amounts. A newer 
 
 | ID | Behaviour |
 | --- | --- |
-| F1 | TenantAdmin and Adviser see Fees in the nav. `/fees` redirects to `/fees/trade`. The page shows two tabs, Trade fees and Advisory fees, each a link to its route ([adviser-portal-advisory-fees](adviser-portal-advisory-fees.md) FA1). |
+| F1 | TenantAdmin and Adviser see Fees in the nav. `/fees` redirects to `/fees/trade`. The page shows the page tabs Trade fees and Advisory fees, each a link to its route ([adviser-portal-advisory-fees](adviser-portal-advisory-fees.md) FA1), and for a TenantAdmin a third, Advisory fee runs (FA15; [adviser-portal-page-structure.md](adviser-portal-page-structure.md) PS27). The row is drawn by the shared component of the page tabs (PS2). |
 | F2 | `/fees/trade` lists `GET /fees/trade-schedules` grouped by quote currency with the columns above, under the tab row of F1. Empty list shows the empty message. |
 | F3 | Each row shows the state from the State table. |
 | F4 | TenantAdmin sees New schedule. Adviser does not, and `/fees/trade/new` and `/fees/trade/:id/edit` render `/forbidden` for an Adviser. |
@@ -227,3 +228,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-26 | — | The amendments became the sections above. No behaviour changed |
 | 2026-12-02 | [adviser-portal-advisory-fees](adviser-portal-advisory-fees.md) | Current slice, Routes, F1, F2, F13, Advisory fees |
 | 2026-12-03 | [adviser-portal-nav-groups](adviser-portal-nav-groups.md) | Routes: the place of the nav item |
+| 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Routes, F1: the tab row is the shared page tabs, with Advisory fee runs as a third tab |

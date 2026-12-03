@@ -4,7 +4,7 @@ status: accepted
 phase: 3
 language: en
 created: 2026-12-02
-updated: 2026-12-03
+updated: 2026-12-04
 related:
   - README.md
   - frontend-conventions.md
@@ -31,6 +31,7 @@ related:
   - ../features/bff-adviser-portal.md
   - ../api-design.md
   - ../glossary.md
+  - adviser-portal-page-structure.md
 ---
 
 # Adviser Portal — Advisory fees
@@ -50,8 +51,8 @@ Notes from landing:
   - `FeesAdvisoryPage.tsx`, `AdvisoryScheduleDetailPage.tsx`, `CreateAdvisorySchedulePage.tsx`, `EditAdvisorySchedulePage.tsx`, `AdvisoryScheduleForm.tsx` and `advisoryScheduleDraft.ts` (FA1–FA12). The form checks its bands with `draftErrors` of the Trade fees tab, without a minimum or a cap. `advisoryScheduleState.ts` holds the three states.
   - `AdvisoryFeePreview.tsx` (FA13): the debounce and the late-response rule of the trade fee preview.
   - `AdvisoryFeeRunsPage.tsx` and `AdvisoryFeeRunPage.tsx` (FA15–FA17). The filter is a row of three buttons.
-  - `AdvisoryFeeSection.tsx` (FA19, FA20), with `AdvisoryFeeSummary`, which the advisory fee page reuses; `AccountAdvisoryFeePage.tsx`, `AdvisoryFeeDays.tsx`, `AdvisoryFeeChargePage.tsx`, `chargeStatus.ts` and `WaiveChargeDialog.tsx` (FA21–FA25); `AdvisoryFeeCollectionBlock.tsx` (FA27); `advisoryFeeText.ts` for the sentences.
-- `features/fees/FeesTabs.tsx` is the tab row of FA1, a row of links on both tabs. `bandsText` says "on any value" for one band of an advisory fee schedule.
+  - `AdvisoryFeeSection.tsx` (FA19, FA20), with `AdvisoryFeeSummaryCard`, the summary at the head of the tab Advisory fee of the account page (page structure PS14), and `AdvisoryFeeSummary` inside it; `AccountAdvisoryFeePage.tsx`, `AdvisoryFeeDays.tsx`, `AdvisoryFeeChargePage.tsx`, `chargeStatus.ts` and `WaiveChargeDialog.tsx` (FA21–FA25); `AdvisoryFeeCollectionBlock.tsx` (FA27); `advisoryFeeText.ts` for the sentences.
+- `features/fees/FeesTabs.tsx` is the tab row of FA1, a row of links on both tabs, until the page structure cut replaces it with the shared page tabs ([adviser-portal-page-structure.md](adviser-portal-page-structure.md) PS2, PS27). `bandsText` says "on any value" for one band of an advisory fee schedule.
 - `advisoryFeeEstimate` in `features/accounts/custodyRules.ts` is the estimate of FA30, worked out in units of 0.00000001.
 - The other pages changed in place: `AccountDetailPage.tsx` (FA18, FA26, FA33), `WithdrawableCash.tsx` and `PlaceOrderPage.tsx` (FA28), `AccountsListPage.tsx` (FA29), `CloseAccountPage.tsx` (FA30–FA32), `TransactionDetailPage.tsx`, `TransactionsListPage.tsx` and `ReverseTransactionButton.tsx` (FA26, FA27), `bankReconciliationLabels.ts` (FA34).
 - The transactions list writes each leg of the Cash column in the format of the portal ([adviser-portal-page-pass.md](adviser-portal-page-pass.md) PP6), so an advisory fee collection reads "fee -400.00 NZD" there.
@@ -110,7 +111,7 @@ Session stays the BFF cookie. All calls go through `/api`. The BFF already proxi
 | `/fees/advisory/new` | TenantAdmin | Create form. Adviser → `/forbidden`. |
 | `/fees/advisory/:id` | TenantAdmin, Adviser | Read-only detail. Edit and Delete for a TenantAdmin when the row is pending. |
 | `/fees/advisory/:id/edit` | TenantAdmin | Edit form for a pending row. Adviser → `/forbidden`. A row in effect shows the FA9 message instead of the form. |
-| `/fees/advisory-runs` | TenantAdmin | The advisory fee runs of the firm. An Adviser gets the sentence of FA17. |
+| `/fees/advisory-runs` | TenantAdmin | The advisory fee runs of the firm, the third tab of the Fees page (page structure PS27). An Adviser sees no such tab and gets the sentence of FA17. |
 | `/fees/advisory-runs/:id` | TenantAdmin | One run. |
 | `/accounts/:id/advisory-fee` | TenantAdmin, Adviser (assigned) | The advisory fee of one Custodial account: rates, charges, daily amounts. |
 | `/accounts/:id/advisory-fee/charges/:chargeId` | TenantAdmin, Adviser (assigned) | One charge. Waive for a TenantAdmin. |
@@ -150,7 +151,7 @@ The examples are the accounts of advisory-fee-collection §1.1 (A, B, F) and of 
 
 ### The Fees page tabs
 
-`/fees/trade` and `/fees/advisory` show the same tab row: **Trade fees** and **Advisory fees**. A tab is a link to its route. The line under the page title and the New schedule button follow the tab: on the Advisory fees tab the line is "Rates are per year, on the value of each Custodial account, cash included. Each day is charged at the schedule in effect on that day. External accounts are not charged.", and the button opens `/fees/advisory/new`.
+`/fees/trade`, `/fees/advisory` and `/fees/advisory-runs` show the same tab row, the page tabs of [adviser-portal-page-structure.md](adviser-portal-page-structure.md) (PS1, PS27): **Trade fees**, **Advisory fees** and, for a TenantAdmin, **Advisory fee runs**. A tab is a link to its route. The line under the page title and the New schedule button follow the tab: on the Advisory fees tab the line is "Rates are per year, on the value of each Custodial account, cash included. Each day is charged at the schedule in effect on that day. External accounts are not charged.", and the button opens `/fees/advisory/new`.
 
 ### Schedule list (`GET /fees/advisory-schedules?pageSize=100`)
 
@@ -162,7 +163,7 @@ One table per currency, currencies in code order, rows by `effectiveFrom` descen
 | Rates a year | The bands as text |
 | State | FA3 |
 
-A TenantAdmin sees a button "Advisory fee runs" on the tab, which opens `/fees/advisory-runs`.
+A TenantAdmin reaches the runs by the tab "Advisory fee runs" (`/fees/advisory-runs`). The tab Advisory fees has no button for them.
 
 ### State (computed in the page)
 
@@ -232,18 +233,18 @@ When `availableCash` is below 0, under "Available": "Below 0: the unpaid advisor
 
 For A on Monday 3 May: Cash `0.00`, Advisory fee unpaid `195.89 NZD`, Available `-195.89 NZD` with the line, Available to withdraw `0.00 NZD`. After the deposit of Wednesday 5 May: Cash `1000.00`, Advisory fee unpaid `195.89 NZD`, Available `804.11 NZD`, and no line.
 
-### The "Advisory fee" section of an account (`/accounts/:id`)
+### The "Advisory fee" section of an account (`/accounts/:id/advisory-fee`)
 
-A section "Advisory fee" on a Custodial account, above "Holdings". It reads the account item and, for an Open account that is not closing, `GET /accounts/{id}/advisory-fee-schedule`.
+The summary at the head of the tab **Advisory fee** of the account page ([adviser-portal-page-structure.md](adviser-portal-page-structure.md) PS14). It was a section of `/accounts/:id`, above "Holdings", with a link to the page of the charges; the account page has no such section now, and the tab holds the summary and the tables together. A Custodial account has the tab. It reads the account item and, for an Open account that is not closing, `GET /accounts/{id}/advisory-fee-schedule`.
 
 | Account | The section shows |
 | --- | --- |
-| External | No section, and no request |
-| Custodial, Open, not closing | The rates, the accrued amount, the unpaid fee, and the link |
-| Custodial, closing | "Not charged while the account is being closed." and the link |
-| Custodial, Closed | "A closed account is not charged." and the link |
+| External | No tab, and no request |
+| Custodial, Open, not closing | The rates, the accrued amount and the unpaid fee |
+| Custodial, closing | "Not charged while the account is being closed." |
+| Custodial, Closed | "A closed account is not charged." |
 
-The section is not shown when there is nothing to say: on an Open account, when `current` is `null`, `upcoming` is empty, `accruedAdvisoryFee` and `unpaidAdvisoryFee` are 0 and `advisoryFeeAccruedThrough` is `null`; on a closing or Closed account, when `advisoryFeeAccruedThrough` is `null`.
+The summary is not shown when there is nothing to say; the tab and its tables are shown all the same. Nothing to say is: on an Open account, when `current` is `null`, `upcoming` is empty, `accruedAdvisoryFee` and `unpaidAdvisoryFee` are 0 and `advisoryFeeAccruedThrough` is `null`; on a closing or Closed account, when `advisoryFeeAccruedThrough` is `null`.
 
 | Item | Binding |
 | --- | --- |
@@ -251,7 +252,6 @@ The section is not shown when there is nothing to say: on an Open account, when 
 | Later rates | One line per row of `upcoming`: "From 2027-02-08: 0.9% to 500,000.00 · 0.7% to 1,000,000.00 · 0.5% above", a link to its schedule |
 | Accrued, not billed yet | `accruedAdvisoryFee` with "up to <advisoryFeeAccruedThrough>", shown when above 0. Under it: "The daily run adds each day two days later, when the value of that day is stored. A month is billed by the run of the 2nd of the next month (UTC)." |
 | Unpaid | `unpaidAdvisoryFee`, shown when above 0, with the sentence below |
-| Link | "Charges and daily amounts", to `/accounts/:id/advisory-fee` |
 
 The sentence at an unpaid fee follows the portfolio assignment the page already reads (P13):
 
@@ -262,7 +262,7 @@ The sentence at an unpaid fee follows the portfolio assignment the page already 
 
 ### The advisory fee of an account (`/accounts/:id/advisory-fee`)
 
-The page title is "Advisory fee", with the account's name as a link back to `/accounts/:id`. An External account shows "An External account pays no advisory fee." and sends no request but the account read. The page has the rates, the accrued amount and the unpaid fee as the section above, then two tables.
+The tab **Advisory fee** of the account page, under the header of the account, which names it (page structure PS10, PS14); the page has no title of its own. The route of an External account, which has no such tab, shows "An External account pays no advisory fee." and sends no request but the account read. The tab has the rates, the accrued amount and the unpaid fee as the summary above, then two tables.
 
 **Charges** (`GET /accounts/{id}/advisory-fee-charges`, 20 to a page, the latest period first):
 
@@ -434,13 +434,13 @@ The run page (D51) labels the item kind `AdvisoryFees` "Advisory fees held in th
 | FA12 | A 400 with `errors.EffectiveFrom` (not after today, or a duplicate date) shows under the effective-from field. |
 | FA13 | The create and edit forms and the detail page show the preview with the bindings above. A change sends one request after 300 ms; a late response does not overwrite a newer one; no request is sent while the form fails its own checks; a preview 400 puts its `errors` under the form fields. The page does no fee arithmetic. |
 | FA14 | An unknown or other-tenant schedule id, run id, account id or charge id → "Not found" on that URL, not 403. |
-| FA15 | A TenantAdmin sees "Advisory fee runs" on the Advisory fees tab. `/fees/advisory-runs` lists the runs with the columns above, and the filter sends the `trigger` of its option, "Daily runs" first. A run of an account closure links to its account. |
+| FA15 | A TenantAdmin sees "Advisory fee runs" as the third tab of the Fees page (page structure PS27). `/fees/advisory-runs` lists the runs with the columns above, and the filter sends the `trigger` of its option, "Daily runs" first. A run of an account closure links to its account. |
 | FA16 | `/fees/advisory-runs/:id` shows the figures of the run, who ran it, "Billed up to" and the totals per currency. The note is above the table and on the run page. There is no start button. |
 | FA17 | An Adviser does not see the button. On either run route a 403 shows "Only a firm administrator can see advisory fee runs." |
 | FA18 | The header of a Custodial account shows "Advisory fee unpaid" when `unpaidAdvisoryFee` is above 0. "Available" shows `availableCash` as sent, and the line under it when it is below 0. A is `-195.89 NZD` with the line; after its deposit it is `804.11 NZD` without it. An External account shows neither. |
-| FA19 | The "Advisory fee" section is shown by the table of its section: the four kinds of account, and not at all when there is nothing to say. An Open account shows the rate that applies today, or the sentence when none does, and one line per later rate. The schedule read is sent only for an Open Custodial account that is not closing. |
+| FA19 | The summary at the head of the tab Advisory fee of the account page (page structure PS14) is shown by the table of its section: the four kinds of account, and not at all when there is nothing to say. An Open account shows the rate that applies today, or the sentence when none does, and one line per later rate. The schedule read is sent only for an Open Custodial account that is not closing. |
 | FA20 | The section shows the accrued amount with its date and its note when it is above 0, and the unpaid fee with the sentence of the account's assignment when it is above 0. F reads "This account follows a portfolio: start a rebalance, and its plan sells enough to pay the fee." |
-| FA21 | `/accounts/:id/advisory-fee` shows the rates, the accrued amount and the unpaid fee, the Charges table with its status and "Unpaid only", and the empty message. An External account shows its sentence and no table. |
+| FA21 | `/accounts/:id/advisory-fee`, the tab Advisory fee of the account page, shows the rates, the accrued amount and the unpaid fee, the Charges table with its status and "Unpaid only", and the empty message. An External account shows its sentence and no table. |
 | FA22 | The Daily amounts table shows each row with the columns above: the day links to the valuation of that day, an incomplete day has its line, and Billing reads "Billed" with a link, "Not billed yet" or "Never billed" from `chargeId` and `billable`. The Billing filter and the two dates send `billed`, `from` and `to`. |
 | FA23 | The charge page shows the figures, the collections with their Transactions, the waiver and the days of the charge (`chargeId` filter). A TenantAdmin sees the link to the run; an Adviser does not. |
 | FA24 | A TenantAdmin sees Waive while `unpaidAmount` is above 0, also on a Closed account. The dialog names the amount and asks for a note. Confirm sends `{ note, rowVersion }`. 204 reloads the charge and the account. An Adviser sees no button. |
@@ -575,3 +575,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-03 | [adviser-portal-place-order](adviser-portal-place-order.md) | Forms that show available cash, Place order: the unpaid fee is also a row of the Cash card; FA28 keeps its text |
 | 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | The advisory fee of an account: the status of a charge is a status badge with its tone |
 | 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | The implementation note on the transactions list: an advisory fee collection reads "fee -400.00 NZD" in the Cash column |
+| 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | The Fees page tabs, FA15: Advisory fee runs is a third tab, and the button goes. The "Advisory fee" section and the advisory fee of an account, FA19–FA21: the section is the summary of the tab Advisory fee of the account page, and the link "Charges and daily amounts" goes |

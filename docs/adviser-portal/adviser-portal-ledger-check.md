@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-11-30
-updated: 2026-12-03
+updated: 2026-12-04
 related:
   - README.md
   - frontend-conventions.md
@@ -27,6 +27,7 @@ related:
   - ../fixes/utc-instants.md
   - ../api-design.md
   - ../glossary.md
+  - adviser-portal-page-structure.md
 ---
 
 # Adviser Portal — Ledger check
@@ -89,8 +90,8 @@ Session stays the BFF cookie. All calls go through `/api`.
 
 | Route | Who | Purpose |
 | --- | --- | --- |
-| `/ledger-check` | TenantAdmin | The ledger check of the firm. Optional query `accountId`. Adviser → `/forbidden`. |
-| `/ledger-replays` | TenantAdmin | The ledger replay records of the firm. Optional queries `accountId`, `instrumentId`, `page`. Adviser → `/forbidden`. |
+| `/ledger-check` | TenantAdmin | The tab **Check** of the page "Ledger check" ([adviser-portal-page-structure.md](adviser-portal-page-structure.md) PS29): the ledger check of the firm. Optional query `accountId`. Adviser → `/forbidden`. |
+| `/ledger-replays` | TenantAdmin | The tab **Replay records** of the same page (PS29): the ledger replay records of the firm. Optional queries `accountId`, `instrumentId`, `page`. Adviser → `/forbidden`. |
 | `/ledger-replays/:id` | TenantAdmin | One record with its restated legs. Adviser → `/forbidden`. |
 
 Nav: a **Ledger check** item, visible to a TenantAdmin only. Its place is the group "Ledger" of [adviser-portal-nav-groups.md](adviser-portal-nav-groups.md). The records have no nav item; they are reached from the Ledger check page, and on them "Ledger check" is the current item (NG6).
@@ -140,7 +141,7 @@ When it opens the page reads the Tenant item again, as the Period close page doe
 | --- | --- |
 | Title | "Ledger check" |
 | Under the title | "The check works out the cost of every holding again in date order and follows the cash of every account. It changes nothing." |
-| Links | "Check again" (reads again), "Ledger replay records" (`/ledger-replays`), "Period close" (`/period-close`) |
+| Links | "Check again" (reads again) and "Period close" (`/period-close`). The ledger replay records are the tab "Replay records" of the page (page structure PS29), not a link of this line |
 | Scope | "All accounts", or "Account E2 only" with a link "All accounts" that drops `accountId` |
 | Read | "Read 2026-11-29 15:10. 4 holdings and 4 accounts checked." from `ledgerReadAt` and `checked` |
 | Close date | "Closed through 2026-03-31 UTC." or "No period is closed.", from the Tenant item |
@@ -281,7 +282,7 @@ For a TenantAdmin, each security leg of the list of [adviser-portal-dashboard](a
 
 | ID | Behaviour |
 | --- | --- |
-| LC1 | A TenantAdmin sees "Ledger check" in the nav, in the group "Ledger" ([adviser-portal-nav-groups.md](adviser-portal-nav-groups.md) NG1). An Adviser does not, and `/ledger-check`, `/ledger-replays` and `/ledger-replays/:id` render `/forbidden` for an Adviser. The records have no nav item; on them "Ledger check" is the current item (NG6). |
+| LC1 | A TenantAdmin sees "Ledger check" in the nav, in the group "Ledger" ([adviser-portal-nav-groups.md](adviser-portal-nav-groups.md) NG1). An Adviser does not, and `/ledger-check`, `/ledger-replays` and `/ledger-replays/:id` render `/forbidden` for an Adviser. The records have no nav item; on them "Ledger check" is the current item (NG6). `/ledger-check` and `/ledger-replays` are the two tabs of one page, Check and Replay records (page structure PS29). |
 | LC2 | `/ledger-check` reads the Tenant item again when it opens and then calls `GET /api/tenants/{id}/ledger-check` with the `id` of that item and no `accountId`. It shows "Checking the ledger…" while the read runs, then "All accounts", the read line from `ledgerReadAt` in local time and `checked`, and the close date line. With `agrees` `true` it shows the sentence that the ledger agrees and no table. |
 | LC3 | "Check again" reads the check again, and an open of the page after another page was visited reads it again too: no answer is reused. |
 | LC4 | The holdings are shown in the order of the answer, in one group per Account, with the columns above. `CostDiffers` reads "Cost differs"; a `null` `projection` reads "No row"; a `projectionAgrees` of `false` adds "Holdings row differs from the legs" and marks the row figure; a `costDifference` of 86.25 reads "86.25 USD too high", one of −450 "450.00 USD too low", and `null` "—". The Account name links to `/accounts/:id`, and "Records" to `/ledger-replays` with both ids. |
@@ -411,3 +412,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | Date | With | Section |
 | --- | --- | --- |
 | 2026-12-03 | [adviser-portal-nav-groups](adviser-portal-nav-groups.md) | Routes, LC1, point 3: the place of the nav item; the records mark the item |
+| 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Routes, the Links line of the check, LC1: the check and the records are two tabs of one page |

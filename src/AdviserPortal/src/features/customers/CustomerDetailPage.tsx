@@ -1,14 +1,13 @@
 import { TaxDetailsSection } from "@/features/interest/TaxDetailsSection";
 import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { Link, Outlet, useParams } from "react-router";
 import {
   ConflictNotice,
   CustodyTag,
-  DetailGrid,
-  DetailItem,
   Muted,
   Page,
   PageHeading,
+  PageTabs,
   recordLinkClass,
   Section,
   StatusBadge,
@@ -35,15 +34,14 @@ function isStatus(error: unknown, status: number) {
   return typeof error === "object" && error !== null && "status" in error && error.status === status;
 }
 
+/**
+ * adviser-portal-page-structure PS16, PS17: the page of a Customer. The header (the name, the email and the status,
+ * Edit and Disable or Enable, and Created and Id under them) is on every tab; the tabs Accounts, Tax details, Bank
+ * accounts and Reports each hold one block, and each reads what it shows (PS5).
+ */
 export function CustomerDetailPage() {
   const { id } = useParams();
-  const [accountsPage, setAccountsPage] = useState(1);
   const { data, error, isLoading, refetch } = useGetCustomerQuery(id ?? "", { skip: !id });
-  const currencies = useGetCurrenciesQuery();
-  const accounts = useGetAccountsQuery(
-    { page: accountsPage, customerId: id },
-    { skip: !id },
-  );
   const [disableCustomer] = useDisableCustomerMutation();
   const [enableCustomer] = useEnableCustomerMutation();
   const [conflict, setConflict] = useState(false);
@@ -80,98 +78,132 @@ export function CustomerDetailPage() {
     return <Muted>Loading…</Muted>;
   }
 
+  const base = `/customers/${data.id}`;
   return (
     <Page>
-      <PageHeading
-        title={data.name}
-        actions={
-          <>
-            <Link to={`/customers/${data.id}/edit`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-              Edit
-            </Link>
-            {data.status === "disabled" ? (
-              <Button type="button" variant="outline" size="sm" onClick={() => void runStatusChange("enable")}>
-                Enable
-              </Button>
-            ) : (
-              <Button type="button" variant="destructive" size="sm" onClick={() => void runStatusChange("disable")}>
-                Disable
-              </Button>
-            )}
-          </>
-        }
-      />
-      {conflict ? <ConflictNotice /> : null}
-      <Card>
-        <CardContent>
-          <DetailGrid>
-            <DetailItem label="Email">{data.email}</DetailItem>
-            <DetailItem label="Status">
+      <div className="flex flex-col gap-1">
+        <PageHeading
+          title={data.name}
+          description={
+            <span className="inline-flex flex-wrap items-center gap-2">
+              <span>{data.email}</span>
               <StatusBadge status={data.status} tone={personStatusTone(data.status)} />
-            </DetailItem>
-            <DetailItem label="Created">{data.created.slice(0, 10)}</DetailItem>
-            <DetailItem label="Id">{data.id}</DetailItem>
-          </DetailGrid>
-        </CardContent>
-      </Card>
-      {accounts.data ? (
-        <Section
-          title="Accounts"
-          actions={
-            <Link to={`/customers/${data.id}/accounts/new`} className={cn(buttonVariants({ size: "sm" }))}>
-              New account
-            </Link>
+            </span>
           }
-        >
-          <Card className="gap-0 py-0">
-            <CardContent className="px-0">
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Name</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Custody</TableHead>
-                    <TableHead>Currency</TableHead>
-                    <TableHead numeric>Cash balance</TableHead>
-                    <TableHead>Status</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {accounts.data.items.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell>
-                        <Link to={`/accounts/${item.id}`} className={recordLinkClass}>
-                          {item.name}
-                        </Link>
-                      </TableCell>
-                      <TableCell>{item.type}</TableCell>
-                      <TableCell>
-                        <CustodyTag custodyMode={item.custodyMode} />
-                      </TableCell>
-                      <TableCell>{item.currency}</TableCell>
-                      <TableCell numeric>
-                        {formatAmount(item.cashBalance, currencies.data?.find((currency) => currency.code === item.currency)?.decimalPlaces)}
-                      </TableCell>
-                      <TableCell>
-                        <StatusBadge status={item.status} tone={accountStatusTone(item.status)} />
-                      </TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-          <Pager
-            page={accountsPage}
-            pageSize={20}
-            totalCount={accounts.data.totalCount}
-            onPage={setAccountsPage}
-          />
-        </Section>
-      ) : null}
-      <TaxDetailsSection customerId={data.id} />
-      <CustomerBankAccountsSection customerId={data.id} />
-      <CustomerReportsSection customerId={data.id} />
+          actions={
+            <>
+              <Link to={`${base}/edit`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+                Edit
+              </Link>
+              {data.status === "disabled" ? (
+                <Button type="button" variant="outline" size="sm" onClick={() => void runStatusChange("enable")}>
+                  Enable
+                </Button>
+              ) : (
+                <Button type="button" variant="destructive" size="sm" onClick={() => void runStatusChange("disable")}>
+                  Disable
+                </Button>
+              )}
+            </>
+          }
+        />
+        <p className="text-xs text-muted-foreground">{`Created ${data.created.slice(0, 10)} · Id ${data.id}`}</p>
+      </div>
+      {conflict ? <ConflictNotice /> : null}
+      <PageTabs
+        label="Customer pages"
+        tabs={[
+          { to: base, label: "Accounts", end: true },
+          { to: `${base}/tax`, label: "Tax details" },
+          { to: `${base}/bank-accounts`, label: "Bank accounts" },
+          { to: `${base}/reports`, label: "Reports" },
+        ]}
+      />
+      <Outlet />
     </Page>
   );
+}
+
+/** adviser-portal-page-structure PS16, PS18: the tab Accounts of the customer page, with New account. */
+export function CustomerAccountsTab() {
+  const { id = "" } = useParams();
+  const [accountsPage, setAccountsPage] = useState(1);
+  const currencies = useGetCurrenciesQuery();
+  const accounts = useGetAccountsQuery({ page: accountsPage, customerId: id }, { skip: !id });
+
+  if (!accounts.data) {
+    return null;
+  }
+
+  return (
+    <Section
+      title="Accounts"
+      actions={
+        <Link to={`/customers/${id}/accounts/new`} className={cn(buttonVariants({ size: "sm" }))}>
+          New account
+        </Link>
+      }
+    >
+      <Card className="gap-0 py-0">
+        <CardContent className="px-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Name</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Custody</TableHead>
+                <TableHead>Currency</TableHead>
+                <TableHead numeric>Cash balance</TableHead>
+                <TableHead>Status</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {accounts.data.items.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>
+                    <Link to={`/accounts/${item.id}`} className={recordLinkClass}>
+                      {item.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{item.type}</TableCell>
+                  <TableCell>
+                    <CustodyTag custodyMode={item.custodyMode} />
+                  </TableCell>
+                  <TableCell>{item.currency}</TableCell>
+                  <TableCell numeric>
+                    {formatAmount(
+                      item.cashBalance,
+                      currencies.data?.find((currency) => currency.code === item.currency)?.decimalPlaces,
+                    )}
+                  </TableCell>
+                  <TableCell>
+                    <StatusBadge status={item.status} tone={accountStatusTone(item.status)} />
+                  </TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      <Pager page={accountsPage} pageSize={20} totalCount={accounts.data.totalCount} onPage={setAccountsPage} />
+    </Section>
+  );
+}
+
+/** PS16: the tab Tax details of the customer page. */
+export function CustomerTaxTab() {
+  const { id = "" } = useParams();
+  return <TaxDetailsSection customerId={id} />;
+}
+
+/** PS16, PS18: the tab Bank accounts of the customer page, with Add bank account. */
+export function CustomerBankAccountsTab() {
+  const { id = "" } = useParams();
+  return <CustomerBankAccountsSection customerId={id} />;
+}
+
+/** PS16: the tab Reports of the customer page. */
+export function CustomerReportsTab() {
+  const { id = "" } = useParams();
+  return <CustomerReportsSection customerId={id} />;
 }

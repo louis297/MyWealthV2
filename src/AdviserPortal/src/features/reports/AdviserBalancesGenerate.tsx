@@ -49,7 +49,6 @@ export function AdviserBalancesGenerate({
   const [date, setDate] = useState("");
   const [dateErrors, setDateErrors] = useState<string[]>([]);
   const [messages, setMessages] = useState<string[]>([]);
-  const [queued, setQueued] = useState(false);
   const [requestReport, { isLoading }] = useRequestReportMutation();
   const blocked = needsAdviser && adviserId === "";
   const dateId = `balances-date-${reportId}`;
@@ -68,10 +67,8 @@ export function AdviserBalancesGenerate({
       const created = await requestReport({ reportId, parameters }).unwrap();
       setMessages([]);
       setDateErrors([]);
-      setQueued(true);
       onQueued?.(created.id);
     } catch (error: unknown) {
-      setQueued(false);
       if (isStatus(error, 404)) {
         setMessages(["Report is not available."]);
         return;
@@ -80,10 +77,6 @@ export function AdviserBalancesGenerate({
       setMessages(problems.other);
       setDateErrors(problems.date);
     }
-  }
-
-  if (queued) {
-    return <p className="text-sm text-muted-foreground">Report queued</p>;
   }
 
   return (

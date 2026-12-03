@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { DetailGrid, DetailItem, FieldRow, Messages, Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
+import { DetailGrid, DetailItem, FieldRow, Messages, Muted, Section, TextField } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -358,21 +358,10 @@ export function AccountValuationPage() {
   const shown = read === "stored" && !fellBack ? stored.currentData : live.currentData;
   const valuedAt = read === "stored" && !fellBack && stored.currentData ? stored.currentData.valuedAt : null;
 
+  // adviser-portal-page-structure PS14: the tab Valuation, under the header of the account, which names it.
   return (
-    <Page>
-      <PageHeading
-        title="Value on a day"
-        description={
-          data ? (
-            <>
-              <Link to={`/accounts/${data.id}`} className="underline underline-offset-4">
-                {data.name}
-              </Link>{" "}
-              <span>{`${data.custodyMode} · ${data.currency}`}</span>
-            </>
-          ) : null
-        }
-      />
+    <div className="flex flex-col gap-4">
+      <h2 className="text-base font-semibold">Value on a day</h2>
       <Section title="Day">
         <Card>
           <CardContent className="flex flex-col gap-3">
@@ -398,6 +387,6 @@ export function AccountValuationPage() {
         </Section>
       ) : null}
       {failed ? <Messages messages={["The valuation could not be loaded."]} /> : null}
-    </Page>
+    </div>
   );
 }

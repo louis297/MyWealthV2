@@ -1,28 +1,26 @@
 import { useState } from "react";
 import { useAppSelector } from "@/app/hooks";
 import { canAccessAccounts, roles } from "@/features/session/roles";
+import { AccountInProgressSection } from "@/features/accounts/AccountInProgressSection";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { DividendReinvestmentSection } from "@/features/accounts/DividendReinvestmentSection";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, Navigate, Outlet, useNavigate, useOutletContext, useParams } from "react-router";
 import { AssignmentRebalanceLine } from "@/features/rebalances/AssignmentRebalanceLine";
 import { noChangeSentence } from "@/features/rebalances/rebalanceLabels";
-import { ConflictNotice, CustodyTag, DetailGrid, DetailItem, FieldRow, Messages, Muted, Page, PageHeading, recordLinkClass, Section, SelectField, StatusBadge } from "@/components/portal";
+import { ConflictNotice, CustodyTag, DetailGrid, DetailItem, FieldRow, Messages, Muted, Page, PageHeading, PageTabs, recordLinkClass, Section, SelectField, StatusBadge } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
+  type Account,
   useCloseAccountMutation,
   useGetAccountHoldingsQuery,
   useGetAccountQuery,
   useGetDepositInstructionsQuery,
   useReopenAccountMutation,
 } from "@/features/accounts/accountsApi";
-import { allowsManualEntry, isCustodial } from "@/features/accounts/custodyRules";
-import { AccountOrdersSection } from "@/features/orders/AccountOrdersSection";
-import { AccountWithdrawalsSection } from "@/features/withdrawals/AccountWithdrawalsSection";
-import { AccountAdjustmentRequestsSection } from "@/features/adjustmentRequests/AccountAdjustmentRequestsSection";
-import { AccountTransfersSection } from "@/features/inKindTransfers/AccountTransfersSection";
+import { isCustodial } from "@/features/accounts/custodyRules";
 import { withdrawalStatusLabel } from "@/features/withdrawals/withdrawalLabels";
 import { useGetWithdrawalQuery } from "@/features/withdrawals/withdrawalsApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
@@ -41,10 +39,10 @@ import { rateLine } from "@/features/transactions/fxFormat";
 import { canReverse, ListReverseAction, transactionTypeLabel } from "@/features/transactions/ReverseTransactionButton";
 import { type TransactionCash, useGetTransactionsQuery } from "@/features/transactions/transactionsApi";
 import { formatAmount, formatMoney, sumAmounts } from "@/shared/format/money";
+import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
 import { BookedAtCell } from "@/features/transactions/BookedAtCell";
 import { accruedInterestNote } from "@/features/interest/interestText";
-import { AdvisoryFeeSection } from "@/features/advisoryFees/AdvisoryFeeSection";
 import { availableBelowZeroLine } from "@/features/advisoryFees/advisoryFeeText";
 import { useGetAccountClosureQuery } from "@/features/advisoryFees/advisoryFeesApi";
 import { cn } from "cn";
@@ -68,8 +66,6 @@ function problemMessages(error: unknown): string[] {
   return [];
 }
 
-const cashActions = ["TransferIn", "TransferOut"] as const;
-const securityActions = ["Buy", "Sell", "StockIn", "StockOut", "Split", "Bonus", "Scrip"] as const;
 
 /**
  * trade-fees R22: the activity row shows the sum of this account's cash legs, and the `Fee` legs in it
@@ -113,23 +109,27 @@ function isNotFound(error: unknown) {
   return typeof error === "object" && error !== null && "status" in error && error.status === 404;
 }
 
-function canPostCash(status: string) {
-  return status === "Open";
-}
-
 function canPostSecurity(type: string, status: string) {
   return status === "Open" && (type === "Brokerage" || type === "Other");
 }
 
+/** What the header of the account page gives its tabs: the account, its decimal places and whether it is closing. */
+export type AccountPageContext = { account: Account; places: number | undefined; closing: boolean };
+
+/** The account of the page, for a tab of the account page (adviser-portal-page-structure PS3). */
+export function useAccountPage() {
+  return useOutletContext<AccountPageContext>();
+}
+
+/**
+ * adviser-portal-page-structure PS9, PS10: the page of an account. The header (the name, a line with the Customer as a
+ * link, the type, the custody tag, the currency and the status, and Close or Reopen) and the notice of a closure are
+ * on every tab; the tabs are Overview, Holdings, Activity and Valuation, and for a Custodial account Advisory fee and
+ * Settings.
+ */
 export function AccountDetailPage() {
   const { id } = useParams();
-  const role = useAppSelector((state) => state.session.currentUser?.role);
   const account = useGetAccountQuery(id ?? "", { skip: !id });
-  const holdings = useGetAccountHoldingsQuery(id ?? "", { skip: !id || !account.data });
-  const transactions = useGetTransactionsQuery(
-    { accountId: id },
-    { skip: !id || !account.data },
-  );
   // D55 (account-closure R11): an Account with a closure in progress is closing.
   const closing = account.data?.closure?.status === "InProgress";
   const closureWithdrawal = useGetWithdrawalQuery(account.data?.closure?.withdrawalId ?? "", {
@@ -145,22 +145,484 @@ export function AccountDetailPage() {
         !(closureForFee.status === "InProgress" || (account.data?.status === "Closed" && closureForFee.status === "Completed")),
     },
   );
+  const [closeAccount] = useCloseAccountMutation();
+  const [reopenAccount] = useReopenAccountMutation();
+  const currencies = useGetCurrenciesQuery();
+  const [messages, setMessages] = useState<string[]>([]);
+  const [conflict, setConflict] = useState(false);
+
+  async function onLifecycle(action: "close" | "reopen") {
+    const current = account.data;
+    if (!current) {
+      return;
+    }
+    const closing = action === "close";
+    if (current.status !== (closing ? "Open" : "Closed")) {
+      return;
+    }
+    if (!window.confirm(closing ? "Close this account?" : "Reopen this account?")) {
+      return;
+    }
+    try {
+      const body = { id: current.id, rowVersion: current.rowVersion };
+      if (closing) {
+        await closeAccount(body).unwrap();
+      } else {
+        await reopenAccount(body).unwrap();
+      }
+      setMessages([]);
+      setConflict(false);
+    } catch (error: unknown) {
+      if (isStatus(error, 409)) {
+        setConflict(true);
+        setMessages([]);
+        void account.refetch();
+        return;
+      }
+      setConflict(false);
+      setMessages(problemMessages(error));
+    }
+  }
+
+  if (isNotFound(account.error)) {
+    return <Muted>Not found</Muted>;
+  }
+
+  if (!account.data) {
+    return <Muted>Loading…</Muted>;
+  }
+
+  const data = account.data;
+  const places = currencies.data?.find((currency) => currency.code === data.currency)?.decimalPlaces;
+  const closedByClosure = data.status === "Closed" && data.closure?.status === "Completed" && data.closure.completedAt
+    ? formatInstant(data.closure.completedAt).slice(0, 10)
+    : null;
+  const base = `/accounts/${data.id}`;
+  const context: AccountPageContext = { account: data, places, closing };
+
+  return (
+    <Page>
+      <PageHeading
+        title={data.name}
+        description={
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Link to={`/customers/${data.customerId}`} className={recordLinkClass}>
+              {data.customerName || "Customer"}
+            </Link>
+            <span>{data.type}</span>
+            <CustodyTag custodyMode={data.custodyMode} />
+            <span>{data.currency}</span>
+            <StatusBadge status={data.status} tone={accountStatusTone(data.status)} />
+          </span>
+        }
+        actions={
+          closing ? null : data.status === "Open" && isCustodial(data) ? (
+            // D53: a Custodial account is closed with an account closure.
+            <Link to={`${base}/close`} className={cn(buttonVariants({ variant: "destructive" }))}>
+              Close
+            </Link>
+          ) : data.status === "Open" ? (
+            <Button type="button" variant="destructive" onClick={() => void onLifecycle("close")}>
+              Close
+            </Button>
+          ) : (
+            <Button type="button" variant="outline" onClick={() => void onLifecycle("reopen")}>
+              Reopen
+            </Button>
+          )
+        }
+      />
+      {closing && data.closure ? (
+        <Card>
+          <CardContent className="flex flex-col gap-2">
+            <p>
+              {`Being closed. ${formatMoney(data.closure.payoutAmount, data.currency, places)} is being paid out (${
+                closureWithdrawal.data ? withdrawalStatusLabel(closureWithdrawal.data.status) : "…"
+              }). The account accepts no new activity.`}
+            </p>
+            {(closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
+              <p>{`An advisory fee of ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, data.currency, places)} was taken first.`}</p>
+            ) : null}
+            {data.closure.withdrawalId ? (
+              <Link to={`/withdrawals/${data.closure.withdrawalId}`} className={recordLinkClass}>
+                View the withdrawal
+              </Link>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
+      {closedByClosure ? (
+        <div className="text-muted-foreground text-sm">
+          <p>{`Closed by account closure on ${closedByClosure}`}</p>
+          {(closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
+            <p>{`Advisory fee taken at the closure: ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, data.currency, places)}.`}</p>
+          ) : null}
+          {(closureFee.data?.advisoryFeeWaived ?? 0) > 0 ? (
+            <p>{`Advisory fee waived at the closure: ${formatMoney(closureFee.data?.advisoryFeeWaived ?? 0, data.currency, places)}.`}</p>
+          ) : null}
+        </div>
+      ) : null}
+      {conflict ? <ConflictNotice /> : null}
+      <Messages messages={messages} />
+      <PageTabs
+        label="Account pages"
+        tabs={[
+          { to: base, label: "Overview", end: true },
+          { to: `${base}/holdings`, label: "Holdings" },
+          { to: `${base}/activity`, label: "Activity" },
+          { to: `${base}/valuation`, label: "Valuation" },
+          ...(isCustodial(data)
+            ? [
+                { to: `${base}/advisory-fee`, label: "Advisory fee" },
+                { to: `${base}/settings`, label: "Settings" },
+              ]
+            : []),
+        ]}
+      />
+      <Outlet context={context} />
+    </Page>
+  );
+}
+
+/** adviser-portal-page-structure PS11: the tab Overview of the account page. */
+export function AccountOverviewTab() {
+  const role = useAppSelector((state) => state.session.currentUser?.role);
+  const { account: data, places, closing } = useAccountPage();
+  // D55: a closing account accepts no new activity, so every action is hidden.
+  const open = data.status === "Open" && !closing;
+  const custodial = isCustodial(data);
+  const link = cn(buttonVariants({ variant: "outline", size: "sm" }));
+
+  return (
+    <div className="flex flex-col gap-4">
+      {open ? (
+        // adviser-portal-page-structure "Actions": the actions on the cash of the account, at the right of the tab.
+        <div className="flex flex-wrap justify-end gap-2">
+          <Link to={`/accounts/${data.id}/transfer`} className={link}>
+            Transfer
+          </Link>
+          <Link to={`/accounts/${data.id}/convert`} className={link}>
+            Convert
+          </Link>
+          {custodial ? (
+            // D44 (withdrawals R45): cash leaves a Custodial account as a withdrawal.
+            <Link to={`/accounts/${data.id}/withdraw`} className={link}>
+              Withdraw
+            </Link>
+          ) : (
+            // D18: an External account enters its cash by hand, from the form of a new Transaction.
+            <Link to={`/accounts/${data.id}/transactions/new?type=TransferIn`} className={link}>
+              Cash in or out
+            </Link>
+          )}
+          {custodial && role === roles.tenantAdmin ? (
+            <Link to={`/accounts/${data.id}/adjust`} className={link}>
+              Adjust
+            </Link>
+          ) : null}
+        </div>
+      ) : null}
+      <Card>
+        <CardContent>
+          {/* PS10, PS11: the type, the custody, the currency and the status are in the header. */}
+          <DetailGrid>
+            <DetailItem label={isCustodial(data) ? "Cash" : "Cash balance"}>{formatMoney(data.cashBalance, data.currency, places)}</DetailItem>
+            {isCustodial(data) && (data.reservedCash ?? 0) !== 0 ? (
+              // D69: withdrawals and orders.
+              <DetailItem label="Reserved">{formatMoney(data.reservedCash ?? 0, data.currency, places)}</DetailItem>
+            ) : null}
+            {isCustodial(data) && (data.unpaidAdvisoryFee ?? 0) > 0 ? (
+              // adviser-portal-advisory-fees FA18: the unpaid advisory fee is taken off available cash.
+              <DetailItem label="Advisory fee unpaid">{formatMoney(data.unpaidAdvisoryFee ?? 0, data.currency, places)}</DetailItem>
+            ) : null}
+            {isCustodial(data) ? (
+              <DetailItem label="Available">
+                {formatMoney(data.availableCash ?? data.cashBalance, data.currency, places)}
+                {(data.availableCash ?? 0) < 0 ? (
+                  <span className="text-muted-foreground mt-1 block text-xs">{availableBelowZeroLine}</span>
+                ) : null}
+              </DetailItem>
+            ) : null}
+            {isCustodial(data) && (data.unsettledCash ?? 0) !== 0 ? (
+              <DetailItem label="Not settled">{formatMoney(data.unsettledCash ?? 0, data.currency, places)}</DetailItem>
+            ) : null}
+            {isCustodial(data) ? (
+              <DetailItem label="Available to withdraw">
+                {formatMoney(data.withdrawableCash ?? data.availableCash ?? data.cashBalance, data.currency, places)}
+              </DetailItem>
+            ) : null}
+            {isCustodial(data) && data.depositReference ? (
+              <DetailItem label="Deposit reference">{data.depositReference}</DetailItem>
+            ) : null}
+            {isCustodial(data) && (data.accruedInterest ?? 0) > 0 ? (
+              // interest-run D62: interest accrued and not yet paid, to 4 decimals.
+              <DetailItem label="Interest accrued, not yet paid">
+                {`${(data.accruedInterest ?? 0).toFixed(4)} ${data.currency}${data.interestAccruedThrough ? ` up to ${data.interestAccruedThrough}` : ""}`}
+                <span className="text-muted-foreground mt-1 block text-xs">{accruedInterestNote}</span>
+              </DetailItem>
+            ) : null}
+          </DetailGrid>
+        </CardContent>
+      </Card>
+      {isCustodial(data) || data.valuedThrough ? <AccountValueSection account={data} decimalPlaces={places} /> : null}
+      {isCustodial(data) ? (
+        <AccountInProgressSection accountId={data.id} withAdjustments={role === roles.tenantAdmin} />
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * adviser-portal-page-structure PS12: the tab Holdings of the account page: the table of holdings, with the Target
+ * column when the account follows a portfolio, and a line that names the portfolio with a link to the Settings tab.
+ */
+export function AccountHoldingsTab() {
+  const { account: data, closing } = useAccountPage();
   // P13: only an Open Custodial account can hold a portfolio (custody-modes R14).
-  const eligible = Boolean(account.data && account.data.status === "Open" && isCustodial(account.data));
-  const assignment = useGetAccountPortfolioQuery(id ?? "", { skip: !id || !eligible });
-  // D32: deposit instructions are read only for an Open Custodial account (client-money-accounts R21).
-  const depositInstructions = useGetDepositInstructionsQuery(id ?? "", { skip: !id || !eligible });
+  const eligible = data.status === "Open" && isCustodial(data);
+  const holdings = useGetAccountHoldingsQuery(data.id);
+  const assignment = useGetAccountPortfolioQuery(data.id, { skip: !eligible });
   const targetPortfolio = useGetPortfolioQuery(assignment.data?.portfolioId ?? "", {
     skip: assignment.data?.status !== "Active",
   });
   const catalog = useGetInstrumentsQuery(undefined, { skip: assignment.data?.status !== "Active" });
+  const currencies = useGetCurrenciesQuery();
+
+  if (!holdings.data) {
+    return <Muted>Loading…</Muted>;
+  }
+
+  const items = holdings.data.items;
+  const locked = assignment.isSuccess && assignment.data?.status === "Active";
+  // D55: a closing account accepts no new activity, so every action is hidden.
+  const open = data.status === "Open" && !closing;
+  const link = cn(buttonVariants({ variant: "outline", size: "sm" }));
+  const actions = !open ? null : isCustodial(data) ? (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {data.type === "Brokerage" || data.type === "Other" ? (
+        // D69: a trade on a Custodial account is an order; an assigned account follows its portfolio.
+        locked ? (
+          <span className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" disabled>
+              Place order
+            </Button>
+            <span className="text-muted-foreground text-sm">This account follows a portfolio.</span>
+          </span>
+        ) : (
+          <Link to={`/accounts/${data.id}/order`} className={link}>
+            Place order
+          </Link>
+        )
+      ) : null}
+      {/* in-kind-transfers D86: securities move in or out by an in-kind transfer. */}
+      {locked ? (
+        <span className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="sm" disabled>
+            Transfer securities
+          </Button>
+          <span className="text-muted-foreground text-sm">This account follows a portfolio.</span>
+        </span>
+      ) : (
+        <Link to={`/accounts/${data.id}/transfer-securities`} className={link}>
+          Transfer securities
+        </Link>
+      )}
+    </div>
+  ) : canPostSecurity(data.type, data.status) ? (
+    // D18: an External account enters its securities by hand; the form groups its types (PS32).
+    <Link to={`/accounts/${data.id}/transactions/new?type=Buy`} className={link}>
+      New transaction
+    </Link>
+  ) : null;
+  const weights = new Map((targetPortfolio.data?.lines ?? []).map((line) => [line.instrumentId, line.targetWeight]));
+  const catalogById = new Map((catalog.data?.items ?? []).map((item) => [item.id, item]));
+  const held = new Set(items.map((item) => item.instrumentId));
+  const placesOf = (code: string) => currencies.data?.find((currency) => currency.code === code)?.decimalPlaces;
+  const holdingRows = [
+    ...items.map((item) => ({
+      key: item.id,
+      symbol: item.symbol,
+      name: item.name,
+      quantity: String(item.quantity),
+      reserved: item.reservedQuantity ?? 0,
+      unsettled: item.unsettledQuantity ?? 0,
+      cost: formatAmount(item.cost, placesOf(item.costCurrency)),
+      costCurrency: item.costCurrency,
+      target: weights.has(item.instrumentId) ? String(weights.get(item.instrumentId)) : "—",
+    })),
+    ...(targetPortfolio.data?.lines ?? [])
+      .filter((line) => !held.has(line.instrumentId))
+      .map((line) => {
+        const instrument = catalogById.get(line.instrumentId);
+        return {
+          key: line.instrumentId,
+          symbol: instrument?.symbol ?? "—",
+          name: instrument?.name ?? "—",
+          quantity: "—",
+          reserved: 0,
+          unsettled: 0,
+          cost: "—",
+          costCurrency: "—",
+          target: String(line.targetWeight),
+        };
+      }),
+  ];
+
+  return (
+    <Section title="Holdings" actions={actions}>
+      {locked && targetPortfolio.data ? (
+        <p className="text-sm">
+          <span>{`This account follows the portfolio ${targetPortfolio.data.name}.`}</span>{" "}
+          <Link to={`/accounts/${data.id}/settings`} className={recordLinkClass}>
+            Portfolio settings
+          </Link>
+        </p>
+      ) : null}
+      {items.length === 0 ? (
+        <Muted>No holdings.</Muted>
+      ) : (
+      <Card className="gap-0 py-0">
+        <CardContent className="px-0">
+          <Table aria-label="Holdings" className={locked ? "max-sm:[&_[data-slot=table-cell]]:block max-sm:[&_[data-slot=table-head]]:block" : undefined}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Symbol</TableHead>
+                <TableHead>Name</TableHead>
+                <TableHead numeric>Quantity</TableHead>
+                <TableHead numeric>Cost</TableHead>
+                <TableHead>Cost currency</TableHead>
+                {locked ? <TableHead numeric>Target</TableHead> : null}
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {(locked ? holdingRows : items.map((item) => ({
+                key: item.id,
+                symbol: item.symbol,
+                name: item.name,
+                quantity: String(item.quantity),
+                reserved: item.reservedQuantity ?? 0,
+                unsettled: item.unsettledQuantity ?? 0,
+                cost: formatAmount(item.cost, placesOf(item.costCurrency)),
+                costCurrency: item.costCurrency,
+                target: "",
+              }))).map((item) => (
+                <TableRow key={item.key}>
+                  <TableCell>{item.symbol}</TableCell>
+                  <TableCell>{item.name}</TableCell>
+                  <TableCell numeric>
+                    {item.quantity}
+                    {/* D69: the part live sell orders reserve. */}
+                    {item.reserved > 0 ? <p className="text-muted-foreground text-xs">{`${item.reserved} reserved`}</p> : null}
+                    {/* in-kind-transfers D86: bought and not settled yet. */}
+                    {item.unsettled > 0 ? <p className="text-muted-foreground text-xs">{`${item.unsettled} not settled`}</p> : null}
+                  </TableCell>
+                  <TableCell numeric>{item.cost}</TableCell>
+                  <TableCell>{item.costCurrency}</TableCell>
+                  {locked ? <TableCell numeric>{item.target}</TableCell> : null}
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      )}
+    </Section>
+  );
+}
+
+/**
+ * adviser-portal-page-structure PS13: the tab Activity of the account page: every Transaction of the account, 20 to a
+ * page, with Reverse as before.
+ */
+export function AccountActivityTab() {
+  const { account: data, places, closing } = useAccountPage();
+  const [page, setPage] = useState(1);
+  const transactions = useGetTransactionsQuery({ accountId: data.id, page });
+
+  // D18: an External account enters a Transaction by hand; the form groups its types (PS32).
+  const actions =
+    !isCustodial(data) && data.status === "Open" && !closing ? (
+      <Link
+        to={`/accounts/${data.id}/transactions/new?type=Buy`}
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+      >
+        New transaction
+      </Link>
+    ) : null;
+
+  return (
+    <Section title="Activity" actions={actions}>
+      {transactions.data && transactions.data.items.length === 0 ? <Muted>No activity.</Muted> : null}
+      {(transactions.data?.items.length ?? 0) === 0 ? null : (
+      <Card className="gap-0 py-0">
+        <CardContent className="px-0">
+          <Table aria-label="Activity">
+            <TableHeader>
+              <TableRow>
+                <TableHead>Transaction</TableHead>
+                <TableHead>Type</TableHead>
+                <TableHead>Booked at</TableHead>
+                <TableHead numeric>Amount</TableHead>
+                <TableHead>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {transactions.data?.items.map((item) => (
+                <TableRow key={item.id}>
+                  <TableCell>
+                    <Link to={`/transactions/${item.id}`} className="font-medium underline-offset-4 hover:underline">
+                      {item.id}
+                    </Link>
+                  </TableCell>
+                  <TableCell>{item.corporateAction || item.advisoryFee ? transactionTypeLabel(item) : item.type}</TableCell>
+                  <TableCell>
+                    <BookedAtCell item={item} />
+                  </TableCell>
+                  <TableCell numeric>
+                    <ActivityAmount
+                      legs={item.cash.filter((leg) => leg.accountId === data.id)}
+                      decimalPlaces={places}
+                      feeLine={!item.advisoryFee}
+                    />
+                    {item.fx ? <p className="text-muted-foreground text-xs">{rateLine(item.fx)}</p> : null}
+                    {/* D74: a fill that has not settled. */}
+                    {item.execution && !item.execution.settledAt ? (
+                      <p className="text-muted-foreground text-xs">{`Settles ${shortDay(item.execution.settlementDate)}`}</p>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>{canReverse(item) && !closing ? <ListReverseAction item={item} /> : null}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      </Card>
+      )}
+      {transactions.data ? (
+        <Pager page={page} pageSize={20} totalCount={transactions.data.totalCount} onPage={setPage} />
+      ) : null}
+    </Section>
+  );
+}
+
+/**
+ * adviser-portal-page-structure PS15: the tab Settings of the account page: Portfolio (assign, unassign, rebalance),
+ * Dividends and Deposit instructions. An External account has no such tab, so its address opens the first tab (PS6).
+ */
+export function AccountSettingsTab() {
+  const { id } = useParams();
+  const role = useAppSelector((state) => state.session.currentUser?.role);
+  const { account: data, closing } = useAccountPage();
+  // P13: only an Open Custodial account can hold a portfolio (custody-modes R14).
+  const eligible = data.status === "Open" && isCustodial(data);
+  const assignment = useGetAccountPortfolioQuery(id ?? "", { skip: !id || !eligible });
+  const depositInstructions = useGetDepositInstructionsQuery(id ?? "", { skip: !id || !eligible });
   const portfolioChoices = useGetPortfoliosQuery({ pageSize: 100 }, { skip: !eligible });
-  const [closeAccount] = useCloseAccountMutation();
-  const [reopenAccount] = useReopenAccountMutation();
   const [assignPortfolio] = useAssignPortfolioMutation();
   const [unassignPortfolio] = useUnassignPortfolioMutation();
   const [rebalanceAccount] = useRebalanceAccountMutation();
-  const currencies = useGetCurrenciesQuery();
   const [portfolioId, setPortfolioId] = useState("");
   const [assignStatus, setAssignStatus] = useState<string | null>(null);
   const [messages, setMessages] = useState<string[]>([]);
@@ -220,306 +682,16 @@ export function AccountDetailPage() {
     }
   }
 
-  async function onLifecycle(action: "close" | "reopen") {
-    const current = account.data;
-    if (!current) {
-      return;
-    }
-    const closing = action === "close";
-    if (current.status !== (closing ? "Open" : "Closed")) {
-      return;
-    }
-    if (!window.confirm(closing ? "Close this account?" : "Reopen this account?")) {
-      return;
-    }
-    try {
-      const body = { id: current.id, rowVersion: current.rowVersion };
-      if (closing) {
-        await closeAccount(body).unwrap();
-      } else {
-        await reopenAccount(body).unwrap();
-      }
-      setMessages([]);
-      setConflict(false);
-    } catch (error: unknown) {
-      if (isStatus(error, 409)) {
-        setConflict(true);
-        setMessages([]);
-        void account.refetch();
-        return;
-      }
-      setConflict(false);
-      setMessages(problemMessages(error));
-    }
-  }
-
-  if (isNotFound(account.error)) {
-    return <Muted>Not found</Muted>;
-  }
-
-  if (!account.data || !holdings.data) {
-    return <Muted>Loading…</Muted>;
-  }
-
-  const data = account.data;
-  const items = holdings.data.items;
   const locked = assignment.isSuccess && assignment.data?.status === "Active";
-  const weights = new Map((targetPortfolio.data?.lines ?? []).map((line) => [line.instrumentId, line.targetWeight]));
-  const catalogById = new Map((catalog.data?.items ?? []).map((item) => [item.id, item]));
-  const held = new Set(items.map((item) => item.instrumentId));
-  const placesOf = (code: string) => currencies.data?.find((currency) => currency.code === code)?.decimalPlaces;
-  const holdingRows = [
-    ...items.map((item) => ({
-      key: item.id,
-      symbol: item.symbol,
-      name: item.name,
-      quantity: String(item.quantity),
-      reserved: item.reservedQuantity ?? 0,
-      unsettled: item.unsettledQuantity ?? 0,
-      cost: formatAmount(item.cost, placesOf(item.costCurrency)),
-      costCurrency: item.costCurrency,
-      target: weights.has(item.instrumentId) ? String(weights.get(item.instrumentId)) : "—",
-    })),
-    ...(targetPortfolio.data?.lines ?? [])
-      .filter((line) => !held.has(line.instrumentId))
-      .map((line) => {
-        const instrument = catalogById.get(line.instrumentId);
-        return {
-          key: line.instrumentId,
-          symbol: instrument?.symbol ?? "—",
-          name: instrument?.name ?? "—",
-          quantity: "—",
-          reserved: 0,
-          unsettled: 0,
-          cost: "—",
-          costCurrency: "—",
-          target: String(line.targetWeight),
-        };
-      }),
-  ];
-  const places = currencies.data?.find((currency) => currency.code === data.currency)?.decimalPlaces;
-  // D55: a closing account accepts no new activity, so every action is hidden.
-  const open = data.status === "Open" && !closing;
-  const actions = closing ? [] : [
-    ...(canPostCash(data.status) ? cashActions : []),
-    ...(canPostSecurity(data.type, data.status) && !locked ? securityActions : []),
-  ].filter((action) => allowsManualEntry(data.custodyMode, action));
-  const withdrawable = open && isCustodial(data);
-  const closedByClosure = data.status === "Closed" && data.closure?.status === "Completed" && data.closure.completedAt
-    ? formatInstant(data.closure.completedAt).slice(0, 10)
-    : null;
+
+  if (!isCustodial(data)) {
+    return <Navigate to={`/accounts/${data.id}`} replace />;
+  }
 
   return (
-    <Page>
-      <PageHeading
-        title={data.name}
-        actions={
-          closing ? null : data.status === "Open" && isCustodial(data) ? (
-            // D53: a Custodial account is closed with an account closure.
-            <Link to={`/accounts/${data.id}/close`} className={cn(buttonVariants({ variant: "destructive" }))}>
-              Close
-            </Link>
-          ) : data.status === "Open" ? (
-            <Button type="button" variant="destructive" onClick={() => void onLifecycle("close")}>
-              Close
-            </Button>
-          ) : (
-            <Button type="button" variant="outline" onClick={() => void onLifecycle("reopen")}>
-              Reopen
-            </Button>
-          )
-        }
-      />
-      {closing && data.closure ? (
-        <Card>
-          <CardContent className="flex flex-col gap-2">
-            <p>
-              {`Being closed. ${formatMoney(data.closure.payoutAmount, data.currency, places)} is being paid out (${
-                closureWithdrawal.data ? withdrawalStatusLabel(closureWithdrawal.data.status) : "…"
-              }). The account accepts no new activity.`}
-            </p>
-            {(closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
-              <p>{`An advisory fee of ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, data.currency, places)} was taken first.`}</p>
-            ) : null}
-            {data.closure.withdrawalId ? (
-              <Link to={`/withdrawals/${data.closure.withdrawalId}`} className={recordLinkClass}>
-                View the withdrawal
-              </Link>
-            ) : null}
-          </CardContent>
-        </Card>
-      ) : null}
-      {closedByClosure ? (
-        <div className="text-muted-foreground text-sm">
-          <p>{`Closed by account closure on ${closedByClosure}`}</p>
-          {(closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
-            <p>{`Advisory fee taken at the closure: ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, data.currency, places)}.`}</p>
-          ) : null}
-          {(closureFee.data?.advisoryFeeWaived ?? 0) > 0 ? (
-            <p>{`Advisory fee waived at the closure: ${formatMoney(closureFee.data?.advisoryFeeWaived ?? 0, data.currency, places)}.`}</p>
-          ) : null}
-        </div>
-      ) : null}
-      {actions.length > 0 || withdrawable ? (
-        <nav aria-label="Transaction actions" className="flex flex-wrap gap-2">
-          {withdrawable && (data.type === "Brokerage" || data.type === "Other") ? (
-            // D69: a trade on a Custodial account is an order; an assigned account follows its portfolio.
-            locked ? (
-              <span className="flex items-center gap-2">
-                <Button type="button" variant="outline" size="sm" disabled>
-                  Place order
-                </Button>
-                <span className="text-muted-foreground text-sm">This account follows a portfolio.</span>
-              </span>
-            ) : (
-              <Link to={`/accounts/${data.id}/order`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-                Place order
-              </Link>
-            )
-          ) : null}
-          {withdrawable ? (
-            // in-kind-transfers D86: securities move in or out by an in-kind transfer.
-            locked ? (
-              <span className="flex items-center gap-2">
-                <Button type="button" variant="outline" size="sm" disabled>
-                  Transfer securities
-                </Button>
-                <span className="text-muted-foreground text-sm">This account follows a portfolio.</span>
-              </span>
-            ) : (
-              <Link to={`/accounts/${data.id}/transfer-securities`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-                Transfer securities
-              </Link>
-            )
-          ) : null}
-          {actions.map((action) => (
-            <Link
-              key={action}
-              to={`/accounts/${data.id}/transactions/new?type=${action}`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              {action}
-            </Link>
-          ))}
-          {canPostCash(data.status) && !closing ? (
-            <Link
-              to={`/accounts/${data.id}/transfer`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Transfer
-            </Link>
-          ) : null}
-          {canPostCash(data.status) && !closing ? (
-            <Link
-              to={`/accounts/${data.id}/convert`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Convert
-            </Link>
-          ) : null}
-          {role === roles.tenantAdmin && open && isCustodial(data) ? (
-            <Link
-              to={`/accounts/${data.id}/adjust`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Adjust
-            </Link>
-          ) : null}
-          {withdrawable ? (
-            <Link
-              to={`/accounts/${data.id}/withdraw`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Withdraw
-            </Link>
-          ) : null}
-        </nav>
-      ) : null}
+    <div className="flex flex-col gap-4">
       {conflict ? <ConflictNotice /> : null}
       <Messages messages={messages} />
-      <Card>
-        <CardContent>
-          <DetailGrid>
-            <DetailItem label="Type">{data.type}</DetailItem>
-            <DetailItem label="Custody">
-              <CustodyTag custodyMode={data.custodyMode} />
-            </DetailItem>
-            <DetailItem label="Currency">{data.currency}</DetailItem>
-            <DetailItem label="Status">
-              <StatusBadge status={data.status} tone={accountStatusTone(data.status)} />
-            </DetailItem>
-            <DetailItem label={isCustodial(data) ? "Cash" : "Cash balance"}>{formatMoney(data.cashBalance, data.currency, places)}</DetailItem>
-            {isCustodial(data) && (data.reservedCash ?? 0) !== 0 ? (
-              // D69: withdrawals and orders.
-              <DetailItem label="Reserved">{formatMoney(data.reservedCash ?? 0, data.currency, places)}</DetailItem>
-            ) : null}
-            {isCustodial(data) && (data.unpaidAdvisoryFee ?? 0) > 0 ? (
-              // adviser-portal-advisory-fees FA18: the unpaid advisory fee is taken off available cash.
-              <DetailItem label="Advisory fee unpaid">{formatMoney(data.unpaidAdvisoryFee ?? 0, data.currency, places)}</DetailItem>
-            ) : null}
-            {isCustodial(data) ? (
-              <DetailItem label="Available">
-                {formatMoney(data.availableCash ?? data.cashBalance, data.currency, places)}
-                {(data.availableCash ?? 0) < 0 ? (
-                  <span className="text-muted-foreground mt-1 block text-xs">{availableBelowZeroLine}</span>
-                ) : null}
-              </DetailItem>
-            ) : null}
-            {isCustodial(data) && (data.unsettledCash ?? 0) !== 0 ? (
-              <DetailItem label="Not settled">{formatMoney(data.unsettledCash ?? 0, data.currency, places)}</DetailItem>
-            ) : null}
-            {isCustodial(data) ? (
-              <DetailItem label="Available to withdraw">
-                {formatMoney(data.withdrawableCash ?? data.availableCash ?? data.cashBalance, data.currency, places)}
-              </DetailItem>
-            ) : null}
-            {isCustodial(data) && data.depositReference ? (
-              <DetailItem label="Deposit reference">{data.depositReference}</DetailItem>
-            ) : null}
-            {isCustodial(data) && (data.accruedInterest ?? 0) > 0 ? (
-              // interest-run D62: interest accrued and not yet paid, to 4 decimals.
-              <DetailItem label="Interest accrued, not yet paid">
-                {`${(data.accruedInterest ?? 0).toFixed(4)} ${data.currency}${data.interestAccruedThrough ? ` up to ${data.interestAccruedThrough}` : ""}`}
-                <span className="text-muted-foreground mt-1 block text-xs">{accruedInterestNote}</span>
-              </DetailItem>
-            ) : null}
-          </DetailGrid>
-        </CardContent>
-      </Card>
-      {isCustodial(data) || data.valuedThrough ? <AccountValueSection account={data} decimalPlaces={places} /> : null}
-      {isCustodial(data) ? (
-        <DividendReinvestmentSection
-          account={data}
-          canManage={canAccessAccounts(role)}
-          followsPortfolio={assignment.data?.status === "Active"}
-        />
-      ) : null}
-      {eligible ? (
-        <Section title="Deposit instructions">
-          {depositInstructions.data ? (
-            <Card>
-              <CardContent>
-                <DetailGrid>
-                  <DetailItem label="Bank">{depositInstructions.data.bankName}</DetailItem>
-                  <DetailItem label="Account name">{depositInstructions.data.accountName}</DetailItem>
-                  <DetailItem label="Account number">{depositInstructions.data.accountNumber}</DetailItem>
-                  <DetailItem label="Reference">{depositInstructions.data.reference}</DetailItem>
-                  <DetailItem label="Currency">{depositInstructions.data.currency}</DetailItem>
-                </DetailGrid>
-                <p className="text-muted-foreground mt-3 text-sm">
-                  Deposits are credited from the bank statement when the customer pays in with this reference.
-                </p>
-              </CardContent>
-            </Card>
-          ) : isNotFound(depositInstructions.error) ? (
-            <Muted>{`No client money account in ${data.currency}. Ask the platform operator to add one.`}</Muted>
-          ) : depositInstructions.isError ? (
-            <Muted>Deposit instructions could not be loaded.</Muted>
-          ) : (
-            <Muted>Loading…</Muted>
-          )}
-        </Section>
-      ) : null}
       {eligible && !closing && (portfolioChoices.data || portfolioChoices.isError) ? (
         <Section title="Portfolio">
           {locked ? (
@@ -559,118 +731,38 @@ export function AccountDetailPage() {
         </Section>
       ) : null}
       {isCustodial(data) ? (
-        <AdvisoryFeeSection account={data} followsPortfolio={locked} decimalPlaces={places} />
+        <DividendReinvestmentSection
+          account={data}
+          canManage={canAccessAccounts(role)}
+          followsPortfolio={assignment.data?.status === "Active"}
+        />
       ) : null}
-      <Section
-        title="Holdings"
-        actions={
-          // adviser-portal-valuation-of-a-day VD1: on both custody modes and every status.
-          <Link to={`/accounts/${data.id}/valuation`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-            Value on a day
-          </Link>
-        }
-      >
-        {items.length === 0 ? <Muted>No holdings.</Muted> : (
-          <Card className="gap-0 py-0">
-            <CardContent className="px-0">
-              <Table aria-label="Holdings" className={locked ? "max-sm:[&_[data-slot=table-cell]]:block max-sm:[&_[data-slot=table-head]]:block" : undefined}>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Symbol</TableHead>
-                    <TableHead>Name</TableHead>
-                    <TableHead numeric>Quantity</TableHead>
-                    <TableHead numeric>Cost</TableHead>
-                    <TableHead>Cost currency</TableHead>
-                    {locked ? <TableHead numeric>Target</TableHead> : null}
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(locked ? holdingRows : items.map((item) => ({
-                    key: item.id,
-                    symbol: item.symbol,
-                    name: item.name,
-                    quantity: String(item.quantity),
-                    reserved: item.reservedQuantity ?? 0,
-                    unsettled: item.unsettledQuantity ?? 0,
-                    cost: formatAmount(item.cost, placesOf(item.costCurrency)),
-                    costCurrency: item.costCurrency,
-                    target: "",
-                  }))).map((item) => (
-                    <TableRow key={item.key}>
-                      <TableCell>{item.symbol}</TableCell>
-                      <TableCell>{item.name}</TableCell>
-                      <TableCell numeric>
-                        {item.quantity}
-                        {/* D69: the part live sell orders reserve. */}
-                        {item.reserved > 0 ? <p className="text-muted-foreground text-xs">{`${item.reserved} reserved`}</p> : null}
-                        {/* in-kind-transfers D86: bought and not settled yet. */}
-                        {item.unsettled > 0 ? <p className="text-muted-foreground text-xs">{`${item.unsettled} not settled`}</p> : null}
-                      </TableCell>
-                      <TableCell numeric>{item.cost}</TableCell>
-                      <TableCell>{item.costCurrency}</TableCell>
-                      {locked ? <TableCell numeric>{item.target}</TableCell> : null}
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        )}
-      </Section>
-      {isCustodial(data) ? <AccountOrdersSection accountId={data.id} /> : null}
-      {isCustodial(data) ? <AccountTransfersSection accountId={data.id} /> : null}
-      {isCustodial(data) ? <AccountWithdrawalsSection accountId={data.id} /> : null}
-      {/* adjustment-review D105: the account's open adjustment requests, above the activity. */}
-      {isCustodial(data) && role === roles.tenantAdmin ? <AccountAdjustmentRequestsSection accountId={data.id} /> : null}
-      <Section title="Activity">
-        {(transactions.data?.items.length ?? 0) === 0 ? <Muted>No activity.</Muted> : (
-          <Card className="gap-0 py-0">
-            <CardContent className="px-0">
-              <Table aria-label="Activity">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Transaction</TableHead>
-                    <TableHead>Type</TableHead>
-                    <TableHead>Booked at</TableHead>
-                    <TableHead numeric>Amount</TableHead>
-                    <TableHead>
-                      <span className="sr-only">Actions</span>
-                    </TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {transactions.data?.items.map((item) => (
-                    <TableRow key={item.id}>
-                      <TableCell>
-                        <Link to={`/transactions/${item.id}`} className="font-medium underline-offset-4 hover:underline">
-                          {item.id}
-                        </Link>
-                      </TableCell>
-                      <TableCell>{item.corporateAction || item.advisoryFee ? transactionTypeLabel(item) : item.type}</TableCell>
-                      <TableCell>
-                        <BookedAtCell item={item} />
-                      </TableCell>
-                      <TableCell numeric>
-                        <ActivityAmount
-                          legs={item.cash.filter((leg) => leg.accountId === data.id)}
-                          decimalPlaces={currencies.data?.find((currency) => currency.code === data.currency)?.decimalPlaces}
-                          feeLine={!item.advisoryFee}
-                        />
-                        {item.fx ? <p className="text-muted-foreground text-xs">{rateLine(item.fx)}</p> : null}
-                        {/* D74: a fill that has not settled. */}
-                        {item.execution && !item.execution.settledAt ? (
-                          <p className="text-muted-foreground text-xs">{`Settles ${shortDay(item.execution.settlementDate)}`}</p>
-                        ) : null}
-                      </TableCell>
-                      <TableCell>{canReverse(item) && !closing ? <ListReverseAction item={item} /> : null}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            </CardContent>
-          </Card>
-        )}
-      </Section>
-    </Page>
+      {eligible ? (
+        <Section title="Deposit instructions">
+          {depositInstructions.data ? (
+            <Card>
+              <CardContent>
+                <DetailGrid>
+                  <DetailItem label="Bank">{depositInstructions.data.bankName}</DetailItem>
+                  <DetailItem label="Account name">{depositInstructions.data.accountName}</DetailItem>
+                  <DetailItem label="Account number">{depositInstructions.data.accountNumber}</DetailItem>
+                  <DetailItem label="Reference">{depositInstructions.data.reference}</DetailItem>
+                  <DetailItem label="Currency">{depositInstructions.data.currency}</DetailItem>
+                </DetailGrid>
+                <p className="text-muted-foreground mt-3 text-sm">
+                  Deposits are credited from the bank statement when the customer pays in with this reference.
+                </p>
+              </CardContent>
+            </Card>
+          ) : isNotFound(depositInstructions.error) ? (
+            <Muted>{`No client money account in ${data.currency}. Ask the platform operator to add one.`}</Muted>
+          ) : depositInstructions.isError ? (
+            <Muted>Deposit instructions could not be loaded.</Muted>
+          ) : (
+            <Muted>Loading…</Muted>
+          )}
+        </Section>
+      ) : null}
+    </div>
   );
 }

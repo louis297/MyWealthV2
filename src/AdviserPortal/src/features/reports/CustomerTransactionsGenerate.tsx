@@ -34,7 +34,6 @@ export function CustomerTransactionsGenerate({
   const [to, setTo] = useState("");
   const [includeClosedAccounts, setIncludeClosedAccounts] = useState(false);
   const [messages, setMessages] = useState<string[]>([]);
-  const [queued, setQueued] = useState(false);
   const [requestReport, { isLoading }] = useRequestReportMutation();
 
   async function onSubmit(event: FormEvent) {
@@ -55,20 +54,14 @@ export function CustomerTransactionsGenerate({
         },
       }).unwrap();
       setMessages([]);
-      setQueued(true);
       onQueued?.(created.id);
     } catch (error: unknown) {
-      setQueued(false);
       if (isStatus(error, 404)) {
         setMessages(["Report is not available."]);
         return;
       }
       setMessages(problemMessages(error));
     }
-  }
-
-  if (queued) {
-    return <p className="text-sm text-muted-foreground">Report queued</p>;
   }
 
   return (

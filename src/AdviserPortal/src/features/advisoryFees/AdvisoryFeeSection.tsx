@@ -1,5 +1,5 @@
 import { Link } from "react-router";
-import { DetailGrid, DetailItem, Muted, recordLinkClass, Section } from "@/components/portal";
+import { DetailGrid, DetailItem, Muted, recordLinkClass } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import type { Account } from "@/features/accounts/accountsApi";
 import { isCustodial } from "@/features/accounts/custodyRules";
@@ -103,8 +103,11 @@ export function AdvisoryFeeSummary({
   );
 }
 
-/** FA19, FA20: the "Advisory fee" section of `/accounts/:id`. */
-export function AdvisoryFeeSection({
+/**
+ * FA19, FA20 (adviser-portal-page-structure PS14): the summary at the head of the tab Advisory fee of the account
+ * page, drawn by the table of the four kinds of account, and not at all when there is nothing to say.
+ */
+export function AdvisoryFeeSummaryCard({
   account,
   followsPortfolio,
   decimalPlaces,
@@ -122,20 +125,15 @@ export function AdvisoryFeeSection({
     return null;
   }
   return (
-    <Section title="Advisory fee">
-      <Card>
-        <CardContent className="flex flex-col gap-3">
-          <AdvisoryFeeSummary
-            account={account}
-            rates={rates.data}
-            followsPortfolio={followsPortfolio}
-            decimalPlaces={decimalPlaces}
-          />
-          <Link to={`/accounts/${account.id}/advisory-fee`} className={recordLinkClass}>
-            Charges and daily amounts
-          </Link>
-        </CardContent>
-      </Card>
-    </Section>
+    <Card data-slot="advisory-fee-summary">
+      <CardContent className="flex flex-col gap-3">
+        <AdvisoryFeeSummary
+          account={account}
+          rates={rates.data}
+          followsPortfolio={followsPortfolio}
+          decimalPlaces={decimalPlaces}
+        />
+      </CardContent>
+    </Card>
   );
 }

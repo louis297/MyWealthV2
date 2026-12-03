@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Field, FieldLabel, type ControlWidth } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { NavLink } from "react-router";
 import { cn } from "cn";
 
 /**
@@ -35,6 +36,37 @@ export function PageHeading({
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
     </div>
+  );
+}
+
+/** A tab of the page tabs: the route it opens and its label. `end` marks the tab of the subject's own address. */
+export type PageTab = { to: string; label: string; end?: boolean };
+
+/**
+ * The page tabs, the one form of the secondary navigation (adviser-portal-page-structure PS1, PS2, PS7): a row of
+ * links under the header of a page, each a route. The caller passes only the tabs this reader sees (PS6).
+ */
+export function PageTabs({ label, tabs }: { label: string; tabs: PageTab[] }) {
+  return (
+    <nav aria-label={label} data-slot="page-tabs" className="flex max-w-full overflow-x-auto whitespace-nowrap">
+      <div className="inline-flex w-fit shrink-0 items-center gap-1 rounded-lg bg-muted p-[3px] text-muted-foreground">
+        {tabs.map((tab) => (
+          <NavLink
+            key={tab.to}
+            to={tab.to}
+            end={tab.end}
+            className={({ isActive }) =>
+              cn(
+                "rounded-md px-3 py-1 text-sm font-medium transition-colors hover:text-foreground",
+                isActive && "bg-background text-foreground shadow-sm",
+              )
+            }
+          >
+            {tab.label}
+          </NavLink>
+        ))}
+      </div>
+    </nav>
   );
 }
 
@@ -237,9 +269,14 @@ function itemLabel(node: ReactNode): string {
   return "";
 }
 
+/** The items of a select, also those inside a SelectGroup (adviser-portal-page-structure PS32). */
 function readItems(children: ReactNode) {
   const items: { label: string; value: string | null }[] = [];
   Children.forEach(children, (child) => {
+    if (isValidElement<{ children?: ReactNode }>(child) && child.type === SelectGroup) {
+      items.push(...readItems(child.props.children));
+      return;
+    }
     if (!isValidElement<{ value?: string | null; children?: ReactNode }>(child) || child.type !== SelectItem) {
       return;
     }
@@ -252,8 +289,11 @@ function readItems(children: ReactNode) {
   return items;
 }
 
-function withNullEmpty(children: ReactNode) {
+function withNullEmpty(children: ReactNode): ReactNode {
   return Children.map(children, (child) => {
+    if (isValidElement<{ children?: ReactNode }>(child) && child.type === SelectGroup) {
+      return cloneElement(child, {}, withNullEmpty(child.props.children));
+    }
     if (!isValidElement<{ value?: string | null }>(child) || child.type !== SelectItem) {
       return child;
     }
@@ -262,6 +302,11 @@ function withNullEmpty(children: ReactNode) {
     }
     return child;
   });
+}
+
+/** Whether the items of a select are in groups, each a SelectGroup with its label (PS32). */
+function hasGroups(children: ReactNode) {
+  return Children.toArray(children).some((child) => isValidElement(child) && child.type === SelectGroup);
 }
 
 export function SelectField({
@@ -301,7 +346,7 @@ export function SelectField({
           <SelectValue />
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
-          <SelectGroup>{withNullEmpty(children)}</SelectGroup>
+          {hasGroups(children) ? withNullEmpty(children) : <SelectGroup>{withNullEmpty(children)}</SelectGroup>}
         </SelectContent>
       </Select>
     </Field>

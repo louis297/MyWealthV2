@@ -166,7 +166,7 @@ describe("app routes", () => {
 
   it.each([
     ["/ledger-check", "Ledger check"],
-    ["/ledger-replays", "Ledger replay records"],
+    ["/ledger-replays", "Ledger check"],
     ["/ledger-replays/99999999-9999-9999-9999-999999999999", "Ledger replay record"],
   ])("lets a TenantAdmin open %s (ledger check LC1)", async (path, heading) => {
     renderApp(user(), path);
@@ -338,7 +338,7 @@ describe("app routes", () => {
   it("lets TenantAdmin open a new transaction form", async () => {
     renderApp(user(), "/accounts/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/transactions/new");
 
-    expect(await screen.findByRole("heading", { name: "New transaction" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Buy" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
@@ -349,7 +349,7 @@ describe("app routes", () => {
       "/accounts/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/transactions/new",
     );
 
-    expect(await screen.findByRole("heading", { name: "New transaction" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Buy" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
   });
 

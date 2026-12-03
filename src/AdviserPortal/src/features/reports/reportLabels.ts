@@ -11,3 +11,27 @@ export function reportExecutionStatusTone(status: string): StatusTone {
       return "progress";
   }
 }
+
+/** adviser-portal-page-structure PS21: the status of a schedule, "Active" or "Inactive", with its tone. */
+export function reportScheduleStatus(isActive: boolean): { status: string; tone: StatusTone } {
+  return isActive ? { status: "Active", tone: "done" } : { status: "Inactive", tone: "neutral" };
+}
+
+/** The parameters of a schedule or a run in words: the tax year, the day of a past balance, or the date range. */
+export function parametersSummary(parameters: Record<string, unknown>): string | null {
+  if (typeof parameters.taxYear === "number") {
+    return `Tax year ${parameters.taxYear}`;
+  }
+  if (typeof parameters.date === "string") {
+    return `At the end of ${parameters.date}`;
+  }
+  if (typeof parameters.from === "string" && typeof parameters.to === "string") {
+    return `${parameters.from} to ${parameters.to}`;
+  }
+  return null;
+}
+
+/** adviser-portal-page-structure PS25: whom a report of `/reports` is for, by its scope. */
+export function reportFor(scope: string): string {
+  return scope === "Tenant" ? "The firm" : "An adviser's book";
+}

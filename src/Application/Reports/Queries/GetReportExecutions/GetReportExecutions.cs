@@ -14,7 +14,8 @@ public record GetReportExecutionsQuery(
     int Page = 1,
     int PageSize = 20,
     string? Scope = null,
-    Guid? ReportId = null) : IRequest<PagedList<ReportExecutionDto>>;
+    Guid? ReportId = null,
+    Guid? CustomerId = null) : IRequest<PagedList<ReportExecutionDto>>;
 
 public class GetReportExecutionsQueryValidator : AbstractValidator<GetReportExecutionsQuery>
 {
@@ -69,6 +70,13 @@ public class GetReportExecutionsQueryHandler(IApplicationDbContext db, ICurrentU
             }
 
             if (!ReportExecutionVisibility.IsVisible(row.Scope, parameters, role, currentUser, customers))
+            {
+                continue;
+            }
+
+            // R18: the runs of one Customer, inside what the caller can see and before paging.
+            if (request.CustomerId is { } customerId
+                && (!ReportExecutionVisibility.TryReadCustomerId(parameters, out var runCustomerId) || runCustomerId != customerId))
             {
                 continue;
             }

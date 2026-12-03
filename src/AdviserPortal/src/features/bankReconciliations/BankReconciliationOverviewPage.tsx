@@ -3,6 +3,7 @@ import { Muted, Page, PageHeading, recordLinkClass, StatusBadge } from "@/compon
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { BankReconciliationTabs } from "@/features/bankReconciliations/BankReconciliationTabs";
 import { runStatusLabel, runStatusTone } from "@/features/bankReconciliations/bankReconciliationLabels";
 import {
   useGetBankReconciliationOverviewQuery,
@@ -42,6 +43,7 @@ export function BankReconciliationOverviewPage() {
   return (
     <Page>
       <PageHeading title="Bank reconciliation" />
+      <BankReconciliationTabs />
       {problemStatus(error) === 403 ? (
         <Muted>{forbiddenSentence}</Muted>
       ) : (

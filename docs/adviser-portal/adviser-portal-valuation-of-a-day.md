@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-11-30
-updated: 2026-12-01
+updated: 2026-12-04
 related:
   - README.md
   - frontend-conventions.md
@@ -25,6 +25,7 @@ related:
   - ../fixes/utc-instants.md
   - ../api-design.md
   - ../glossary.md
+  - adviser-portal-page-structure.md
 ---
 
 # Adviser Portal — Valuation of a day
@@ -253,8 +254,8 @@ The page of a day shows the account name as a link back to `/accounts/:id`, with
 
 | ID | Behaviour |
 | --- | --- |
-| VD1 | `/accounts/:id` shows the link "Value on a day" at the head of the Holdings section, to a TenantAdmin and an Adviser, on a Custodial and an External account, Open, closing or Closed. `/accounts/:id/valuation` of an account the caller cannot read shows "Not found". |
-| VD2 | The page shows the heading "Value on a day", the account name as a link to the account, and the "Day (UTC)" input with the day of `date`. With no `date`, or one that is not a date, the day is today (UTC). The latest date of the input is today (UTC). "Show" puts the chosen day in the address. "Previous day" and "Next day" move one day, and "Next day" is not offered on today (UTC). |
+| VD1 | The account page has the tab **Valuation** (`/accounts/:id/valuation`, [adviser-portal-page-structure.md](adviser-portal-page-structure.md) PS9, PS14), shown to a TenantAdmin and an Adviser, on a Custodial and an External account, Open, closing or Closed. `/accounts/:id/valuation` of an account the caller cannot read shows "Not found". |
+| VD2 | The tab is under the header of the account, which names it (page structure PS10), and shows the heading "Value on a day" and the "Day (UTC)" input with the day of `date`. With no `date`, or one that is not a date, the day is today (UTC). The latest date of the input is today (UTC). "Show" puts the chosen day in the address. "Previous day" and "Next day" move one day, and "Next day" is not offered on today (UTC). |
 | VD3 | Under the input the page shows the day with "UTC" and the end of the day in local time: for `2026-03-25`, "It counts every transaction with a booked time before 2026-03-26 13:00." No day, or a day after today (UTC), shows its message at the input and sends no request. A 400 with `errors.Date` is shown under the input. |
 | VD4 | On a Custodial account whose `valuedThrough` is `2026-08-06`, the day `2026-08-05` is read with `GET /accounts/{id}/valuations/2026-08-05` and the day `2026-08-07` with `GET /accounts/{id}/valuation?date=2026-08-07`. With `valuedThrough` `null` every day uses the valuation read. An External account is read by the same rule (SD4 of [adviser-portal-closed-day-valuations](adviser-portal-closed-day-valuations.md)). |
 | VD5 | When the stored read answers 404, the page asks the valuation read for the same day and shows it, with "There is no stored valuation of this day." |
@@ -358,3 +359,13 @@ Made when this file was accepted (2026-11-30). Each doc is changed in place.
 | [features/valuation-history.md](../features/valuation-history.md) | §9: the dates of the figures table of the account chart link to the day (D109, C47) |
 | [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) | §10.2 PA4 and PC1, and §10.3 step 3: accepted |
 | [docs/README.md](../README.md) | The roadmap row: step 3 of §10.3 accepted |
+
+---
+
+## History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/adviser-portal/adviser-portal-valuation-of-a-day.md`).
+
+| Date | With | Section |
+| --- | --- | --- |
+| 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | VD1, VD2: "Value on a day" is the tab Valuation of the account page, under the header of the account |

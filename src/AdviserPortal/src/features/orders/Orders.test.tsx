@@ -1,7 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CloseAccountPage } from "@/features/accountClosures/CloseAccountPage";
-import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { OrderDetailPage } from "@/features/orders/OrderDetailPage";
 import { OrdersListPage } from "@/features/orders/OrdersListPage";
 import { CreateFxConversionPage } from "@/features/transactions/CreateFxConversionPage";
@@ -13,6 +12,7 @@ import { chooseOption, openSelect } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { filterBar } from "@/test/fieldWidths";
+import { accountPageRoute, openAccountTab } from "@/test/accountPage";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -354,7 +354,7 @@ describe("OrderDetailPage (orders D72, D73)", () => {
 });
 
 describe("Account page with orders (orders D69, D74)", () => {
-  const routes = [{ path: "/accounts/:id", element: <AccountDetailPage /> }];
+  const routes = [accountPageRoute];
 
   beforeEach(() => stubBrowser(`/accounts/${accountId}`));
 
@@ -392,22 +392,26 @@ describe("Account page with orders (orders D69, D74)", () => {
   it("shows the cash figures, the reserved quantity, the open orders and Place order", async () => {
     const { requests } = renderFees(me, routes, `/accounts/${accountId}`, serve);
 
-    expect(await screen.findByRole("link", { name: "Place order" })).toHaveAttribute("href", `/accounts/${accountId}/order`);
-    expect(screen.queryByRole("link", { name: "Buy" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Sell" })).not.toBeInTheDocument();
+    await screen.findByText("Reserved", { selector: "dt" });
     for (const [label, value] of [
       ["Reserved", "1,055.25 USD"], ["Available", "5,144.75 USD"], ["Not settled", "2,000.00 USD"], ["Available to withdraw", "3,144.75 USD"],
     ]) {
       expect(screen.getByText(label, { selector: "dt" }).nextElementSibling).toHaveTextContent(value);
     }
-    expect(within(screen.getByRole("table", { name: "Holdings" })).getByText("40 reserved")).toBeInTheDocument();
     const orders = await screen.findByRole("table", { name: "Orders" });
     expect(within(orders).getByText("At the broker")).toBeInTheDocument();
     expect(within(orders).queryByText("Customer")).not.toBeInTheDocument();
     const list = new URL(requestsTo(requests, "GET", "/orders")[0].url);
     expect(list.searchParams.get("accountId")).toBe(accountId);
     // D74: a fill that has not settled, and no hand reverse of it.
-    const activity = screen.getByRole("table", { name: "Activity" });
+    await openAccountTab("Holdings");
+    // Page structure "Actions": Place order is on the tab Holdings, and no hand Buy or Sell is offered.
+    expect(await screen.findByRole("link", { name: "Place order" })).toHaveAttribute("href", `/accounts/${accountId}/order`);
+    expect(screen.queryByRole("link", { name: "Buy" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Sell" })).not.toBeInTheDocument();
+    expect(within(await screen.findByRole("table", { name: "Holdings" })).getByText("40 reserved")).toBeInTheDocument();
+    await openAccountTab("Activity");
+    const activity = await screen.findByRole("table", { name: "Activity" });
     expect(await within(activity).findByText("Settles 25 Nov")).toBeInTheDocument();
     expect(within(activity).queryByRole("button", { name: /Reverse/ })).not.toBeInTheDocument();
   });
