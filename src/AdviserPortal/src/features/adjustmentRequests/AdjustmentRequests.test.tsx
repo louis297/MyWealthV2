@@ -9,6 +9,7 @@ import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { filterBar } from "@/test/fieldWidths";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -105,6 +106,12 @@ describe("AdjustmentsListPage (adjustment-review D103)", () => {
     return undefined;
   }
 
+  it("has its status filter standard in the filter bar (adviser-portal-control-widths CW3)", async () => {
+    renderFees(me, routes, "/adjustments", serve);
+
+    await screen.findByRole("table", { name: "Adjustments" });
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
+  });
   it("lists the requests waiting for approval by default, with the reason, the cash and the holding change", async () => {
     const { requests } = renderFees(me, routes, "/adjustments", serve);
 
