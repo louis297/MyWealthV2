@@ -523,6 +523,6 @@ One behaviour per cycle: a failing test, then the change. Each cut is landed alo
 | --- | --- |
 | 1 The shared page tabs and the tab sets | 2026-12-04 |
 | 2 Reports | 2026-12-04 |
-| 3 The customer page | — |
+| 3 The customer page | 2026-12-04 |
 | 4 The account page | — |
 | 5 The portfolio page and New transaction | — |
