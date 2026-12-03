@@ -3,7 +3,7 @@ title: API design
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-02
+updated: 2026-12-04
 related:
   - README.md
   - glossary.md
@@ -668,11 +668,11 @@ The Tax Year Income Summary (accepted, [features/income-summary.md](features/inc
 | GET | `/reports` | `reports.customer.read`, `reports.book.read` or `reports.tenant.read` | 200 list (granted + active only) |
 | PUT | `/reports/{id}` | `tenants.manage` | 204. Body may include `isActive` and/or `allowedTriggers`. Neither field → 400. Unknown trigger → 400. `isActive` false cascades revoke of every TenantReports row (schedule `IsActive` unchanged). Removing `"scheduled"` from `allowedTriggers` disables every schedule for that report (rows stay; no grant revoke) |
 | POST | `/reports/schedules` | by report scope (`*.create`) | 201 `{ id }` |
-| GET | `/reports/schedules` | by scope | 200 list |
+| GET | `/reports/schedules` | by scope | 200 list. Optional `customerId` keeps the schedules of one Customer (reports R18) |
 | PUT | `/reports/schedules/{id}` | by report scope | 204 |
 | POST | `/reports/schedules/{id}/disable` | by report scope | 204 |
 | POST | `/reports/request` | by report scope (`*.create`) | 202 `{ id }` |
-| GET | `/reports/executions` | by scope | 200 paged list. Optional `reportId` filters to one report |
+| GET | `/reports/executions` | by scope | 200 paged list. Optional `reportId` filters to one report. Optional `customerId` keeps the executions of one Customer; an id the caller cannot see gives an empty list (reports R18) |
 | GET | `/reports/executions/{id}` | by that execution’s report scope | 200 |
 | GET | `/reports/executions/{id}/download` | by that execution’s report scope | 200 `application/pdf` |
 
@@ -1004,3 +1004,4 @@ One row per change. The text of each change is in git (`git log -p -- docs/api-d
 | 2026-12-02 | Advisory fee at account closure (§7.6, §7.9): `waiveAdvisoryFee` on `POST /accounts/{accountId}/closures`, 400 `errors.AccountId` when the cash does not cover the advisory fee and 403 for `waiveAdvisoryFee` without `advisory-fee-charges.waive`, no longer 400 for an unpaid fee; `advisoryFeeCollected` and `advisoryFeeWaived` on the closure item; `billable` on the accrual row; the run trigger `AccountClosure` and `accountId` on the run item ([features/advisory-fee-at-closure.md](features/advisory-fee-at-closure.md)) |
 | 2026-12-03 | Fold of the net-worth breakdowns (§6, §7.18): `folded` on each entry of `byCustomer`, `byAccountType` and `byCustodyMode` and on each item of `topHoldings` of the two net-worth reads; `topHoldings` ranked by its value in the reporting currency and cut to 10 ([features/net-worth-breakdown-fold.md](features/net-worth-breakdown-fold.md)). No route, parameter, permission or problem code |
 | 2026-12-03 | Accounts list filters (§6, §7.6): `customerName` on the account item of `GET /accounts` and `GET /accounts/{id}`; the `status` filter (`Open` / `Closed`, 400 `errors.Status`); `search` also matches the Customer's name; the complete order of the list ([features/accounts-list-filters.md](features/accounts-list-filters.md)) |
+| 2026-12-04 | Runs and schedules of one Customer (§7.8): an optional `customerId` on `GET /reports/executions` and `GET /reports/schedules` (reports R18, with [adviser-portal/adviser-portal-page-structure.md](adviser-portal/adviser-portal-page-structure.md)) |

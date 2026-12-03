@@ -15,6 +15,7 @@ related:
   - adviser-portal-control-widths.md
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - ../adr/0003-react-redux-typescript-vite-tailwind-frontend.md
+  - adviser-portal-page-structure.md
 ---
 
 # Adviser Portal — Visual language
@@ -150,6 +151,7 @@ What changes, with what the portal has today. Anything not in this table stays.
 | Share bar (`ShareBar`) | None | A track 64 px wide and 6 px high on `muted`, with a fill in `primary` as wide as the share of the track, and at least 2 px wide for a share above 0. It is hidden from a screen reader: the percentage beside it is the text, and a bar is never the only sign of size |
 | Parts bar (`PartsBar`) | None | A bar 8 px high and as wide as its card, of two parts with a gap of 2 px and a radius of 4 px at its two ends: the first in `primary`, the second in `chart-2`. A part is as wide as its share, at least 2 px for a share above 0, and not drawn with no share. It is hidden from a screen reader, as the share bar. First use: the net worth card of the Dashboard ([adviser-portal-dashboard-net-worth-parts.md](adviser-portal-dashboard-net-worth-parts.md)) |
 | Segmented field (`SegmentedField`) | None: a choice of two was a select | A label above, then the options side by side in one control as high as a control, with a 1 px line of `input` around it. The group is a `radiogroup` and each option a `radio`. The chosen segment has the fill `primary-subtle`, its text colour and weight 600; the others the text colour on the ground. First use: Side on Place order ([adviser-portal-place-order.md](adviser-portal-place-order.md)) |
+| Page tabs | The tab row of Fees, drawn in its feature folder, and the tabs of Reports, kept in the state of the page | The secondary navigation of a page, as one shared component of `components`: a row of links under the header of the page, each a route, with the look the tab row of Fees has (a ground of `muted`, the current tab on `background`). The row scrolls sideways at a narrow window and does not wrap. Feature code draws no tab row of its own. Rules: [adviser-portal-page-structure.md](adviser-portal-page-structure.md) PS1–PS8 |
 | Width of a control (`TextField`, `SelectField`, `Field`) | None: a control fills whatever holds it | One of four widths by what the field holds, as `width` and `data-width`: `short` 160 px, `standard` 224 px, the default, `long` 320 px, `full` at most 480 px. Below 640 px a field is as wide as what holds it. Which field has which width, a row of fields and the filter bar are in [adviser-portal-control-widths.md](adviser-portal-control-widths.md) |
 | Width of a button (`Button`) | Stretched when it is a direct child of a column | As wide as its words and its icon. The actions of a form are a row at its end, at the left (`FormActions`) |
 | Page with a cap (`Page`) | Centred in the page | Narrower from the right: it starts at the left edge, where every page starts |
@@ -337,4 +339,5 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-03 | [adviser-portal-accounts-list](adviser-portal-accounts-list.md) | Tokens, `--primary-subtle`: the Custodial tag is `CustodyTag` |
 | 2026-12-03 | [adviser-portal-place-order](adviser-portal-place-order.md) | Type and measures: the segmented field. Tokens, `--primary-subtle`: the chosen row of the instrument list and the chosen segment |
 | 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | The introduction, Current slice and Where the rules apply: the page pass has a file. Status tones: the tone of every other status is in its "Tones". Still open: the tone of every status is decided there |
+| 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Type and measures: the page tabs as a shared component |
 | 2026-12-04 | [adviser-portal-control-widths](adviser-portal-control-widths.md) | Current slice, Out: the width of a control has a file. Type and measures: the width of a control, the width of a button and a page with a cap. Where the rules apply: the widths. VL4 |

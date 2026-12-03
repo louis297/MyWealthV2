@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-04
 related:
   - README.md
   - adviser-portal.md
@@ -18,6 +18,7 @@ related:
   - ../glossary.md
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - ../adr/0003-react-redux-typescript-vite-tailwind-frontend.md
+  - adviser-portal-page-structure.md
 ---
 
 # Adviser Portal — Nav groups
@@ -75,6 +76,8 @@ Unchanged. BFF cookie. Missing / dead session → authorize flow. Wrong role →
 
 The nav shows these groups, top to bottom, and the items of each in this order. This table is the one place that states the order.
 
+The nav is the first level of navigation of the portal. The second level is the *secondary navigation*, the page tabs of one subject, which [adviser-portal-page-structure.md](adviser-portal-page-structure.md) owns: a tab is not a nav item and is not in this table.
+
 | Group | Id | Item | Route | Who | Count |
 | --- | --- | --- | --- | --- | --- |
 | Overview | `overview` | Dashboard | `/dashboard` | TenantAdmin, Adviser | |
@@ -98,7 +101,7 @@ The nav shows these groups, top to bottom, and the items of each in this order. 
 | | | Period close | `/period-close` | TenantAdmin | |
 | | | Ledger check | `/ledger-check` | TenantAdmin | |
 | Firm setup | `firm-setup` | Fees | `/fees` | TenantAdmin, Adviser | |
-| | | Interest rates | `/interest/rates` | TenantAdmin, Adviser | |
+| | | Interest | `/interest/rates` | TenantAdmin, Adviser | |
 | | | Advisers | `/advisers` | TenantAdmin | |
 | | | Migration batches | `/migration-batches` | TenantAdmin | |
 
@@ -109,7 +112,8 @@ Rules:
 - The label "Navigate" is gone. The mark and the name "Adviser Portal" at the head of the nav stay.
 - Profile is not a nav item ("The user menu").
 - The groups and their items are one list, `src/layouts/navGroups.ts`, which `ShellLayout` draws. No other file places an item.
-- **A later spec that adds a nav item** names its group and its place in the table above, in the same change. It does not say "after" another item in its own file.
+- **A later spec that adds a nav item** names its group and its place in the table above, in the same change. It does not say "after" another item in its own file. A spec that adds a view to a subject that has an item adds a tab to the subject's secondary navigation, by page structure PS8, and no nav item.
+- The item "Interest" was "Interest rates" until its page got the tabs Rates and Runs (page structure PS28, 2026-12-04).
 
 ---
 
@@ -149,10 +153,10 @@ The current item has the ground `sidebar-accent`, and its link has `aria-current
 
 | Path | Current item | Why |
 | --- | --- | --- |
-| `/interest/runs`, `/interest/runs/:id` | Interest rates | The runs are reached from the Interest rates page (D60) |
-| `/ledger-replays`, `/ledger-replays/:id` | Ledger check | The records are reached from the Ledger check page (LC1) |
+| `/interest/runs`, `/interest/runs/:id` | Interest | The runs are the tab Runs of the Interest page (D60; page structure PS28) |
+| `/ledger-replays`, `/ledger-replays/:id` | Ledger check | The records are the tab Replay records of the Ledger check page (LC1; page structure PS29) |
 
-Before this cut neither page marked an item. With groups that fold, the group of these two pages must be known, so that it is open.
+The item of a subject is current on every tab of its secondary navigation: a tab whose route does not start with the route of the item is an addition of this table. Before this cut neither page marked an item. With groups that fold, the group of these two pages must be known, so that it is open.
 
 `/profile`, `/forbidden` and `/session` have no current item, and no group is opened for them.
 
@@ -188,7 +192,7 @@ In the header, in place of the user's name as text and the "Sign out" button:
 | NG3 | The label of a group is a button with `aria-expanded`. Pressing the label of an open group that does not hold the current item folds it: its items are not shown. Pressing it again shows them. |
 | NG4 | With nothing kept, every group is open. Folding a group writes its id to `localStorage` under `adviser-portal-nav-folded`; opening it removes the id. A nav drawn again with that value shows the same groups folded. A value that is not a JSON list, and an id that is no group, are ignored. |
 | NG5 | The group that holds the current item is open whatever is kept, and pressing its label does not fold it. When the user goes to a page of another group, a group that is kept as folded is folded again. |
-| NG6 | The current item is the one of "The current item": by the path as today, with `/interest/runs` and `/interest/runs/:id` marking Interest rates and `/ledger-replays` and `/ledger-replays/:id` marking Ledger check. On `/profile` no item is current. |
+| NG6 | The current item is the one of "The current item": by the path as today, with `/interest/runs` and `/interest/runs/:id` marking Interest ("Interest rates" until 2026-12-04) and `/ledger-replays` and `/ledger-replays/:id` marking Ledger check. On `/profile` no item is current. |
 | NG7 | Transfers, Custody movements and Adjustments show their count as before (D88, D90, D103, VL7), from the same three calls and no other. A folded group shows the sum of the counts of its items on the fill `count`, when above 0; with a sum of 0 it shows none. An open group shows no count on its label. An Adviser sees no count on any item or group. |
 | NG8 | On the icon rail every item the user sees is shown with its icon and its label as a tooltip, also the items of a group that is kept as folded. The group labels and the counts are not shown. |
 | NG9 | The header shows the user's name as a button. It opens a menu with "Profile", a link to `/profile`, and "Sign out", which starts the end of the session as before (C13). The nav has no Profile item, and the header has no "Sign out" button outside the menu. A leftover session of a role that may not open `/profile` has "Sign out" only. |
@@ -284,3 +288,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-12-03 | [adviser-portal-accounts-list](adviser-portal-accounts-list.md) | Still open: the accounts list has no path before the title |
 | 2026-12-03 | [adviser-portal-place-order](adviser-portal-place-order.md) | Still open: Place order has no path before the title either (its point 9), so the line about a path goes |
+| 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Groups: the nav is the first level of navigation and the page tabs the second; the item "Interest rates" is "Interest"; a later spec adds a nav item here or a tab there. The current item, NG6: the two additions are tabs of the page of their item |

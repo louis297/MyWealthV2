@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Page structure
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-12-04
@@ -31,9 +31,9 @@ Portal spec for how a page of the Adviser Portal is divided: which pages hold se
 
 The pages of the portal were never laid out as pages. The first cut gave a Customer and an account one page each, and every later spec added its section under the last one: bank accounts, tax details and reports on the customer page; the value chart, dividends, deposit instructions, the portfolio, the advisory fee, open orders, transfers, withdrawals and adjustments on the account page. No spec asked whether the page still held one job. Where a spec did need a second view it chose its own way to reach it: a tab, a button in the heading, a link in a sentence.
 
-This file is the review of that state (2026-12-04) and a proposal. It lists what was found, names the **secondary navigation** of the portal and gives it one form (page tabs, each a route), and gives the split of each page that needs one. It includes the Reports page, which has three tabs today and was looked at on its own: "Reports" below.
+This file is the review of that state (2026-12-04) and the contract that came of it. It lists what was found, names the **secondary navigation** of the portal and gives it one form (page tabs, each a route), and gives the split of each page that needs one. It includes the Reports page, which has three tabs today and was looked at on its own: "Reports" below.
 
-**Status is `review`.** It is not a build contract until the owner says it is accepted. Every point of "Points confirmed" was decided on 2026-12-04, each as recommended. One rule needs a server change: a filter by Customer on the list of report runs (PS24). It is a change of [reports](../features/reports.md) in place, a new rule R18, and not a Feature Spec of its own; "Server part" holds its text and says why.
+**Status is `accepted`** (2026-12-04). It is the build contract of UI11, in five cuts; none has landed. Every point of "Points confirmed" was decided on 2026-12-04, each as recommended. One rule needs a server change: a filter by Customer on the lists of report runs and schedules (PS24). It is rule R18 of [reports](../features/reports.md), added there in place when this file was accepted, and not a Feature Spec of its own; "Server part" says why and lists its tests.
 
 ## What was read
 
@@ -328,13 +328,13 @@ Each set gets a secondary navigation: page tabs under one title. The pages keep 
 
 ## Server part: the runs of one Customer
 
-One rule of [reports](../features/reports.md), which is `accepted`. It is written here while this file is in `review`, and moves into reports.md in place, as rule R18, when this file is accepted. From then on reports.md owns it and this section names it only.
+One rule of [reports](../features/reports.md): **R18**, added there in place when this file was accepted (2026-12-04). reports.md owns the rule; the table below says where it is written, and the text of R18 is repeated here so that cut 3 can be read from one file. If the two differ, reports.md is right.
 
 **Why a change in place and not a Feature Spec of its own.** The change is one optional parameter on two reads. It adds no route, table, script, permission, problem code, Domain type or BFF prefix, and it changes no answer for a caller that does not send the parameter. The accounts list had a Feature Spec because it added a field, a search, a parameter and a complete order of a list. Here the rule, its place in §8.1 and its tests fit in the table below. reports.md has been changed in place by a portal contract before: its R5, by the Customer Portal (its History, 2026-11-02). The docs rule holds: the body is edited, a row is added to "History", and no "Amendment" section is appended ([README](../README.md), "Current design, not history").
 
-| Where in reports.md | Text |
+| Where in reports.md | What is there |
 | --- | --- |
-| §4, new row **R18** | `GET /reports/executions` and `GET /reports/schedules` take an optional `customerId`, the PublicId of a Customer. With it the list keeps the rows whose stored `parameters.customerId` is that id, and no other: a row of a Book-scoped or Tenant-scoped report has none and is left off. It is a filter inside what the caller can see (R5, R6, R8), applied before paging, and `totalCount` counts the filtered set. It joins `scope` and `reportId`. An id the caller cannot see (another Tenant's Customer, for an Adviser a Customer that is not assigned, for a Customer another Customer), and an id that is no Customer, give an empty list with 200: the id is a filter of a list, not a resource, so there is no 404 and no 403. A value that is not a GUID is 400. |
+| §4, row **R18** | `GET /reports/executions` and `GET /reports/schedules` take an optional `customerId`, the PublicId of a Customer. With it the list keeps the rows whose stored `parameters.customerId` is that id, and no other: a row of a Book-scoped or Tenant-scoped report has none and is left off. It is a filter inside what the caller can see (R5, R6, R8), applied before paging, and `totalCount` counts the filtered set. It joins `scope` and `reportId`. An id the caller cannot see (another Tenant's Customer, for an Adviser a Customer that is not assigned, for a Customer another Customer), and an id that is no Customer, give an empty list with 200: the id is a filter of a list, not a resource, so there is no 404 and no 403. A value that is not a GUID is 400. |
 | §8, the rows of the two routes | "Optional `customerId`: R18" |
 | §8.1, after the paragraph of each list | The parameter, in the words of R18 |
 | §10, "Customer page" | "History defaults to all Customer-scoped executions" becomes: History and Schedules read with `customerId`, the page's Customer (R18) |
@@ -349,7 +349,7 @@ Tests, written first, in `Application.FunctionalTests`, folder `Reports/`, with 
 - A value that is not a GUID: 400.
 - The same cases for `GET /reports/schedules`.
 
-[api-design.md](../api-design.md) gains the parameter in the rows of the two routes.
+[api-design.md](../api-design.md) has the parameter in the rows of the two routes (§7.8).
 
 ---
 
@@ -463,18 +463,60 @@ Confirmed by the owner on 2026-12-04, every one as recommended. The alternative 
 
 ## Changes to other docs
 
-The plan. Each doc is changed in place when this file is accepted, and the list is then a record.
+Made when this file was accepted (2026-12-04). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
-| [adviser-portal-dashboard.md](adviser-portal-dashboard.md) | The route rows of `/accounts/:id` and `/customers/:id`, and the new routes under them; D5, D6, D32, D40, D58, D59, D60 and the rows that add a block to the account page name the tab of the block; "Still open" |
-| [adviser-portal-reports.md](adviser-portal-reports.md) | "Routes", "Customer page — Reports section" and "Reports page": the three views, the list, the two tables, the run under the form, the firm reports in the tabs; R6; D52 |
-| [adviser-portal-fees.md](adviser-portal-fees.md), [adviser-portal-advisory-fees.md](adviser-portal-advisory-fees.md) | The tab row is the shared page tabs; Advisory fee runs is a tab (FA1, FA15); the Advisory fee section and page of an account are a tab (FA19–FA21) |
-| [adviser-portal-portfolios.md](adviser-portal-portfolios.md) | The page of a portfolio is read, with the form at `/edit`; the Portfolio block of the account page is on Settings (P13, P14) |
-| [adviser-portal-ledger-check.md](adviser-portal-ledger-check.md), [adviser-portal-valuation-of-a-day.md](adviser-portal-valuation-of-a-day.md) | The two tabs of the ledger check; "Value on a day" is the Valuation tab (VD1) |
-| [adviser-portal-nav-groups.md](adviser-portal-nav-groups.md) | The nav is named the first level of navigation, with a pointer to the secondary navigation; NG6 names the page tabs; "Interest rates" becomes "Interest" in "Groups" (point 7); a later spec places a nav item there and a tab here |
+| [adviser-portal-dashboard.md](adviser-portal-dashboard.md) | The route rows of `/accounts/:id` and `/customers/:id`, and the new routes under them; the tabs in the route rows of Interest, the ledger check, the two reconciliations, Fees, Valuation and Advisory fee; D5, D6, D18, D32, D40, D44, D55, D58, D59, D60, D62, D69, D86, D99, D105 and D109 name the tab of their block; a section "Page structure" |
+| [adviser-portal-reports.md](adviser-portal-reports.md) | "Current slice", "Routes", "API calls", "Page structure", "Polling", "States", the role matrix: the three views, the list, the two tables, the run under the form, the firm reports in the tabs, `customerId`; R1–R3, R5, R6, R8, R9; D52, D114, D115; "Tests"; "Still open" loses the layout |
+| [adviser-portal-fees.md](adviser-portal-fees.md), [adviser-portal-advisory-fees.md](adviser-portal-advisory-fees.md) | The tab row is the shared page tabs (Routes, F1); Advisory fee runs is a tab and its button goes ("The Fees page tabs", FA15); the "Advisory fee" section of an account is the summary of the tab Advisory fee, and its link goes (FA19–FA21) |
+| [adviser-portal-portfolios.md](adviser-portal-portfolios.md) | Routes, P3, P12: the page of a portfolio is read, with the form at `/edit`. P5, P7: the Portfolio block of the account page is on Settings. A section "Page structure" |
+| [adviser-portal-ledger-check.md](adviser-portal-ledger-check.md), [adviser-portal-valuation-of-a-day.md](adviser-portal-valuation-of-a-day.md) | Routes, the Links line and LC1: the two tabs of the ledger check. VD1, VD2: "Value on a day" is the Valuation tab, under the header of the account; the file gains a History |
+| [adviser-portal-nav-groups.md](adviser-portal-nav-groups.md) | "Groups": the nav is the first level of navigation, with a pointer to the secondary navigation; "Interest rates" is "Interest" (point 7); a later spec places a nav item there and a tab here. "The current item", NG6: the two additions are tabs |
 | [adviser-portal-visual-language.md](adviser-portal-visual-language.md) | "Type and measures": the page tabs as a shared component |
-| [frontend-conventions.md](frontend-conventions.md) | Where a new block of a page goes: on the tab of its job, or on a new tab of the secondary navigation, by PS8 |
+| [frontend-conventions.md](frontend-conventions.md) | A section "Pages": where a new block of a page goes, on the tab of its job or on a new tab of the secondary navigation, by PS8 |
 | [../features/reports.md](../features/reports.md), [../api-design.md](../api-design.md) | R18, §8, §8.1, §10 and a row of §13, by "Server part"; the parameter in the rows of the two routes |
-| [../glossary.md](../glossary.md) | "Secondary navigation" and "Page tabs". Added with this file on 2026-12-04, while it is in `review`, because the owner fixed the words then; the rows lose "in `review`" when it is accepted |
-| [README.md](README.md), [../README.md](../README.md), [../roadmaps/adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | Name this file and its status |
+| [../glossary.md](../glossary.md) | "Secondary navigation" and "Page tabs", added on 2026-12-04, when the owner fixed the words |
+| [README.md](README.md), [../README.md](../README.md), [../roadmaps/adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | Name this file and its status: accepted, not landed |
+
+---
+
+## Suggested commits
+
+One behaviour per cycle: a failing test, then the change. Each cut is landed alone: the Adviser Portal suite, its pages looked at in a browser at 1,440 px and 600 px in both themes, and a line under "Cuts landed".
+
+1. Cut 1, the shared page tabs and the tab sets:
+   1. The shared page tabs: the tabs in order, the current tab by route, a tab left out by role (PS1, PS6, PS7).
+   2. Fees on the shared tabs, with Advisory fee runs as its third tab; the button goes (PS27).
+   3. Interest: the tabs Rates and Runs, the title and the nav label "Interest" (PS28).
+   4. The ledger check: the tabs Check and Replay records (PS29).
+   5. The two reconciliations: the tabs Accounts and History (PS30).
+   6. The source test for a tab row drawn in feature code (PS2).
+2. Cut 2, Reports:
+   1. The page on `Page`, `PageHeading` and the page tabs, with a route for each tab (PS19, PS26).
+   2. The list of reports with "Run", and the form of the one chosen (PS20).
+   3. The run under the form (PS23).
+   4. Schedules as a table, the filter that only filters, and "New schedule" (PS21).
+   5. History as a table (PS22).
+   6. The reports of the firm in the tabs: the column and the filter "For" (PS25).
+3. Cut 3, the customer page:
+   1. Server: reports R18 on `GET /reports/executions`, by its failing tests.
+   2. Server: reports R18 on `GET /reports/schedules`.
+   3. The header and the four tabs, each with the block of today (PS16–PS18).
+   4. The Reports tab: the three views as sections, with `customerId` on both reads (PS24).
+4. Cut 4, the account page:
+   1. The header, with the Customer, and the tabs by custody mode (PS9, PS10).
+   2. Overview, with "In progress" (PS11).
+   3. Holdings, and Activity with its pager (PS12, PS13).
+   4. Valuation and Advisory fee under the header (PS14).
+   5. Settings (PS15).
+   6. The actions on their tabs (the table of "Actions").
+   7. No read of another tab (PS35).
+5. Cut 5:
+   1. The portfolio page that is read, and its form at `/edit` (PS31).
+   2. New transaction: the title and the groups of types (PS32).
+6. After cut 5: the full suite, and this file loses this section.
+
+### Cuts landed
+
+None yet.
