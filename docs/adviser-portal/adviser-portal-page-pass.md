@@ -332,7 +332,7 @@ Rules:
 | 4 Cash and bank | 2026-12-03 |
 | 5 Custody | 2026-12-03 |
 | 6 Ledger | 2026-12-03 |
-| 7 Firm setup | — |
+| 7 Firm setup | 2026-12-03 |
 
 ---
 
