@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { TradeScheduleDetailPage } from "@/features/fees/TradeScheduleDetailPage";
 import type { TradeFeeSchedule } from "@/features/fees/feesApi";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, schedule, stubBrowser, type Handler } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const id = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
 const path = `/fees/trade/${id}`;
@@ -65,6 +66,8 @@ describe("TradeScheduleDetailPage", () => {
     expect(screen.getByText("250.00 NZD")).toBeInTheDocument();
     const bands = within(screen.getByRole("table", { name: "Bands" }));
     expect(within(bands.getByText("0.3%").closest("tr") as HTMLElement).getByText("10,000.00 NZD")).toBeInTheDocument();
+    // adviser-portal-page-pass PP4.
+    expect(numericColumns(screen.getByRole("table", { name: "Bands" }))).toEqual(numericOnly(["From", "Rate"]));
     expect(within(bands.getByText("0.5%").closest("tr") as HTMLElement).getByText("0.00 NZD")).toBeInTheDocument();
   });
 

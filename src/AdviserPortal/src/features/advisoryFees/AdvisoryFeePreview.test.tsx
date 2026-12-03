@@ -5,6 +5,7 @@ import { CreateAdvisorySchedulePage } from "@/features/advisoryFees/CreateAdviso
 import { advisorySchedule } from "@/test/advisoryFees";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const id = "a0000000-0000-0000-0000-000000000001";
 const routes = [
@@ -117,7 +118,12 @@ describe("advisory fee preview (adviser-portal-advisory-fees FA13)", () => {
     expect(third.getByText("7,252.00 NZD")).toBeInTheDocument();
     expect(third.getByText("0.9583%")).toBeInTheDocument();
     expect(third.getByText("19.86301370")).toBeInTheDocument();
+    // adviser-portal-page-pass PP4.
+    expect(numericColumns(table)).toEqual(numericOnly(["Account value", "Fee of a year", "Rate", "One day"]));
     fireEvent.click(third.getByRole("button", { name: "Show bands for 1,000,000.00 NZD" }));
+    expect(numericColumns(screen.getByRole("table", { name: "Bands for 1,000,000.00 NZD" }))).toEqual(
+      numericOnly(["From", "Rate", "Slice", "Band fee"]),
+    );
     const bands = within(screen.getByRole("table", { name: "Bands for 1,000,000.00 NZD" }));
     const second = within(bands.getByText("0.75%").closest("tr") as HTMLElement);
     // From and slice are both 500,000.00.

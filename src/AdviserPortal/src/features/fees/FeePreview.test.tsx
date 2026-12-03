@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it } from "vitest";
 import { CreateTradeSchedulePage } from "@/features/fees/CreateTradeSchedulePage";
 import { chooseOption } from "@/test/chooseOption";
 import { feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const routes = [{ path: "/fees/trade/new", element: <CreateTradeSchedulePage /> }];
 
@@ -154,7 +155,12 @@ describe("Fee preview on the schedule form", () => {
     expect(third.queryByText(/applied/)).not.toBeInTheDocument();
 
     expect(screen.queryByRole("table", { name: "Bands for 100,000.00 NZD" })).not.toBeInTheDocument();
+    // adviser-portal-page-pass PP4.
+    expect(numericColumns(table)).toEqual(numericOnly(["Trade amount", "Fee"]));
     fireEvent.click(third.getByRole("button", { name: "Show bands for 100,000.00 NZD" }));
+    expect(numericColumns(screen.getByRole("table", { name: "Bands for 100,000.00 NZD" }))).toEqual(
+      numericOnly(["From", "Rate", "Slice", "Band fee"]),
+    );
     const bands = within(screen.getByRole("table", { name: "Bands for 100,000.00 NZD" }));
     const second = within(bands.getByText("0.3%").closest("tr") as HTMLElement);
     expect(second.getByText("10,000.00 NZD")).toBeInTheDocument();

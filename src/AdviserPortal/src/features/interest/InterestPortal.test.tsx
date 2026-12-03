@@ -14,6 +14,7 @@ import { TransactionDetailPage } from "@/features/transactions/TransactionDetail
 import { TransactionsListPage } from "@/features/transactions/TransactionsListPage";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const customerId = "cccccccc-cccc-cccc-cccc-cccccccccccc";
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -371,6 +372,8 @@ describe("Interest (interest-run D58–D63)", () => {
 
       const table = await screen.findByRole("table", { name: "Interest runs" });
       expect(await within(table).findByText("Daily run")).toBeInTheDocument();
+      // adviser-portal-page-pass PP4.
+      expect(numericColumns(table)).toEqual(numericOnly(["Accounts", "Failed", "Interest paid", "Tax withheld"]));
       expect(within(table).getByText("Account closure")).toBeInTheDocument();
       expect(within(table).getAllByText("42")).toHaveLength(2);
       expect(within(table).getAllByText("96.12 NZD, 410.55 USD")).toHaveLength(2);
@@ -422,6 +425,8 @@ describe("Interest (interest-run D58–D63)", () => {
       fireEvent.click(screen.getByRole("button", { name: "Daily interest" }));
       const daily = await screen.findByRole("table", { name: "Daily interest" });
       expect(await within(daily).findByText("0.41095890")).toBeInTheDocument();
+      // adviser-portal-page-pass PP4.
+      expect(numericColumns(daily)).toEqual(numericOnly(["Balance", "Rate", "Interest"]));
     });
 
     it("shows the net with the tax under it in the transactions list", async () => {

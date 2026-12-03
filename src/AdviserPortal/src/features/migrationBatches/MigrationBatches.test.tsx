@@ -5,6 +5,7 @@ import { MigrationBatchEditPage } from "@/features/migrationBatches/MigrationBat
 import { MigrationBatchesListPage } from "@/features/migrationBatches/MigrationBatchesListPage";
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const batchId = "7b1ae0a4-0000-0000-0000-000000000001";
 const smith = "aaaaaaaa-0000-0000-0000-000000000001";
@@ -127,6 +128,14 @@ describe("MigrationBatchesListPage (D80)", () => {
     expect(await badge(3, "Cancelled")).toHaveAttribute("data-tone", "neutral");
   });
 
+  it("has numeric cells in the counts of accounts and holdings (adviser-portal-page-pass PP4)", async () => {
+    renderFees(me, routes, "/migration-batches", (request) =>
+      new URL(request.url).pathname === "/api/migration-batches" ? page([batch()]) : undefined);
+
+    await screen.findByRole("link", { name: "Acme Wealth transfer, November 2026" });
+    expect(numericColumns(screen.getByRole("table", { name: "Migration batches" }))).toEqual(numericOnly(["Accounts", "Holdings"]));
+  });
+
   it("shows the firm administrator sentence on a 403", async () => {
     renderFees(me, routes, "/migration-batches", (request) =>
       new URL(request.url).pathname === "/api/migration-batches" ? problem(403, { title: "Forbidden" }) : undefined);
@@ -246,6 +255,9 @@ describe("MigrationBatchDetailPage (D82, D83)", () => {
     ]);
     const cash = within(totals).getByRole("row", { name: /Cash USD/ });
     expect(within(cash).getByText("Differs")).toBeInTheDocument();
+    // adviser-portal-page-pass PP4.
+    expect(numericColumns(totals)).toEqual(numericOnly(["Control", "From the entries", "From the bank"]));
+    expect(numericColumns(screen.getByRole("table", { name: "Entries" }))).toEqual(numericOnly(["Cash"]));
     expect(screen.getByText("Bank receipts for this batch add up to 0.00 USD; its cash is 250,000.00 USD.")).toBeInTheDocument();
     const entries = screen.getByRole("table", { name: "Entries" });
     expect(within(entries).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
@@ -323,6 +335,8 @@ describe("MigrationBatchDetailPage (D82, D83)", () => {
 
     const receipts = await screen.findByRole("table", { name: "Bank receipts for this batch" });
     expect(within(receipts).getByText("ACME TRANSFER NOV")).toBeInTheDocument();
+    // adviser-portal-page-pass PP4.
+    expect(numericColumns(receipts)).toEqual(numericOnly(["Amount"]));
     fireEvent.click(within(receipts).getByRole("button", { name: "Remove" }));
     fireEvent.change(await screen.findByLabelText("Note"), { target: { value: "Wrong batch" } });
     fireEvent.click(screen.getByRole("button", { name: "Confirm" }));
@@ -338,6 +352,8 @@ describe("MigrationBatchDetailPage (D82, D83)", () => {
 
     fireEvent.click(await screen.findByRole("button", { name: "Add receipt" }));
     const list = await screen.findByRole("table", { name: "Unmatched receipts" });
+    // adviser-portal-page-pass PP4.
+    expect(numericColumns(list)).toEqual(numericOnly(["Amount"]));
     fireEvent.click(within(list).getByRole("button", { name: "Add" }));
 
     await waitFor(() => expect(requestsTo(requests, "POST", `/statement-lines/${lineId}/match`)).toHaveLength(1));

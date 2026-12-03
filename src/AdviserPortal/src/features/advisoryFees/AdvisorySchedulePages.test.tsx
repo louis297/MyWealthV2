@@ -7,6 +7,7 @@ import { EditAdvisorySchedulePage } from "@/features/advisoryFees/EditAdvisorySc
 import { advisorySchedule } from "@/test/advisoryFees";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const id = "a0000000-0000-0000-0000-000000000001";
 const createdId = "a0000000-0000-0000-0000-0000000000ff";
@@ -177,6 +178,8 @@ describe("advisory fee schedule pages (adviser-portal-advisory-fees FA4–FA12, 
       expect(screen.getByRole("heading", { name: "Advisory fee schedule" })).toBeInTheDocument();
       const bands = within(screen.getByRole("table", { name: "Bands" }));
       expect(within(bands.getByText("0.75%").closest("tr") as HTMLElement).getByText("500,000.00 NZD")).toBeInTheDocument();
+      // adviser-portal-page-pass PP4.
+      expect(numericColumns(screen.getByRole("table", { name: "Bands" }))).toEqual(numericOnly(["From", "Rate a year"]));
     });
 
     it("offers Edit and Delete to a TenantAdmin on a pending row (FA7)", async () => {
