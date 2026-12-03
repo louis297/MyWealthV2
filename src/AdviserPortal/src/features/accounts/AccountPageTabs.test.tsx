@@ -480,3 +480,61 @@ describe("the actions of an account on the tab of what they change (page structu
     expect(screen.queryByRole("button", { name: "Place order" })).not.toBeInTheDocument();
   });
 });
+
+describe("each tab reads what it shows (PS5, PS35)", () => {
+  // The reads of each block of a Custodial account, by the path they start with.
+  const reads = {
+    holdings: `/accounts/${accountId}/holdings`,
+    activity: "/transactions",
+    chart: `/accounts/${accountId}/valuations`,
+    day: `/accounts/${accountId}/valuation`,
+    orders: "/orders",
+    transfers: "/in-kind-transfers",
+    withdrawals: "/withdrawals",
+    adjustments: "/adjustment-requests",
+    deposit: `/accounts/${accountId}/deposit-instructions`,
+    portfolios: "/portfolios",
+    schedule: `/accounts/${accountId}/advisory-fee-schedule`,
+    charges: `/accounts/${accountId}/advisory-fee-charges`,
+    accruals: `/accounts/${accountId}/advisory-fee-accruals`,
+  };
+  type Read = keyof typeof reads;
+  const overview: Read[] = ["chart", "orders", "transfers", "withdrawals", "adjustments"];
+  const holdings: Read[] = ["holdings"];
+  const activity: Read[] = ["activity"];
+  const valuation: Read[] = ["day"];
+  const advisoryFee: Read[] = ["schedule", "charges", "accruals"];
+  const settings: Read[] = ["deposit", "portfolios"];
+  const all = [...overview, ...holdings, ...activity, ...valuation, ...advisoryFee, ...settings];
+
+  function sent(requests: Request[], read: Read) {
+    return requests.some((request) => {
+      const route = path(request);
+      if (read === "chart") {
+        return route === reads.chart;
+      }
+      if (read === "day") {
+        // The valuation of a day, read live or as stored.
+        return route === reads.day || route.startsWith(`${reads.chart}/`);
+      }
+      return route.startsWith(reads[read]);
+    });
+  }
+
+  it.each([
+    ["Overview", "", overview, "In progress"],
+    ["Holdings", "/holdings", holdings, "Holdings"],
+    ["Activity", "/activity", activity, "Activity"],
+    ["Valuation", "/valuation", valuation, "Value on a day"],
+    ["Advisory fee", "/advisory-fee", advisoryFee, "Charges"],
+    ["Settings", "/settings", settings, "Deposit instructions"],
+  ] as const)("sends on %s the reads of its blocks and none of another tab", async (_tab, suffix, own, heading) => {
+    stubBrowser(`/accounts/${accountId}${suffix}`);
+    const valued = serve(account({ valuedThrough: "2026-11-30" }));
+    const { requests } = renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}${suffix}`, valued);
+
+    await screen.findByRole("heading", { name: heading });
+    await waitFor(() => expect(own.filter((read) => !sent(requests, read))).toEqual([]));
+    expect(all.filter((read) => !own.includes(read) && sent(requests, read))).toEqual([]);
+  });
+});
