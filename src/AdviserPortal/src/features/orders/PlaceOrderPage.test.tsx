@@ -1,7 +1,7 @@
 import { fireEvent, screen, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { PlaceOrderPage } from "@/features/orders/PlaceOrderPage";
-import { feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 
 // adviser-portal-place-order PO1–PO18, with the account of its worked example: Mia Robinson's Custodial account
 // "US shares", a Brokerage account in USD, which holds 100 ACME.SIM (40 reserved by a sell) and 25 GLOBEX.SIM.
@@ -155,6 +155,57 @@ function rowNames() {
 function typeQuantity(value: string) {
   fireEvent.change(screen.getByLabelText("Quantity"), { target: { value } });
 }
+
+const follows = (first: Element, second: Element) =>
+  Boolean(first.compareDocumentPosition(second) & Node.DOCUMENT_POSITION_FOLLOWING);
+
+function card(title: string) {
+  return screen.getByRole("heading", { name: title }).closest<HTMLElement>("[data-slot=card]")!;
+}
+
+describe("PlaceOrderPage parts (PO1, PO11)", () => {
+  beforeEach(() => stubBrowser(path));
+
+  it.each([["a TenantAdmin", feeUser()], ["an Adviser", adviser()]])(
+    "shows %s the heading, the form, then the cards Account, Cash and Holdings, in that order",
+    async (_, user) => {
+      renderFees(user, routes, path, serve());
+
+      const side = await screen.findByRole("radiogroup", { name: "Side" });
+      expect(screen.getAllByRole("heading").map((heading) => heading.textContent)).toEqual(["Place order", "Account", "Cash", "Holdings"]);
+      const fields = [side, instrumentField(), screen.getByLabelText("Quantity"), screen.getByLabelText("Memo")];
+      fields.slice(1).forEach((field, index) => expect(follows(fields[index], field)).toBe(true));
+      expect(follows(screen.getByRole("heading", { name: "Place order" }), side)).toBe(true);
+      expect(follows(screen.getByRole("button", { name: "Review order" }), screen.getByRole("heading", { name: "Account" }))).toBe(true);
+      expect(screen.queryByLabelText(/Price/)).not.toBeInTheDocument();
+      expect(screen.queryByLabelText("Booked at")).not.toBeInTheDocument();
+    },
+  );
+
+  it("puts the review card between the form and the account", async () => {
+    renderFees(me, routes, path, serve());
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    typeQuantity("10");
+    await screen.findByText(buySentence);
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
+
+    const confirm = screen.getByRole("button", { name: "Confirm order" });
+    expect(follows(screen.getByRole("button", { name: "Review order" }), confirm)).toBe(true);
+    expect(follows(confirm, screen.getByRole("heading", { name: "Account" }))).toBe(true);
+  });
+
+  it("names the account and its customer as links, with the custody tag, the type and the currency", async () => {
+    renderFees(me, routes, path, serve());
+
+    await screen.findByRole("heading", { name: "Account" });
+    const account = card("Account");
+    expect(within(account).getByRole("link", { name: "US shares" })).toHaveAttribute("href", `/accounts/${accountId}`);
+    expect(within(account).getByRole("link", { name: "Mia Robinson" })).toHaveAttribute("href", `/customers/${customerId}`);
+    expect(within(account).getByText("Custodial")).toHaveAttribute("data-slot", "custody-tag");
+    expect(within(account).getByText("Brokerage · USD")).toBeInTheDocument();
+  });
+});
 
 describe("PlaceOrderPage side (PO2)", () => {
   beforeEach(() => stubBrowser(path));
