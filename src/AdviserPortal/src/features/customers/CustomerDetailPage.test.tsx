@@ -883,8 +883,8 @@ describe("CustomerDetailPage", () => {
     });
   });
 
-  it("lists this customer's schedules and hides another customer's", async () => {
-    renderReports(user(), (url, method) => {
+  it("reads the schedules of this customer with customerId, and shows them as the server sends them (PS24)", async () => {
+    const { fetchMock } = renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -892,8 +892,8 @@ describe("CustomerDetailPage", () => {
         return json([customerTransactions]);
       }
       if (url.includes("/reports/schedules") && method === "GET") {
-        const scope = new URL(url).searchParams.get("scope");
-        if (scope !== "Customer") {
+        const params = new URL(url).searchParams;
+        if (params.get("scope") !== "Customer" || params.get("customerId") !== customerId) {
           return json([]);
         }
         return json([
@@ -925,8 +925,12 @@ describe("CustomerDetailPage", () => {
     expect(await screen.findByRole("table", { name: "Schedules" })).toBeInTheDocument();
     expect(await screen.findByText("every day at 09:00")).toBeInTheDocument();
     expect(screen.getAllByText("Customer Transactions").length).toBeGreaterThan(0);
-    expect(screen.queryByText("every Monday at 09:00")).not.toBeInTheDocument();
-    expect(screen.queryByText("2026-04-01")).not.toBeInTheDocument();
+    // The server keeps the schedules of the Customer (reports R18); the page does not filter them again.
+    expect(screen.getByText("every Monday at 09:00")).toBeInTheDocument();
+    const reads = fetchMock.mock.calls
+      .map(([input]) => new URL(input instanceof Request ? input.url : String(input)))
+      .filter((url) => url.pathname === "/api/reports/schedules");
+    expect(reads.map((url) => url.searchParams.get("customerId"))).toEqual(reads.map(() => customerId));
   });
 
   const customerSchedule = {
@@ -1033,7 +1037,7 @@ describe("CustomerDetailPage", () => {
     return json({ items, page: 1, pageSize: 20, totalCount });
   }
 
-  it("lists this customer's runs and offers download only when succeeded", async () => {
+  it("lists this customer's runs, read with customerId, and offers download only when succeeded (PS24)", async () => {
     const { fetchMock } = renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
@@ -1045,6 +1049,9 @@ describe("CustomerDetailPage", () => {
         const parsed = new URL(url);
         expect(parsed.searchParams.get("scope")).toBe("Customer");
         expect(parsed.searchParams.get("pageSize")).toBe("20");
+        if (parsed.searchParams.get("customerId") !== customerId) {
+          return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+        }
         if (parsed.searchParams.get("page") === "2") {
           return json({ items: [], page: 2, pageSize: 20, totalCount: 21 });
         }
@@ -1086,6 +1093,8 @@ describe("CustomerDetailPage", () => {
         .map(([input]) => (input instanceof Request ? input.url : String(input)))
         .filter((url) => url.includes("/reports/executions"));
       expect(pages.some((url) => new URL(url).searchParams.get("page") === "2")).toBe(true);
+      // PS24: every read of the runs is of this Customer (reports R18).
+      expect(pages.map((url) => new URL(url).searchParams.get("customerId"))).toEqual(pages.map(() => customerId));
     });
   });
 
