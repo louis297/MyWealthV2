@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { Messages, Muted, Page, PageHeading, SelectField, TextField } from "@/components/portal";
+import { FormActions, Messages, Muted, Page, PageHeading, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -224,6 +224,7 @@ export function CreateAdjustmentPage() {
               <FieldError id="adjust-reason-error" messages={fieldErrors.reason} />
               <TextField
                 id="adjust-memo"
+                width="full"
                 label="Memo"
                 value={memo}
                 onChange={(event) => edit(setMemo)(event.target.value)}
@@ -244,6 +245,7 @@ export function CreateAdjustmentPage() {
               <FieldError id="adjust-cash-error" messages={fieldErrors.amount} />
               <SelectField
                 id="adjust-instrument"
+                width="long"
                 label="Instrument"
                 value={instrumentId}
                 onChange={(event) => edit(setInstrumentId)(event.target.value)}
@@ -282,19 +284,21 @@ export function CreateAdjustmentPage() {
                 <div className="flex flex-col gap-2">
                   <p className="text-sm">{review}</p>
                   <p className="text-muted-foreground text-sm">{approvalSentence}</p>
-                  <div className="flex gap-2">
+                  <FormActions>
                     <Button type="button" disabled={isLoading} onClick={() => void onConfirm()}>
                       Confirm adjustment
                     </Button>
                     <Button type="button" variant="outline" onClick={() => setReviewing(false)}>
                       Back
                     </Button>
-                  </div>
+                  </FormActions>
                 </div>
               ) : (
-                <Button type="button" onClick={onReview}>
-                  Review adjustment
-                </Button>
+                <FormActions>
+                  <Button type="button" onClick={onReview}>
+                    Review adjustment
+                  </Button>
+                </FormActions>
               )}
             </form>
           </CardContent>

@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import { Messages, Muted, Page, PageHeading, recordLinkClass, SelectField, TextField } from "@/components/portal";
+import { FormActions, Messages, Muted, Page, PageHeading, recordLinkClass, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -93,7 +93,7 @@ export function WithdrawPage() {
         <Card>
           <CardContent>
             <form className="flex flex-col gap-4" onSubmit={onReview}>
-              <SelectField id="withdraw-to" label="To" value={payeeId} required
+              <SelectField id="withdraw-to" width="long" label="To" value={payeeId} required
                 onChange={(event) => { setPayeeId(event.target.value); setReviewing(false); }}>
                 <SelectItem value="">Select a bank account</SelectItem>
                 {choices.map((item) => (
@@ -107,16 +107,18 @@ export function WithdrawPage() {
                 onChange={(event) => { setAmount(event.target.value); setReviewing(false); }} />
               <WithdrawableCash account={from} />
               <FieldError messages={fields.amount} />
-              <TextField id="withdraw-reference" label="Reference" value={reference} maxLength={18}
+              <TextField id="withdraw-reference" width="long" label="Reference" value={reference} maxLength={18}
                 placeholder={from.depositReference ?? ""}
                 onChange={(event) => { setReference(event.target.value); setReviewing(false); }} />
               <FieldError messages={fields.reference} />
-              <TextField id="withdraw-memo" label="Memo" value={memo} maxLength={200}
+              <TextField id="withdraw-memo" width="full" label="Memo" value={memo} maxLength={200}
                 onChange={(event) => { setMemo(event.target.value); setReviewing(false); }} />
               <FieldError messages={fields.memo} />
-              <Button type="submit" variant="outline">
-                Review
-              </Button>
+              <FormActions>
+                <Button type="submit" variant="outline">
+                  Review
+                </Button>
+              </FormActions>
             </form>
           </CardContent>
         </Card>
@@ -127,9 +129,11 @@ export function WithdrawPage() {
             <p>
               {`Withdraw ${formatMoney(Number(amount), from.currency, places ?? 2)} from ${from.name} to ${payee.bankName} ${payee.accountName} ${maskAccountNumber(payee.accountNumber)}. A firm administrator must approve it.`}
             </p>
-            <Button type="button" disabled={isLoading} onClick={() => void onConfirm()}>
-              Confirm withdrawal
-            </Button>
+            <FormActions>
+              <Button type="button" disabled={isLoading} onClick={() => void onConfirm()}>
+                Confirm withdrawal
+              </Button>
+            </FormActions>
           </CardContent>
         </Card>
       ) : null}

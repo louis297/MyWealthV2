@@ -60,23 +60,22 @@ export function AdvisoryFeeDays({
     <div className="flex flex-col gap-3">
       {chargeId ? null : (
         <FilterBar>
-          <div className="w-40">
-            <SelectField
-              id="advisory-days-billing"
-              label="Billing"
-              value={billed}
-              onChange={(event) => {
-                setBilled(event.target.value);
-                setPage(1);
-              }}
-            >
-              <SelectItem value="">All</SelectItem>
-              <SelectItem value="true">Billed</SelectItem>
-              <SelectItem value="false">Not billed</SelectItem>
-            </SelectField>
-          </div>
+          <SelectField
+            id="advisory-days-billing"
+            label="Billing"
+            value={billed}
+            onChange={(event) => {
+              setBilled(event.target.value);
+              setPage(1);
+            }}
+          >
+            <SelectItem value="">All</SelectItem>
+            <SelectItem value="true">Billed</SelectItem>
+            <SelectItem value="false">Not billed</SelectItem>
+          </SelectField>
           <TextField
             id="advisory-days-from"
+            width="short"
             label="From"
             type="date"
             value={from}
@@ -87,6 +86,7 @@ export function AdvisoryFeeDays({
           />
           <TextField
             id="advisory-days-to"
+            width="short"
             label="To"
             type="date"
             value={to}

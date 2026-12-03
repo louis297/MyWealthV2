@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { Link, useNavigate, useParams, useSearchParams } from "react-router";
-import { Messages, Muted, Page, PageHeading, recordLinkClass, SelectField, TextField } from "@/components/portal";
+import { FormActions, Messages, Muted, Page, PageHeading, recordLinkClass, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { FieldDescription } from "@/components/ui/field";
@@ -488,6 +488,7 @@ export function CreateTransactionPage() {
                     ) : null}
                     <TextField
                       id="transaction-memo"
+                      width="full"
                       label="Memo"
                       value={memo}
                       onChange={(event) => setMemo(event.target.value)}
@@ -496,6 +497,7 @@ export function CreateTransactionPage() {
                     {type === "Interest" ? (
                       <TextField
                         id="transaction-reference"
+                        width="long"
                         label="Reference"
                         value={reference}
                         onChange={(event) => setReference(event.target.value)}
@@ -507,6 +509,7 @@ export function CreateTransactionPage() {
                   <>
                     <SelectField
                       id="transaction-instrument"
+                      width="long"
                       label="Instrument"
                       value={instrumentId}
                       onChange={(event) => setInstrumentId(event.target.value)}
@@ -556,6 +559,7 @@ export function CreateTransactionPage() {
                           <>
                             <TextField
                               id="transaction-fx-rate"
+                              width="short"
                               label={`FX rate (1 ${quoteCurrency} = ? ${accountCurrency})`}
                               value={fxRate}
                               onChange={(event) => setFxRate(event.target.value)}
@@ -587,7 +591,9 @@ export function CreateTransactionPage() {
                   onRefused={(message) => setBookedAtErrors([message])}
                   required
                 />
-                <Button type="submit">Post transaction</Button>
+                <FormActions>
+                  <Button type="submit">Post transaction</Button>
+                </FormActions>
               </>
             )}
           </form>
@@ -652,6 +658,7 @@ function DividendFields({
     <>
       <SelectField
         id="transaction-instrument"
+        width="long"
         label="Instrument"
         value={instrumentId}
         onChange={(event) => onInstrument(event.target.value)}
@@ -731,6 +738,7 @@ function DividendFields({
         <>
           <TextField
             id="dividend-fx-rate"
+            width="short"
             label={`FX rate (1 ${quote} = ? ${accountCurrency})`}
             value={values.fxRate}
             onChange={(event) => setters.fxRate(event.target.value)}
@@ -740,15 +748,15 @@ function DividendFields({
           <FieldError id="dividend-fx-rate-error" messages={errors.fxRate} />
         </>
       ) : null}
-      <TextField id="dividend-ex-date" label="Ex-date" type="date" value={values.exDate}
+      <TextField id="dividend-ex-date" width="short" label="Ex-date" type="date" value={values.exDate}
         onChange={(event) => setters.exDate(event.target.value)} />
-      <TextField id="dividend-record-date" label="Record date" type="date" value={values.recordDate}
+      <TextField id="dividend-record-date" width="short" label="Record date" type="date" value={values.recordDate}
         onChange={(event) => setters.recordDate(event.target.value)} />
-      <TextField id="dividend-payment-date" label="Payment date" type="date" value={values.paymentDate}
+      <TextField id="dividend-payment-date" width="short" label="Payment date" type="date" value={values.paymentDate}
         onChange={(event) => setters.paymentDate(event.target.value)} />
-      <TextField id="dividend-memo" label="Memo" value={values.memo}
+      <TextField id="dividend-memo" width="full" label="Memo" value={values.memo}
         onChange={(event) => setters.memo(event.target.value)} maxLength={200} />
-      <TextField id="dividend-reference" label="Reference" value={values.reference}
+      <TextField id="dividend-reference" width="long" label="Reference" value={values.reference}
         onChange={(event) => setters.reference(event.target.value)} maxLength={100} />
     </>
   );

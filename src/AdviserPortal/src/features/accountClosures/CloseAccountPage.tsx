@@ -1,18 +1,6 @@
 import { type FormEvent, type ReactNode, useState } from "react";
 import { Link, useNavigate, useParams } from "react-router";
-import {
-  CheckField,
-  DetailGrid,
-  DetailItem,
-  Messages,
-  Muted,
-  Page,
-  PageHeading,
-  recordLinkClass,
-  Section,
-  SelectField,
-  TextField,
-} from "@/components/portal";
+import { CheckField, DetailGrid, DetailItem, FormActions, Messages, Muted, Page, PageHeading, recordLinkClass, Section, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -273,7 +261,7 @@ export function CloseAccountPage() {
               </p>
             ) : null}
             {withPayout && !noPayee ? (
-              <SelectField id="close-to" label="To" value={payeeId}
+              <SelectField id="close-to" width="long" label="To" value={payeeId}
                 onChange={(event) => { setPayeeId(event.target.value); setReviewing(false); }}>
                 <SelectItem value="">Select a bank account</SelectItem>
                 {choices.map((item) => (
@@ -295,12 +283,14 @@ export function CloseAccountPage() {
                 Waive the advisory fee that the cash does not cover
               </CheckField>
             ) : null}
-            <TextField id="close-memo" label="Memo" value={memo} maxLength={200} required
+            <TextField id="close-memo" width="full" label="Memo" value={memo} maxLength={200} required
               onChange={(event) => { setMemo(event.target.value); setReviewing(false); }} />
             <FieldError messages={fields.memo} />
-            <Button type="submit" variant="outline" disabled={!ready}>
-              Review
-            </Button>
+            <FormActions>
+              <Button type="submit" variant="outline" disabled={!ready}>
+                Review
+              </Button>
+            </FormActions>
           </form>
         </CardContent>
       </Card>
@@ -319,9 +309,11 @@ export function CloseAccountPage() {
                 {amounts.remainder > 0 ? <p>{`${remainder} is written off.`}</p> : null}
               </>
             )}
-            <Button type="button" disabled={isLoading || !checksPass} onClick={() => void onConfirm()}>
-              Confirm
-            </Button>
+            <FormActions>
+              <Button type="button" disabled={isLoading || !checksPass} onClick={() => void onConfirm()}>
+                Confirm
+              </Button>
+            </FormActions>
           </CardContent>
         </Card>
       ) : null}

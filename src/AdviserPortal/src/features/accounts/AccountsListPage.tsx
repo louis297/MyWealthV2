@@ -105,57 +105,49 @@ export function AccountsListPage() {
     <Page>
       <PageHeading title="Accounts" />
       <FilterBar>
-        <div className="w-64">
-          <TextField
-            id="accounts-search"
-            label="Search"
-            placeholder="Account or customer name"
-            value={searchInput}
-            onChange={(event) => setSearchInput(event.target.value)}
-          />
-        </div>
-        <div className="w-36">
-          <SelectField
-            id="accounts-type"
-            label="Type"
-            value={type}
-            onChange={(event) => updateParam("type", event.target.value || null)}
-          >
-            {types.map((option) => (
-              <SelectItem key={option} value={option}>
-                {option || "All"}
-              </SelectItem>
-            ))}
-          </SelectField>
-        </div>
-        <div className="w-36">
-          <SelectField
-            id="accounts-custody"
-            label="Custody"
-            value={custodyMode}
-            onChange={(event) => updateParam("custodyMode", event.target.value || null)}
-          >
-            {custodyModes.map((option) => (
-              <SelectItem key={option} value={option}>
-                {option || "All"}
-              </SelectItem>
-            ))}
-          </SelectField>
-        </div>
-        <div className="w-32">
-          <SelectField
-            id="accounts-status"
-            label="Status"
-            value={status}
-            onChange={(event) => updateParam("status", event.target.value === "Open" ? null : event.target.value)}
-          >
-            {statuses.map((option) => (
-              <SelectItem key={option} value={option}>
-                {option}
-              </SelectItem>
-            ))}
-          </SelectField>
-        </div>
+        <TextField
+          id="accounts-search"
+          label="Search"
+          placeholder="Account or customer name"
+          value={searchInput}
+          onChange={(event) => setSearchInput(event.target.value)}
+        />
+        <SelectField
+          id="accounts-type"
+          label="Type"
+          value={type}
+          onChange={(event) => updateParam("type", event.target.value || null)}
+        >
+          {types.map((option) => (
+            <SelectItem key={option} value={option}>
+              {option || "All"}
+            </SelectItem>
+          ))}
+        </SelectField>
+        <SelectField
+          id="accounts-custody"
+          label="Custody"
+          value={custodyMode}
+          onChange={(event) => updateParam("custodyMode", event.target.value || null)}
+        >
+          {custodyModes.map((option) => (
+            <SelectItem key={option} value={option}>
+              {option || "All"}
+            </SelectItem>
+          ))}
+        </SelectField>
+        <SelectField
+          id="accounts-status"
+          label="Status"
+          value={status}
+          onChange={(event) => updateParam("status", event.target.value === "Open" ? null : event.target.value)}
+        >
+          {statuses.map((option) => (
+            <SelectItem key={option} value={option}>
+              {option}
+            </SelectItem>
+          ))}
+        </SelectField>
         <CheckField checked={unpaidOnly} onChange={(event) => updateParam("unpaidFee", event.target.checked ? "1" : null)}>
           Unpaid advisory fee
         </CheckField>

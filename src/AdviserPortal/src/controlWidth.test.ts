@@ -12,9 +12,6 @@ const sources = import.meta.glob<string>(["./features/**/*.tsx", "!./features/**
 
 /** The feature folders the passes have not reached yet. Each pass removes its folders. */
 const notPassedYet: string[] = [
-  "accountClosures",
-  "accountValuation",
-  "accounts",
   "adjustmentRequests",
   "advisers",
   "advisoryFees",
@@ -22,7 +19,6 @@ const notPassedYet: string[] = [
   "corporateActions",
   "custodianReconciliations",
   "custodyMovements",
-  "customers",
   "fees",
   "inKindTransfers",
   "interest",
@@ -31,8 +27,6 @@ const notPassedYet: string[] = [
   "nominatedBankAccounts",
   "orders",
   "periodClose",
-  "portfolios",
-  "profile",
   "rebalances",
   "statementLines",
   "tradeSettlements",

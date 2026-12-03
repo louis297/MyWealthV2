@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { Link, useParams, useSearchParams } from "react-router";
-import { DetailGrid, DetailItem, Messages, Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
+import { DetailGrid, DetailItem, FieldRow, Messages, Muted, Page, PageHeading, Section, TextField } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -58,22 +58,21 @@ function DayPicker({ day, today, errors }: { day: string; today: string; errors:
 
   return (
     <form className="flex flex-col gap-2" noValidate onSubmit={onShow}>
-      <div className="flex flex-wrap items-end gap-2">
-        <div className="w-48">
-          <TextField
-            id="valuation-day"
-            label="Day (UTC)"
-            type="date"
-            max={today}
-            value={value}
-            aria-describedby="valuation-day-error valuation-day-help"
-            aria-invalid={messages.length > 0 ? true : undefined}
-            onChange={(event) => {
-              setValue(event.target.value);
-              setRefusal(null);
-            }}
-          />
-        </div>
+      <FieldRow>
+        <TextField
+          id="valuation-day"
+          width="short"
+          label="Day (UTC)"
+          type="date"
+          max={today}
+          value={value}
+          aria-describedby="valuation-day-error valuation-day-help"
+          aria-invalid={messages.length > 0 ? true : undefined}
+          onChange={(event) => {
+            setValue(event.target.value);
+            setRefusal(null);
+          }}
+        />
         <Button type="submit">Show</Button>
         <Link to={`?date=${addDays(day, -1)}`} className={cn(buttonVariants({ variant: "outline" }))}>
           Previous day
@@ -83,7 +82,7 @@ function DayPicker({ day, today, errors }: { day: string; today: string; errors:
             Next day
           </Link>
         ) : null}
-      </div>
+      </FieldRow>
       <FieldMessage id="valuation-day-error" messages={messages} />
       <p id="valuation-day-help" className="text-sm text-muted-foreground">
         {`${day} UTC. It counts every transaction with a booked time before ${dayEndText(day)}.`}

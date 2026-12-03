@@ -1,7 +1,7 @@
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router";
 import { useAppSelector } from "@/app/hooks";
-import { ErrorNotice, Page, PageHeading, SelectField, TextField } from "@/components/portal";
+import { ErrorNotice, FormActions, Page, PageHeading, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -52,9 +52,10 @@ export function CreateCustomerPage() {
       <Card>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
-            <TextField id="customer-name" label="Name" value={name} onChange={(event) => setName(event.target.value)} required />
+            <TextField id="customer-name" width="long" label="Name" value={name} onChange={(event) => setName(event.target.value)} required />
             <TextField
               id="customer-email"
+              width="long"
               label="Email"
               type="email"
               value={email}
@@ -63,6 +64,7 @@ export function CreateCustomerPage() {
             />
             <TextField
               id="customer-password"
+              width="long"
               label="Password"
               type="password"
               minLength={8}
@@ -72,6 +74,7 @@ export function CreateCustomerPage() {
             />
             <TextField
               id="customer-confirm-password"
+              width="long"
               label="Confirm password"
               type="password"
               minLength={8}
@@ -82,6 +85,7 @@ export function CreateCustomerPage() {
             {isTenantAdmin ? (
               <SelectField
                 id="customer-adviser"
+                width="long"
                 label="Adviser"
                 value={adviserId}
                 onChange={(event) => setAdviserId(event.target.value)}
@@ -95,7 +99,9 @@ export function CreateCustomerPage() {
                 ))}
               </SelectField>
             ) : null}
-            <Button type="submit">Create customer</Button>
+            <FormActions>
+              <Button type="submit">Create customer</Button>
+            </FormActions>
           </form>
         </CardContent>
       </Card>
