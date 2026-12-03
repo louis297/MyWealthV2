@@ -1,8 +1,8 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountsListPage } from "@/features/accounts/AccountsListPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
@@ -400,5 +400,51 @@ describe("AccountsListPage Type and Custody filters (accounts list AL3, AL4)", (
     expect(params(await lastQuery(requests))).toEqual(["page=1", "pageSize=20", "status=Open"]);
     expect(screen.getByRole("combobox", { name: "Type" })).toHaveTextContent("All");
     expect(screen.getByRole("combobox", { name: "Custody" })).toHaveTextContent("All");
+  });
+});
+
+describe("AccountsListPage search (accounts list AL3, AL4)", () => {
+  beforeEach(() => stubBrowser("/accounts"));
+  afterEach(() => vi.useRealTimers());
+
+  it("is a text field labelled Search for an account or customer name (AL3)", async () => {
+    openList();
+    await table();
+
+    const field = screen.getByRole("textbox", { name: "Search" });
+    expect(field).toHaveAttribute("placeholder", "Account or customer name");
+    expect(field).toHaveValue("");
+  });
+
+  it("sends the trimmed text 300 ms after the last key, and keeps it in the address (AL3, AL4)", async () => {
+    const { requests, router } = openList("/accounts?page=2");
+    await table();
+
+    vi.useFakeTimers();
+    const field = screen.getByRole("textbox", { name: "Search" });
+    fireEvent.change(field, { target: { value: "harr" } });
+    act(() => vi.advanceTimersByTime(200));
+    fireEvent.change(field, { target: { value: "  harris " } });
+    act(() => vi.advanceTimersByTime(299));
+    expect(router.state.location.search).toBe("?page=2");
+    act(() => vi.advanceTimersByTime(1));
+    vi.useRealTimers();
+
+    await waitFor(() => expect(router.state.location.search).toBe("?search=harris"));
+    await waitFor(async () =>
+      expect(params(await lastQuery(requests))).toEqual(["page=1", "pageSize=20", "search=harris", "status=Open"]),
+    );
+    expect(requestsTo(requests, "GET", "/accounts").some((request) => request.url.includes("search=harr&"))).toBe(false);
+  });
+
+  it("opens an address with a search, and leaves the address when the text is cleared (AL4)", async () => {
+    const { requests, router } = openList("/accounts?search=harris&status=All");
+    await table();
+
+    expect(screen.getByRole("textbox", { name: "Search" })).toHaveValue("harris");
+    expect(params(await lastQuery(requests))).toEqual(["page=1", "pageSize=20", "search=harris"]);
+
+    fireEvent.change(screen.getByRole("textbox", { name: "Search" }), { target: { value: "   " } });
+    await waitFor(() => expect(router.state.location.search).toBe("?status=All"));
   });
 });
