@@ -23,6 +23,15 @@ const netWorth = {
       net: 15,
     },
   ],
+  folded: {
+    currency: "NZD",
+    total: 6024,
+    complete: true,
+    currencies: [
+      { currency: "NZD", total: 6000, status: "Folded", fx: null, value: 6000 },
+      { currency: "USD", total: 15, status: "Folded", fx: { rate: 1.6, date: "2026-10-12", source: "Frankfurter" }, value: 24 },
+    ],
+  },
   breakdowns: {
     byCustomer: [],
     byAccountType: [],
@@ -75,6 +84,8 @@ const series = {
 };
 
 const currencyCatalog = [
+  { code: "GBP", name: "Pound Sterling", decimalPlaces: 2, isActive: true },
+  { code: "JPY", name: "Japanese Yen", decimalPlaces: 0, isActive: true },
   { code: "NZD", name: "New Zealand Dollar", decimalPlaces: 2, isActive: true },
   { code: "USD", name: "US Dollar", decimalPlaces: 2, isActive: true },
 ];
@@ -198,6 +209,74 @@ function currency(code: string, cash: number, holdings: number) {
     liabilities: { total: 0 },
     net: cash + holdings,
   };
+}
+
+const noBreakdowns = { byCustomer: [], byAccountType: [], byCustodyMode: [], topHoldings: [] };
+
+/**
+ * The worked example of adviser-portal-dashboard-work-first "By currency": four currencies in NZD, GBP with no rate.
+ * JPY has the longest number and the smallest value.
+ */
+const worked = {
+  asOf: "2026-12-03T01:00:00.000Z",
+  currencies: [currency("GBP", 50, 0), currency("JPY", 20000, 100000), currency("NZD", 1000, 5000), currency("USD", 300, 500)],
+  folded: {
+    currency: "NZD",
+    total: 8645.6,
+    complete: false,
+    currencies: [
+      { currency: "GBP", total: 50, status: "NoRate", fx: null, value: null },
+      { currency: "JPY", total: 120000, status: "Folded", fx: { rate: 0.0105, date: "2026-12-03", source: "Frankfurter" }, value: 1260 },
+      { currency: "NZD", total: 6000, status: "Folded", fx: null, value: 6000 },
+      { currency: "USD", total: 800, status: "Folded", fx: { rate: 1.732, date: "2026-12-03", source: "Frankfurter" }, value: 1385.6 },
+    ],
+  },
+  breakdowns: noBreakdowns,
+};
+
+/** The worked example with every currency folded: GBP is not held. */
+const workedComplete = {
+  ...worked,
+  currencies: worked.currencies.slice(1),
+  folded: { ...worked.folded, complete: true, currencies: worked.folded.currencies.slice(1) },
+};
+
+/** One currency, the reporting currency: nothing is folded. */
+const nzdOnly = {
+  ...worked,
+  currencies: [currency("NZD", 1000, 5000)],
+  folded: {
+    currency: "NZD",
+    total: 6000,
+    complete: true,
+    currencies: [{ currency: "NZD", total: 6000, status: "Folded", fx: null, value: 6000 }],
+  },
+};
+
+const noBalances = {
+  ...worked,
+  currencies: [],
+  folded: { currency: "NZD", total: 0, complete: true, currencies: [] },
+};
+
+function stubDashboardBrowser() {
+  sessionStorage.clear();
+  vi.stubGlobal("fetch", vi.fn());
+  vi.stubGlobal("location", {
+    origin: "http://localhost:3000",
+    pathname: "/dashboard",
+    search: "",
+    href: "http://localhost:3000/dashboard",
+    assign: vi.fn(),
+  });
+}
+
+/** The net worth card, once the read has answered. */
+async function netWorthCard() {
+  await screen.findByRole("heading", { name: "By customer" });
+  const label = screen.queryByText("Total net worth");
+  expect(label).toBeInTheDocument();
+  return label!.closest<HTMLElement>('[data-slot="card"]')!;
 }
 
 const withCustodyModes = {
@@ -340,18 +419,6 @@ describe("DashboardPage", () => {
     const external = screen.getByRole("heading", { name: "External assets" }).closest("section")!;
     expect(within(external).getByText("2500")).toBeInTheDocument();
   });
-
-  it("shows no balances when the read has no currencies", async () => {
-    renderDashboard({
-      ...netWorth,
-      currencies: [],
-      breakdowns: { byCustomer: [], byAccountType: [], byCustodyMode: [], topHoldings: [] },
-    });
-
-    expect(await screen.findByText("No balances.")).toBeInTheDocument();
-    expect(screen.queryByRole("row", { name: /NZD|USD/ })).not.toBeInTheDocument();
-    expect(screen.queryByText("Hidden Customer")).not.toBeInTheDocument();
-  });
 });
 
 describe("DashboardPage valuation history", () => {
@@ -455,43 +522,83 @@ describe("DashboardPage valuation history", () => {
     const point = await screen.findByRole("button", { name: /^2026-03-11/ });
     expect(point).toHaveAttribute("aria-label", "2026-03-11: 0.00 NZD. Incomplete: AUD not converted (exchange rate too old)");
   });
+});
 
-  it("shows the total in the reporting currency under the per-currency totals (D108)", async () => {
-    renderDashboard({ ...netWorth, folded: folded(true) }, { series });
+describe("DashboardPage net worth card (work first WF2–WF4, D108)", () => {
+  beforeEach(stubDashboardBrowser);
 
-    expect(await screen.findByText("Total in NZD: 9,885.60 at today's exchange rates")).toBeInTheDocument();
-    expect(screen.queryByText(/Not counted/)).not.toBeInTheDocument();
-    const totals = screen.getAllByRole("table")[0];
-    const line = screen.getByText(/Total in NZD/);
-    const managed = screen.getByRole("heading", { name: "Funds under management" });
-    expect(totals.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(line.compareDocumentPosition(managed) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
+  it("shows the total in the reporting currency as a key figure, with the number of currencies (WF2)", async () => {
+    renderDashboard(workedComplete);
 
-  it("names each currency the total leaves out (D108)", async () => {
-    renderDashboard({ ...netWorth, folded: folded(false) }, { series });
-
-    expect(await screen.findByText("Total in NZD: 8,500.00 at today's exchange rates")).toBeInTheDocument();
-    expect(screen.getByText("Not counted: GBP (no exchange rate), USD (exchange rate too old)")).toBeInTheDocument();
-  });
-
-  it("hides the total when the only currency is the reporting currency (D108)", async () => {
-    renderDashboard(
-      {
-        ...netWorth,
-        currencies: [netWorth.currencies[0]],
-        folded: {
-          currency: "NZD",
-          total: 6000,
-          complete: true,
-          currencies: [{ currency: "NZD", total: 6000, status: "Folded", fx: null, value: 6000 }],
-        },
-      },
-      { series },
-    );
-
-    expect(await screen.findByRole("row", { name: /NZD/ })).toBeInTheDocument();
+    const card = await netWorthCard();
+    expect(await within(card).findByText("8,645.60 NZD")).toBeInTheDocument();
+    expect(within(card).getByText("In NZD at today's exchange rates · 3 currencies")).toBeInTheDocument();
+    expect(within(card).queryByText(/Not counted/)).not.toBeInTheDocument();
     expect(screen.queryByText(/Total in NZD/)).not.toBeInTheDocument();
+  });
+
+  it("writes the key figure with the measures of the visual language (WF2)", async () => {
+    renderDashboard(workedComplete);
+
+    const card = await netWorthCard();
+    expect(within(card).getByText("Total net worth")).toHaveClass("text-xs", "font-semibold", "text-muted-foreground");
+    expect(await within(card).findByText("8,645.60 NZD")).toHaveClass(
+      "text-2xl",
+      "font-semibold",
+      "tabular-nums",
+      "whitespace-nowrap",
+    );
+    expect(within(card).getByText(/at today's exchange rates/)).toHaveClass("text-xs", "text-muted-foreground");
+  });
+
+  it("says 1 currency for one currency that is not the reporting currency (WF2)", async () => {
+    renderDashboard({
+      ...worked,
+      currencies: [currency("USD", 300, 500)],
+      folded: { currency: "NZD", total: 1385.6, complete: true, currencies: [worked.folded.currencies[3]] },
+    });
+
+    const card = await netWorthCard();
+    expect(await within(card).findByText("1,385.60 NZD")).toBeInTheDocument();
+    expect(within(card).getByText("In NZD at today's exchange rates · 1 currency")).toBeInTheDocument();
+  });
+
+  it("says the currency only when the only currency is the reporting currency (WF2)", async () => {
+    renderDashboard(nzdOnly);
+
+    const card = await netWorthCard();
+    expect(await within(card).findByText("6,000.00 NZD")).toBeInTheDocument();
+    expect(within(card).getByText("NZD only")).toBeInTheDocument();
+    expect(within(card).queryByText(/at today's exchange rates/)).not.toBeInTheDocument();
+  });
+
+  it("names each currency the total leaves out, by code, in the attention colour (WF3)", async () => {
+    renderDashboard({ ...worked, folded: folded(false) });
+
+    const card = await netWorthCard();
+    expect(await within(card).findByText("8,500.00 NZD")).toBeInTheDocument();
+    const left = within(card).getByText("Not counted: GBP (no exchange rate), USD (exchange rate too old)");
+    expect(left).toHaveClass("text-xs", "text-status-attention-foreground");
+    expect(within(card).getByText("In NZD at today's exchange rates · 4 currencies")).toBeInTheDocument();
+  });
+
+  it("shows the worked example: 8,645.60 NZD, four currencies, GBP not counted (WF2, WF3)", async () => {
+    renderDashboard(worked);
+
+    const card = await netWorthCard();
+    expect(await within(card).findByText("8,645.60 NZD")).toBeInTheDocument();
+    expect(within(card).getByText("In NZD at today's exchange rates · 4 currencies")).toBeInTheDocument();
+    expect(within(card).getByText("Not counted: GBP (no exchange rate)")).toBeInTheDocument();
+  });
+
+  it("shows 0 and No balances. when the read has no currency (WF4)", async () => {
+    renderDashboard(noBalances);
+
+    const card = await netWorthCard();
+    expect(await within(card).findByText("0.00 NZD")).toBeInTheDocument();
+    expect(within(card).getByText("No balances.")).toBeInTheDocument();
+    expect(screen.getAllByText("No balances.")).toHaveLength(2);
+    expect(screen.queryByRole("row", { name: /NZD|USD/ })).not.toBeInTheDocument();
   });
 });
 
