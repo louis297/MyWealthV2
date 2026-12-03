@@ -282,6 +282,69 @@ describe("PlaceOrderPage Cash card, the figures of now (PO12, PO17)", () => {
   });
 });
 
+const saleNote = "A sale reserves no cash. The proceeds are added when the order is filled.";
+
+describe("PlaceOrderPage Cash card after the order (PO13, PO14)", () => {
+  beforeEach(() => stubBrowser(path));
+
+  it("adds for a buy the available cash after the order is placed, the preview's available cash less the most it reserves", async () => {
+    renderFees(me, routes, path, serve());
+
+    await screen.findByRole("heading", { name: "Cash" });
+    expect(within(card("Cash")).queryByText("Available after this order is placed")).not.toBeInTheDocument();
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    typeQuantity("10");
+    await screen.findByText(buySentence);
+
+    expect(figures("Cash")).toEqual([
+      ["Cash", "5,400.00 USD"],
+      ["Reserved", "-400.00 USD"],
+      ["Available", "5,000.00 USD"],
+      ["Available after this order is placed", "3,944.75 USD"],
+    ]);
+    expect(figure("Cash", "Available after this order is placed")).toHaveClass("font-semibold", "text-primary");
+    expect(within(card("Cash")).queryByText(saleNote)).not.toBeInTheDocument();
+
+    typeQuantity("11");
+    expect(within(card("Cash")).queryByText("Available after this order is placed")).not.toBeInTheDocument();
+  });
+
+  it("has no figure after a 400", async () => {
+    renderFees(me, routes, path, serve({ preview: () => problem(400, { errors: { Quantity: ["Too much."] } }) }));
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    typeQuantity("100");
+
+    await screen.findByText("Too much.");
+    expect(within(card("Cash")).queryByText("Available after this order is placed")).not.toBeInTheDocument();
+  });
+
+  it("has for a sell no figure after and a note that says why", async () => {
+    renderFees(me, routes, path, serve({ preview: () => json(sellPreview) }));
+
+    await chooseSide("Sell");
+    await chooseInstrument("ACME.SIM Acme Holdings 60 available");
+    expect(within(card("Cash")).queryByText(saleNote)).not.toBeInTheDocument();
+    typeQuantity("10");
+    await screen.findByText(sellSentence);
+
+    expect(within(card("Cash")).getByText(saleNote)).toBeInTheDocument();
+    expect(within(card("Cash")).queryByText("Available after this order is placed")).not.toBeInTheDocument();
+    expect(figures("Cash")).toHaveLength(3);
+  });
+
+  it("says that the proceeds of a sell in another currency are converted to the account's currency", async () => {
+    renderFees(me, routes, path, serve({ preview: () => json({ ...sellPreview, currency: "NZD" }) }));
+
+    await chooseSide("Sell");
+    await chooseInstrument("ACME.SIM Acme Holdings 60 available");
+    typeQuantity("10");
+    await screen.findByText("About 1,000.00 NZD before fees. 60 available to sell.");
+
+    expect(within(card("Cash")).getByText(`${saleNote} They are converted to USD then.`)).toBeInTheDocument();
+  });
+});
+
 describe("PlaceOrderPage side (PO2)", () => {
   beforeEach(() => stubBrowser(path));
 
