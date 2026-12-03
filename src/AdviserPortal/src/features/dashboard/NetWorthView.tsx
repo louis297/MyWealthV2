@@ -5,10 +5,12 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ByCurrencyTable } from "@/features/dashboard/ByCurrencyTable";
-import { EntryValue, entryAmounts, orderEntries, PartsLine, type Places } from "@/features/dashboard/foldedEntry";
+import { EntryValue, entryAmounts, hasFolded, orderEntries, PartsLine, type Places } from "@/features/dashboard/foldedEntry";
+import { ShareBar } from "@/shared/components/ShareBar";
+import { formatShare, shareFraction } from "@/shared/format/share";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
-import type { NetWorth, NetWorthCurrency } from "@/features/dashboard/dashboardApi";
-import { formatAmount, formatMoney } from "@/shared/format/money";
+import type { NetWorth } from "@/features/dashboard/dashboardApi";
+import { formatAmount } from "@/shared/format/money";
 
 /**
  * The tables of the Dashboard under its first row (adviser-portal-dashboard-work-first "Layout", rows 2 to 6). Every
@@ -27,6 +29,9 @@ export function NetWorthView({ data }: { data: NetWorth }) {
   const topHoldings = data.breakdowns.topHoldings;
   const byCustodyMode = data.breakdowns.byCustodyMode;
   const reporting = data.folded.currency;
+  // NP12: no share of a total of 0 or below.
+  const shares = data.folded.total > 0;
+  const accountTypes = orderEntries(byAccountType, (row) => row.folded, (a, b) => a.type.localeCompare(b.type));
   // NP10: the largest value first, then by name and id; the server sends the customers by name.
   const customers = orderEntries(
     byCustomer,
@@ -92,16 +97,36 @@ export function NetWorthView({ data }: { data: NetWorth }) {
             <TableHeader>
               <TableRow>
                 <TableHead>Type</TableHead>
-                <TableHead>Net</TableHead>
+                <TableHead numeric>{`Net in ${reporting}`}</TableHead>
+                {shares ? <TableHead numeric>Share of net worth</TableHead> : null}
               </TableRow>
             </TableHeader>
             <TableBody>
-              {byAccountType.map((row) => (
+              {accountTypes.map((row) => (
                 <TableRow key={row.type}>
-                  <TableCell>{row.type}</TableCell>
                   <TableCell>
-                    <NetList currencies={row.currencies} places={places} />
+                    {row.type}
+                    <PartsLine parts={entryAmounts(row.folded, places)} />
                   </TableCell>
+                  {hasFolded(row.folded) ? (
+                    <>
+                      <TableCell numeric className="align-top">
+                        <EntryValue fold={row.folded} value={formatAmount(row.folded.total, places(reporting))} />
+                      </TableCell>
+                      {shares ? (
+                        <TableCell numeric className="align-top">
+                          <span className="inline-flex items-center gap-2">
+                            <ShareBar fraction={shareFraction(row.folded.total, data.folded.total)} />
+                            <span className="min-w-12">{formatShare(row.folded.total, data.folded.total)}</span>
+                          </span>
+                        </TableCell>
+                      ) : null}
+                    </>
+                  ) : (
+                    <TableCell numeric colSpan={shares ? 2 : 1} className="align-top">
+                      <EntryValue fold={row.folded} value="" />
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>
@@ -168,18 +193,6 @@ function CustodyFigure({
       )}
     </Section>
   );
-}
-
-/**
- * The net of an entry per currency. It is a list of amounts in several currencies, not one number, so it is aligned
- * left; roadmap UI5 replaces it with one value in the reporting currency.
- */
-function NetList({ currencies, places }: { currencies: NetWorthCurrency[]; places: Places }) {
-  return currencies.map((currency) => (
-    <span key={currency.currency} className="mr-3">
-      {formatMoney(currency.net, currency.currency, places(currency.currency))}
-    </span>
-  ));
 }
 
 function TableCard({ label, children }: { label?: string; children: ReactNode }) {
