@@ -408,6 +408,57 @@ describe("PlaceOrderPage footer (PO8, PO9)", () => {
   });
 });
 
+function reviewCard() {
+  return screen.getByRole("button", { name: "Confirm order" }).closest<HTMLElement>("[data-slot=card]")!;
+}
+
+describe("PlaceOrderPage review card (PO10)", () => {
+  beforeEach(() => stubBrowser(path));
+
+  it("opens with the order and the account in words, then the two sentences and Confirm order", async () => {
+    renderFees(me, routes, path, serve());
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    typeQuantity("10");
+    await screen.findByText(buySentence);
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
+
+    const card = reviewCard();
+    expect(Array.from(card.querySelectorAll("p, button")).map((element) => element.textContent)).toEqual([
+      "Buy 10 ACME.SIM in US shares (Mia Robinson)",
+      buySentence,
+      "The broker fills at the market price, not above 105.00.",
+      "Confirm order",
+    ]);
+  });
+
+  it("says a sell in words", async () => {
+    renderFees(me, routes, path, serve({ preview: () => json(sellPreview) }));
+
+    await chooseSide("Sell");
+    await chooseInstrument("ACME.SIM Acme Holdings 60 available");
+    typeQuantity("10");
+    await screen.findByText(sellSentence);
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
+
+    expect(within(reviewCard()).getByText("Sell 10 ACME.SIM in US shares (Mia Robinson)")).toBeInTheDocument();
+  });
+
+  it("goes away when a field changes", async () => {
+    renderFees(me, routes, path, serve());
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    typeQuantity("10");
+    await screen.findByText(buySentence);
+    fireEvent.click(screen.getByRole("button", { name: "Review order" }));
+    expect(screen.getByRole("button", { name: "Confirm order" })).toBeInTheDocument();
+
+    fireEvent.change(screen.getByLabelText("Memo"), { target: { value: "Top-up" } });
+
+    expect(screen.queryByRole("button", { name: "Confirm order" })).not.toBeInTheDocument();
+  });
+});
+
 describe("PlaceOrderPage preview and order (orders D70; PO7, PO10)", () => {
   beforeEach(() => stubBrowser(path));
 
