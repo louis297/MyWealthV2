@@ -6,9 +6,10 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CustomerDetailPage } from "@/features/customers/CustomerDetailPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
-import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
-import { fieldWidths, formActions, notStandard } from "@/test/fieldWidths";
+import { chooseOption, openSelect } from "@/test/chooseOption";
+import { formActions, notStandard } from "@/test/fieldWidths";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { reportRows, runReport } from "@/test/reports";
 
 const startLogin = vi.fn();
 
@@ -441,13 +442,9 @@ describe("CustomerDetailPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Reports" })).toBeInTheDocument();
     expect(screen.getByText("These run for this customer.")).toBeInTheDocument();
-    await openSelect("Report");
-    expect(screen.getByRole("option", { name: "Customer Transactions" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "Adviser Balances" })).not.toBeInTheDocument();
-    expect(screen.queryByText(customerTransactions.function)).not.toBeInTheDocument();
+    expect(await reportRows()).toEqual([["Customer Transactions", customerTransactions.function, "Run"]]);
     expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
-    await pickOption("Customer Transactions");
-    expect(screen.getByText(customerTransactions.function)).toBeInTheDocument();
+    await runReport("Customer Transactions");
     expect(within(generateForm()).getByLabelText("From")).toBeInTheDocument();
     expect(within(generateForm()).queryByLabelText("Adviser")).not.toBeInTheDocument();
 
@@ -538,8 +535,7 @@ describe("CustomerDetailPage", () => {
 
     expect(await screen.findByText("Reports could not be loaded.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    await openSelect("Report");
-    expect(screen.getByRole("option", { name: "Customer Transactions" })).toBeInTheDocument();
+    expect(await reportRows()).toEqual([["Customer Transactions", customerTransactions.function, "Run"]]);
     expect(reportGets).toBeGreaterThan(1);
   });
 
@@ -562,7 +558,7 @@ describe("CustomerDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Future Report");
+    await runReport("Future Report");
     expect(screen.getByText("parameters not available in this version")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Generate now" })).toBeDisabled();
   });
@@ -584,7 +580,7 @@ describe("CustomerDetailPage", () => {
       }
       return fetchImpl(url, method, body);
     });
-    await chooseOption("Report", "Customer Transactions");
+    await runReport("Customer Transactions");
     return rendered;
   }
 
@@ -721,7 +717,7 @@ describe("CustomerDetailPage", () => {
     });
 
     expect(screen.queryByRole("button", { name: "Schedules" })).not.toBeInTheDocument();
-    await chooseOption("Report", "Customer Transactions");
+    await runReport("Customer Transactions");
     const schedule = (await screen.findByText("Times are sent as chosen. The server interprets the schedule in UTC.")).closest("form");
     expect(schedule).not.toBeNull();
     const fields = within(schedule as HTMLElement);
@@ -841,7 +837,7 @@ describe("CustomerDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Customer Transactions");
+    await runReport("Customer Transactions");
     fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
     fireEvent.change(screen.getByLabelText("Time"), { target: { value: "10:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Save schedule" }));
@@ -1160,7 +1156,7 @@ describe("CustomerDetailPage FIF report (D114)", () => {
       }
       return fetchImpl(url, method);
     });
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     return rendered;
   }
 
@@ -1357,7 +1353,7 @@ describe("CustomerDetailPage Tax Year Income Summary (D115)", () => {
 
   it("offers the tax year form for the report, queues it with the page's customer, and has no schedule form", async () => {
     const { fetchMock } = render(queued);
-    await chooseOption("Report", "Tax Year Income Summary");
+    await runReport("Tax Year Income Summary");
 
     expect(await screen.findByLabelText("Tax year")).toHaveTextContent("2026 (1 April 2025 to 31 March 2026)");
     expect(screen.queryByLabelText("Frequency")).not.toBeInTheDocument();
@@ -1375,7 +1371,7 @@ describe("CustomerDetailPage Tax Year Income Summary (D115)", () => {
 
   it("leaves the FIF Report's form as it is", async () => {
     const { fetchMock } = render(queued);
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
 
     expect(await screen.findByLabelText("Tax year")).toBeInTheDocument();
     await chooseOption("Tax year", "2025 (1 April 2024 to 31 March 2025)");
@@ -1395,7 +1391,7 @@ describe("CustomerDetailPage Tax Year Income Summary (D115)", () => {
       }
       return new Response("", { status: 404 });
     });
-    await chooseOption("Report", "Tax Year Income Summary");
+    await runReport("Tax Year Income Summary");
 
     expect(await screen.findByLabelText("Tax year")).toBeInTheDocument();
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
@@ -1536,17 +1532,17 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
 
   it("reads the Tenant item again when the FIF Report or the Income Summary is selected, and not for Customer Transactions (TY1)", async () => {
     const { fetchMock } = render({ closedThrough: "2026-03-31" });
-    await chooseOption("Report", "Customer Transactions");
+    await runReport("Customer Transactions");
     expect(await screen.findByRole("button", { name: "Generate now" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Tax year")).not.toBeInTheDocument();
     expect(tenantReads(fetchMock)).toEqual([]);
     expect(screen.queryByText(/^Tax year \d{4} is/)).not.toBeInTheDocument();
 
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     expect(await screen.findByText(closedLine)).toBeInTheDocument();
     expect(tenantReads(fetchMock)).toHaveLength(1);
 
-    await chooseOption("Report", "Tax Year Income Summary");
+    await runReport("Tax Year Income Summary");
     await waitFor(() => expect(tenantReads(fetchMock)).toHaveLength(2));
     expect(await screen.findByText(closedLine)).toBeInTheDocument();
     expect(fetchMock.mock.calls.some(([input]) => String(input instanceof Request ? input.url : input).includes("/tax-years/"))).toBe(false);
@@ -1554,7 +1550,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
 
   it("marks tax year 2026 and every earlier one closed with the close date 31 March 2026 (TY2)", async () => {
     render({ closedThrough: "2026-03-31" });
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     await screen.findByText(closedLine);
 
     const options = await taxYearOptions();
@@ -1565,7 +1561,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
 
   it("does not mark tax year 2026 with the close date 30 March 2026, and marks 2025 (TY2)", async () => {
     render({ closedThrough: "2026-03-30" });
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     await screen.findByText(/^Tax year 2026 is not closed/);
 
     const options = await taxYearOptions();
@@ -1575,7 +1571,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
 
   it("marks no tax year with no close date (TY2)", async () => {
     render({ closedThrough: null });
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     await screen.findByText(noCloseLine);
 
     const options = await taxYearOptions();
@@ -1584,7 +1580,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
 
   it("says under the select whether the selected tax year is closed, and follows the selection (TY3)", async () => {
     render({ closedThrough: "2026-02-28" });
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
 
     expect(await screen.findByText(openLine)).toBeInTheDocument();
     await chooseOption("Tax year", "2025 (1 April 2024 to 31 March 2025), closed");
@@ -1602,7 +1598,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
     [{ closedThrough: null }, noCloseLine],
   ])("links a TenantAdmin to the Period close page after the line (TY4)", async (tenant, line) => {
     render(tenant);
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     await screen.findByText(line);
 
     expect(within(generateForm()).getByRole("link", { name: "Period close" })).toHaveAttribute("href", "/period-close");
@@ -1610,7 +1606,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
 
   it("gives an Adviser the line and no link (TY4)", async () => {
     render({ closedThrough: "2026-03-31" }, user({ role: "adviser", adviserId: "abababab-abab-abab-abab-abababababab" }));
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     await screen.findByText(closedLine);
 
     expect(within(generateForm()).queryByRole("link", { name: "Period close" })).not.toBeInTheDocument();
@@ -1621,7 +1617,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
     ["a tax year that is not closed", "2026-02-28", openLine],
   ])("generates %s with no step in between (TY5)", async (_case, closedThrough, line) => {
     const { fetchMock } = render({ closedThrough });
-    await chooseOption("Report", "FIF Report");
+    await runReport("FIF Report");
     await screen.findByText(line);
 
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
@@ -1640,7 +1636,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
     "shows no mark and no line while the Tenant item is %s, and Generate works (TY6)",
     async (tenant) => {
       render(tenant);
-      await chooseOption("Report", "FIF Report");
+      await runReport("FIF Report");
       expect(await screen.findByLabelText("Tax year")).toBeInTheDocument();
       await new Promise((resolve) => setTimeout(resolve, 50));
 
@@ -1694,13 +1690,12 @@ describe("CustomerDetailPage report widths (adviser-portal-control-widths CW2, C
       }
       return new Response("", { status: 404 });
     });
-    await chooseOption("Report", report);
+    await runReport(report);
   }
 
-  it("gives the report a long field and the dates of Customer Transactions short, with its action a form-actions", async () => {
+  it("gives the dates of Customer Transactions short fields, with its action a form-actions", async () => {
     await open("Customer Transactions");
 
-    expect(fieldWidths(document.body)).toContainEqual(["Report", "long"]);
     expect(notStandard(formOf("Generate now"))).toEqual({ From: "short", To: "short" });
     expect(formActions(formOf("Generate now"))).toEqual([["Generate now"]]);
   });

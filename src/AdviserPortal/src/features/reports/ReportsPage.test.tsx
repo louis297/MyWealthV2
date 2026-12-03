@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReportsHistoryTab, ReportsPage, ReportsRunTab, ReportsSchedulesTab } from "@/features/reports/ReportsPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
-import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
+import { chooseOption } from "@/test/chooseOption";
 import { formActions, notStandard } from "@/test/fieldWidths";
 import { reportRows, runReport } from "@/test/reports";
 
@@ -122,13 +122,9 @@ describe("ReportsPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Reports" })).toBeInTheDocument();
     expect(screen.getByText("These run for an adviser's book.")).toBeInTheDocument();
-    await openSelect("Report");
-    expect(screen.getByRole("option", { name: "Adviser Balances" })).toBeInTheDocument();
-    expect(screen.queryByRole("option", { name: "Customer Transactions" })).not.toBeInTheDocument();
-    expect(screen.queryByText(adviserBalances.function)).not.toBeInTheDocument();
+    expect(await reportRows()).toEqual([["Adviser Balances", adviserBalances.function, "Run"]]);
     expect(screen.queryByLabelText("Include closed accounts")).not.toBeInTheDocument();
-    await pickOption("Adviser Balances");
-    expect(screen.getByText(adviserBalances.function)).toBeInTheDocument();
+    await runReport("Adviser Balances");
     expect(within(generateForm()).getByLabelText("Include closed accounts")).toBeInTheDocument();
     expect(within(generateForm()).queryByLabelText("From")).not.toBeInTheDocument();
 
@@ -210,8 +206,7 @@ describe("ReportsPage", () => {
 
     expect(await screen.findByText("Reports could not be loaded.")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Retry" }));
-    await openSelect("Report");
-    expect(screen.getByRole("option", { name: "Adviser Balances" })).toBeInTheDocument();
+    expect(await reportRows()).toEqual([["Adviser Balances", adviserBalances.function, "Run"]]);
     expect(reportGets).toBeGreaterThan(1);
   });
 
@@ -231,7 +226,7 @@ describe("ReportsPage", () => {
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Future Report");
+    await runReport("Future Report");
     expect(screen.getByText("parameters not available in this version")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Generate now" })).toBeDisabled();
   });
@@ -254,10 +249,10 @@ describe("ReportsPage", () => {
       },
     );
 
-    expect(await screen.findByLabelText("Report")).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "Reports" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Adviser")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Include closed accounts")).not.toBeInTheDocument();
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     expect(screen.queryByLabelText("Adviser")).not.toBeInTheDocument();
     expect(within(generateForm()).getByLabelText("Include closed accounts")).not.toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Generate now" }));
@@ -318,7 +313,7 @@ describe("ReportsPage", () => {
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     expect(within(generateForm()).getByLabelText("Adviser")).toBeInTheDocument();
     expect(within(generateForm()).getByRole("button", { name: "Generate now" })).toBeDisabled();
     await chooseOption("Adviser", "Sam Reed", within(generateForm()));
@@ -369,7 +364,7 @@ describe("ReportsPage", () => {
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
     expect(await screen.findByText("Adviser is required.")).toBeInTheDocument();
     expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
@@ -392,7 +387,7 @@ describe("ReportsPage", () => {
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
     expect(await screen.findByText("Report is not available.")).toBeInTheDocument();
     expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
@@ -565,11 +560,11 @@ describe("ReportsPage", () => {
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     openTab("History");
     expect(await screen.findByText("No runs yet.")).toBeInTheDocument();
     openTab("Reports");
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
     expect(await screen.findByText("Report queued")).toBeInTheDocument();
     openTab("History");
@@ -683,20 +678,20 @@ describe("ReportsPage", () => {
     expect(reportsTab).toHaveAttribute("aria-current", "page");
     expect(schedulesTab).not.toHaveAttribute("aria-current");
     expect(historyTab).not.toHaveAttribute("aria-current");
-    expect(await screen.findByLabelText("Report")).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "Reports" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Schedules" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "History" })).not.toBeInTheDocument();
 
     fireEvent.click(schedulesTab);
     expect(await screen.findByRole("heading", { name: "Schedules" })).toBeInTheDocument();
-    expect(screen.queryByLabelText("Report")).not.toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Reports" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "History" })).not.toBeInTheDocument();
     expect(await screen.findByText("No schedules.")).toBeInTheDocument();
 
     fireEvent.click(historyTab);
     expect(await screen.findByRole("heading", { name: "History" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Schedules" })).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Report")).not.toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: "Reports" })).not.toBeInTheDocument();
     expect(await screen.findByText("No runs yet.")).toBeInTheDocument();
   });
 
@@ -803,7 +798,7 @@ describe("ReportsPage", () => {
       return new Response("", { status: 404 });
     });
 
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     expect(within(generateForm()).getByLabelText("Include closed accounts")).toBeInTheDocument();
     const tabs = screen.getByRole("navigation", { name: "Reports pages" });
     fireEvent.click(within(tabs).getByRole("link", { name: "History" }));
@@ -857,7 +852,7 @@ describe("ReportsPage Adviser Balances for a past date (D110)", () => {
   it("offers an empty date up to the last final day and sends it when set, with closed accounts off", async () => {
     const { fetchMock } = renderReports(adviser, serve());
 
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     const form = generateForm();
     const date = within(form).getByLabelText("Balances at the end of");
     expect(date).toHaveAttribute("type", "date");
@@ -888,7 +883,7 @@ describe("ReportsPage Adviser Balances for a past date (D110)", () => {
       serve(() => json({ errors: { date: ["A report for a past date can be made up to the day before yesterday (UTC)."] } }, 400)),
     );
 
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     const form = generateForm();
     const date = within(form).getByLabelText("Balances at the end of");
     fireEvent.change(date, { target: { value: "2026-03-11" } });
@@ -1007,12 +1002,12 @@ describe("ReportsPage control widths (adviser-portal-control-widths CW2, CW5)", 
     vi.unstubAllGlobals();
   });
 
-  it("gives the report and the generate form of Adviser Balances their widths, and its action a form-actions", async () => {
+  it("gives the generate form of Adviser Balances its widths, and its action a form-actions", async () => {
     renderReports(user(), serve);
 
-    await chooseOption("Report", "Adviser Balances");
+    await runReport("Adviser Balances");
     await within(generateForm()).findByLabelText("Adviser");
-    expect(notStandard(document.body)).toEqual({ Report: "long", Adviser: "long", "Balances at the end of": "short" });
+    expect(notStandard(document.body)).toEqual({ Adviser: "long", "Balances at the end of": "short" });
     expect(formActions(generateForm())).toEqual([["Generate now"]]);
   });
 

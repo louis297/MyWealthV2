@@ -12,6 +12,7 @@ import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 import { filterBar, formActions, notStandard } from "@/test/fieldWidths";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { runReport } from "@/test/reports";
 
 const usdId = "bbbbbbbb-0000-0000-0000-000000000001";
 const nzdId = "bbbbbbbb-0000-0000-0000-000000000002";
@@ -385,7 +386,7 @@ describe("Firm reports on the Reports tab (D52)", () => {
     const { requests } = renderFees(feeUser(), routes, "/reports", reports);
 
     const section = (await screen.findByRole("heading", { name: "Firm reports" })).closest("section") as HTMLElement;
-    await chooseOption("Firm report", "Bank reconciliation");
+    await runReport("Bank reconciliation", "Firm reports");
     const form = within((await within(section).findByRole("button", { name: "Generate now" })).closest("form") as HTMLElement);
     await chooseOption("Client money account", "USD · SIM-DEMO-USD", form);
     fireEvent.click(form.getByRole("button", { name: "Generate now" }));
@@ -398,13 +399,13 @@ describe("Firm reports on the Reports tab (D52)", () => {
     });
   });
 
-  it("gives the firm report and the client money account long fields and the time of the schedule short, with the action a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+  it("gives the client money account a long field and the time of the schedule short, with the action a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
     renderFees(feeUser(), routes, "/reports", reports);
 
     const section = (await screen.findByRole("heading", { name: "Firm reports" })).closest("section") as HTMLElement;
-    await chooseOption("Firm report", "Bank reconciliation");
+    await runReport("Bank reconciliation", "Firm reports");
     const form = (await within(section).findByRole("button", { name: "Generate now" })).closest("form") as HTMLElement;
-    expect(notStandard(section)).toEqual({ "Firm report": "long", "Client money account": "long", Time: "short" });
+    expect(notStandard(section)).toEqual({ "Client money account": "long", Time: "short" });
     expect(formActions(form)).toEqual([["Generate now"]]);
   });
 

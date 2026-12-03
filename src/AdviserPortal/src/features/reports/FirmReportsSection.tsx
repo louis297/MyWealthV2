@@ -22,7 +22,7 @@ export function FirmReportsSection({ role }: { role: string }) {
       <h2 className="text-base font-medium">Firm reports</h2>
       <ReportCatalog
         scope="Tenant"
-        label="Firm report"
+        label="Firm reports"
         emptyMessage="No firm reports available."
         selectedId={selectedId}
         onSelectedId={setSelectedId}
