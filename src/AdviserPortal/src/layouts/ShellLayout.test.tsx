@@ -102,7 +102,6 @@ describe("ShellLayout", () => {
     expect(screen.getByRole("link", { name: "Transactions" })).toHaveAttribute("href", "/transactions");
     expect(screen.getByRole("link", { name: "Customers" })).toHaveAttribute("href", "/customers");
     expect(screen.getByRole("link", { name: "Advisers" })).toHaveAttribute("href", "/advisers");
-    expect(screen.getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile");
     expect(screen.getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports");
     expect(screen.getByRole("link", { name: "Portfolios" })).toHaveAttribute("href", "/portfolios");
     expect(screen.getByRole("link", { name: "Fees" })).toHaveAttribute("href", "/fees");
@@ -110,7 +109,7 @@ describe("ShellLayout", () => {
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
-  it("hides Advisers for an Adviser and still shows Customers and Profile", () => {
+  it("hides Advisers for an Adviser and still shows Customers", () => {
     renderShell(user({ role: "adviser", name: "Sam Reed" }));
 
     expect(screen.getByText("North Advisory")).toBeInTheDocument();
@@ -120,7 +119,6 @@ describe("ShellLayout", () => {
     expect(screen.getByRole("link", { name: "Customers" })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Reports" })).toHaveAttribute("href", "/reports");
     expect(screen.getByRole("link", { name: "Portfolios" })).toHaveAttribute("href", "/portfolios");
-    expect(screen.getByRole("link", { name: "Profile" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Advisers" })).not.toBeInTheDocument();
   });
 
@@ -160,14 +158,6 @@ describe("ShellLayout", () => {
     expect(screen.queryByRole("link", { name: "Customers" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Advisers" })).not.toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Fees" })).not.toBeInTheDocument();
-  });
-
-  it("starts end-session when Sign out is clicked", () => {
-    renderShell(user());
-
-    fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
-
-    expect(startEndSession).toHaveBeenCalledOnce();
   });
 });
 
@@ -593,6 +583,85 @@ describe("ShellLayout icon rail (adviser-portal-nav-groups NG8)", () => {
     toggleRail();
 
     expect(shownNav()).toEqual(adviserNav);
+  });
+});
+
+describe("ShellLayout user menu (adviser-portal-nav-groups NG9, NG10)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+    startEndSession.mockReset();
+  });
+
+  function userButton(name: string) {
+    return screen.queryByRole("button", { name });
+  }
+
+  it("opens a menu with Profile and Sign out from the user's name (NG9)", async () => {
+    renderShell(user());
+
+    expect(userButton("Pat Admin")).toBeInTheDocument();
+    expect(screen.queryByText("Sign out")).not.toBeInTheDocument();
+    expect(screen.queryByText("Profile")).not.toBeInTheDocument();
+
+    fireEvent.click(userButton("Pat Admin")!);
+
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Profile", "Sign out"]);
+    expect(within(menu).getByRole("menuitem", { name: "Profile" })).toHaveAttribute("href", "/profile");
+  });
+
+  it("opens the Profile page from the menu (NG9, NG11)", async () => {
+    renderShell(user());
+    expect(userButton("Pat Admin")).toBeInTheDocument();
+
+    fireEvent.click(userButton("Pat Admin")!);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Profile" }));
+
+    expect(await screen.findByText("profile")).toBeInTheDocument();
+  });
+
+  it("starts the end of the session once from Sign out in the menu (NG9, C13)", async () => {
+    renderShell(user());
+    expect(userButton("Pat Admin")).toBeInTheDocument();
+
+    fireEvent.click(userButton("Pat Admin")!);
+    fireEvent.click(await screen.findByRole("menuitem", { name: "Sign out" }));
+
+    expect(startEndSession).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ["TenantAdmin", user(), 24],
+    ["Adviser", user({ role: "adviser", name: "Sam Reed" }), 13],
+  ] as const)("has no Profile item in the nav and no Sign out button in the header for %s (NG9)", (_label, me, items) => {
+    renderShell(me);
+
+    expect(userButton(me.name)).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Profile" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("link")).toHaveLength(items);
+    expect(screen.queryByRole("button", { name: "Sign out" })).not.toBeInTheDocument();
+  });
+
+  it("offers a leftover session of another role Sign out only (NG9)", async () => {
+    renderShell(user({ role: "systemAdmin", name: "System Admin", tenantId: null, tenantCode: null }), false);
+    expect(userButton("System Admin")).toBeInTheDocument();
+
+    fireEvent.click(userButton("System Admin")!);
+
+    const menu = await screen.findByRole("menu");
+    expect(within(menu).getAllByRole("menuitem").map((item) => item.textContent)).toEqual(["Sign out"]);
+  });
+
+  it("keeps the firm's name, the tenant code, the role and the theme toggle in the header (NG10)", () => {
+    renderShell(user());
+
+    const header = screen.getByRole("banner");
+    expect(within(header).getByText("North Advisory")).toBeInTheDocument();
+    expect(within(header).getByText("north-advisory")).toBeInTheDocument();
+    expect(within(header).getByText("tenantAdmin")).toBeInTheDocument();
+    expect(within(header).getByRole("button", { name: "Toggle theme" })).toBeInTheDocument();
+    expect(within(header).queryByRole("button", { name: "Pat Admin" })).toBeInTheDocument();
   });
 });
 
