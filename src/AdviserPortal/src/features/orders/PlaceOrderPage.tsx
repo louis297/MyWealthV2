@@ -199,6 +199,8 @@ export function PlaceOrderPage() {
       {reviewing && preview ? (
         <Card>
           <CardContent className="flex flex-col gap-3">
+            {/* adviser-portal-place-order PO10: the action in words where it is committed. */}
+            <p className="font-semibold">{`${side} ${Number(quantity)} ${chosen?.symbol ?? ""} in ${from.name} (${from.customerName})`}</p>
             <p>{previewSentence(side, preview, places(preview.currency))}</p>
             <p>{limitSentence(side, preview)}</p>
             <Button type="button" disabled={isLoading} onClick={() => void onConfirm()}>
