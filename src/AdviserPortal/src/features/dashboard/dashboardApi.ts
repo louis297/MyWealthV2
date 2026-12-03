@@ -51,7 +51,8 @@ export type FundsUnderManagement = {
 export type NetWorth = {
   asOf: string;
   currencies: NetWorthCurrency[];
-  folded?: FoldedTotal;
+  /** Both net-worth reads always send it (valuation-history R14). */
+  folded: FoldedTotal;
   breakdowns: {
     byCustomer: {
       customerId: string;

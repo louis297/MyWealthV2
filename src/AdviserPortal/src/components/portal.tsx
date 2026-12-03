@@ -54,6 +54,27 @@ export function Muted({ children }: { children: ReactNode }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
 }
 
+/**
+ * adviser-portal-visual-language "Type and measures": a headline figure with its label above it and its notes, each a
+ * `KeyFigureNote`, under it.
+ */
+export function KeyFigure({ label, value, children }: { label: string; value: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1">
+      <p className="text-xs font-semibold text-muted-foreground">{label}</p>
+      <p className="text-2xl font-semibold whitespace-nowrap tabular-nums">{value}</p>
+      {children}
+    </div>
+  );
+}
+
+/** A note of a key figure. A warning has the `attention` text colour. */
+export function KeyFigureNote({ warning, children }: { warning?: boolean; children: ReactNode }) {
+  return (
+    <p className={cn("text-xs", warning ? "text-status-attention-foreground" : "text-muted-foreground")}>{children}</p>
+  );
+}
+
 export function ErrorNotice({ children }: { children: ReactNode }) {
   return (
     <Alert variant="destructive">
