@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { FeesTradePage } from "@/features/fees/FeesTradePage";
 import type { TradeFeeSchedule } from "@/features/fees/feesApi";
 import { adviser, feeUser, json, renderFees, requestsTo, schedule, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const routes = [
   { path: "/fees/trade", element: <FeesTradePage /> },
@@ -100,6 +101,23 @@ describe("FeesTradePage", () => {
     const jpy = within(rowFor(screen.getByRole("table", { name: "JPY trade fee schedules" }), "2025-06-01"));
     expect(jpy.getByText("0.5% to 1,000,000 · 0.3% above")).toBeInTheDocument();
     expect(jpy.getByText("500 JPY")).toBeInTheDocument();
+  });
+
+  it("shows the state of each row as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    renderFees(feeUser(), routes, "/fees/trade", listHandler(rows));
+
+    const nzd = await screen.findByRole("table", { name: "NZD trade fee schedules" });
+    expect(within(rowFor(nzd, "2027-01-01")).getByText("Scheduled, locked")).toHaveAttribute("data-tone", "progress");
+    expect(within(rowFor(nzd, "2026-12-01")).getByText("Scheduled")).toHaveAttribute("data-tone", "progress");
+    expect(within(rowFor(nzd, "2026-11-01")).getByText("Applies today")).toHaveAttribute("data-tone", "done");
+    expect(within(rowFor(nzd, "2026-01-01")).getByText("Earlier")).toHaveAttribute("data-tone", "neutral");
+  });
+
+  it("has numeric cells in the minimum and the cap (adviser-portal-page-pass PP4)", async () => {
+    renderFees(feeUser(), routes, "/fees/trade", listHandler(rows));
+
+    const nzd = await screen.findByRole("table", { name: "NZD trade fee schedules" });
+    expect(numericColumns(nzd)).toEqual(numericOnly(["Minimum", "Cap"]));
   });
 
   it("shows the state of each row from today's UTC date and inEffect (F3)", async () => {

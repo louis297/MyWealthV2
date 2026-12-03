@@ -106,15 +106,15 @@ export function TradeScheduleDetailPage() {
           <Table aria-label="Bands">
             <TableHeader>
               <TableRow>
-                <TableHead>From</TableHead>
-                <TableHead>Rate</TableHead>
+                <TableHead numeric>From</TableHead>
+                <TableHead numeric>Rate</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data.bands.map((band) => (
                 <TableRow key={band.from}>
-                  <TableCell>{money(band.from)}</TableCell>
-                  <TableCell>{`${band.ratePercent}%`}</TableCell>
+                  <TableCell numeric>{money(band.from)}</TableCell>
+                  <TableCell numeric>{`${band.ratePercent}%`}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

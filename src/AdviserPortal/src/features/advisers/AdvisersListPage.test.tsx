@@ -85,4 +85,39 @@ describe("AdvisersListPage", () => {
     expect(screen.getByRole("link", { name: "New adviser" })).toHaveAttribute("href", "/advisers/new");
     expect(screen.getByRole("link", { name: "Sam Reed" })).toHaveAttribute("href", `/advisers/${adviser.id}`);
   });
+
+  it("shows the status of each adviser as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    const store = configureStore({
+      reducer: {
+        session: sessionSlice.reducer,
+        [api.reducerPath]: api.reducer,
+      },
+      middleware: (getDefault) => getDefault().concat(api.middleware),
+    });
+    store.dispatch(setCurrentUser(user()));
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(
+        JSON.stringify({ items: [adviser, { ...adviser, id: "a2", name: "Riley Pending", status: "pendingActivation" }, { ...adviser, id: "a3", name: "Casey Off", status: "disabled" }], page: 1, pageSize: 20, totalCount: 3 }),
+        { status: 200, headers: { "Content-Type": "application/json" } },
+      ),
+    );
+
+    const router = createMemoryRouter(
+      [
+        { path: "/advisers", element: <AdvisersListPage /> },
+        { path: "/advisers/new", element: <p>new adviser</p> },
+      ],
+      { initialEntries: ["/advisers"] },
+    );
+
+    render(
+      <Provider store={store}>
+        <RouterProvider router={router} />
+      </Provider>,
+    );
+
+    expect(await screen.findByText("active")).toHaveAttribute("data-tone", "done");
+    expect(screen.getByText("pendingActivation")).toHaveAttribute("data-tone", "progress");
+    expect(screen.getByText("disabled")).toHaveAttribute("data-tone", "neutral");
+  });
 });

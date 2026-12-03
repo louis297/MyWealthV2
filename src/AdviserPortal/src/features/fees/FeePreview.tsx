@@ -166,8 +166,8 @@ export function FeePreviewPanel({
         <Table aria-label="Fee preview">
           <TableHeader>
             <TableRow>
-              <TableHead>Trade amount</TableHead>
-              <TableHead>Fee</TableHead>
+              <TableHead numeric>Trade amount</TableHead>
+              <TableHead numeric>Fee</TableHead>
               <TableHead>Limit</TableHead>
               <TableHead>
                 <span className="sr-only">Bands</span>
@@ -181,8 +181,8 @@ export function FeePreviewPanel({
               return (
                 <Fragment key={`${index}-${item.amount}`}>
                   <TableRow>
-                    <TableCell>{label}</TableCell>
-                    <TableCell>{money(item.fee)}</TableCell>
+                    <TableCell numeric>{label}</TableCell>
+                    <TableCell numeric>{money(item.fee)}</TableCell>
                     <TableCell>{limitText(item.limitApplied)}</TableCell>
                     <TableCell>
                       <Button
@@ -203,19 +203,19 @@ export function FeePreviewPanel({
                         <Table aria-label={`Bands for ${label}`}>
                           <TableHeader>
                             <TableRow>
-                              <TableHead>From</TableHead>
-                              <TableHead>Rate</TableHead>
-                              <TableHead>Slice</TableHead>
-                              <TableHead>Band fee</TableHead>
+                              <TableHead numeric>From</TableHead>
+                              <TableHead numeric>Rate</TableHead>
+                              <TableHead numeric>Slice</TableHead>
+                              <TableHead numeric>Band fee</TableHead>
                             </TableRow>
                           </TableHeader>
                           <TableBody>
                             {item.bands.map((band) => (
                               <TableRow key={band.from}>
-                                <TableCell>{money(band.from)}</TableCell>
-                                <TableCell>{`${band.ratePercent}%`}</TableCell>
-                                <TableCell>{money(band.slice)}</TableCell>
-                                <TableCell>{money(band.fee)}</TableCell>
+                                <TableCell numeric>{money(band.from)}</TableCell>
+                                <TableCell numeric>{`${band.ratePercent}%`}</TableCell>
+                                <TableCell numeric>{money(band.slice)}</TableCell>
+                                <TableCell numeric>{money(band.fee)}</TableCell>
                               </TableRow>
                             ))}
                           </TableBody>

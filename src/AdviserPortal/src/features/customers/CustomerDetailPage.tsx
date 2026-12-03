@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import {
   ConflictNotice,
+  CustodyTag,
   DetailGrid,
   DetailItem,
   Muted,
@@ -25,6 +26,10 @@ import {
 } from "@/features/customers/customersApi";
 import { Pager } from "@/shared/components/Pager";
 import { cn } from "cn";
+import { personStatusTone } from "@/shared/status/personStatus";
+import { accountStatusTone } from "@/features/accounts/accountStatus";
+import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
+import { formatAmount } from "@/shared/format/money";
 
 function isStatus(error: unknown, status: number) {
   return typeof error === "object" && error !== null && "status" in error && error.status === status;
@@ -34,6 +39,7 @@ export function CustomerDetailPage() {
   const { id } = useParams();
   const [accountsPage, setAccountsPage] = useState(1);
   const { data, error, isLoading, refetch } = useGetCustomerQuery(id ?? "", { skip: !id });
+  const currencies = useGetCurrenciesQuery();
   const accounts = useGetAccountsQuery(
     { page: accountsPage, customerId: id },
     { skip: !id },
@@ -101,7 +107,7 @@ export function CustomerDetailPage() {
           <DetailGrid>
             <DetailItem label="Email">{data.email}</DetailItem>
             <DetailItem label="Status">
-              <StatusBadge status={data.status} />
+              <StatusBadge status={data.status} tone={personStatusTone(data.status)} />
             </DetailItem>
             <DetailItem label="Created">{data.created.slice(0, 10)}</DetailItem>
             <DetailItem label="Id">{data.id}</DetailItem>
@@ -126,7 +132,7 @@ export function CustomerDetailPage() {
                     <TableHead>Type</TableHead>
                     <TableHead>Custody</TableHead>
                     <TableHead>Currency</TableHead>
-                    <TableHead>Cash balance</TableHead>
+                    <TableHead numeric>Cash balance</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -139,11 +145,15 @@ export function CustomerDetailPage() {
                         </Link>
                       </TableCell>
                       <TableCell>{item.type}</TableCell>
-                      <TableCell>{item.custodyMode}</TableCell>
-                      <TableCell>{item.currency}</TableCell>
-                      <TableCell>{item.cashBalance}</TableCell>
                       <TableCell>
-                        <StatusBadge status={item.status} />
+                        <CustodyTag custodyMode={item.custodyMode} />
+                      </TableCell>
+                      <TableCell>{item.currency}</TableCell>
+                      <TableCell numeric>
+                        {formatAmount(item.cashBalance, currencies.data?.find((currency) => currency.code === item.currency)?.decimalPlaces)}
+                      </TableCell>
+                      <TableCell>
+                        <StatusBadge status={item.status} tone={accountStatusTone(item.status)} />
                       </TableCell>
                     </TableRow>
                   ))}

@@ -6,6 +6,7 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useUpdateMeMutation, useUpdateMePasswordMutation } from "@/features/profile/profileApi";
 import { startLogin } from "@/features/session/session";
 import { clearSession } from "@/features/session/sessionSlice";
+import { personStatusTone } from "@/shared/status/personStatus";
 
 export function ProfilePage() {
   const me = useAppSelector((state) => state.session.currentUser);
@@ -43,7 +44,7 @@ export function ProfilePage() {
             <DetailItem label="Email">{profile.email}</DetailItem>
             <DetailItem label="Role">{profile.role}</DetailItem>
             <DetailItem label="Status">
-              <StatusBadge status={profile.status} />
+              <StatusBadge status={profile.status} tone={personStatusTone(profile.status)} />
             </DetailItem>
             <DetailItem label="Tenant">{profile.tenantCode ?? "—"}</DetailItem>
             <DetailItem label="Id">{profile.id}</DetailItem>

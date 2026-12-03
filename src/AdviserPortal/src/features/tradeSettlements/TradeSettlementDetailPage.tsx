@@ -12,6 +12,7 @@ import {
   paymentStatusLabel,
   setAsideSentence,
   tradeSettlementStatusLabel,
+  tradeSettlementStatusTone,
 } from "@/features/tradeSettlements/tradeSettlementLabels";
 import {
   useGetTradeSettlementQuery,
@@ -93,7 +94,7 @@ export function TradeSettlementDetailPage() {
       <Card>
         <CardContent>
           <DetailGrid>
-            <DetailItem label="Status"><StatusBadge status={tradeSettlementStatusLabel(data.status)} /></DetailItem>
+            <DetailItem label="Status"><StatusBadge status={tradeSettlementStatusLabel(data.status)} tone={tradeSettlementStatusTone(data.status)} /></DetailItem>
             <DetailItem label="Settled date">{data.settledDate}</DetailItem>
             <DetailItem label="Net">{netLabel(data.netAmount)}</DetailItem>
             <DetailItem label="Trust account">{`${data.clientMoneyAccount.accountNumber} · ${currency}`}</DetailItem>
@@ -155,9 +156,9 @@ export function TradeSettlementDetailPage() {
                 <TableRow>
                   <TableHead>Order</TableHead>
                   <TableHead>Side</TableHead>
-                  <TableHead>Quantity</TableHead>
-                  <TableHead>Price</TableHead>
-                  <TableHead>Gross</TableHead>
+                  <TableHead numeric>Quantity</TableHead>
+                  <TableHead numeric>Price</TableHead>
+                  <TableHead numeric>Gross</TableHead>
                   <TableHead>Status</TableHead>
                 </TableRow>
               </TableHeader>
@@ -168,9 +169,9 @@ export function TradeSettlementDetailPage() {
                       <Link to={`/orders/${fill.orderId}`} className={recordLinkClass}>Order</Link>
                     </TableCell>
                     <TableCell>{fill.side}</TableCell>
-                    <TableCell>{fill.quantity}</TableCell>
-                    <TableCell>{formatAmount(fill.price, 2)}</TableCell>
-                    <TableCell>{amount(fill.gross)}</TableCell>
+                    <TableCell numeric>{fill.quantity}</TableCell>
+                    <TableCell numeric>{formatAmount(fill.price, 2)}</TableCell>
+                    <TableCell numeric>{amount(fill.gross)}</TableCell>
                     <TableCell>{fill.status === "Posted" ? "Booked" : fill.status}</TableCell>
                   </TableRow>
                 ))}
@@ -188,7 +189,7 @@ export function TradeSettlementDetailPage() {
                   <TableRow>
                     <TableHead>Created</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Attempts</TableHead>
+                    <TableHead numeric>Attempts</TableHead>
                     <TableHead>Last failure</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -197,7 +198,7 @@ export function TradeSettlementDetailPage() {
                     <TableRow key={payment.createdAt}>
                       <TableCell>{formatInstant(payment.createdAt)}</TableCell>
                       <TableCell>{paymentStatusLabel(payment.status)}</TableCell>
-                      <TableCell>{payment.attempts}</TableCell>
+                      <TableCell numeric>{payment.attempts}</TableCell>
                       <TableCell>{payment.lastFailure ? paymentFailureLabel(payment.lastFailure) : "—"}</TableCell>
                     </TableRow>
                   ))}

@@ -8,6 +8,7 @@ import {
   custodianFeedLabel,
   custodianForbiddenSentence,
   custodianRunStatusLabel,
+  custodianRunStatusTone,
   lineClasses,
 } from "@/features/custodianReconciliations/custodianReconciliationLabels";
 import {
@@ -58,9 +59,9 @@ function LineGroup({ heading, lines, collapsed }: { heading: string; lines: Cust
                 <TableHeader>
                   <TableRow>
                     <TableHead>Instrument</TableHead>
-                    <TableHead>At the custodian</TableHead>
-                    <TableHead>On the platform</TableHead>
-                    <TableHead>Difference</TableHead>
+                    <TableHead numeric>At the custodian</TableHead>
+                    <TableHead numeric>On the platform</TableHead>
+                    <TableHead numeric>Difference</TableHead>
                     <TableHead>Explained by</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -75,9 +76,9 @@ function LineGroup({ heading, lines, collapsed }: { heading: string; lines: Cust
                           </>
                         )}
                       </TableCell>
-                      <TableCell>{line.custodianQuantity}</TableCell>
-                      <TableCell>{line.platformQuantity}</TableCell>
-                      <TableCell>{line.difference}</TableCell>
+                      <TableCell numeric>{line.custodianQuantity}</TableCell>
+                      <TableCell numeric>{line.platformQuantity}</TableCell>
+                      <TableCell numeric>{line.difference}</TableCell>
                       <TableCell>
                         <Components line={line} />
                       </TableCell>
@@ -130,7 +131,7 @@ export function CustodianReconciliationDetailPage() {
         <DetailItem label="Ran at">{formatInstant(run.ranAt)}</DetailItem>
         <DetailItem label="By">{run.ranBy ? run.ranBy.name : "Daily run"}</DetailItem>
         <DetailItem label="Status">
-          <StatusBadge status={custodianRunStatusLabel(run)} />
+          <StatusBadge status={custodianRunStatusLabel(run)} tone={custodianRunStatusTone(run)} />
         </DetailItem>
         <DetailItem label="Positions as at">{run.positionsAt ? formatInstant(run.positionsAt) : "—"}</DetailItem>
       </DetailGrid>

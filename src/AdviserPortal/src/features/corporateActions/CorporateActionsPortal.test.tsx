@@ -10,6 +10,7 @@ import { TransactionDetailPage } from "@/features/transactions/TransactionDetail
 import { TransactionsListPage } from "@/features/transactions/TransactionsListPage";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const actionId = "aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa";
 const instrumentId = "99999999-9999-9999-9999-999999999999";
@@ -122,6 +123,23 @@ describe("Corporate actions (corporate-actions D64–D68)", () => {
       expect(screen.getByRole("link", { name: "New corporate action" })).toBeInTheDocument();
     });
 
+    it("shows the status of each action as a status badge with its tone (adviser-portal-page-pass PP2, PP3)", async () => {
+      const rows = [
+        action({ status: "Announced" }),
+        action({ id: "x2", status: "Effective" }),
+        action({ id: "x3", status: "Applied" }),
+        action({ id: "x4", status: "Cancelled" }),
+      ];
+      renderFees(feeUser(), routes, "/corporate-actions", (request) =>
+        path(request) === "/api/corporate-actions" ? page(rows) : undefined);
+
+      const table = await screen.findByRole("table", { name: "Corporate actions" });
+      expect(await within(table).findByText("Announced")).toHaveAttribute("data-tone", "progress");
+      expect(within(table).getByText("Being applied")).toHaveAttribute("data-tone", "progress");
+      expect(within(table).getByText("Applied")).toHaveAttribute("data-tone", "done");
+      expect(within(table).getByText("Cancelled")).toHaveAttribute("data-tone", "neutral");
+    });
+
     it("filters by status, and an Adviser sees no New button", async () => {
       const { requests } = renderFees(adviser(), routes, "/corporate-actions", (request) =>
         path(request) === "/api/corporate-actions" ? page([action()]) : undefined);
@@ -151,6 +169,14 @@ describe("Corporate actions (corporate-actions D64–D68)", () => {
         return undefined;
       };
     }
+
+    it("has numeric cells in the quantities before and after of the entitlements (adviser-portal-page-pass PP4)", async () => {
+      renderFees(feeUser(), routes, `/corporate-actions/${actionId}`, handler(action({ status: "Applied" })));
+
+      const table = await screen.findByRole("table", { name: "Entitlements" });
+      await within(table).findByText("Casey Customer");
+      expect(numericColumns(table)).toEqual(numericOnly(["Before", "After"]));
+    });
 
     it("shows the ratio sentence, who did what and the entitlements", async () => {
       renderFees(feeUser(), routes, `/corporate-actions/${actionId}`, handler(

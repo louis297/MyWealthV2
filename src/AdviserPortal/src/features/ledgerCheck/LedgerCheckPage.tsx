@@ -144,10 +144,10 @@ function CashBelowZero({ accounts, closedThrough }: { accounts: LedgerCheckAccou
                 <TableHeader>
                   <TableRow>
                     <TableHead>Account</TableHead>
-                    <TableHead>Balance now</TableHead>
+                    <TableHead numeric>Balance now</TableHead>
                     <TableHead>First step below 0</TableHead>
-                    <TableHead>Amount</TableHead>
-                    <TableHead>Balance after</TableHead>
+                    <TableHead numeric>Amount</TableHead>
+                    <TableHead numeric>Balance after</TableHead>
                     <TableHead>What to do</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -160,7 +160,7 @@ function CashBelowZero({ accounts, closedThrough }: { accounts: LedgerCheckAccou
                         </Link>
                         <span className="block text-xs text-muted-foreground">{row.account.custodyMode}</span>
                       </TableCell>
-                      <TableCell>{money(row.balance, row.account.currency)}</TableCell>
+                      <TableCell numeric>{money(row.balance, row.account.currency)}</TableCell>
                       <TableCell>
                         <span className="block">{formatInstant(row.firstBelowZero.bookedAt)}</span>
                         <span className="block">{typeLabel(row.firstBelowZero.type)}</span>
@@ -168,8 +168,8 @@ function CashBelowZero({ accounts, closedThrough }: { accounts: LedgerCheckAccou
                           Open
                         </Link>
                       </TableCell>
-                      <TableCell>{money(row.firstBelowZero.amount, row.account.currency)}</TableCell>
-                      <TableCell>
+                      <TableCell numeric>{money(row.firstBelowZero.amount, row.account.currency)}</TableCell>
+                      <TableCell numeric>
                         <span className="text-destructive">
                           {money(row.firstBelowZero.balanceAfter, row.account.currency)}
                         </span>
@@ -207,11 +207,11 @@ function Steps({ holding }: { holding: LedgerCheckHolding }) {
               <TableHead>Booked</TableHead>
               <TableHead>Type</TableHead>
               <TableHead>Transaction</TableHead>
-              <TableHead>Quantity</TableHead>
-              <TableHead>Stored cost</TableHead>
-              <TableHead>Should carry</TableHead>
-              <TableHead>Quantity after</TableHead>
-              <TableHead>Cost after</TableHead>
+              <TableHead numeric>Quantity</TableHead>
+              <TableHead numeric>Stored cost</TableHead>
+              <TableHead numeric>Should carry</TableHead>
+              <TableHead numeric>Quantity after</TableHead>
+              <TableHead numeric>Cost after</TableHead>
               <TableHead>Note</TableHead>
             </TableRow>
           </TableHeader>
@@ -226,11 +226,11 @@ function Steps({ holding }: { holding: LedgerCheckHolding }) {
                     Open
                   </Link>
                 </TableCell>
-                <TableCell>{quantity(step.quantity)}</TableCell>
-                <TableCell>{money(step.cost, currency)}</TableCell>
-                <TableCell>{step.expectedCost === null ? none : money(step.expectedCost, currency)}</TableCell>
-                <TableCell>{quantity(step.quantityAfter)}</TableCell>
-                <TableCell>{step.costAfter === null ? none : money(step.costAfter, currency)}</TableCell>
+                <TableCell numeric>{quantity(step.quantity)}</TableCell>
+                <TableCell numeric>{money(step.cost, currency)}</TableCell>
+                <TableCell numeric>{step.expectedCost === null ? none : money(step.expectedCost, currency)}</TableCell>
+                <TableCell numeric>{quantity(step.quantityAfter)}</TableCell>
+                <TableCell numeric>{step.costAfter === null ? none : money(step.costAfter, currency)}</TableCell>
                 <TableCell>
                   {holding.fault?.sequence === step.sequence ? "Fault" : step.differs ? "Differs" : ""}
                 </TableCell>
@@ -275,7 +275,7 @@ function HoldingGroup({
               <TableHead>Holdings row</TableHead>
               <TableHead>In date order</TableHead>
               <TableHead>Difference</TableHead>
-              <TableHead>Sales that differ</TableHead>
+              <TableHead numeric>Sales that differ</TableHead>
               <TableHead />
             </TableRow>
           </TableHeader>
@@ -303,7 +303,7 @@ function HoldingGroup({
                   </TableCell>
                   <TableCell>{figure(holding.walk, currency)}</TableCell>
                   <TableCell>{difference(holding.costDifference, currency)}</TableCell>
-                  <TableCell>{holding.differingLegs}</TableCell>
+                  <TableCell numeric>{holding.differingLegs}</TableCell>
                   <TableCell>
                     <Link
                       to={`/ledger-replays?accountId=${holding.account.id}&instrumentId=${holding.instrument.id}`}

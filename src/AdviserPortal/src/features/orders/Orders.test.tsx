@@ -11,6 +11,7 @@ import { WithdrawPage } from "@/features/withdrawals/WithdrawPage";
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption, openSelect } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -283,6 +284,13 @@ describe("OrderDetailPage (orders D72, D73)", () => {
     expect(screen.queryByText(/Correct the account with an adjustment/)).not.toBeInTheDocument();
   });
 
+  it("has numeric cells in the quantity and the price of the fills (adviser-portal-page-pass PP4)", async () => {
+    renderFees(me, routes, `/orders/${orderId}`, serve(() => order({ status: "PartlyFilled", filledQuantity: 4, fills: [fill] })));
+
+    const fills = await screen.findByRole("table", { name: "Fills" });
+    expect(numericColumns(fills)).toEqual(numericOnly(["Quantity", "Price"]));
+  });
+
   it("shows a sell's limit and reserved quantity, the reject reason and a cancel request by the platform", async () => {
     const item = order({
       side: "Sell",
@@ -383,8 +391,7 @@ describe("Account page with orders (orders D69, D74)", () => {
     for (const [label, value] of [
       ["Reserved", "1,055.25 USD"], ["Available", "5,144.75 USD"], ["Not settled", "2,000.00 USD"], ["Available to withdraw", "3,144.75 USD"],
     ]) {
-      expect(screen.getByText(label)).toBeInTheDocument();
-      expect(screen.getByText(value)).toBeInTheDocument();
+      expect(screen.getByText(label, { selector: "dt" }).nextElementSibling).toHaveTextContent(value);
     }
     expect(within(screen.getByRole("table", { name: "Holdings" })).getByText("40 reserved")).toBeInTheDocument();
     const orders = await screen.findByRole("table", { name: "Orders" });

@@ -14,6 +14,7 @@ related:
   - adviser-portal-dashboard-net-worth-parts.md
   - adviser-portal-accounts-list.md
   - adviser-portal-place-order.md
+  - adviser-portal-page-pass.md
   - README.md
   - frontend-conventions.md
   - frontend-implementation-notes.md
@@ -184,12 +185,12 @@ Every account has a custody mode, `External` or `Custodial`. Only `External` can
 
 - `/customers/:id/accounts/new`: `POST /accounts` also sends `custodyMode: "External"`. The form has no custody control; the selector arrives when Custodial accounts can be opened.
 - `/accounts`, the accounts table on `/customers/:id`, and `/accounts/:id`: show "Custody" next to "Type". The text is the enum name from the item's `custodyMode`, as for Type.
-- The accounts list filters by custody mode and shows Custodial as a tag ([adviser-portal-accounts-list.md](adviser-portal-accounts-list.md) AL3, AL7). Action buttons and write forms do not read it.
+- The accounts list filters by custody mode ([adviser-portal-accounts-list.md](adviser-portal-accounts-list.md) AL3). The accounts list, the accounts table on `/customers/:id` and the Custody line of `/accounts/:id` show Custodial as the custody tag and External as plain text (AL7; [adviser-portal-page-pass.md](adviser-portal-page-pass.md) PP7). Action buttons and write forms do not read it.
 
 | ID | Behaviour |
 | --- | --- |
 | D15 | Removed 2026-11-17: the New account form sent `External` with no custody control. Replaced by D17. |
-| D16 | The accounts list, the accounts table on the customer page and the account page show each account's custody mode next to its type. On the accounts list a Custodial account has the custody tag (AL7). |
+| D16 | The accounts list, the accounts table on the customer page and the account page show each account's custody mode next to its type. On all three a Custodial account has the custody tag, and an External one is the text "External" (AL7, PP7). |
 
 ---
 
@@ -551,6 +552,10 @@ Field rules: [accounts](../features/accounts.md) and [accounts-list-filters](../
 
 Field rules: [orders](../features/orders.md). Page scope, bindings and acceptance: [adviser-portal-place-order.md](adviser-portal-place-order.md) (PO1–PO18). It adds no route and no call. It gives `/accounts/:id/order` two columns, the form at the left and the account at the right; Side as two segments; the instrument as one field with at most 8 matching rows under it; the order in words in the footer of the form beside "Cancel" and "Review order", and at Review; an Account card, a Cash card with "Available after this order is placed" for a buy, and a Holdings card with the quantity when the order is filled. The preview sentence, the limit sentence and the two calls of D70 stay. D70 points there. The rows here are not repeated there.
 
+### Page pass
+
+Page scope and acceptance: [adviser-portal-page-pass.md](adviser-portal-page-pass.md) (PP1–PP9). It adds no route and changes no word of a page but the form of an amount. It gives every status badge of the pages above the tone of its status, by the table of its "Tones"; the status of a corporate action, a portfolio, an advisory fee charge and a report execution as a status badge; `numeric` on every column of figures; every amount of money in the format of the portal; and the custody tag on the account page and the customer page (D16). It is landed one nav group at a time ("Passes landed" there). The rows here are not repeated there.
+
 ## Tests
 
 Portal tests assert routes, role visibility, and that the Dashboard consumes the net-worth shape. Do not re-prove backend isolation or net-worth aggregation rules here.
@@ -613,3 +618,4 @@ What changed in this file after it was accepted. Each row is a subsection of "Ac
 | 2026-12-03 | [adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md) | Routes: `/dashboard`. D3, D4: the value in the reporting currency. D24, D25: the two lines of the net worth card. Net worth in two parts, customers and holdings. Still open: UI5 is decided |
 | 2026-12-03 | [adviser-portal-accounts-list](adviser-portal-accounts-list.md) | Routes: `/accounts`. D6: the list is that file's. Account custody mode, D16: the filter and the tag. Accounts list |
 | 2026-12-03 | [adviser-portal-place-order](adviser-portal-place-order.md) | Routes: `/accounts/:id/order`. Orders and settlement, D70: Side as two segments, the instrument as one field with a list, "Review order"; the layout, the account column and the order in words are that file's. Place order page. Still open: the instrument typeahead also covers a firm with more than 100 instruments |
+| 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | Account custody mode, D16: the custody tag on the customer page and the account page. Page pass |

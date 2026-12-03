@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/portal";
 /** D64: the label of a corporate action kind. */
 export function kindLabel(kind: string) {
   switch (kind) {
@@ -74,6 +75,19 @@ export function ratioSentence(kind: string, ratioNew: number, ratioHeld: number)
 /** D64: where a corporate action came from. */
 export function originLabel(origin: string) {
   return origin === "Feed" ? "Market data" : origin === "Manual" ? "Entered by hand" : origin;
+}
+
+/** adviser-portal-page-pass "Tones", a corporate action and a dividend, whose words differ and whose tones do not. */
+export function corporateActionStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Announced":
+    case "Effective":
+      return "progress";
+    case "Applied":
+      return "done";
+    default:
+      return "neutral";
+  }
 }
 
 /** D64: the status of a corporate action. */

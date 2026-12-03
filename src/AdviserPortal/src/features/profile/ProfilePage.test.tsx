@@ -117,4 +117,10 @@ describe("ProfilePage", () => {
       newPassword: "new-pass-12",
     });
   });
+
+  it("shows the status as a status badge with its tone (adviser-portal-page-pass PP2)", () => {
+    renderProfile(user({ status: "pendingActivation" }));
+
+    expect(screen.getByText("pendingActivation")).toHaveAttribute("data-tone", "progress");
+  });
 });

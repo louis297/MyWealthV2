@@ -10,6 +10,7 @@ import {
   useGetAdviserQuery,
 } from "@/features/advisers/advisersApi";
 import { cn } from "cn";
+import { personStatusTone } from "@/shared/status/personStatus";
 
 const assignedCustomersMessage =
   "Reassign or disable assigned customers before disabling this adviser.";
@@ -112,7 +113,7 @@ export function AdviserDetailPage() {
           <DetailGrid>
             <DetailItem label="Email">{data.email}</DetailItem>
             <DetailItem label="Status">
-              <StatusBadge status={data.status} />
+              <StatusBadge status={data.status} tone={personStatusTone(data.status)} />
             </DetailItem>
             <DetailItem label="Created">{data.created.slice(0, 10)}</DetailItem>
             <DetailItem label="Id">{data.id}</DetailItem>

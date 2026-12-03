@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/portal";
 /** D46: the status labels of a withdrawal. */
 export function withdrawalStatusLabel(status: string) {
   switch (status) {
@@ -13,6 +14,25 @@ export function withdrawalStatusLabel(status: string) {
       return "Returned by bank";
     default:
       return status;
+  }
+}
+
+/** adviser-portal-page-pass "Tones", a withdrawal. A withdrawal that was returned did not pay the Customer. */
+export function withdrawalStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Requested":
+      return "attention";
+    case "Approved":
+    case "Sent":
+      return "progress";
+    case "Paid":
+      return "done";
+    case "Rejected":
+    case "Failed":
+    case "Returned":
+      return "failed";
+    default:
+      return "neutral";
   }
 }
 

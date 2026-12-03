@@ -115,4 +115,11 @@ describe("PortfoliosListPage", () => {
     expect(request.headers.get("Authorization")).toBeNull();
     expect(request.credentials).toBe("include");
   });
+
+  it("shows the status of each portfolio as a status badge with its tone (adviser-portal-page-pass PP2, PP3)", async () => {
+    renderList([portfolio, { ...portfolio, id: "dddddddd-dddd-dddd-dddd-dddddddddddd", name: "Old Income", isActive: false }]);
+
+    expect(await screen.findByText("Active")).toHaveAttribute("data-tone", "done");
+    expect(screen.getByText("Inactive")).toHaveAttribute("data-tone", "neutral");
+  });
 });

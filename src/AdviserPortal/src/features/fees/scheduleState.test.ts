@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { scheduleStates, todayUtc } from "@/features/fees/scheduleState";
+import { scheduleStates, scheduleStateTone, todayUtc } from "@/features/fees/scheduleState";
 import { schedule } from "@/test/fees";
 
 const today = "2026-11-20";
@@ -66,5 +66,17 @@ describe("todayUtc", () => {
   it("returns the UTC date, not the browser's local date", () => {
     // 20:00 UTC on 20 Nov is 09:00 on 21 Nov in Auckland (TZ pinned in vite.config.ts).
     expect(todayUtc(new Date("2026-11-20T20:00:00Z"))).toBe("2026-11-20");
+  });
+});
+
+describe("scheduleStateTone (adviser-portal-page-pass PP2)", () => {
+  it.each([
+    ["Applies today", "done"],
+    ["Scheduled", "progress"],
+    ["Scheduled, locked", "progress"],
+    ["Earlier", "neutral"],
+    ["", "neutral"],
+  ])("gives %s the tone %s", (state, tone) => {
+    expect(scheduleStateTone(state)).toBe(tone);
   });
 });

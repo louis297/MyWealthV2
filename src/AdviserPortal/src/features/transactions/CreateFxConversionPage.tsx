@@ -22,6 +22,7 @@ import { bookedAtRefusal, splitBookedAtErrors } from "@/features/periodClose/clo
 import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
 import { toUtcIso } from "@/shared/time/instant";
 import { cn } from "cn";
+import { formatMoney } from "@/shared/format/money";
 
 type Side = "sell" | "buy";
 
@@ -159,8 +160,7 @@ export function CreateFxConversionPage() {
   const typedCurrency = side === "sell" ? from.currency : (destination?.currency ?? "…");
 
   function format(value: number, currency: string) {
-    const places = currencies.data?.find((item) => item.code === currency)?.decimalPlaces ?? 2;
-    return `${value.toFixed(places)} ${currency}`;
+    return formatMoney(value, currency, currencies.data?.find((item) => item.code === currency)?.decimalPlaces ?? 2);
   }
 
   function resetReview() {

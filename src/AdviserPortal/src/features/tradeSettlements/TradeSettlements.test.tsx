@@ -7,6 +7,7 @@ import { TransactionDetailPage } from "@/features/transactions/TransactionDetail
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const settlementId = "55555555-0000-0000-0000-000000000001";
 const orderId = "99999999-0000-0000-0000-000000000001";
@@ -85,6 +86,29 @@ describe("TradeSettlementsListPage (trade-settlement D76)", () => {
     expect(within(rows[1]).getByText("Waiting for the broker's payment")).toBeInTheDocument();
   });
 
+  it("shows the status of each settlement as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    const statuses = ["AwaitingPayment", "AwaitingReceipt", "PaymentFailed", "Disputed", "Completed", "SetAside"];
+    renderFees(me, routes, "/trade-settlements", (request) =>
+      new URL(request.url).pathname === "/api/trade-settlements"
+        ? page(statuses.map((status, index) => settlement({ id: `55555555-0000-0000-0000-00000000010${index}`, brokerSettlementId: `S${index}`, status })))
+        : undefined);
+
+    expect(await screen.findByText("Paying the broker")).toHaveAttribute("data-tone", "progress");
+    expect(screen.getByText("Waiting for the broker's payment")).toHaveAttribute("data-tone", "progress");
+    expect(screen.getByText("Payment failed")).toHaveAttribute("data-tone", "attention");
+    expect(screen.getByText("Figures differ")).toHaveAttribute("data-tone", "attention");
+    expect(screen.getByText("Completed")).toHaveAttribute("data-tone", "done");
+    expect(screen.getByText("Set aside")).toHaveAttribute("data-tone", "neutral");
+  });
+
+  it("has a numeric cell in the count of trades (adviser-portal-page-pass PP4)", async () => {
+    renderFees(me, routes, "/trade-settlements", (request) =>
+      new URL(request.url).pathname === "/api/trade-settlements" ? page([settlement()]) : undefined);
+
+    await screen.findByText("Pay broker 1,001.50");
+    expect(numericColumns(screen.getByRole("table", { name: "Trade settlements" }))).toEqual(numericOnly(["Trades"]));
+  });
+
   it("filters by a status", async () => {
     const { requests } = renderFees(me, routes, "/trade-settlements", (request) =>
       new URL(request.url).pathname === "/api/trade-settlements" ? page([settlement({ status: "Disputed" })]) : undefined);
@@ -128,6 +152,20 @@ describe("TradeSettlementDetailPage (trade-settlement D76)", () => {
     expect(screen.getByText("No payment.")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Set aside" })).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Pay again" })).not.toBeInTheDocument();
+  });
+
+  it("shows the status as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    renderFees(me, routes, detailPath, serve(() => settlement({ status: "PaymentFailed", failure: "PaymentRejected", failureDetail: "InvalidAccount" })));
+
+    expect(await screen.findByText("Payment failed")).toHaveAttribute("data-tone", "attention");
+  });
+
+  it("has numeric cells in the figures of the trades and in the attempts of the payments (adviser-portal-page-pass PP4)", async () => {
+    renderFees(me, routes, detailPath, serve(() => settlement()));
+
+    const trades = await screen.findByRole("table", { name: "Trades" });
+    expect(numericColumns(trades)).toEqual(numericOnly(["Quantity", "Price", "Gross"]));
+    expect(numericColumns(screen.getByRole("table", { name: "Payments" }))).toEqual(numericOnly(["Attempts"]));
   });
 
   it("shows why a payment failed, and pays again with the row version", async () => {

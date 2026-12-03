@@ -169,7 +169,7 @@ On 202: show a toast “Report queued”, clear or leave the form, and refresh t
 
 - Default: `GET /reports/executions?scope=Customer&page=1&pageSize=20` (all Customer-scoped executions the caller can see).
 - Report filter dropdown (All + the Customer-scoped reports). Selecting one report calls the same endpoint with `&reportId=<PublicId>`. Pagination uses the returned `totalCount` after the filter.
-- Columns: report name, status, triggerKind, created, parameters summary (date range), asOf if present. Download link only when status is `Succeeded`. Failed rows show status only (no error text in the list payload).
+- Columns: report name, status, triggerKind, created, parameters summary (date range), asOf if present. Download link only when status is `Succeeded`. Failed rows show status only (no error text in the list payload). The status is a status badge with the tone of [adviser-portal-page-pass.md](adviser-portal-page-pass.md), "Tones" (PP3), here and in the History tab of `/reports`.
 
 ### Reports page (`/reports`)
 
@@ -354,3 +354,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-28 | [income-summary](../features/income-summary.md) | Backend prerequisites: five seeded reports and the Tax Year Income Summary PublicId. Tax Year Income Summary (D115). Still open |
 | 2026-11-30 | [closed-tax-year](../features/closed-tax-year.md) | Still open: the PDFs say whether the tax year is closed; the form does not mark it |
 | 2026-12-01 | [adviser-portal-closed-tax-year](adviser-portal-closed-tax-year.md) | API calls used by the portal: the Tenant item. D114, D115: the mark and the line. Closed tax year. Still open: the bullet of the mark goes |
+| 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | Page structure, History panel: the status of an execution is a status badge with its tone |

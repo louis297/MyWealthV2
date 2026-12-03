@@ -1,7 +1,20 @@
+import type { StatusTone } from "@/components/portal";
 import { formatAmount } from "@/shared/format/money";
 
 /** D80: a 403 on the Migration batches route. */
 export const forbiddenSentence = "Only a firm administrator can see migration batches.";
+
+/** adviser-portal-page-pass "Tones": a draft has not been asked of anyone yet; a submitted batch waits for a TenantAdmin. */
+export function migrationBatchStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Submitted":
+      return "attention";
+    case "Posted":
+      return "done";
+    default:
+      return "neutral";
+  }
+}
 
 /** D80: the status labels of a migration batch. */
 export function migrationBatchStatusLabel(status: string) {

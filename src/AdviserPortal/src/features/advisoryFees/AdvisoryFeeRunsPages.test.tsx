@@ -5,6 +5,7 @@ import { AdvisoryFeeRunPage } from "@/features/advisoryFees/AdvisoryFeeRunPage";
 import { AdvisoryFeeRunsPage } from "@/features/advisoryFees/AdvisoryFeeRunsPage";
 import { FeesAdvisoryPage } from "@/features/advisoryFees/FeesAdvisoryPage";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const routes = [
   { path: "/fees/advisory", element: <FeesAdvisoryPage /> },
@@ -133,6 +134,21 @@ describe("advisory fee runs (adviser-portal-advisory-fees FA15–FA17)", () => {
     expect(second.getByText("2 incomplete")).toBeInTheDocument();
     expect(screen.getByText(runsNote)).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: /^(start|run)/i })).not.toBeInTheDocument();
+  });
+
+  it("has numeric cells in the counts and the totals of the runs (adviser-portal-page-pass PP4)", async () => {
+    renderFees(feeUser(), routes, "/fees/advisory-runs", serve());
+
+    const table = await screen.findByRole("table", { name: "Advisory fee runs" });
+    await waitFor(() => expect(within(table).getAllByRole("row").length).toBeGreaterThan(1));
+    expect(numericColumns(table)).toEqual(numericOnly(["Accounts", "Failed", "Days accrued", "Charged", "Collected"]));
+  });
+
+  it("has numeric cells in the totals per currency of a run (adviser-portal-page-pass PP4)", async () => {
+    renderFees(feeUser(), routes, `/fees/advisory-runs/${closure.id}`, serve());
+
+    const table = await screen.findByRole("table", { name: "Totals per currency" });
+    expect(numericColumns(table)).toEqual(numericOnly(["Days accrued", "Accrued", "Charged", "Collected"]));
   });
 
   it("sends the trigger of the filter option, and links a closure run to its account (FA15)", async () => {

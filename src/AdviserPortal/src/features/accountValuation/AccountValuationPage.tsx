@@ -233,7 +233,7 @@ function Line({
         <p>{item.symbol}</p>
         <Under>{item.name}</Under>
       </TableCell>
-      <TableCell>
+      <TableCell numeric>
         <p>{quantityText(item.quantity)}</p>
         {/* account-valuation R18: the quantity restated for an action that the price already follows. */}
         {item.ledgerQuantity !== item.quantity ? (
@@ -242,7 +242,7 @@ function Line({
           </Under>
         ) : null}
       </TableCell>
-      <TableCell>
+      <TableCell numeric>
         {item.price ? (
           <>
             <p>{formatMoney(item.price.amount, item.price.currency, places(item.price.currency))}</p>
@@ -252,7 +252,7 @@ function Line({
           "—"
         )}
       </TableCell>
-      <TableCell>
+      <TableCell numeric>
         {item.status === "Valued" && item.value !== null ? (
           <p>{formatMoney(item.value, currency, places(currency))}</p>
         ) : (
@@ -265,9 +265,9 @@ function Line({
         {marketValue && (item.status !== "Valued" || item.fx) ? <Under>{marketValue}</Under> : null}
         {rate ? <Under>{rate}</Under> : null}
       </TableCell>
-      <TableCell>{costText(item, costCurrency, places)}</TableCell>
-      <TableCell>{item.averageCost !== null ? figure(item.averageCost, costCurrency, places(costCurrency), 8) : "—"}</TableCell>
-      <TableCell>
+      <TableCell numeric>{costText(item, costCurrency, places)}</TableCell>
+      <TableCell numeric>{item.averageCost !== null ? figure(item.averageCost, costCurrency, places(costCurrency), 8) : "—"}</TableCell>
+      <TableCell numeric>
         {item.unrealisedGain !== null ? figure(item.unrealisedGain, costCurrency, places(costCurrency), 4) : "—"}
       </TableCell>
     </TableRow>
@@ -292,12 +292,12 @@ function Lines({
             <TableHeader>
               <TableRow>
                 <TableHead>Instrument</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Price</TableHead>
-                <TableHead>{`Value (${valuation.currency})`}</TableHead>
-                <TableHead>Cost</TableHead>
-                <TableHead>Average cost</TableHead>
-                <TableHead>Unrealised gain</TableHead>
+                <TableHead numeric>Quantity</TableHead>
+                <TableHead numeric>Price</TableHead>
+                <TableHead numeric>{`Value (${valuation.currency})`}</TableHead>
+                <TableHead numeric>Cost</TableHead>
+                <TableHead numeric>Average cost</TableHead>
+                <TableHead numeric>Unrealised gain</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

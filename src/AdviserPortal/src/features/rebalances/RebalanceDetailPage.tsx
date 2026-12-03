@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetAccountQuery } from "@/features/accounts/accountsApi";
-import { orderStatusLabel } from "@/features/orders/orderLabels";
+import { orderStatusLabel, orderStatusTone } from "@/features/orders/orderLabels";
 import { useRebalanceAccountMutation } from "@/features/portfolios/portfoliosApi";
 import { CancelRebalanceDialog } from "@/features/rebalances/CancelRebalanceDialog";
 import {
@@ -14,6 +14,7 @@ import {
   noChangeSentence,
   proposalSentence,
   rebalanceStatusText,
+  rebalanceStatusTone,
   rebalanceTriggerLabel,
   tradeLabel,
 } from "@/features/rebalances/rebalanceLabels";
@@ -96,7 +97,7 @@ export function RebalanceDetailPage() {
       <Card>
         <CardContent>
           <DetailGrid>
-            <DetailItem label="Status"><StatusBadge status={rebalanceStatusText(rebalance)} /></DetailItem>
+            <DetailItem label="Status"><StatusBadge status={rebalanceStatusText(rebalance)} tone={rebalanceStatusTone(rebalance)} /></DetailItem>
             <DetailItem label="Account">
               <Link to={`/accounts/${rebalance.accountId}`} className={recordLinkClass}><AccountName id={rebalance.accountId} /></Link>
             </DetailItem>
@@ -136,24 +137,24 @@ function ProposalLines({ rebalance }: { rebalance: Rebalance }) {
             <TableHeader>
               <TableRow>
                 <TableHead>Instrument</TableHead>
-                <TableHead>Holding</TableHead>
-                <TableHead>Now %</TableHead>
-                <TableHead>Target %</TableHead>
+                <TableHead numeric>Holding</TableHead>
+                <TableHead numeric>Now %</TableHead>
+                <TableHead numeric>Target %</TableHead>
                 <TableHead>Trade</TableHead>
-                <TableHead>About</TableHead>
-                <TableHead>Fee</TableHead>
+                <TableHead numeric>About</TableHead>
+                <TableHead numeric>Fee</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {(rebalance.lines ?? []).map((line) => (
                 <TableRow key={line.instrument.id}>
                   <TableCell>{line.instrument.symbol}</TableCell>
-                  <TableCell>{Number(line.quantity)}</TableCell>
-                  <TableCell>{formatAmount(line.weight, 2)}</TableCell>
-                  <TableCell>{line.targetWeight === null ? "—" : formatAmount(line.targetWeight, 2)}</TableCell>
+                  <TableCell numeric>{Number(line.quantity)}</TableCell>
+                  <TableCell numeric>{formatAmount(line.weight, 2)}</TableCell>
+                  <TableCell numeric>{line.targetWeight === null ? "—" : formatAmount(line.targetWeight, 2)}</TableCell>
                   <TableCell>{tradeLabel(line)}</TableCell>
-                  <TableCell>{amount(line.estimatedGross, line.currency)}</TableCell>
-                  <TableCell>{amount(line.estimatedFee, line.currency)}</TableCell>
+                  <TableCell numeric>{amount(line.estimatedGross, line.currency)}</TableCell>
+                  <TableCell numeric>{amount(line.estimatedFee, line.currency)}</TableCell>
                 </TableRow>
               ))}
             </TableBody>
@@ -177,8 +178,8 @@ function OrdersByWave({ rebalance }: { rebalance: Rebalance }) {
                 <TableHead>Wave</TableHead>
                 <TableHead>Side</TableHead>
                 <TableHead>Instrument</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Filled</TableHead>
+                <TableHead numeric>Quantity</TableHead>
+                <TableHead numeric>Filled</TableHead>
                 <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>
@@ -190,9 +191,9 @@ function OrdersByWave({ rebalance }: { rebalance: Rebalance }) {
                   </TableCell>
                   <TableCell>{order.side}</TableCell>
                   <TableCell>{order.instrument.symbol}</TableCell>
-                  <TableCell>{Number(order.quantity)}</TableCell>
-                  <TableCell>{Number(order.filledQuantity)}</TableCell>
-                  <TableCell><StatusBadge status={orderStatusLabel(order.status)} /></TableCell>
+                  <TableCell numeric>{Number(order.quantity)}</TableCell>
+                  <TableCell numeric>{Number(order.filledQuantity)}</TableCell>
+                  <TableCell><StatusBadge status={orderStatusLabel(order.status)} tone={orderStatusTone(order.status)} /></TableCell>
                 </TableRow>
               ))}
             </TableBody>

@@ -9,6 +9,7 @@ import { useGetAccountQuery } from "@/features/accounts/accountsApi";
 import {
   adjustmentsForbiddenSentence,
   adjustmentStatusLabel,
+  adjustmentStatusTone,
   cashChangeText,
   changedAdjustmentSentence,
   customerSeesMemoSentence,
@@ -78,7 +79,7 @@ export function AdjustmentDetailPage() {
         <CardContent>
           <DetailGrid>
             <DetailItem label="Status">
-              <StatusBadge status={adjustmentStatusLabel(item.status)} />
+              <StatusBadge status={adjustmentStatusLabel(item.status)} tone={adjustmentStatusTone(item.status)} />
             </DetailItem>
             <DetailItem label="Account">
               <Link to={`/accounts/${item.accountId}`} className={recordLinkClass}>

@@ -6,6 +6,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   bankAccountStatusLabel,
+  bankAccountStatusTone,
   type NominatedBankAccount,
   useActOnNominatedBankAccountMutation,
   useGetNominatedBankAccountsQuery,
@@ -81,7 +82,7 @@ export function CustomerBankAccountsSection({ customerId }: { customerId: string
                     <TableCell>{row.accountNumber}</TableCell>
                     <TableCell>{row.currency}</TableCell>
                     <TableCell>
-                      <StatusBadge status={bankAccountStatusLabel(row.status)} />
+                      <StatusBadge status={bankAccountStatusLabel(row.status)} tone={bankAccountStatusTone(row.status)} />
                     </TableCell>
                     <TableCell>{row.added.by.name}</TableCell>
                     <TableCell>

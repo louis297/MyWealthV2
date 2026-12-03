@@ -11,6 +11,7 @@ import { useGetCustomersQuery } from "@/features/customers/customersApi";
 import { roles } from "@/features/session/roles";
 import { Pager } from "@/shared/components/Pager";
 import { cn } from "cn";
+import { personStatusTone } from "@/shared/status/personStatus";
 
 function createdDate(value: string) {
   return value.slice(0, 10);
@@ -142,7 +143,7 @@ export function CustomersListPage() {
                   </TableCell>
                   <TableCell>{item.email}</TableCell>
                   <TableCell>
-                    <StatusBadge status={item.status} />
+                    <StatusBadge status={item.status} tone={personStatusTone(item.status)} />
                   </TableCell>
                   <TableCell>{adviserName(item.adviserId)}</TableCell>
                   <TableCell>{createdDate(item.created)}</TableCell>

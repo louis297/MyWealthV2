@@ -15,18 +15,18 @@ function DailyInterest({ accountId, transactionId, decimalPlaces }: { accountId:
       <TableHeader>
         <TableRow>
           <TableHead>Day</TableHead>
-          <TableHead>Balance</TableHead>
-          <TableHead>Rate</TableHead>
-          <TableHead>Interest</TableHead>
+          <TableHead numeric>Balance</TableHead>
+          <TableHead numeric>Rate</TableHead>
+          <TableHead numeric>Interest</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
         {(data?.items ?? []).map((row) => (
           <TableRow key={row.date}>
             <TableCell>{row.date}</TableCell>
-            <TableCell>{formatAmount(row.balance, decimalPlaces)}</TableCell>
-            <TableCell>{`${row.ratePercent} %`}</TableCell>
-            <TableCell>{row.amount.toFixed(8)}</TableCell>
+            <TableCell numeric>{formatAmount(row.balance, decimalPlaces)}</TableCell>
+            <TableCell numeric>{`${row.ratePercent} %`}</TableCell>
+            <TableCell numeric>{row.amount.toFixed(8)}</TableCell>
           </TableRow>
         ))}
       </TableBody>

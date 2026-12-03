@@ -4,6 +4,7 @@ import { LedgerReplaysPage } from "@/features/ledgerCheck/LedgerReplaysPage";
 import { bbb, e2, replay } from "@/features/ledgerCheck/ledgerFixtures";
 import type { LedgerReplay } from "@/features/ledgerCheck/ledgerApi";
 import { feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 function page(items: LedgerReplay[], totalCount = items.length, pageNumber = 1) {
   return { items, page: pageNumber, pageSize: 20, totalCount };
@@ -91,6 +92,13 @@ describe("LedgerReplaysPage", () => {
     expect(within(rows[1]).queryByRole("link", { name: "Ledger repair" })).not.toBeInTheDocument();
     const flowCells = within(rows[2]).getAllByRole("cell").map((cell) => cell.textContent);
     expect(flowCells.slice(1, 3)).toEqual(["Reversal", "The platform"]);
+  });
+
+  it("has numeric cells in the quantity, the costs and the count of restated legs (adviser-portal-page-pass PP4)", async () => {
+    renderPage(server(() => json(page([entry]))));
+
+    const table = await screen.findByRole("table", { name: "Ledger replay records" });
+    expect(numericColumns(table)).toEqual(numericOnly(["Quantity", "Cost before", "Cost after", "Restated legs"]));
   });
 
   it("shows The platform team for a repair whatever ranBy holds (LC13)", async () => {

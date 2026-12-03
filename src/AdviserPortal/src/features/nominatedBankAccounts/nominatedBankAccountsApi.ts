@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/portal";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
@@ -75,6 +76,20 @@ export const {
 } = nominatedBankAccountsApi;
 
 /** D40, D42: the status labels of a nominated bank account. */
+/** adviser-portal-page-pass "Tones", a Customer's bank account. */
+export function bankAccountStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Pending":
+      return "attention";
+    case "Verified":
+      return "done";
+    case "Rejected":
+      return "failed";
+    default:
+      return "neutral";
+  }
+}
+
 export function bankAccountStatusLabel(status: string) {
   switch (status) {
     case "Pending":

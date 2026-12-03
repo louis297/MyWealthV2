@@ -5,7 +5,7 @@ import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetAccountQuery } from "@/features/accounts/accountsApi";
 import { CustomerName } from "@/features/nominatedBankAccounts/BankAccountChecksPage";
-import { rebalanceFilters, rebalanceStatusText, rebalanceTriggerLabel } from "@/features/rebalances/rebalanceLabels";
+import { rebalanceFilters, rebalanceStatusText, rebalanceStatusTone, rebalanceTriggerLabel } from "@/features/rebalances/rebalanceLabels";
 import { useGetRebalancesQuery } from "@/features/rebalances/rebalancesApi";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
@@ -73,7 +73,7 @@ export function RebalancesListPage() {
                     <TableCell><CustomerName id={item.customerId} /></TableCell>
                     <TableCell><AccountName id={item.accountId} /></TableCell>
                     <TableCell>{item.portfolio.name}</TableCell>
-                    <TableCell><StatusBadge status={rebalanceStatusText(item)} /></TableCell>
+                    <TableCell><StatusBadge status={rebalanceStatusText(item)} tone={rebalanceStatusTone(item)} /></TableCell>
                     <TableCell>{rebalanceTriggerLabel(item.trigger)}</TableCell>
                   </TableRow>
                 ))}

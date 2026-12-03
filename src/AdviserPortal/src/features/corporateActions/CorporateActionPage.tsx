@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { DetailGrid, DetailItem, Messages, Muted, Page, PageHeading, recordLinkClass, Section } from "@/components/portal";
+import { DetailGrid, DetailItem, Messages, Muted, Page, PageHeading, recordLinkClass, Section, StatusBadge } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Dialog, DialogContent, DialogDescription, DialogFooter, DialogHeader, DialogTitle } from "@/components/ui/dialog";
@@ -32,6 +32,7 @@ import {
   ratioSentence,
   ratioText,
   statusLabel,
+  corporateActionStatusTone,
   utcToday,
 } from "@/features/corporateActions/corporateActionText";
 import { roles } from "@/features/session/roles";
@@ -209,7 +210,10 @@ export function CorporateActionPage() {
               <DetailItem label="Kind">{kindLabel(data.kind)}</DetailItem>
               {isDividend ? null : <DetailItem label="Ratio">{ratioText(data)}</DetailItem>}
               <DetailItem label="Status">
-                {isDividend ? dividendStatusLabel(data.status, data.payment?.paidAt) : statusLabel(data.status)}
+                <StatusBadge
+                  status={isDividend ? dividendStatusLabel(data.status, data.payment?.paidAt) : statusLabel(data.status)}
+                  tone={corporateActionStatusTone(data.status)}
+                />
               </DetailItem>
               <DetailItem label="Ex-date">{data.exDate}</DetailItem>
               <DetailItem label="Record date">{data.recordDate ?? "—"}</DetailItem>
@@ -235,15 +239,15 @@ export function CorporateActionPage() {
                     <TableHead>Account</TableHead>
                     {isDividend ? (
                       <>
-                        <TableHead>Shares</TableHead>
-                        <TableHead>Gross</TableHead>
-                        <TableHead>Foreign tax</TableHead>
-                        <TableHead>Net</TableHead>
+                        <TableHead numeric>Shares</TableHead>
+                        <TableHead numeric>Gross</TableHead>
+                        <TableHead numeric>Foreign tax</TableHead>
+                        <TableHead numeric>Net</TableHead>
                       </>
                     ) : (
                       <>
-                        <TableHead>Before</TableHead>
-                        <TableHead>After</TableHead>
+                        <TableHead numeric>Before</TableHead>
+                        <TableHead numeric>After</TableHead>
                       </>
                     )}
                     <TableHead>Status</TableHead>
@@ -259,18 +263,18 @@ export function CorporateActionPage() {
                       </TableCell>
                       {isDividend ? (
                         <>
-                          <TableCell>{quantity(row.entitledQuantity ?? null)}</TableCell>
-                          <TableCell>{money(row.grossAmount, row.currency)}</TableCell>
-                          <TableCell>{money(row.foreignTax, row.currency)}</TableCell>
-                          <TableCell>
+                          <TableCell numeric>{quantity(row.entitledQuantity ?? null)}</TableCell>
+                          <TableCell numeric>{money(row.grossAmount, row.currency)}</TableCell>
+                          <TableCell numeric>{money(row.foreignTax, row.currency)}</TableCell>
+                          <TableCell numeric>
                             <p>{money(row.netAmount, row.netCurrency)}</p>
                             {row.reinvestedQuantity != null ? <p className="text-xs">{`${row.reinvestedQuantity} new shares`}</p> : null}
                           </TableCell>
                         </>
                       ) : (
                         <>
-                          <TableCell>{quantity(row.quantityBefore)}</TableCell>
-                          <TableCell>{quantity(row.quantityAfter)}</TableCell>
+                          <TableCell numeric>{quantity(row.quantityBefore)}</TableCell>
+                          <TableCell numeric>{quantity(row.quantityAfter)}</TableCell>
                         </>
                       )}
                       <TableCell>{entitlementLabel(row.status, row.reason)}</TableCell>

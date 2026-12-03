@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/portal";
 /** D34, D50: the status labels of the Bank receipts pages. */
 export function statusLabel(status: string) {
   switch (status) {
@@ -7,6 +8,21 @@ export function statusLabel(status: string) {
       return "Return sent";
     default:
       return status;
+  }
+}
+
+/** adviser-portal-page-pass "Tones", a bank receipt. A receipt that was returned ended as a TenantAdmin decided. */
+export function statementLineStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Unmatched":
+      return "attention";
+    case "Matched":
+      return "done";
+    case "ReturnRequested":
+    case "ReturnSent":
+      return "progress";
+    default:
+      return "neutral";
   }
 }
 

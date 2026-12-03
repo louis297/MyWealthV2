@@ -16,6 +16,7 @@ import {
   sellFillOnOutsideDate,
   transferInOnOutsideDate,
 } from "@/test/outsideDate";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const originalId = "dddddddd-dddd-dddd-dddd-dddddddddddd";
 const reverseId = "99999999-9999-9999-9999-999999999999";
@@ -689,6 +690,14 @@ describe("TransactionDetailPage restated legs (backdated-entries D114, D115)", (
     expect(row.getByText("USD")).toBeInTheDocument();
     expect(screen.queryByText(/Cost restated/)).not.toBeInTheDocument();
     expect(screen.queryByText(/changed the cost of/)).not.toBeInTheDocument();
+  });
+
+  it("has numeric cells in the amount of a cash leg and in the quantity and the cost of a security leg (adviser-portal-page-pass PP4)", async () => {
+    renderFees(user(), routes, path, serve({ security: [{ ...leg, restated: null }], ledgerReplay: null }));
+
+    const security = await screen.findByRole("table", { name: "Security legs" });
+    expect(numericColumns(security)).toEqual(numericOnly(["Quantity", "Cost"]));
+    expect(numericColumns(screen.getByRole("table", { name: "Cash legs" }))).toEqual(numericOnly(["Amount"]));
   });
 
   it("shows the posted cost under the cost of a restated leg", async () => {

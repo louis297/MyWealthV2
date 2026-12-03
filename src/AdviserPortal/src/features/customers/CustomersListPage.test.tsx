@@ -68,7 +68,7 @@ function requestedUrls(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
   });
 }
 
-function renderList(me: CurrentUser, path = "/customers") {
+function renderList(me: CurrentUser, path = "/customers", customers: unknown[] = [customer]) {
   const store = configureStore({
     reducer: {
       session: sessionSlice.reducer,
@@ -89,7 +89,7 @@ function renderList(me: CurrentUser, path = "/customers") {
     }
     if (url.includes("/users/customers")) {
       return new Response(
-        JSON.stringify({ items: [customer], page: 1, pageSize: 20, totalCount: 1 }),
+        JSON.stringify({ items: customers, page: 1, pageSize: 20, totalCount: customers.length }),
         { status: 200, headers: { "Content-Type": "application/json" } },
       );
     }
@@ -174,5 +174,17 @@ describe("CustomersListPage", () => {
     expect(parsed.searchParams.get("adviserId")).toBe(adviserId);
     expect(parsed.searchParams.get("page")).toBe("2");
     expect(parsed.searchParams.get("pageSize")).toBe("20");
+  });
+
+  it("shows the status of each customer as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    renderList(user(), "/customers", [
+      customer,
+      { ...customer, id: "dddddddd-dddd-dddd-dddd-dddddddddddd", name: "Riley Shaw", status: "pendingActivation" },
+      { ...customer, id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee", name: "Casey Tran", status: "disabled" },
+    ]);
+
+    expect(await screen.findByText("active")).toHaveAttribute("data-tone", "done");
+    expect(screen.getByText("pendingActivation")).toHaveAttribute("data-tone", "progress");
+    expect(screen.getByText("disabled")).toHaveAttribute("data-tone", "neutral");
   });
 });

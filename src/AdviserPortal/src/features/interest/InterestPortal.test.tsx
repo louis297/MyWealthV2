@@ -14,6 +14,7 @@ import { TransactionDetailPage } from "@/features/transactions/TransactionDetail
 import { TransactionsListPage } from "@/features/transactions/TransactionsListPage";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const customerId = "cccccccc-cccc-cccc-cccc-cccccccccccc";
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -268,6 +269,14 @@ describe("Interest (interest-run D58–D63)", () => {
       expect(screen.getByText(ratesSentence)).toBeInTheDocument();
     });
 
+    it("shows the state of each rate as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+      renderFees(adviser(), routes, "/interest/rates", list);
+
+      const usd = await screen.findByRole("table", { name: "USD interest rates" });
+      expect(await within(usd).findByText("In effect")).toHaveAttribute("data-tone", "done");
+      expect(within(usd).getByText("Starts 2027-02-01")).toHaveAttribute("data-tone", "progress");
+    });
+
     it("gives a TenantAdmin New, and Edit and Delete on a pending row; an Adviser sees none", async () => {
       renderFees(feeUser(), routes, "/interest/rates", list);
       const usd = await screen.findByRole("table", { name: "USD interest rates" });
@@ -363,6 +372,8 @@ describe("Interest (interest-run D58–D63)", () => {
 
       const table = await screen.findByRole("table", { name: "Interest runs" });
       expect(await within(table).findByText("Daily run")).toBeInTheDocument();
+      // adviser-portal-page-pass PP4.
+      expect(numericColumns(table)).toEqual(numericOnly(["Accounts", "Failed", "Interest paid", "Tax withheld"]));
       expect(within(table).getByText("Account closure")).toBeInTheDocument();
       expect(within(table).getAllByText("42")).toHaveLength(2);
       expect(within(table).getAllByText("96.12 NZD, 410.55 USD")).toHaveLength(2);
@@ -414,6 +425,8 @@ describe("Interest (interest-run D58–D63)", () => {
       fireEvent.click(screen.getByRole("button", { name: "Daily interest" }));
       const daily = await screen.findByRole("table", { name: "Daily interest" });
       expect(await within(daily).findByText("0.41095890")).toBeInTheDocument();
+      // adviser-portal-page-pass PP4.
+      expect(numericColumns(daily)).toEqual(numericOnly(["Balance", "Rate", "Interest"]));
     });
 
     it("shows the net with the tax under it in the transactions list", async () => {

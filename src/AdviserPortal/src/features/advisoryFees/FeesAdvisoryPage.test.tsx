@@ -145,6 +145,15 @@ describe("Fees page tabs and the Advisory fees tab (adviser-portal-advisory-fees
     expect(within(rowFor(usd, "2027-01-21")).getByText("Scheduled")).toBeInTheDocument();
   });
 
+  it("shows the state of each row as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    renderFees(feeUser(), routes, "/fees/advisory", listHandler(rows));
+
+    const nzd = await screen.findByRole("table", { name: "NZD advisory fee schedules" });
+    expect(within(rowFor(nzd, "2027-02-08")).getByText("Scheduled")).toHaveAttribute("data-tone", "progress");
+    expect(within(rowFor(nzd, "2027-01-18")).getByText("Applies today")).toHaveAttribute("data-tone", "done");
+    expect(within(rowFor(nzd, "2026-01-01")).getByText("Earlier")).toHaveAttribute("data-tone", "neutral");
+  });
+
   it("labels a row after today Scheduled whatever inEffect says (FA3)", () => {
     const states = advisoryScheduleStates(
       [

@@ -16,6 +16,7 @@ import {
   payeeLabel,
   rejectReasonLabel,
   withdrawalStatusLabel,
+  withdrawalStatusTone,
 } from "@/features/withdrawals/withdrawalLabels";
 import {
   type WithdrawalAction,
@@ -85,7 +86,7 @@ export function WithdrawalDetailPage() {
         <CardContent>
           <DetailGrid>
             <DetailItem label="Status">
-              <StatusBadge status={withdrawalStatusLabel(item.status)} />
+              <StatusBadge status={withdrawalStatusLabel(item.status)} tone={withdrawalStatusTone(item.status)} />
             </DetailItem>
             <DetailItem label="Amount">{formatMoney(item.amount, item.currency, places)}</DetailItem>
             <DetailItem label="Account">

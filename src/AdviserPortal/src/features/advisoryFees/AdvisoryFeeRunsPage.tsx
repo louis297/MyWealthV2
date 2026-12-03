@@ -81,11 +81,11 @@ export function AdvisoryFeeRunsPage() {
                   <TableRow>
                     <TableHead>Through</TableHead>
                     <TableHead>Trigger</TableHead>
-                    <TableHead>Accounts</TableHead>
-                    <TableHead>Failed</TableHead>
-                    <TableHead>Days accrued</TableHead>
-                    <TableHead>Charged</TableHead>
-                    <TableHead>Collected</TableHead>
+                    <TableHead numeric>Accounts</TableHead>
+                    <TableHead numeric>Failed</TableHead>
+                    <TableHead numeric>Days accrued</TableHead>
+                    <TableHead numeric>Charged</TableHead>
+                    <TableHead numeric>Collected</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -106,11 +106,11 @@ export function AdvisoryFeeRunsPage() {
                           ) : null}
                         </div>
                       </TableCell>
-                      <TableCell>{run.accountsProcessed}</TableCell>
-                      <TableCell>
+                      <TableCell numeric>{run.accountsProcessed}</TableCell>
+                      <TableCell numeric>
                         <FailedCount count={run.accountsFailed} />
                       </TableCell>
-                      <TableCell>
+                      <TableCell numeric>
                         <div className="flex flex-col">
                           <span>{run.daysAccrued}</span>
                           {run.daysIncomplete > 0 ? (
@@ -118,10 +118,10 @@ export function AdvisoryFeeRunsPage() {
                           ) : null}
                         </div>
                       </TableCell>
-                      <TableCell>
+                      <TableCell numeric>
                         <CountWithAmounts count={run.chargesCreated} amounts={totals.text(run, "chargedAmount")} />
                       </TableCell>
-                      <TableCell>
+                      <TableCell numeric>
                         <CountWithAmounts count={run.collectionsPosted} amounts={totals.text(run, "collectedAmount")} />
                       </TableCell>
                     </TableRow>

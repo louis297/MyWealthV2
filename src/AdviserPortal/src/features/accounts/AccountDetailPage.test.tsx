@@ -9,6 +9,7 @@ import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/sessi
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { bookedAtExamples, handEntryAtDayEnd, reversalOfDepositOnOutsideDate } from "@/test/outsideDate";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const customerId = "cccccccccccccccc-cccc-cccc-cccc-cccccccccccc";
@@ -128,6 +129,78 @@ describe("AccountDetailPage", () => {
     });
   });
 
+  it("shows the status as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    renderDetail((url, method) => {
+      if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
+        return json({ ...account, status: "Closed", isActive: false });
+      }
+      if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
+        return json({ items: [] });
+      }
+      return new Response("", { status: 404 });
+    });
+
+    expect(await screen.findByText("Closed")).toHaveAttribute("data-tone", "neutral");
+  });
+
+  it("has numeric cells in the columns of figures of the holdings and the activity (adviser-portal-page-pass PP4)", async () => {
+    renderDetail((url, method) => {
+      if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
+        return json({ items: [holding] });
+      }
+      if (url.includes("/transactions") && method === "GET") {
+        return json({
+          items: [
+            {
+              id: "74444444-4444-4444-4444-444444444444",
+              tenantId: account.tenantId,
+              type: "Deposit",
+              bookedAt: "2026-11-09T20:00:00Z",
+              memo: null,
+              reference: null,
+              originalTransactionId: null,
+              reversedByTransactionId: null,
+              rowVersion: "AAAA",
+              security: [],
+              cash: [{ accountId, customerId, role: "Principal", amount: 800, currency: "NZD", fee: null }],
+            },
+          ],
+          page: 1,
+          pageSize: 20,
+          totalCount: 1,
+        });
+      }
+      if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
+        return json(account);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    const activity = await screen.findByRole("table", { name: "Activity" });
+    expect(numericColumns(activity)).toEqual(numericOnly(["Amount"]));
+    expect(numericColumns(screen.getByRole("table", { name: "Holdings" }))).toEqual(numericOnly(["Quantity", "Cost"]));
+  });
+
+  it.each([["Custodial", true], ["External", false]])(
+    "shows the custody mode %s with the custody tag only when Custodial (adviser-portal-page-pass PP7)",
+    async (custodyMode, tagged) => {
+      renderDetail((url, method) => {
+        if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
+          return json({ ...account, custodyMode });
+        }
+        if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
+          return json({ items: [] });
+        }
+        return new Response("", { status: 404 });
+      });
+
+      await screen.findByRole("heading", { name: "Everyday spending" });
+      const custody = screen.getByText("Custody", { selector: "dt" }).nextElementSibling as HTMLElement;
+      expect(custody.textContent).toBe(custodyMode);
+      expect(custody.querySelector('[data-slot="custody-tag"]') !== null).toBe(tagged);
+    },
+  );
+
   it("shows cash balance and holdings for the account", async () => {
     const { fetchMock } = renderDetail((url, method) => {
       if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
@@ -140,7 +213,7 @@ describe("AccountDetailPage", () => {
     });
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
-    expect(screen.getByText("1250.5")).toBeInTheDocument();
+    expect(screen.getByText("1,250.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("Brokerage")).toBeInTheDocument();
     expect(screen.getByText("Custody")).toBeInTheDocument();
     expect(screen.getByText("External")).toBeInTheDocument();
@@ -151,7 +224,7 @@ describe("AccountDetailPage", () => {
     expect(within(holdings).getByText("DEMO")).toBeInTheDocument();
     expect(within(holdings).getByText("Demo Fund")).toBeInTheDocument();
     expect(within(holdings).getByText("100")).toBeInTheDocument();
-    expect(within(holdings).getByText("5000")).toBeInTheDocument();
+    expect(within(holdings).getByText("5,000.00")).toBeInTheDocument();
     expect(within(holdings).getByText("NZD")).toBeInTheDocument();
 
     const requests = fetchMock.mock.calls.map(([input]) => input).filter((input): input is Request => input instanceof Request);
@@ -228,6 +301,9 @@ describe("AccountDetailPage", () => {
       if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
         return json({ items: [{ ...holding, quantity: posted ? 150 : 100 }] });
       }
+      if (url.includes("/currencies") && method === "GET") {
+        return json(currencyCatalog);
+      }
       if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
         return json({ ...account, cashBalance: posted ? 0.5 : 1250.5 });
       }
@@ -248,7 +324,7 @@ describe("AccountDetailPage", () => {
       </Provider>,
     );
 
-    expect(await screen.findByText("1250.5")).toBeInTheDocument();
+    expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("100")).toBeInTheDocument();
     const buy = screen.getByRole("link", { name: "Buy" });
     expect(buy).toHaveAttribute("href", `/accounts/${accountId}/transactions/new?type=Buy`);
@@ -267,9 +343,9 @@ describe("AccountDetailPage", () => {
       "href",
       `/transactions/${createdId}`,
     );
-    expect(screen.getByText("0.5")).toBeInTheDocument();
+    expect(screen.getByText("0.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("150")).toBeInTheDocument();
-    expect(screen.queryByText("1250.5")).not.toBeInTheDocument();
+    expect(screen.queryByText("1,250.50 NZD")).not.toBeInTheDocument();
     expect(screen.queryByText("100")).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
     expect(document.querySelector('input[type="password"]')).toBeNull();
@@ -338,6 +414,9 @@ describe("AccountDetailPage", () => {
       if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
         return json({ items: [{ ...holding, quantity: posted ? 60 : 100, cost: posted ? 3000 : 5000 }] });
       }
+      if (url.includes("/currencies") && method === "GET") {
+        return json(currencyCatalog);
+      }
       if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
         return json({ ...account, cashBalance: posted ? 2500.5 : 1250.5 });
       }
@@ -358,7 +437,7 @@ describe("AccountDetailPage", () => {
       </Provider>,
     );
 
-    expect(await screen.findByText("1250.5")).toBeInTheDocument();
+    expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("100")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: "Sell" }));
 
@@ -371,10 +450,10 @@ describe("AccountDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
-    expect(await screen.findByText("2500.5")).toBeInTheDocument();
+    expect(await screen.findByText("2,500.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("60")).toBeInTheDocument();
-    expect(screen.getByText("3000")).toBeInTheDocument();
-    expect(screen.queryByText("1250.5")).not.toBeInTheDocument();
+    expect(screen.getByText("3,000.00")).toBeInTheDocument();
+    expect(screen.queryByText("1,250.50 NZD")).not.toBeInTheDocument();
     expect(screen.queryByText("100")).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
 
@@ -427,7 +506,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
-    expect(await screen.findByText("1250.5")).toBeInTheDocument();
+    expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("No holdings.")).toBeInTheDocument();
   });
 
@@ -519,6 +598,9 @@ describe("AccountDetailPage", () => {
       if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
         return json({ items: [] });
       }
+      if (url.includes("/currencies") && method === "GET") {
+        return json(currencyCatalog);
+      }
       if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
         return json({ ...account, type: "Bank", cashBalance: posted ? 1330.5 : 1250.5 });
       }
@@ -555,7 +637,7 @@ describe("AccountDetailPage", () => {
       "href",
       `/transactions/${createdId}`,
     );
-    expect(screen.getByText("1330.5")).toBeInTheDocument();
+    expect(screen.getByText("1,330.50 NZD")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
 
     const post = fetchMock.mock.calls
@@ -669,7 +751,7 @@ describe("AccountDetailPage", () => {
     const activity = await screen.findByRole("table", { name: "Activity" });
     expect(within(activity).getByRole("columnheader", { name: "Amount" })).toBeInTheDocument();
     const row = within(activity).getByRole("row", { name: /InternalTransfer/ });
-    expect(row).toHaveTextContent("-500 NZD");
+    expect(row).toHaveTextContent("-500.00 NZD");
     expect(row).not.toHaveTextContent(/(^|[^-])500 NZD/);
   });
 
@@ -721,11 +803,11 @@ describe("AccountDetailPage", () => {
 
     const activity = await screen.findByRole("table", { name: "Activity" });
     const buy = within(activity).getByRole("row", { name: /Buy/ });
-    expect(buy).toHaveTextContent("-1260 NZD");
-    expect(buy).not.toHaveTextContent("-1250 NZD");
+    expect(buy).toHaveTextContent("-1,260.00 NZD");
+    expect(buy).not.toHaveTextContent("-1,250.00 NZD");
     expect(within(buy).getByText("incl. fee 10.00 NZD")).toBeInTheDocument();
     const sell = within(activity).getByRole("row", { name: /Sell/ });
-    expect(sell).toHaveTextContent("800 NZD");
+    expect(sell).toHaveTextContent("800.00 NZD");
     expect(sell).not.toHaveTextContent("incl. fee");
   });
 
@@ -1490,6 +1572,8 @@ describe("AccountDetailPage", () => {
     const fisher = within(table).getByText("FPH").closest("tr");
     expect(fisher).toHaveTextContent("—");
     expect(fisher).toHaveTextContent("40");
+    // adviser-portal-page-pass PP4: the target weight is a percentage.
+    expect(numericColumns(table)).toEqual(numericOnly(["Quantity", "Cost", "Target"]));
   });
 });
 

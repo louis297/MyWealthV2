@@ -98,15 +98,15 @@ export function AdvisoryScheduleDetailPage() {
           <Table aria-label="Bands">
             <TableHeader>
               <TableRow>
-                <TableHead>From</TableHead>
-                <TableHead>Rate a year</TableHead>
+                <TableHead numeric>From</TableHead>
+                <TableHead numeric>Rate a year</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {data.bands.map((band) => (
                 <TableRow key={band.from}>
-                  <TableCell>{formatMoney(band.from, data.currency, places)}</TableCell>
-                  <TableCell>{`${band.ratePercent}%`}</TableCell>
+                  <TableCell numeric>{formatMoney(band.from, data.currency, places)}</TableCell>
+                  <TableCell numeric>{`${band.ratePercent}%`}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
-import { DetailGrid, DetailItem, Messages, Muted, Page, PageHeading, recordLinkClass, Section } from "@/components/portal";
+import { DetailGrid, DetailItem, Messages, Muted, Page, PageHeading, recordLinkClass, Section, StatusBadge } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -12,7 +12,7 @@ import {
   useGetAdvisoryFeeChargeQuery,
   useWaiveAdvisoryFeeChargeMutation,
 } from "@/features/advisoryFees/advisoryFeesApi";
-import { chargeStatus } from "@/features/advisoryFees/chargeStatus";
+import { chargeStatus, chargeStatusTone } from "@/features/advisoryFees/chargeStatus";
 import { isNotFound } from "@/features/advisoryFees/problems";
 import { WaiveChargeDialog } from "@/features/advisoryFees/WaiveChargeDialog";
 import { problemErrors } from "@/features/fees/scheduleDraft";
@@ -133,7 +133,9 @@ export function AdvisoryFeeChargePage() {
                 {money(data.unpaidAmount)}
               </span>
             </DetailItem>
-            <DetailItem label="Status">{chargeStatus(data)}</DetailItem>
+            <DetailItem label="Status">
+              <StatusBadge status={chargeStatus(data)} tone={chargeStatusTone(chargeStatus(data))} />
+            </DetailItem>
             <DetailItem label="Charged at">{formatInstant(data.chargedAt)}</DetailItem>
             {canReadAdvisoryFeeRuns(role) ? (
               <DetailItem label="Run">
@@ -156,7 +158,7 @@ export function AdvisoryFeeChargePage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Booked at</TableHead>
-                    <TableHead>Amount</TableHead>
+                    <TableHead numeric>Amount</TableHead>
                     <TableHead>
                       <span className="sr-only">Transaction</span>
                     </TableHead>
@@ -168,7 +170,7 @@ export function AdvisoryFeeChargePage() {
                     .map((collection) => (
                       <TableRow key={collection.transactionId}>
                         <TableCell>{formatInstant(collection.bookedAt)}</TableCell>
-                        <TableCell>{money(collection.amount)}</TableCell>
+                        <TableCell numeric>{money(collection.amount)}</TableCell>
                         <TableCell>
                           <Link to={`/transactions/${collection.transactionId}`} className={recordLinkClass}>
                             View the transaction

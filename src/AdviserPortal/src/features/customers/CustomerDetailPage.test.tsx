@@ -7,6 +7,7 @@ import { CustomerDetailPage } from "@/features/customers/CustomerDetailPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const startLogin = vi.fn();
 
@@ -172,6 +173,9 @@ describe("CustomerDetailPage", () => {
       if (url.includes("/api/accounts") && method === "GET") {
         return json({ items: [account], page: 1, pageSize: 20, totalCount: 1 });
       }
+      if (url.includes("/currencies") && method === "GET") {
+        return json([{ code: "NZD", name: "New Zealand dollar", decimalPlaces: 2, isActive: true }]);
+      }
       if (url.endsWith(`/users/customers/${customerId}/net-worth`) && method === "GET") {
         return json(emptyNetWorth);
       }
@@ -186,7 +190,8 @@ describe("CustomerDetailPage", () => {
       "href",
       `/accounts/${accountId}`,
     );
-    expect(screen.getByText("1250.5")).toBeInTheDocument();
+    // adviser-portal-page-pass PP6: the table has a Currency column, so the cash balance has no code.
+    expect(await screen.findByText("1,250.50")).toBeInTheDocument();
     expect(screen.getByText("Bank")).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Custody" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "External" })).toBeInTheDocument();
@@ -212,6 +217,58 @@ describe("CustomerDetailPage", () => {
     expect(request!.headers.get("Authorization")).toBeNull();
     expect(request!.credentials).toBe("include");
     expect(document.querySelector('input[type="password"]')).toBeNull();
+  });
+
+  it("shows the status of the customer and of each account as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    renderDetail(user(), (url, method) => {
+      if (url.includes("/api/accounts") && method === "GET") {
+        const closed = { ...account, id: "dddddddd-dddd-dddd-dddd-dddddddddddd", name: "Old savings", status: "Closed" };
+        return json({ items: [account, closed], page: 1, pageSize: 20, totalCount: 2 });
+      }
+      if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
+        return json({ ...customer, status: "pendingActivation" });
+      }
+      return new Response("", { status: 404 });
+    });
+
+    expect(await screen.findByText("Old savings")).toBeInTheDocument();
+    expect(screen.getByText("pendingActivation")).toHaveAttribute("data-tone", "progress");
+    expect(screen.getByText("Open")).toHaveAttribute("data-tone", "done");
+    expect(screen.getByText("Closed")).toHaveAttribute("data-tone", "neutral");
+  });
+
+  it("has a numeric cell in the cash balance of the accounts table (adviser-portal-page-pass PP4)", async () => {
+    renderDetail(user(), (url, method) => {
+      if (url.includes("/api/accounts") && method === "GET") {
+        return json({ items: [account], page: 1, pageSize: 20, totalCount: 1 });
+      }
+      if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
+        return json(customer);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    const table = (await screen.findByRole("link", { name: "Everyday spending" })).closest("table") as HTMLElement;
+    expect(numericColumns(table)).toEqual(numericOnly(["Cash balance"]));
+  });
+
+  it("shows a Custodial account with the custody tag and an External one as text (adviser-portal-page-pass PP7)", async () => {
+    renderDetail(user(), (url, method) => {
+      if (url.includes("/api/accounts") && method === "GET") {
+        const custodial = { ...account, id: "dddddddd-dddd-dddd-dddd-dddddddddddd", name: "US shares", custodyMode: "Custodial" };
+        return json({ items: [custodial, account], page: 1, pageSize: 20, totalCount: 2 });
+      }
+      if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
+        return json(customer);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    const custodial = (await screen.findByRole("link", { name: "US shares" })).closest("tr") as HTMLElement;
+    const external = screen.getByRole("link", { name: "Everyday spending" }).closest("tr") as HTMLElement;
+    expect(within(custodial.children[2] as HTMLElement).getByText("Custodial")).toHaveAttribute("data-slot", "custody-tag");
+    expect(external.children[2].textContent).toBe("External");
+    expect(external.children[2].querySelector('[data-slot="custody-tag"]')).toBeNull();
   });
 
   it("stays on the URL and shows Not found for a missing customer", async () => {

@@ -72,9 +72,9 @@ export function LedgerReplayPage() {
                       <TableHead>Booked</TableHead>
                       <TableHead>Type</TableHead>
                       <TableHead>Transaction</TableHead>
-                      <TableHead>Quantity</TableHead>
-                      <TableHead>Cost before</TableHead>
-                      <TableHead>Cost after</TableHead>
+                      <TableHead numeric>Quantity</TableHead>
+                      <TableHead numeric>Cost before</TableHead>
+                      <TableHead numeric>Cost after</TableHead>
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -87,9 +87,9 @@ export function LedgerReplayPage() {
                             Open
                           </Link>
                         </TableCell>
-                        <TableCell>{quantity(leg.quantity)}</TableCell>
-                        <TableCell>{money(leg.costBefore, data.costCurrency)}</TableCell>
-                        <TableCell>{money(leg.costAfter, data.costCurrency)}</TableCell>
+                        <TableCell numeric>{quantity(leg.quantity)}</TableCell>
+                        <TableCell numeric>{money(leg.costBefore, data.costCurrency)}</TableCell>
+                        <TableCell numeric>{money(leg.costAfter, data.costCurrency)}</TableCell>
                       </TableRow>
                     ))}
                   </TableBody>

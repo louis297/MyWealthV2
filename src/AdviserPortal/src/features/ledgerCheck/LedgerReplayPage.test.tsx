@@ -4,6 +4,7 @@ import { LedgerReplayPage } from "@/features/ledgerCheck/LedgerReplayPage";
 import { bbb, e2, replayItem } from "@/features/ledgerCheck/ledgerFixtures";
 import type { LedgerReplayItem } from "@/features/ledgerCheck/ledgerApi";
 import { feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const id = "r1111111-1111-1111-1111-111111111111";
 
@@ -65,6 +66,13 @@ describe("LedgerReplayPage", () => {
     );
     expect(screen.getByRole("link", { name: "Ledger replay records" })).toHaveAttribute("href", "/ledger-replays");
     expect(screen.queryByRole("link", { name: "Open the transaction" })).not.toBeInTheDocument();
+  });
+
+  it("has numeric cells in the quantity and the costs of the restated legs (adviser-portal-page-pass PP4)", async () => {
+    renderPage(server(replayItem()));
+
+    const legs = await screen.findByRole("table", { name: "Restated legs" });
+    expect(numericColumns(legs)).toEqual(numericOnly(["Quantity", "Cost before", "Cost after"]));
   });
 
   it("links an entry to the Transaction that caused it and names the person (LC15)", async () => {

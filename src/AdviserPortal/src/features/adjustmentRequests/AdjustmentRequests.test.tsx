@@ -8,6 +8,7 @@ import { TransactionDetailPage } from "@/features/transactions/TransactionDetail
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -115,6 +116,35 @@ describe("AdjustmentsListPage (adjustment-review D103)", () => {
     expect(await within(table).findByText("Managed portfolio")).toBeInTheDocument();
     expect(within(table).getByRole("link", { name: /2026/ })).toHaveAttribute("href", `/adjustments/${requestId}`);
     expect(new URL(requestsTo(requests, "GET", "/adjustment-requests")[0].url).searchParams.get("status")).toBe("Requested");
+  });
+
+  it("shows the status of each request as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    const statuses = ["Requested", "Approved", "Rejected", "Cancelled"];
+    renderFees(me, routes, "/adjustments", (request) =>
+      new URL(request.url).pathname === "/api/adjustment-requests"
+        ? page(statuses.map((status, index) => adjustment({ id: `99999999-0000-0000-0000-00000000010${index}`, status })))
+        : serve(request));
+
+    const table = await screen.findByRole("table", { name: "Adjustments" });
+    expect(await within(table).findByText("Waiting for approval")).toHaveAttribute("data-tone", "attention");
+    expect(within(table).getByText("Approved")).toHaveAttribute("data-tone", "done");
+    expect(within(table).getByText("Rejected")).toHaveAttribute("data-tone", "failed");
+    expect(within(table).getByText("Cancelled")).toHaveAttribute("data-tone", "neutral");
+  });
+
+  it("has a numeric cell in the cash (adviser-portal-page-pass PP4)", async () => {
+    renderFees(me, routes, "/adjustments", serve);
+
+    const table = await screen.findByRole("table", { name: "Adjustments" });
+    await within(table).findByText("Waiting for approval");
+    expect(numericColumns(table)).toEqual(numericOnly(["Cash"]));
+  });
+
+  it("writes the cash with the decimal places of its currency (adviser-portal-page-pass PP6)", async () => {
+    renderFees(me, routes, "/adjustments", serve);
+
+    const table = await screen.findByRole("table", { name: "Adjustments" });
+    expect(await within(table).findByText("-0.60 USD")).toBeInTheDocument();
   });
 
   it("filters by status, and All sends none", async () => {

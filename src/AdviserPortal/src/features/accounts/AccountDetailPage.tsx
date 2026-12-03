@@ -18,6 +18,7 @@ import {
   Section,
   SelectField,
   StatusBadge,
+  CustodyTag,
 } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -52,7 +53,7 @@ import { shortDay } from "@/features/orders/orderLabels";
 import { rateLine } from "@/features/transactions/fxFormat";
 import { canReverse, ListReverseAction, transactionTypeLabel } from "@/features/transactions/ReverseTransactionButton";
 import { type TransactionCash, useGetTransactionsQuery } from "@/features/transactions/transactionsApi";
-import { formatMoney, sumAmounts } from "@/shared/format/money";
+import { formatAmount, formatMoney, sumAmounts } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 import { BookedAtCell } from "@/features/transactions/BookedAtCell";
 import { accruedInterestNote } from "@/features/interest/interestText";
@@ -60,6 +61,7 @@ import { AdvisoryFeeSection } from "@/features/advisoryFees/AdvisoryFeeSection";
 import { availableBelowZeroLine } from "@/features/advisoryFees/advisoryFeeText";
 import { useGetAccountClosureQuery } from "@/features/advisoryFees/advisoryFeesApi";
 import { cn } from "cn";
+import { accountStatusTone } from "@/features/accounts/accountStatus";
 
 function isStatus(error: unknown, status: number) {
   return typeof error === "object" && error !== null && "status" in error && error.status === status;
@@ -104,7 +106,7 @@ function ActivityAmount({
   const taxes = legs.filter((leg) => leg.role === "Tax");
   return (
     <>
-      {`${sumAmounts(legs.map((leg) => leg.amount))} ${currency}`}
+      {formatMoney(sumAmounts(legs.map((leg) => leg.amount)), currency, decimalPlaces)}
       {feeLine && fees.length > 0 ? (
         <p className="text-muted-foreground text-xs">
           {`incl. fee ${formatMoney(Math.abs(sumAmounts(fees.map((leg) => leg.amount))), currency, decimalPlaces)}`}
@@ -278,6 +280,7 @@ export function AccountDetailPage() {
   const weights = new Map((targetPortfolio.data?.lines ?? []).map((line) => [line.instrumentId, line.targetWeight]));
   const catalogById = new Map((catalog.data?.items ?? []).map((item) => [item.id, item]));
   const held = new Set(items.map((item) => item.instrumentId));
+  const placesOf = (code: string) => currencies.data?.find((currency) => currency.code === code)?.decimalPlaces;
   const holdingRows = [
     ...items.map((item) => ({
       key: item.id,
@@ -286,7 +289,7 @@ export function AccountDetailPage() {
       quantity: String(item.quantity),
       reserved: item.reservedQuantity ?? 0,
       unsettled: item.unsettledQuantity ?? 0,
-      cost: String(item.cost),
+      cost: formatAmount(item.cost, placesOf(item.costCurrency)),
       costCurrency: item.costCurrency,
       target: weights.has(item.instrumentId) ? String(weights.get(item.instrumentId)) : "—",
     })),
@@ -451,12 +454,14 @@ export function AccountDetailPage() {
         <CardContent>
           <DetailGrid>
             <DetailItem label="Type">{data.type}</DetailItem>
-            <DetailItem label="Custody">{data.custodyMode}</DetailItem>
+            <DetailItem label="Custody">
+              <CustodyTag custodyMode={data.custodyMode} />
+            </DetailItem>
             <DetailItem label="Currency">{data.currency}</DetailItem>
             <DetailItem label="Status">
-              <StatusBadge status={data.status} />
+              <StatusBadge status={data.status} tone={accountStatusTone(data.status)} />
             </DetailItem>
-            <DetailItem label={isCustodial(data) ? "Cash" : "Cash balance"}>{data.cashBalance}</DetailItem>
+            <DetailItem label={isCustodial(data) ? "Cash" : "Cash balance"}>{formatMoney(data.cashBalance, data.currency, places)}</DetailItem>
             {isCustodial(data) && (data.reservedCash ?? 0) !== 0 ? (
               // D69: withdrawals and orders.
               <DetailItem label="Reserved">{formatMoney(data.reservedCash ?? 0, data.currency, places)}</DetailItem>
@@ -586,10 +591,10 @@ export function AccountDetailPage() {
                   <TableRow>
                     <TableHead>Symbol</TableHead>
                     <TableHead>Name</TableHead>
-                    <TableHead>Quantity</TableHead>
-                    <TableHead>Cost</TableHead>
+                    <TableHead numeric>Quantity</TableHead>
+                    <TableHead numeric>Cost</TableHead>
                     <TableHead>Cost currency</TableHead>
-                    {locked ? <TableHead>Target</TableHead> : null}
+                    {locked ? <TableHead numeric>Target</TableHead> : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -600,23 +605,23 @@ export function AccountDetailPage() {
                     quantity: String(item.quantity),
                     reserved: item.reservedQuantity ?? 0,
                     unsettled: item.unsettledQuantity ?? 0,
-                    cost: String(item.cost),
+                    cost: formatAmount(item.cost, placesOf(item.costCurrency)),
                     costCurrency: item.costCurrency,
                     target: "",
                   }))).map((item) => (
                     <TableRow key={item.key}>
                       <TableCell>{item.symbol}</TableCell>
                       <TableCell>{item.name}</TableCell>
-                      <TableCell>
+                      <TableCell numeric>
                         {item.quantity}
                         {/* D69: the part live sell orders reserve. */}
                         {item.reserved > 0 ? <p className="text-muted-foreground text-xs">{`${item.reserved} reserved`}</p> : null}
                         {/* in-kind-transfers D86: bought and not settled yet. */}
                         {item.unsettled > 0 ? <p className="text-muted-foreground text-xs">{`${item.unsettled} not settled`}</p> : null}
                       </TableCell>
-                      <TableCell>{item.cost}</TableCell>
+                      <TableCell numeric>{item.cost}</TableCell>
                       <TableCell>{item.costCurrency}</TableCell>
-                      {locked ? <TableCell>{item.target}</TableCell> : null}
+                      {locked ? <TableCell numeric>{item.target}</TableCell> : null}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -640,7 +645,7 @@ export function AccountDetailPage() {
                     <TableHead>Transaction</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Booked at</TableHead>
-                    <TableHead>Amount</TableHead>
+                    <TableHead numeric>Amount</TableHead>
                     <TableHead>
                       <span className="sr-only">Actions</span>
                     </TableHead>
@@ -658,7 +663,7 @@ export function AccountDetailPage() {
                       <TableCell>
                         <BookedAtCell item={item} />
                       </TableCell>
-                      <TableCell>
+                      <TableCell numeric>
                         <ActivityAmount
                           legs={item.cash.filter((leg) => leg.accountId === data.id)}
                           decimalPlaces={currencies.data?.find((currency) => currency.code === data.currency)?.decimalPlaces}

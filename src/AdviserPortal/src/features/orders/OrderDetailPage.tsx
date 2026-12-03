@@ -145,8 +145,8 @@ export function OrderDetailPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Trade date</TableHead>
-                    <TableHead>Quantity</TableHead>
-                    <TableHead>Price</TableHead>
+                    <TableHead numeric>Quantity</TableHead>
+                    <TableHead numeric>Price</TableHead>
                     <TableHead>Settlement</TableHead>
                     <TableHead>Contract note</TableHead>
                     <TableHead>Status</TableHead>
@@ -156,8 +156,8 @@ export function OrderDetailPage() {
                   {fills.map((fill) => (
                     <TableRow key={fill.id}>
                       <TableCell className={fill.break ? "line-through" : undefined}>{fill.tradeDate}</TableCell>
-                      <TableCell className={fill.break ? "line-through" : undefined}>{fill.quantity}</TableCell>
-                      <TableCell className={fill.break ? "line-through" : undefined}>{formatAmount(fill.price, 2)}</TableCell>
+                      <TableCell numeric className={fill.break ? "line-through" : undefined}>{fill.quantity}</TableCell>
+                      <TableCell numeric className={fill.break ? "line-through" : undefined}>{formatAmount(fill.price, 2)}</TableCell>
                       <TableCell>{fill.break ? "—" : settlementLabel(fill.settlementDate, fill.settledAt)}</TableCell>
                       <TableCell>{fill.brokerReference ?? "—"}</TableCell>
                       <TableCell>

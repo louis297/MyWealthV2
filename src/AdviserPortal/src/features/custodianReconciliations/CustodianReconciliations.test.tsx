@@ -4,6 +4,7 @@ import { CustodianReconciliationDetailPage } from "@/features/custodianReconcili
 import { CustodianReconciliationHistoryPage } from "@/features/custodianReconciliations/CustodianReconciliationHistoryPage";
 import { CustodianReconciliationOverviewPage } from "@/features/custodianReconciliations/CustodianReconciliationOverviewPage";
 import { feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const runId = "66666666-0000-0000-0000-000000000001";
 const safekeepingId = "55555555-0000-0000-0000-000000000001";
@@ -93,6 +94,22 @@ describe("CustodianReconciliationOverviewPage (in-kind-transfers D91)", () => {
     expect(JSON.parse(await requestsTo(requests, "POST", "/custodian-reconciliations")[0].text())).toEqual({ safekeepingAccountId: safekeepingId });
   });
 
+  it("shows the status of each last run as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    const other = (n: number, status: string) => ({
+      safekeepingAccount: { ...safekeeping, id: `55555555-0000-0000-0000-00000000010${n}`, accountNumber: `SIM-${status}` },
+      custodianFeed: null,
+      latest: { ...listItem, id: `66666666-0000-0000-0000-00000000010${n}`, status, breakCount: 0 },
+    });
+    renderFees(feeUser(), routes, "/custodian-reconciliations", (request) =>
+      new URL(request.url).pathname === "/api/custodian-reconciliations/overview"
+        ? page([{ safekeepingAccount: safekeeping, custodianFeed: null, latest: listItem }, other(1, "Agreed"), other(2, "NoPositions")])
+        : undefined);
+
+    expect(await screen.findByText("2 breaks")).toHaveAttribute("data-tone", "attention");
+    expect(screen.getByText("Agreed")).toHaveAttribute("data-tone", "done");
+    expect(screen.getByText("No positions yet")).toHaveAttribute("data-tone", "progress");
+  });
+
   it("tells a firm with no safekeeping account that holdings are not checked", async () => {
     renderFees(feeUser(), routes, "/custodian-reconciliations", (request) =>
       new URL(request.url).pathname === "/api/custodian-reconciliations/overview" ? page([]) : undefined);
@@ -103,6 +120,15 @@ describe("CustodianReconciliationOverviewPage (in-kind-transfers D91)", () => {
 
 describe("CustodianReconciliationDetailPage (in-kind-transfers D92)", () => {
   beforeEach(() => stubBrowser(`/custodian-reconciliations/${runId}`));
+
+  it("has numeric cells in the quantities of each group (adviser-portal-page-pass PP4)", async () => {
+    renderFees(feeUser(), [{ path: "/custodian-reconciliations/:id", element: <CustodianReconciliationDetailPage /> }],
+      `/custodian-reconciliations/${runId}`, (request) =>
+        new URL(request.url).pathname === `/api/custodian-reconciliations/${runId}` ? json(run) : undefined);
+
+    const row = (await screen.findByText("BETA.SIM")).closest("tr") as HTMLElement;
+    expect(numericColumns(row.closest("table") as HTMLElement)).toEqual(numericOnly(["At the custodian", "On the platform", "Difference"]));
+  });
 
   it("groups the lines and explains the components that are not 0", async () => {
     renderFees(feeUser(), [{ path: "/custodian-reconciliations/:id", element: <CustodianReconciliationDetailPage /> }],

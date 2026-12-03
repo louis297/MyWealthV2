@@ -69,6 +69,18 @@ function requestedUrls(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
   });
 }
 
+const currencyCatalog = [
+  { code: "NZD", name: "New Zealand dollar", decimalPlaces: 2, isActive: true },
+  { code: "USD", name: "US dollar", decimalPlaces: 2, isActive: true },
+];
+
+function currenciesAnswer(input: RequestInfo | URL) {
+  const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+  return url.includes("/currencies")
+    ? new Response(JSON.stringify(currencyCatalog), { status: 200, headers: { "Content-Type": "application/json" } })
+    : undefined;
+}
+
 function renderList(me: CurrentUser, path = "/transactions", status = 200, items: unknown[] = [transaction]) {
   const store = configureStore({
     reducer: {
@@ -80,7 +92,8 @@ function renderList(me: CurrentUser, path = "/transactions", status = 200, items
   store.dispatch(setCurrentUser(me));
 
   const fetchMock = vi.mocked(fetch);
-  fetchMock.mockImplementation(async () =>
+  fetchMock.mockImplementation(async (input) =>
+    currenciesAnswer(input) ??
     new Response(
       status === 200
         ? JSON.stringify({ items, page: 1, pageSize: 20, totalCount: items.length })
@@ -129,8 +142,8 @@ describe("TransactionsListPage", () => {
     expect(screen.getByText("2026-10-11 10:00")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: accountId })).toHaveAttribute("href", `/accounts/${accountId}`);
     expect(screen.getByRole("link", { name: customerId })).toHaveAttribute("href", `/customers/${customerId}`);
-    expect(screen.getByText("-1250 NZD")).toBeInTheDocument();
-    expect(screen.getByText("50 750 USD")).toBeInTheDocument();
+    expect(await screen.findByText("-1,250.00 NZD")).toBeInTheDocument();
+    expect(screen.getByText("50 750.00 USD")).toBeInTheDocument();
     expect(screen.getByText("Parcel")).toBeInTheDocument();
     expect(screen.getByText("1 / 1")).toBeInTheDocument();
     expect(document.querySelector('input[type="password"]')).toBeNull();
@@ -160,7 +173,8 @@ describe("TransactionsListPage", () => {
       middleware: (getDefault) => getDefault().concat(api.middleware),
     });
     store.dispatch(setCurrentUser(user()));
-    vi.mocked(fetch).mockImplementation(async () =>
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      currenciesAnswer(input) ??
       new Response(
         JSON.stringify({
           items: [
@@ -195,7 +209,7 @@ describe("TransactionsListPage", () => {
     expect(screen.getByRole("link", { name: accountId })).toHaveAttribute("href", `/accounts/${accountId}`);
     expect(screen.getByRole("link", { name: otherAccountId })).toHaveAttribute("href", `/accounts/${otherAccountId}`);
     expect(screen.getByRole("link", { name: otherCustomerId })).toHaveAttribute("href", `/customers/${otherCustomerId}`);
-    expect(screen.getByText("-50 NZD, 50 NZD")).toBeInTheDocument();
+    expect(await screen.findByText("-50.00 NZD, 50.00 NZD")).toBeInTheDocument();
   });
 
   it("uses the same unscoped list for an Adviser", async () => {
@@ -254,7 +268,8 @@ describe("TransactionsListPage", () => {
       middleware: (getDefault) => getDefault().concat(api.middleware),
     });
     store.dispatch(setCurrentUser(user()));
-    vi.mocked(fetch).mockImplementation(async () =>
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      currenciesAnswer(input) ??
       new Response(
         JSON.stringify({
           items: [
@@ -372,7 +387,7 @@ describe("TransactionsListPage", () => {
       },
     ]);
 
-    expect(await screen.findByText("-1250 NZD, fee -10 NZD")).toBeInTheDocument();
+    expect(await screen.findByText("-1,250.00 NZD, fee -10.00 NZD")).toBeInTheDocument();
   });
 });
 

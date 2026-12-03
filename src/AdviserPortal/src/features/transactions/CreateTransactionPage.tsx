@@ -23,6 +23,8 @@ import {
   type TaxRowErrors,
 } from "@/features/transactions/TaxRowsInput";
 import { toUtcIso } from "@/shared/time/instant";
+import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
+import { formatMoney } from "@/shared/format/money";
 
 const securityTypes = ["Buy", "Sell", "StockIn", "StockOut", "Split", "Bonus", "Scrip"] as const;
 // D53 (account-closure R23): CloseOut is not offered; on a Custodial account the account closure writes off a remainder.
@@ -181,6 +183,7 @@ export function CreateTransactionPage() {
   const [paymentDate, setPaymentDate] = useState("");
   const [dividendErrors, setDividendErrors] = useState<DividendFieldErrors>({});
   const account = useGetAccountQuery(accountId ?? "", { skip: !accountId });
+  const currencies = useGetCurrenciesQuery();
   const custodial = isCustodial(account.data);
   const assignment = useGetAccountPortfolioQuery(accountId ?? "", { skip: !accountId });
   const holdings = useGetAccountHoldingsQuery(accountId ?? "", { skip: !accountId });
@@ -400,7 +403,14 @@ export function CreateTransactionPage() {
       <PageHeading title="New transaction" />
       {account.data ? (
         <p className="text-sm">
-          Cash balance <span>{account.data.cashBalance}</span>
+          Cash balance{" "}
+          <span>
+            {formatMoney(
+              account.data.cashBalance,
+              account.data.currency,
+              currencies.data?.find((currency) => currency.code === account.data?.currency)?.decimalPlaces,
+            )}
+          </span>
         </p>
       ) : null}
       {(holdings.data?.items ?? []).map((item) => (

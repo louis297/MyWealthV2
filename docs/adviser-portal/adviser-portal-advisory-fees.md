@@ -54,7 +54,7 @@ Notes from landing:
 - `features/fees/FeesTabs.tsx` is the tab row of FA1, a row of links on both tabs. `bandsText` says "on any value" for one band of an advisory fee schedule.
 - `advisoryFeeEstimate` in `features/accounts/custodyRules.ts` is the estimate of FA30, worked out in units of 0.00000001.
 - The other pages changed in place: `AccountDetailPage.tsx` (FA18, FA26, FA33), `WithdrawableCash.tsx` and `PlaceOrderPage.tsx` (FA28), `AccountsListPage.tsx` (FA29), `CloseAccountPage.tsx` (FA30–FA32), `TransactionDetailPage.tsx`, `TransactionsListPage.tsx` and `ReverseTransactionButton.tsx` (FA26, FA27), `bankReconciliationLabels.ts` (FA34).
-- The transactions list prints the Cash column as before, so an advisory fee collection reads "fee -400 NZD" there.
+- The transactions list writes each leg of the Cash column in the format of the portal ([adviser-portal-page-pass.md](adviser-portal-page-pass.md) PP6), so an advisory fee collection reads "fee -400.00 NZD" there.
 - Tests: the files `*.test.tsx` in `features/advisoryFees/`, one per group of FA rows, and two rows of `app/router.test.tsx` (FA4).
 
 Backend prerequisites (landed):
@@ -284,6 +284,8 @@ The page title is "Advisory fee", with the account's name as a link back to `/ac
 | Part paid, rest waived | `unpaidAmount` 0, and both others above 0 |
 | Part paid | `unpaidAmount` above 0 and `collectedAmount` above 0 |
 | Unpaid | `unpaidAmount` above 0 and `collectedAmount` 0 |
+
+The status is a status badge with its word and the tone of [adviser-portal-page-pass.md](adviser-portal-page-pass.md), "Tones" (PP3), on this table and on the charge page.
 
 A checkbox "Unpaid only" sends `unpaid=true`. With no charge: "No advisory fee has been billed on this account yet."
 
@@ -571,3 +573,5 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-12-03 | [adviser-portal-accounts-list](adviser-portal-accounts-list.md) | Accounts list: the checkbox is one of the filters of the page, the list opens on the Open accounts, and the sentence with no row is the first case of "No row" |
 | 2026-12-03 | [adviser-portal-place-order](adviser-portal-place-order.md) | Forms that show available cash, Place order: the unpaid fee is also a row of the Cash card; FA28 keeps its text |
+| 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | The advisory fee of an account: the status of a charge is a status badge with its tone |
+| 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | The implementation note on the transactions list: an advisory fee collection reads "fee -400.00 NZD" in the Cash column |

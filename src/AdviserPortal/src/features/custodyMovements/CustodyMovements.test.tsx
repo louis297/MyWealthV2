@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CustodyMovementsPage } from "@/features/custodyMovements/CustodyMovementsPage";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const movementId = "88888888-0000-0000-0000-000000000001";
 const transferId = "99999999-0000-0000-0000-000000000001";
@@ -67,6 +68,28 @@ describe("CustodyMovementsPage (in-kind-transfers D90)", () => {
     expect(within(table).getByText("ZZZ USD")).toBeInTheDocument();
     expect(within(table).getByText("Kind not supported")).toBeInTheDocument();
     expect(new URL(requestsTo(requests, "GET", "/custody-movements")[0].url).searchParams.get("status")).toBe("Unmatched");
+  });
+
+  it("shows the status of each movement as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    const statuses = ["Unmatched", "Received", "Matched", "Ignored"];
+    renderFees(feeUser(), routes, "/custody-movements", serve(statuses.map((status, index) =>
+      movement({ id: `88888888-0000-0000-0000-00000000010${index}`, symbol: `SYM${index}`, instrument: null, status }))));
+
+    const table = await screen.findByRole("table", { name: "Custody movements" });
+    const badge = async (index: number, word: string) =>
+      within((await within(table).findByText(`SYM${index} USD`)).closest("tr") as HTMLElement).getByText(word);
+    expect(await badge(0, "In suspense")).toHaveAttribute("data-tone", "attention");
+    expect(await badge(1, "Received")).toHaveAttribute("data-tone", "progress");
+    expect(await badge(2, "Matched")).toHaveAttribute("data-tone", "done");
+    expect(await badge(3, "Ignored")).toHaveAttribute("data-tone", "neutral");
+  });
+
+  it("has a numeric cell in the quantity (adviser-portal-page-pass PP4)", async () => {
+    renderFees(feeUser(), routes, "/custody-movements", serve([movement()]));
+
+    const table = await screen.findByRole("table", { name: "Custody movements" });
+    await within(table).findByText("VTI");
+    expect(numericColumns(table)).toEqual(numericOnly(["Quantity"]));
   });
 
   it("ignores a movement with a required note, showing the hint of its reason", async () => {

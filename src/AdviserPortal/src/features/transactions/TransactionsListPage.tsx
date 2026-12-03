@@ -24,9 +24,9 @@ function isNotFound(error: unknown) {
 }
 
 /** One entry per visible cash leg; a `Fee` leg is labelled "fee" (adviser-portal-fees F13), a `Tax` leg "tax" (D61). */
-function cashText(cash: TransactionCash[]) {
+function cashText(cash: TransactionCash[], places: (code: string) => number | undefined) {
   return cash
-    .map((leg) => `${leg.role === "Fee" ? "fee " : leg.role === "Tax" ? "tax " : ""}${leg.amount} ${leg.currency}`)
+    .map((leg) => `${leg.role === "Fee" ? "fee " : leg.role === "Tax" ? "tax " : ""}${formatMoney(leg.amount, leg.currency, places(leg.currency))}`)
     .join(", ");
 }
 
@@ -45,8 +45,9 @@ function TaxedCash({ cash, places }: { cash: TransactionCash[]; places: (code: s
   );
 }
 
-function securityText(security: TransactionSecurity[]) {
-  return security.map((leg) => `${leg.quantity} ${leg.cost} ${leg.costCurrency}`).join(", ");
+/** adviser-portal-page-pass PP6: the quantity as sent, the cost in the format of its currency. */
+function securityText(security: TransactionSecurity[], places: (code: string) => number | undefined) {
+  return security.map((leg) => `${leg.quantity} ${formatMoney(leg.cost, leg.costCurrency, places(leg.costCurrency))}`).join(", ");
 }
 
 /** Distinct leg accounts and customers, in leg order. */
@@ -154,13 +155,13 @@ export function TransactionsListPage() {
                       <TableCell>
                         {item.cash.some((leg) => leg.role === "Tax")
                           ? <TaxedCash cash={item.cash} places={places} />
-                          : cashText(item.cash)}
+                          : cashText(item.cash, places)}
                         {/* D74: a fill that has not settled. */}
                         {item.execution && !item.execution.settledAt ? (
                           <p className="text-muted-foreground text-xs">{`Settles ${shortDay(item.execution.settlementDate)}`}</p>
                         ) : null}
                       </TableCell>
-                      <TableCell>{securityText(item.security)}</TableCell>
+                      <TableCell>{securityText(item.security, places)}</TableCell>
                       <TableCell>{item.memo ?? ""}</TableCell>
                       <TableCell className="whitespace-normal">
                         {canReverse(item) ? <ListReverseAction item={item} /> : null}

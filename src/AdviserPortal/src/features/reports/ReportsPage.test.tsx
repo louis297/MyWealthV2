@@ -833,3 +833,44 @@ describe("ReportsPage Adviser Balances for a past date (D110)", () => {
     expect(await screen.findByText("At the end of 2026-03-11")).toBeInTheDocument();
   });
 });
+
+describe("ReportsPage status of a run (adviser-portal-page-pass PP2, PP3)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  it("shows the status of each run as a status badge with its tone", async () => {
+    const run = (id: string, status: string) => ({
+      id,
+      reportId: adviserBalances.id,
+      status,
+      triggerKind: "Manual",
+      created: "2026-10-16T08:30:00+00:00",
+      parameters: {},
+    });
+    renderReports(user(), (url, method) => {
+      if (url.includes("/reports/executions") && method === "GET") {
+        const items = [
+          run("e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1", "Queued"),
+          run("e2e2e2e2-e2e2-e2e2-e2e2-e2e2e2e2e2e2", "Succeeded"),
+          run("e3e3e3e3-e3e3-e3e3-e3e3-e3e3e3e3e3e3", "Failed"),
+        ];
+        return json({ items, page: 1, pageSize: 20, totalCount: 3 });
+      }
+      if (url.includes("/api/reports") && method === "GET") {
+        return json([adviserBalances]);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    openTab("History");
+    expect(await screen.findByText("Queued")).toHaveAttribute("data-tone", "progress");
+    expect(screen.getByText("Succeeded")).toHaveAttribute("data-tone", "done");
+    expect(screen.getByText("Failed")).toHaveAttribute("data-tone", "failed");
+  });
+});

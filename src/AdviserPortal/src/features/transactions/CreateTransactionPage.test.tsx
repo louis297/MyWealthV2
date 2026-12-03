@@ -116,6 +116,9 @@ function renderForm(
     if (url.includes("/instruments") && method === "GET") {
       return json({ items: [instrument, localInstrument], page: 1, pageSize: 100, totalCount: 2 });
     }
+    if (url.includes("/currencies") && method === "GET") {
+      return json([{ code: "NZD", name: "New Zealand dollar", decimalPlaces: 2, isActive: true }]);
+    }
     if (url.endsWith(`/accounts/${accountId}/portfolio`) && method === "GET") {
       return assigned
         ? json({
@@ -198,6 +201,13 @@ describe("CreateTransactionPage", () => {
       href: `http://localhost:3000/accounts/${accountId}/transactions/new`,
       assign: vi.fn(),
     });
+  });
+
+  it("shows the cash balance with the decimal places of the account's currency (adviser-portal-page-pass PP6)", async () => {
+    renderForm();
+
+    expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
+    expect(screen.getByText("100")).toBeInTheDocument();
   });
 
   it("posts an External Buy with the executed price, the fee and the FX rate and returns to the account (D22)", async () => {
@@ -341,7 +351,7 @@ describe("CreateTransactionPage", () => {
   it("keeps the original cash and quantity when a Sell is rejected", async () => {
     const { router } = renderForm(user(), 400, "Quantity cannot exceed the holding quantity.");
 
-    expect(await screen.findByText("1250.5")).toBeInTheDocument();
+    expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("100")).toBeInTheDocument();
     await chooseOption("Type", "Sell");
     await chooseOption("Instrument", "DEMO Demo Fund");
@@ -354,7 +364,7 @@ describe("CreateTransactionPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
     expect(await screen.findByText("Quantity cannot exceed the holding quantity.")).toBeInTheDocument();
-    expect(screen.getByText("1250.5")).toBeInTheDocument();
+    expect(screen.getByText("1,250.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("100")).toBeInTheDocument();
     expect(screen.queryByText("account detail")).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}/transactions/new`);
@@ -695,7 +705,7 @@ describe("CreateTransactionPage", () => {
       "?type=TransferOut",
     );
 
-    expect(await screen.findByText("1250.5")).toBeInTheDocument();
+    expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
     fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "-2000" } });
     fireEvent.change(screen.getByLabelText("Booked at"), {
       target: { value: "2026-10-12T09:30" },
@@ -703,7 +713,7 @@ describe("CreateTransactionPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
     expect(await screen.findByText("Cash balance cannot become negative.")).toBeInTheDocument();
-    expect(screen.getByText("1250.5")).toBeInTheDocument();
+    expect(screen.getByText("1,250.50 NZD")).toBeInTheDocument();
     expect(screen.queryByText("account detail")).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}/transactions/new`);
     const body = await postedBody(fetchMock);

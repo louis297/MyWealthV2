@@ -11,7 +11,7 @@ import {
   useDeleteInterestRateScheduleMutation,
   useGetAllInterestRateSchedulesQuery,
 } from "@/features/interest/interestApi";
-import { inEffectRateMessage, rateBandsText, ratesHelp } from "@/features/interest/interestText";
+import { inEffectRateMessage, interestRateStateTone, rateBandsText, ratesHelp } from "@/features/interest/interestText";
 import { canManageInterestRates, canReadInterestRuns } from "@/features/session/roles";
 import { problemMessages } from "@/features/statementLines/statementLineLabels";
 import { cn } from "cn";
@@ -99,7 +99,7 @@ export function InterestRatesPage() {
                       <TableCell>{`${row.effectiveFrom} UTC`}</TableCell>
                       <TableCell>{rateBandsText(row.bands, places.get(currency))}</TableCell>
                       <TableCell>
-                        <StatusBadge status={row.inEffect ? "In effect" : `Starts ${row.effectiveFrom}`} />
+                        <StatusBadge status={row.inEffect ? "In effect" : `Starts ${row.effectiveFrom}`} tone={interestRateStateTone(row.inEffect)} />
                       </TableCell>
                       {manage ? (
                         <TableCell>

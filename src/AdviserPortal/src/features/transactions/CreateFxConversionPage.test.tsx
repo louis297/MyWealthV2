@@ -458,7 +458,7 @@ describe("CreateFxConversionPage", () => {
 
     fireEvent.click(screen.getByRole("button", { name: "Review conversion" }));
     expect(
-      await screen.findByText("Convert 1000.00 NZD from Ned bank to 600.00 USD in Ned USD at 1 NZD = 0.6 USD (as of 2026-11-09)"),
+      await screen.findByText("Convert 1,000.00 NZD from Ned bank to 600.00 USD in Ned USD at 1 NZD = 0.6 USD (as of 2026-11-09)"),
     ).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Confirm conversion" }));
 

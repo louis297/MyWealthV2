@@ -4,6 +4,7 @@ import { AccountValuationPage } from "@/features/accountValuation/AccountValuati
 import type { AccountValuation, StoredValuationOfDay, ValuationHolding } from "@/features/accounts/accountsApi";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 import type { CurrentUser } from "@/features/session/sessionSlice";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const pagePath = `/accounts/${accountId}/valuation`;
@@ -425,6 +426,15 @@ describe("AccountValuationPage", () => {
         "10.00 USD",
         "306.00 USD",
       ]);
+    });
+
+    it("has numeric cells in the columns of figures of the holdings (adviser-portal-page-pass PP4)", async () => {
+      renderPage(`${pagePath}?date=2026-03-20`, server(answers(e1())));
+
+      await waitFor(() => expect(total("Total")).toBe("5,506.00 USD"));
+      expect(numericColumns(screen.getByRole("table", { name: "Holdings" }))).toEqual(
+        numericOnly(["Quantity", "Price", "Value (USD)", "Cost", "Average cost", "Unrealised gain"]),
+      );
     });
 
     it("works a stored day out from the ledger with no sentence about a transaction entered later, and goes back (SD6)", async () => {

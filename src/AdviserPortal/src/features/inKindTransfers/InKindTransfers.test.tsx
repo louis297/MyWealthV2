@@ -9,6 +9,7 @@ import { TransactionDetailPage } from "@/features/transactions/TransactionDetail
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -254,6 +255,50 @@ describe("TransfersListPage (in-kind-transfers D88)", () => {
     expect(within(table).getByText("With the custodian")).toBeInTheDocument();
     expect(within(table).getAllByText("Harbour Brokers")).toHaveLength(2);
     expect(new URL(requestsTo(requests, "GET", "/in-kind-transfers")[0].url).searchParams.get("status")).toBe("Requested,Approved,Sent");
+  });
+});
+
+describe("TransfersListPage tones (adviser-portal-page-pass PP2)", () => {
+  const routes = [{ path: "/transfers", element: <TransfersListPage /> }];
+
+  beforeEach(() => stubBrowser("/transfers"));
+
+  it("has a numeric cell in the quantity (adviser-portal-page-pass PP4)", async () => {
+    renderFees(me, routes, "/transfers", (request) =>
+      new URL(request.url).pathname === "/api/in-kind-transfers" ? page([transfer()]) : undefined);
+
+    const table = await screen.findByRole("table", { name: "Transfers" });
+    await within(table).findByText("Waiting for approval");
+    expect(numericColumns(table)).toEqual(numericOnly(["Quantity"]));
+  });
+
+  it("shows the status of each transfer as a status badge with its tone", async () => {
+    const statuses = ["Requested", "Approved", "Sent", "Completed", "Rejected", "Failed", "Cancelled", "SetAside"];
+    renderFees(me, routes, "/transfers", (request) => {
+      const url = new URL(request.url);
+      if (url.pathname === "/api/in-kind-transfers") {
+        return page(statuses.map((status, index) => transfer({ id: `99999999-0000-0000-0000-00000000010${index}`, status })));
+      }
+      return url.pathname === `/api/accounts/${accountId}` ? json(account) : undefined;
+    });
+
+    const table = await screen.findByRole("table", { name: "Transfers" });
+    await within(table).findByText("Refused by the custodian");
+    const tones = Object.fromEntries(
+      ["Waiting for approval", "Sending to the custodian", "With the custodian", "Completed", "Rejected", "Refused by the custodian", "Cancelled", "Set aside"].map(
+        (word) => [word, within(table).getByText(word).getAttribute("data-tone")],
+      ),
+    );
+    expect(tones).toEqual({
+      "Waiting for approval": "attention",
+      "Sending to the custodian": "progress",
+      "With the custodian": "progress",
+      Completed: "done",
+      Rejected: "failed",
+      "Refused by the custodian": "failed",
+      Cancelled: "neutral",
+      "Set aside": "neutral",
+    });
   });
 });
 

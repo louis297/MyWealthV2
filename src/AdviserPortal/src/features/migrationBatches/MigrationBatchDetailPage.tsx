@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import {
   forbiddenSentence,
   migrationBatchStatusLabel,
+  migrationBatchStatusTone,
   moneyText,
   postQuestion,
 } from "@/features/migrationBatches/migrationBatchLabels";
@@ -203,7 +204,7 @@ export function MigrationBatchDetailPage() {
       <Card>
         <CardContent>
           <DetailGrid>
-            <DetailItem label="Status"><StatusBadge status={migrationBatchStatusLabel(batch.status)} /></DetailItem>
+            <DetailItem label="Status"><StatusBadge status={migrationBatchStatusLabel(batch.status)} tone={migrationBatchStatusTone(batch.status)} /></DetailItem>
             <DetailItem label="Previous provider">{batch.previousProvider}</DetailItem>
             <DetailItem label="As at">{batch.asOfDate}</DetailItem>
             <DetailItem label="Created">{`${formatInstant(batch.createdAt)} by ${batch.createdBy?.name ?? "—"}`}</DetailItem>
@@ -231,9 +232,9 @@ export function MigrationBatchDetailPage() {
               <TableHeader>
                 <TableRow>
                   <TableHead />
-                  <TableHead>Control</TableHead>
-                  <TableHead>From the entries</TableHead>
-                  <TableHead>From the bank</TableHead>
+                  <TableHead numeric>Control</TableHead>
+                  <TableHead numeric>From the entries</TableHead>
+                  <TableHead numeric>From the bank</TableHead>
                   <TableHead />
                 </TableRow>
               </TableHeader>
@@ -241,9 +242,9 @@ export function MigrationBatchDetailPage() {
                 {totalRows(batch).map((row) => (
                   <TableRow key={row.key}>
                     <TableCell>{row.label}</TableCell>
-                    <TableCell>{row.control}</TableCell>
-                    <TableCell>{row.computed}</TableCell>
-                    <TableCell>{row.bank ?? ""}</TableCell>
+                    <TableCell numeric>{row.control}</TableCell>
+                    <TableCell numeric>{row.computed}</TableCell>
+                    <TableCell numeric>{row.bank ?? ""}</TableCell>
                     <TableCell>{row.differs ? <span className="text-destructive">Differs</span> : null}</TableCell>
                   </TableRow>
                 ))}
@@ -275,7 +276,7 @@ export function MigrationBatchDetailPage() {
                     <TableHead>Customer</TableHead>
                     <TableHead>Deposit reference</TableHead>
                     <TableHead>Previous reference</TableHead>
-                    <TableHead>Cash</TableHead>
+                    <TableHead numeric>Cash</TableHead>
                     <TableHead>Holdings</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -288,7 +289,7 @@ export function MigrationBatchDetailPage() {
                       <TableCell>{entry.account.customer.name}</TableCell>
                       <TableCell>{entry.account.depositReference ?? "—"}</TableCell>
                       <TableCell>{entry.externalReference ?? "—"}</TableCell>
-                      <TableCell>
+                      <TableCell numeric>
                         {entry.cash === null ? "—" : moneyText(entry.cash, entry.account.currency)}
                         {entry.openingTransactionId ? (
                           <Link to={`/transactions/${entry.openingTransactionId}`} className={cn(recordLinkClass, "block")}>Opening balance</Link>
@@ -319,7 +320,7 @@ export function MigrationBatchDetailPage() {
                     <TableHead>Value date</TableHead>
                     <TableHead>Payer</TableHead>
                     <TableHead>Reference</TableHead>
-                    <TableHead>Amount</TableHead>
+                    <TableHead numeric>Amount</TableHead>
                     <TableHead />
                   </TableRow>
                 </TableHeader>
@@ -331,7 +332,7 @@ export function MigrationBatchDetailPage() {
                       </TableCell>
                       <TableCell>{line.payerName ?? "—"}</TableCell>
                       <TableCell>{line.reference ?? "—"}</TableCell>
-                      <TableCell>{moneyText(line.amount, line.currency)}</TableCell>
+                      <TableCell numeric>{moneyText(line.amount, line.currency)}</TableCell>
                       <TableCell>
                         {draft ? (
                           <Button size="sm" variant="ghost" disabled={removing}
@@ -357,7 +358,7 @@ export function MigrationBatchDetailPage() {
                       <TableHead>Value date</TableHead>
                       <TableHead>Payer</TableHead>
                       <TableHead>Reference</TableHead>
-                      <TableHead>Amount</TableHead>
+                      <TableHead numeric>Amount</TableHead>
                       <TableHead />
                     </TableRow>
                   </TableHeader>
@@ -367,7 +368,7 @@ export function MigrationBatchDetailPage() {
                         <TableCell>{line.valueDate}</TableCell>
                         <TableCell>{line.payerName ?? "—"}</TableCell>
                         <TableCell>{line.reference ?? "—"}</TableCell>
-                        <TableCell>{moneyText(line.amount, line.currency)}</TableCell>
+                        <TableCell numeric>{moneyText(line.amount, line.currency)}</TableCell>
                         <TableCell>
                           <Button size="sm" variant="outline" onClick={() => void onAdd(line.id, line.rowVersion)}>Add</Button>
                         </TableCell>

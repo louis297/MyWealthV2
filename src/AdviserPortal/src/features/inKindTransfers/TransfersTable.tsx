@@ -3,7 +3,7 @@ import { recordLinkClass, StatusBadge } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetAccountQuery } from "@/features/accounts/accountsApi";
-import { transferStatusLabel } from "@/features/inKindTransfers/inKindTransferLabels";
+import { transferStatusLabel, transferStatusTone } from "@/features/inKindTransfers/inKindTransferLabels";
 import type { InKindTransfer } from "@/features/inKindTransfers/inKindTransfersApi";
 import { CustomerName } from "@/features/nominatedBankAccounts/BankAccountChecksPage";
 import { formatInstant } from "@/shared/time/instant";
@@ -26,7 +26,7 @@ export function TransfersTable({ items, compact = false }: { items: InKindTransf
               {compact ? null : <TableHead>Account</TableHead>}
               <TableHead>Direction</TableHead>
               <TableHead>Instrument</TableHead>
-              <TableHead>Quantity</TableHead>
+              <TableHead numeric>Quantity</TableHead>
               <TableHead>Counterparty</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Requested by</TableHead>
@@ -52,10 +52,10 @@ export function TransfersTable({ items, compact = false }: { items: InKindTransf
                 )}
                 <TableCell>{item.direction}</TableCell>
                 <TableCell>{item.instrument.symbol}</TableCell>
-                <TableCell>{item.quantity}</TableCell>
+                <TableCell numeric>{item.quantity}</TableCell>
                 <TableCell>{item.counterparty.name}</TableCell>
                 <TableCell>
-                  <StatusBadge status={transferStatusLabel(item.status)} />
+                  <StatusBadge status={transferStatusLabel(item.status)} tone={transferStatusTone(item.status)} />
                 </TableCell>
                 <TableCell>{item.requestedBy.name}</TableCell>
               </TableRow>

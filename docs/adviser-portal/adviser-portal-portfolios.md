@@ -152,6 +152,10 @@ Field rules: [rebalances](../features/rebalances.md). The BFF proxies `/rebalanc
 
 ---
 
+### Page pass
+
+The status of a portfolio, "Active" or "Inactive", is a status badge on the portfolios list and the portfolio page, with the tone of [adviser-portal-page-pass.md](adviser-portal-page-pass.md), "Tones" (PP3). The status of a rebalance and of an order of its waves has the tone of that file too. The words do not change.
+
 ## Tests
 
 Portal tests assert routes, role visibility, that create/edit/assign/unassign/rebalance call the correct endpoints, and that the trade lock is enforced in the UI. Do not re-prove Full Rebalance math or isolation rules here.
@@ -202,3 +206,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-17 | [custody-modes](../features/custody-modes.md) | Custody modes |
 | 2026-11-23 | [rebalances](../features/rebalances.md) | Rebalance through orders |
 | 2026-11-26 | — | The amendments became the sections above. No behaviour changed |
+| 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | Page pass: the status of a portfolio is a status badge with its tone |

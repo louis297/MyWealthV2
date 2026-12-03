@@ -4,7 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetAccountQuery } from "@/features/accounts/accountsApi";
 import { CustomerName } from "@/features/nominatedBankAccounts/BankAccountChecksPage";
-import { payeeLabel, withdrawalStatusLabel } from "@/features/withdrawals/withdrawalLabels";
+import { payeeLabel, withdrawalStatusLabel, withdrawalStatusTone } from "@/features/withdrawals/withdrawalLabels";
 import type { Withdrawal } from "@/features/withdrawals/withdrawalsApi";
 import { formatAmount } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
@@ -29,7 +29,7 @@ export function WithdrawalsTable({ items, places, compact = false }: {
               <TableHead>Requested</TableHead>
               {compact ? null : <TableHead>Customer</TableHead>}
               {compact ? null : <TableHead>Account</TableHead>}
-              <TableHead>Amount</TableHead>
+              <TableHead numeric>Amount</TableHead>
               <TableHead>Currency</TableHead>
               <TableHead>To</TableHead>
               <TableHead>Status</TableHead>
@@ -54,7 +54,7 @@ export function WithdrawalsTable({ items, places, compact = false }: {
                     <AccountName id={item.accountId} />
                   </TableCell>
                 )}
-                <TableCell>{formatAmount(item.amount, places(item.currency))}</TableCell>
+                <TableCell numeric>{formatAmount(item.amount, places(item.currency))}</TableCell>
                 <TableCell>{item.currency}</TableCell>
                 <TableCell>
                   {payeeLabel(item.nominatedBankAccount)}
@@ -62,7 +62,7 @@ export function WithdrawalsTable({ items, places, compact = false }: {
                   {item.accountClosureId ? <p className="text-muted-foreground text-xs">Account closure</p> : null}
                 </TableCell>
                 <TableCell>
-                  <StatusBadge status={withdrawalStatusLabel(item.status)} />
+                  <StatusBadge status={withdrawalStatusLabel(item.status)} tone={withdrawalStatusTone(item.status)} />
                 </TableCell>
                 <TableCell>{item.requestedBy.name}</TableCell>
               </TableRow>

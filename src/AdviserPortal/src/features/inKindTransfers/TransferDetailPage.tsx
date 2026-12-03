@@ -15,6 +15,7 @@ import {
   setAsideSentence,
   transferFailureReasonLabel,
   transferStatusLabel,
+  transferStatusTone,
   transferSummary,
 } from "@/features/inKindTransfers/inKindTransferLabels";
 import {
@@ -82,7 +83,7 @@ export function TransferDetailPage() {
         <CardContent>
           <DetailGrid>
             <DetailItem label="Status">
-              <StatusBadge status={transferStatusLabel(item.status)} />
+              <StatusBadge status={transferStatusLabel(item.status)} tone={transferStatusTone(item.status)} />
             </DetailItem>
             <DetailItem label="Direction">{item.direction}</DetailItem>
             <DetailItem label="Instrument">{`${item.instrument.symbol} ${item.instrument.name}`}</DetailItem>

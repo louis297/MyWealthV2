@@ -12,6 +12,7 @@ import { reasonLabel } from "@/features/statementLines/statementLineLabels";
 import { TransactionDetailPage } from "@/features/transactions/TransactionDetailPage";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const actionId = "aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa";
 const instrumentId = "99999999-9999-9999-9999-999999999999";
@@ -108,6 +109,17 @@ describe("Dividends (dividends D94–D101)", () => {
       expect(requestsTo(requests, "GET", "/corporate-actions").some((request) => request.url.includes("kind=Dividend"))).toBe(true));
   });
 
+  it("shows the status of each dividend as a status badge with its tone (adviser-portal-page-pass PP2, PP3)", async () => {
+    const rows = [dividend(), dividend({ id: "x2", status: "Applied" }), dividend({ id: "x3", payment: { ...dividend().payment!, paidAt: "2026-11-30T04:10:02Z" } })];
+    renderFees(feeUser(), [{ path: "/corporate-actions", element: <CorporateActionsPage /> }], "/corporate-actions",
+      (request) => (path(request) === "/api/corporate-actions" ? page(rows) : undefined));
+
+    const table = await screen.findByRole("table", { name: "Corporate actions" });
+    expect(await within(table).findByText("Waiting for payment")).toHaveAttribute("data-tone", "progress");
+    expect(within(table).getByText("Being paid")).toHaveAttribute("data-tone", "progress");
+    expect(within(table).getByText("Paid")).toHaveAttribute("data-tone", "done");
+  });
+
   describe("D95, D97 one dividend", () => {
     const routes = [{ path: "/corporate-actions/:id", element: <CorporateActionPage /> }];
 
@@ -125,6 +137,14 @@ describe("Dividends (dividends D94–D101)", () => {
         return undefined;
       };
     }
+
+    it("has numeric cells in the shares and the amounts of the entitlements (adviser-portal-page-pass PP4)", async () => {
+      renderFees(feeUser(), routes, `/corporate-actions/${actionId}`, handler(dividend()));
+
+      const table = await screen.findByRole("table", { name: "Entitlements" });
+      await within(table).findByText("Casey Customer");
+      expect(numericColumns(table)).toEqual(numericOnly(["Shares", "Gross", "Foreign tax", "Net"]));
+    });
 
     it("shows the terms, the payment with its difference in the attention colour, the election and the entitlements", async () => {
       renderFees(feeUser(), routes, `/corporate-actions/${actionId}`, handler(dividend({ election: { ...dividend().election!, sharesReceived: 2.68 } })));

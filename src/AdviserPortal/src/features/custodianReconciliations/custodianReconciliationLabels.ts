@@ -1,3 +1,4 @@
+import type { StatusTone } from "@/components/portal";
 import { custodianFailureLabel } from "@/features/inKindTransfers/inKindTransferLabels";
 
 /** D91: the status of a run: "Agreed", "<n> breaks" or "No positions yet"; no run yet is empty. */
@@ -12,6 +13,20 @@ export function custodianRunStatusLabel(run: { status: string; breakCount: numbe
       return "No positions yet";
     default:
       return run.status;
+  }
+}
+
+/** adviser-portal-page-pass "Tones", a custodian reconciliation run. */
+export function custodianRunStatusTone(run: { status: string }): StatusTone {
+  switch (run.status) {
+    case "Agreed":
+      return "done";
+    case "Breaks":
+      return "attention";
+    case "NoPositions":
+      return "progress";
+    default:
+      return "neutral";
   }
 }
 
