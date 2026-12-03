@@ -161,6 +161,40 @@ public class AccountsListFiltersTests : TestBase
         }
     }
 
+    [Test]
+    public async Task List_IsInACompleteOrder_NameThenCustomerNameThenTypeThenOpening()
+    {
+        var world = await World.CreateAsync();
+        var token = world.Admin.AccessToken;
+
+        // §1.1 row 1: the two accounts named "ASX shares" come by their Customers' names, Raj's opened first.
+        (await ReadItemsAsync("/accounts", token)).Select(item => (item.Name, item.CustomerName)).ShouldBe([
+            ("ASX shares", "Jack Harris"),
+            ("ASX shares", "Raj Patel"),
+            ("Everyday account", "Mia Robinson"),
+            ("Harris family trust", "Mia Robinson"),
+            ("Old savings", "Jack Harris"),
+        ]);
+
+        // The same name for one Customer: by type, then in the order the accounts were opened.
+        var first = await AccountHttp.OpenAccountAsync(token, world.Mia.PublicId, "Spare", "Cash");
+        var second = await AccountHttp.OpenAccountAsync(token, world.Mia.PublicId, "Spare", "Bank");
+        var third = await AccountHttp.OpenAccountAsync(token, world.Mia.PublicId, "Spare", "Cash");
+        var fourth = await AccountHttp.OpenAccountAsync(token, world.Mia.PublicId, "Spare", "Cash");
+        (await ReadIdsAsync("/accounts?search=Spare", token)).ShouldBe([second, first, third, fourth]);
+
+        // A page of one row: every account once, on every call.
+        var paged = new List<Guid>();
+        for (var page = 1; page <= 4; page++)
+        {
+            var rows = await ReadPageAsync($"/accounts?search=Spare&pageSize=1&page={page}", token);
+            rows.TotalCount.ShouldBe(4);
+            paged.AddRange(rows.Items.Select(item => item.Id));
+        }
+
+        paged.ShouldBe([second, first, third, fourth]);
+    }
+
     private sealed record Page(List<Item> Items, int TotalCount);
 
     private static async Task<Page> ReadPageAsync(string path, string accessToken)
