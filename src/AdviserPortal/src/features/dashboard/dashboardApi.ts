@@ -22,6 +22,9 @@ export type FoldLine = {
   value: number | null;
 };
 
+/** The market value of a top holding in the reporting currency; only a `Folded` one has a `value` (net-worth-breakdown-fold R8). */
+export type HoldingFold = Pick<FoldLine, "status" | "fx" | "value">;
+
 /** The per-currency net of now in the Tenant's reporting currency (valuation-history R14). */
 export type FoldedTotal = {
   currency: string;
@@ -54,26 +57,32 @@ export type NetWorth = {
   /** Both net-worth reads always send it (valuation-history R14). */
   folded: FoldedTotal;
   breakdowns: {
+    /** By name; each entry with the fold of its net per currency (net-worth-breakdown-fold R4). */
     byCustomer: {
       customerId: string;
       name: string;
       currencies: NetWorthCurrency[];
+      folded: FoldedTotal;
     }[];
     byAccountType: {
       type: string;
       currencies: NetWorthCurrency[];
+      folded: FoldedTotal;
     }[];
     /** One entry per custody mode with an Open account in scope, Custodial first (custody-mode-grouping R4). */
     byCustodyMode: {
       custodyMode: string;
       currencies: NetWorthCurrency[];
+      folded: FoldedTotal;
     }[];
+    /** Ranked by the value in the reporting currency, the holdings not folded last, at most 10 (net-worth-breakdown-fold R10, R11). */
     topHoldings: {
       instrumentId: string;
       symbol: string;
       quantity: number;
       marketValue: number;
       currency: string;
+      folded: HoldingFold;
     }[];
   };
 };

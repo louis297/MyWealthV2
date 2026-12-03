@@ -1,15 +1,13 @@
 import type { ReactNode } from "react";
 import { Link } from "react-router";
-import { Muted, Section } from "@/components/portal";
+import { Muted, recordLinkClass, Section } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ByCurrencyTable } from "@/features/dashboard/ByCurrencyTable";
+import { EntryValue, entryAmounts, orderEntries, PartsLine, type Places } from "@/features/dashboard/foldedEntry";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import type { NetWorth, NetWorthCurrency } from "@/features/dashboard/dashboardApi";
 import { formatAmount, formatMoney } from "@/shared/format/money";
-
-/** The decimal places of a currency, once the currencies have answered. */
-type Places = (code: string) => number | undefined;
 
 /**
  * The tables of the Dashboard under its first row (adviser-portal-dashboard-work-first "Layout", rows 2 to 6). Every
@@ -23,6 +21,13 @@ export function NetWorthView({ data }: { data: NetWorth }) {
   const byAccountType = data.breakdowns.byAccountType;
   const topHoldings = data.breakdowns.topHoldings;
   const byCustodyMode = data.breakdowns.byCustodyMode;
+  const reporting = data.folded.currency;
+  // NP10: the largest value first, then by name and id; the server sends the customers by name.
+  const customers = orderEntries(
+    byCustomer,
+    (row) => row.folded,
+    (a, b) => a.name.localeCompare(b.name) || a.customerId.localeCompare(b.customerId),
+  );
 
   return (
     <div className="flex flex-col gap-6">
@@ -46,20 +51,21 @@ export function NetWorthView({ data }: { data: NetWorth }) {
           <TableCard>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
-                <TableHead>Net</TableHead>
+                <TableHead>Customer</TableHead>
+                <TableHead numeric>{`Net in ${reporting}`}</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {byCustomer.map((row) => (
+              {customers.map((row) => (
                 <TableRow key={row.customerId}>
                   <TableCell>
-                    <Link to={`/customers/${row.customerId}`} className="font-medium underline-offset-4 hover:underline">
+                    <Link to={`/customers/${row.customerId}`} className={recordLinkClass}>
                       {row.name}
                     </Link>
+                    <PartsLine parts={entryAmounts(row.folded, places)} />
                   </TableCell>
-                  <TableCell>
-                    <NetList currencies={row.currencies} places={places} />
+                  <TableCell numeric className="align-top">
+                    <EntryValue fold={row.folded} value={formatAmount(row.folded.total, places(reporting))} />
                   </TableCell>
                 </TableRow>
               ))}

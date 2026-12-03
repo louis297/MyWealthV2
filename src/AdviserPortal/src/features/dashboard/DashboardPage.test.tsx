@@ -1318,11 +1318,16 @@ const parts = {
   },
 };
 
+/** A line of amounts: each amount is a part of its own, so the matcher reads the whole line. */
+function amountsLine(text: string) {
+  return (_content: string, element: Element | null) => element?.tagName === "P" && element.textContent === text;
+}
+
 /** A section of the page by its title, once the currencies have answered, so that amounts are formatted. */
 async function sectionOf(title: string) {
   const heading = await screen.findByRole("heading", { name: title });
   const section = heading.closest("section")!;
-  await waitFor(() => expect(within(section).queryByText(/\.00/)).toBeInTheDocument());
+  await waitFor(() => expect(within(section).queryAllByText(/\.00/).length).toBeGreaterThan(0));
   return section;
 }
 
@@ -1357,7 +1362,7 @@ describe("DashboardPage By customer (net worth parts NP7–NP9)", () => {
     });
 
     const section = await sectionOf("By customer");
-    const amounts = within(section).getByText("2,200.00 NZD · 1,000.00 USD");
+    const amounts = within(section).getByText(amountsLine("2,200.00 NZD · 1,000.00 USD"));
     expect(amounts).toHaveClass("text-xs", "text-muted-foreground");
     const rowB = within(section).getByRole("row", { name: /Customer B/ });
     expect([...rowB.children].map((cell) => cell.textContent)).toEqual(["Customer B", "2,500.00"]);
