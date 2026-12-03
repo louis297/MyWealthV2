@@ -114,7 +114,7 @@ describe("AccountsListPage", () => {
     expect(screen.getByRole("columnheader", { name: "Custody" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "External" })).toBeInTheDocument();
     expect(screen.getByText("NZD")).toBeInTheDocument();
-    expect(screen.getByText("Open")).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "Open" })).toBeInTheDocument();
     expect(document.querySelector('input[type="password"]')).toBeNull();
 
     const request = fetchMock.mock.calls[0][0] as Request;
@@ -306,9 +306,12 @@ describe("AccountsListPage Status filter (accounts list AL2–AL4)", () => {
     await waitFor(() => expect(router.state.location.search).toBe("?status=All"));
     await waitFor(async () => expect((await lastQuery(requests)).has("status")).toBe(false));
 
+    // Back to Open: the list of the first call, which the page already holds.
     await chooseOption("Status", "Open");
     await waitFor(() => expect(router.state.location.search).toBe(""));
-    await waitFor(async () => expect((await lastQuery(requests)).get("status")).toBe("Open"));
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent("Open");
+    expect(requestsTo(requests, "GET", "/accounts").map((request) => new URL(request.url).searchParams.get("status")))
+      .toEqual(["Open", "Closed", null]);
   });
 
   it("opens an address with status=Closed on the Closed accounts (AL4)", async () => {

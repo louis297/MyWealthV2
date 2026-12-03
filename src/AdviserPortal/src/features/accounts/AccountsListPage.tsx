@@ -1,30 +1,56 @@
 import { Link, useSearchParams } from "react-router";
-import { CheckField, CustodyTag, FilterBar, Muted, Page, PageHeading, recordLinkClass, StatusBadge } from "@/components/portal";
+import {
+  CheckField,
+  CustodyTag,
+  FilterBar,
+  Muted,
+  Page,
+  PageHeading,
+  recordLinkClass,
+  SelectField,
+  StatusBadge,
+} from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
+import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetAccountsQuery } from "@/features/accounts/accountsApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 import { Pager } from "@/shared/components/Pager";
 
+/** adviser-portal-accounts-list "Filters": Status opens on Open; All sends no status. */
+const statuses = ["Open", "Closed", "All"] as const;
+type StatusFilter = (typeof statuses)[number];
+
+/** A value the page does not know is read as the default of its filter (AL4). */
+function known<T extends string>(value: string | null, options: readonly T[], fallback: T): T {
+  return options.find((option) => option === value) ?? fallback;
+}
+
 export function AccountsListPage() {
   const [params, setParams] = useSearchParams();
   const page = Number(params.get("page") || "1") || 1;
   // adviser-portal-advisory-fees FA29: kept in the address as unpaidFee=1.
   const unpaidOnly = params.get("unpaidFee") === "1";
-  const { data } = useGetAccountsQuery({ page, hasUnpaidAdvisoryFee: unpaidOnly || undefined });
+  const status: StatusFilter = known(params.get("status"), statuses, "Open");
+  const { data } = useGetAccountsQuery({
+    page,
+    hasUnpaidAdvisoryFee: unpaidOnly || undefined,
+    status: status === "All" ? undefined : status,
+  });
   const currencies = useGetCurrenciesQuery();
   const places = (code: string) => currencies.data?.find((item) => item.code === code)?.decimalPlaces;
 
+  /** AL4: a filter at its default, and page 1, are not in the address; a change of a filter shows page 1. */
   function updateParam(key: string, value: string | null) {
     const updated = new URLSearchParams(params);
-    if (value) {
+    if (value && !(key === "page" && value === "1")) {
       updated.set(key, value);
     } else {
       updated.delete(key);
     }
     if (key !== "page") {
-      updated.set("page", "1");
+      updated.delete("page");
     }
     setParams(updated);
   }
@@ -33,6 +59,20 @@ export function AccountsListPage() {
     <Page>
       <PageHeading title="Accounts" />
       <FilterBar>
+        <div className="w-32">
+          <SelectField
+            id="accounts-status"
+            label="Status"
+            value={status}
+            onChange={(event) => updateParam("status", event.target.value === "Open" ? null : event.target.value)}
+          >
+            {statuses.map((option) => (
+              <SelectItem key={option} value={option}>
+                {option}
+              </SelectItem>
+            ))}
+          </SelectField>
+        </div>
         <CheckField checked={unpaidOnly} onChange={(event) => updateParam("unpaidFee", event.target.checked ? "1" : null)}>
           Unpaid advisory fee
         </CheckField>
