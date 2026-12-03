@@ -30,3 +30,8 @@ export function parametersSummary(parameters: Record<string, unknown>): string |
   }
   return null;
 }
+
+/** adviser-portal-page-structure PS25: whom a report of `/reports` is for, by its scope. */
+export function reportFor(scope: string): string {
+  return scope === "Tenant" ? "The firm" : "An adviser's book";
+}

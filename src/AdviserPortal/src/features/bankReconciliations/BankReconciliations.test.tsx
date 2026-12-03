@@ -355,72 +355,6 @@ describe("BankReconciliationHistoryPage (D51)", () => {
   });
 });
 
-describe("Firm reports on the Reports tab (D52)", () => {
-  const routes = [{ path: "/reports", element: <ReportsPage /> }];
-  const bankReport = {
-    id: bankReportId,
-    code: "bank-reconciliation",
-    name: "Bank reconciliation",
-    function: "A stored bank reconciliation of one client money account.",
-    scope: "Tenant",
-    allowedTriggers: ["manual", "scheduled"],
-  };
-  const reports: Handler = (request) => {
-    const p = path(request);
-    const scope = new URL(request.url).searchParams.get("scope");
-    if (request.method === "GET" && p === "/reports") {
-      return json(scope === "Tenant" ? [bankReport] : []);
-    }
-    if (request.method === "GET" && (p === "/reports/schedules" || p === "/reports/executions")) {
-      return p === "/reports/schedules" ? json([]) : json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
-    }
-    if (request.method === "POST" && p === "/reports/request") {
-      return json({ id: "99999999-0000-0000-0000-000000000001" }, 202);
-    }
-    return serve(request);
-  };
-
-  beforeEach(() => stubBrowser("/reports"));
-
-  it("lists Tenant-scoped reports under Firm reports and generates one for a client money account", async () => {
-    const { requests } = renderFees(feeUser(), routes, "/reports", reports);
-
-    const section = (await screen.findByRole("heading", { name: "Firm reports" })).closest("section") as HTMLElement;
-    await runReport("Bank reconciliation", "Firm reports");
-    const form = within((await within(section).findByRole("button", { name: "Generate now" })).closest("form") as HTMLElement);
-    await chooseOption("Client money account", "USD · SIM-DEMO-USD", form);
-    fireEvent.click(form.getByRole("button", { name: "Generate now" }));
-
-    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
-    const posted = requestsTo(requests, "POST", "/reports/request");
-    expect(JSON.parse(await posted[0].clone().text())).toEqual({
-      reportId: bankReportId,
-      parameters: { clientMoneyAccountId: usdId },
-    });
-  });
-
-  it("gives the client money account a long field and the time of the schedule short, with the action a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
-    renderFees(feeUser(), routes, "/reports", reports);
-
-    const section = (await screen.findByRole("heading", { name: "Firm reports" })).closest("section") as HTMLElement;
-    await runReport("Bank reconciliation", "Firm reports");
-    const form = (await within(section).findByRole("button", { name: "Generate now" })).closest("form") as HTMLElement;
-    expect(notStandard(form)).toEqual({ "Client money account": "long" });
-    expect(formActions(form)).toEqual([["Generate now"]]);
-    const schedule = await newSchedule();
-    expect(notStandard(schedule)).toEqual({ Report: "long", "Client money account": "long", Time: "short" });
-    expect(formActions(schedule)).toEqual([["Create schedule", "Cancel"]]);
-  });
-
-  it("does not show Firm reports to an Adviser", async () => {
-    const { requests } = renderFees(adviser(), routes, "/reports", reports);
-
-    expect(await screen.findByRole("heading", { name: "Reports" })).toBeInTheDocument();
-    expect(screen.queryByRole("heading", { name: "Firm reports" })).not.toBeInTheDocument();
-    expect(requests.some((request) => new URL(request.url).searchParams.get("scope") === "Tenant")).toBe(false);
-  });
-});
-
 describe("The reports of the firm in the tabs of /reports (D52, adviser-portal-page-structure PS25)", () => {
   const routes = [
     {
@@ -568,6 +502,21 @@ describe("The reports of the firm in the tabs of /reports (D52, adviser-portal-p
     await waitFor(() => expect(scopes()).toEqual(["Book"]));
     await chooseOption("For", "The firm");
     await waitFor(() => expect(scopes()).toEqual(["Book", "Tenant"]));
+  });
+
+  it("gives the client money account a long field and the time of the schedule short, with the actions a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderFees(feeUser(), routes, "/reports", reports());
+
+    await waitFor(async () => expect((await reportRows()).map((row) => row[0])).toContain("Bank reconciliation"));
+    await runReport("Bank reconciliation");
+    const form = (await screen.findByRole("button", { name: "Generate now" })).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({ "Client money account": "long" });
+    expect(formActions(form)).toEqual([["Generate now"]]);
+    const tabs = screen.getByRole("navigation", { name: "Reports pages" });
+    fireEvent.click(within(tabs).getByRole("link", { name: "Schedules" }));
+    const schedule = await newSchedule("Bank reconciliation");
+    expect(notStandard(schedule)).toEqual({ Report: "long", "Client money account": "long", Time: "short" });
+    expect(formActions(schedule)).toEqual([["Create schedule", "Cancel"]]);
   });
 
   it("gives an Adviser no column and no filter For, and reads no report of the firm", async () => {

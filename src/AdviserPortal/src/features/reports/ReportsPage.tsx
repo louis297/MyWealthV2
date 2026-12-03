@@ -3,12 +3,12 @@ import { Outlet, useOutletContext } from "react-router";
 import { useAppSelector } from "@/app/hooks";
 import { Page, PageHeading, PageTabs } from "@/components/portal";
 import { AdviserBalancesGenerate } from "@/features/reports/AdviserBalancesGenerate";
-import { FirmReportsSection } from "@/features/reports/FirmReportsSection";
+import { BankReconciliationGenerate } from "@/features/reports/BankReconciliationGenerate";
 import type { QueuedReport } from "@/features/reports/QueuedRun";
 import { ReportCatalog, ReportParametersUnavailable } from "@/features/reports/ReportCatalog";
 import { ReportHistory } from "@/features/reports/ReportHistory";
 import { ReportSchedules } from "@/features/reports/ReportSchedules";
-import { useGetReportsQuery } from "@/features/reports/reportsApi";
+import { useReportCatalog } from "@/features/reports/reportCatalog";
 import { canManageBankReconciliations, roles } from "@/features/session/roles";
 
 /** What the tabs of `/reports` keep while the user is on another tab (PS26): the report chosen and the run queued. */
@@ -24,7 +24,6 @@ type ReportsState = {
  * components, with the three views as page tabs, each a route. The header stays above the tabs.
  */
 export function ReportsPage() {
-  const role = useAppSelector((state) => state.session.currentUser?.role);
   const [selectedId, setSelectedId] = useState("");
   const [queued, setQueued] = useState<QueuedReport | null>(null);
   const state: ReportsState = { selectedId, setSelectedId, queued, setQueued };
@@ -41,7 +40,6 @@ export function ReportsPage() {
         ]}
       />
       <Outlet context={state} />
-      {canManageBankReconciliations(role) && role ? <FirmReportsSection role={role} /> : null}
     </Page>
   );
 }
@@ -60,13 +58,18 @@ export function ReportsRunTab() {
       onSelectedId={setSelectedId}
       queued={queued}
       historyTo="/reports/history"
-      renderSelected={(item) =>
-        item.code === "adviser-balances" && canGenerate && role ? (
-          <AdviserBalancesGenerate reportId={item.id} role={role} onQueued={(id) => setQueued({ id, reportId: item.id })} />
+      withFirm={canManageBankReconciliations(role)}
+      renderSelected={(item) => {
+        const onQueued = (id: string) => setQueued({ id, reportId: item.id });
+        // D52: the bank reconciliation report of the firm asks for the client money account.
+        return item.code === "adviser-balances" && canGenerate && role ? (
+          <AdviserBalancesGenerate reportId={item.id} role={role} onQueued={onQueued} />
+        ) : item.code === "bank-reconciliation" && item.scope === "Tenant" ? (
+          <BankReconciliationGenerate reportId={item.id} onQueued={onQueued} />
         ) : (
           <ReportParametersUnavailable />
-        )
-      }
+        );
+      }}
     />
   );
 }
@@ -74,11 +77,13 @@ export function ReportsRunTab() {
 /** PS19: the tab Schedules of `/reports`. */
 export function ReportsSchedulesTab() {
   const role = useAppSelector((state) => state.session.currentUser?.role);
-  const { data: reports = [] } = useGetReportsQuery({ scope: "Book" });
-  return <ReportSchedules reports={reports} scope="Book" role={role ?? ""} />;
+  const withFirm = canManageBankReconciliations(role);
+  const { data: reports = [] } = useReportCatalog("Book", withFirm);
+  return <ReportSchedules reports={reports} scope="Book" role={role ?? ""} withFirm={withFirm} />;
 }
 
 /** PS19: the tab History of `/reports`. */
 export function ReportsHistoryTab() {
-  return <ReportHistory scope="Book" />;
+  const role = useAppSelector((state) => state.session.currentUser?.role);
+  return <ReportHistory scope="Book" withFirm={canManageBankReconciliations(role)} />;
 }

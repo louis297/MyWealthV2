@@ -4,11 +4,9 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { QueuedRun, type QueuedReport } from "@/features/reports/QueuedRun";
-import {
-  useGetReportsQuery,
-  type ReportCatalogItem,
-  type ReportScope,
-} from "@/features/reports/reportsApi";
+import { hasFirmReport, useReportCatalog } from "@/features/reports/reportCatalog";
+import { reportFor } from "@/features/reports/reportLabels";
+import type { ReportCatalogItem, ReportScope } from "@/features/reports/reportsApi";
 
 export function ReportParametersUnavailable() {
   return (
@@ -36,6 +34,7 @@ export function ReportCatalog({
   renderSelected,
   queued,
   historyTo,
+  withFirm,
   children,
 }: {
   scope: ReportScope;
@@ -51,9 +50,12 @@ export function ReportCatalog({
   queued?: QueuedReport | null;
   /** Where the link of the run queued goes: the History of the place. */
   historyTo: string;
+  /** The reports of the firm too, with the column For (PS25). */
+  withFirm?: boolean;
   children?: ReactNode;
 }) {
-  const { data, isLoading, isError, refetch } = useGetReportsQuery({ scope });
+  const { data, isLoading, isError, refetch } = useReportCatalog(scope, withFirm);
+  const forColumn = hasFirmReport(data);
   const Title = title ?? "h2";
   const titleClass = title === "h1" ? "text-lg font-semibold tracking-tight" : "text-base font-medium";
   // The report run is named one level under the title of the section, or as a section of the page.
@@ -87,6 +89,7 @@ export function ReportCatalog({
                   <TableRow>
                     <TableHead>Report</TableHead>
                     <TableHead>What it shows</TableHead>
+                    {forColumn ? <TableHead>For</TableHead> : null}
                     <TableHead />
                   </TableRow>
                 </TableHeader>
@@ -95,6 +98,7 @@ export function ReportCatalog({
                     <TableRow key={item.id} data-state={item.id === selectedId ? "selected" : undefined}>
                       <TableCell className="font-medium">{item.name}</TableCell>
                       <TableCell className="whitespace-normal text-muted-foreground">{item.function}</TableCell>
+                      {forColumn ? <TableCell>{reportFor(item.scope)}</TableCell> : null}
                       <TableCell className="text-right">
                         <Button type="button" variant="outline" size="sm" onClick={() => onSelectedId(item.id)}>
                           Run

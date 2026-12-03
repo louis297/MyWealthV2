@@ -7,7 +7,8 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useGetAdvisersQuery } from "@/features/advisers/advisersApi";
 import { ClientMoneyAccountField } from "@/features/reports/BankReconciliationGenerate";
 import { fromCron, humaniseCron, toCron, type CronPreset } from "@/features/reports/cron";
-import { parametersSummary, reportScheduleStatus } from "@/features/reports/reportLabels";
+import { hasFirmReport } from "@/features/reports/reportCatalog";
+import { parametersSummary, reportFor, reportScheduleStatus } from "@/features/reports/reportLabels";
 import {
   useCreateReportScheduleMutation,
   useDisableReportScheduleMutation,
@@ -41,13 +42,24 @@ export function ReportSchedules({
   scope,
   customerId,
   role,
+  withFirm = false,
 }: {
   reports: ReportCatalogItem[];
   scope: ReportScope;
   customerId?: string;
   role: string;
+  /** The schedules of the firm too, with the column For (PS25). */
+  withFirm?: boolean;
 }) {
-  const schedules = useGetReportSchedulesQuery({ scope });
+  const own = useGetReportSchedulesQuery({ scope });
+  const firm = useGetReportSchedulesQuery({ scope: "Tenant" }, { skip: !withFirm });
+  const schedules = {
+    data: own.data ? [...own.data, ...(withFirm ? (firm.data ?? []) : [])] : undefined,
+    isLoading: own.isLoading,
+    isError: own.isError,
+    refetch: own.refetch,
+  };
+  const forColumn = withFirm && hasFirmReport(reports);
   const [filterId, setFilterId] = useState("");
   const [open, setOpen] = useState<OpenForm | null>(null);
   const [saved, setSaved] = useState(false);
@@ -118,6 +130,7 @@ export function ReportSchedules({
               <TableHeader>
                 <TableRow>
                   <TableHead>Report</TableHead>
+                  {forColumn ? <TableHead>For</TableHead> : null}
                   <TableHead>Frequency</TableHead>
                   <TableHead>Parameters</TableHead>
                   <TableHead>Status</TableHead>
@@ -130,6 +143,9 @@ export function ReportSchedules({
                   return (
                     <TableRow key={item.id}>
                       <TableCell>{reportName(item.reportId)}</TableCell>
+                      {forColumn ? (
+                        <TableCell>{reportFor(reports.find((report) => report.id === item.reportId)?.scope ?? scope)}</TableCell>
+                      ) : null}
                       <TableCell>{humaniseCron(item.cron)}</TableCell>
                       <TableCell>{parametersSummary(item.parameters) ?? ""}</TableCell>
                       <TableCell>

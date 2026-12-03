@@ -10,16 +10,21 @@ import {
   type ReportScope,
 } from "@/features/reports/reportsApi";
 import { downloadExecution } from "@/features/reports/reportDownload";
-import { parametersSummary, reportExecutionStatusTone } from "@/features/reports/reportLabels";
+import { hasFirmReport } from "@/features/reports/reportCatalog";
+import { parametersSummary, reportExecutionStatusTone, reportFor } from "@/features/reports/reportLabels";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
 
-export function ReportHistory({ scope }: { scope: ReportScope }) {
+export function ReportHistory({ scope, withFirm = false }: { scope: ReportScope; withFirm?: boolean }) {
   const [page, setPage] = useState(1);
   const [reportId, setReportId] = useState("");
+  const [shown, setShown] = useState<ReportScope>(scope);
   const [downloadError, setDownloadError] = useState(false);
-  const catalog = useGetReportsQuery({ scope });
-  const history = useGetReportExecutionsQuery({ scope, page, reportId: reportId || undefined });
+  const firm = useGetReportsQuery({ scope: "Tenant" }, { skip: !withFirm });
+  // PS25: the runs are read by scope and are paged, so a TenantAdmin of a firm with a report of its own chooses one.
+  const forFilter = withFirm && hasFirmReport(firm.data);
+  const catalog = useGetReportsQuery({ scope: shown });
+  const history = useGetReportExecutionsQuery({ scope: shown, page, reportId: reportId || undefined });
   const rows = history.data?.items ?? [];
 
   function reportName(id: string) {
@@ -35,6 +40,21 @@ export function ReportHistory({ scope }: { scope: ReportScope }) {
     <section id="report-history" className="flex w-full flex-col gap-3 text-sm">
       <h2 className="text-base font-medium">History</h2>
       <FilterBar>
+        {forFilter ? (
+          <SelectField
+            id="history-for"
+            label="For"
+            value={shown}
+            onChange={(event) => {
+              setShown(event.target.value as ReportScope);
+              setReportId("");
+              setPage(1);
+            }}
+          >
+            <SelectItem value={scope}>{reportFor(scope)}</SelectItem>
+            <SelectItem value="Tenant">{reportFor("Tenant")}</SelectItem>
+          </SelectField>
+        ) : null}
         <SelectField
           id={`history-report-${scope}`}
           label="Report"
