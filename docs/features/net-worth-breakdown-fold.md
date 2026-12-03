@@ -1,6 +1,6 @@
 ---
 title: Fold of the net-worth breakdowns
-status: review
+status: accepted
 phase: 3
 language: en
 owner: ""
@@ -33,7 +33,7 @@ This slice folds the breakdowns of net worth now with the rule the top-level `fo
 
 New: field `folded` on each entry of the three breakdowns and on each item of `topHoldings`, on `GET /net-worth` and on `GET /users/customers/{id}/net-worth`. Changed: the order of `topHoldings`, and its length. No script, table, route, parameter, permission, problem code, domain event, port, job, setting or Domain type. Nothing is stored. No portal page changes; the pages that show the new fields are item UI5 of the roadmap.
 
-**Status is `review` (2026-12-03).** It is not a build contract. The twelve points of §11 wait for confirmation. The docs listed in §12 are changed when it is accepted.
+**Status is `accepted` (2026-12-03).** It is the build contract of UI4. The twelve points of §11 are confirmed as recommended. The docs listed in §12 were changed when it was accepted.
 
 ---
 
@@ -409,9 +409,9 @@ No new ADR.
 | Share | Not sent |
 | Routes, policies, parameters, scripts, problem codes, events, Domain types | None added |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative. Points 9 and 10 are the two the roadmap recommended under "Also decide" of UI4; points 6 and 7 refine decision Q10.
+Accepted 2026-12-03 as recommended. Each point states the choice, written into the rules above, and the alternative that was not taken. Points 9 and 10 are the two the roadmap recommended under "Also decide" of UI4; points 6 and 7 refine decision Q10.
 
 1. **An entry's `folded` has the shape of the top-level `folded`** (R4). Recommended: Q10 says the entry has a total, `complete` and its lines; one shape means one type in each client and one rule in each spec, and a reader can check a figure by hand from the line. Alternative: `{ value, complete }` only, with the reason left to the top-level lines.
 2. **Every breakdown folds `net`, `byCustodyMode` too** (R4, R6). Recommended: the top-level `folded` folds `net` (valuation-history R14), so the entries of a breakdown add up to it, which is what the net worth card of UI5 shows (roadmap Q11). Today `net` is `assets.total`. The Dashboard figures show `assets.total` (custody-mode-grouping point 6); they would differ only once an account has a liability. Alternative: fold `assets.total` in `byCustodyMode`, so that funds under management never counts a liability; the two parts of net worth would then not add up to it once Credit exists.
@@ -433,7 +433,7 @@ Each point states the recommendation, written into the rules above, and the alte
 - **A holding with no price and a value of 0 is listed above a holding that is not folded**, whatever that one is worth. It follows from Q10.
 - **An amount of 0 in a currency with no rate makes an entry incomplete.** An Open account with no money in a currency that has no row gives a `NoRate` line with a total of 0. The top-level `folded` does this today; with this slice it also marks the entries that have the account.
 - **Funds under management now has two folded figures on one page**: `folded` of the `Custodial` entry, at today's rates and prices, and the last point of the series, of the last final day at that day's rate. They differ by design (roadmap Q11; valuation-history, "Found while writing").
-- **net-worth §11 says "Customer 403" in its "Caller" row.** Its §1 and its history give a Customer the read of their own net worth since the Customer Portal. The row is reworded when this spec is accepted (§12); no rule changes.
+- **net-worth §11 said "Customer 403" in its "Caller" row.** Its §1 and its history give a Customer the read of their own net worth since the Customer Portal. The row was reworded when this spec was accepted (§12); no rule changed.
 - **Three existing functional tests list the properties of an entry or of a holding exactly**, so they fail when a field is added. They change with this spec (§10); that is the spec changing, not a test being weakened.
 - **`marketValue` is not rounded in the response**, and the amounts of `currencies` are not either; the lines of a fold are. A quantity with decimals times a price can give more places than the currency has. This slice does not change it.
 
@@ -451,7 +451,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted.
+Made when this spec was accepted (2026-12-03). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |

@@ -48,7 +48,7 @@ Decided by the roadmap, and written as rules here: the panel has the three count
 **Out**
 
 - The net worth card in two parts, funds under management and External assets, with their shares: UI5. The two figures of D24 keep their form until then.
-- By customer with one value per customer, and Top holdings with a value and a share: UI5, which reads the fold of UI4. Their form does not change here.
+- By customer with one value per customer, and Top holdings with a value and a share: UI5, which reads the fold of UI4 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md)). Their form does not change here.
 - Any change to the chart itself, its range choice, its sentence or its figures table (D107). Only its place changes.
 - More queues in the panel than the three counts of the nav (roadmap Q7, §6).
 - A count for an Adviser.

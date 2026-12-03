@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-10-12
-last_updated: 2026-11-28
+last_updated: 2026-12-03
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -21,6 +21,7 @@ related:
   - buy-sell.md
   - split.md
   - custody-mode-grouping.md
+  - net-worth-breakdown-fold.md
 ---
 
 # Net worth
@@ -37,7 +38,7 @@ A TenantAdmin or Adviser reads current net worth for the customers they can alre
 
 Cash per Account is the `SUM` of the cash legs whose `AccountId` is that Account (leg-accounts R19); holdings come from the projection. Both reads carry `breakdowns.byCustodyMode`: one entry `{ custodyMode, currencies }` per custody mode that has an Open account in scope, `Custodial` then `External`, with the currency shape of §8.1. Per currency, the entries add up to the top-level values, and the `Custodial` entry is the scope's funds under management ([custody-mode-grouping.md](custody-mode-grouping.md) R4–R9).
 
-Cash is the existing computed `SUM` of posted cash legs. Holding market value is current quantity × the `IMarketData` price in the instrument quote currency. Results are grouped by currency. Both reads also carry `folded`: the per-currency net of now folded into the Tenant's reporting currency at today's stored rates ([valuation-history.md](valuation-history.md) R14, R15). Closed accounts are excluded. Phase 2 has no Credit, so liabilities are empty.
+Cash is the existing computed `SUM` of posted cash legs. Holding market value is current quantity × the `IMarketData` price in the instrument quote currency. Results are grouped by currency. Both reads also carry `folded`: the per-currency net of now folded into the Tenant's reporting currency at today's stored rates ([valuation-history.md](valuation-history.md) R14, R15). Each entry of `byCustomer`, `byAccountType` and `byCustodyMode` carries a `folded` of its own, and each item of `topHoldings` its value in the reporting currency; `topHoldings` is ranked by that value and holds at most 10 items ([net-worth-breakdown-fold.md](net-worth-breakdown-fold.md)). Closed accounts are excluded. Phase 2 has no Credit, so liabilities are empty.
 
 Two endpoints: a firm / adviser list and a single-Customer read. Both return the same shape. The Customer read reuses the existing assignment and isolation rules.
 
@@ -58,7 +59,7 @@ Two endpoints: a firm / adviser list and a single-Customer read. Both return the
 **Out**
 
 - Daily snapshots, historical series, “vs yesterday”. The daily stored valuations of Custodial accounts are [valuation-run.md](valuation-run.md); the series of funds under management is [valuation-history.md](valuation-history.md). Net worth of a past day with External accounts stays open
-- An FX fold of the breakdowns. The fold of the top-level totals is `folded` ([valuation-history.md](valuation-history.md))
+- An FX fold of the breakdowns. Closed by [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md); the fold of the top-level totals is `folded` ([valuation-history.md](valuation-history.md))
 - Live vendor prices or live FX
 - Credit / Property as selectable types
 - A hand-edited account-level `CurrentValue`
@@ -75,7 +76,7 @@ Two endpoints: a firm / adviser list and a single-Customer read. Both return the
 2. As a TenantAdmin I see the same for the whole firm.
 3. As an Adviser I open one customer and see that customer’s current net worth and the same breakdowns.
 4. As an Adviser I see cash, holding market value, and net by currency; Closed accounts do not appear.
-5. As an Adviser I see breakdowns by customer, by account type, and top holdings by market value.
+5. As an Adviser I see breakdowns by customer, by account type, and the top holdings, the largest value in the reporting currency first ([net-worth-breakdown-fold.md](net-worth-breakdown-fold.md)).
 6. As a Customer I read my own net worth.
 7. As an Adviser I cannot see another adviser’s customer (404).
 
@@ -90,7 +91,7 @@ Two endpoints: a firm / adviser list and a single-Customer read. Both return the
 | R3 | Reads are `GET /net-worth` (firm / adviser scope) and `GET /users/customers/{id}/net-worth` (one Customer). The Customer route sits under the existing people namespace. A second read sits there with the same scope: `GET /users/customers/{customerId}/tax-years/{taxYear}` ([tax-year-events.md](tax-year-events.md) R1). |
 | R4 | TenantAdmin / Adviser omit `tenantId` (400 if present). SystemAdmin may pass `tenantId` on the firm read, same as other ledger lists. The Customer read uses the customer PublicId only. |
 | R5 | Closed accounts are excluded. Open accounts only. |
-| R6 | Results are arrays per currency: `currencies` and every breakdown are not folded. Same-currency FX is not applied. The one folded figure is the top-level `folded`, the `net` of each entry of `currencies` folded into the Tenant's reporting currency at today's rates ([valuation-history.md](valuation-history.md) R14, R15). |
+| R6 | Results are arrays per currency: the amounts of `currencies` and of every breakdown stay in their own currency. Same-currency FX is not applied. Beside them, the top-level `folded` is the `net` of each entry of `currencies` folded into the Tenant's reporting currency at today's rates ([valuation-history.md](valuation-history.md) R14, R15); each entry of `byCustomer`, `byAccountType` and `byCustodyMode` also has `folded`, and each item of `topHoldings` has `folded` `{ status, fx, value }`, with the same rate row for a currency everywhere in the read ([net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) R3–R9). |
 | R7 | Cash = existing computed cash balance (SUM of posted cash legs). Holding market value = quantity × `IMarketData` price in quote currency. No price → market value 0, and the holding is still listed. Quantity ≤ 0 is omitted. |
 | R8 | Phase 2 has no Credit. Liabilities array is empty. Do not invent a negative-cash rule. |
 | R9 | Adviser sees only assigned Customers. TenantAdmin sees the firm. SystemAdmin sees the chosen tenant. |
@@ -151,19 +152,20 @@ Optional query on the firm read: `customerId` (PublicId) to narrow to one Custom
   },
   "breakdowns": {
     "byCustomer": [
-      { "customerId": "<publicId>", "name": "Demo Customer", "currencies": [ /* same currency shape */ ] }
+      { "customerId": "<publicId>", "name": "Demo Customer", "currencies": [ /* same currency shape */ ], "folded": { /* shape of the top-level folded */ } }
     ],
     "byAccountType": [
-      { "type": "Brokerage", "currencies": [ /* same currency shape */ ] }
+      { "type": "Brokerage", "currencies": [ /* same currency shape */ ], "folded": { /* shape of the top-level folded */ } }
     ],
     "topHoldings": [
-      { "instrumentId": "<publicId>", "symbol": "DEMO", "quantity": 100, "marketValue": 5000.00, "currency": "NZD" }
+      { "instrumentId": "<publicId>", "symbol": "DEMO", "quantity": 100, "marketValue": 5000.00, "currency": "NZD",
+        "folded": { "status": "Folded", "fx": null, "value": 5000.00 } }
     ]
   }
 }
 ```
 
-Field rules stay in this file; the rules of `folded` are [valuation-history.md](valuation-history.md) R14, R15 and §8.1. The resource catalog is in [api-design.md](../api-design.md).
+Field rules stay in this file; the rules of the top-level `folded` are [valuation-history.md](valuation-history.md) R14, R15 and §8.1, and those of `folded` on a breakdown entry and on a holding, and of the order and the length of `topHoldings`, are [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md). `byCustodyMode` is shaped as `byAccountType`, with `custodyMode` ([custody-mode-grouping.md](custody-mode-grouping.md)). The resource catalog is in [api-design.md](../api-design.md).
 
 ### 8.2 Errors
 
@@ -195,6 +197,7 @@ The tests are the executable form of §4. Where they live:
 | Project | Where |
 | --- | --- |
 | Application.FunctionalTests | Folder `NetWorth/` |
+| Application.UnitTests | `NetWorth/TopHoldingsRankTests` ([net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) R10, R11) |
 | Infrastructure.IntegrationTests | Two-tenant fixture: other tenant's customer id → 404 |
 
 ---
@@ -206,17 +209,18 @@ No new ADR.
 | Item | Lock |
 | --- | --- |
 | Scripts / policy | None. Reuse `accounts.read`. Add `instruments.read` only if the price path requires a second policy. |
-| Caller | TenantAdmin, Adviser, SystemAdmin (Scalar). Customer 403. |
-| Scope | Current point-in-time. Per-currency arrays, and the top-level `folded` ([valuation-history.md](valuation-history.md)). Open accounts only. Two routes. Breakdowns as sketched. |
+| Caller | TenantAdmin, Adviser, SystemAdmin (Scalar). A Customer reads their own (§1). |
+| Scope | Current point-in-time. Per-currency arrays, the top-level `folded` ([valuation-history.md](valuation-history.md)) and a `folded` on each breakdown entry and each top holding ([net-worth-breakdown-fold.md](net-worth-breakdown-fold.md)). Open accounts only. Two routes. Breakdowns as sketched. |
 | No-price / zero-qty | No price → market value 0 (holding still listed in topHoldings). Quantity ≤ 0 omitted. |
-| Breakdown sort | Currencies: ascending by code. `byCustomer`: by `name` then `customerId`. `byAccountType`: by enum name. `topHoldings`: `marketValue` descending, then `symbol`, then `instrumentId`. |
+| Breakdown sort | Currencies: ascending by code. `byCustomer`: by `name` then `customerId`. `byAccountType`: by enum name. `byCustodyMode`: by enum name. `topHoldings`: the folded items by `folded.value` descending, then `symbol`, then `instrumentId`; then the items that are not folded by `currency`, then `marketValue` descending, then `symbol`, then `instrumentId` ([net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) R10). |
+| Limit | `topHoldings`: at most 10 items, fixed. No limit on the other breakdowns ([net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) R11). |
 
 Still open, not this slice:
 
 - Net worth of a past day with External accounts (stored valuations: [valuation-run.md](valuation-run.md); the funds under management series: [valuation-history.md](valuation-history.md))
 - Live market data
 - Portal page implementation (Dashboard and ledger pages)
-- Top-N limits for breakdowns (sort is locked; limit is not)
+- A paged read of net worth per Customer for a firm with very many Customers. The limit of `topHoldings` is 10 ([net-worth-breakdown-fold.md](net-worth-breakdown-fold.md))
 
 ---
 
@@ -233,3 +237,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | [valuation-run.md](valuation-run.md) | Out: daily snapshots point at the stored valuations |
 | 2026-11-26 | [valuation-history.md](valuation-history.md) | R6 and §8.1: the top-level `folded`; Out, §9 and "Still open": the series and the charts point there |
 | 2026-11-28 | [tax-year-events.md](tax-year-events.md) | R3: a second read under the Customer with the same scope |
+| 2026-12-03 | [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) | §1, Out, story 5, R6, §8.1, §10: `folded` on each breakdown entry and each top holding; §11: the Caller row names a Customer's own read, the sort and the limit of `topHoldings`; "Still open": the limit is decided |

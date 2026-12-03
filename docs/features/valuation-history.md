@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-12-01
+last_updated: 2026-12-03
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -15,6 +15,7 @@ related:
   - fx-rates.md
   - net-worth.md
   - custody-mode-grouping.md
+  - net-worth-breakdown-fold.md
   - reports.md
   - account-closure.md
   - bff-adviser-portal.md
@@ -136,7 +137,7 @@ Subtotals, Custodial and All accounts: NZD cash 14,356.60, market value 3,915.00
 - A series of net worth that counts External accounts, valued on read through account-valuation (§11 point 1). External accounts appear in no series
 - `GET /net-worth?date=`: net worth of a past day keeps no route of its own; the funds under management series is the past-day read (§11 point 1)
 - A series narrowed to one Customer on a staff route (`customerId`), and a chart on the Adviser Portal customer page (D5 shows no breakdowns there)
-- A fold of the breakdowns of net worth now (`byCustomer`, `byAccountType`, `byCustodyMode`, `topHoldings`) and of the Dashboard figures "Funds under management" and "External assets"
+- A fold of the breakdowns of net worth now (`byCustomer`, `byAccountType`, `byCustodyMode`, `topHoldings`). Closed by [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md). The Dashboard figures "Funds under management" and "External assets" that show it are item UI5 of the [interface roadmap](../roadmaps/adviser-portal-interface-roadmap.md)
 - A fold in either report. The Adviser Balances Report stays per currency
 - A relative date in a report schedule ("the last day of the previous month"). A schedule keeps reporting now (R20)
 - A past date for the Customer Transactions Report: it already has a date range
@@ -201,8 +202,8 @@ Subtotals, Custodial and All accounts: NZD cash 14,356.60, market value 3,915.00
 
 | ID | Rule |
 | --- | --- |
-| R14 | **`folded`.** `GET /net-worth` and `GET /users/customers/{id}/net-worth` gain a top-level `folded`: `{ currency, total, complete, currencies }`. Its input is the `net` of each entry of the top-level `currencies` (net-worth §8.1), and the day is the platform's UTC date. Lines and total follow R10 and R11; `complete` is `true` when every line is `Folded`. With no Open account, `currencies` is empty, `total` 0 and `complete` `true`. |
-| R15 | **Only the fold is new.** The values that are folded are those of net worth now, unchanged: Open accounts only (net-worth R5), a holding with no price counted as 0 and a price of any age (net-worth R7). `folded.complete` speaks of the rates only. The breakdowns are not folded. `folded` is additive: a client that ignores it keeps working (net-worth R6 is narrowed, not dropped: `currencies` and every breakdown stay per currency). |
+| R14 | **`folded`.** `GET /net-worth` and `GET /users/customers/{id}/net-worth` gain a top-level `folded`: `{ currency, total, complete, currencies }`. Its input is the `net` of each entry of the top-level `currencies` (net-worth §8.1), and the day is the platform's UTC date. Lines and total follow R10 and R11; `complete` is `true` when every line is `Folded`. With no Open account, `currencies` is empty, `total` 0 and `complete` `true`. The same fold is made on each entry of `byCustomer`, `byAccountType` and `byCustodyMode` and on each item of `topHoldings`, with the rate rows of the read: one row per currency for the whole response ([net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) R3–R9). |
+| R15 | **Only the fold is new.** The values that are folded are those of net worth now, unchanged: Open accounts only (net-worth R5), a holding with no price counted as 0 and a price of any age (net-worth R7). `folded.complete` speaks of the rates only. The fold of the breakdowns is [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md). `folded` is additive: a client that ignores it keeps working (net-worth R6 is narrowed, not dropped: `currencies` and every breakdown stay per currency). |
 
 ### 4.6 The Adviser Balances Report for a past date
 
@@ -450,7 +451,7 @@ Each point was confirmed as recommended (2026-11-26) and is written into the rul
 3. **A range with defaults, up to 366 days, every day listed, no paging** (R3, R8). Recommended: a chart reads one range at once; 366 items are small; listing a day with no account keeps the axis even. `to` after the last final day is refused rather than cut, so that a reader never takes a missing tail for a fall. Alternatives: a paged list as `GET /accounts/{id}/valuations`; leave out days with no account; cut `to` silently.
 4. **The fold: per currency per day, at the rate of that day, into the reporting currency now** (R9, R10). Recommended: roadmap Q7 says the fold is done on read with the rate of the same day; converting the sum of each currency once (not each account) gives one rate and one rounding per currency, which a reader can check against `GET /fx-rates`. The age limit and the statuses are those of a valuation line, so one rule covers both. The reporting currency is read now, because the platform keeps no history of it. Alternatives: fold each stored valuation and add the results; fold at today's rate for every day (a chart that moves with today's rate, not with the account); keep the reporting currency of each day.
 5. **A Closed account is not expected after the day its closure completed** (R6, R7). Recommended: valuation-run R3 stores no day after it, so R26 as written would mark every later day of a scope incomplete for ever once one account had been closed. This refines R26, which was reworded. Alternative: none that keeps the series usable.
-6. **Net worth now gains a top-level `folded`** (R14, R15). Recommended: the roadmap closes "FX fold" of net-worth Out with this step, and a Customer or a firm with two currencies sees one total. It folds the values net worth has, a missing price counted as 0 included, and says so (D108). Alternatives: no fold on net worth now, only on the series; also fold every breakdown and the Dashboard figures.
+6. **Net worth now gains a top-level `folded`** (R14, R15). Recommended: the roadmap closes "FX fold" of net-worth Out with this step, and a Customer or a firm with two currencies sees one total. It folds the values net worth has, a missing price counted as 0 included, and says so (D108). Alternatives: no fold on net worth now, only on the series; also fold every breakdown and the Dashboard figures. The fold of every breakdown was taken later, by [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md).
 7. **The Adviser Balances Report of a past date uses the stored valuations for Custodial accounts and the valuation read for External accounts** (R17–R19). Recommended: the Custodial figures then equal the chart of the same day and the fee base (valuation-run R25), and an External account, which has no stored valuation, is valued by the one rule that values a day. Alternatives: the valuation read for every account (a Custodial figure could then differ from the stored one after a late price); Custodial accounts only.
 8. **`date` on a manual request only, up to the last final day, any account status, no cost** (R16, R20). Recommended: a fixed past date in a recurring schedule repeats one report; a relative date is a parameter of its own (§2 Out). The last final day keeps Custodial and External figures on the same final rows. Status is not read because an account closed since `date` held money on it. Alternatives: a date up to today, with today and yesterday from the valuation read; `includeClosedAccounts` kept and read as status now.
 9. **Charts are plain SVG drawn by each portal, with a figures table** (§9). Recommended: one line chart per page needs no dependency, and the table keeps every figure readable and testable. Alternative: add a chart library (Recharts) to both portals.
@@ -472,7 +473,7 @@ Still open, not this slice:
 - The Adviser Balances Report of a past date from the stored closed days of External accounts
 - A series of one Customer on a staff route, and a chart on the Adviser Portal customer page
 - A relative date in a report schedule
-- A fold in a report; a fold of the breakdowns
+- A fold in a report. The fold of the breakdowns is [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md); the Dashboard figures that show it are item UI5 of the interface roadmap
 - A cost column on the Adviser Balances Report for a past date: the figure is on the valuation line ([cost-on-a-past-day.md](cost-on-a-past-day.md)); showing it is a change to the PDF layout
 - A history of Adviser assignments and of the reporting currency
 
@@ -495,3 +496,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [cost-on-a-past-day.md](cost-on-a-past-day.md) | R18: the report shows no cost column; the figure exists on the valuation line and the report does not show it yet. §2 Out and "Still open" |
 | 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | §1, R4, R17 and point 1: External accounts have stored days for closed days; the series and the report do not read them yet. "Still open" |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R10: the rate of a closed day is the newest row that is not late. R17: an External account of a past date reads a closed day the same way |
+| 2026-12-03 | [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) | R14: the same fold on each breakdown entry and each top holding, with the rows of one read. R15: the breakdowns point there. §2 Out, point 6 and "Still open": the fold of the breakdowns is closed |
