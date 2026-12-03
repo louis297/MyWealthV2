@@ -207,6 +207,81 @@ describe("PlaceOrderPage parts (PO1, PO11)", () => {
   });
 });
 
+function figures(title: string) {
+  return Array.from(card(title).querySelectorAll("dt")).map((label) => [label.textContent, label.nextElementSibling?.textContent]);
+}
+
+function figure(title: string, label: string) {
+  return within(card(title)).getByText(label, { selector: "dt" }).nextElementSibling as HTMLElement;
+}
+
+const belowZeroLine = "Below 0: the unpaid advisory fee is more than the cash that is not reserved. "
+  + "Nothing can be withdrawn or spent until the fee is paid or waived. Cash coming in is still booked.";
+
+describe("PlaceOrderPage Cash card, the figures of now (PO12, PO17)", () => {
+  beforeEach(() => stubBrowser(path));
+
+  it("shows Cash, Reserved with a minus sign and Available, in the account's currency, aligned right", async () => {
+    renderFees(me, routes, path, serve());
+
+    await screen.findByRole("heading", { name: "Cash" });
+    expect(figures("Cash")).toEqual([
+      ["Cash", "5,400.00 USD"],
+      ["Reserved", "-400.00 USD"],
+      ["Available", "5,000.00 USD"],
+    ]);
+    expect(figure("Cash", "Cash")).toHaveClass("text-right", "tabular-nums");
+    expect(figure("Cash", "Available")).toHaveClass("font-semibold");
+    expect(figure("Cash", "Cash")).not.toHaveClass("font-semibold");
+    expect(within(card("Cash")).queryByText(belowZeroLine)).not.toBeInTheDocument();
+  });
+
+  it("shows the unpaid fee with a minus sign, Available below 0 with the line of FA18, and Not settled", async () => {
+    renderFees(me, routes, path, serve({
+      account: { cashBalance: 100, reservedCash: 0, unpaidAdvisoryFee: 195.89, availableCash: -95.89, unsettledCash: 2000 },
+    }));
+
+    await screen.findByRole("heading", { name: "Cash" });
+    expect(figures("Cash")).toEqual([
+      ["Cash", "100.00 USD"],
+      ["Advisory fee unpaid", "-195.89 USD"],
+      ["Available", "-95.89 USD"],
+      ["Not settled", "2,000.00 USD"],
+    ]);
+    const line = within(card("Cash")).getByText(belowZeroLine);
+    expect(follows(figure("Cash", "Available"), line)).toBe(true);
+    expect(follows(line, within(card("Cash")).getByText("Not settled"))).toBe(true);
+  });
+
+  it("writes each figure with the decimal places of the account's currency", async () => {
+    renderFees(me, routes, path, serve({
+      account: { currency: "JPY", cashBalance: 540000, reservedCash: 0, availableCash: 540000, unsettledCash: -1200 },
+    }));
+
+    await screen.findByRole("heading", { name: "Cash" });
+    await within(card("Cash")).findByText("540,000 JPY", { selector: "dd" });
+    expect(figures("Cash")).toEqual([
+      ["Cash", "540,000 JPY"],
+      ["Available", "540,000 JPY"],
+      ["Not settled", "-1,200 JPY"],
+    ]);
+  });
+
+  it("keeps the line of FA28 above the form when the account owes a fee, and has none otherwise", async () => {
+    renderFees(me, routes, path, serve({ account: { unpaidAdvisoryFee: 195.89, availableCash: 4804.11 } }));
+
+    const line = await screen.findByText("An advisory fee of 195.89 USD is unpaid and is taken off first.");
+    expect(follows(line, screen.getByRole("radiogroup", { name: "Side" }))).toBe(true);
+  });
+
+  it("has no line of FA28 when the account owes no fee", async () => {
+    renderFees(me, routes, path, serve());
+
+    await screen.findByRole("heading", { name: "Cash" });
+    expect(screen.queryByText(/is unpaid and is taken off first/)).not.toBeInTheDocument();
+  });
+});
+
 describe("PlaceOrderPage side (PO2)", () => {
   beforeEach(() => stubBrowser(path));
 
