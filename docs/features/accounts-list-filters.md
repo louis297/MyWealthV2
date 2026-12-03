@@ -26,13 +26,13 @@ related:
 
 The server half of item **UI6** of [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md), step 7 of its §8. It writes decision **Q12** as rules. The page is [adviser-portal-accounts-list](../adviser-portal/adviser-portal-accounts-list.md), a portal spec; a portal spec does not add a field or a parameter ([README](../README.md), "What each kind of doc owns"), so the changes of the read are here.
 
-The account item names its Customer by `customerId` only. A list of accounts therefore cannot say whose account a row is, and many accounts share a name: a firm has an "Everyday account" for each of its Customers. `GET /accounts` takes a search that matches the account's name, so a user who knows the Customer and not the account cannot find the row. And the list can be narrowed to the Open accounts (`enabledOnly=true`), and not to the Closed ones.
+Before this slice the account item named its Customer by `customerId` only. A list of accounts therefore could not say whose account a row was, and many accounts share a name: a firm has an "Everyday account" for each of its Customers. `GET /accounts` took a search that matched the account's name, so a user who knew the Customer and not the account could not find the row. And the list could be narrowed to the Open accounts (`enabledOnly=true`), and not to the Closed ones.
 
 This slice adds the Customer's name to the account item, matches the search against that name too, adds a `status` filter, and gives the list a complete order.
 
 New: field `customerName` on the account item, on `GET /accounts` and `GET /accounts/{id}`; query parameter `status` on `GET /accounts`. Changed: what `search` matches, and the order of the list. No script, table, route, permission, problem code, domain event, port, job, setting or Domain type. Nothing is stored. No portal page changes here.
 
-**Status is `accepted`** (2026-12-03). It is the build contract of the server part of UI6. The eight points of §11 state what this file decides, each with the alternative that was not taken.
+**Status is `accepted`** (2026-12-03), landed 2026-12-03. It is the build contract of the server part of UI6. The eight points of §11 state what this file decides, each with the alternative that was not taken.
 
 ---
 
@@ -157,6 +157,7 @@ Where each rule lives:
 | The name on the item (R2–R4) | `AccountDto.From` |
 | The value of `status` (R6) | `GetAccountsQueryValidator`, as `Type` and `CustodyMode` are checked today |
 | The search, the filter and the order (R5–R7) | `GetAccountsQueryHandler` |
+| The parameter `status` on the route | `Accounts.GetAccounts` in `src/Web/Endpoints/Accounts.cs`, passed to `GetAccountsQuery.Status` |
 
 ---
 
@@ -232,12 +233,19 @@ None in this slice. Neither BFF changes: `/accounts` is on both allow-lists.
 
 ## 10. Tests
 
-| Project | Assert |
-| --- | --- |
-| Application.FunctionalTests, folder `Accounts/` | **R2–R4.** The item of `GET /accounts` and of `GET /accounts/{id}` has `customerName`, for a TenantAdmin, an Adviser of the Customer, a SystemAdmin and the Customer; after the Customer is renamed the next read has the new name; a Disabled Customer's account has the name. **R5.** The worked example, rows 2 and 3: a text in the Customer's name finds that Customer's accounts and an account named with the text, each once; a text in the account's name and the account's id find it, as before; an Adviser who searches the name of an unassigned Customer gets an empty list. **R6.** `status=Open`, `status=Closed` and no `status`; `closed`, `Active` and an empty value → 400 `errors.Status`; `status` with `enabledOnly`, `type`, `custodyMode` and `search`; `enabledOnly=true&status=Closed` → an empty list. **R7.** Example row 1: two accounts with the same name come by their Customers' names; two accounts of one Customer with the same name and type come in the order they were opened in, and a page size of 1 gives each once. **R8.** `totalCount` after the search and after `status`. **R1.** A two-tenant fixture: a search by the name of the other Tenant's Customer finds nothing, no item of the list is the other Tenant's, and the other Tenant's account id is 404 |
-| Application.FunctionalTests, `Accounts/GetAccountTests` | `Search_HitsNameAndPublicId` and `EnabledOnlyTrue_OmitsClosed` pass unchanged. A test that lists the properties of an item exactly gains `customerName` |
+The tests are the executable form of these rules. They are in `Application.FunctionalTests`, folder `Accounts/`:
 
-No Domain.UnitTests: no Domain type changes. No Infrastructure.IntegrationTests: there is no script and no mapping. No portal test here: the page is the portal spec's. No Application.UnitTests: the value of `status` is refused by the validator and proved through the API, as `IllegalQuery_Returns400` proves the other values. The partition of this slice is `Accounts` on Application.FunctionalTests, with the two unit projects run as before every commit.
+| Rules | Where |
+| --- | --- |
+| R2–R4 | `AccountsListFiltersTests`: `Item_CarriesCustomerName_OnListAndGet_ForEveryCaller` (a TenantAdmin, an Adviser of the Customer, a SystemAdmin and the Customer, on the list and on the get) and `CustomerName_IsReadAtTheRead_AfterARename_AndForADisabledCustomer` |
+| R5, R1 | `Search_MatchesTheCustomerName_AndTheAccountName_EachRowOnce` (example row 2, a trimmed name, the account's name and id, no match on an email, with `totalCount`) and `Search_ByTheNameOfACustomerOutsideTheScope_FindsNothing` (example row 3, and the two-tenant fixture: a search by the name the other Tenant's Customer shares finds no row of that Tenant, and its account id is 404) |
+| R6, R8 | `Status_FiltersByOpenOrClosed_AndIsCombinedWithTheOtherFilters` (rows 4 and 5, with `search`, `type`, `custodyMode`, `customerId`, an Adviser's scope, `enabledOnly` and `totalCount`) and `Status_OtherThanOpenOrClosed_Returns400` (`closed`, `Active`, an empty value, `OPEN`, `1` → 400 `errors.Status`) |
+| R7 | `List_IsInACompleteOrder_NameThenCustomerNameThenTypeThenOpening` (example row 1; one Customer's accounts of one name by type and then by opening; a page size of 1) |
+| R9 | `GetAccountTests` passes unchanged, `Search_HitsNameAndPublicId` and `EnabledOnlyTrue_OmitsClosed` among them. No test listed the properties of an item exactly |
+
+The world of the tests is the worked example of §1.1, built through `POST /accounts`, with Old savings closed in the database.
+
+No Domain.UnitTests: no Domain type changes. No Infrastructure.IntegrationTests: there is no script and no mapping. No portal test here: the page is the portal spec's. No Application.UnitTests: the value of `status` is refused by the validator and proved through the API, as `IllegalQuery_Returns400` proves the other values.
 
 ---
 
@@ -300,14 +308,3 @@ Made when this spec was accepted (2026-12-03). Each doc is changed in place.
 | [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI6 and its row of §8: accepted. §2 "Accounts list" |
 | [features/README.md](README.md), [adviser-portal/README.md](../adviser-portal/README.md), [README.md](../README.md) | Status: accepted |
 
----
-
-## 13. Suggested commits
-
-One behaviour per cycle: a failing test, then the change. The tree builds after each commit.
-
-1. `customerName` on the account item, on the list and on the get (R2–R4).
-2. `search` also matches the Customer's name, inside the caller's scope (R5).
-3. The `status` filter, with its 400 (R6, R8).
-4. The complete order of the list (R7).
-5. Landing: the changes of §12, and the full suite.

@@ -23,11 +23,11 @@ related:
 
 Portal cut for the accounts list, `/accounts`. It is the page half of item **UI6** of [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md), step 7 of its §8. It owns the rows `AL` below. The page stays a page of [adviser-portal-dashboard.md](adviser-portal-dashboard.md), the Dashboard contract: its row D6 is changed in place and points here.
 
-The accounts list has six columns: Name, Type, Custody, Currency, Cash balance, Status. It does not say whose account a row is, and a firm has many accounts of the same name. It lists every account, Closed ones too, and has one filter, the checkbox "Unpaid advisory fee". The cash balance is printed as the server sent it, aligned left. The design review of 2026-12-03 asked for a list that says whose account each row is and that can be narrowed (roadmap T6).
+Before this cut the accounts list had six columns: Name, Type, Custody, Currency, Cash balance, Status. It did not say whose account a row was, and a firm has many accounts of the same name. It listed every account, Closed ones too, and had one filter, the checkbox "Unpaid advisory fee". The cash balance was printed as the server sent it, aligned left. The design review of 2026-12-03 asked for a list that says whose account each row is and that can be narrowed (roadmap T6).
 
 This cut needs one server change, which is a Feature Spec of its own: [accounts-list-filters](../features/accounts-list-filters.md) adds `customerName` to the account item, matches `search` against the Customer's name and adds the `status` filter. This file adds no route, field or parameter. **It is accepted after that spec, and lands after it.**
 
-**Status is `accepted`** (2026-12-03). It is the build contract of the page of UI6. "Points confirmed" lists what this file decides beyond the roadmap.
+**Status is `accepted`** (2026-12-03), landed 2026-12-03. It is the build contract of the page of UI6. "Points confirmed" lists what this file decides beyond the roadmap.
 
 Decided by the roadmap, and written as rules here: the customer's name is a field of the list item (Q12); the filters are separate controls, not one row of pills that mixes custody mode, status and the unpaid fee (K7); the page follows the visual language (U7), with a word for every status (U9).
 
@@ -142,7 +142,7 @@ The filters are kept in the address, as `unpaidFee=1` is today, so that a list c
 Rules:
 
 - The rows are in the order sent: by the account's name, then the customer's name (accounts-list-filters R7). The page does not sort.
-- The custody tag is a shared component, `CustodyTag` in `components/portal.tsx`. The visual language names the tint for it ("Tokens": "a chosen row, the Custodial tag"). The word is always shown, so the tint is never the only sign (roadmap U9).
+- The custody tag is a shared component, `CustodyTag` in `components/portal.tsx`, a badge with no variant on `primary-subtle`; for External it is the word alone. The visual language names the tint for it ("Tokens": "a chosen row, the Custodial tag"). The word is always shown, so the tint is never the only sign (roadmap U9).
 - The cash balance has no code in its cell: the Currency column names it. A balance below 0 is written with a minus sign.
 - The table has 20 rows a page, and the shared `Pager` under it, as today.
 
@@ -200,26 +200,20 @@ In step 1 the two accounts named "ASX shares" can be told apart, and the Closed 
 
 ## Tests
 
-Portal tests assert, in `src/features/accounts/AccountsListPage.test.tsx`:
+The portal tests of `src/AdviserPortal` are the executable form of these rules. The blocks are in `src/features/accounts/AccountsListPage.test.tsx`, with the Open accounts of [accounts-list-filters](../features/accounts-list-filters.md) §1.1 as the fixture:
 
-- AL1 and AL6 by the heading, the controls in order, the headers and the two links of a row.
-- AL2 to AL4 by the query string of each call: the defaults; each filter alone; several together; an address with every parameter; a value the page does not know; and page 1 after a change. The search is asserted with the timers of the test, at 300 ms.
-- AL5 by the button: absent at the defaults, present with each filter set, and the address and the call after a press.
-- AL7 to AL9 on the cells: the tag and its fill class, the plain text of External, the numeric class and the format of a balance in NZD and in JPY, the fee line, and the tone of each status.
-- AL10 by the three sentences.
-- AL11 with an Adviser as the user.
-- AL12 by the calls the page sent.
+| Rows | Where |
+| --- | --- |
+| AL6, AL11 | "AccountsListPage columns": the seven headers, the two links of a row, and an Adviser's page |
+| AL7–AL9 | "AccountsListPage cells": the custody tag and its fill, External as plain text, the numeric cash balance in NZD and in JPY, the fee line, and the tone of each status |
+| AL2–AL4 | "AccountsListPage Status filter": the defaults, Closed and All in the call and the address, an address with a status, a status the page does not know, and page 1 after a change |
+| AL3, AL4 | "AccountsListPage Type and Custody filters" (the options, each filter alone, an address with every filter, a value the page does not know) and "AccountsListPage search" (the field, the text sent 300 ms after the last key with the timers of the test, an address with a search, a cleared text) |
+| AL5, AL10 | "AccountsListPage Clear filters and no row": the button at the defaults and with each filter set, a press, the three sentences and none with rows |
+| AL1, AL12 | "AccountsListPage parts and calls": the order of the parts, and the calls of a TenantAdmin and of an Adviser |
 
-Tests that change with their rows:
+The two tests of before in "AccountsListPage" read the cash balance as "1,250.50". The tests of FA29 in `src/features/advisoryFees/UnpaidFeeOnForms.test.tsx` keep their asserts and also read `status=Open` in their call. `src/features/customers` keeps its tests unchanged: the customer page sends no `status` (AL12).
 
-- The test of the six headers asserts the seven of AL6.
-- A test that reads the cash balance as sent ("1250.5") reads it in the format of AL8.
-- The tests of FA29 keep their asserts. Their call gains `status=Open`, and the test of the sentence with no row passes unchanged.
-- The fixture of an account gains `customerName`.
-
-`src/features/customers` keeps its tests unchanged: the customer page sends no `status` (AL12).
-
-Not asserted by a test: the width of a control or a column, and a colour value. The test environment has no layout. The page is looked at in the browser at a wide and a narrow window, in both themes, as a TenantAdmin and as an Adviser, before the cut lands.
+Not asserted by a test: the width of a control or a column, and a colour value. The test environment has no layout. The page was looked at in a browser at a wide and a narrow window, in both themes, as a TenantAdmin and as an Adviser, before the cut landed (2026-12-03), with the calls answered from fixtures. At a narrow window the table scrolls sideways, as the other tables of the portal do.
 
 ---
 
@@ -288,17 +282,3 @@ Made when this file was accepted (2026-12-03). Each doc is changed in place.
 | [features/accounts.md](../features/accounts.md) | §9 and "Still open": the accounts list of the Adviser Portal is this file. Its rules change by [accounts-list-filters](../features/accounts-list-filters.md), not by this file |
 | [glossary.md](../glossary.md) | None: no new term |
 
----
-
-## Suggested commits
-
-One behaviour per cycle: a failing test, then the change. They follow the landing of [accounts-list-filters](../features/accounts-list-filters.md).
-
-1. The Customer column with its link, and the header "Account" (AL6, AL11).
-2. The cells in the visual language: the numeric cash balance in the format of its currency, the custody tag, the tone of the status (AL7–AL9).
-3. The Status filter, with Open as the default, in the address (AL2–AL4 for `status`).
-4. The Type and the Custody filter (AL3, AL4).
-5. The search (AL3, AL4).
-6. "Clear filters" and the three sentences for no row (AL5, AL10).
-7. The calls of the page, and the pages that do not change (AL1, AL12).
-8. Landing: the changes of "Changes to other docs", and the page looked at in the browser at a wide and a narrow window, in both themes.
