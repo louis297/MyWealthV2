@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountsListPage } from "@/features/accounts/AccountsListPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
-import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { adviser, currencies, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const customerId = "cccccccccccccccc-cccc-cccc-cccc-cccccccccccc";
@@ -64,12 +64,12 @@ function renderList(me: CurrentUser) {
   store.dispatch(setCurrentUser(me));
 
   const fetchMock = vi.mocked(fetch);
-  fetchMock.mockImplementation(async () =>
-    new Response(JSON.stringify({ items: [account], page: 1, pageSize: 20, totalCount: 1 }), {
-      status: 200,
-      headers: { "Content-Type": "application/json" },
-    }),
-  );
+  fetchMock.mockImplementation(async (input) => {
+    const url = input instanceof Request ? input.url : String(input);
+    return url.includes("/currencies")
+      ? json(currencies)
+      : json({ items: [account], page: 1, pageSize: 20, totalCount: 1 });
+  });
 
   const router = createMemoryRouter(
     [
@@ -108,7 +108,7 @@ describe("AccountsListPage", () => {
       "href",
       `/accounts/${accountId}`,
     );
-    expect(screen.getByText("1250.5")).toBeInTheDocument();
+    expect(await screen.findByText("1,250.50")).toBeInTheDocument();
     expect(screen.getByText("Bank")).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Custody" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "External" })).toBeInTheDocument();
@@ -131,7 +131,7 @@ describe("AccountsListPage", () => {
   it("uses the same unscoped list for an Adviser", async () => {
     const { fetchMock } = renderList(user({ role: "adviser", name: "Sam Reed" }));
 
-    expect(await screen.findByText("1250.5")).toBeInTheDocument();
+    expect(await screen.findByText("1,250.50")).toBeInTheDocument();
     const url = new URL((fetchMock.mock.calls[0][0] as Request).url);
     expect(url.pathname).toBe("/api/accounts");
     expect(url.searchParams.has("tenantId")).toBe(false);
@@ -147,6 +147,8 @@ const mia = "c3c3c3c3-c3c3-c3c3-c3c3-c3c3c3c3c3c3";
 function row(id: string, name: string, customer: [string, string], overrides: Record<string, unknown> = {}) {
   return { ...account, id, name, customerId: customer[0], customerName: customer[1], ...overrides };
 }
+
+const closed = row("a5", "Old savings", [jack, "Jack Harris"], { status: "Closed", isActive: false, cashBalance: 0 });
 
 const rows = [
   row("a1", "ASX shares", [jack, "Jack Harris"], { type: "Brokerage", custodyMode: "Custodial", currency: "JPY", cashBalance: 389366574 }),
@@ -219,5 +221,51 @@ describe("AccountsListPage columns (accounts list AL6, AL11)", () => {
     expect(screen.getAllByRole("link", { name: "Mia Robinson" })).toHaveLength(2);
     const url = new URL(requestsTo(requests, "GET", "/accounts")[0].url);
     expect(url.searchParams.has("tenantId")).toBe(false);
+  });
+});
+
+describe("AccountsListPage cells (accounts list AL7–AL9)", () => {
+  beforeEach(() => stubBrowser("/accounts"));
+
+  it("shows Custodial as the custody tag on the primary tint, and External as plain text (AL7)", async () => {
+    openList();
+
+    await table();
+    const [, custodial, external] = screen.getAllByRole("row");
+    const tag = within(custodial.children[3] as HTMLElement).getByText("Custodial");
+    expect(tag).toHaveAttribute("data-slot", "custody-tag");
+    expect(tag).toHaveClass("bg-primary-subtle", "text-primary-subtle-foreground");
+    expect(external.children[3].textContent).toBe("External");
+    expect(external.children[3].querySelector('[data-slot="custody-tag"]')).toBeNull();
+    expect(external.children[3].querySelector("[class*='bg-']")).toBeNull();
+  });
+
+  it("writes the cash balance in a numeric cell with the decimal places of its currency and no code (AL8)", async () => {
+    openList();
+
+    const list = await table();
+    await screen.findByText("389,366,574");
+    expect(texts(list).slice(1).map((cells) => cells[5])).toEqual(["389,366,574", "-12.50", "1,250.50", "0.00"]);
+    const [header, first] = within(list).getAllByRole("row");
+    expect(header.children[5]).toHaveClass("text-right", "tabular-nums");
+    expect(first.children[5]).toHaveClass("text-right", "tabular-nums");
+  });
+
+  it("keeps Fee unpaid under the cash balance of a row that owes (AL8, FA29)", async () => {
+    openList("/accounts", [{ ...rows[2], unpaidAdvisoryFee: 195.89 }, rows[0], rows[1]]);
+
+    await table();
+    const owing = screen.getByRole("link", { name: "Everyday account" }).closest("tr")!;
+    await within(owing).findByText("1,250.50");
+    expect(owing.children[5].textContent).toBe("1,250.50Fee unpaid 195.89 NZD");
+  });
+
+  it("shows the status as a badge with its tone: Open done, Closed neutral (AL9)", async () => {
+    openList("/accounts", [rows[0], closed]);
+
+    await table();
+    const [, open, shut] = screen.getAllByRole("row");
+    expect(within(open).getByText("Open")).toHaveAttribute("data-tone", "done");
+    expect(within(shut).getByText("Closed")).toHaveAttribute("data-tone", "neutral");
   });
 });
