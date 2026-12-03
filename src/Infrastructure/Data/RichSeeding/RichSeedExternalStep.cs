@@ -31,7 +31,7 @@ public static class RichSeedExternalStep
         CancellationToken cancellationToken)
     {
         var (catalog, instruments) = await CatalogAsync(services, cancellationToken);
-        var plan = RichSeedExternal.Plan(settings, window, people, catalog);
+        var plan = RichSeedExternal.Plan(settings, window, people, catalog, new StoredPrices(new Dictionary<string, IReadOnlyDictionary<DateOnly, decimal>>()));
         var actor = services.GetRequiredService<IRichSeedActor>();
         var keys = new IdempotencyKeys(settings);
 

@@ -5,6 +5,18 @@ namespace MyWealthV2.Infrastructure.Data.RichSeeding;
 /// <summary>An instrument of the demo catalog with its quote currency, issuer country and opening price.</summary>
 public sealed record CatalogInstrument(string Symbol, string QuoteCurrency, string IssuerCountry, decimal OpeningPrice);
 
+/// <summary>
+/// Rich-seed-outside-development R17: the stored prices of the demo catalog in the seed window, read after the seed has
+/// written its own. A trade is priced at the price stored on or before its day.
+/// </summary>
+public sealed class StoredPrices(IReadOnlyDictionary<string, IReadOnlyDictionary<DateOnly, decimal>> bySymbol)
+{
+    public IReadOnlyCollection<string> Symbols => [.. bySymbol.Keys];
+
+    /// <summary>The price stored on or before <paramref name="day"/>; before the first row, the first row's price.</summary>
+    public decimal On(string symbol, DateOnly day) => 0m;
+}
+
 public sealed record PlannedAccount(
     string Key, string CustomerEmail, string AdviserEmail, string Name, AccountType Type, string Currency, bool Closed);
 
@@ -76,7 +88,7 @@ public static class RichSeedExternal
     ];
 
     public static ExternalPlan Plan(
-        RichSeedSettings settings, SeedWindow window, PeoplePlan people, IReadOnlyList<CatalogInstrument> catalog)
+        RichSeedSettings settings, SeedWindow window, PeoplePlan people, IReadOnlyList<CatalogInstrument> catalog, StoredPrices prices)
     {
         var market = new Market(settings, window, catalog);
         var active = people.Customers.Where(customer => !customer.Disabled).ToList();

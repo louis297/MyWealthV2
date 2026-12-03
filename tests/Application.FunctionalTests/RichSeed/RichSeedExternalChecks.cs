@@ -116,7 +116,8 @@ internal static class RichSeedExternalChecks
             Small,
             SeedWindow.StartingAt(DateTimeOffset.UtcNow),
             RichSeedPeople.Plan(Small),
-            catalog.Select(item => new CatalogInstrument(item.Symbol, item.QuoteCurrency, item.IssuerCountry ?? "", item.Opening)).ToList());
+            catalog.Select(item => new CatalogInstrument(item.Symbol, item.QuoteCurrency, item.IssuerCountry ?? "", item.Opening)).ToList(),
+            new StoredPrices(new Dictionary<string, IReadOnlyDictionary<DateOnly, decimal>>()));
     }
 
     private static Task<List<int>> RichAccountIdsAsync(ApplicationDbContext db) =>

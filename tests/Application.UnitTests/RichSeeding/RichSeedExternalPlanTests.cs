@@ -22,7 +22,70 @@ public class RichSeedExternalPlanTests
     ];
 
     private static ExternalPlan Plan(RichSeedSettings settings) =>
-        RichSeedExternal.Plan(settings, Window, RichSeedPeople.Plan(settings), Catalog);
+        RichSeedExternal.Plan(settings, Window, RichSeedPeople.Plan(settings), Catalog, WalkPrices(settings, Window));
+
+    /// <summary>The prices the market step writes on a Development database: each catalog instrument's opening price
+    /// times the walk, on every weekday of the window.</summary>
+    internal static StoredPrices WalkPrices(RichSeedSettings settings, SeedWindow window) =>
+        new(Catalog.ToDictionary(
+            item => item.Symbol,
+            item => (IReadOnlyDictionary<DateOnly, decimal>)RichSeedMarket.PlanSeries(
+                settings.Seed, item.Symbol, window, new Dictionary<DateOnly, decimal>(), item.OpeningPrice, weekdaysOnly: true,
+                decimals: 2).Rows));
+
+    // rich-seed-outside-development R17: a trade is priced at the stored price on or before its day.
+    [Test]
+    public void ATrade_IsPricedAtTheStoredPriceOnOrBeforeItsDay()
+    {
+        // A price that differs from one weekday to the next, so a lookup of the wrong day shows.
+        var prices = new StoredPrices(Catalog.ToDictionary(
+            item => item.Symbol,
+            item => (IReadOnlyDictionary<DateOnly, decimal>)Weekdays(Window)
+                .ToDictionary(day => day, day => item.OpeningPrice + day.DayNumber % 11)));
+        var plan = RichSeedExternal.Plan(Full, Window, RichSeedPeople.Plan(Full), Catalog, prices);
+
+        var trades = plan.Entries.Where(entry => entry.Kind is PlannedEntryKind.Buy or PlannedEntryKind.Sell).ToList();
+        trades.ShouldNotBeEmpty();
+        foreach (var trade in trades)
+        {
+            var day = DateOnly.FromDateTime(trade.BookedAt.UtcDateTime);
+            var stored = Weekdays(Window).Where(weekday => weekday <= day).DefaultIfEmpty(Weekdays(Window).First()).Max();
+            var opening = Catalog.Single(item => item.Symbol == trade.Symbol).OpeningPrice;
+            trade.Price.ShouldBe(opening + stored.DayNumber % 11, $"{trade.Symbol} on {day}");
+        }
+    }
+
+    [Test]
+    public void StoredPrices_TakeTheLatestRowOnOrBeforeTheDay_AndTheFirstRowBeforeIt()
+    {
+        var prices = new StoredPrices(new Dictionary<string, IReadOnlyDictionary<DateOnly, decimal>>
+        {
+            ["AAPL"] = new Dictionary<DateOnly, decimal>
+            {
+                [new DateOnly(2026, 1, 2)] = 180m,
+                [new DateOnly(2026, 1, 5)] = 182m,
+                [new DateOnly(2026, 1, 20)] = 190m
+            }
+        });
+
+        prices.On("AAPL", new DateOnly(2026, 1, 1)).ShouldBe(180m);
+        prices.On("AAPL", new DateOnly(2026, 1, 2)).ShouldBe(180m);
+        prices.On("AAPL", new DateOnly(2026, 1, 4)).ShouldBe(180m);
+        prices.On("AAPL", new DateOnly(2026, 1, 19)).ShouldBe(182m);
+        prices.On("AAPL", new DateOnly(2026, 1, 20)).ShouldBe(190m);
+        prices.On("AAPL", new DateOnly(2026, 12, 1)).ShouldBe(190m);
+    }
+
+    private static IEnumerable<DateOnly> Weekdays(SeedWindow window)
+    {
+        for (var day = window.From; day <= window.To; day = day.AddDays(1))
+        {
+            if (RichSeedMarket.IsWeekday(day))
+            {
+                yield return day;
+            }
+        }
+    }
 
     [Test]
     public void Accounts_BelongToActiveCustomers_EachWithANzdBank()
