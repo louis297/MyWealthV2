@@ -646,7 +646,7 @@ describe("ReportsPage", () => {
     expect(screen.getByRole("button", { name: "Next" })).toBeInTheDocument();
     expect(screen.getAllByRole("button", { name: "Download" })).toHaveLength(1);
 
-    await chooseOption("History report", "Adviser Balances");
+    await chooseOption("Report", "Adviser Balances");
     await waitFor(() => {
       expect(screen.queryByText("Failed")).not.toBeInTheDocument();
     });
@@ -1350,7 +1350,7 @@ describe("ReportsPage control widths (adviser-portal-control-widths CW2, CW5)", 
     renderReports(user(), serve);
 
     openTab("History");
-    expect(await screen.findByLabelText("History report")).toBeInTheDocument();
+    expect(await screen.findByLabelText("Report")).toBeInTheDocument();
     expect(notStandard(document.body)).toEqual({});
   });
 });

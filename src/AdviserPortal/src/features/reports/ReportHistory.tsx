@@ -1,7 +1,9 @@
 import { useState } from "react";
-import { Muted, SelectField, StatusBadge } from "@/components/portal";
+import { FilterBar, Muted, SelectField, StatusBadge } from "@/components/portal";
+import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   useGetReportExecutionsQuery,
   useGetReportsQuery,
@@ -30,24 +32,26 @@ export function ReportHistory({ scope }: { scope: ReportScope }) {
   }
 
   return (
-    <section id="report-history" className="flex w-full flex-col gap-2 text-sm">
+    <section id="report-history" className="flex w-full flex-col gap-3 text-sm">
       <h2 className="text-base font-medium">History</h2>
-      <SelectField
-        id={`history-report-${scope}`}
-        label="History report"
-        value={reportId}
-        onChange={(event) => {
-          setReportId(event.target.value);
-          setPage(1);
-        }}
-      >
-        <SelectItem value="">All</SelectItem>
-        {catalog.data?.map((item) => (
-          <SelectItem key={item.id} value={item.id}>
-            {item.name}
-          </SelectItem>
-        ))}
-      </SelectField>
+      <FilterBar>
+        <SelectField
+          id={`history-report-${scope}`}
+          label="Report"
+          value={reportId}
+          onChange={(event) => {
+            setReportId(event.target.value);
+            setPage(1);
+          }}
+        >
+          <SelectItem value="">All</SelectItem>
+          {catalog.data?.map((item) => (
+            <SelectItem key={item.id} value={item.id}>
+              {item.name}
+            </SelectItem>
+          ))}
+        </SelectField>
+      </FilterBar>
       {history.isLoading ? <Muted>Loading history…</Muted> : null}
       {history.isError ? (
         <div className="flex flex-col items-start gap-2">
@@ -59,24 +63,46 @@ export function ReportHistory({ scope }: { scope: ReportScope }) {
       ) : null}
       {!history.isLoading && !history.isError && rows.length === 0 ? <Muted>No runs yet.</Muted> : null}
       {downloadError ? <p>Download not available.</p> : null}
-      {rows.map((item) => {
-        const range = parametersSummary(item.parameters);
-        return (
-          <div key={item.id} className="flex flex-wrap items-center gap-2 rounded-md border bg-card px-2 py-1.5">
-            <span>{reportName(item.reportId)}</span>
-            <StatusBadge status={item.status} tone={reportExecutionStatusTone(item.status)} />
-            <span>{item.triggerKind}</span>
-            <span>{item.created.slice(0, 10)}</span>
-            {range ? <span>{range}</span> : null}
-            {item.asOf ? <span>{formatInstant(item.asOf)}</span> : null}
-            {item.status === "Succeeded" ? (
-              <Button type="button" variant="outline" size="sm" onClick={() => void onDownload(item.id)}>
-                Download
-              </Button>
-            ) : null}
-          </div>
-        );
-      })}
+      {rows.length > 0 ? (
+        <Card className="gap-0 py-0">
+          <CardContent className="px-0">
+            <Table aria-label="History">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>Report</TableHead>
+                  <TableHead>Status</TableHead>
+                  <TableHead>Trigger</TableHead>
+                  <TableHead>Created</TableHead>
+                  <TableHead>Parameters</TableHead>
+                  <TableHead>As of</TableHead>
+                  <TableHead />
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {rows.map((item) => (
+                  <TableRow key={item.id}>
+                    <TableCell>{reportName(item.reportId)}</TableCell>
+                    <TableCell>
+                      <StatusBadge status={item.status} tone={reportExecutionStatusTone(item.status)} />
+                    </TableCell>
+                    <TableCell>{item.triggerKind}</TableCell>
+                    <TableCell>{item.created.slice(0, 10)}</TableCell>
+                    <TableCell>{parametersSummary(item.parameters) ?? ""}</TableCell>
+                    <TableCell>{item.asOf ? formatInstant(item.asOf) : ""}</TableCell>
+                    <TableCell className="text-right">
+                      {item.status === "Succeeded" ? (
+                        <Button type="button" variant="outline" size="sm" onClick={() => void onDownload(item.id)}>
+                          Download
+                        </Button>
+                      ) : null}
+                    </TableCell>
+                  </TableRow>
+                ))}
+              </TableBody>
+            </Table>
+          </CardContent>
+        </Card>
+      ) : null}
       {history.data ? (
         <Pager page={page} pageSize={20} totalCount={history.data.totalCount} onPage={setPage} />
       ) : null}
