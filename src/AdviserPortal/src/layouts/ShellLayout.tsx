@@ -1,32 +1,5 @@
 import type { ReactNode } from "react";
-import type { LucideIcon } from "lucide-react";
-import {
-  ArrowLeftRightIcon,
-  BriefcaseIcon,
-  FileChartColumnIcon,
-  LandmarkIcon,
-  LayoutDashboardIcon,
-  LogOutIcon,
-  ReceiptIcon,
-  UserRoundCogIcon,
-  UserRoundIcon,
-  UsersIcon,
-  WalletIcon,
-  ShieldCheckIcon,
-  BanknoteArrowUpIcon,
-  ClipboardListIcon,
-  HandCoinsIcon,
-  ImportIcon,
-  RefreshCwIcon,
-  ScaleIcon,
-  PercentIcon,
-  SplitIcon,
-  PackageIcon,
-  PencilLineIcon,
-  PackageSearchIcon,
-  CalendarCheckIcon,
-  ListChecksIcon,
-} from "lucide-react";
+import { LandmarkIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useAppSelector } from "@/app/hooks";
 import { Badge } from "@/components/ui/badge";
@@ -49,46 +22,16 @@ import {
 } from "@/components/ui/sidebar";
 import { startEndSession } from "@/features/session/session";
 import {
-  canAccessAccounts,
-  canAccessAdvisers,
-  canAccessTransactions,
-  canAccessCustomers,
-  canAccessDashboard,
-  canAccessFees,
-  canAccessInterestRates,
-  canAccessCorporateActions,
-  canAccessPortfolios,
   canAccessProfile,
-  canAccessReports,
-  canAccessOrders,
-  canAccessRebalances,
-  canManageTradeSettlements,
-  canManageMigrationBatches,
-  canAccessWithdrawals,
-  canCheckBankAccounts,
-  canManageBankReconciliations,
-  canManageStatementLines,
-  canAccessInKindTransfers,
   canApproveInKindTransfers,
   canManageAdjustments,
   canManageCustodyMovements,
-  canManageCustodianReconciliations,
-  canManagePeriodClose,
-  canReadLedgerCheck,
 } from "@/features/session/roles";
 import { useGetCustodyMovementsQuery } from "@/features/custodyMovements/custodyMovementsApi";
 import { useGetAdjustmentRequestsQuery } from "@/features/adjustmentRequests/adjustmentRequestsApi";
 import { useGetInKindTransfersQuery } from "@/features/inKindTransfers/inKindTransfersApi";
-import { ModeToggle } from '@/components/mode-toggle';
-
-type ShellNavItem = {
-  to: string;
-  label: string;
-  icon: LucideIcon;
-  visible: boolean;
-  /** in-kind-transfers D88, D90: a count shown beside the label when above 0. */
-  count?: number;
-};
+import { ModeToggle } from "@/components/mode-toggle";
+import { type NavCount, visibleNavGroups } from "@/layouts/navGroups";
 
 export function ShellLayout({ children }: { children?: ReactNode }) {
   const me = useAppSelector((state) => state.session.currentUser);
@@ -102,172 +45,11 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
   // adjustment-review D103: a TenantAdmin sees the adjustments waiting for approval.
   const adjustments = useGetAdjustmentRequestsQuery({ status: "Requested", pageSize: 1 }, { skip: !canManageAdjustments(role) });
 
-  const nav: ShellNavItem[] = [
-    {
-      to: "/dashboard",
-      label: "Dashboard",
-      icon: LayoutDashboardIcon,
-      visible: canAccessDashboard(role),
-    },
-    {
-      to: "/reports",
-      label: "Reports",
-      icon: FileChartColumnIcon,
-      visible: canAccessReports(role),
-    },
-    {
-      to: "/portfolios",
-      label: "Portfolios",
-      icon: BriefcaseIcon,
-      visible: canAccessPortfolios(role),
-    },
-    {
-      to: "/fees",
-      label: "Fees",
-      icon: ReceiptIcon,
-      visible: canAccessFees(role),
-    },
-    {
-      // interest-run D59: under Fees.
-      to: "/interest/rates",
-      label: "Interest rates",
-      icon: PercentIcon,
-      visible: canAccessInterestRates(role),
-    },
-    {
-      // corporate-actions D64.
-      to: "/corporate-actions",
-      label: "Corporate actions",
-      icon: SplitIcon,
-      visible: canAccessCorporateActions(role),
-    },
-    {
-      to: "/accounts",
-      label: "Accounts",
-      icon: WalletIcon,
-      visible: canAccessAccounts(role),
-    },
-    {
-      to: "/transactions",
-      label: "Transactions",
-      icon: ArrowLeftRightIcon,
-      visible: canAccessTransactions(role),
-    },
-    {
-      // adviser-portal-period-close CL1: after Transactions, TenantAdmin only.
-      to: "/period-close",
-      label: "Period close",
-      icon: CalendarCheckIcon,
-      visible: canManagePeriodClose(role),
-    },
-    {
-      // adviser-portal-ledger-check LC1: after Period close, TenantAdmin only. The records have no item.
-      to: "/ledger-check",
-      label: "Ledger check",
-      icon: ListChecksIcon,
-      visible: canReadLedgerCheck(role),
-    },
-    {
-      to: "/statement-lines",
-      label: "Bank receipts",
-      icon: LandmarkIcon,
-      visible: canManageStatementLines(role),
-    },
-    {
-      to: "/bank-reconciliations",
-      label: "Bank reconciliation",
-      icon: ScaleIcon,
-      visible: canManageBankReconciliations(role),
-    },
-    {
-      to: "/orders",
-      label: "Orders",
-      icon: ClipboardListIcon,
-      visible: canAccessOrders(role),
-    },
-    {
-      // rebalances P19.
-      to: "/rebalances",
-      label: "Rebalances",
-      icon: RefreshCwIcon,
-      visible: canAccessRebalances(role),
-    },
-    {
-      // trade-settlement D76.
-      to: "/trade-settlements",
-      label: "Trade settlements",
-      icon: HandCoinsIcon,
-      visible: canManageTradeSettlements(role),
-    },
-    {
-      // migration-batches D80.
-      to: "/migration-batches",
-      label: "Migration batches",
-      icon: ImportIcon,
-      visible: canManageMigrationBatches(role),
-    },
-    {
-      // in-kind-transfers D88.
-      to: "/transfers",
-      label: "Transfers",
-      icon: PackageIcon,
-      visible: canAccessInKindTransfers(role),
-      count: waiting.data?.totalCount,
-    },
-    {
-      // adjustment-review D103.
-      to: "/adjustments",
-      label: "Adjustments",
-      icon: PencilLineIcon,
-      visible: canManageAdjustments(role),
-      count: adjustments.data?.totalCount,
-    },
-    {
-      // in-kind-transfers D90.
-      to: "/custody-movements",
-      label: "Custody movements",
-      icon: PackageSearchIcon,
-      visible: canManageCustodyMovements(role),
-      count: suspense.data?.totalCount,
-    },
-    {
-      // in-kind-transfers D91.
-      to: "/custodian-reconciliations",
-      label: "Custodian reconciliation",
-      icon: ScaleIcon,
-      visible: canManageCustodianReconciliations(role),
-    },
-    {
-      to: "/withdrawals",
-      label: "Withdrawals",
-      icon: BanknoteArrowUpIcon,
-      visible: canAccessWithdrawals(role),
-    },
-    {
-      to: "/nominated-bank-accounts",
-      label: "Bank account checks",
-      icon: ShieldCheckIcon,
-      visible: canCheckBankAccounts(role),
-    },
-    {
-      to: "/customers",
-      label: "Customers",
-      icon: UsersIcon,
-      visible: canAccessCustomers(role),
-    },
-    {
-      to: "/advisers",
-      label: "Advisers",
-      icon: UserRoundCogIcon,
-      visible: canAccessAdvisers(role),
-    },
-    {
-      to: "/profile",
-      label: "Profile",
-      icon: UserRoundIcon,
-      visible: canAccessProfile(role),
-    },
-  ];
+  const counts: Record<NavCount, number | undefined> = {
+    transfers: waiting.data?.totalCount,
+    custodyMovements: suspense.data?.totalCount,
+    adjustments: adjustments.data?.totalCount,
+  };
 
   return (
     <SidebarProvider>
@@ -283,14 +65,14 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
           </div>
         </SidebarHeader>
         <SidebarContent>
-          <SidebarGroup>
-            <SidebarGroupLabel>Navigate</SidebarGroupLabel>
-            <SidebarGroupContent>
-              <SidebarMenu>
-                {nav
-                  .filter((item) => item.visible)
-                  .map((item) => {
+          {visibleNavGroups(role).map((group) => (
+            <SidebarGroup key={group.id} role="group" aria-label={group.label}>
+              <SidebarGroupLabel>{group.label}</SidebarGroupLabel>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  {group.items.map((item) => {
                     const Icon = item.icon;
+                    const count = item.count ? counts[item.count] : undefined;
                     return (
                       <SidebarMenuItem key={item.to}>
                         <SidebarMenuButton
@@ -300,18 +82,37 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
                         >
                           <Icon />
                           <span>{item.label}</span>
-                          {item.count ? (
+                          {count ? (
                             <Badge variant="count" className="ml-auto group-data-[collapsible=icon]:hidden">
-                              {item.count}
+                              {count}
                             </Badge>
                           ) : null}
                         </SidebarMenuButton>
                       </SidebarMenuItem>
                     );
                   })}
-              </SidebarMenu>
-            </SidebarGroupContent>
-          </SidebarGroup>
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ))}
+          {canAccessProfile(role) ? (
+            <SidebarGroup>
+              <SidebarGroupContent>
+                <SidebarMenu>
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      render={<NavLink to="/profile" />}
+                      isActive={isNavActive(pathname, "/profile")}
+                      tooltip="Profile"
+                    >
+                      <UserRoundIcon />
+                      <span>Profile</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                </SidebarMenu>
+              </SidebarGroupContent>
+            </SidebarGroup>
+          ) : null}
         </SidebarContent>
         <SidebarRail />
       </Sidebar>
