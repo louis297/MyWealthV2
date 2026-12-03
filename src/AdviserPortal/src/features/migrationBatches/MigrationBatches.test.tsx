@@ -6,6 +6,7 @@ import { MigrationBatchesListPage } from "@/features/migrationBatches/MigrationB
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { fieldRows, filterBar, formActions, notStandard } from "@/test/fieldWidths";
 
 const batchId = "7b1ae0a4-0000-0000-0000-000000000001";
 const smith = "aaaaaaaa-0000-0000-0000-000000000001";
@@ -96,6 +97,13 @@ describe("MigrationBatchesListPage (D80)", () => {
 
   beforeEach(() => stubBrowser("/migration-batches"));
 
+  it("has its status filter standard in the filter bar (adviser-portal-control-widths CW3)", async () => {
+    renderFees(me, routes, "/migration-batches", (request) =>
+      new URL(request.url).pathname === "/api/migration-batches" ? page([batch()]) : undefined);
+
+    await screen.findByLabelText("Status");
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
+  });
   it("lists the Draft and Submitted batches by default, with the columns and a New batch link", async () => {
     const { requests } = renderFees(me, routes, "/migration-batches", (request) =>
       new URL(request.url).pathname === "/api/migration-batches" ? page([batch({ status: "Submitted", submittedBy: tia })]) : undefined);
@@ -176,6 +184,30 @@ describe("MigrationBatchEditPage (D81)", () => {
     fireEvent.change(input, { target: { files: [new File([text], "batch.csv", { type: "text/csv" })] } });
   }
 
+  it("gives each field its width, the head and each total its row and Save a form-actions (adviser-portal-control-widths CW2, CW4, CW5, CW8)", async () => {
+    renderFees(me, routes, "/migration-batches/new", serve);
+    await screen.findByLabelText("Import CSV");
+    fireEvent.click(screen.getByRole("button", { name: "Add cash total" }));
+    fireEvent.click(screen.getByRole("button", { name: "Add quantity total" }));
+
+    const form = screen.getByRole("button", { name: "Save" }).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({
+      Name: "long",
+      "Previous provider": "long",
+      "As at": "short",
+      "Number of accounts": "short",
+      "Cash currency 1": "short",
+      "Quantity symbol 1": "short",
+      "Import CSV": "full",
+    });
+    expect(fieldRows(form)).toEqual([
+      ["Name", "Previous provider", "As at"],
+      ["Cash currency 1", "Cash amount 1", "Remove"],
+      ["Quantity symbol 1", "Quantity 1", "Remove"],
+    ]);
+    expect(screen.getAllByRole("button", { name: "Remove" }).map((button) => button.getAttribute("data-size"))).toEqual(["default", "default"]);
+    expect(formActions(form)).toEqual([["Save"]]);
+  });
   it("merges the rows of one account, shows the rows it cannot place, and never fills in the control totals", async () => {
     renderFees(me, routes, "/migration-batches/new", serve);
     await screen.findByLabelText("Import CSV");

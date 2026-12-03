@@ -15,7 +15,7 @@ import { TransactionsListPage } from "@/features/transactions/TransactionsListPa
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
-import { formActions, notStandard } from "@/test/fieldWidths";
+import { fieldRows, formActions, notStandard } from "@/test/fieldWidths";
 
 const customerId = "cccccccc-cccc-cccc-cccc-cccccccccccc";
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -314,6 +314,17 @@ describe("Interest (interest-run D58–D63)", () => {
       expect(await screen.findByText("This rate has already been used and cannot be changed. Add a new one from a later date.")).toBeInTheDocument();
     });
 
+    it("gives the currency, the date and each rate short fields, a band its row and Save a form-actions (adviser-portal-control-widths CW2, CW4, CW5, CW8)", async () => {
+      renderFees(feeUser(), routes, "/interest/rates/new", list);
+
+      expect(await screen.findByText(/Dates are UTC days/)).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Add band" }));
+      const form = screen.getByRole("button", { name: "Save" }).closest("form") as HTMLElement;
+      expect(notStandard(form)).toEqual({ Currency: "short", "Effective from": "short", "Band 1 rate %": "short", "Band 2 rate %": "short" });
+      expect(fieldRows(form)).toEqual([["Band 1 from", "Band 1 rate %"], ["Band 2 from", "Band 2 rate %", "Remove"]]);
+      expect(screen.getByRole("button", { name: "Remove" })).toHaveAttribute("data-size", "default");
+      expect(formActions(form)).toEqual([["Save"]]);
+    });
     it("creates a rate with its bands and the UTC day note", async () => {
       let body: unknown = null;
       const { router } = renderFees(feeUser(), routes, "/interest/rates/new", async (request) => {

@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AdvisersListPage } from "@/features/advisers/AdvisersListPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
+import { filterBar } from "@/test/fieldWidths";
 
 const startLogin = vi.fn();
 
@@ -48,6 +49,28 @@ describe("AdvisersListPage", () => {
     vi.stubGlobal("fetch", vi.fn());
   });
 
+  it("has its search standard in the filter bar (adviser-portal-control-widths CW3)", async () => {
+    const store = configureStore({
+      reducer: { session: sessionSlice.reducer, [api.reducerPath]: api.reducer },
+      middleware: (getDefault) => getDefault().concat(api.middleware),
+    });
+    store.dispatch(setCurrentUser(user()));
+    vi.mocked(fetch).mockResolvedValue(
+      new Response(JSON.stringify({ items: [adviser], page: 1, pageSize: 20, totalCount: 1 }), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      }),
+    );
+    const router = createMemoryRouter([{ path: "/advisers", element: <AdvisersListPage /> }], { initialEntries: ["/advisers"] });
+    render(
+      <Provider store={store}>
+        <RouterProvider router={router} />
+      </Provider>,
+    );
+
+    expect(await screen.findByText("Sam Reed")).toBeInTheDocument();
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
+  });
   it("lists advisers without an assigned-customer count", async () => {
     const store = configureStore({
       reducer: {

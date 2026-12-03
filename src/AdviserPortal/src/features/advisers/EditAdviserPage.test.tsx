@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { EditAdviserPage } from "@/features/advisers/EditAdviserPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 const startLogin = vi.fn();
 
@@ -49,6 +50,27 @@ describe("EditAdviserPage", () => {
     vi.stubGlobal("fetch", vi.fn());
   });
 
+  it("gives the name a long field, with the action a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    vi.mocked(fetch).mockImplementation(async () =>
+      new Response(JSON.stringify(adviser), { status: 200, headers: { "Content-Type": "application/json" } }));
+    const store = configureStore({
+      reducer: { session: sessionSlice.reducer, [api.reducerPath]: api.reducer },
+      middleware: (getDefault) => getDefault().concat(api.middleware),
+    });
+    store.dispatch(setCurrentUser(user()));
+    const router = createMemoryRouter([{ path: "/advisers/:id/edit", element: <EditAdviserPage /> }], {
+      initialEntries: [`/advisers/${adviserId}/edit`],
+    });
+    render(
+      <Provider store={store}>
+        <RouterProvider router={router} />
+      </Provider>,
+    );
+
+    const form = (await screen.findByRole("button", { name: "Save" })).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({ Name: "long" });
+    expect(formActions(form)).toEqual([["Save"]]);
+  });
   it("renames an adviser and does not send email or tenantId", async () => {
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockImplementation(async (input, init) => {

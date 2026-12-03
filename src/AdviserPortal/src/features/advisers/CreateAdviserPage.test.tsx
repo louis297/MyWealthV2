@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CreateAdviserPage } from "@/features/advisers/CreateAdviserPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 const startLogin = vi.fn();
 
@@ -40,6 +41,23 @@ describe("CreateAdviserPage", () => {
     vi.stubGlobal("fetch", vi.fn());
   });
 
+  it("gives the name, the email and the passwords long fields, with the action a form-actions (adviser-portal-control-widths CW2, CW5)", () => {
+    const store = configureStore({
+      reducer: { session: sessionSlice.reducer, [api.reducerPath]: api.reducer },
+      middleware: (getDefault) => getDefault().concat(api.middleware),
+    });
+    store.dispatch(setCurrentUser(user()));
+    const router = createMemoryRouter([{ path: "/advisers/new", element: <CreateAdviserPage /> }], { initialEntries: ["/advisers/new"] });
+    render(
+      <Provider store={store}>
+        <RouterProvider router={router} />
+      </Provider>,
+    );
+
+    const form = screen.getByRole("button", { name: "Create adviser" }).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({ Name: "long", Email: "long", Password: "long", "Confirm password": "long" });
+    expect(formActions(form)).toEqual([["Create adviser"]]);
+  });
   it("POSTs name, email, and password without tenantId, then lands on detail", async () => {
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockResolvedValue(

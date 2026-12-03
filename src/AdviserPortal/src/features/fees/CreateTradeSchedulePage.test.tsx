@@ -3,6 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { CreateTradeSchedulePage } from "@/features/fees/CreateTradeSchedulePage";
 import { chooseOption } from "@/test/chooseOption";
 import { feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { fieldRows, formActions, notStandard } from "@/test/fieldWidths";
 
 const createdId = "ffffffff-ffff-ffff-ffff-ffffffffffff";
 
@@ -78,6 +79,23 @@ describe("CreateTradeSchedulePage", () => {
     });
   });
 
+  it("gives each field its width, Minimum and Cap, a band and a trade amount with Remove their rows, and the action a form-actions (adviser-portal-control-widths CW2, CW4, CW5)", async () => {
+    renderCreate();
+    fireEvent.click(await screen.findByRole("button", { name: "Add band" }));
+
+    const form = screen.getByRole("button", { name: "Create schedule" }).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({
+      "Quote currency": "short",
+      "Effective from": "short",
+      "Band 1 rate (%)": "short",
+      "Band 2 rate (%)": "short",
+    });
+    const rows = fieldRows(form);
+    expect(rows.slice(0, 3)).toEqual([["Minimum", "Cap"], ["Band 1 from", "Band 1 rate (%)"], ["Band 2 from", "Band 2 rate (%)", "Remove"]]);
+    expect(rows.slice(3).length).toBeGreaterThan(0);
+    expect(rows.slice(3).every((row, index) => row.join() === `Trade amount ${index + 1},Remove`)).toBe(true);
+    expect(formActions(form)).toEqual([["Create schedule"]]);
+  });
   it("sends a cap when one is entered", async () => {
     const { requests, router } = renderCreate();
     await fillValidSchedule();
