@@ -130,9 +130,92 @@ public class ReportsCustomerFilterTests : TestBase
         empty.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 
+    [Test]
+    public async Task Schedules_CustomerId_KeepsTheSchedulesOfThatCustomer()
+    {
+        var world = await CreateWorldAsync("filter-schedules");
+        var jackDaily = await CreateCustomerScheduleAsync(world.AdminToken, world.Jack.PublicId, "0 9 * * *", true);
+        var miaDaily = await CreateCustomerScheduleAsync(world.AdminToken, world.Mia.PublicId, "0 9 * * *", true);
+        var jackDisabled = await CreateCustomerScheduleAsync(world.AdminToken, world.Jack.PublicId, "0 7 * * 1", false);
+        var book = await CreateBookScheduleAsync(world.AdminToken, world.Ann.PublicId);
+
+        (await ReadSchedulesAsync(world.AdminToken)).ShouldBe([jackDaily, miaDaily, jackDisabled, book]);
+        (await ReadSchedulesAsync(world.AdminToken, $"?customerId={world.Jack.PublicId}")).ShouldBe([jackDaily, jackDisabled]);
+        (await ReadSchedulesAsync(world.AdminToken, $"?scope=Customer&customerId={world.Mia.PublicId}")).ShouldBe([miaDaily]);
+        (await ReadSchedulesAsync(world.AdminToken, $"?scope=Book&customerId={world.Jack.PublicId}")).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Schedules_CustomerIdTheCallerCannotSee_IsAnEmptyList()
+    {
+        var world = await CreateWorldAsync("filter-schedules-hidden");
+        var jackDaily = await CreateCustomerScheduleAsync(world.AdminToken, world.Jack.PublicId, "0 9 * * *", true);
+        await CreateCustomerScheduleAsync(world.AdminToken, world.Raj.PublicId, "0 9 * * *", true);
+        await CreateCustomerScheduleAsync(world.SouthAdminToken, world.SouthJack.PublicId, "0 9 * * *", true);
+
+        var annToken = (await TestApp.IssueAccessTokenAsync(world.Ann)).AccessToken;
+        (await ReadSchedulesAsync(annToken, $"?customerId={world.Jack.PublicId}")).ShouldBe([jackDaily]);
+        (await ReadSchedulesAsync(annToken, $"?customerId={world.Raj.PublicId}")).ShouldBeEmpty();
+        (await ReadSchedulesAsync(annToken, $"?customerId={world.SouthJack.PublicId}")).ShouldBeEmpty();
+        (await ReadSchedulesAsync(world.AdminToken, $"?customerId={world.SouthJack.PublicId}")).ShouldBeEmpty();
+        (await ReadSchedulesAsync(world.AdminToken, $"?customerId={Guid.NewGuid()}")).ShouldBeEmpty();
+
+        var jackToken = (await TestApp.IssueAccessTokenAsync(world.Jack)).AccessToken;
+        (await ReadSchedulesAsync(jackToken, $"?customerId={world.Raj.PublicId}")).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Schedules_CustomerIdThatIsNotAGuid_IsABadRequest()
+    {
+        var world = await CreateWorldAsync("filter-schedules-guid");
+
+        (await GetAsync("/reports/schedules?customerId=not-a-guid", world.AdminToken)).StatusCode
+            .ShouldBe(HttpStatusCode.BadRequest);
+        (await GetAsync("/reports/schedules?customerId=", world.AdminToken)).StatusCode
+            .ShouldBe(HttpStatusCode.BadRequest);
+    }
+
+    private static async Task<List<Guid>> ReadSchedulesAsync(string accessToken, string query = "")
+    {
+        var response = await GetAsync("/reports/schedules" + query, accessToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.EnumerateArray().Select(item => item.GetProperty("id").GetGuid()).ToList();
+    }
+
+    private static Task<Guid> CreateCustomerScheduleAsync(string accessToken, Guid customerId, string cron, bool isActive) =>
+        CreateScheduleAsync(
+            accessToken,
+            new
+            {
+                reportId = CustomerTransactionsId,
+                parameters = new { customerId, from = "2026-01-01", to = "2026-03-31" },
+                cron,
+                isActive
+            });
+
+    private static Task<Guid> CreateBookScheduleAsync(string accessToken, Guid adviserId) =>
+        CreateScheduleAsync(
+            accessToken,
+            new
+            {
+                reportId = AdviserBalancesId,
+                parameters = new { adviserId, includeClosedAccounts = false },
+                cron = "0 8 * * *",
+                isActive = true
+            });
+
+    private static async Task<Guid> CreateScheduleAsync(string accessToken, object body)
+    {
+        var response = await TenantHttp.Send(HttpMethod.Post, "/reports/schedules", accessToken, body);
+        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return json.RootElement.GetProperty("id").GetGuid();
+    }
+
     /// <summary>
     /// Two firms. North: a TenantAdmin, Ann with Jack and Mia, Ben with Raj. South: its own Jack, of its own Adviser.
-    /// Both are granted Customer Transactions.
+    /// Both are granted Customer Transactions and Adviser Balances.
     /// </summary>
     private static async Task<World> CreateWorldAsync(string code)
     {
@@ -212,12 +295,15 @@ public class ReportsCustomerFilterTests : TestBase
     private static async Task GrantAsync(Guid tenantId)
     {
         var system = await TenantHttp.SignInSystemAdmin();
-        var response = await TenantHttp.Send(
-            HttpMethod.Post,
-            $"/tenants/{tenantId}/reports",
-            system.AccessToken,
-            new { reportId = CustomerTransactionsId });
-        response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        foreach (var reportId in new[] { CustomerTransactionsId, AdviserBalancesId })
+        {
+            var response = await TenantHttp.Send(
+                HttpMethod.Post,
+                $"/tenants/{tenantId}/reports",
+                system.AccessToken,
+                new { reportId });
+            response.StatusCode.ShouldBe(HttpStatusCode.Created);
+        }
     }
 
     private sealed record World(

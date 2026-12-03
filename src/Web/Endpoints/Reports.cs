@@ -87,9 +87,10 @@ public class Reports : IEndpointGroup
     [EndpointDescription("Returns the caller's tenant schedules for reports they can read. Optional scope is Customer or Book.")]
     public static async Task<Ok<IReadOnlyList<ReportScheduleDto>>> GetSchedules(
         ISender sender,
-        string? scope = null)
+        string? scope = null,
+        Guid? customerId = null)
     {
-        var result = await sender.Send(new GetReportSchedulesQuery(scope));
+        var result = await sender.Send(new GetReportSchedulesQuery(scope, customerId));
         return TypedResults.Ok(result);
     }
 
