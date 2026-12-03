@@ -1,3 +1,4 @@
+import { useEffect, useState } from "react";
 import { Link, useSearchParams } from "react-router";
 import {
   CheckField,
@@ -9,6 +10,7 @@ import {
   recordLinkClass,
   SelectField,
   StatusBadge,
+  TextField,
 } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -31,6 +33,20 @@ function known<T extends string>(value: string | null, options: readonly T[], fa
   return options.find((option) => option === value) ?? fallback;
 }
 
+/** AL4: a filter at its default, and page 1, are not in the address; a change of a filter shows page 1. */
+function withParam(params: URLSearchParams, key: string, value: string | null) {
+  const updated = new URLSearchParams(params);
+  if (value && !(key === "page" && value === "1")) {
+    updated.set(key, value);
+  } else {
+    updated.delete(key);
+  }
+  if (key !== "page") {
+    updated.delete("page");
+  }
+  return updated;
+}
+
 export function AccountsListPage() {
   const [params, setParams] = useSearchParams();
   const page = Number(params.get("page") || "1") || 1;
@@ -39,8 +55,28 @@ export function AccountsListPage() {
   const status: StatusFilter = known(params.get("status"), statuses, "Open");
   const type = known(params.get("type"), types, "");
   const custodyMode = known(params.get("custodyMode"), custodyModes, "");
+  const search = params.get("search")?.trim() ?? "";
+  const [searchInput, setSearchInput] = useState(search);
+
+  useEffect(() => {
+    setSearchInput(search);
+  }, [search]);
+
+  // AL3: the trimmed text is sent 300 ms after the last key, as the customers list does.
+  useEffect(() => {
+    const handle = window.setTimeout(() => {
+      const next = searchInput.trim();
+      if (next === search) {
+        return;
+      }
+      setParams(withParam(params, "search", next || null));
+    }, 300);
+    return () => window.clearTimeout(handle);
+  }, [searchInput, search, params, setParams]);
+
   const { data } = useGetAccountsQuery({
     page,
+    search: search || undefined,
     type: type || undefined,
     custodyMode: custodyMode || undefined,
     hasUnpaidAdvisoryFee: unpaidOnly || undefined,
@@ -49,24 +85,23 @@ export function AccountsListPage() {
   const currencies = useGetCurrenciesQuery();
   const places = (code: string) => currencies.data?.find((item) => item.code === code)?.decimalPlaces;
 
-  /** AL4: a filter at its default, and page 1, are not in the address; a change of a filter shows page 1. */
   function updateParam(key: string, value: string | null) {
-    const updated = new URLSearchParams(params);
-    if (value && !(key === "page" && value === "1")) {
-      updated.set(key, value);
-    } else {
-      updated.delete(key);
-    }
-    if (key !== "page") {
-      updated.delete("page");
-    }
-    setParams(updated);
+    setParams(withParam(params, key, value));
   }
 
   return (
     <Page>
       <PageHeading title="Accounts" />
       <FilterBar>
+        <div className="w-64">
+          <TextField
+            id="accounts-search"
+            label="Search"
+            placeholder="Account or customer name"
+            value={searchInput}
+            onChange={(event) => setSearchInput(event.target.value)}
+          />
+        </div>
         <div className="w-36">
           <SelectField
             id="accounts-type"

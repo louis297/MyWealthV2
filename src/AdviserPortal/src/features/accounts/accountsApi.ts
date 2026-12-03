@@ -119,6 +119,8 @@ export type AccountListArgs = {
   depositReference?: string;
   /** advisory-fee-collection R26: only the accounts that owe an advisory fee. */
   hasUnpaidAdvisoryFee?: boolean;
+  /** accounts-list-filters R5: the account's name, the Customer's name or the account's id. */
+  search?: string;
   /** accounts-list-filters R6: the accounts of one status; every status when absent. */
   status?: "Open" | "Closed";
 };
@@ -181,6 +183,9 @@ export const accountsApi = api.injectEndpoints({
         }
         if (args?.hasUnpaidAdvisoryFee) {
           params.set("hasUnpaidAdvisoryFee", "true");
+        }
+        if (args?.search) {
+          params.set("search", args.search);
         }
         if (args?.status) {
           params.set("status", args.status);
