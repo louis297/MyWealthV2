@@ -329,7 +329,7 @@ Rules:
 | 1 Overview | 2026-12-03 |
 | 2 Customers and accounts | 2026-12-03 |
 | 3 Trading | 2026-12-03 |
-| 4 Cash and bank | — |
+| 4 Cash and bank | 2026-12-03 |
 | 5 Custody | — |
 | 6 Ledger | — |
 | 7 Firm setup | — |
