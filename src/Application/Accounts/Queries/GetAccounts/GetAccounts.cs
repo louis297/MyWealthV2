@@ -38,6 +38,10 @@ public class GetAccountsQueryValidator : AbstractValidator<GetAccountsQuery>
         RuleFor(query => query.Type)
             .Must(type => type is null || Enum.TryParse<AccountType>(type, ignoreCase: false, out _))
             .WithMessage("Type must be an account type name.");
+        // Accounts-list-filters R6: the exact enum names; any other value, an empty one too, is refused.
+        RuleFor(query => query.Status)
+            .Must(status => status is null || Enum.GetNames<AccountStatus>().Contains(status))
+            .WithMessage("Status must be Open or Closed.");
         RuleFor(query => query.CustodyMode)
             .Must(custodyMode => custodyMode is null || Enum.GetNames<CustodyMode>().Contains(custodyMode))
             .WithMessage("CustodyMode must be External or Custodial.");
@@ -92,6 +96,13 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
         if (bool.TryParse(request.EnabledOnly, out var enabledOnly) && enabledOnly)
         {
             query = query.Where(row => row.account.IsActive);
+        }
+
+        // Accounts-list-filters R6: combined with enabledOnly and every other filter by "and".
+        if (request.Status is not null)
+        {
+            var status = Enum.Parse<AccountStatus>(request.Status);
+            query = query.Where(row => row.account.Status == status);
         }
 
         if (request.CustomerId is { } customerPublicId)
