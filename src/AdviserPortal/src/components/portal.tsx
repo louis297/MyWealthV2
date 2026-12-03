@@ -161,6 +161,14 @@ export function FilterBar({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-end gap-3">{children}</div>;
 }
 
+export function FieldRow({ children }: { children: ReactNode }) {
+  return <div>{children}</div>;
+}
+
+export function FormActions({ children }: { children: ReactNode }) {
+  return <div>{children}</div>;
+}
+
 export function TextField({
   id,
   label,
