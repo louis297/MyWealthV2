@@ -526,3 +526,73 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
   });
 });
 
+describe("ShellLayout icon rail (adviser-portal-nav-groups NG8)", () => {
+  beforeEach(() => {
+    stubBrowser("/reports");
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const shell = [{ path: "*", element: <ShellLayout /> }];
+
+  function serve(request: Request) {
+    const lists = ["/api/in-kind-transfers", "/api/custody-movements", "/api/adjustment-requests"];
+    return lists.includes(new URL(request.url).pathname)
+      ? json({ items: [], page: 1, pageSize: 1, totalCount: 2 })
+      : undefined;
+  }
+
+  function toggleRail() {
+    fireEvent.click(screen.getAllByRole("button", { name: "Toggle Sidebar" })[0]);
+  }
+
+  it("shows every item on the rail, also of a group kept as folded, with no group label and no count (NG8)", async () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["trading", "custody"]));
+    renderFees(feeUser(), shell, "/reports", serve);
+    await waitFor(() => expect(groupLabel(/^Custody/)).toHaveTextContent("4"));
+    expect(linksOf("Trading")).toEqual([]);
+
+    toggleRail();
+
+    expect(shownNav()).toEqual(adminNav);
+    for (const link of screen.getAllByRole("group").flatMap((group) => within(group).getAllByRole("link"))) {
+      expect(link.querySelector("svg")).not.toBeNull();
+    }
+    for (const [label] of adminNav) {
+      expect(screen.queryByRole("button", { name: new RegExp(`^${label}`) })).not.toBeInTheDocument();
+      expect(screen.queryByText(label)).not.toBeInTheDocument();
+    }
+    expect(document.querySelectorAll('[data-slot="sidebar-group"] [data-slot="badge"]')).toHaveLength(0);
+    // A thin line separates one group from the next.
+    expect(document.querySelectorAll('[data-slot="sidebar-group"] [data-slot="sidebar-separator"]')).toHaveLength(6);
+    expect(keptFolded()).toEqual(["trading", "custody"]);
+  });
+
+  it("shows the groups as kept again when the rail opens to the full nav (NG8)", async () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["trading"]));
+    renderFees(feeUser(), shell, "/reports", serve);
+    expect(await screen.findByRole("link", { name: "Reports" })).toBeInTheDocument();
+
+    toggleRail();
+    expect(linksOf("Trading")).toHaveLength(4);
+    toggleRail();
+
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "false");
+    expect(linksOf("Trading")).toEqual([]);
+    expect(document.querySelectorAll('[data-slot="sidebar-group"] [data-slot="sidebar-separator"]')).toHaveLength(0);
+  });
+
+  it("shows an Adviser on the rail the 13 items of an Adviser (NG8)", async () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["firm-setup"]));
+    renderFees(adviser(), shell, "/reports", serve);
+    expect(await screen.findByRole("link", { name: "Reports" })).toBeInTheDocument();
+
+    toggleRail();
+
+    expect(shownNav()).toEqual(adviserNav);
+  });
+});
+
