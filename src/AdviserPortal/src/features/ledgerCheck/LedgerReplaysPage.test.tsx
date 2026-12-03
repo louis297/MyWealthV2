@@ -49,13 +49,17 @@ describe("LedgerReplaysPage", () => {
     expect(sent.searchParams.get("page")).toBe("1");
     expect(sent.searchParams.get("pageSize")).toBe("20");
     expect(sent.searchParams.has("tenantId")).toBe(false);
-    expect(screen.getByRole("heading", { name: "Ledger replay records" })).toBeInTheDocument();
+    // adviser-portal-page-structure PS29: the records are the tab Replay records of the page Ledger check.
+    expect(screen.getByRole("heading", { level: 1, name: "Ledger check" })).toBeInTheDocument();
+    const tabs = screen.getByRole("navigation", { name: "Ledger check pages" });
+    expect(within(tabs).getByRole("link", { name: "Replay records" })).toHaveAttribute("aria-current", "page");
+    expect(within(tabs).getByRole("link", { name: "Check" })).toHaveAttribute("href", "/ledger-check");
     expect(
       screen.getByText(
         "A ledger replay works the cost of one holding out again in date order and restates the cost of the sales and transfers out that differ. Each row is one replay. No quantity and no cash is changed by it.",
       ),
     ).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Ledger check" })).toHaveAttribute("href", "/ledger-check");
+    expect(screen.queryByRole("link", { name: "Ledger check" })).not.toBeInTheDocument();
     expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
       "Replayed",
       "Cause",

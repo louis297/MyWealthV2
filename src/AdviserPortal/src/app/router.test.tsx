@@ -166,7 +166,7 @@ describe("app routes", () => {
 
   it.each([
     ["/ledger-check", "Ledger check"],
-    ["/ledger-replays", "Ledger replay records"],
+    ["/ledger-replays", "Ledger check"],
     ["/ledger-replays/99999999-9999-9999-9999-999999999999", "Ledger replay record"],
   ])("lets a TenantAdmin open %s (ledger check LC1)", async (path, heading) => {
     renderApp(user(), path);
