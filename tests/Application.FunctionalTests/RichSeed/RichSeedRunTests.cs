@@ -39,6 +39,25 @@ public class RichSeedRunTests : TestBase
         (await PeopleAsync()).ShouldBe(before);
     }
 
+    // rich-seed-outside-development R20: a run that fails after the checks can leave part of its data, and says how to
+    // go back.
+    [Test]
+    public async Task AFailedStep_IsNamed_AndTheLogSaysHowToGoBack()
+    {
+        var demo = await DemoTenantAsync();
+        // The second Adviser of the plan already exists, so the people step fails after the first one is written.
+        await CreatePersonAsync(
+            UserRole.Adviser, "Rich Adviser 2", "rich-adviser-2@localhost", DevelopmentIdentitySeeder.AdviserPassword, demo.Id);
+        var logs = new CapturedLogs(FunctionalTestSetup.WebApiServices);
+
+        var result = await RichSeedRunner.RunAsync(
+            logs.Services, isDevelopment: true, new RichSeedSettings(RichSeedSettings.DefaultSeed, 0.125m), CancellationToken.None);
+
+        result.ShouldBe(RichSeedResult.Failed);
+        logs.Lines.ShouldContain(line => line.StartsWith("Rich seed failed in the step people.")
+            && line.Contains("restore the backup taken before the run, or recreate a local database"));
+    }
+
     private static async Task<Tenant> DemoTenantAsync()
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
