@@ -9,13 +9,6 @@ const sources = import.meta.glob<string>(["./features/**/*.tsx", "!./features/**
   eager: true,
 });
 
-/** The feature folders the page pass has not reached yet. Each pass removes its folders. */
-const notPassedYet: string[] = [];
-
-function folderOf(file: string): string {
-  return file.split("/")[2];
-}
-
 /** Each `<StatusBadge … />` of a source with no `tone` attribute, as "file:line". */
 function badgesWithNoTone(file: string, text: string): string[] {
   const found: string[] = [];
@@ -36,15 +29,8 @@ describe("every status badge passes a tone (PP1)", () => {
     expect(Object.keys(sources).some((file) => file.endsWith(".test.tsx"))).toBe(false);
   });
 
-  it("lists only folders that exist", () => {
-    const folders = new Set(Object.keys(sources).map(folderOf));
-    expect(notPassedYet.filter((folder) => !folders.has(folder))).toEqual([]);
-  });
-
-  it("finds no StatusBadge with no tone in a passed folder", () => {
-    const found = Object.entries(sources)
-      .filter(([file]) => !notPassedYet.includes(folderOf(file)))
-      .flatMap(([file, text]) => badgesWithNoTone(file, text));
+  it("finds no StatusBadge with no tone", () => {
+    const found = Object.entries(sources).flatMap(([file, text]) => badgesWithNoTone(file, text));
     expect(found).toEqual([]);
   });
 });
