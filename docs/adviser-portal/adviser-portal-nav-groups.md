@@ -251,7 +251,6 @@ Accepted 2026-12-03 as recommended. Each point states the choice, written into t
 
 - A mark on the rail for a group that has a count. The rail shows no count today.
 - Bank reconciliation and Custodian reconciliation have the same icon, which reads as one item twice on the rail.
-- A path before the title of a page ("Accounts / <account> /"), which the mockups draw for Place order: roadmap UI7. The accounts list has none ([adviser-portal-accounts-list.md](adviser-portal-accounts-list.md), point 7).
 - A search over the nav.
 - The folded state as a setting of the user on the server.
 
@@ -274,3 +273,14 @@ Made when this file was accepted (2026-12-03). Each doc is changed in place.
 | [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI2 and §8 step 2: accepted. §10.2 becomes a pointer to this file |
 | [docs/README.md](../README.md) | The roadmap row: UI2 accepted |
 | [glossary.md](../glossary.md) | Nav group |
+
+---
+
+## History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/adviser-portal/adviser-portal-nav-groups.md`).
+
+| Date | With | Section |
+| --- | --- | --- |
+| 2026-12-03 | [adviser-portal-accounts-list](adviser-portal-accounts-list.md) | Still open: the accounts list has no path before the title |
+| 2026-12-03 | [adviser-portal-place-order](adviser-portal-place-order.md) | Still open: Place order has no path before the title either (its point 9), so the line about a path goes |

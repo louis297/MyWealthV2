@@ -122,7 +122,7 @@ Each is also named in the `@theme` block, so that a utility exists for it (`bg-s
 | `--status-done-foreground` | `#14532D` | `#86D9A5` | |
 | `--status-failed` | `#FDECEC` | `#3B1518` | Failed |
 | `--status-failed-foreground` | `#991B1B` | `#F8A5A5` | |
-| `--primary-subtle` | `#E3F1F6` | `#0E3340` | A tint of the primary colour: a chosen row, the Custodial tag (`CustodyTag` in `components/portal.tsx`, first used on the accounts list, [adviser-portal-accounts-list.md](adviser-portal-accounts-list.md) AL7) |
+| `--primary-subtle` | `#E3F1F6` | `#0E3340` | A tint of the primary colour: a chosen row, such as the chosen row of the instrument list of Place order; the chosen segment of `SegmentedField`; the Custodial tag (`CustodyTag` in `components/portal.tsx`, first used on the accounts list, [adviser-portal-accounts-list.md](adviser-portal-accounts-list.md) AL7) |
 | `--primary-subtle-foreground` | `#08465A` | `#8AD3EA` | |
 | `--count` | `#F59E0B` | `#F59E0B` | A count of work that waits |
 | `--count-foreground` | `#1F1300` | `#1F1300` | |
@@ -147,6 +147,7 @@ What changes, with what the portal has today. Anything not in this table stays.
 | Key figure (`KeyFigure`) | None: a headline figure was a line of text in its page | A label of 12 px, weight 600, in `muted-foreground`; a value of 24 px, weight 600, with tabular figures, never wrapped; a note of 12 px in `muted-foreground`, or in the `attention` text colour for a warning. First use: the net worth card of the Dashboard ([adviser-portal-dashboard-work-first.md](adviser-portal-dashboard-work-first.md)) |
 | Share bar (`ShareBar`) | None | A track 64 px wide and 6 px high on `muted`, with a fill in `primary` as wide as the share of the track, and at least 2 px wide for a share above 0. It is hidden from a screen reader: the percentage beside it is the text, and a bar is never the only sign of size |
 | Parts bar (`PartsBar`) | None | A bar 8 px high and as wide as its card, of two parts with a gap of 2 px and a radius of 4 px at its two ends: the first in `primary`, the second in `chart-2`. A part is as wide as its share, at least 2 px for a share above 0, and not drawn with no share. It is hidden from a screen reader, as the share bar. First use: the net worth card of the Dashboard ([adviser-portal-dashboard-net-worth-parts.md](adviser-portal-dashboard-net-worth-parts.md)) |
+| Segmented field (`SegmentedField`) | None: a choice of two was a select | A label above, then the options side by side in one control as high as a control, with a 1 px line of `input` around it. The group is a `radiogroup` and each option a `radio`. The chosen segment has the fill `primary-subtle`, its text colour and weight 600; the others the text colour on the ground. First use: Side on Place order ([adviser-portal-place-order.md](adviser-portal-place-order.md)) |
 
 Unchanged, and named so that the page pass does not change them: the page title (18 px, weight 600, in `PageHeading`); a sentence (`Muted`, 14 px); a control (28 px high; an input 14 px, a button 12 px); the row hover (`muted` at half strength).
 
@@ -328,3 +329,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-03 | [adviser-portal-dashboard-work-first](adviser-portal-dashboard-work-first.md) | Type and measures: the key figure and the share bar |
 | 2026-12-03 | [adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md) | Tokens: `--chart-2`. VL1: its values. Type and measures: the parts bar. Still open: `--chart-3` to `--chart-5` |
 | 2026-12-03 | [adviser-portal-accounts-list](adviser-portal-accounts-list.md) | Tokens, `--primary-subtle`: the Custodial tag is `CustodyTag` |
+| 2026-12-03 | [adviser-portal-place-order](adviser-portal-place-order.md) | Type and measures: the segmented field. Tokens, `--primary-subtle`: the chosen row of the instrument list and the chosen segment |

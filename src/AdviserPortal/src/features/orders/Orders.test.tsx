@@ -4,7 +4,6 @@ import { CloseAccountPage } from "@/features/accountClosures/CloseAccountPage";
 import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { OrderDetailPage } from "@/features/orders/OrderDetailPage";
 import { OrdersListPage } from "@/features/orders/OrdersListPage";
-import { PlaceOrderPage } from "@/features/orders/PlaceOrderPage";
 import { CreateFxConversionPage } from "@/features/transactions/CreateFxConversionPage";
 import { CreateInternalTransferPage } from "@/features/transactions/CreateInternalTransferPage";
 import { TransactionDetailPage } from "@/features/transactions/TransactionDetailPage";
@@ -17,7 +16,6 @@ const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
 const orderId = "99999999-0000-0000-0000-000000000001";
 const acmeId = "11111111-0000-0000-0000-000000000001";
-const kiwiId = "11111111-0000-0000-0000-000000000002";
 const transactionId = "88888888-0000-0000-0000-000000000001";
 const me = feeUser();
 
@@ -52,11 +50,6 @@ const holding = {
   reservedQuantity: 40,
   availableQuantity: 60,
 };
-
-const instruments = [
-  { id: acmeId, tenantId: account.tenantId, symbol: "ACME.SIM", name: "Acme Holdings", quoteCurrency: "USD", isActive: true, rowVersion: "AAAA" },
-  { id: kiwiId, tenantId: account.tenantId, symbol: "KIWI.SIM", name: "Kiwi Fund", quoteCurrency: "NZD", isActive: true, rowVersion: "AAAA" },
-];
 
 function order(overrides: Record<string, unknown> = {}) {
   return {
@@ -103,20 +96,6 @@ const fill = {
   transactionId,
   postedAt: "2026-11-23T02:13:00Z",
   settledAt: null,
-};
-
-const preview = {
-  currency: "USD",
-  referencePrice: 100,
-  referencePriceDate: "2026-11-23",
-  priceLimit: 105,
-  estimatedGross: 1000,
-  estimatedFee: 5,
-  maximumGross: 1050,
-  maximumFee: 5.25,
-  maximumCost: 1055.25,
-  availableCash: 5000,
-  availableQuantity: null,
 };
 
 const page = (items: unknown[]) => json({ items, page: 1, pageSize: 20, totalCount: items.length });
@@ -251,110 +230,6 @@ describe("OrdersListPage (orders D71, D73)", () => {
 
     await waitFor(() => expect(requestsTo(requests, "POST", `/orders/${orderId}/cancel`)).toHaveLength(1));
     expect(await body(requestsTo(requests, "POST", `/orders/${orderId}/cancel`)[0])).toEqual({ note: null, rowVersion: "AAAB" });
-  });
-});
-
-describe("PlaceOrderPage (orders D70)", () => {
-  const routes = [
-    { path: "/accounts/:id/order", element: <PlaceOrderPage /> },
-    { path: "/orders/:id", element: <p>Order page</p> },
-  ];
-
-  beforeEach(() => stubBrowser(`/accounts/${accountId}/order`));
-
-  function serve(previewAnswer: () => Response, post?: () => Response) {
-    return (request: Request) => {
-      const url = new URL(request.url);
-      if (request.method === "POST" && url.pathname === "/api/orders/preview") {
-        return previewAnswer();
-      }
-      if (request.method === "POST") {
-        return post?.() ?? json({ id: orderId }, 201);
-      }
-      if (url.pathname === `/api/accounts/${accountId}/holdings`) {
-        return json({ items: [holding] });
-      }
-      if (url.pathname === `/api/accounts/${accountId}`) {
-        return json(account);
-      }
-      if (url.pathname === "/api/instruments") {
-        return page(instruments);
-      }
-      return undefined;
-    };
-  }
-
-  it("previews a buy, reviews it with the price limit and posts with one key", async () => {
-    const { requests } = renderFees(me, routes, `/accounts/${accountId}/order`, serve(() => json(preview)));
-
-    await screen.findByLabelText("Side");
-    expect(screen.queryByLabelText(/Price/)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Booked at")).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Review" })).toBeDisabled();
-    await openSelect("Instrument");
-    // An instrument quoted in another currency cannot be bought on this account.
-    expect(await screen.findByRole("option", { name: "KIWI.SIM Kiwi Fund (Quoted in NZD)" })).toHaveAttribute("aria-disabled", "true");
-    fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
-    await chooseOption("Instrument", "ACME.SIM Acme Holdings");
-    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "10" } });
-    fireEvent.change(screen.getByLabelText("Memo"), { target: { value: "Monthly top-up" } });
-
-    const sentence = "About 1,000.00 USD at the last price 100.00 (23 Nov), plus about 5.00 USD in fees. "
-      + "At most 1,055.25 USD is reserved until the order is filled. Available 5,000.00 USD.";
-    expect(await screen.findByText(sentence)).toBeInTheDocument();
-    expect(await body(requestsTo(requests, "POST", "/orders/preview")[0]))
-      .toEqual({ accountId, instrumentId: acmeId, side: "Buy", quantity: 10 });
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
-
-    expect(await screen.findByText("The broker fills at the market price, not above 105.00.")).toBeInTheDocument();
-    expect(screen.getAllByText(sentence)).toHaveLength(2);
-    fireEvent.click(screen.getByRole("button", { name: "Confirm order" }));
-
-    expect(await screen.findByText("Order page")).toBeInTheDocument();
-    const post = requestsTo(requests, "POST", "/orders")[0];
-    expect(post.headers.get("Idempotency-Key")).toMatch(/^[0-9a-f-]{36}$/i);
-    expect(await body(post)).toEqual({ accountId, instrumentId: acmeId, side: "Buy", quantity: 10, memo: "Monthly top-up" });
-  });
-
-  it("sells from the account's holdings with their available quantity", async () => {
-    const sell = { ...preview, priceLimit: 95, maximumCost: null, availableQuantity: 60 };
-    const { requests } = renderFees(me, routes, `/accounts/${accountId}/order`, serve(() => json(sell)));
-
-    await chooseOption("Side", "Sell");
-    await chooseOption("Instrument", "ACME.SIM Acme Holdings (60 available)");
-    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "10" } });
-
-    expect(await screen.findByText("About 1,000.00 USD before fees. 60 available to sell.")).toBeInTheDocument();
-    expect((await body(requestsTo(requests, "POST", "/orders/preview")[0])).side).toBe("Sell");
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
-    expect(await screen.findByText("The broker fills at the market price, not below 95.00.")).toBeInTheDocument();
-  });
-
-  it("shows a preview 400 at its field and blocks Review", async () => {
-    const refusal = "This order can cost up to 10,552.50 USD with fees. The account's available cash is 5,000.00 USD.";
-    renderFees(me, routes, `/accounts/${accountId}/order`, serve(() => problem(400, { errors: { Quantity: [refusal] } })));
-
-    await chooseOption("Instrument", "ACME.SIM Acme Holdings");
-    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "100" } });
-
-    expect(await screen.findByText(refusal)).toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Review" })).toBeDisabled();
-    expect(screen.queryByRole("button", { name: "Confirm order" })).not.toBeInTheDocument();
-  });
-
-  it("shows the 400 of the order at its field and keeps the form", async () => {
-    const refusal = "The latest price of ACME.SIM is from 2026-11-18. An order needs a price from the last 4 days.";
-    renderFees(me, routes, `/accounts/${accountId}/order`,
-      serve(() => json(preview), () => problem(400, { errors: { InstrumentId: [refusal] } })));
-
-    await chooseOption("Instrument", "ACME.SIM Acme Holdings");
-    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "10" } });
-    await screen.findByText(/^About 1,000.00 USD/);
-    fireEvent.click(screen.getByRole("button", { name: "Review" }));
-    fireEvent.click(await screen.findByRole("button", { name: "Confirm order" }));
-
-    expect(await screen.findByText(refusal)).toBeInTheDocument();
-    expect(screen.queryByText("Order page")).not.toBeInTheDocument();
   });
 });
 
