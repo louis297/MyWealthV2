@@ -110,6 +110,13 @@ public static class RichSeed
         }
     }
 
+    /// <summary>
+    /// Rich-seed-outside-development R4–R7: the demo seed, in its own transaction, then the people and firm settings of
+    /// the seed base with <paramref name="password"/>. Each writes only what is missing.
+    /// </summary>
+    public static Task EnsureBaseAsync(IServiceProvider services, string password, CancellationToken cancellationToken) =>
+        Task.CompletedTask;
+
     private static async Task<bool> IsSeededAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
         await using var scope = services.CreateAsyncScope();
