@@ -1,8 +1,8 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { fireEvent, render, screen, within } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
-import { beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 const startEndSession = vi.fn();
 
@@ -18,6 +18,7 @@ import {
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { api } from "@/shared/api/api";
 import type { Tenant } from "@/shared/types/tenant";
+import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 
 const tenant: Tenant = {
   id: "22222222-2222-2222-2222-222222222222",
@@ -440,3 +441,88 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
     expect(inGroups).toEqual([]);
   });
 });
+
+describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
+  beforeEach(() => {
+    stubBrowser("/reports");
+    localStorage.clear();
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const shell = [{ path: "*", element: <ShellLayout /> }];
+
+  /** Answers the three list calls of the shell with a total count each. */
+  function serve(counts: { transfers: number; movements: number; adjustments: number }) {
+    const totals: Record<string, number> = {
+      "/api/in-kind-transfers": counts.transfers,
+      "/api/custody-movements": counts.movements,
+      "/api/adjustment-requests": counts.adjustments,
+    };
+    return (request: Request) => {
+      const total = totals[new URL(request.url).pathname];
+      return total === undefined ? undefined : json({ items: [], page: 1, pageSize: 1, totalCount: total });
+    };
+  }
+
+  function countIn(element: HTMLElement | null) {
+    return element?.querySelector('[data-slot="badge"]')?.textContent ?? null;
+  }
+
+  it("shows the count of each item, and on a folded group the sum of its counts (NG7)", async () => {
+    const { requests } = renderFees(feeUser(), shell, "/reports", serve({ transfers: 2, movements: 3, adjustments: 4 }));
+
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Transfers/ }))).toBe("2"));
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Custody movements/ }))).toBe("3"));
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Adjustments/ }))).toBe("4"));
+    // An open group shows no count on its label.
+    expect(adminNav.map(([group]) => countIn(groupLabel(group)))).toEqual(adminNav.map(() => null));
+
+    fireEvent.click(groupLabel("Custody")!);
+    fireEvent.click(groupLabel("Ledger")!);
+
+    expect(countIn(groupLabel(/^Custody/))).toBe("5");
+    expect(groupLabel(/^Custody/)!.querySelector('[data-slot="badge"]')).toHaveClass("bg-count", "text-count-foreground");
+    expect(countIn(groupLabel(/^Ledger/))).toBe("4");
+    expect(countIn(groupLabel("Trading"))).toBeNull();
+
+    fireEvent.click(groupLabel(/^Custody/)!);
+    expect(countIn(groupLabel("Custody"))).toBeNull();
+
+    // The same three calls and no other.
+    expect(requestsTo(requests, "GET", "/in-kind-transfers")).toHaveLength(1);
+    expect(requestsTo(requests, "GET", "/custody-movements")).toHaveLength(1);
+    expect(requestsTo(requests, "GET", "/adjustment-requests")).toHaveLength(1);
+    expect(requests).toHaveLength(3);
+  });
+
+  it("shows the sum on a group that is kept as folded (NG7)", async () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["custody"]));
+    renderFees(feeUser(), shell, "/reports", serve({ transfers: 0, movements: 7, adjustments: 0 }));
+
+    await waitFor(() => expect(countIn(groupLabel(/^Custody/))).toBe("7"));
+  });
+
+  it("shows no count on a folded group whose sum is 0 (NG7)", async () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["custody"]));
+    const { requests } = renderFees(feeUser(), shell, "/reports", serve({ transfers: 0, movements: 0, adjustments: 6 }));
+
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Adjustments/ }))).toBe("6"));
+    await waitFor(() => expect(requests).toHaveLength(3));
+    expect(groupLabel("Custody")).toHaveAttribute("aria-expanded", "false");
+    expect(countIn(groupLabel("Custody"))).toBeNull();
+  });
+
+  it("shows an Adviser no count on any item or group (NG7)", async () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["custody"]));
+    const { requests } = renderFees(adviser(), shell, "/reports", serve({ transfers: 2, movements: 3, adjustments: 4 }));
+
+    expect(await screen.findByRole("link", { name: "Reports" })).toBeInTheDocument();
+    expect(groupLabel("Custody")).toHaveAttribute("aria-expanded", "false");
+    expect(document.querySelectorAll('[data-slot="sidebar-group"] [data-slot="badge"]')).toHaveLength(0);
+    expect(requests).toHaveLength(0);
+  });
+});
+
