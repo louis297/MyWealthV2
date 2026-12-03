@@ -20,19 +20,20 @@ related:
   - adviser-portal-control-widths.md
   - frontend-conventions.md
   - ../features/reports.md
+  - ../api-design.md
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - ../glossary.md
 ---
 
 # Adviser Portal — Page structure
 
-Portal spec for how a page of the Adviser Portal is divided: which pages hold several jobs in one scroll, and how each is split into tabs with an address. It is item **UI11** of [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md), step 11 of its §8. It owns the rows `PS` below.
+Portal spec for how a page of the Adviser Portal is divided: which pages hold several jobs in one scroll, and how each is split by a secondary navigation, page tabs that each have an address. It is item **UI11** of [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md), step 11 of its §8. It owns the rows `PS` below.
 
 The pages of the portal were never laid out as pages. The first cut gave a Customer and an account one page each, and every later spec added its section under the last one: bank accounts, tax details and reports on the customer page; the value chart, dividends, deposit instructions, the portfolio, the advisory fee, open orders, transfers, withdrawals and adjustments on the account page. No spec asked whether the page still held one job. Where a spec did need a second view it chose its own way to reach it: a tab, a button in the heading, a link in a sentence.
 
-This file is the review of that state (2026-12-04) and a proposal. It lists what was found, proposes one way to split a page (page tabs, each a route), and gives the split of each page that needs one. It includes the Reports page, which has three tabs today and was looked at on its own: "Reports" below.
+This file is the review of that state (2026-12-04) and a proposal. It lists what was found, names the **secondary navigation** of the portal and gives it one form (page tabs, each a route), and gives the split of each page that needs one. It includes the Reports page, which has three tabs today and was looked at on its own: "Reports" below.
 
-**Status is `review`.** It is not a build contract. "Points to confirm" lists what the owner decides before it is accepted. One point needs a server change, which this file does not own: a filter by Customer on the list of report runs (PS24). It needs a Feature Spec of its own, as the accounts list did.
+**Status is `review`.** It is not a build contract until the owner says it is accepted. Every point of "Points confirmed" was decided on 2026-12-04, each as recommended. One rule needs a server change: a filter by Customer on the list of report runs (PS24). It is a change of [reports](../features/reports.md) in place, a new rule R18, and not a Feature Spec of its own; "Server part" holds its text and says why.
 
 ## What was read
 
@@ -50,7 +51,7 @@ Ten findings. PF1 to PF4 are pages that hold several jobs. PF5 is the cause they
 | PF2 | The page of a Customer, `/customers/:id` | Five blocks that are four unrelated jobs; the last block, Reports, is three panels with a select each | High |
 | PF3 | Reports, `/reports` | Three tabs with no address; the firm reports repeat the three panels under the tabs, not in them; a filter that opens a form; lists with no columns | High |
 | PF4 | Reports on the customer page | The History panel lists the runs of every Customer, and no row names its Customer | High (a wrong reading, not only a layout) |
-| PF5 | Pages beside each other | Five ways to reach a sibling page, and no shared component for any of them | Medium |
+| PF5 | Secondary navigation | Five forms of it, and no shared component for any of them | Medium |
 | PF6 | The page of a portfolio, `/portfolios/:id` | The page is the edit form, always open, with the assigned accounts and two bulk actions under it | Medium |
 | PF7 | New transaction, `/accounts/:id/transactions/new` | One form for 11 types under a select; two of the types have no link that opens them | Medium |
 | PF8 | Activity on the account page | The first 20 Transactions, with no pager and no link to the rest | Medium |
@@ -127,9 +128,9 @@ The History panel of the customer page reads `GET /reports/executions?scope=Cust
 
 A user reads the list as the history of this Customer. It is not.
 
-### PF5. Pages beside each other
+### PF5. Secondary navigation in five forms
 
-Five ways to reach a page that belongs to the same subject:
+The portal has no name for the links between the pages of one subject, so each spec drew its own. Five forms:
 
 | Way | Where |
 | --- | --- |
@@ -169,10 +170,10 @@ The account item carries `customerName` and `customerId` since [accounts-list-fi
 
 **In**
 
-- Page tabs: one shared component, and the rules of when a page has them (PS1–PS8).
+- The secondary navigation of the portal, in one form: page tabs, one shared component, and the rules of when a page has them (PS1–PS8).
 - The page of an account in tabs, with its header and its actions (PS9–PS15).
 - The page of a Customer in tabs (PS16–PS18).
-- The Reports page, and the reports of a Customer, in one form (PS19–PS26).
+- The Reports page, and the reports of a Customer, in one form (PS19–PS26), with the one server change they need ("Server part").
 - The sets of pages that are beside each other: Fees, Interest, the ledger check, the two reconciliations (PS27–PS30).
 - The page of a portfolio as a page that is read, with its form at `/edit` (PS31).
 - New transaction: a title that names the type, and the type chosen from groups (PS32).
@@ -181,7 +182,7 @@ The account item carries `customerName` and `customerId` since [accounts-list-fi
 
 - Any field, any column and any sentence of a block that moves. A block moves to a tab as it is, with the words and the rules of the row that owns it. The exceptions are named: the lists of PS21 and PS22, which become tables, and the header of PS10.
 - The look of a tab. It is the look of the tabs of Fees today, which the [visual language](adviser-portal-visual-language.md) already covers.
-- The nav. No item is added, moved or removed. One label is a point to confirm ("Interest", point 7).
+- The nav. No item is added, moved or removed. One label changes: "Interest rates" becomes "Interest" (PS28, point 7).
 - The Dashboard, the accounts list and Place order, which the roadmap redrew (UI3, UI5, UI6, UI7).
 - The pages of "Pages left as they are".
 - A figure the page does not show today: the net worth of a Customer on the customer page, a count on a tab.
@@ -229,17 +230,24 @@ Unchanged.
 
 No call is added by the pages. A tab sends the reads of its own blocks and not those of another tab (PS5), so each page sends fewer calls when it opens.
 
-One call needs a parameter it does not have: `GET /reports/executions` filtered by a Customer (PS24). That is a server change. A portal spec adds no parameter, so it needs a Feature Spec that amends [reports](../features/reports.md). Until it lands, the History of a Customer cannot be right.
+Two reads gain an optional parameter, `customerId`: `GET /reports/executions` and `GET /reports/schedules` (PS24). That is a server change, and its rule belongs to [reports](../features/reports.md): "Server part" below. No BFF prefix changes; `/reports` is allowed already.
 
 ---
 
-## Page tabs
+## Secondary navigation
 
-The one way a page of the portal is divided.
+The portal has two levels of navigation, and names both:
+
+- **The nav** is the first level: the items of the shell, in nav groups ([adviser-portal-nav-groups.md](adviser-portal-nav-groups.md)). An item is a subject or a list of subjects: Customers, Accounts, Reports, Fees.
+- **The secondary navigation** is the second level: the links between the pages of one subject, shown on the page, under the header of the subject. It has **one form, page tabs**. A button in a heading, a link in a sentence and tabs kept in the state of a page are not secondary navigation, and no page uses them as one.
+
+There is no third level. A link to a page of another subject (the Customer of an account, Period close from the ledger check) is a link, and stays where it is read.
+
+A spec that adds a view to a subject says which it is: a nav item, by the table of nav groups, or a tab of the subject's secondary navigation, by PS8. It does not choose a form.
 
 | ID | Rule |
 | --- | --- |
-| PS1 | **Page tabs** are a row of links under the header of a page. Each tab is a route. A reload stays on the tab, the back button returns to the tab before, and a link can open any tab. |
+| PS1 | **Page tabs** are the secondary navigation: a row of links under the header of a page. Each tab is a route. A reload stays on the tab, the back button returns to the tab before, and a link can open any tab. |
 | PS2 | One shared component draws them, in `components`. It replaces the tab row of Fees and the tabs of Reports. Feature code draws no tab row of its own; a test reads the sources for one, as the tests of colour and width do. |
 | PS3 | **The header stays.** Above the tabs are the title of the subject, the few fields that say what it is, and the actions on the subject itself. They are the same on every tab. |
 | PS4 | **The first tab is the address of the subject** (`/accounts/:id`, `/customers/:id`, `/reports`). So every link of today opens the first tab. |
@@ -248,7 +256,7 @@ The one way a page of the portal is divided.
 | PS7 | **One level.** A tab holds no tabs. A page has at most six. At a narrow window the row scrolls sideways; a tab does not wrap to a second line and is not hidden in a menu. |
 | PS8 | **When a page has tabs.** A page has tabs when it holds two or more jobs that a reader does not do together, or when two pages are about one subject and each is reached from the other. A block stays a section of its tab when it is read with the blocks beside it. A form that writes stays a page of its own (`/new`, `/edit`, `/order`, `/transfer`), reached from the tab that holds what it changes, and it returns to that tab. |
 
-The nav is not changed by a tab: the item of the subject is current on every tab, by the rule of nav groups NG6.
+The nav is not changed by the secondary navigation: the item of the subject is current on every tab, by the rule of nav groups NG6.
 
 ---
 
@@ -297,7 +305,7 @@ One form for the three places that show reports: `/reports` for the reports of a
 | PS21 | **Schedules is a table**: Report, Frequency, Parameters, Status ("Active" or "Inactive", a status badge), and Edit and "Disable schedule" as today. A select "Report" filters it and does nothing else. A button **"New schedule"** opens the form: the report, from those that can be scheduled, then the fields of today. Edit opens the same form for the row. |
 | PS22 | **History is a table** with the columns the contract names: Report, Status, Trigger, Created, Parameters, As of, and Download for a run that succeeded. A select "Report" filters it. It keeps its pager. |
 | PS23 | **A run that was just queued is shown where it was queued.** Under the form, in place of "Report queued": the name of the report, the status of the run, read every 2 seconds as today, Download when it has succeeded, and a link to History. |
-| PS24 | **On the customer page, History is the history of that Customer.** It reads the runs with the Customer as a filter. This needs the server change of "Calls". Until it lands this rule is not met, and the panel says "Runs for every customer you can see." above the list. |
+| PS24 | **On the customer page, History is the history of that Customer, and Schedules the schedules of that Customer.** Both read with the Customer as a filter: `GET /reports/executions?scope=Customer&customerId=` and `GET /reports/schedules?scope=Customer&customerId=` (reports R18, "Server part"). The page no longer filters the schedules itself. |
 | PS25 | **On `/reports`, the reports of the firm are in the tabs.** For a TenantAdmin of a firm with a report of scope `Tenant`: the list of PS20 has the reports of both scopes, each with "An adviser's book" or "The firm" in a column **For**. Schedules is one table with the same column. History has a filter **For**, with "An adviser's book" first, because the runs are read by scope and are paged. The block "Firm reports" goes. |
 | PS26 | The Reports page is on the shared page components: `Page`, `PageHeading`, the page tabs. The rule "leaving a tab clears the choice" goes with the shared state it was written for. |
 
@@ -305,16 +313,43 @@ One form for the three places that show reports: `/reports` for the reports of a
 
 ## Pages beside each other
 
-Each set becomes page tabs under one title. The pages keep what they show.
+Each set gets a secondary navigation: page tabs under one title. The pages keep what they show.
 
 | ID | Set | Tabs | What goes |
 | --- | --- | --- | --- |
 | PS27 | Fees | Trade fees, Advisory fees, **Advisory fee runs** (TenantAdmin) | The button "Advisory fee runs" in the heading of one tab |
-| PS28 | Interest | **Rates**, **Runs** (TenantAdmin) | The button "Interest runs" in the heading |
+| PS28 | Interest | **Rates**, **Runs** (TenantAdmin) | The button "Interest runs" in the heading. The title of the page and the label of its nav item become "Interest" |
 | PS29 | Ledger check | **Check**, **Replay records** | The link "Ledger replay records" in the line under the note. The link to Period close stays: it is a page of another subject |
 | PS30 | Bank reconciliation, and Custodian reconciliation | **Accounts**, **History** | Nothing. History opens for every account; the link on the page of one reconciliation still opens it for that account |
 
 "New schedule", "New interest rate" and the like stay in the heading: they act on the tab that is open and are shown on that tab only.
+
+---
+
+## Server part: the runs of one Customer
+
+One rule of [reports](../features/reports.md), which is `accepted`. It is written here while this file is in `review`, and moves into reports.md in place, as rule R18, when this file is accepted. From then on reports.md owns it and this section names it only.
+
+**Why a change in place and not a Feature Spec of its own.** The change is one optional parameter on two reads. It adds no route, table, script, permission, problem code, Domain type or BFF prefix, and it changes no answer for a caller that does not send the parameter. The accounts list had a Feature Spec because it added a field, a search, a parameter and a complete order of a list. Here the rule, its place in §8.1 and its tests fit in the table below. reports.md has been changed in place by a portal contract before: its R5, by the Customer Portal (its History, 2026-11-02). The docs rule holds: the body is edited, a row is added to "History", and no "Amendment" section is appended ([README](../README.md), "Current design, not history").
+
+| Where in reports.md | Text |
+| --- | --- |
+| §4, new row **R18** | `GET /reports/executions` and `GET /reports/schedules` take an optional `customerId`, the PublicId of a Customer. With it the list keeps the rows whose stored `parameters.customerId` is that id, and no other: a row of a Book-scoped or Tenant-scoped report has none and is left off. It is a filter inside what the caller can see (R5, R6, R8), applied before paging, and `totalCount` counts the filtered set. It joins `scope` and `reportId`. An id the caller cannot see (another Tenant's Customer, for an Adviser a Customer that is not assigned, for a Customer another Customer), and an id that is no Customer, give an empty list with 200: the id is a filter of a list, not a resource, so there is no 404 and no 403. A value that is not a GUID is 400. |
+| §8, the rows of the two routes | "Optional `customerId`: R18" |
+| §8.1, after the paragraph of each list | The parameter, in the words of R18 |
+| §10, "Customer page" | "History defaults to all Customer-scoped executions" becomes: History and Schedules read with `customerId`, the page's Customer (R18) |
+| §13 History | 2026-12-04, with this file: R18, §8, §8.1, §10 |
+
+Tests, written first, in `Application.FunctionalTests`, folder `Reports/`, with the two-tenant fixture:
+
+- A TenantAdmin with runs of two Customers: `customerId` of one gives the runs of that one, with `totalCount` of that one, across two pages.
+- `customerId` with `reportId`, and with `scope=Customer`; with `scope=Book` the list is empty.
+- No `customerId`: the list of today, row for row.
+- An Adviser with the id of a Customer that is not assigned: 200 and an empty list. The id of another Tenant's Customer: the same. A Customer with the id of another Customer: the same.
+- A value that is not a GUID: 400.
+- The same cases for `GET /reports/schedules`.
+
+[api-design.md](../api-design.md) gains the parameter in the rows of the two routes.
 
 ---
 
@@ -359,7 +394,7 @@ Five cuts, each landed alone, in this order. Each depends only on the first.
 | --- | --- | --- |
 | 1 | The shared page tabs, and the sets that are tabs with no other change: Fees, Interest, the ledger check, the two reconciliations | PS1–PS8, PS27–PS30 |
 | 2 | Reports: the page, and the three views as components | PS19–PS23, PS25, PS26 |
-| 3 | The customer page | PS16–PS18, and PS24 when its server part has landed |
+| 3 | The customer page, with the server part first: reports R18 by its failing tests, then the pages | PS16–PS18, PS24, reports R18 |
 | 4 | The account page | PS9–PS15 |
 | 5 | The portfolio page and New transaction | PS31, PS32 |
 
@@ -393,25 +428,26 @@ Not in this slice. Each is named so that it is not lost.
 - **The Transactions list filters by an id typed by hand.** The filters "Account" and "Customer" of `/transactions` are text fields that take a PublicId. A select of names, or a search, is the work of a cut of its own.
 - **Dividend and Interest on an External account cannot be reached by a link** (PF7). PS32 and the actions of the account page close it.
 - **The customer page reads the report catalog three times in three components**, which the cache makes one call. The three selects are the visible form of it.
-- **The schedules of a Customer are filtered in the page.** `GET /reports/schedules?scope=Customer` sends the schedules of every Customer the caller can see, and the page keeps those of its Customer. It is right while the list is not paged. The Feature Spec of PS24 can give the schedules the same filter.
+- **The schedules of a Customer are filtered in the page.** `GET /reports/schedules?scope=Customer` sends the schedules of every Customer the caller can see, and the page keeps those of its Customer. It is right while the list is not paged. R18 gives the schedules the filter of the runs, and the page stops filtering (PS24).
 - **`GET /reports/executions` may be called with no scope**, and then sends the runs of every scope the caller can read. The portal never does this. PS25 could use it in place of the filter "For"; it does not, because a run of scope `Customer` carries the id of its Customer and not the name.
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each has a recommendation. The file is accepted with them or with the owner's change.
+Confirmed by the owner on 2026-12-04, every one as recommended. The alternative of each is kept so that it is not proposed again.
 
-1. **Tabs, not a second column of nav and not sections that fold.** Recommended: page tabs. A section that folds keeps the reads and the scroll; a second nav column takes width from the tables, which the portal needs (roadmap U1).
-2. **The six tabs of an account and their order.** Recommended as PS9. The alternative keeps Valuation as a link of the Holdings tab, for five tabs.
-3. **The actions of an account on the tab of what they change**, and an External account with "Cash in or out" and "New transaction" in place of nine links. Recommended. The alternative keeps every action in the header, in two menus, "Cash" and "Securities".
-4. **The four tabs of a Customer, with Accounts first.** Recommended. The alternative puts Tax details and Bank accounts on one tab, "Tax and bank".
-5. **Reports as a list with "Run", in place of a select.** Recommended: the portal has five reports, and a select hides what each one is until it is chosen.
-6. **The reports of the firm in the tabs, with a column and a filter "For".** Recommended. The alternative gives the firm reports a nav item of their own.
-7. **The nav label "Interest rates" becomes "Interest"** when the page has the tabs Rates and Runs. Recommended; it changes a row of the nav groups table.
-8. **The form of a schedule opens under the table, or in a dialog, or on a page of its own.** Recommended: under the table, as the forms of the portal are drawn in the page; a page of its own if the form grows.
-9. **The server part of PS24 is written now**, as a small Feature Spec, so that cut 3 lands with a History that is right. Recommended. The alternative lands cut 3 with the sentence of PS24 and writes the Feature Spec later.
-10. **One spec with five cuts**, as the page pass and the control widths were. Recommended. The alternative is a spec for each of the account page, the customer page and Reports, with this file as their review.
+1. **Tabs, not a second column of nav and not sections that fold.** Page tabs. A section that folds keeps the reads and the scroll; a second nav column takes width from the tables, which the portal needs (roadmap U1).
+2. **The six tabs of an account and their order**, as PS9. Not taken: Valuation as a link of the Holdings tab, for five tabs.
+3. **The actions of an account on the tab of what they change**, and an External account with "Cash in or out" and "New transaction" in place of nine links. Not taken: every action in the header, in two menus, "Cash" and "Securities".
+4. **The four tabs of a Customer, with Accounts first.** Not taken: Tax details and Bank accounts on one tab, "Tax and bank".
+5. **Reports as a list with "Run", in place of a select.** The portal has five reports, and a select hides what each one is until it is chosen.
+6. **The reports of the firm in the tabs, with a column and a filter "For".** Not taken: a nav item of their own for the firm reports.
+7. **The nav label "Interest rates" becomes "Interest"**, now that the page has the tabs Rates and Runs. It changes a row of the nav groups table.
+8. **The form of a schedule opens under the table**, as the forms of the portal are drawn in the page. Not taken: a dialog. A page of its own if the form grows.
+9. **The server part of PS24 is written now**, so that cut 3 lands with a History that is right. The owner asked whether it should be a change of the existing Feature Spec and not a spec of its own; it is: reports R18, in place ("Server part").
+10. **One spec with five cuts**, as the page pass and the control widths were. Not taken: a spec for each of the account page, the customer page and Reports.
+11. **"Secondary navigation" is a term**, asked by the owner on 2026-12-04, for the words only. It is the second level of navigation of the portal, under the nav, and page tabs are its one form ("Secondary navigation"). Both are glossary terms.
 
 ---
 
@@ -436,9 +472,9 @@ The plan. Each doc is changed in place when this file is accepted, and the list 
 | [adviser-portal-fees.md](adviser-portal-fees.md), [adviser-portal-advisory-fees.md](adviser-portal-advisory-fees.md) | The tab row is the shared page tabs; Advisory fee runs is a tab (FA1, FA15); the Advisory fee section and page of an account are a tab (FA19–FA21) |
 | [adviser-portal-portfolios.md](adviser-portal-portfolios.md) | The page of a portfolio is read, with the form at `/edit`; the Portfolio block of the account page is on Settings (P13, P14) |
 | [adviser-portal-ledger-check.md](adviser-portal-ledger-check.md), [adviser-portal-valuation-of-a-day.md](adviser-portal-valuation-of-a-day.md) | The two tabs of the ledger check; "Value on a day" is the Valuation tab (VD1) |
-| [adviser-portal-nav-groups.md](adviser-portal-nav-groups.md) | NG6 names the page tabs; the label of point 7 |
+| [adviser-portal-nav-groups.md](adviser-portal-nav-groups.md) | The nav is named the first level of navigation, with a pointer to the secondary navigation; NG6 names the page tabs; "Interest rates" becomes "Interest" in "Groups" (point 7); a later spec places a nav item there and a tab here |
 | [adviser-portal-visual-language.md](adviser-portal-visual-language.md) | "Type and measures": the page tabs as a shared component |
-| [frontend-conventions.md](frontend-conventions.md) | Where a new block of a page goes: on the tab of its job, or on a new tab, by PS8 |
-| [../features/reports.md](../features/reports.md) | By its own Feature Spec: the filter by Customer on the list of runs |
-| [../glossary.md](../glossary.md) | "Page tabs" |
+| [frontend-conventions.md](frontend-conventions.md) | Where a new block of a page goes: on the tab of its job, or on a new tab of the secondary navigation, by PS8 |
+| [../features/reports.md](../features/reports.md), [../api-design.md](../api-design.md) | R18, §8, §8.1, §10 and a row of §13, by "Server part"; the parameter in the rows of the two routes |
+| [../glossary.md](../glossary.md) | "Secondary navigation" and "Page tabs". Added with this file on 2026-12-04, while it is in `review`, because the owner fixed the words then; the rows lose "in `review`" when it is accepted |
 | [README.md](README.md), [../README.md](../README.md), [../roadmaps/adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | Name this file and its status |
