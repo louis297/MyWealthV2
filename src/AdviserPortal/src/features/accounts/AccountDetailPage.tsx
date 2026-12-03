@@ -4,7 +4,7 @@ import { canAccessAccounts, roles } from "@/features/session/roles";
 import { AccountInProgressSection } from "@/features/accounts/AccountInProgressSection";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { DividendReinvestmentSection } from "@/features/accounts/DividendReinvestmentSection";
-import { Link, Outlet, useNavigate, useOutletContext, useParams } from "react-router";
+import { Link, Navigate, Outlet, useNavigate, useOutletContext, useParams } from "react-router";
 import { AssignmentRebalanceLine } from "@/features/rebalances/AssignmentRebalanceLine";
 import { noChangeSentence } from "@/features/rebalances/rebalanceLabels";
 import { ConflictNotice, CustodyTag, DetailGrid, DetailItem, FieldRow, Messages, Muted, Page, PageHeading, PageTabs, recordLinkClass, Section, SelectField, StatusBadge } from "@/components/portal";
@@ -299,70 +299,6 @@ export function AccountOverviewTab() {
   const eligible = data.status === "Open" && isCustodial(data);
   const assignment = useGetAccountPortfolioQuery(id ?? "", { skip: !id || !eligible });
   // D32: deposit instructions are read only for an Open Custodial account (client-money-accounts R21).
-  const depositInstructions = useGetDepositInstructionsQuery(id ?? "", { skip: !id || !eligible });
-  const portfolioChoices = useGetPortfoliosQuery({ pageSize: 100 }, { skip: !eligible });
-  const [assignPortfolio] = useAssignPortfolioMutation();
-  const [unassignPortfolio] = useUnassignPortfolioMutation();
-  const [rebalanceAccount] = useRebalanceAccountMutation();
-  const [portfolioId, setPortfolioId] = useState("");
-  const [assignStatus, setAssignStatus] = useState<string | null>(null);
-  const [messages, setMessages] = useState<string[]>([]);
-  const [conflict, setConflict] = useState(false);
-  const navigate = useNavigate();
-
-  /** P14: a proposal opens its page; nothing to trade says so; a refusal shows the server message. */
-  function onProposal(result: RebalanceProposal) {
-    setMessages([]);
-    if (result.status === "Proposed") {
-      setAssignStatus(null);
-      void navigate(`/rebalances/${result.rebalanceId}`);
-      return;
-    }
-    setAssignStatus(noChangeSentence);
-  }
-
-  async function onRebalance() {
-    if (!id) {
-      return;
-    }
-    try {
-      onProposal(await rebalanceAccount(id).unwrap());
-    } catch (error: unknown) {
-      const problems = problemMessages(error);
-      setAssignStatus(null);
-      setMessages(problems.length > 0 ? problems : ["Rebalance failed. Check the message and try again."]);
-    }
-  }
-
-  async function onUnassign() {
-    if (!id) {
-      return;
-    }
-    try {
-      await unassignPortfolio(id).unwrap();
-      setAssignStatus(null);
-      setPortfolioId("");
-      setMessages([]);
-    } catch (error: unknown) {
-      setMessages(problemMessages(error));
-    }
-  }
-
-  async function onAssign() {
-    if (!id || !portfolioId) {
-      return;
-    }
-    try {
-      const result = await assignPortfolio({ accountId: id, portfolioId }).unwrap();
-      setConflict(false);
-      onProposal(result);
-    } catch (error: unknown) {
-      setAssignStatus(null);
-      setConflict(false);
-      setMessages(problemMessages(error));
-    }
-  }
-
   const locked = assignment.isSuccess && assignment.data?.status === "Active";
   // D55: a closing account accepts no new activity, so every action is hidden.
   const open = data.status === "Open" && !closing;
@@ -449,8 +385,6 @@ export function AccountOverviewTab() {
           ) : null}
         </nav>
       ) : null}
-      {conflict ? <ConflictNotice /> : null}
-      <Messages messages={messages} />
       <Card>
         <CardContent>
           {/* PS10, PS11: the type, the custody, the currency and the status are in the header. */}
@@ -496,77 +430,6 @@ export function AccountOverviewTab() {
       {isCustodial(data) || data.valuedThrough ? <AccountValueSection account={data} decimalPlaces={places} /> : null}
       {isCustodial(data) ? (
         <AccountInProgressSection accountId={data.id} withAdjustments={role === roles.tenantAdmin} />
-      ) : null}
-      {isCustodial(data) ? (
-        <DividendReinvestmentSection
-          account={data}
-          canManage={canAccessAccounts(role)}
-          followsPortfolio={assignment.data?.status === "Active"}
-        />
-      ) : null}
-      {eligible ? (
-        <Section title="Deposit instructions">
-          {depositInstructions.data ? (
-            <Card>
-              <CardContent>
-                <DetailGrid>
-                  <DetailItem label="Bank">{depositInstructions.data.bankName}</DetailItem>
-                  <DetailItem label="Account name">{depositInstructions.data.accountName}</DetailItem>
-                  <DetailItem label="Account number">{depositInstructions.data.accountNumber}</DetailItem>
-                  <DetailItem label="Reference">{depositInstructions.data.reference}</DetailItem>
-                  <DetailItem label="Currency">{depositInstructions.data.currency}</DetailItem>
-                </DetailGrid>
-                <p className="text-muted-foreground mt-3 text-sm">
-                  Deposits are credited from the bank statement when the customer pays in with this reference.
-                </p>
-              </CardContent>
-            </Card>
-          ) : isNotFound(depositInstructions.error) ? (
-            <Muted>{`No client money account in ${data.currency}. Ask the platform operator to add one.`}</Muted>
-          ) : depositInstructions.isError ? (
-            <Muted>Deposit instructions could not be loaded.</Muted>
-          ) : (
-            <Muted>Loading…</Muted>
-          )}
-        </Section>
-      ) : null}
-      {eligible && !closing && (portfolioChoices.data || portfolioChoices.isError) ? (
-        <Section title="Portfolio">
-          {locked ? (
-            <div className="flex flex-wrap items-end gap-3">
-              <Button type="button" variant="outline" onClick={() => void onUnassign()}>
-                Unassign
-              </Button>
-              <Button type="button" variant="outline" onClick={() => void onRebalance()}>
-                Rebalance
-              </Button>
-            </div>
-          ) : (
-            <FieldRow>
-              <SelectField
-                id="account-portfolio"
-                width="long"
-                label="Portfolio"
-                value={portfolioId}
-                onChange={(event) => setPortfolioId(event.target.value)}
-              >
-                <SelectItem value="">Select a portfolio</SelectItem>
-                {(portfolioChoices.data?.items ?? [])
-                  .filter((item) => item.isActive)
-                  .map((item) => (
-                    <SelectItem key={item.id} value={item.id}>
-                      {item.name}
-                    </SelectItem>
-                  ))}
-              </SelectField>
-              <Button type="button" onClick={() => void onAssign()} disabled={!portfolioId}>
-                Assign
-              </Button>
-            </FieldRow>
-          )}
-          {locked ? <AssignmentRebalanceLine rebalance={assignment.data?.rebalance ?? null} /> : null}
-          {assignStatus ? <p>{assignStatus}</p> : null}
-        </Section>
       ) : null}
     </div>
   );
@@ -756,7 +619,162 @@ export function AccountActivityTab() {
   );
 }
 
-/** PS15: the tab Settings of the account page. */
+/**
+ * adviser-portal-page-structure PS15: the tab Settings of the account page: Portfolio (assign, unassign, rebalance),
+ * Dividends and Deposit instructions. An External account has no such tab, so its address opens the first tab (PS6).
+ */
 export function AccountSettingsTab() {
-  return null;
+  const { id } = useParams();
+  const role = useAppSelector((state) => state.session.currentUser?.role);
+  const { account: data, closing } = useAccountPage();
+  // P13: only an Open Custodial account can hold a portfolio (custody-modes R14).
+  const eligible = data.status === "Open" && isCustodial(data);
+  const assignment = useGetAccountPortfolioQuery(id ?? "", { skip: !id || !eligible });
+  const depositInstructions = useGetDepositInstructionsQuery(id ?? "", { skip: !id || !eligible });
+  const portfolioChoices = useGetPortfoliosQuery({ pageSize: 100 }, { skip: !eligible });
+  const [assignPortfolio] = useAssignPortfolioMutation();
+  const [unassignPortfolio] = useUnassignPortfolioMutation();
+  const [rebalanceAccount] = useRebalanceAccountMutation();
+  const [portfolioId, setPortfolioId] = useState("");
+  const [assignStatus, setAssignStatus] = useState<string | null>(null);
+  const [messages, setMessages] = useState<string[]>([]);
+  const [conflict, setConflict] = useState(false);
+  const navigate = useNavigate();
+
+  /** P14: a proposal opens its page; nothing to trade says so; a refusal shows the server message. */
+  function onProposal(result: RebalanceProposal) {
+    setMessages([]);
+    if (result.status === "Proposed") {
+      setAssignStatus(null);
+      void navigate(`/rebalances/${result.rebalanceId}`);
+      return;
+    }
+    setAssignStatus(noChangeSentence);
+  }
+
+  async function onRebalance() {
+    if (!id) {
+      return;
+    }
+    try {
+      onProposal(await rebalanceAccount(id).unwrap());
+    } catch (error: unknown) {
+      const problems = problemMessages(error);
+      setAssignStatus(null);
+      setMessages(problems.length > 0 ? problems : ["Rebalance failed. Check the message and try again."]);
+    }
+  }
+
+  async function onUnassign() {
+    if (!id) {
+      return;
+    }
+    try {
+      await unassignPortfolio(id).unwrap();
+      setAssignStatus(null);
+      setPortfolioId("");
+      setMessages([]);
+    } catch (error: unknown) {
+      setMessages(problemMessages(error));
+    }
+  }
+
+  async function onAssign() {
+    if (!id || !portfolioId) {
+      return;
+    }
+    try {
+      const result = await assignPortfolio({ accountId: id, portfolioId }).unwrap();
+      setConflict(false);
+      onProposal(result);
+    } catch (error: unknown) {
+      setAssignStatus(null);
+      setConflict(false);
+      setMessages(problemMessages(error));
+    }
+  }
+
+  const locked = assignment.isSuccess && assignment.data?.status === "Active";
+
+  if (!isCustodial(data)) {
+    return <Navigate to={`/accounts/${data.id}`} replace />;
+  }
+
+  return (
+    <div className="flex flex-col gap-4">
+      {conflict ? <ConflictNotice /> : null}
+      <Messages messages={messages} />
+      {eligible && !closing && (portfolioChoices.data || portfolioChoices.isError) ? (
+        <Section title="Portfolio">
+          {locked ? (
+            <div className="flex flex-wrap items-end gap-3">
+              <Button type="button" variant="outline" onClick={() => void onUnassign()}>
+                Unassign
+              </Button>
+              <Button type="button" variant="outline" onClick={() => void onRebalance()}>
+                Rebalance
+              </Button>
+            </div>
+          ) : (
+            <FieldRow>
+              <SelectField
+                id="account-portfolio"
+                width="long"
+                label="Portfolio"
+                value={portfolioId}
+                onChange={(event) => setPortfolioId(event.target.value)}
+              >
+                <SelectItem value="">Select a portfolio</SelectItem>
+                {(portfolioChoices.data?.items ?? [])
+                  .filter((item) => item.isActive)
+                  .map((item) => (
+                    <SelectItem key={item.id} value={item.id}>
+                      {item.name}
+                    </SelectItem>
+                  ))}
+              </SelectField>
+              <Button type="button" onClick={() => void onAssign()} disabled={!portfolioId}>
+                Assign
+              </Button>
+            </FieldRow>
+          )}
+          {locked ? <AssignmentRebalanceLine rebalance={assignment.data?.rebalance ?? null} /> : null}
+          {assignStatus ? <p>{assignStatus}</p> : null}
+        </Section>
+      ) : null}
+      {isCustodial(data) ? (
+        <DividendReinvestmentSection
+          account={data}
+          canManage={canAccessAccounts(role)}
+          followsPortfolio={assignment.data?.status === "Active"}
+        />
+      ) : null}
+      {eligible ? (
+        <Section title="Deposit instructions">
+          {depositInstructions.data ? (
+            <Card>
+              <CardContent>
+                <DetailGrid>
+                  <DetailItem label="Bank">{depositInstructions.data.bankName}</DetailItem>
+                  <DetailItem label="Account name">{depositInstructions.data.accountName}</DetailItem>
+                  <DetailItem label="Account number">{depositInstructions.data.accountNumber}</DetailItem>
+                  <DetailItem label="Reference">{depositInstructions.data.reference}</DetailItem>
+                  <DetailItem label="Currency">{depositInstructions.data.currency}</DetailItem>
+                </DetailGrid>
+                <p className="text-muted-foreground mt-3 text-sm">
+                  Deposits are credited from the bank statement when the customer pays in with this reference.
+                </p>
+              </CardContent>
+            </Card>
+          ) : isNotFound(depositInstructions.error) ? (
+            <Muted>{`No client money account in ${data.currency}. Ask the platform operator to add one.`}</Muted>
+          ) : depositInstructions.isError ? (
+            <Muted>Deposit instructions could not be loaded.</Muted>
+          ) : (
+            <Muted>Loading…</Muted>
+          )}
+        </Section>
+      ) : null}
+    </div>
+  );
 }

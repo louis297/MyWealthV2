@@ -396,6 +396,6 @@ describe("the tab Settings (PS15, PS6)", () => {
 
     await screen.findByRole("heading", { level: 1, name: "Everyday spending" });
     await waitFor(() => expect(router.state.location.pathname).toBe(`/accounts/${accountId}`));
-    expect(currentTab()).toEqual(["Overview"]);
+    await waitFor(() => expect(currentTab()).toEqual(["Overview"]));
   });
 });

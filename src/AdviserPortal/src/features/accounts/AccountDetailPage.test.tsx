@@ -1195,6 +1195,7 @@ describe("AccountDetailPage", () => {
     });
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
+    await openAccountTab("Settings");
     await openSelect("Portfolio");
     expect(screen.getByRole("option", { name: "Balanced Growth" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Retired" })).not.toBeInTheDocument();
@@ -1229,6 +1230,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Settings");
     const field = (await screen.findByLabelText("Portfolio")).closest("[data-slot=field]") as HTMLElement;
     expect(field).toHaveAttribute("data-width", "long");
     expect(fieldRows(document.body)).toContainEqual(["Portfolio", "Assign"]);
@@ -1289,6 +1291,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Settings");
     await chooseOption("Portfolio", "Balanced Growth");
     fireEvent.click(screen.getByRole("button", { name: "Assign" }));
     await waitFor(() => {
@@ -1329,6 +1332,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Settings");
     expect(await screen.findByLabelText("Portfolio")).toBeInTheDocument();
     await chooseOption("Portfolio", "Balanced Growth");
     fireEvent.click(screen.getByRole("button", { name: "Assign" }));
@@ -1389,6 +1393,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Settings");
     await chooseOption("Portfolio", "Balanced Growth");
     fireEvent.click(screen.getByRole("button", { name: "Assign" }));
     expect(await screen.findByText("Missing price for VTI.")).toBeInTheDocument();
@@ -1425,19 +1430,20 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
-    expect(await screen.findByRole("button", { name: "Unassign" })).toBeInTheDocument();
     // D69: an assigned account follows its portfolio, so no order can be placed.
+    expect(await screen.findByRole("button", { name: "Place order" })).toBeDisabled();
     expect(screen.queryByRole("link", { name: "Place order" })).not.toBeInTheDocument();
-    expect(screen.getByRole("button", { name: "Place order" })).toBeDisabled();
     // In-kind-transfers D86: Transfer securities is disabled with the same sentence.
     expect(screen.getAllByText("This account follows a portfolio.")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Transfer securities" })).toBeDisabled();
     // D44 (withdrawals R45): cash leaves a Custodial account as a withdrawal, also while a portfolio is assigned.
     expect(screen.getByRole("link", { name: "Withdraw" })).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("button", { name: "Unassign" }));
-    expect(await screen.findByRole("link", { name: "Place order" })).toHaveAttribute("href", `/accounts/${accountId}/order`);
+    await openAccountTab("Settings");
+    fireEvent.click(await screen.findByRole("button", { name: "Unassign" }));
+    await waitFor(() => expect(screen.queryByRole("button", { name: "Unassign" })).not.toBeInTheDocument());
     expect(deleted.some((url) => url.includes(`/api/accounts/${accountId}/portfolio`))).toBe(true);
-    expect(screen.queryByRole("button", { name: "Unassign" })).not.toBeInTheDocument();
+    await openAccountTab("Overview");
+    expect(await screen.findByRole("link", { name: "Place order" })).toHaveAttribute("href", `/accounts/${accountId}/order`);
   });
 
   it("shows a failed rebalance with its message and proposes again (P14, P17)", async () => {
@@ -1473,6 +1479,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Settings");
     expect(await screen.findByText("Missing price for VTI.", { exact: false })).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Could not be planned" })).toHaveAttribute(
       "href", "/rebalances/12121212-0000-0000-0000-000000000001");
@@ -1503,6 +1510,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Settings");
     expect(await screen.findByText("No rebalance yet.")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Retry" })).not.toBeInTheDocument();
   });
@@ -1532,6 +1540,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Settings");
     expect(await screen.findByRole("button", { name: "Unassign" })).toBeInTheDocument();
     fireEvent.click(screen.getByRole("button", { name: "Rebalance" }));
 
@@ -1874,8 +1883,10 @@ describe("AccountDetailPage deposit instructions (client-money-accounts D32)", (
   it("shows the reference and the instructions panel on an Open Custodial account", async () => {
     serve({ ...custodialAccount, currency: "USD", depositReference: reference }, () => json(instructions));
 
-    const panel = (await screen.findByRole("heading", { name: "Deposit instructions" })).closest("section")!;
+    await screen.findByText("Deposit reference");
     expect(detailValue("Deposit reference")).toBe(reference);
+    await openAccountTab("Settings");
+    const panel = (await screen.findByRole("heading", { name: "Deposit instructions" })).closest("section")!;
     expect(await within(panel).findByText("Simulator Bank")).toBeInTheDocument();
     expect(within(panel).getByText("North Advisory Ltd Client Funds Trust Account")).toBeInTheDocument();
     expect(within(panel).getByText("02-0100-0123456-00")).toBeInTheDocument();
@@ -1902,6 +1913,7 @@ describe("AccountDetailPage deposit instructions (client-money-accounts D32)", (
   it("says to ask the platform operator when the instructions route returns 404", async () => {
     serve({ ...custodialAccount, currency: "USD", depositReference: reference }, () => new Response("", { status: 404 }));
 
+    await openAccountTab("Settings");
     const panel = (await screen.findByRole("heading", { name: "Deposit instructions" })).closest("section")!;
     expect(
       await within(panel).findByText("No client money account in USD. Ask the platform operator to add one."),

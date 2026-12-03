@@ -318,7 +318,7 @@ describe("Dividends (dividends D94–D101)", () => {
     };
 
     it("switches dividend reinvestment and counts the dividends to be paid", async () => {
-      const { requests } = renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`,
+      const { requests } = renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}/settings`,
         (request) => {
           if (path(request) === `/api/accounts/${accountId}` && request.method === "GET") {
             return json(custodial);
