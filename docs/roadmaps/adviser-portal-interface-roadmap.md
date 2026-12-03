@@ -11,6 +11,7 @@ related:
   - ../adviser-portal/adviser-portal-dashboard.md
   - ../adviser-portal/adviser-portal-visual-language.md
   - ../adviser-portal/adviser-portal-nav-groups.md
+  - ../adviser-portal/adviser-portal-dashboard-work-first.md
   - ../adviser-portal/adviser-portal-advisory-fees.md
   - ../adviser-portal/frontend-conventions.md
   - ../customer-portal/customer-portal.md
@@ -67,6 +68,7 @@ How to use this document:
 | Tables and statuses | Already compact: table text 12 px, controls 28 px high. No table aligns a number right. A status is a `StatusBadge` (35 uses), grey or outlined by its word. A warning is an amber text class written in the page, in nine places | `components/ui/table.tsx`, `components/portal.tsx` |
 | Amounts | "1,250.00 NZD": the amount, then the code, with the decimal places of the currency | `shared/format/money.ts` |
 | Dashboard, totals | A table per currency: Cash, Holdings, Assets, Liabilities, Net (D2). Under it one line, "Total in NZD: … at today's exchange rates" (D108) | `features/dashboard/NetWorthView.tsx` |
+| Dashboard, amounts | Printed as the server sent them, with no grouping and no fixed decimals ("5000"). By customer and By account type write the code before the amount ("NZD 6000") | `NetWorthView.tsx` |
 | Dashboard, custody | "Funds under management" and "External assets", each as a list of totals per currency (D24), then the chart of funds under management (D107) | Dashboard contract |
 | Dashboard, breakdowns | By customer (name, net per currency), By account type, Top holdings (symbol, quantity, market value, currency). Top holdings is sorted by market value, each in its own currency, so 645,150,132 JPY is listed above 6,799,085.27 USD | net-worth, "Breakdown sort" |
 | Dashboard, recent activity | The contract lists a recent activity widget ("Current slice" In, and the route table). The page shows none | Dashboard contract; `DashboardPage.tsx` |
@@ -151,6 +153,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Decided:** the panel has the three counts of the nav, and an Adviser sees no panel (Q7); By account type stays and recent activity leaves the contract (Q8).
 - **Also decide:** a currency whose `status` is not `Folded` (recommended: no value, no share, listed last, with the words of D108).
 - **Material:** §10.3.
+- **Spec:** [adviser-portal-dashboard-work-first.md](../adviser-portal/adviser-portal-dashboard-work-first.md), in `review` (2026-12-03). It proposes: a first row with the panel, a net worth card with the folded total, and the chart; the panel first in the document and at the right at a wide window, with every queue listed also at 0, read from the store of the shell; the table By currency with Cash, Holdings, Net, the value in the reporting currency and the share to one decimal, the largest value first, and a total row; no Assets column, and a Liabilities column only when there is one; a currency that is not folded listed last as "Not converted", and named in the card and in the label of the total row; no value column and no total row when the only currency is the reporting currency, as D108 today; every amount of the page formatted and in numeric cells; a key figure and a share bar as shared components. It answers "Also decide" as recommended. Its "Where this differs from the mockups" says what it does not take from §10.3: the date beside the title, and the counts of customers and advisers.
 
 ### UI4. Fold of the breakdowns
 
@@ -266,7 +269,7 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 | --- | --- | --- | --- | --- | --- |
 | 1 | UI1 visual language | Portal | — | [adviser-portal-visual-language](../adviser-portal/adviser-portal-visual-language.md) | accepted and landed 2026-12-03 |
 | 2 | UI2 nav groups | Portal | — | [adviser-portal-nav-groups](../adviser-portal/adviser-portal-nav-groups.md) | in review 2026-12-03 |
-| 3 | UI3 Dashboard: work first and comparable currencies | Portal | "Exact widget layout and empty states" (Dashboard contract, "Still open") | — | not opened |
+| 3 | UI3 Dashboard: work first and comparable currencies | Portal | "Exact widget layout and empty states" (Dashboard contract, "Still open") | [adviser-portal-dashboard-work-first](../adviser-portal/adviser-portal-dashboard-work-first.md) | in review 2026-12-03 |
 | 4 | UI4 fold of the breakdowns | Feature Spec | "An FX fold of the breakdowns" (net-worth, Out); "Top-N limits on breakdowns" (Dashboard contract, "Still open") | — | not opened |
 | 5 | UI5 Dashboard: net worth in two parts, customers and holdings | Portal | — | — | not opened |
 | 6 | UI7 Place order page | Portal | — | — | not opened |
@@ -284,6 +287,7 @@ UI7 is before UI6 because it needs no server change.
 | --- | --- | --- |
 | [adviser-portal/frontend-conventions.md](../adviser-portal/frontend-conventions.md) | "Style" points to the visual language | UI1 |
 | [adviser-portal/adviser-portal.md](../adviser-portal/adviser-portal.md) | The shell: the nav in groups; Profile (Q4) | UI2 |
+| [adviser-portal/adviser-portal-visual-language.md](../adviser-portal/adviser-portal-visual-language.md) | "Type and measures": the key figure and the share bar | UI3 |
 | [adviser-portal/adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) | The rows that place a nav item (UI2); D2, D24, D107, D108, "Current slice" and "Still open" (UI3); D3, D4, D24, D25 (UI5); D6 (UI6); D70 (UI7) | UI2, UI3, UI5, UI6, UI7 |
 | [adviser-portal-period-close.md](../adviser-portal/adviser-portal-period-close.md), [adviser-portal-ledger-check.md](../adviser-portal/adviser-portal-ledger-check.md), [adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md), [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), [adviser-portal-fees.md](../adviser-portal/adviser-portal-fees.md), [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | The place of their nav item; FA29 on the accounts list (UI6) | UI2, UI6 |
 | [features/net-worth.md](../features/net-worth.md), [features/valuation-history.md](../features/valuation-history.md), [features/custody-mode-grouping.md](../features/custody-mode-grouping.md) | The fold of the breakdowns; the sort of `topHoldings` | UI4 |
@@ -320,7 +324,7 @@ Behaviour drawn: the group label is a button with a chevron; a folded group show
 
 ### 10.3 Dashboard (UI3, UI5)
 
-Rows, top to bottom, at a wide window. Each row wraps at a narrow one.
+Rows, top to bottom, at a wide window. Each row wraps at a narrow one. The spec of UI3 proposes the final layout of its rows and says where it differs from this table; when it is accepted the rows of UI3 become a pointer to it, and the rows of UI5 stay.
 
 | Row | Content | Item |
 | --- | --- | --- |
