@@ -31,7 +31,6 @@ const notPassedYet = [
   "portfolios",
   "profile",
   "rebalances",
-  "reports",
   "statementLines",
   "tradeSettlements",
   "transactions",

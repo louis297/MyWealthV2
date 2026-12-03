@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
-import { Muted, SelectField } from "@/components/portal";
+import { Muted, SelectField, StatusBadge } from "@/components/portal";
 import { SelectItem } from "@/components/ui/select";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import {
   useGetReportExecutionsQuery,
@@ -10,6 +9,7 @@ import {
   type ReportParameters,
   type ReportScope,
 } from "@/features/reports/reportsApi";
+import { reportExecutionStatusTone } from "@/features/reports/reportLabels";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -138,9 +138,7 @@ export function ReportHistory({
         return (
           <div key={item.id} className="flex flex-wrap items-center gap-2 rounded-md border bg-card px-2 py-1.5">
             <span>{reportName(item.reportId)}</span>
-            <Badge variant={item.status === "Failed" ? "outline" : "secondary"}>
-              <span>{item.status}</span>
-            </Badge>
+            <StatusBadge status={item.status} tone={reportExecutionStatusTone(item.status)} />
             <span>{item.triggerKind}</span>
             <span>{item.created.slice(0, 10)}</span>
             {range ? <span>{range}</span> : null}
