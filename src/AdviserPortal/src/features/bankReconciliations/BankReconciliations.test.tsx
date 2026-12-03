@@ -205,6 +205,46 @@ describe("BankReconciliationOverviewPage (D51)", () => {
   });
 });
 
+describe("Bank reconciliation tabs (adviser-portal-page-structure PS30)", () => {
+  const routes = [
+    { path: "/bank-reconciliations", element: <BankReconciliationOverviewPage /> },
+    { path: "/bank-reconciliations/history", element: <BankReconciliationHistoryPage /> },
+  ];
+
+  function tabsShown() {
+    const tabs = screen.getByRole("navigation", { name: "Bank reconciliation pages" });
+    return within(tabs)
+      .getAllByRole("link")
+      .map((link) => [link.textContent, link.getAttribute("href"), link.getAttribute("aria-current")]);
+  }
+
+  it("shows the accounts under the tabs Accounts and History, Accounts current", async () => {
+    stubBrowser("/bank-reconciliations");
+    renderFees(feeUser(), routes, "/bank-reconciliations", serve);
+
+    await screen.findByRole("row", { name: /SIM-DEMO-USD/ });
+    expect(screen.getByRole("heading", { level: 1, name: "Bank reconciliation" })).toBeInTheDocument();
+    expect(tabsShown()).toEqual([
+      ["Accounts", "/bank-reconciliations", "page"],
+      ["History", "/bank-reconciliations/history", null],
+    ]);
+  });
+
+  it("opens History for every account under the same title, History current", async () => {
+    stubBrowser("/bank-reconciliations/history");
+    const { requests } = renderFees(feeUser(), routes, "/bank-reconciliations/history", serve);
+
+    await screen.findByRole("row", { name: /2 breaks/ });
+    expect(screen.getByRole("heading", { level: 1, name: "Bank reconciliation" })).toBeInTheDocument();
+    expect(tabsShown()).toEqual([
+      ["Accounts", "/bank-reconciliations", null],
+      ["History", "/bank-reconciliations/history", "page"],
+    ]);
+    const sent = new URL(requestsTo(requests, "GET", "/bank-reconciliations")[0].url);
+    expect(sent.searchParams.has("clientMoneyAccountId")).toBe(false);
+  });
+});
+
 describe("BankReconciliationDetailPage (D51)", () => {
   const routes = [{ path: "/bank-reconciliations/:id", element: <BankReconciliationDetailPage /> }];
 
