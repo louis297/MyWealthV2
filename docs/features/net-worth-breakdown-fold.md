@@ -366,7 +366,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 None in this slice. Neither BFF changes: `/net-worth` and `/users` are on both allow-lists.
 
-- **Adviser Portal.** The Dashboard shows `topHoldings` in the order sent, so its "Top holdings" table changes its order and has at most 10 rows when this slice lands (R14). D3 of [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) is reworded for it (§12). The net worth card in two parts, one value per Customer and the value and share of a holding are roadmap item UI5, a portal spec that reads these fields. The customer page (`/customers/:id`) shows no breakdown (D5) and does not change.
+- **Adviser Portal.** The Dashboard shows `topHoldings` in the order sent, so its "Top holdings" table changes its order and has at most 10 rows when this slice lands (R14). D3 of [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) is reworded for it (§12). The net worth card in two parts, one value per Customer and the value and share of a holding are roadmap item UI5, the portal spec [adviser-portal-dashboard-net-worth-parts](../adviser-portal/adviser-portal-dashboard-net-worth-parts.md), which reads these fields. The customer page (`/customers/:id`) shows no breakdown (D5) and does not change.
 - **Customer Portal.** Its Dashboard shows `topHoldings` in the order sent too, with the same change. Until a portal spec adds the value, a Customer sees a list ranked by a value the page does not show (§11, "Found while writing"). The roadmap plans no Customer Portal page for these fields (UI5, "Also decide"; UI9).
 
 ### 9.1 Seeds and hosting
@@ -439,7 +439,7 @@ Accepted 2026-12-03 as recommended. Each point states the choice, written into t
 
 Still open, not this slice:
 
-- The pages: the net worth card in two parts, By customer and Top holdings on the Adviser Portal Dashboard (roadmap UI5)
+- The pages: the net worth card in two parts, By customer and Top holdings on the Adviser Portal Dashboard (roadmap UI5): accepted as [adviser-portal-dashboard-net-worth-parts](../adviser-portal/adviser-portal-dashboard-net-worth-parts.md) (2026-12-03)
 - The value of a holding on the Customer Portal Dashboard, or another order there
 - A paged read of net worth per Customer for a firm with very many Customers
 - A count or a total of the holdings left out of `topHoldings`, and a parameter for the limit

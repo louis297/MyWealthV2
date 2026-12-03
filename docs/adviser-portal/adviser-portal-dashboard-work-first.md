@@ -100,14 +100,11 @@ The page, top to bottom:
 | Heading | "Dashboard" | WF1 |
 | 1 | "Waiting for someone", the net worth card, the chart "Funds under management over time" | WF2–WF8 |
 | 2 | "By currency" | WF9–WF13 |
-| 3 | "Funds under management" and "External assets", side by side (D24, D25) | WF14 |
-| 4 | "By customer" | WF14 |
-| 5 | "By account type" | WF14 |
-| 6 | "Top holdings" | WF14 |
+| 3 and after | By customer and Top holdings, then By account type, by [adviser-portal-dashboard-net-worth-parts.md](adviser-portal-dashboard-net-worth-parts.md) "Layout" (UI5). The two figures of D24 are the two lines of the net worth card there | WF14, NP1 |
 
 Row 1 at a wide window (from the `xl` breakpoint) is three columns: the card at the left, the chart in the middle and the widest, the panel at the right. For an Adviser, who has no panel, it is two columns. Below that width the parts stack, in the order of the document: the panel, the card, the chart. So what waits is the first thing on a narrow window and the first thing a screen reader reaches (roadmap U2).
 
-Each part of row 1 is a `Card`. The tables of rows 2 to 6 are in cards, as today.
+Each part of row 1 is a `Card`. The tables under it are in cards, as today.
 
 ---
 
@@ -119,6 +116,7 @@ Each part of row 1 is a `Card`. The tables of rows 2 to 6 are in cards, as today
 - When `folded.complete` is `false`, a second line in the `attention` text colour: "Not counted: GBP (no exchange rate), USD (exchange rate too old)", one part for each line whose `status` is not `Folded`, by currency code. The words are those D108 has today.
 - With no Open account in scope, `currencies` is empty and `folded.total` is 0: the value is "0.00 NZD" and the line reads "No balances."
 - The card shows the figures of now. It names no date: net worth now uses the latest price of each holding, of any age (net-worth R7).
+- Under these, the parts bar and the two lines of funds under management and External assets are [adviser-portal-dashboard-net-worth-parts.md](adviser-portal-dashboard-net-worth-parts.md) "The net worth card in two parts" (NP2–NP6).
 
 ### The key figure
 
@@ -230,6 +228,8 @@ JPY has the longest number and is third. Sorted by the amount in its own currenc
 
 ## The other tables
 
+Replaced by [adviser-portal-dashboard-net-worth-parts.md](adviser-portal-dashboard-net-worth-parts.md) (UI5, accepted 2026-12-03): the two figures of D24 are the two lines of the net worth card, and By customer, By account type and Top holdings show one value in the reporting currency (NP1–NP16). WF14 keeps its id and holds for the format of every amount; its place and its columns are those of that file. What this section said for UI3:
+
 The two figures of D24 and the three breakdowns of D3 keep their form, their order and their empty states ("None."). Two things change, because a page that a spec changes follows every rule of the visual language from then on:
 
 - Each amount is written with the decimal places of its currency, grouped ("5,000.00", not "5000"). A quantity is written as sent, grouped.
@@ -244,7 +244,7 @@ The place of the two figures of D24 is row 3: under By currency and above By cus
 
 | ID | Behaviour |
 | --- | --- |
-| WF1 | `/dashboard` shows the heading "Dashboard" and its parts in the order of "Layout": row 1, By currency, the two figures of D24, By customer, By account type, Top holdings. The page has no recent activity. |
+| WF1 | `/dashboard` shows the heading "Dashboard" and its parts in the order of "Layout": row 1, By currency, then the parts of NP1 ([adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md)). The page has no recent activity. |
 | WF2 | The net worth card shows "Total net worth" and `folded.total` written by `formatMoney` in `folded.currency`, and the line "In <currency> at today's exchange rates · <n> currencies" ("1 currency" for one). When the only currency is the reporting currency the line is "<currency> only". |
 | WF3 | When `folded.complete` is `false` the card adds "Not counted: <currency> (no exchange rate)" or "(exchange rate too old)" for each line that is not `Folded`, by currency code, in the `attention` text colour. When it is `true` the card has no such line. |
 | WF4 | With no currency in the read the card shows 0 in the reporting currency and "No balances.", and By currency shows "No balances." |
@@ -257,7 +257,7 @@ The place of the two figures of D24 is row 3: under By currency and above By cus
 | WF11 | A row whose line is not `Folded` comes after the folded rows, by currency code, and shows "Not converted (no exchange rate)" or "Not converted (exchange rate too old)" in the `attention` text colour, with no value and no share. |
 | WF12 | The last row is "Total at today's rates" with `folded.total` under the value column and no other figure. When `folded.complete` is `false` its label is "Total at today's rates, not counting <currencies>", the currencies by code. |
 | WF13 | When the only currency is the reporting currency, By currency has no value column, no share column and no total row. A Liabilities column, before Net, is shown only when a row has liabilities that are not 0. |
-| WF14 | The two figures of D24 are under By currency and above By customer, with "None." as before (D25). By customer, By account type and Top holdings have the columns, the order and the links they have today. Their amounts are written with the decimal places of their currency; Assets, Quantity and Market value are numeric; an amount in the Net list of By customer and By account type reads "6,000.00 NZD". |
+| WF14 | Replaced by NP1–NP15 of [adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md) for the place, the columns and the order of the two figures of D24 and the three breakdowns. What stays: every amount of those parts is written with the decimal places of its currency, and Quantity and Market value are numeric. |
 | WF15 | The page reads `GET /net-worth`, the funds under management series, `GET /currencies` and, for a TenantAdmin, the three counts. It sends no other call, and it works out no value in the reporting currency itself: a value it shows is one the server sent, and a share is one sent value over another. |
 
 ---
@@ -274,7 +274,7 @@ The portal tests of `src/AdviserPortal` are the executable form of these rules. 
 | WF9, WF13 | "DashboardPage By currency": the headers, the numeric cells, the format of each amount, and the Liabilities column with and without a liability |
 | WF10 | "DashboardPage By currency order and share"; `src/shared/format/share.test.ts` for the rounding of a share; `src/shared/components/ShareBar.test.tsx` |
 | WF11–WF13 | "DashboardPage By currency, not converted and total": the row that is not converted, the labels of the total row, and the table of one currency |
-| WF14 | "DashboardPage": the two figures of D24 and the three breakdowns, with their formats and their numeric columns |
+| WF14 | "DashboardPage": the formats and the numeric columns of the three breakdowns, with the tests of NP7–NP15 |
 | D107 | "DashboardPage valuation history", unchanged |
 
 Not asserted by a test: the width of a column of row 1, the breakpoint, the width of a share bar in pixels and a colour value. The test environment has no layout. The page was looked at in a browser at a wide, a middle and a narrow window, in both themes, as a TenantAdmin and as an Adviser, with every count 0 and with a failed count, before the cut landed (2026-12-03), with the calls answered from fixtures.
@@ -328,7 +328,6 @@ Accepted 2026-12-03 as recommended. Each point states the choice, written into t
 - A status filter for the transfers that wait for approval alone, so that the list a link opens is what the count counted (D88).
 - The rate and its date beside a value in the reporting currency. The read sends them (`fx`); the table does not show them.
 - When a count is read again while the Dashboard stays open. It is read as the nav reads it today.
-- The net worth card in two parts, By customer and Top holdings: UI5.
 
 ---
 

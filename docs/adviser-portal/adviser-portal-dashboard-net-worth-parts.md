@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Dashboard, net worth in two parts, customers and holdings
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-12-03
@@ -27,7 +27,7 @@ Since [work first](adviser-portal-dashboard-work-first.md) (UI3) the Dashboard s
 
 This cut shows those values. It needs **no server change**: no route, field, permission, problem code or BFF prefix. Every value it shows is a `folded` of `GET /net-worth` that UI4 added. So it is a portal spec and not a Feature Spec (roadmap §1).
 
-**Status is `review`.** It is not a build contract yet. "Points to confirm" lists what this file decides beyond the roadmap.
+**Status is `accepted`** (2026-12-03). It is the build contract of UI5. "Points confirmed" lists what this file decides beyond the roadmap.
 
 Decided by the roadmap, and written as rules here: net worth is shown as a total with its two parts, funds under management and External assets, each with its share (K3, U4); a customer has one value, with the amounts per currency under the name (K4); the card shows the figures of now, and the chart keeps its own (Q11); By account type stays (Q8); a headline amount has the portal's format (Q9); the page shows a value in the reporting currency only when the server sent it (U11), and what is not folded has no value and no share (U8).
 
@@ -346,9 +346,9 @@ Found while writing, by reading the portal's code, the mockup A′ and the Featu
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative that is not taken.
+Accepted 2026-12-03 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
 1. **The two figures of D24 leave the page; the card holds them.** Recommended: it is what the roadmap decided (K3, UI3 "until UI5 replaces their form"), and a figure shown twice on one page, once per currency and once folded, asks which one is right. Alternative: keep the two tables under By currency beside the new card.
 2. **The amounts per currency are under each line of the card.** Recommended: the page shows funds under management per currency today, and the glossary defines it per currency; under the label they cost two or three lines of 12 px, and a reader can check the value by hand (net-worth-breakdown-fold, story 6). It is also the rule By customer has, so the three parts share one form. Alternative: as drawn, with the two words only, and funds under management per currency on no page.
@@ -380,7 +380,7 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-12-03). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |

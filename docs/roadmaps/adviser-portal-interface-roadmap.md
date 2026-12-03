@@ -178,7 +178,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Decided:** the card shows the figures of now, and the chart keeps its own (Q11).
 - **Also decide:** the Customer Portal Dashboard (recommended: not in this item; its rows C… change only if its owner asks).
 - **Material:** §10.3.
-- **Spec:** [adviser-portal-dashboard-net-worth-parts.md](../adviser-portal/adviser-portal-dashboard-net-worth-parts.md), in `review` (2026-12-03). It proposes: under the total of the net worth card, a bar of two parts and two lines, funds under management and External assets, each with the `folded.total` of its entry of `byCustodyMode`, its share and the amounts per currency under its label, so that the two figures of D24 leave the page; one rule for every entry (a line of the card, a customer, an account type): the value, the amounts under the name, "Not counting JPY" under a value that leaves a currency out, and "Not converted" for an entry with nothing folded; By customer ranked by value with the first 10 rows and "Show all" in place; By account type as the last row, in the same form, with the share; Top holdings with the value and the share in the order sent, its code in the Market value cell, and a row that is not converted; no value column in Top holdings and no amounts when the only currency is the reporting currency; a parts bar as a shared component, with `chart-2` as the colour of its second part. No call and no field is added. It answers "Also decide" as recommended: the Customer Portal Dashboard does not change. Its "Where this differs from the mockups" says what it does not take from §10.3: the order of the customers by name, the link "All <n> customers", and the two lines with no amount per currency.
+- **Spec:** [adviser-portal-dashboard-net-worth-parts.md](../adviser-portal/adviser-portal-dashboard-net-worth-parts.md), accepted 2026-12-03, with every point as recommended. It sets: under the total of the net worth card, a bar of two parts and two lines, funds under management and External assets, each with the `folded.total` of its entry of `byCustodyMode`, its share and the amounts per currency under its label, so that the two figures of D24 leave the page; one rule for every entry (a line of the card, a customer, an account type): the value, the amounts under the name, "Not counting JPY" under a value that leaves a currency out, and "Not converted" for an entry with nothing folded; By customer ranked by value with the first 10 rows and "Show all" in place; By account type as the last row, in the same form, with the share; Top holdings with the value and the share in the order sent, its code in the Market value cell, and a row that is not converted; no value column in Top holdings and no amounts when the only currency is the reporting currency; a parts bar as a shared component, with `chart-2` as the colour of its second part. No call and no field is added. It answers "Also decide" as recommended: the Customer Portal Dashboard does not change. Its "Where this differs from the mockups" says what it does not take from §10.3: the order of the customers by name, the link "All <n> customers", and the two lines with no amount per currency.
 
 ### UI6. Accounts list
 
@@ -280,7 +280,7 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 | 2 | UI2 nav groups | Portal | — | [adviser-portal-nav-groups](../adviser-portal/adviser-portal-nav-groups.md) | accepted and landed 2026-12-03 |
 | 3 | UI3 Dashboard: work first and comparable currencies | Portal | "Exact widget layout and empty states" (Dashboard contract, "Still open") | [adviser-portal-dashboard-work-first](../adviser-portal/adviser-portal-dashboard-work-first.md) | accepted and landed 2026-12-03 |
 | 4 | UI4 fold of the breakdowns | Feature Spec | "An FX fold of the breakdowns" (net-worth, Out); "Top-N limits on breakdowns" (Dashboard contract, "Still open") | [net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) | accepted and landed 2026-12-03 |
-| 5 | UI5 Dashboard: net worth in two parts, customers and holdings | Portal | — | [adviser-portal-dashboard-net-worth-parts](../adviser-portal/adviser-portal-dashboard-net-worth-parts.md) | in review 2026-12-03 |
+| 5 | UI5 Dashboard: net worth in two parts, customers and holdings | Portal | — | [adviser-portal-dashboard-net-worth-parts](../adviser-portal/adviser-portal-dashboard-net-worth-parts.md) | accepted 2026-12-03 |
 | 6 | UI7 Place order page | Portal | — | — | not opened |
 | 7 | UI6 accounts list | Feature Spec for the server part, then Portal | — | [accounts-list-filters](../features/accounts-list-filters.md), [adviser-portal-accounts-list](../adviser-portal/adviser-portal-accounts-list.md) | both in review 2026-12-03 |
 | 8 | UI8 page pass | None (UI1 is its contract) | — | — | not opened |
@@ -325,17 +325,7 @@ Moved into [adviser-portal-nav-groups.md](../adviser-portal/adviser-portal-nav-g
 
 The rows of UI3 moved into [adviser-portal-dashboard-work-first.md](../adviser-portal/adviser-portal-dashboard-work-first.md), accepted 2026-12-03. Its "Layout" holds the rows of the page, with the place of By account type, of the "Show figures" table and of the Dashboard of an Adviser; its "By currency" holds the rules of a share and of a currency that is not folded; its "Where this differs from the mockups" says what it did not take from the drawing.
 
-The rows of UI5 stay here, as drawn at a wide window. The spec of UI5, [adviser-portal-dashboard-net-worth-parts.md](../adviser-portal/adviser-portal-dashboard-net-worth-parts.md), proposes their final form and says where it differs from this table; when it is accepted the rows become a pointer to it:
-
-| Row | Content | Item |
-| --- | --- | --- |
-| 1, left | Net worth card, under the total of UI3: a bar in two parts and two lines, "Funds under management / Custodial accounts" and "External assets / External accounts", each with its value and its share | UI5 |
-| 3, left | By customer: the name, under it the amounts per currency in 12 px; at the right the net in the reporting currency. A link "All <n> customers" | UI5 |
-| 3, right | Top holdings: Symbol, Quantity, Market value with its code, In <reporting currency>, Share. The largest value first | UI5 |
-
-Not drawn, and to place in the spec of UI5: By account type, folded by UI4 (Q8).
-
-Rules the drawing implies, as UI3 wrote them for a currency: the share of a row is its value in the reporting currency over the folded total, to one decimal; the bar is the share bar of the visual language; a percentage is never the only sign of size (the value is beside it).
+The rows of UI5 moved into [adviser-portal-dashboard-net-worth-parts.md](../adviser-portal/adviser-portal-dashboard-net-worth-parts.md), accepted 2026-12-03. Its "The net worth card in two parts", "By customer", "By account type" and "Top holdings" hold the rows as drawn, with the place of By account type; its "One value for several currencies" holds the rules of a value, a share and what is not folded; its "Where this differs from the mockups" says what it did not take from the drawing.
 
 ### 10.4 Accounts list (UI6)
 
