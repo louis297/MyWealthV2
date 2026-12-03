@@ -1,5 +1,5 @@
 import { type FormEvent, useState } from "react";
-import { CheckField, Messages, Muted, SelectField, TextField } from "@/components/portal";
+import { CheckField, FormActions, Messages, Muted, SelectField, TextField } from "@/components/portal";
 import { SelectItem } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import { useGetAdvisersQuery } from "@/features/advisers/advisersApi";
@@ -92,6 +92,7 @@ export function AdviserBalancesGenerate({
       {needsAdviser ? (
         <SelectField
           id={`adviser-${reportId}`}
+          width="long"
           label="Adviser"
           value={adviserId}
           onChange={(event) => setAdviserId(event.target.value)}
@@ -108,6 +109,7 @@ export function AdviserBalancesGenerate({
       <TextField
         id={dateId}
         label="Balances at the end of"
+        width="short"
         type="date"
         max={lastFinalDay()}
         value={date}
@@ -134,9 +136,11 @@ export function AdviserBalancesGenerate({
         Include closed accounts
       </CheckField>
       {date !== "" ? <Muted>A report for a past date includes every account that held cash or holdings that day.</Muted> : null}
-      <Button type="submit" variant="outline" size="sm" disabled={isLoading || blocked}>
-        Generate now
-      </Button>
+      <FormActions>
+        <Button type="submit" variant="outline" size="sm" disabled={isLoading || blocked}>
+          Generate now
+        </Button>
+      </FormActions>
     </form>
   );
 }

@@ -352,13 +352,13 @@ describe("Firm reports on the Reports tab (D52)", () => {
     });
   });
 
-  it("gives the firm report and the client money account long fields, with the action a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+  it("gives the firm report and the client money account long fields and the time of the schedule short, with the action a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
     renderFees(feeUser(), routes, "/reports", reports);
 
     const section = (await screen.findByRole("heading", { name: "Firm reports" })).closest("section") as HTMLElement;
     await chooseOption("Firm report", "Bank reconciliation");
     const form = (await within(section).findByRole("button", { name: "Generate now" })).closest("form") as HTMLElement;
-    expect(notStandard(section)).toEqual({ "Firm report": "long", "Client money account": "long" });
+    expect(notStandard(section)).toEqual({ "Firm report": "long", "Client money account": "long", Time: "short" });
     expect(formActions(form)).toEqual([["Generate now"]]);
   });
 
