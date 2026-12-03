@@ -24,11 +24,11 @@ related:
 
 Portal cut for the Place order page, `/accounts/:id/order`. It is item **UI7** of [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md), step 6 of its §8. It owns the rows `PO` below. The page stays a page of [adviser-portal-dashboard.md](adviser-portal-dashboard.md), the Dashboard contract: its row D70 is changed in place and points here.
 
-The page is one narrow column: Side, a search field, an Instrument select, Quantity, Memo, the preview sentence, then Review and Confirm. It does not say which account the order is for. The cash of the account is one figure at the end of the preview sentence, and the holdings are not shown. A user who places an order goes back to the account page to see what is left. The design review of 2026-12-03 asked for a page that shows what the order does to the cash and the holding before Review, and that says the order in words beside the button (roadmap T5).
+Before this cut the page was one narrow column: Side, a search field, an Instrument select, Quantity, Memo, the preview sentence, then Review and Confirm. It did not say which account the order was for. The cash of the account was one figure at the end of the preview sentence, and the holdings were not shown. A user who placed an order went back to the account page to see what was left. The design review of 2026-12-03 asked for a page that shows what the order does to the cash and the holding before Review, and that says the order in words beside the button (roadmap T5).
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. Every figure is on the account item, the holding item or the order preview today. So it is a portal spec and not a Feature Spec (roadmap §1).
 
-**Status is `accepted`** (2026-12-03). It is the build contract of UI7. "Points confirmed" lists what this file decides beyond the roadmap.
+**Status is `accepted`** (2026-12-03), landed 2026-12-03. It is the build contract of UI7. "Points confirmed" lists what this file decides beyond the roadmap.
 
 Decided by the roadmap, and written as rules here: the account is beside the form, with the figures after the order (K6, U6); the order is said in words beside the button (K6, U5); a form of three fields has no numbered steps (K7); "after this order" subtracts the most the order reserves (Q13); the page follows the visual language (U7).
 
@@ -264,28 +264,24 @@ In step 3 the user reads what is left, 3,944.75 USD, without going back to the a
 
 ## Tests
 
-Portal tests assert, in `src/features/orders/PlaceOrderPage.test.tsx`, a new file. The four tests of the block "PlaceOrderPage (orders D70)" of `Orders.test.tsx` move there.
+The portal tests of `src/AdviserPortal` are the executable form of these rules. The blocks are in `src/features/orders/PlaceOrderPage.test.tsx`, with the account of the worked example as the fixture:
 
-- PO1 by the heading, the fields and the three card titles, in order.
-- PO2 by the roles and the checked radio, and by the list and the preview after a change of the side.
-- PO3 to PO5 by the options of the list: with no text, with a text, a disabled row, the chosen row; with 9 instruments that match, the 8 rows and the line; with Sell, the holdings and the account with none.
-- PO6 by the two sentences.
-- PO7 by the body of the preview call, with the timers of the test, the two sentences and a 400 at Quantity and at the instrument.
-- PO8 to PO10 by the words of the footer, the link, the button, the review card and the order call.
-- PO11 to PO14 by the cards, with the account of the worked example, with an account that owes a fee and has `availableCash` below 0, and with a preview in another currency.
-- PO15 and PO16 by the lines, the accessible name of the cell, a buy of an instrument that is not held, and a sell.
-- PO17 with the account that owes a fee.
-- PO18 by the calls the page sent.
+| Rows | Where |
+| --- | --- |
+| PO1, PO11 | "PlaceOrderPage parts": the heading, the fields in order and the three card titles for a TenantAdmin and an Adviser, the review card between the form and the account, and the Account card with its two links, the custody tag and "Brokerage · USD" |
+| PO2 | "PlaceOrderPage side": the radiogroup with Buy checked, and a change of the side that clears the instrument, the text, the preview and the review card |
+| PO3–PO5, PO18 | "PlaceOrderPage instrument list": the rows of a buy with a disabled row, the filter by symbol and name, the chosen row kept whatever the text, the rows of a sell and an account with none, 8 rows with "<n> more" and the chosen row whatever its place, a 400 at the instrument under the list, and the six calls of the page with none for a key |
+| PO6 | "PlaceOrderPage what the account holds": the two sentences, for a buy and a sell |
+| PO8, PO9 | "PlaceOrderPage footer": Cancel and Review order, the order in words of a buy and a sell with its bold parts, and none with no preview or after a 400 |
+| PO10 | "PlaceOrderPage review card": the order and the account in words before the two sentences and Confirm order, for a buy and a sell, and the card gone after a change |
+| PO7, PO10 | "PlaceOrderPage preview and order": the four tests of D70 that were in `Orders.test.tsx`, which choose the side by its radio and the instrument by its row and press "Review order" |
+| PO12, PO17 | "PlaceOrderPage Cash card, the figures of now": the worked example, an account that owes a fee with Available below 0 and Not settled, the places of JPY, and the line of FA28 |
+| PO13, PO14 | "PlaceOrderPage Cash card after the order": the figure after a buy, none after a change, a 400 or a sell, and the note of a sell in the account's currency and in another |
+| PO15, PO16 | "PlaceOrderPage Holdings card": the lines with their parts, No holdings., the chosen line, the quantities after a buy and a sell with the accessible name, a 400, an instrument that is not held, and the rounding to 8 places |
 
-`SegmentedField` has its own test, `src/components/SegmentedField.test.tsx`: the `radiogroup` and its label, the checked radio, a press, and the arrow keys.
+`SegmentedField` is in `components/portal.tsx` and has its own test, `src/components/SegmentedField.test.tsx`. The instrument field and its list are `src/features/orders/InstrumentField.tsx`; the three cards of the account column are `src/features/orders/OrderAccountColumn.tsx`. The tests of FA28 in `src/features/advisoryFees/UnpaidFeeOnForms.test.tsx` pass unchanged.
 
-Tests that change with their rows:
-
-- The four tests of D70 choose the side by its radio and the instrument by its row, and press "Review order". Their asserts on the sentences, on the bodies of the two calls and on the 400s stay.
-- The option "KIWI.SIM Kiwi Fund (Quoted in NZD)" is the row with "Quoted in NZD".
-- The fixture of the account gains `customerName` where it has none.
-
-Not asserted by a test: the width of a column, the breakpoint, and a colour value. The test environment has no layout. The page is looked at in the browser at a wide and a narrow window, in both themes, as a TenantAdmin and as an Adviser, with a buy and a sell, before the cut lands.
+Not asserted by a test: the width of a column, the breakpoint, and a colour value. The test environment has no layout. The page was looked at in a browser at a wide and a narrow window, in both themes, as a TenantAdmin and as an Adviser, with a buy and a sell, before the cut landed (2026-12-03), with the calls answered from fixtures. Below the `lg` breakpoint the page is one column in the order of "Layout".
 
 ---
 
@@ -313,10 +309,10 @@ Found while writing, by reading the portal's code, the mockup A′ and the Featu
 What a reader of the plan should know. None of these is changed here.
 
 - **The list of a buy holds the first 100 enabled instruments.** The page calls `GET /instruments?enabledOnly=true&page=1&pageSize=100` and filters the answer. A firm with more than 100 enabled instruments cannot find the others on this page, today and after this cut. The route takes `search`; a search on the server is the typeahead that the Dashboard contract leaves open.
-- **The page does not say which account it is for today.** The heading is "Place order" and nothing names the account. The Account card closes this.
+- **The page did not say which account it was for before this cut.** The heading was "Place order" and nothing named the account. The Account card closes this.
 - **Two reads carry the available cash.** The account item and the preview each have `availableCash`. They are equal unless the account changed after the page was opened. The Cash card shows the figure of the account item on its row "Available"; the row "after" uses the two figures of the preview, which are newer. When the two reads differ, "Available" minus the most the order reserves is not the row under it. The order call invalidates the account read, so the account page is right after Confirm.
 - **The page can be opened for an account that takes no order**: an External account, a Closed one, or one that follows a portfolio (the button of the account page is disabled for the last, D69). The form is shown and the preview answers 400 with the server's sentence, as today.
-- **The pages under an account name the account in four ways.** "Advisory fee" and "Value on a day" have a link to the account under the title; Transfer has "From <account> (<customer>)" there; Close has the name in the title; Place order has nothing. This file gives Place order the Account card and does not change the others.
+- **The pages under an account name the account in four ways.** "Advisory fee" and "Value on a day" have a link to the account under the title; Transfer has "From <account> (<customer>)" there; Close has the name in the title; Place order had nothing before this cut. This file gives Place order the Account card and does not change the others.
 
 ---
 
@@ -369,21 +365,3 @@ Made when this file was accepted (2026-12-03). Each doc is changed in place.
 | [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI7 and §8 step 6: accepted. §10.5 becomes a pointer to this file |
 | [docs/README.md](../README.md) | The roadmap row: UI7 accepted |
 | [glossary.md](../glossary.md) | None: no new term |
-
----
-
-## Suggested commits
-
-One behaviour per cycle: a failing test, then the change.
-
-1. `SegmentedField` in `components/portal.tsx` (its own test).
-2. Side as two segments; the four tests of D70 move to `PlaceOrderPage.test.tsx` (PO2).
-3. The instrument field with its list, for a buy and for a sell, with the cut to 8 rows (PO3–PO5, PO18).
-4. The line under Quantity (PO6).
-5. The footer: the order in words, "Cancel" and "Review order" (PO8, PO9).
-6. The review card with the order and the account in words (PO10).
-7. The two columns and the Account card (PO1, PO11).
-8. The Cash card with the figures of now (PO12, PO17).
-9. "Available after this order is placed", and the note of a sell (PO13, PO14).
-10. The Holdings card, and the quantity when the order is filled (PO15, PO16).
-11. Landing: the changes of "Changes to other docs", and the page looked at in the browser at a wide and a narrow window, in both themes.
