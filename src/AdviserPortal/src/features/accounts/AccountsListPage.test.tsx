@@ -448,3 +448,69 @@ describe("AccountsListPage search (accounts list AL3, AL4)", () => {
     await waitFor(() => expect(router.state.location.search).toBe("?status=All"));
   });
 });
+
+describe("AccountsListPage Clear filters and no row (accounts list AL5, AL10)", () => {
+  beforeEach(() => stubBrowser("/accounts"));
+
+  it("shows no Clear filters at the defaults (AL5)", async () => {
+    openList();
+    await table();
+
+    expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    "/accounts?search=harris",
+    "/accounts?type=Bank",
+    "/accounts?custodyMode=Custodial",
+    "/accounts?status=Closed",
+    "/accounts?status=All",
+    "/accounts?unpaidFee=1",
+  ])("shows Clear filters with a filter set: %s (AL5)", async (path) => {
+    openList(path);
+    await table();
+
+    expect(screen.getByRole("button", { name: "Clear filters" })).toBeInTheDocument();
+  });
+
+  it("returns every filter to its default and the address to /accounts (AL5)", async () => {
+    const { requests, router } = openList("/accounts?search=harris&type=Bank&custodyMode=External&status=All&unpaidFee=1&page=2");
+    await table();
+
+    fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+
+    await waitFor(() => expect(router.state.location.search).toBe(""));
+    expect(router.state.location.pathname).toBe("/accounts");
+    await waitFor(async () => expect(params(await lastQuery(requests))).toEqual(["page=1", "pageSize=20", "status=Open"]));
+    expect(screen.getByRole("textbox", { name: "Search" })).toHaveValue("");
+    expect(screen.getByRole("combobox", { name: "Type" })).toHaveTextContent("All");
+    expect(screen.getByRole("combobox", { name: "Custody" })).toHaveTextContent("All");
+    expect(screen.getByRole("combobox", { name: "Status" })).toHaveTextContent("Open");
+    expect(screen.getByRole("checkbox", { name: "Unpaid advisory fee" })).not.toBeChecked();
+    expect(screen.queryByRole("button", { name: "Clear filters" })).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["/accounts", "No open accounts."],
+    ["/accounts?unpaidFee=1", "No account has an unpaid advisory fee."],
+    ["/accounts?type=Bank", "No account matches these filters."],
+    ["/accounts?status=Closed", "No account matches these filters."],
+    ["/accounts?search=zzz&unpaidFee=1", "No account matches these filters."],
+  ])("says why %s has no row: %s (AL10)", async (path, sentence) => {
+    openList(path, []);
+
+    const said = await screen.findByText(sentence);
+    expect(said.compareDocumentPosition(screen.getByRole("table")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const others = ["No open accounts.", "No account has an unpaid advisory fee.", "No account matches these filters."];
+    for (const other of others.filter((text) => text !== sentence)) {
+      expect(screen.queryByText(other)).not.toBeInTheDocument();
+    }
+  });
+
+  it("says nothing of the kind when the list has rows (AL10)", async () => {
+    openList("/accounts?type=Brokerage");
+    await table();
+
+    expect(screen.queryByText(/^No (open )?account/)).not.toBeInTheDocument();
+  });
+});
