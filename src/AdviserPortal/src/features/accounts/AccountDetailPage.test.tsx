@@ -10,7 +10,7 @@ import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { bookedAtExamples, handEntryAtDayEnd, reversalOfDepositOnOutsideDate } from "@/test/outsideDate";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { fieldRows } from "@/test/fieldWidths";
-import { accountPageRoute } from "@/test/accountPage";
+import { accountPageRoute, openAccountTab } from "@/test/accountPage";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const customerId = "cccccccccccccccc-cccc-cccc-cccc-cccccccccccc";
@@ -177,9 +177,11 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Holdings");
+    expect(numericColumns(await screen.findByRole("table", { name: "Holdings" }))).toEqual(numericOnly(["Quantity", "Cost"]));
+    await openAccountTab("Activity");
     const activity = await screen.findByRole("table", { name: "Activity" });
     expect(numericColumns(activity)).toEqual(numericOnly(["Amount"]));
-    expect(numericColumns(screen.getByRole("table", { name: "Holdings" }))).toEqual(numericOnly(["Quantity", "Cost"]));
   });
 
   it.each([["Custodial", true], ["External", false]])(
@@ -221,7 +223,8 @@ describe("AccountDetailPage", () => {
     expect(screen.queryByText("Forbidden")).not.toBeInTheDocument();
     expect(document.querySelector('input[type="password"]')).toBeNull();
 
-    const holdings = screen.getByRole("table", { name: "Holdings" });
+    await openAccountTab("Holdings");
+    const holdings = await screen.findByRole("table", { name: "Holdings" });
     expect(within(holdings).getByText("DEMO")).toBeInTheDocument();
     expect(within(holdings).getByText("Demo Fund")).toBeInTheDocument();
     expect(within(holdings).getByText("100")).toBeInTheDocument();
@@ -326,8 +329,10 @@ describe("AccountDetailPage", () => {
     );
 
     expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
-    expect(screen.getByText("100")).toBeInTheDocument();
-    const buy = screen.getByRole("link", { name: "Buy" });
+    await openAccountTab("Holdings");
+    expect(await screen.findByText("100")).toBeInTheDocument();
+    await openAccountTab("Overview");
+    const buy = await screen.findByRole("link", { name: "Buy" });
     expect(buy).toHaveAttribute("href", `/accounts/${accountId}/transactions/new?type=Buy`);
     fireEvent.click(buy);
 
@@ -340,15 +345,17 @@ describe("AccountDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
+    expect(await screen.findByText("0.50 NZD")).toBeInTheDocument();
+    expect(screen.queryByText("1,250.50 NZD")).not.toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
+    await openAccountTab("Holdings");
+    expect(await screen.findByText("150")).toBeInTheDocument();
+    expect(screen.queryByText("100")).not.toBeInTheDocument();
+    await openAccountTab("Activity");
     expect(await screen.findByRole("link", { name: createdId })).toHaveAttribute(
       "href",
       `/transactions/${createdId}`,
     );
-    expect(screen.getByText("0.50 NZD")).toBeInTheDocument();
-    expect(screen.getByText("150")).toBeInTheDocument();
-    expect(screen.queryByText("1,250.50 NZD")).not.toBeInTheDocument();
-    expect(screen.queryByText("100")).not.toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
@@ -439,8 +446,10 @@ describe("AccountDetailPage", () => {
     );
 
     expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
-    expect(screen.getByText("100")).toBeInTheDocument();
-    fireEvent.click(screen.getByRole("link", { name: "Sell" }));
+    await openAccountTab("Holdings");
+    expect(await screen.findByText("100")).toBeInTheDocument();
+    await openAccountTab("Overview");
+    fireEvent.click(await screen.findByRole("link", { name: "Sell" }));
 
     await chooseOption("Instrument", "DEMO Demo Fund");
     fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "40" } });
@@ -452,11 +461,12 @@ describe("AccountDetailPage", () => {
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
     expect(await screen.findByText("2,500.50 NZD")).toBeInTheDocument();
-    expect(screen.getByText("60")).toBeInTheDocument();
-    expect(screen.getByText("3,000.00")).toBeInTheDocument();
     expect(screen.queryByText("1,250.50 NZD")).not.toBeInTheDocument();
-    expect(screen.queryByText("100")).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
+    await openAccountTab("Holdings");
+    expect(await screen.findByText("60")).toBeInTheDocument();
+    expect(screen.getByText("3,000.00")).toBeInTheDocument();
+    expect(screen.queryByText("100")).not.toBeInTheDocument();
 
     const post = fetchMock.mock.calls
       .map(([input]) => input)
@@ -508,7 +518,8 @@ describe("AccountDetailPage", () => {
     });
 
     expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
-    expect(screen.getByText("No holdings.")).toBeInTheDocument();
+    await openAccountTab("Holdings");
+    expect(await screen.findByText("No holdings.")).toBeInTheDocument();
   });
 
   it.each(["Bank", "Cash", "Brokerage", "Other"] as const)(
@@ -634,12 +645,13 @@ describe("AccountDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
+    expect(await screen.findByText("1,330.50 NZD")).toBeInTheDocument();
+    expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
+    await openAccountTab("Activity");
     expect(await screen.findByRole("link", { name: createdId })).toHaveAttribute(
       "href",
       `/transactions/${createdId}`,
     );
-    expect(screen.getByText("1,330.50 NZD")).toBeInTheDocument();
-    expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
 
     const post = fetchMock.mock.calls
       .map(([input]) => input)
@@ -749,6 +761,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Activity");
     const activity = await screen.findByRole("table", { name: "Activity" });
     expect(within(activity).getByRole("columnheader", { name: "Amount" })).toBeInTheDocument();
     const row = within(activity).getByRole("row", { name: /InternalTransfer/ });
@@ -802,6 +815,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Activity");
     const activity = await screen.findByRole("table", { name: "Activity" });
     const buy = within(activity).getByRole("row", { name: /Buy/ });
     expect(buy).toHaveTextContent("-1,260.00 NZD");
@@ -850,6 +864,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Activity");
     const activity = await screen.findByRole("table", { name: "Activity" });
     const row = within(activity).getByRole("row", { name: /FxConversion/ });
     expect(row).toHaveTextContent("-845.74 NZD");
@@ -1586,6 +1601,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    await openAccountTab("Holdings");
     const table = await screen.findByRole("table", { name: "Holdings" });
     expect(await within(table).findByRole("columnheader", { name: "Target" })).toBeInTheDocument();
     const demo = within(table).getByText("DEMO").closest("tr");
@@ -1677,6 +1693,7 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
   it("offers Reverse on Manual rows only, never on a Rebalance, Seed, reversed or Reversal row (D27, rebalances R28)", async () => {
     serve();
 
+    await openAccountTab("Activity");
     const table = await screen.findByRole("table", { name: "Activity" });
     expect(within(table).getAllByRole("button", { name: "Reverse" })).toHaveLength(1);
     expect(row(manualId).getByRole("button", { name: "Reverse" })).toBeInTheDocument();
@@ -1694,6 +1711,7 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
       return json({ status: 400, errors: { "": [sentence] } }, 400);
     });
 
+    await openAccountTab("Activity");
     await screen.findByRole("table", { name: "Activity" });
     fireEvent.click(row(manualId).getByRole("button", { name: "Reverse" }));
 
@@ -1785,6 +1803,7 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
     it("never offers Reverse on an adjustment to a TenantAdmin", async () => {
       serveAdjustment(user());
 
+      await openAccountTab("Activity");
       const table = await screen.findByRole("table", { name: "Activity" });
       expect(within(table).getByRole("link", { name: adjustmentId })).toBeInTheDocument();
       expect(within(table).queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
@@ -1793,6 +1812,7 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
     it("hides Reverse on an adjustment from an Adviser", async () => {
       serveAdjustment(user({ role: "adviser", name: "Sam Reed" }));
 
+      await openAccountTab("Activity");
       const table = await screen.findByRole("table", { name: "Activity" });
       expect(within(table).getByRole("link", { name: adjustmentId })).toBeInTheDocument();
       expect(within(table).queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
@@ -2161,6 +2181,7 @@ describe("AccountDetailPage link to the value of a day (valuation of a day VD1)"
   ])("links the head of the Holdings section to the value of a day on %s", async (_case, item) => {
     renderDetail(serve(item));
 
+    await openAccountTab("Holdings");
     const section = (await screen.findByRole("heading", { name: "Holdings" })).closest("section")!;
     expect(within(section).getByRole("link", { name: "Value on a day" })).toHaveAttribute(
       "href",
@@ -2171,6 +2192,7 @@ describe("AccountDetailPage link to the value of a day (valuation of a day VD1)"
   it("shows the link to an Adviser", async () => {
     renderDetail(serve({ ...account }), user({ role: "adviser", name: "Sam Reed" }));
 
+    await openAccountTab("Holdings");
     const section = (await screen.findByRole("heading", { name: "Holdings" })).closest("section")!;
     expect(within(section).getByRole("link", { name: "Value on a day" })).toBeInTheDocument();
   });
@@ -2205,6 +2227,7 @@ describe("AccountDetailPage activity Booked at (adviser-portal-outside-date OD1â
   it("shows the outside date with UTC and the end of that day in local time, in the order of the server (OD1, OD3)", async () => {
     serve(bookedAtExamples);
 
+    await openAccountTab("Activity");
     const cells = await bookedAtCells();
     expect(cells.map((cell) => cell.textContent)).toEqual([
       "2026-12-08 10:00",
@@ -2221,6 +2244,7 @@ describe("AccountDetailPage activity Booked at (adviser-portal-outside-date OD1â
   it("shows bookedAt in local time for a Reversal and a Transaction with none of the four details, and keeps Reverse (OD2, OD3)", async () => {
     serve([reversalOfDepositOnOutsideDate, handEntryAtDayEnd]);
 
+    await openAccountTab("Activity");
     const cells = await bookedAtCells();
     expect(cells.map((cell) => cell.textContent)).toEqual(["2026-12-08 12:59", "2026-12-08 12:59"]);
     const row = within(screen.getByRole("link", { name: handEntryAtDayEnd.id }).closest("tr") as HTMLElement);

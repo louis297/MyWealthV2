@@ -92,7 +92,7 @@ describe("the advisory fee on the account page (adviser-portal-advisory-fees FA1
       serve({ ...custodialAccount({ custodyMode: "External", unpaidAdvisoryFee: 0, availableCash: 0, advisoryFeeAccruedThrough: null }) }),
     );
 
-    await screen.findByRole("heading", { name: "Activity" });
+    await screen.findByText(/^Cash( balance)?$/, { selector: "dt" });
     expect(screen.queryByText("Advisory fee unpaid")).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Advisory fee" })).not.toBeInTheDocument();
     expect(scheduleReads(requests)).toHaveLength(0);
@@ -191,7 +191,7 @@ describe("the advisory fee on the account page (adviser-portal-advisory-fees FA1
     );
 
     await waitFor(() => expect(scheduleReads(requests)).toHaveLength(1));
-    await screen.findByRole("heading", { name: "Activity" });
+    await screen.findByText(/^Cash( balance)?$/, { selector: "dt" });
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByRole("heading", { name: "Advisory fee" })).not.toBeInTheDocument();
   });
@@ -204,7 +204,7 @@ describe("the advisory fee on the account page (adviser-portal-advisory-fees FA1
       serve(custodialAccount({ status: "Closed", unpaidAdvisoryFee: 0, availableCash: 0, advisoryFeeAccruedThrough: null })),
     );
 
-    await screen.findByRole("heading", { name: "Activity" });
+    await screen.findByText(/^Cash( balance)?$/, { selector: "dt" });
     expect(screen.queryByRole("heading", { name: "Advisory fee" })).not.toBeInTheDocument();
   });
 });

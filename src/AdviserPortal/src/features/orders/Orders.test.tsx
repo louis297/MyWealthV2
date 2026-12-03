@@ -12,7 +12,7 @@ import { chooseOption, openSelect } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { filterBar } from "@/test/fieldWidths";
-import { accountPageRoute } from "@/test/accountPage";
+import { accountPageRoute, openAccountTab } from "@/test/accountPage";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -400,14 +400,16 @@ describe("Account page with orders (orders D69, D74)", () => {
     ]) {
       expect(screen.getByText(label, { selector: "dt" }).nextElementSibling).toHaveTextContent(value);
     }
-    expect(within(screen.getByRole("table", { name: "Holdings" })).getByText("40 reserved")).toBeInTheDocument();
     const orders = await screen.findByRole("table", { name: "Orders" });
     expect(within(orders).getByText("At the broker")).toBeInTheDocument();
     expect(within(orders).queryByText("Customer")).not.toBeInTheDocument();
     const list = new URL(requestsTo(requests, "GET", "/orders")[0].url);
     expect(list.searchParams.get("accountId")).toBe(accountId);
     // D74: a fill that has not settled, and no hand reverse of it.
-    const activity = screen.getByRole("table", { name: "Activity" });
+    await openAccountTab("Holdings");
+    expect(within(await screen.findByRole("table", { name: "Holdings" })).getByText("40 reserved")).toBeInTheDocument();
+    await openAccountTab("Activity");
+    const activity = await screen.findByRole("table", { name: "Activity" });
     expect(await within(activity).findByText("Settles 25 Nov")).toBeInTheDocument();
     expect(within(activity).queryByRole("button", { name: /Reverse/ })).not.toBeInTheDocument();
   });

@@ -1,3 +1,4 @@
+import { fireEvent, screen, within } from "@testing-library/react";
 import type { RouteObject } from "react-router";
 import {
   AccountActivityTab,
@@ -21,3 +22,9 @@ export const accountPageRoute: RouteObject = {
     { path: "settings", element: <AccountSettingsTab /> },
   ],
 };
+
+/** Follows the tab `name` of the account page, as a user does (PS1). */
+export async function openAccountTab(name: string) {
+  const tabs = await screen.findByRole("navigation", { name: "Account pages" });
+  fireEvent.click(within(tabs).getByRole("link", { name }));
+}

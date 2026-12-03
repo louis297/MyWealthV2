@@ -406,7 +406,7 @@ describe("Corporate actions (corporate-actions D64–D68)", () => {
     });
 
     it("labels the posting in the account activity", async () => {
-      renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`, (request) => {
+      renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}/activity`, (request) => {
         if (path(request) === `/api/accounts/${accountId}`) {
           return json({
             id: accountId, tenantId: "22222222-2222-2222-2222-222222222222", customerId, name: "Managed", type: "Brokerage",

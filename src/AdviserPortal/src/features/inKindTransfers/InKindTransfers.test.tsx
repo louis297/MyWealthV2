@@ -10,7 +10,7 @@ import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { filterBar, formActions, notStandard } from "@/test/fieldWidths";
-import { accountPageRoute } from "@/test/accountPage";
+import { accountPageRoute, openAccountTab } from "@/test/accountPage";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -442,13 +442,14 @@ describe("AccountDetailPage with in-kind transfers (in-kind-transfers D86)", () 
     const { requests } = renderFees(me, routes, `/accounts/${accountId}`, serve(null));
 
     expect(await screen.findByRole("link", { name: "Transfer securities" })).toHaveAttribute("href", `/accounts/${accountId}/transfer-securities`);
-    expect(screen.getByText("20 reserved")).toBeInTheDocument();
-    expect(screen.getByText("10 not settled")).toBeInTheDocument();
     const open = await screen.findByRole("table", { name: "Transfers" });
     expect(within(open).getByText("Waiting for approval")).toBeInTheDocument();
     const lookup = new URL(requestsTo(requests, "GET", "/in-kind-transfers")[0].url);
     expect(lookup.searchParams.get("accountId")).toBe(accountId);
     expect(lookup.searchParams.get("status")).toBe("Requested,Approved,Sent");
+    await openAccountTab("Holdings");
+    expect(await screen.findByText("20 reserved")).toBeInTheDocument();
+    expect(screen.getByText("10 not settled")).toBeInTheDocument();
   });
 
   it("disables Transfer securities on an account that follows a portfolio", async () => {

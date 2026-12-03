@@ -126,7 +126,7 @@ describe("an advisory fee collection on the transaction pages (adviser-portal-ad
   });
 
   it("reads Advisory fee in the account activity, with the leg and no incl. fee line (FA26)", async () => {
-    renderFees(feeUser(), routes, `/accounts/${accountA}`, serve([feeTransaction()]));
+    renderFees(feeUser(), routes, `/accounts/${accountA}/activity`, serve([feeTransaction()]));
 
     const link = await screen.findByRole("link", { name: "tx-fee-1" });
     const row = within(link.closest("tr") as HTMLElement);

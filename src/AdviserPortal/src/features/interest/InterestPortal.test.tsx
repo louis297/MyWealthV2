@@ -487,7 +487,7 @@ describe("Interest (interest-run D58–D63)", () => {
     });
 
     it("shows the incl. tax line in the account activity", async () => {
-      renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`, (request) => {
+      renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}/activity`, (request) => {
         if (path(request) === `/api/accounts/${accountId}`) {
           return json(account({ accruedInterest: 0 }));
         }

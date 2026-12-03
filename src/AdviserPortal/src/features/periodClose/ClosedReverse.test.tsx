@@ -197,7 +197,7 @@ describe.each([
   {
     name: "the activity of /accounts/:id",
     routes: [accountPageRoute] as RouteObject[],
-    path: `/accounts/${accountId}`,
+    path: `/accounts/${accountId}/activity`,
     table: () => screen.findByRole("table", { name: "Activity" }),
   },
 ])("Reverse on $name", ({ routes, path, table }) => {
