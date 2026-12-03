@@ -9,6 +9,7 @@ import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/sessi
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { bookedAtExamples, handEntryAtDayEnd, reversalOfDepositOnOutsideDate } from "@/test/outsideDate";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const customerId = "cccccccccccccccc-cccc-cccc-cccc-cccccccccccc";
@@ -140,6 +141,44 @@ describe("AccountDetailPage", () => {
     });
 
     expect(await screen.findByText("Closed")).toHaveAttribute("data-tone", "neutral");
+  });
+
+  it("has numeric cells in the columns of figures of the holdings and the activity (adviser-portal-page-pass PP4)", async () => {
+    renderDetail((url, method) => {
+      if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
+        return json({ items: [holding] });
+      }
+      if (url.includes("/transactions") && method === "GET") {
+        return json({
+          items: [
+            {
+              id: "74444444-4444-4444-4444-444444444444",
+              tenantId: account.tenantId,
+              type: "Deposit",
+              bookedAt: "2026-11-09T20:00:00Z",
+              memo: null,
+              reference: null,
+              originalTransactionId: null,
+              reversedByTransactionId: null,
+              rowVersion: "AAAA",
+              security: [],
+              cash: [{ accountId, customerId, role: "Principal", amount: 800, currency: "NZD", fee: null }],
+            },
+          ],
+          page: 1,
+          pageSize: 20,
+          totalCount: 1,
+        });
+      }
+      if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
+        return json(account);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    const activity = await screen.findByRole("table", { name: "Activity" });
+    expect(numericColumns(activity)).toEqual(numericOnly(["Amount"]));
+    expect(numericColumns(screen.getByRole("table", { name: "Holdings" }))).toEqual(numericOnly(["Quantity", "Cost"]));
   });
 
   it("shows cash balance and holdings for the account", async () => {
@@ -1504,6 +1543,8 @@ describe("AccountDetailPage", () => {
     const fisher = within(table).getByText("FPH").closest("tr");
     expect(fisher).toHaveTextContent("—");
     expect(fisher).toHaveTextContent("40");
+    // adviser-portal-page-pass PP4: the target weight is a percentage.
+    expect(numericColumns(table)).toEqual(numericOnly(["Quantity", "Cost", "Target"]));
   });
 });
 

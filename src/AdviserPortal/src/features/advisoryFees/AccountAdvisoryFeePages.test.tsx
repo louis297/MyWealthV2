@@ -6,6 +6,7 @@ import { chargeStatus } from "@/features/advisoryFees/chargeStatus";
 import { accountA, accountSchedule, accrual, chargeA1, custodialAccount, page } from "@/test/advisoryFees";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const routes = [
   { path: "/accounts/:id/advisory-fee", element: <AccountAdvisoryFeePage /> },
@@ -138,6 +139,28 @@ describe("the advisory fee of an account and one charge (adviser-portal-advisory
     renderFees(feeUser(), routes, chargePath, serve());
 
     expect(await screen.findByText("Part paid")).toHaveAttribute("data-tone", "progress");
+  });
+
+  it("has numeric cells in the columns of figures of the charges and the daily amounts (adviser-portal-page-pass PP4)", async () => {
+    renderFees(feeUser(), routes, feePath, serve());
+
+    await screen.findByRole("link", { name: "2027-04-01 to 2027-04-30" });
+    expect(numericColumns(screen.getByRole("table", { name: "Charges" }))).toEqual(
+      numericOnly(["Days", "Average value", "Charge", "Collected", "Waived", "Unpaid"]),
+    );
+    const days = screen.getByRole("table", { name: "Daily amounts" });
+    await within(days).findAllByRole("link", { name: "0.9063%" });
+    expect(numericColumns(days)).toEqual(numericOnly(["Value", "Rate a year", "Amount"]));
+  });
+
+  it("has numeric cells in the columns of figures of one charge (adviser-portal-page-pass PP4)", async () => {
+    renderFees(feeUser(), routes, chargePath, serve());
+
+    const collections = await screen.findByRole("table", { name: "Collections" });
+    expect(numericColumns(collections)).toEqual(numericOnly(["Amount"]));
+    const days = await screen.findByRole("table", { name: "Days of this charge" });
+    await within(days).findAllByRole("link", { name: "0.9063%" });
+    expect(numericColumns(days)).toEqual(numericOnly(["Value", "Rate a year", "Amount"]));
   });
 
   it("sends unpaid=true with Unpaid only (FA21)", async () => {

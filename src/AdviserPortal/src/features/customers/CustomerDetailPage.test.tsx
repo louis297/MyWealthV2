@@ -7,6 +7,7 @@ import { CustomerDetailPage } from "@/features/customers/CustomerDetailPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const startLogin = vi.fn();
 
@@ -230,6 +231,21 @@ describe("CustomerDetailPage", () => {
     expect(screen.getByText("pendingActivation")).toHaveAttribute("data-tone", "progress");
     expect(screen.getByText("Open")).toHaveAttribute("data-tone", "done");
     expect(screen.getByText("Closed")).toHaveAttribute("data-tone", "neutral");
+  });
+
+  it("has a numeric cell in the cash balance of the accounts table (adviser-portal-page-pass PP4)", async () => {
+    renderDetail(user(), (url, method) => {
+      if (url.includes("/api/accounts") && method === "GET") {
+        return json({ items: [account], page: 1, pageSize: 20, totalCount: 1 });
+      }
+      if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
+        return json(customer);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    const table = (await screen.findByRole("link", { name: "Everyday spending" })).closest("table") as HTMLElement;
+    expect(numericColumns(table)).toEqual(numericOnly(["Cash balance"]));
   });
 
   it("stays on the URL and shows Not found for a missing customer", async () => {
