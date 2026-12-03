@@ -4,6 +4,7 @@ import { Badge } from "@/components/ui/badge";
 import { Field, FieldLabel, type ControlWidth } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
+import { NavLink } from "react-router";
 import { cn } from "cn";
 
 /**
@@ -45,8 +46,28 @@ export type PageTab = { to: string; label: string; end?: boolean };
  * The page tabs, the one form of the secondary navigation (adviser-portal-page-structure PS1, PS2, PS7): a row of
  * links under the header of a page, each a route. The caller passes only the tabs this reader sees (PS6).
  */
-export function PageTabs(_props: { label: string; tabs: PageTab[] }) {
-  return null;
+export function PageTabs({ label, tabs }: { label: string; tabs: PageTab[] }) {
+  return (
+    <nav aria-label={label} data-slot="page-tabs" className="flex max-w-full overflow-x-auto whitespace-nowrap">
+      <div className="inline-flex w-fit shrink-0 items-center gap-1 rounded-lg bg-muted p-[3px] text-muted-foreground">
+        {tabs.map((tab) => (
+          <NavLink
+            key={tab.to}
+            to={tab.to}
+            end={tab.end}
+            className={({ isActive }) =>
+              cn(
+                "rounded-md px-3 py-1 text-sm font-medium transition-colors hover:text-foreground",
+                isActive && "bg-background text-foreground shadow-sm",
+              )
+            }
+          >
+            {tab.label}
+          </NavLink>
+        ))}
+      </div>
+    </nav>
+  );
 }
 
 export function Section({
