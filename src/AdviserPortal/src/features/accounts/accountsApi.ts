@@ -17,6 +17,8 @@ export type Account = {
   id: string;
   tenantId: string;
   customerId: string;
+  /** accounts-list-filters R2: the Customer's name as stored at the read. */
+  customerName: string;
   name: string;
   type: string;
   custodyMode: string;

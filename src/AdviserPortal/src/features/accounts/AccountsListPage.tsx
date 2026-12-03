@@ -43,7 +43,8 @@ export function AccountsListPage() {
           <Table>
             <TableHeader>
               <TableRow>
-                <TableHead>Name</TableHead>
+                <TableHead>Account</TableHead>
+                <TableHead>Customer</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead>Custody</TableHead>
                 <TableHead>Currency</TableHead>
@@ -57,6 +58,11 @@ export function AccountsListPage() {
                   <TableCell>
                     <Link to={`/accounts/${item.id}`} className={recordLinkClass}>
                       {item.name}
+                    </Link>
+                  </TableCell>
+                  <TableCell>
+                    <Link to={`/customers/${item.customerId}`} className={recordLinkClass}>
+                      {item.customerName}
                     </Link>
                   </TableCell>
                   <TableCell>{item.type}</TableCell>
