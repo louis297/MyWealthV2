@@ -5,7 +5,9 @@ import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
 import { sessionSlice } from "@/features/session/sessionSlice";
+import { ShellLayout } from "@/layouts/ShellLayout";
 import { api } from "@/shared/api/api";
+import { adviser, feeUser, json, renderFees, requestsTo, type Handler } from "@/test/fees";
 
 const netWorth = {
   asOf: "2026-10-12T16:00:00.000Z",
@@ -776,6 +778,198 @@ describe("DashboardPage By currency, not converted and total (work first WF11–
       ["USD", "300.00", "500.00", "800.00", "1,385.60", "100.0%"],
       ["Total at today's rates", "1,385.60", ""],
     ]);
+  });
+});
+
+describe("DashboardPage Waiting for someone (work first WF6–WF8)", () => {
+  beforeEach(() => {
+    stubDashboardBrowser();
+    localStorage.clear();
+  });
+
+  const inShell = [
+    {
+      element: <ShellLayout />,
+      children: [
+        { path: "/dashboard", element: <DashboardPage /> },
+        { path: "*", element: <p>another page</p> },
+      ],
+    },
+  ];
+  const alone = [{ path: "/dashboard", element: <DashboardPage /> }];
+  const lists = ["/in-kind-transfers", "/custody-movements", "/adjustment-requests"];
+
+  /** Answers the reads of the page, and the three list calls with a total count each, a failure or no answer. */
+  function serve(counts: Record<string, number | "fails" | "never">): Handler {
+    return (request) => {
+      const url = new URL(request.url);
+      const path = url.pathname.replace(/^\/api/, "");
+      if (path === "/net-worth") {
+        return json(worked);
+      }
+      if (path === "/net-worth/funds-under-management") {
+        return json(series);
+      }
+      if (path in counts) {
+        const count = counts[path];
+        if (count === "never") {
+          return new Promise<Response>(() => {});
+        }
+        return count === "fails"
+          ? json({ status: 500, title: "Server error" }, 500)
+          : json({ items: [], page: 1, pageSize: 1, totalCount: count });
+      }
+      return undefined;
+    };
+  }
+
+  const waiting = { "/in-kind-transfers": 2, "/custody-movements": 3, "/adjustment-requests": 4 };
+
+  /** The panel, once the net-worth read has answered; null when the page has none. */
+  async function panel() {
+    await screen.findByRole("heading", { name: "By customer" });
+    const title = screen.queryByRole("heading", { name: "Waiting for someone" });
+    return title ? title.closest<HTMLElement>('[data-slot="card"]') : null;
+  }
+
+  function lines(card: HTMLElement) {
+    return within(card)
+      .getAllByRole("link")
+      .map((link) => [link.getAttribute("aria-label"), link.getAttribute("href")]);
+  }
+
+  it("shows a TenantAdmin the three queues in the order of the nav, each a link with its words and its count (WF6)", async () => {
+    renderFees(feeUser(), inShell, "/dashboard", serve(waiting));
+
+    const card = await panel();
+    expect(card).toBeInTheDocument();
+    await waitFor(() =>
+      expect(lines(card!)).toEqual([
+        ["Custody movements, 3 in suspense", "/custody-movements"],
+        ["Transfers, 2 waiting for approval", "/transfers"],
+        ["Adjustments, 4 waiting for approval", "/adjustments"],
+      ]),
+    );
+    expect(within(card!).getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Custody movementsin suspense3",
+      "Transferswaiting for approval2",
+      "Adjustmentswaiting for approval4",
+    ]);
+    expect(within(card!).getByText("in suspense")).toHaveClass("text-muted-foreground");
+    for (const count of ["3", "2", "4"]) {
+      expect(within(card!).getByText(count)).toHaveClass("bg-count", "text-count-foreground");
+    }
+    // The title has the sum of the three counts.
+    const title = within(card!).getByRole("heading", { name: "Waiting for someone" });
+    expect(within(title.parentElement!).getByText("9")).toHaveClass("bg-count", "text-count-foreground");
+    expect(within(card!).queryByText("Nothing is waiting.")).not.toBeInTheDocument();
+  });
+
+  it("puts the panel first in the first row, before the net worth card (WF6)", async () => {
+    renderFees(feeUser(), inShell, "/dashboard", serve(waiting));
+
+    const card = await panel();
+    expect(card).toBeInTheDocument();
+    const netWorthLabel = screen.getByText("Total net worth");
+    expect(card!.compareDocumentPosition(netWorthLabel) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("reads the counts of the nav: with the shell and the page drawn, each list call is sent once (WF7)", async () => {
+    const { requests } = renderFees(feeUser(), inShell, "/dashboard", serve(waiting));
+
+    const card = await panel();
+    expect(card).toBeInTheDocument();
+    await waitFor(() => expect(within(card!).getByText("9")).toBeInTheDocument());
+    await waitFor(() => expect(screen.getByRole("link", { name: /^Transfers 2/ })).toBeInTheDocument());
+    for (const list of lists) {
+      expect(requestsTo(requests, "GET", list)).toHaveLength(1);
+    }
+    expect(new URL(requestsTo(requests, "GET", "/in-kind-transfers")[0].url).search).toBe("?status=Requested&pageSize=1");
+    expect(new URL(requestsTo(requests, "GET", "/custody-movements")[0].url).search).toBe("?status=Unmatched&pageSize=1");
+    expect(new URL(requestsTo(requests, "GET", "/adjustment-requests")[0].url).search).toBe("?status=Requested&pageSize=1");
+  });
+
+  it("says Nothing is waiting. and lists the three lines with 0 when every count is 0 (WF7)", async () => {
+    const none = { "/in-kind-transfers": 0, "/custody-movements": 0, "/adjustment-requests": 0 };
+    renderFees(feeUser(), inShell, "/dashboard", serve(none));
+
+    const card = await panel();
+    expect(card).toBeInTheDocument();
+    expect(await within(card!).findByText("Nothing is waiting.")).toBeInTheDocument();
+    expect(lines(card!)).toEqual([
+      ["Custody movements, 0 in suspense", "/custody-movements"],
+      ["Transfers, 0 waiting for approval", "/transfers"],
+      ["Adjustments, 0 waiting for approval", "/adjustments"],
+    ]);
+    const zeros = within(card!).getAllByText("0");
+    expect(zeros).toHaveLength(3);
+    for (const zero of zeros) {
+      expect(zero).toHaveClass("text-muted-foreground");
+      expect(zero).not.toHaveClass("bg-count");
+    }
+    // The title has no sum.
+    expect(card!.querySelectorAll('[data-slot="badge"]')).toHaveLength(0);
+    const message = within(card!).getByText("Nothing is waiting.");
+    expect(message.compareDocumentPosition(within(card!).getAllByRole("link")[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows Not loaded on a line whose call failed, and no sum in the title (WF7)", async () => {
+    renderFees(feeUser(), inShell, "/dashboard", serve({ ...waiting, "/custody-movements": "fails" }));
+
+    const card = await panel();
+    expect(card).toBeInTheDocument();
+    expect(await within(card!).findByText("Not loaded")).toBeInTheDocument();
+    await waitFor(() =>
+      expect(lines(card!)).toEqual([
+        ["Custody movements, not loaded", "/custody-movements"],
+        ["Transfers, 2 waiting for approval", "/transfers"],
+        ["Adjustments, 4 waiting for approval", "/adjustments"],
+      ]),
+    );
+    expect([...card!.querySelectorAll('[data-slot="badge"]')].map((badge) => badge.textContent)).toEqual(["2", "4"]);
+    expect(within(card!).queryByText("Nothing is waiting.")).not.toBeInTheDocument();
+  });
+
+  it("shows no count on a line and no sum until its call has answered (WF7)", async () => {
+    renderFees(feeUser(), inShell, "/dashboard", serve({ ...waiting, "/in-kind-transfers": "never" }));
+
+    const card = await panel();
+    expect(card).toBeInTheDocument();
+    await waitFor(() => expect(within(card!).getByText("4")).toBeInTheDocument());
+    expect(lines(card!)).toEqual([
+      ["Custody movements, 3 in suspense", "/custody-movements"],
+      ["Transfers, waiting for approval", "/transfers"],
+      ["Adjustments, 4 waiting for approval", "/adjustments"],
+    ]);
+    expect([...card!.querySelectorAll('[data-slot="badge"]')].map((badge) => badge.textContent)).toEqual(["3", "4"]);
+    expect(within(card!).queryByText("Not loaded")).not.toBeInTheDocument();
+    expect(within(card!).queryByText("Nothing is waiting.")).not.toBeInTheDocument();
+  });
+
+  it("shows the panel and sends each list call once when the page is drawn alone (WF7, WF15)", async () => {
+    const { requests } = renderFees(feeUser(), alone, "/dashboard", serve(waiting));
+
+    const card = await panel();
+    expect(card).toBeInTheDocument();
+    await waitFor(() => expect(within(card!).getByText("9")).toBeInTheDocument());
+    for (const list of lists) {
+      expect(requestsTo(requests, "GET", list)).toHaveLength(1);
+    }
+  });
+
+  it.each([
+    ["in the shell", inShell],
+    ["alone", alone],
+  ])("shows an Adviser no panel and sends none of the three list calls, %s (WF8)", async (_case, routes) => {
+    const { requests } = renderFees(adviser(), routes, "/dashboard", serve(waiting));
+
+    expect(await panel()).toBeNull();
+    expect(screen.queryByText("Waiting for someone")).not.toBeInTheDocument();
+    expect(screen.getByText("Total net worth")).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Funds under management over time" })).toBeInTheDocument();
+    for (const list of lists) {
+      expect(requestsTo(requests, "GET", list)).toHaveLength(0);
+    }
   });
 });
 
