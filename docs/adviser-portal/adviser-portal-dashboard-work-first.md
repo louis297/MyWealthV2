@@ -23,11 +23,11 @@ related:
 
 Portal cut for the first part of the new Dashboard. It is item **UI3** of [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md), step 3 of its §8. It owns the rows `WF` below. The page stays a page of [adviser-portal-dashboard.md](adviser-portal-dashboard.md), the Dashboard contract: its rows D2, D24, D107 and D108 are changed in place and point here.
 
-The Dashboard shows a table of totals per currency, one line with the total in the reporting currency, two lists of totals per custody mode, a chart and three breakdowns, one under the other. It shows nothing that waits for a person, and its amounts are printed as the server sent them, side by side in different currencies. The design review of 2026-12-03 asked for the work first (roadmap K2) and for amounts that can be compared (K4).
+Before this cut the Dashboard showed a table of totals per currency, one line with the total in the reporting currency, two lists of totals per custody mode, a chart and three breakdowns, one under the other. It showed nothing that waits for a person, and its amounts were printed as the server sent them, side by side in different currencies. The design review of 2026-12-03 asked for the work first (roadmap K2) and for amounts that can be compared (K4).
 
 This cut is the part that needs **no server change**: no route, field, permission, problem code or BFF prefix. The value of each currency in the reporting currency is already in `folded.currencies[].value` of `GET /net-worth` ([valuation-history](../features/valuation-history.md) R14). So it is a portal spec and not a Feature Spec (roadmap §1). The part that needs the fold of the breakdowns is UI5, after UI4.
 
-**Status is `accepted`** (2026-12-03). It is the build contract of UI3. "Points confirmed" lists what this file decides beyond the roadmap.
+**Status is `accepted`** (2026-12-03), landed 2026-12-03. It is the build contract of UI3. "Points confirmed" lists what this file decides beyond the roadmap.
 
 Decided by the roadmap, and written as rules here: the panel has the three counts of the nav, and an Adviser sees no panel (Q7); By account type stays, and recent activity leaves the contract (Q8); a headline amount has the portal's format (Q9); the page shows a value in the reporting currency only when the server sent it (U11), and a currency that is not folded has no value and no share (U8).
 
@@ -85,7 +85,9 @@ No call is added to the portal. The page reads:
 
 The panel asks for each count with the arguments the shell uses, so the store answers both from one request. Opening the Dashboard inside the shell sends each of the three calls once.
 
-Both net-worth reads always send `folded` (valuation-history R14). The type of the portal marks it optional today; it follows the server.
+Both net-worth reads always send `folded` (valuation-history R14), and the type of the portal requires it.
+
+The three counts are read by one hook, `useNavCounts` in `src/layouts/navCounts.ts`, which the shell and the panel both call.
 
 ---
 
@@ -120,7 +122,7 @@ Each part of row 1 is a `Card`. The tables of rows 2 to 6 are in cards, as today
 
 ### The key figure
 
-A shared component, `KeyFigure` in `components/portal.tsx`, so that UI5 and UI7 draw their figures the same way:
+A shared component, `KeyFigure` in `components/portal.tsx`, with `KeyFigureNote` for each note, so that UI5 and UI7 draw their figures the same way:
 
 | Part | Measure |
 | --- | --- |
@@ -153,7 +155,7 @@ A panel of the counts of work that waits for a person of the firm. They are the 
 Rules:
 
 - The title is "Waiting for someone". Beside it is the sum of the counts, on the fill `count`, when it is above 0.
-- Every line the user may see is listed, also one with a count of 0. A line is one link: its name, its words in `muted-foreground`, and its count at the right. A count above 0 is on the fill `count`; a count of 0 is plain text in `muted-foreground`. The name a screen reader hears is "Transfers, 2 waiting for approval".
+- Every line the user may see is listed, also one with a count of 0. A line is one link: its name, its words in `muted-foreground`, and its count at the right. A count above 0 is on the fill `count`; a count of 0 is plain text in `muted-foreground`. The name a screen reader hears is "Transfers, 2 waiting for approval"; before the call has answered it is "Transfers, waiting for approval", and when the call failed "Transfers, not loaded".
 - When every count is 0, the panel says "Nothing is waiting." above the lines.
 - **A line is shown to a user who sees its count in the nav.** All three are a TenantAdmin's. A user with no line sees no panel: an Adviser sees none, and the page sends none of the three calls for an Adviser.
 - Until a call has answered, its line shows no count and the title shows no sum. When a call fails, its line shows "Not loaded" in place of the count and the title shows no sum.
@@ -183,13 +185,13 @@ Rules:
 - **Order.** The rows whose line is `Folded`, by `value`, the largest first, then by currency code. After them the rows whose line is not `Folded`, by currency code. The server sends the currencies by code; the page sorts them.
 - **Share.** `value` over `folded.total`, as a percentage with one decimal, rounded half away from 0 ("69.4%", "16.0%"). A share above 0 that rounds to 0.0 is shown as "<0.1%". The shares of a table may add up to 99.9 or 100.1. No share is shown when `folded.total` is 0 or below.
 - **A row that is not folded** has, across the last two columns, "Not converted (no exchange rate)" or "Not converted (exchange rate too old)", in the `attention` text colour. It has no value and no share (roadmap U8).
-- **The total row** is the last row. Its label is "Total at today's rates"; when `folded.complete` is `false` it is "Total at today's rates, not counting GBP, USD". It has `folded.total` under "In NZD" and nothing in the other columns: amounts of different currencies are not added, and the shares above are already shares of this total.
-- **One currency, the reporting currency.** Nothing is folded, so the table has no "In NZD" column, no share and no total row, as the line of D108 is not shown today. The card still shows the total.
+- **The total row** is the last row, the footer of the table. Its label is "Total at today's rates"; when `folded.complete` is `false` it is "Total at today's rates, not counting GBP, USD". It has `folded.total` under "In NZD" and nothing in the other columns: amounts of different currencies are not added, and the shares above are already shares of this total.
+- **One currency, the reporting currency.** Nothing is folded, so the table has no "In NZD" column, no share and no total row, as the line of D108 was not shown before this cut. The card still shows the total.
 - With no currency the section shows "No balances.", as today.
 
 ### The share bar
 
-A shared component, `ShareBar` in `shared/components`, so that UI5 draws the share of a holding and of a custody mode the same way.
+A shared component, `ShareBar` in `shared/components`, so that UI5 draws the share of a holding and of a custody mode the same way. The percentage beside it is written by `formatShare` in `shared/format/share.ts`.
 
 - A track 64 px wide and 6 px high, on `muted`, with a fill in `primary` whose width is the share of the track.
 - A share above 0 has a fill at least 2 px wide, so that 0.5% can be seen.
@@ -232,7 +234,7 @@ The two figures of D24 and the three breakdowns of D3 keep their form, their ord
 
 - Each amount is written with the decimal places of its currency, grouped ("5,000.00", not "5000"). A quantity is written as sent, grouped.
 - A column of amounts or quantities is numeric: Assets in the two figures of D24; Quantity and Market value in Top holdings.
-- The Net cell of By customer and of By account type is a list of amounts in several currencies, not one number. It stays a list, aligned left, and each amount is written by `formatMoney` ("6,000.00 NZD"), where today the code comes first ("NZD 6000"). UI5 replaces the list.
+- The Net cell of By customer and of By account type is a list of amounts in several currencies, not one number. It stays a list, aligned left, and each amount is written by `formatMoney` ("6,000.00 NZD"), where before this cut the code came first ("NZD 6000"). UI5 replaces the list.
 
 The place of the two figures of D24 is row 3: under By currency and above By customer. D24 says "below the per-currency totals and above By customer" today; the chart is no longer between them.
 
@@ -262,23 +264,20 @@ The place of the two figures of D24 is row 3: under By currency and above By cus
 
 ## Tests
 
-Portal tests assert, in `src/features/dashboard/DashboardPage.test.tsx`:
+The portal tests of `src/AdviserPortal` are the executable form of these rules. The blocks are in `src/features/dashboard/DashboardPage.test.tsx`, with the worked example as the fixture:
 
-- WF1, WF5 and WF14 by the order of the parts in the document.
-- WF2 to WF4 on the card: the texts for a complete fold, an incomplete one, one currency and no currency.
-- WF6 to WF8 with the shell and the page drawn together: the lines, their links and counts, the sum, the texts for 0 and for a failed call, and the number of each list call; for an Adviser, no panel and no call.
-- WF9 to WF13 with the worked example as the fixture: the headers, the rows in order, each value and share, the row that is not converted, the two labels of the total row, the table of one currency, and the Liabilities column with and without a liability.
-- WF15 by the calls the page sent.
+| Rows | Where |
+| --- | --- |
+| WF1, WF5, WF15 | "DashboardPage layout": the order of the parts in the document, the three parts of row 1 in one row, each a card, and the calls the page sent, for a TenantAdmin and for an Adviser |
+| WF2–WF4 | "DashboardPage net worth card": the texts for a complete fold, an incomplete one, one currency and no currency, and the measures of the key figure |
+| WF6–WF8 | "DashboardPage Waiting for someone", with the shell and the page drawn together: the lines, their links and counts, the sum, the texts for 0, for a failed call and for a call with no answer, and the number of each list call; for an Adviser, no panel and no call |
+| WF9, WF13 | "DashboardPage By currency": the headers, the numeric cells, the format of each amount, and the Liabilities column with and without a liability |
+| WF10 | "DashboardPage By currency order and share"; `src/shared/format/share.test.ts` for the rounding of a share; `src/shared/components/ShareBar.test.tsx` |
+| WF11–WF13 | "DashboardPage By currency, not converted and total": the row that is not converted, the labels of the total row, and the table of one currency |
+| WF14 | "DashboardPage": the two figures of D24 and the three breakdowns, with their formats and their numeric columns |
+| D107 | "DashboardPage valuation history", unchanged |
 
-Tests that change with their rows:
-
-- "renders per-currency assets, liabilities, and net" asserts the columns of WF9 in its place.
-- The three tests of D108 ("Total in NZD: … at today's exchange rates", "Not counted: …", hidden for one currency) assert the card and the total row of WF2, WF3, WF12 and WF13.
-- "shows funds under management and external assets per currency below the totals" asserts the place of WF14.
-- A test that reads an amount as the server sent it ("5000") reads it in the format of WF14.
-- The tests of D107 pass unchanged.
-
-Not asserted by a test: the width of a column of row 1, the breakpoint, the width of a share bar and a colour value. The test environment has no layout. The page is looked at in the browser at a wide and a narrow window, in both themes, before the cut lands.
+Not asserted by a test: the width of a column of row 1, the breakpoint, the width of a share bar in pixels and a colour value. The test environment has no layout. The page was looked at in a browser at a wide, a middle and a narrow window, in both themes, as a TenantAdmin and as an Adviser, with every count 0 and with a failed count, before the cut landed (2026-12-03), with the calls answered from fixtures.
 
 ---
 
@@ -347,17 +346,3 @@ Made when this file was accepted (2026-12-03). Each doc is changed in place.
 | [glossary.md](../glossary.md) | Share of net worth; Waiting for someone |
 
 No Feature Spec changes: the page reads fields that [net-worth](../features/net-worth.md) and [valuation-history](../features/valuation-history.md) already state.
-
----
-
-## Suggested commits
-
-One behaviour per cycle: a failing test, then the change.
-
-1. The key figure and the net worth card, complete, incomplete, one currency and none (WF2–WF4).
-2. By currency: the columns, the format and the numeric cells (WF9).
-3. By currency: the order, the value and the share, with the share bar (WF10).
-4. By currency: a row that is not converted, the total row, one currency, the Liabilities column (WF11–WF13).
-5. The panel for a TenantAdmin, from the calls of the shell, and none for an Adviser (WF6–WF8).
-6. The layout: row 1 with the chart in it, the order of the parts, and the format of the other tables (WF1, WF5, WF14, WF15).
-7. Landing: the changes of "Changes to other docs", and the page looked at in the browser at a wide and a narrow window, in both themes.
