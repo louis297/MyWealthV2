@@ -18,7 +18,8 @@ if (HealthCheckCommand.IsRequested(args))
     return;
 }
 
-// Rich-demo-seed R1–R3: a Development-only developer command, never part of a normal start.
+// Rich-demo-seed R1, R3: an explicit command in any environment (rich-seed-outside-development R1), never part of a
+// normal start.
 var seedRich = SimulatorRichSeed.IsRequested(args);
 
 var builder = WebApplication.CreateBuilder(seedRich ? args[1..] : args);
