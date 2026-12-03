@@ -1,5 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
+import { act, fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
@@ -806,6 +806,109 @@ describe("ReportsPage", () => {
     fireEvent.click(within(tabs).getByRole("link", { name: "Reports" }));
     expect(await screen.findByText(adviserBalances.function)).toBeInTheDocument();
     expect(within(generateForm()).getByLabelText("Include closed accounts")).toBeInTheDocument();
+  });
+});
+
+describe("ReportsPage the run under the form (adviser-portal-page-structure PS23)", () => {
+  const executionId = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
+  const adviser = user({ role: "adviser", name: "Sam Reed", adviserId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" });
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function serve(statusOfPoll: (poll: number) => string) {
+    let polls = 0;
+    const served = (url: string, method: string) => {
+      const path = new URL(url).pathname;
+      if (method === "GET" && path === "/api/reports") {
+        return json([adviserBalances]);
+      }
+      if (method === "POST" && path === "/api/reports/request") {
+        return json({ id: executionId }, 202);
+      }
+      if (method === "GET" && path === `/api/reports/executions/${executionId}`) {
+        polls += 1;
+        return json({
+          id: executionId,
+          reportId: adviserBalances.id,
+          status: statusOfPoll(polls),
+          triggerKind: "Manual",
+          created: "2026-10-16T08:30:00+00:00",
+          parameters: { includeClosedAccounts: false },
+        });
+      }
+      return new Response("", { status: 404 });
+    };
+    return { served, polls: () => polls };
+  }
+
+  async function queue() {
+    await runReport("Adviser Balances");
+    vi.useFakeTimers();
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+  }
+
+  it("shows the run queued under the form: the report, its status and a link to History, in place of Report queued", async () => {
+    const { served } = serve(() => "Queued");
+    renderReports(adviser, served);
+
+    await queue();
+    const run = screen.getByRole("region", { name: "Run queued" });
+    expect(within(run).getByText("Adviser Balances")).toBeInTheDocument();
+    expect(within(run).getByText("Queued")).toHaveAttribute("data-tone", "progress");
+    expect(within(run).getByRole("link", { name: "History" })).toHaveAttribute("href", "/reports/history");
+    expect(within(run).queryByRole("button", { name: "Download" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    const form = generateForm();
+    expect(form.compareDocumentPosition(run) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("reads the status of the run every 2 seconds until it has succeeded, then offers Download", async () => {
+    const { served, polls } = serve((poll) => (poll < 3 ? "Running" : "Succeeded"));
+    renderReports(adviser, served);
+
+    await queue();
+    expect(polls()).toBe(0);
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(2000);
+    });
+    expect(polls()).toBe(1);
+    const run = screen.getByRole("region", { name: "Run queued" });
+    expect(within(run).getByText("Running")).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(4000);
+    });
+    expect(polls()).toBe(3);
+    expect(within(run).getByText("Succeeded")).toHaveAttribute("data-tone", "done");
+    expect(within(run).getByRole("button", { name: "Download" })).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000);
+    });
+    expect(polls()).toBe(3);
+  });
+
+  it("stops reading a run that failed, and offers no Download", async () => {
+    const { served, polls } = serve(() => "Failed");
+    renderReports(adviser, served);
+
+    await queue();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(10000);
+    });
+    expect(polls()).toBe(1);
+    const run = screen.getByRole("region", { name: "Run queued" });
+    expect(within(run).getByText("Failed")).toHaveAttribute("data-tone", "failed");
+    expect(within(run).queryByRole("button", { name: "Download" })).not.toBeInTheDocument();
   });
 });
 
