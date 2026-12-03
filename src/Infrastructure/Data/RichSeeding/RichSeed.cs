@@ -1,4 +1,3 @@
-using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.DependencyInjection;
@@ -12,13 +11,13 @@ public enum RichSeedResult
 {
     Failed = 0,
     Seeded = 1,
-    AlreadySeeded = 2,
-    NotDevelopment = 3
+    AlreadySeeded = 2
 }
 
 /// <summary>
-/// Rich-demo-seed: the platform side of the rich seed, a Development-only developer command,
-/// <c>webapi --seed-rich</c>, that fills tenant <c>demo</c> with a year of data for designing the portals.
+/// Rich-demo-seed: the platform side of the rich seed, <c>webapi --seed-rich</c>, that fills tenant <c>demo</c> with a
+/// year of data. It runs in any environment (rich-seed-outside-development R1) and checks what it needs before its first
+/// write (R3).
 /// </summary>
 public static class RichSeed
 {
@@ -44,13 +43,6 @@ public static class RichSeed
     {
         var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(RichSeed).FullName!);
 
-        // R2: Development only.
-        if (!isDevelopment)
-        {
-            logger.LogError("Rich seed: Development only. Nothing was written.");
-            return RichSeedResult.NotDevelopment;
-        }
-
         try
         {
             // R4: once per database.
@@ -61,23 +53,29 @@ public static class RichSeed
             }
 
             settings ??= RichSeedSettings.From(services.GetRequiredService<IConfiguration>());
-            var checks = await RichSeedChecks.RunAsync(
-                services, isDevelopment, settings, SeedWindow.StartingAt(services.GetRequiredService<TimeProvider>().GetUtcNow()).RunDay,
-                cancellationToken);
+            var window = SeedWindow.StartingAt(services.GetRequiredService<TimeProvider>().GetUtcNow());
+
+            // Rich-seed-outside-development R3: every failed check is logged, and nothing is written.
+            var checks = await RichSeedChecks.RunAsync(services, isDevelopment, settings, window.RunDay, cancellationToken);
             if (!checks.Passed)
             {
+                foreach (var problem in checks.Problems)
+                {
+                    logger.LogError("Rich seed: {Problem}", problem);
+                }
+
+                logger.LogError("Rich seed: nothing was written.");
                 return RichSeedResult.Failed;
             }
+
             logger.LogInformation("Rich seed: seed {Seed}, scale {Scale}", settings.Seed, settings.Scale);
 
-            var password = await PasswordAsync(services, settings, isDevelopment, cancellationToken);
             var people = RichSeedPeople.Plan(settings);
-            var directory = await RichSeedPeopleStep.RunAsync(services, people, password, cancellationToken);
+            var directory = await RichSeedPeopleStep.RunAsync(services, people, checks.Password!, cancellationToken);
             logger.LogInformation(
                 "Rich seed: people done, {Advisers} Advisers and {Customers} Customers",
                 people.Advisers.Count, people.Customers.Count);
 
-            var window = SeedWindow.StartingAt(services.GetRequiredService<TimeProvider>().GetUtcNow());
             await RichSeedMarketStep.RunAsync(services, settings, window, cancellationToken);
             logger.LogInformation("Rich seed: prices and rates done, {From} to {To}", window.From, window.To);
 
@@ -110,16 +108,6 @@ public static class RichSeed
             logger.LogError(exception, "Rich seed failed. Part of its data may be written; recreate the local database before running it again.");
             return RichSeedResult.Failed;
         }
-    }
-
-    /// <summary>Rich-seed-outside-development R2: the password of every person the platform side creates.</summary>
-    private static async Task<string> PasswordAsync(
-        IServiceProvider services, RichSeedSettings settings, bool isDevelopment, CancellationToken cancellationToken)
-    {
-        await using var scope = services.CreateAsyncScope();
-        var result = await RichSeedPassword.ResolveAsync(
-            settings.Password, isDevelopment, scope.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>());
-        return result.Password ?? throw new InvalidOperationException(result.Problem);
     }
 
     private static async Task<bool> IsSeededAsync(IServiceProvider services, CancellationToken cancellationToken)

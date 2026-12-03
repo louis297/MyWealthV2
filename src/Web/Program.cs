@@ -18,7 +18,8 @@ if (HealthCheckCommand.IsRequested(args))
 // demo-tenant-seed R1–R3: an operator command, never part of a normal start.
 var seedDemo = DemoTenantSeed.IsRequested(args);
 
-// rich-demo-seed R1–R3: a Development-only developer command, never part of a normal start.
+// rich-demo-seed R1, R3: an explicit command in any environment (rich-seed-outside-development R1), never part of a
+// normal start.
 var seedRich = RichSeed.IsRequested(args);
 
 var builder = WebApplication.CreateBuilder(seedDemo || seedRich ? args[1..] : args);
