@@ -361,6 +361,16 @@ describe("PortfolioDetailPage edit", () => {
     expect(screen.queryByRole("button", { name: "Disable" })).not.toBeInTheDocument();
   });
 
+  it("shows the status as a status badge with its tone (adviser-portal-page-pass PP2, PP3)", async () => {
+    renderDetail();
+    expect(await screen.findByText("Active")).toHaveAttribute("data-tone", "done");
+  });
+
+  it("shows Inactive as a status badge of tone neutral (adviser-portal-page-pass PP2, PP3)", async () => {
+    renderDetail({ inactive: true });
+    expect(await screen.findByText("Inactive")).toHaveAttribute("data-tone", "neutral");
+  });
+
   it("says when no accounts are assigned", async () => {
     renderDetail();
 

@@ -214,6 +214,24 @@ describe("CustomerDetailPage", () => {
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
+  it("shows the status of the customer and of each account as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    renderDetail(user(), (url, method) => {
+      if (url.includes("/api/accounts") && method === "GET") {
+        const closed = { ...account, id: "dddddddd-dddd-dddd-dddd-dddddddddddd", name: "Old savings", status: "Closed" };
+        return json({ items: [account, closed], page: 1, pageSize: 20, totalCount: 2 });
+      }
+      if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
+        return json({ ...customer, status: "pendingActivation" });
+      }
+      return new Response("", { status: 404 });
+    });
+
+    expect(await screen.findByText("Old savings")).toBeInTheDocument();
+    expect(screen.getByText("pendingActivation")).toHaveAttribute("data-tone", "progress");
+    expect(screen.getByText("Open")).toHaveAttribute("data-tone", "done");
+    expect(screen.getByText("Closed")).toHaveAttribute("data-tone", "neutral");
+  });
+
   it("stays on the URL and shows Not found for a missing customer", async () => {
     const { router } = renderDetail(user(), () => new Response("", { status: 404 }));
 

@@ -1,5 +1,6 @@
 import type { FetchBaseQueryError } from "@reduxjs/toolkit/query";
 import type { Account } from "@/features/accounts/accountsApi";
+import type { StatusTone } from "@/components/portal";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
@@ -202,3 +203,8 @@ export const {
   useDisablePortfolioMutation,
   useRebalancePortfolioMutation,
 } = portfoliosApi;
+
+/** adviser-portal-page-pass "Tones": the tone of a portfolio's status. */
+export function portfolioStatusTone(_isActive: boolean): StatusTone {
+  return "neutral";
+}

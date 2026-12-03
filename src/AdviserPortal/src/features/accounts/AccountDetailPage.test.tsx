@@ -128,6 +128,20 @@ describe("AccountDetailPage", () => {
     });
   });
 
+  it("shows the status as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    renderDetail((url, method) => {
+      if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
+        return json({ ...account, status: "Closed", isActive: false });
+      }
+      if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
+        return json({ items: [] });
+      }
+      return new Response("", { status: 404 });
+    });
+
+    expect(await screen.findByText("Closed")).toHaveAttribute("data-tone", "neutral");
+  });
+
   it("shows cash balance and holdings for the account", async () => {
     const { fetchMock } = renderDetail((url, method) => {
       if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {

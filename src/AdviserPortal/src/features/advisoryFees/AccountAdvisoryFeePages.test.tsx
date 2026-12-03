@@ -124,6 +124,22 @@ describe("the advisory fee of an account and one charge (adviser-portal-advisory
     expect(rowOf(charges, "2027-03-01 to 2027-03-31").getByText("Waived")).toBeInTheDocument();
   });
 
+  it("shows the status of each charge as a status badge with its tone (adviser-portal-page-pass PP2, PP3)", async () => {
+    renderFees(feeUser(), routes, feePath, serve());
+
+    await screen.findByRole("link", { name: "2027-04-01 to 2027-04-30" });
+    const charges = screen.getByRole("table", { name: "Charges" });
+    expect(rowOf(charges, "2027-04-01 to 2027-04-30").getByText("Part paid")).toHaveAttribute("data-tone", "progress");
+    expect(rowOf(charges, "2027-05-01 to 2027-05-31").getByText("Paid")).toHaveAttribute("data-tone", "done");
+    expect(rowOf(charges, "2027-03-01 to 2027-03-31").getByText("Waived")).toHaveAttribute("data-tone", "neutral");
+  });
+
+  it("shows the status of one charge as a status badge with its tone (adviser-portal-page-pass PP2, PP3)", async () => {
+    renderFees(feeUser(), routes, chargePath, serve());
+
+    expect(await screen.findByText("Part paid")).toHaveAttribute("data-tone", "progress");
+  });
+
   it("sends unpaid=true with Unpaid only (FA21)", async () => {
     const { requests } = renderFees(feeUser(), routes, feePath, serve());
     await screen.findByRole("table", { name: "Charges" });

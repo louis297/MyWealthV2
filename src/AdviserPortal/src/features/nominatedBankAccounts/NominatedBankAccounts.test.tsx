@@ -77,6 +77,24 @@ describe("CustomerBankAccountsSection (withdrawals D40, D43)", () => {
     expect(await screen.findByText("333")).toBeInTheDocument();
   });
 
+  it("shows the status of each row as a status badge with its tone (adviser-portal-page-pass PP2)", async () => {
+    renderFees(me, routes, `/customers/${customerId}`, (request) =>
+      request.url.includes("/nominated-bank-accounts")
+        ? page([
+            row({ n: 1 }),
+            row({ n: 2, status: "Verified", accountNumber: "222" }),
+            row({ n: 3, status: "Rejected", accountNumber: "333" }),
+            row({ n: 4, status: "Removed", accountNumber: "444" }),
+          ])
+        : undefined);
+
+    fireEvent.click(await screen.findByLabelText("Show removed"));
+    expect(await screen.findByText("Removed")).toHaveAttribute("data-tone", "neutral");
+    expect(screen.getByText("Waiting for check")).toHaveAttribute("data-tone", "attention");
+    expect(screen.getByText("Verified")).toHaveAttribute("data-tone", "done");
+    expect(screen.getByText("Rejected")).toHaveAttribute("data-tone", "failed");
+  });
+
   it("removes a row with a required note in a dialog", async () => {
     const { requests } = renderFees(me, routes, `/customers/${customerId}`, (request) => {
       if (request.method === "POST") {
