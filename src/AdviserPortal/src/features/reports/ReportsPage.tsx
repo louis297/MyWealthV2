@@ -4,6 +4,7 @@ import { useAppSelector } from "@/app/hooks";
 import { Page, PageHeading, PageTabs } from "@/components/portal";
 import { AdviserBalancesGenerate } from "@/features/reports/AdviserBalancesGenerate";
 import { FirmReportsSection } from "@/features/reports/FirmReportsSection";
+import type { QueuedReport } from "@/features/reports/QueuedRun";
 import { ReportCatalog, ReportParametersUnavailable } from "@/features/reports/ReportCatalog";
 import { ReportHistory } from "@/features/reports/ReportHistory";
 import { ReportSchedules } from "@/features/reports/ReportSchedules";
@@ -14,8 +15,8 @@ import { canManageBankReconciliations, roles } from "@/features/session/roles";
 type ReportsState = {
   selectedId: string;
   setSelectedId: (id: string) => void;
-  focusId: string | null;
-  setFocusId: (id: string | null) => void;
+  queued: QueuedReport | null;
+  setQueued: (queued: QueuedReport | null) => void;
 };
 
 /**
@@ -25,8 +26,8 @@ type ReportsState = {
 export function ReportsPage() {
   const role = useAppSelector((state) => state.session.currentUser?.role);
   const [selectedId, setSelectedId] = useState("");
-  const [focusId, setFocusId] = useState<string | null>(null);
-  const state: ReportsState = { selectedId, setSelectedId, focusId, setFocusId };
+  const [queued, setQueued] = useState<QueuedReport | null>(null);
+  const state: ReportsState = { selectedId, setSelectedId, queued, setQueued };
 
   return (
     <Page>
@@ -48,7 +49,7 @@ export function ReportsPage() {
 /** adviser-portal-page-structure PS19: the tab Reports of `/reports`. */
 export function ReportsRunTab() {
   const role = useAppSelector((state) => state.session.currentUser?.role);
-  const { selectedId, setSelectedId, setFocusId } = useOutletContext<ReportsState>();
+  const { selectedId, setSelectedId, queued, setQueued } = useOutletContext<ReportsState>();
   const canGenerate = role === roles.adviser || role === roles.tenantAdmin;
 
   return (
@@ -57,9 +58,11 @@ export function ReportsRunTab() {
       emptyMessage="No reports available."
       selectedId={selectedId}
       onSelectedId={setSelectedId}
+      queued={queued}
+      historyTo="/reports/history"
       renderSelected={(item) =>
         item.code === "adviser-balances" && canGenerate && role ? (
-          <AdviserBalancesGenerate reportId={item.id} role={role} onQueued={setFocusId} />
+          <AdviserBalancesGenerate reportId={item.id} role={role} onQueued={(id) => setQueued({ id, reportId: item.id })} />
         ) : (
           <ReportParametersUnavailable />
         )
@@ -77,6 +80,5 @@ export function ReportsSchedulesTab() {
 
 /** PS19: the tab History of `/reports`. */
 export function ReportsHistoryTab() {
-  const { focusId } = useOutletContext<ReportsState>();
-  return <ReportHistory scope="Book" focusId={focusId} />;
+  return <ReportHistory scope="Book" />;
 }

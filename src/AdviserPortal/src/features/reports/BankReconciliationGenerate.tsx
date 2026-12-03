@@ -38,7 +38,6 @@ export function BankReconciliationGenerate({
 }) {
   const [clientMoneyAccountId, setClientMoneyAccountId] = useState("");
   const [messages, setMessages] = useState<string[]>([]);
-  const [queued, setQueued] = useState(false);
   const [requestReport, { isLoading }] = useRequestReportMutation();
 
   async function onSubmit(event: FormEvent) {
@@ -50,17 +49,11 @@ export function BankReconciliationGenerate({
     try {
       const created = await requestReport({ reportId, parameters: { clientMoneyAccountId } }).unwrap();
       setMessages([]);
-      setQueued(true);
       onQueued?.(created.id);
     } catch (error: unknown) {
-      setQueued(false);
       const status = typeof error === "object" && error !== null && "status" in error ? error.status : undefined;
       setMessages([status === 404 ? "Report is not available." : "The report could not be queued."]);
     }
-  }
-
-  if (queued) {
-    return <p className="text-sm text-muted-foreground">Report queued</p>;
   }
 
   return (

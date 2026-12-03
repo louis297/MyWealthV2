@@ -603,8 +603,9 @@ describe("CustomerDetailPage", () => {
 
     release(json({ id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee" }, 202));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: "Generate now" })).not.toBeInTheDocument();
+    const run = await screen.findByRole("region", { name: "Run queued" });
+    // adviser-portal-page-structure PS23: the run is shown under the form that queued it.
+    expect(generateForm().compareDocumentPosition(run) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
     const request = fetchMock.mock.calls
       .map(([input]) => input)
@@ -638,7 +639,7 @@ describe("CustomerDetailPage", () => {
     fireEvent.click(within(generateForm()).getByLabelText("Include closed accounts"));
     fireEvent.click(screen.getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     const request = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.url.includes("/reports/request"));
@@ -663,7 +664,7 @@ describe("CustomerDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Generate now" }));
 
     expect(await screen.findByText("From is required.")).toBeInTheDocument();
-    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
     expect(within(generateForm()).getByLabelText("From")).toBeInTheDocument();
   });
 
@@ -680,7 +681,7 @@ describe("CustomerDetailPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Generate now" }));
 
     expect(await screen.findByText("Report is not available.")).toBeInTheDocument();
-    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
   });
 
   it("does not submit a customer report when to is before from", async () => {
@@ -1058,8 +1059,8 @@ describe("CustomerDetailPage", () => {
       await vi.advanceTimersByTimeAsync(500);
     });
 
-    expect(screen.getByText("Report queued")).toBeInTheDocument();
-    expect(screen.getByText("Queued")).toBeInTheDocument();
+    const run = screen.getByRole("region", { name: "Run queued" });
+    expect(within(run).getByText("Queued")).toBeInTheDocument();
     expect(polls).toBe(0);
 
     await act(async () => {
@@ -1074,7 +1075,7 @@ describe("CustomerDetailPage", () => {
       await vi.advanceTimersByTimeAsync(2000);
     });
     expect(polls).toBe(3);
-    expect(screen.getByRole("button", { name: "Download" })).toBeInTheDocument();
+    expect(within(run).getByRole("button", { name: "Download" })).toBeInTheDocument();
 
     await act(async () => {
       await vi.advanceTimersByTimeAsync(10000);
@@ -1111,7 +1112,7 @@ describe("CustomerDetailPage", () => {
     await act(async () => {
       await vi.advanceTimersByTimeAsync(0);
     });
-    expect(screen.getByText("Report queued")).toBeInTheDocument();
+    expect(screen.getByRole("region", { name: "Run queued" })).toBeInTheDocument();
 
     unmount();
     await vi.advanceTimersByTimeAsync(10000);
@@ -1204,7 +1205,7 @@ describe("CustomerDetailPage FIF report (D114)", () => {
     expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     const request = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.url.includes("/reports/request"));
@@ -1226,7 +1227,7 @@ describe("CustomerDetailPage FIF report (D114)", () => {
     await chooseOption("Tax year", "2024 (1 April 2023 to 31 March 2024)");
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     const request = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.url.includes("/reports/request"));
@@ -1251,7 +1252,7 @@ describe("CustomerDetailPage FIF report (D114)", () => {
     expect(
       await within(generateForm()).findByText("A FIF report is made for a customer whose tax residency is New Zealand."),
     ).toBeInTheDocument();
-    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
   });
 
   it("shows Tax year in the History summary", async () => {
@@ -1362,7 +1363,7 @@ describe("CustomerDetailPage Tax Year Income Summary (D115)", () => {
     expect(screen.queryByText("parameters not available in this version")).not.toBeInTheDocument();
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     expect(await requestBody(fetchMock)).toEqual({
       reportId: incomeReport.id,
       parameters: { customerId, taxYear: 2026 },
@@ -1377,7 +1378,7 @@ describe("CustomerDetailPage Tax Year Income Summary (D115)", () => {
     await chooseOption("Tax year", "2025 (1 April 2024 to 31 March 2025)");
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     expect(await requestBody(fetchMock)).toEqual({
       reportId: fifReport.id,
       parameters: { customerId, taxYear: 2025 },
@@ -1397,7 +1398,7 @@ describe("CustomerDetailPage Tax Year Income Summary (D115)", () => {
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
 
     expect(await within(generateForm()).findByText("Tax year 2027 can be reported from 2 April 2027.")).toBeInTheDocument();
-    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
   });
 
   it("shows Tax year in the History summary", async () => {
@@ -1622,7 +1623,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
 
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     const request = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.url.includes("/reports/request"));
@@ -1644,7 +1645,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
       const options = await taxYearOptions();
       expect(options.some((option) => option!.endsWith(", closed"))).toBe(false);
       fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
-      expect(await screen.findByText("Report queued")).toBeInTheDocument();
+      expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     },
   );
 });

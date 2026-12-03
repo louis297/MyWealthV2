@@ -158,7 +158,7 @@ Submit calls `POST /reports/request` with:
 }
 ```
 
-On 202: under the form, in place of the form's button, the run that was queued: the name of the report, its status as a status badge, read as "Polling" says, Download when it has succeeded, and a link to History (page structure PS23). The History section also shows the new row. On 400: show the server message next to the form. On 404: “Report is not available.”
+On 202: under the form, which keeps its button, the run that was queued: the name of the report, its status as a status badge, read as "Polling" says, Download when it has succeeded, and a link to History (page structure PS23). The History section also shows the new row. On 400: show the server message next to the form. On 404: “Report is not available.”
 
 **Schedules.**
 

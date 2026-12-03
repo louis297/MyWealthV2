@@ -257,7 +257,7 @@ describe("ReportsPage", () => {
     expect(within(generateForm()).getByLabelText("Include closed accounts")).not.toBeChecked();
     fireEvent.click(screen.getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     const request = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.url.includes("/reports/request"));
@@ -319,7 +319,7 @@ describe("ReportsPage", () => {
     await chooseOption("Adviser", "Sam Reed", within(generateForm()));
     fireEvent.click(screen.getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     const request = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.url.includes("/reports/request"));
@@ -367,7 +367,7 @@ describe("ReportsPage", () => {
     await runReport("Adviser Balances");
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
     expect(await screen.findByText("Adviser is required.")).toBeInTheDocument();
-    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
   });
 
   it("shows that a missing balances report is not available", async () => {
@@ -390,7 +390,7 @@ describe("ReportsPage", () => {
     await runReport("Adviser Balances");
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
     expect(await screen.findByText("Report is not available.")).toBeInTheDocument();
-    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
   });
 
   it("creates an adviser balances schedule without an adviser id", async () => {
@@ -566,7 +566,7 @@ describe("ReportsPage", () => {
     openTab("Reports");
     await runReport("Adviser Balances");
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     openTab("History");
     expect(await screen.findByText("Queued")).toBeInTheDocument();
     expect(listGets).toBeGreaterThan(1);
@@ -826,7 +826,7 @@ describe("ReportsPage the run under the form (adviser-portal-page-structure PS23
   function serve(statusOfPoll: (poll: number) => string) {
     let polls = 0;
     const served = (url: string, method: string) => {
-      const path = new URL(url).pathname;
+      const path = new URL(url, "http://localhost").pathname;
       if (method === "GET" && path === "/api/reports") {
         return json([adviserBalances]);
       }
@@ -973,7 +973,7 @@ describe("ReportsPage Adviser Balances for a past date (D110)", () => {
     ).toBeInTheDocument();
     fireEvent.click(within(form).getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     expect(await requestBody(fetchMock)).toEqual({
       reportId: adviserBalances.id,
       parameters: { includeClosedAccounts: false, date: "2026-03-11" },
@@ -995,7 +995,7 @@ describe("ReportsPage Adviser Balances for a past date (D110)", () => {
     const message = await within(form).findByText("A report for a past date can be made up to the day before yesterday (UTC).");
     expect(date).toHaveAttribute("aria-invalid", "true");
     expect(date.getAttribute("aria-describedby")).toBe(message.id);
-    expect(screen.queryByText("Report queued")).not.toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
   });
 
   it("has no date on the schedule form", async () => {

@@ -3,6 +3,7 @@ import { Muted } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { QueuedRun, type QueuedReport } from "@/features/reports/QueuedRun";
 import {
   useGetReportsQuery,
   type ReportCatalogItem,
@@ -33,6 +34,8 @@ export function ReportCatalog({
   selectedId,
   onSelectedId,
   renderSelected,
+  queued,
+  historyTo,
   children,
 }: {
   scope: ReportScope;
@@ -44,6 +47,10 @@ export function ReportCatalog({
   selectedId: string;
   onSelectedId: (id: string) => void;
   renderSelected?: (item: ReportCatalogItem) => ReactNode;
+  /** The run queued from the form, shown under it while its report is the one chosen (PS23). */
+  queued?: QueuedReport | null;
+  /** Where the link of the run queued goes: the History of the place. */
+  historyTo: string;
   children?: ReactNode;
 }) {
   const { data, isLoading, isError, refetch } = useGetReportsQuery({ scope });
@@ -103,6 +110,9 @@ export function ReportCatalog({
             <section className="flex flex-col gap-2">
               <Named className="text-sm font-semibold">{selected.name}</Named>
               {renderSelected ? renderSelected(selected) : null}
+              {queued && queued.reportId === selected.id ? (
+                <QueuedRun key={queued.id} executionId={queued.id} reportName={selected.name} historyTo={historyTo} />
+              ) : null}
             </section>
           ) : null}
         </>

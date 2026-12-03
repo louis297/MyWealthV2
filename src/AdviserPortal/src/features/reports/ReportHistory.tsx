@@ -1,14 +1,14 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 import { Muted, SelectField, StatusBadge } from "@/components/portal";
 import { SelectItem } from "@/components/ui/select";
 import { Button } from "@/components/ui/button";
 import {
   useGetReportExecutionsQuery,
   useGetReportsQuery,
-  type ReportExecution,
   type ReportParameters,
   type ReportScope,
 } from "@/features/reports/reportsApi";
+import { downloadExecution } from "@/features/reports/reportDownload";
 import { reportExecutionStatusTone } from "@/features/reports/reportLabels";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
@@ -26,85 +26,25 @@ function summary(parameters: ReportParameters): string | null {
   return null;
 }
 
-const pollLimit = 30;
-
-export function ReportHistory({
-  scope,
-  focusId,
-}: {
-  scope: ReportScope;
-  focusId?: string | null;
-}) {
+export function ReportHistory({ scope }: { scope: ReportScope }) {
   const [page, setPage] = useState(1);
   const [reportId, setReportId] = useState("");
   const [downloadError, setDownloadError] = useState(false);
-  const [overrides, setOverrides] = useState<Record<string, ReportExecution>>({});
   const catalog = useGetReportsQuery({ scope });
   const history = useGetReportExecutionsQuery({ scope, page, reportId: reportId || undefined });
-  const rows = (history.data?.items ?? []).map((item) => overrides[item.id] ?? item);
+  const rows = history.data?.items ?? [];
 
   function reportName(id: string) {
     return catalog.data?.find((item) => item.id === id)?.name ?? id;
   }
 
-  useEffect(() => {
-    if (!focusId) {
-      return;
-    }
-    let polls = 0;
-    let stopped = false;
-    let timer = 0;
-    const tick = () => {
-      if (stopped) {
-        return;
-      }
-      polls += 1;
-      if (polls > pollLimit) {
-        return;
-      }
-      void fetch(`/api/reports/executions/${focusId}`, { credentials: "include" })
-        .then(async (response) => {
-          if (!response.ok || stopped) {
-            return;
-          }
-          const execution = (await response.json()) as ReportExecution;
-          if (stopped) {
-            return;
-          }
-          setOverrides((current) => ({ ...current, [execution.id]: execution }));
-          if (execution.status === "Succeeded" || execution.status === "Failed") {
-            return;
-          }
-          timer = window.setTimeout(tick, 2000);
-        });
-    };
-    timer = window.setTimeout(tick, 2000);
-    return () => {
-      stopped = true;
-      window.clearTimeout(timer);
-    };
-  }, [focusId]);
-
   async function onDownload(id: string) {
     setDownloadError(false);
-    const response = await fetch(`/api/reports/executions/${id}/download`, { credentials: "include" });
-    if (!response.ok) {
-      setDownloadError(true);
-      return;
-    }
-    const bytes = await response.arrayBuffer();
-    const blob = new Blob([bytes], { type: response.headers.get("Content-Type") ?? "application/pdf" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "report.pdf";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
+    setDownloadError(!(await downloadExecution(id)));
   }
 
   return (
-    <section className="flex w-full flex-col gap-2 text-sm">
+    <section id="report-history" className="flex w-full flex-col gap-2 text-sm">
       <h2 className="text-base font-medium">History</h2>
       <SelectField
         id={`history-report-${scope}`}

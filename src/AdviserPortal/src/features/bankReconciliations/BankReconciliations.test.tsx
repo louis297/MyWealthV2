@@ -391,7 +391,7 @@ describe("Firm reports on the Reports tab (D52)", () => {
     await chooseOption("Client money account", "USD · SIM-DEMO-USD", form);
     fireEvent.click(form.getByRole("button", { name: "Generate now" }));
 
-    expect(await screen.findByText("Report queued")).toBeInTheDocument();
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
     const posted = requestsTo(requests, "POST", "/reports/request");
     expect(JSON.parse(await posted[0].clone().text())).toEqual({
       reportId: bankReportId,
