@@ -1,6 +1,7 @@
-import type { ReactNode } from "react";
+import { type ReactNode, useState } from "react";
 import { Link } from "react-router";
 import { Muted, recordLinkClass, Section } from "@/components/portal";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { ByCurrencyTable } from "@/features/dashboard/ByCurrencyTable";
@@ -13,7 +14,11 @@ import { formatAmount, formatMoney } from "@/shared/format/money";
  * The tables of the Dashboard under its first row (adviser-portal-dashboard-work-first "Layout", rows 2 to 6). Every
  * amount is written with the decimal places of its currency (WF14).
  */
+/** NP11: By customer opens with this many rows. */
+const firstRows = 10;
+
 export function NetWorthView({ data }: { data: NetWorth }) {
+  const [showAll, setShowAll] = useState(false);
   const catalogue = useGetCurrenciesQuery();
   const places: Places = (code) => catalogue.data?.find((currency) => currency.code === code)?.decimalPlaces;
   const currencies = data.currencies;
@@ -56,7 +61,7 @@ export function NetWorthView({ data }: { data: NetWorth }) {
               </TableRow>
             </TableHeader>
             <TableBody>
-              {customers.map((row) => (
+              {(showAll ? customers : customers.slice(0, firstRows)).map((row) => (
                 <TableRow key={row.customerId}>
                   <TableCell>
                     <Link to={`/customers/${row.customerId}`} className={recordLinkClass}>
@@ -72,6 +77,14 @@ export function NetWorthView({ data }: { data: NetWorth }) {
             </TableBody>
           </TableCard>
         )}
+        {customers.length > firstRows ? (
+          // NP11: the read holds every customer, so the rest is shown in place, with no call.
+          <div>
+            <Button type="button" variant="outline" size="sm" onClick={() => setShowAll(!showAll)}>
+              {showAll ? `Show the first ${firstRows}` : `Show all ${customers.length}`}
+            </Button>
+          </div>
+        ) : null}
       </Section>
       <Section title="By account type">
         {byAccountType.length === 0 ? <Muted>None.</Muted> : (
