@@ -75,7 +75,7 @@ export function ReportsRunTab() {
 export function ReportsSchedulesTab() {
   const role = useAppSelector((state) => state.session.currentUser?.role);
   const { data: reports = [] } = useGetReportsQuery({ scope: "Book" });
-  return <ReportSchedules reports={reports} scope="Book" selected={null} role={role ?? ""} />;
+  return <ReportSchedules reports={reports} scope="Book" role={role ?? ""} />;
 }
 
 /** PS19: the tab History of `/reports`. */

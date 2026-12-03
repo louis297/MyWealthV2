@@ -12,7 +12,7 @@ import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 import { filterBar, formActions, notStandard } from "@/test/fieldWidths";
 import { numericColumns, numericOnly } from "@/test/numeric";
-import { runReport } from "@/test/reports";
+import { newSchedule, runReport } from "@/test/reports";
 
 const usdId = "bbbbbbbb-0000-0000-0000-000000000001";
 const nzdId = "bbbbbbbb-0000-0000-0000-000000000002";
@@ -405,8 +405,11 @@ describe("Firm reports on the Reports tab (D52)", () => {
     const section = (await screen.findByRole("heading", { name: "Firm reports" })).closest("section") as HTMLElement;
     await runReport("Bank reconciliation", "Firm reports");
     const form = (await within(section).findByRole("button", { name: "Generate now" })).closest("form") as HTMLElement;
-    expect(notStandard(section)).toEqual({ "Client money account": "long", Time: "short" });
+    expect(notStandard(form)).toEqual({ "Client money account": "long" });
     expect(formActions(form)).toEqual([["Generate now"]]);
+    const schedule = await newSchedule();
+    expect(notStandard(schedule)).toEqual({ Report: "long", "Client money account": "long", Time: "short" });
+    expect(formActions(schedule)).toEqual([["Create schedule", "Cancel"]]);
   });
 
   it("does not show Firm reports to an Adviser", async () => {

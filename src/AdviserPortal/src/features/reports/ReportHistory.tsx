@@ -5,26 +5,12 @@ import { Button } from "@/components/ui/button";
 import {
   useGetReportExecutionsQuery,
   useGetReportsQuery,
-  type ReportParameters,
   type ReportScope,
 } from "@/features/reports/reportsApi";
 import { downloadExecution } from "@/features/reports/reportDownload";
-import { reportExecutionStatusTone } from "@/features/reports/reportLabels";
+import { parametersSummary, reportExecutionStatusTone } from "@/features/reports/reportLabels";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
-
-function summary(parameters: ReportParameters): string | null {
-  if (typeof parameters.taxYear === "number") {
-    return `Tax year ${parameters.taxYear}`;
-  }
-  if (typeof parameters.date === "string") {
-    return `At the end of ${parameters.date}`;
-  }
-  if (typeof parameters.from === "string" && typeof parameters.to === "string") {
-    return `${parameters.from} to ${parameters.to}`;
-  }
-  return null;
-}
 
 export function ReportHistory({ scope }: { scope: ReportScope }) {
   const [page, setPage] = useState(1);
@@ -74,7 +60,7 @@ export function ReportHistory({ scope }: { scope: ReportScope }) {
       {!history.isLoading && !history.isError && rows.length === 0 ? <Muted>No runs yet.</Muted> : null}
       {downloadError ? <p>Download not available.</p> : null}
       {rows.map((item) => {
-        const range = summary(item.parameters);
+        const range = parametersSummary(item.parameters);
         return (
           <div key={item.id} className="flex flex-wrap items-center gap-2 rounded-md border bg-card px-2 py-1.5">
             <span>{reportName(item.reportId)}</span>

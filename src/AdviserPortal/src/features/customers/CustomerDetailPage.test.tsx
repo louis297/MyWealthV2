@@ -9,7 +9,7 @@ import { api } from "@/shared/api/api";
 import { chooseOption, openSelect } from "@/test/chooseOption";
 import { formActions, notStandard } from "@/test/fieldWidths";
 import { numericColumns, numericOnly } from "@/test/numeric";
-import { reportRows, runReport } from "@/test/reports";
+import { newSchedule, reportRows, runReport } from "@/test/reports";
 
 const startLogin = vi.fn();
 
@@ -718,7 +718,7 @@ describe("CustomerDetailPage", () => {
     });
 
     expect(screen.queryByRole("button", { name: "Schedules" })).not.toBeInTheDocument();
-    await runReport("Customer Transactions");
+    await newSchedule();
     const schedule = (await screen.findByText("Times are sent as chosen. The server interprets the schedule in UTC.")).closest("form");
     expect(schedule).not.toBeNull();
     const fields = within(schedule as HTMLElement);
@@ -798,7 +798,7 @@ describe("CustomerDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
-    expect(await screen.findByLabelText("Schedule report")).toBeInTheDocument();
+    expect(await screen.findByRole("table", { name: "Schedules" })).toBeInTheDocument();
     expect(await screen.findByText("every day at 09:00")).toBeInTheDocument();
     expect(screen.getAllByText("Customer Transactions").length).toBeGreaterThan(0);
     expect(screen.queryByText("every Monday at 09:00")).not.toBeInTheDocument();
@@ -1708,11 +1708,11 @@ describe("CustomerDetailPage report widths (adviser-portal-control-widths CW2, C
     expect(formActions(formOf("Generate now"))).toEqual([["Generate now"]]);
   });
 
-  it("gives the dates and the time of the schedule form short fields, with its action a form-actions", async () => {
+  it("gives the report of the schedule form a long field and its dates and time short fields, with its actions a form-actions", async () => {
     await open("Customer Transactions");
 
-    const form = (await screen.findByRole("button", { name: "Create schedule" })).closest("form") as HTMLElement;
-    expect(notStandard(form)).toEqual({ From: "short", To: "short", Time: "short" });
-    expect(formActions(form)).toEqual([["Create schedule"]]);
+    const form = await newSchedule();
+    expect(notStandard(form)).toEqual({ Report: "long", From: "short", To: "short", Time: "short" });
+    expect(formActions(form)).toEqual([["Create schedule", "Cancel"]]);
   });
 });

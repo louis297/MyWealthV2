@@ -1,4 +1,5 @@
 import { fireEvent, screen, within } from "@testing-library/react";
+import { chooseOption } from "@/test/chooseOption";
 
 /**
  * adviser-portal-page-structure PS20: the rows of a list of reports, each as its cells in order. The list is the table
@@ -22,4 +23,17 @@ export async function runReport(report: string, name = "Reports") {
     throw new Error(`No report "${report}" in the list "${name}".`);
   }
   fireEvent.click(within(row).getByRole("button", { name: "Run" }));
+}
+
+/**
+ * PS21: opens the form of a new schedule with "New schedule", and chooses its report there when one is named. The form
+ * is returned.
+ */
+export async function newSchedule(report?: string): Promise<HTMLElement> {
+  fireEvent.click(await screen.findByRole("button", { name: "New schedule" }));
+  const form = (await screen.findByRole("button", { name: "Create schedule" })).closest("form") as HTMLElement;
+  if (report) {
+    await chooseOption("Report", report, within(form));
+  }
+  return form;
 }

@@ -16,7 +16,6 @@ export function CustomerReportsSection({ customerId }: { customerId: string }) {
   const [selectedId, setSelectedId] = useState("");
   const [queued, setQueued] = useState<QueuedReport | null>(null);
   const { data: reports = [] } = useGetReportsQuery({ scope: "Customer" });
-  const selected = reports.find((item) => item.id === selectedId) ?? null;
 
   return (
     <ReportCatalog
@@ -42,7 +41,7 @@ export function CustomerReportsSection({ customerId }: { customerId: string }) {
       <ReportSchedules
         reports={reports}
         scope="Customer"
-        selected={selected}
+       
         customerId={customerId}
         role={role}
       />

@@ -8,7 +8,7 @@ import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/sessi
 import { api } from "@/shared/api/api";
 import { chooseOption, pickOption } from "@/test/chooseOption";
 import { formActions, notStandard } from "@/test/fieldWidths";
-import { reportRows, runReport } from "@/test/reports";
+import { newSchedule, reportRows, runReport } from "@/test/reports";
 
 const customerTransactions = {
   id: "8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11",
@@ -415,7 +415,7 @@ describe("ReportsPage", () => {
     );
 
     openTab("Schedules");
-    await chooseOption("Schedule report", "Adviser Balances");
+    await newSchedule();
     expect(await screen.findByRole("heading", { name: "Schedules" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Adviser")).not.toBeInTheDocument();
     expect(document.querySelector('input[name="cron"]')).toBeNull();
@@ -472,7 +472,7 @@ describe("ReportsPage", () => {
     });
 
     openTab("Schedules");
-    await chooseOption("Schedule report", "Adviser Balances");
+    await newSchedule();
     const schedule = (await screen.findByText("Times are sent as chosen. The server interprets the schedule in UTC.")).closest("form");
     expect(schedule).not.toBeNull();
     expect(within(schedule as HTMLElement).getByRole("button", { name: "Create schedule" })).toBeDisabled();
@@ -516,7 +516,8 @@ describe("ReportsPage", () => {
     openTab("Schedules");
     expect(await screen.findByRole("heading", { name: "Schedules" })).toBeInTheDocument();
     expect(await screen.findByText("every day at 09:00")).toBeInTheDocument();
-    await chooseOption("Schedule report", "Adviser Balances");
+    expect(screen.queryByRole("button", { name: "New schedule" })).not.toBeInTheDocument();
+    await chooseOption("Report", "Adviser Balances");
     expect(screen.getAllByText("Adviser Balances").length).toBeGreaterThan(0);
     expect(screen.queryByRole("button", { name: "Create schedule" })).not.toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Edit" })).not.toBeInTheDocument();
@@ -916,7 +917,10 @@ describe("ReportsPage schedules as a table (adviser-portal-page-structure PS21)"
     fireEvent.click(screen.getByRole("button", { name: "New schedule" }));
     const form = (await screen.findByRole("button", { name: "Create schedule" })).closest("form") as HTMLElement;
     fireEvent.click(within(form).getByLabelText("Report"));
-    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["Adviser Balances"]);
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "Select a report",
+      "Adviser Balances",
+    ]);
     await pickOption("Adviser Balances");
     fireEvent.change(within(form).getByLabelText("Time"), { target: { value: "09:00" } });
     fireEvent.click(within(form).getByRole("button", { name: "Create schedule" }));
@@ -1145,7 +1149,7 @@ describe("ReportsPage Adviser Balances for a past date (D110)", () => {
     renderReports(adviser, serve());
 
     openTab("Schedules");
-    await chooseOption("Schedule report", "Adviser Balances");
+    await newSchedule();
     expect(await screen.findByRole("heading", { name: "Schedules" })).toBeInTheDocument();
     expect(screen.queryByLabelText("Balances at the end of")).not.toBeInTheDocument();
   });
@@ -1257,15 +1261,19 @@ describe("ReportsPage control widths (adviser-portal-control-widths CW2, CW5)", 
     expect(formActions(generateForm())).toEqual([["Generate now"]]);
   });
 
-  it("gives the schedule form its widths and its action a form-actions, with the report filter standard", async () => {
+  it("gives the schedule form its widths and its actions a form-actions, with the report filter standard", async () => {
     renderReports(user(), serve);
 
     openTab("Schedules");
-    await chooseOption("Schedule report", "Adviser Balances");
-    const form = (await screen.findByRole("button", { name: "Create schedule" })).closest("form") as HTMLElement;
+    const form = await newSchedule();
     await within(form).findByLabelText("Adviser");
-    expect(notStandard(document.body)).toEqual({ Adviser: "long", Time: "short" });
-    expect(formActions(form)).toEqual([["Create schedule"]]);
+    expect(notStandard(form)).toEqual({ Report: "long", Adviser: "long", Time: "short" });
+    expect(notStandard(screen.getByRole("heading", { name: "Schedules" }).closest("section") as HTMLElement)).toEqual({
+      Report: "long",
+      Adviser: "long",
+      Time: "short",
+    });
+    expect(formActions(form)).toEqual([["Create schedule", "Cancel"]]);
   });
 
   it("keeps the report filter of the history standard", async () => {

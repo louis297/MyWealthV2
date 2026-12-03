@@ -13,6 +13,20 @@ export function reportExecutionStatusTone(status: string): StatusTone {
 }
 
 /** adviser-portal-page-structure PS21: the status of a schedule, "Active" or "Inactive", with its tone. */
-export function reportScheduleStatus(_isActive: boolean): { status: string; tone: StatusTone } {
-  return { status: "", tone: "neutral" };
+export function reportScheduleStatus(isActive: boolean): { status: string; tone: StatusTone } {
+  return isActive ? { status: "Active", tone: "done" } : { status: "Inactive", tone: "neutral" };
+}
+
+/** The parameters of a schedule or a run in words: the tax year, the day of a past balance, or the date range. */
+export function parametersSummary(parameters: Record<string, unknown>): string | null {
+  if (typeof parameters.taxYear === "number") {
+    return `Tax year ${parameters.taxYear}`;
+  }
+  if (typeof parameters.date === "string") {
+    return `At the end of ${parameters.date}`;
+  }
+  if (typeof parameters.from === "string" && typeof parameters.to === "string") {
+    return `${parameters.from} to ${parameters.to}`;
+  }
+  return null;
 }

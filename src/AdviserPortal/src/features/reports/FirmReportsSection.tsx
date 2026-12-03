@@ -12,7 +12,6 @@ export function FirmReportsSection({ role }: { role: string }) {
   const [queued, setQueued] = useState<QueuedReport | null>(null);
   const { data = [] } = useGetReportsQuery({ scope: "Tenant" });
   const reports = data.filter((item) => item.scope === "Tenant");
-  const selected = reports.find((item) => item.id === selectedId) ?? null;
 
   if (reports.length === 0) {
     return null;
@@ -37,7 +36,7 @@ export function FirmReportsSection({ role }: { role: string }) {
           )
         }
       />
-      <ReportSchedules reports={reports} scope="Tenant" selected={selected} role={role} />
+      <ReportSchedules reports={reports} scope="Tenant" role={role} />
       <ReportHistory scope="Tenant" />
     </section>
   );
