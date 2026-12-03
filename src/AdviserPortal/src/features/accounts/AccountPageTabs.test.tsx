@@ -399,3 +399,84 @@ describe("the tab Settings (PS15, PS6)", () => {
     await waitFor(() => expect(currentTab()).toEqual(["Overview"]));
   });
 });
+
+describe("the actions of an account on the tab of what they change (page structure, Actions)", () => {
+  function hrefOf(name: string) {
+    return screen.getByRole("link", { name }).getAttribute("href");
+  }
+
+  function linksNamed(names: string[]) {
+    return names.filter((name) => screen.queryByRole("link", { name }) !== null);
+  }
+
+  const handTypes = ["TransferIn", "TransferOut", "Buy", "Sell", "StockIn", "StockOut", "Split", "Bonus", "Scrip"];
+
+  it("gives a Custodial account Transfer, Convert, Withdraw and Adjust on Overview, and Place order and Transfer securities on Holdings", async () => {
+    stubBrowser(`/accounts/${accountId}`);
+    renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`, serve(account()));
+
+    expect(await screen.findByRole("link", { name: "Withdraw" })).toHaveAttribute("href", `/accounts/${accountId}/withdraw`);
+    expect(linksNamed(["Transfer", "Convert", "Withdraw", "Adjust", "Place order", "Transfer securities"])).toEqual([
+      "Transfer",
+      "Convert",
+      "Withdraw",
+      "Adjust",
+    ]);
+    expect(hrefOf("Adjust")).toBe(`/accounts/${accountId}/adjust`);
+    expect(screen.queryByRole("navigation", { name: "Transaction actions" })).not.toBeInTheDocument();
+
+    await openAccountTab("Holdings");
+    expect(await screen.findByRole("link", { name: "Place order" })).toHaveAttribute("href", `/accounts/${accountId}/order`);
+    expect(hrefOf("Transfer securities")).toBe(`/accounts/${accountId}/transfer-securities`);
+    expect(linksNamed(["Transfer", "Convert", "Withdraw", "Adjust"])).toEqual([]);
+  });
+
+  it("gives an Adviser no Adjust", async () => {
+    stubBrowser(`/accounts/${accountId}`);
+    renderFees(adviser(), [accountPageRoute], `/accounts/${accountId}`, serve(account()));
+
+    expect(await screen.findByRole("link", { name: "Withdraw" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Adjust" })).not.toBeInTheDocument();
+  });
+
+  it("gives an External account Transfer, Convert and Cash in or out on Overview, and New transaction on Holdings and Activity, in place of a link per type", async () => {
+    stubBrowser(`/accounts/${accountId}`);
+    renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`, serve(external));
+
+    expect(await screen.findByRole("link", { name: "Cash in or out" })).toHaveAttribute(
+      "href",
+      `/accounts/${accountId}/transactions/new?type=TransferIn`,
+    );
+    expect(linksNamed(["Transfer", "Convert", "Cash in or out", "New transaction"])).toEqual(["Transfer", "Convert", "Cash in or out"]);
+    expect(linksNamed(handTypes)).toEqual([]);
+
+    await openAccountTab("Holdings");
+    expect(await screen.findByRole("link", { name: "New transaction" })).toHaveAttribute(
+      "href",
+      `/accounts/${accountId}/transactions/new?type=Buy`,
+    );
+    expect(linksNamed(handTypes)).toEqual([]);
+
+    await openAccountTab("Activity");
+    expect(await screen.findByRole("link", { name: "New transaction" })).toHaveAttribute(
+      "href",
+      `/accounts/${accountId}/transactions/new?type=Buy`,
+    );
+  });
+
+  it("gives a closing account no action on any tab", async () => {
+    stubBrowser(`/accounts/${accountId}`);
+    const closing = account({
+      closure: { id: "c1", status: "InProgress", payoutAmount: 300, withdrawalId, requestedAt: "2026-11-22T03:00:00Z", completedAt: null },
+    });
+    renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`, serve(closing));
+
+    expect(await screen.findByText(/^Being closed\./)).toBeInTheDocument();
+    await screen.findByRole("heading", { name: "In progress" });
+    expect(linksNamed(["Transfer", "Convert", "Withdraw", "Adjust"])).toEqual([]);
+    await openAccountTab("Holdings");
+    await screen.findByRole("heading", { name: "Holdings" });
+    expect(linksNamed(["Place order", "Transfer securities"])).toEqual([]);
+    expect(screen.queryByRole("button", { name: "Place order" })).not.toBeInTheDocument();
+  });
+});
