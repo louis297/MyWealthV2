@@ -6,10 +6,11 @@ using MyWealthV2.Infrastructure.Identity;
 namespace MyWealthV2.Infrastructure.Data.RichSeeding;
 
 /// <summary>
-/// Rich-demo-seed R22: the prices and rates of the seed window. Each series is its opening value times a factor that
-/// walks away from 1 on <see cref="AnchorDay"/>, the last day of TestSeed's history, so the two histories meet without a
-/// jump. The walk forward and the walk back each draw from their own generator, so a day's factor depends only on the
-/// seed number, the series and the day, not on the run day.
+/// Rich-seed-outside-development R12–R14 (formerly rich-demo-seed R22): the walk of the prices and rates of the seed
+/// window. A series that is not live is its opening value times a factor that walks away from 1 on
+/// <see cref="AnchorDay"/>, the last day of TestSeed's history, so the two histories meet without a jump; a live series
+/// is continued backwards from its first stored row by the same walk. The walk forward and the walk back each draw from
+/// their own generator, so a day's factor depends only on the seed number, the series and the day, not on the run day.
 /// </summary>
 public static class RichSeedMarket
 {
@@ -81,11 +82,52 @@ public static class RichSeedMarket
         IReadOnlyDictionary<DateOnly, decimal> stored,
         decimal? opening,
         bool weekdaysOnly,
-        int decimals) =>
-        new(false, new Dictionary<DateOnly, decimal>());
+        int decimals)
+    {
+        var rows = new Dictionary<DateOnly, decimal>();
+        var live = stored.Keys.Any(day => day >= window.RunDay.AddDays(-LiveDays) && day <= window.To);
+        if (live)
+        {
+            // R13: continued backwards only, from its earliest stored row in the window, so it meets that row
+            // without a step. Nothing is written after it: a day without a row there stays without one.
+            var first = stored.Keys.Where(day => day >= window.From && day <= window.To).Min();
+            var factors = Series(seed, key, window.From, first);
+            var firstValue = stored[first];
+            for (var day = window.From; day < first; day = day.AddDays(1))
+            {
+                if (!weekdaysOnly || IsWeekday(day))
+                {
+                    rows[day] = decimal.Round(firstValue * factors[day] / factors[first], decimals, MidpointRounding.AwayFromZero);
+                }
+            }
+
+            return new SeriesPlan(true, rows);
+        }
+
+        // R14: any other series gets every day of the window without a row, from its opening value.
+        if (opening is not { } value)
+        {
+            return new SeriesPlan(false, rows);
+        }
+
+        var walk = Series(seed, key, window.From, window.To);
+        for (var day = window.From; day <= window.To; day = day.AddDays(1))
+        {
+            if ((!weekdaysOnly || IsWeekday(day)) && !stored.ContainsKey(day))
+            {
+                rows[day] = decimal.Round(value * walk[day], decimals, MidpointRounding.AwayFromZero);
+            }
+        }
+
+        return new SeriesPlan(false, rows);
+    }
 
     /// <summary>R11, R14: the opening value of a price series, the stored row of 2026-01-01, else the demo catalog's.</summary>
-    public static decimal? OpeningPrice(string symbol, decimal? storedOnOpeningDay) => null;
+    public static decimal? OpeningPrice(string symbol, decimal? storedOnOpeningDay) =>
+        storedOnOpeningDay
+        ?? DemoCatalog.Instruments.FirstOrDefault(instrument => instrument.Symbol == symbol)?.OpeningPrice;
+
+    public static bool IsWeekday(DateOnly day) => day.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday;
 
     private static double Step(Random random) => (random.NextDouble() * 2 - 1) * MaxStep;
 
@@ -97,19 +139,28 @@ public static class RichSeedMarket
 /// <summary>The rows the seed writes for one series, and whether the series is live (rich-seed-outside-development R12).</summary>
 public sealed record SeriesPlan(bool Live, IReadOnlyDictionary<DateOnly, decimal> Rows);
 
-/// <summary>Rich-demo-seed R22: writes the prices and rates of the seed window where no row exists.</summary>
+/// <summary>How many series were live and how many were written in full (rich-seed-outside-development R18).</summary>
+public sealed record RichSeedMarketSummary(int LivePrices, int FullPrices, int LiveRates, int FullRates);
+
+/// <summary>
+/// Rich-seed-outside-development R12–R16 (formerly rich-demo-seed R22): writes the prices and rates of the seed window.
+/// A live series is continued backwards only; any other series gets every missing day from its opening value. Every row
+/// it writes has the source <see cref="RichSeedMarket.Source"/>.
+/// </summary>
 public static class RichSeedMarketStep
 {
-    public static async Task RunAsync(
+    public static async Task<RichSeedMarketSummary> RunAsync(
         IServiceProvider services, RichSeedSettings settings, SeedWindow window, CancellationToken cancellationToken)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var now = scope.ServiceProvider.GetRequiredService<TimeProvider>().GetUtcNow();
 
+        // R15: every active instrument of tenant demo.
         var instruments = await db.Instruments.AsNoTracking()
             .Where(instrument => instrument.IsActive
                 && db.Tenants.Any(tenant => tenant.Id == instrument.TenantId && tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode))
+            .OrderBy(instrument => instrument.Symbol)
             .Select(instrument => new
             {
                 instrument.Id,
@@ -119,80 +170,91 @@ public static class RichSeedMarketStep
                     .Select(price => (decimal?)price.Price)
                     .FirstOrDefault()
             })
-            .Where(instrument => instrument.Opening != null)
             .ToListAsync(cancellationToken);
 
+        int livePrices = 0, fullPrices = 0;
         foreach (var instrument in instruments)
         {
-            var known = (await db.InstrumentPrices.AsNoTracking()
-                    .Where(row => row.InstrumentId == instrument.Id && row.AsOfDate >= window.From && row.AsOfDate <= window.To)
-                    .Select(row => row.AsOfDate)
-                    .ToListAsync(cancellationToken))
-                .ToHashSet();
-            var factors = RichSeedMarket.Series(settings.Seed, instrument.Symbol, window.From, window.To);
-            foreach (var day in Days(window).Where(day => day.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday))
+            var stored = await db.InstrumentPrices.AsNoTracking()
+                .Where(row => row.InstrumentId == instrument.Id && row.AsOfDate >= window.From && row.AsOfDate <= window.To)
+                .ToDictionaryAsync(row => row.AsOfDate, row => row.Price, cancellationToken);
+            var plan = RichSeedMarket.PlanSeries(
+                settings.Seed, instrument.Symbol, window, stored, RichSeedMarket.OpeningPrice(instrument.Symbol, instrument.Opening),
+                weekdaysOnly: true, decimals: 2);
+            if (plan.Live)
             {
-                if (known.Contains(day))
-                {
-                    continue;
-                }
+                livePrices++;
+            }
+            else if (plan.Rows.Count > 0)
+            {
+                fullPrices++;
+            }
 
+            foreach (var (day, price) in plan.Rows)
+            {
                 db.InstrumentPrices.Add(new InstrumentPrice
                 {
                     InstrumentId = instrument.Id,
-                    Price = decimal.Round(instrument.Opening!.Value * factors[day], 2, MidpointRounding.AwayFromZero),
+                    Price = price,
                     AsOfDate = day,
-                    Source = "EODHD",
+                    Source = RichSeedMarket.Source,
                     FetchedAt = Earlier(new DateTimeOffset(day.AddDays(1).ToDateTime(new TimeOnly(12, 0)), TimeSpan.Zero), now)
                 });
             }
 
             await db.SaveChangesAsync(cancellationToken);
+            db.ChangeTracker.Clear();
         }
 
-        var pairs = await db.FxRates.AsNoTracking()
-            .Where(row => row.AsOfDate == RichSeedMarket.OpeningDay)
-            .Select(row => new { row.BaseCurrency, row.QuoteCurrency, row.Rate })
-            .ToListAsync(cancellationToken);
+        // R15: every directed pair that has a stored row.
+        var pairs = (await db.FxRates.AsNoTracking()
+                .Select(row => new { row.BaseCurrency, row.QuoteCurrency })
+                .Distinct()
+                .ToListAsync(cancellationToken))
+            .OrderBy(pair => pair.BaseCurrency).ThenBy(pair => pair.QuoteCurrency)
+            .ToList();
+        int liveRates = 0, fullRates = 0;
         foreach (var pair in pairs)
         {
-            var known = (await db.FxRates.AsNoTracking()
-                    .Where(row => row.BaseCurrency == pair.BaseCurrency && row.QuoteCurrency == pair.QuoteCurrency
-                        && row.AsOfDate >= window.From && row.AsOfDate <= window.To)
-                    .Select(row => row.AsOfDate)
-                    .ToListAsync(cancellationToken))
-                .ToHashSet();
-            var factors = RichSeedMarket.Series(
-                settings.Seed, $"{pair.BaseCurrency.Trim()}|{pair.QuoteCurrency.Trim()}", window.From, window.To);
-            foreach (var day in Days(window))
+            var rows = await db.FxRates.AsNoTracking()
+                .Where(row => row.BaseCurrency == pair.BaseCurrency && row.QuoteCurrency == pair.QuoteCurrency
+                    && ((row.AsOfDate >= window.From && row.AsOfDate <= window.To) || row.AsOfDate == RichSeedMarket.OpeningDay))
+                .Select(row => new { row.AsOfDate, row.Rate })
+                .ToListAsync(cancellationToken);
+            var stored = rows.Where(row => row.AsOfDate >= window.From && row.AsOfDate <= window.To)
+                .ToDictionary(row => row.AsOfDate, row => row.Rate);
+            var opening = rows.Where(row => row.AsOfDate == RichSeedMarket.OpeningDay).Select(row => (decimal?)row.Rate).FirstOrDefault();
+            var plan = RichSeedMarket.PlanSeries(
+                settings.Seed, $"{pair.BaseCurrency.Trim()}|{pair.QuoteCurrency.Trim()}", window, stored, opening,
+                weekdaysOnly: false, decimals: 8);
+            if (plan.Live)
             {
-                if (known.Contains(day))
-                {
-                    continue;
-                }
+                liveRates++;
+            }
+            else if (plan.Rows.Count > 0)
+            {
+                fullRates++;
+            }
 
+            foreach (var (day, rate) in plan.Rows)
+            {
                 db.FxRates.Add(new FxRate
                 {
                     BaseCurrency = pair.BaseCurrency,
                     QuoteCurrency = pair.QuoteCurrency,
-                    Rate = decimal.Round(pair.Rate * factors[day], 8, MidpointRounding.AwayFromZero),
+                    Rate = rate,
                     AsOfDate = day,
-                    Source = "Frankfurter",
+                    Source = RichSeedMarket.Source,
                     FetchedAt = Earlier(new DateTimeOffset(day.ToDateTime(TimeOnly.MinValue), TimeSpan.Zero), now)
                 });
             }
 
             await db.SaveChangesAsync(cancellationToken);
+            db.ChangeTracker.Clear();
         }
+
+        return new RichSeedMarketSummary(livePrices, fullPrices, liveRates, fullRates);
     }
 
     private static DateTimeOffset Earlier(DateTimeOffset first, DateTimeOffset second) => first < second ? first : second;
-
-    private static IEnumerable<DateOnly> Days(SeedWindow window)
-    {
-        for (var day = window.From; day <= window.To; day = day.AddDays(1))
-        {
-            yield return day;
-        }
-    }
 }

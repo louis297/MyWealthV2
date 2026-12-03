@@ -80,8 +80,11 @@ public static class RichSeed
                 "Rich seed: people done, {Advisers} Advisers and {Customers} Customers",
                 people.Advisers.Count, people.Customers.Count);
 
-            await RichSeedMarketStep.RunAsync(services, settings, window, cancellationToken);
-            logger.LogInformation("Rich seed: prices and rates done, {From} to {To}", window.From, window.To);
+            // Rich-seed-outside-development R18: no live price series means the price job has not stored its history yet.
+            var market = await RichSeedMarketStep.RunAsync(services, settings, window, cancellationToken);
+            logger.LogInformation(
+                "Rich seed: prices and rates done, {From} to {To}; price series {LivePrices} live and {FullPrices} written in full; rate series {LiveRates} live and {FullRates} written in full",
+                window.From, window.To, market.LivePrices, market.FullPrices, market.LiveRates, market.FullRates);
 
             var external = await RichSeedExternalStep.RunAsync(services, settings, window, people, directory, cancellationToken);
             logger.LogInformation(
