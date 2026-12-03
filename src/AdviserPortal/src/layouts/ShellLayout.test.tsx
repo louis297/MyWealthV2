@@ -1,5 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -122,20 +122,9 @@ describe("ShellLayout", () => {
     expect(screen.queryByRole("link", { name: "Advisers" })).not.toBeInTheDocument();
   });
 
-  it("shows Period close right after Transactions for a TenantAdmin only (period close CL1)", () => {
+  it("shows no item for the ledger replay records (ledger check LC1)", () => {
     renderShell(user());
 
-    const labels = screen.getAllByRole("link").map((link) => link.textContent);
-    expect(labels.indexOf("Period close")).toBe(labels.indexOf("Transactions") + 1);
-    expect(screen.getByRole("link", { name: "Period close" })).toHaveAttribute("href", "/period-close");
-  });
-
-  it("shows Ledger check right after Period close for a TenantAdmin, and no item for the records (ledger check LC1)", () => {
-    renderShell(user());
-
-    const labels = screen.getAllByRole("link").map((link) => link.textContent);
-    expect(labels.indexOf("Ledger check")).toBe(labels.indexOf("Period close") + 1);
-    expect(screen.getByRole("link", { name: "Ledger check" })).toHaveAttribute("href", "/ledger-check");
     expect(screen.queryByRole("link", { name: /ledger replay/i })).not.toBeInTheDocument();
   });
 
@@ -150,17 +139,6 @@ describe("ShellLayout", () => {
 
     expect(screen.getByRole("link", { name: "Transactions" })).toBeInTheDocument();
     expect(screen.queryByRole("link", { name: "Period close" })).not.toBeInTheDocument();
-  });
-
-  it.each([
-    ["TenantAdmin", "tenantAdmin"],
-    ["Adviser", "adviser"],
-  ] as const)("shows Fees right after Portfolios for %s (adviser-portal-fees F1)", (_label, role) => {
-    renderShell(user({ role }));
-
-    const labels = screen.getAllByRole("link").map((link) => link.textContent);
-    expect(labels.indexOf("Fees")).toBe(labels.indexOf("Portfolios") + 1);
-    expect(screen.getByRole("link", { name: "Fees" })).toHaveAttribute("href", "/fees");
   });
 
   it("shows no Platform label and no product links for SystemAdmin", () => {
@@ -188,5 +166,99 @@ describe("ShellLayout", () => {
     fireEvent.click(screen.getByRole("button", { name: "Sign out" }));
 
     expect(startEndSession).toHaveBeenCalledOnce();
+  });
+});
+
+/** adviser-portal-nav-groups "Groups": the one place a test states the order of the nav. */
+const adminNav: [string, ...[string, string][]][] = [
+  ["Overview", ["Dashboard", "/dashboard"], ["Reports", "/reports"]],
+  ["Customers and accounts", ["Customers", "/customers"], ["Accounts", "/accounts"], ["Portfolios", "/portfolios"]],
+  [
+    "Trading",
+    ["Orders", "/orders"],
+    ["Rebalances", "/rebalances"],
+    ["Trade settlements", "/trade-settlements"],
+    ["Transactions", "/transactions"],
+  ],
+  [
+    "Cash and bank",
+    ["Bank receipts", "/statement-lines"],
+    ["Bank reconciliation", "/bank-reconciliations"],
+    ["Withdrawals", "/withdrawals"],
+    ["Bank account checks", "/nominated-bank-accounts"],
+  ],
+  [
+    "Custody",
+    ["Custody movements", "/custody-movements"],
+    ["Custodian reconciliation", "/custodian-reconciliations"],
+    ["Transfers", "/transfers"],
+    ["Corporate actions", "/corporate-actions"],
+  ],
+  ["Ledger", ["Adjustments", "/adjustments"], ["Period close", "/period-close"], ["Ledger check", "/ledger-check"]],
+  [
+    "Firm setup",
+    ["Fees", "/fees"],
+    ["Interest rates", "/interest/rates"],
+    ["Advisers", "/advisers"],
+    ["Migration batches", "/migration-batches"],
+  ],
+];
+
+const adviserNav: [string, ...[string, string][]][] = [
+  ["Overview", ["Dashboard", "/dashboard"], ["Reports", "/reports"]],
+  ["Customers and accounts", ["Customers", "/customers"], ["Accounts", "/accounts"], ["Portfolios", "/portfolios"]],
+  ["Trading", ["Orders", "/orders"], ["Rebalances", "/rebalances"], ["Transactions", "/transactions"]],
+  ["Cash and bank", ["Withdrawals", "/withdrawals"]],
+  ["Custody", ["Transfers", "/transfers"], ["Corporate actions", "/corporate-actions"]],
+  ["Firm setup", ["Fees", "/fees"], ["Interest rates", "/interest/rates"]],
+];
+
+/** Each nav group in document order: its label, then the label and the route of each of its links. */
+function shownNav() {
+  return screen
+    .queryAllByRole("group")
+    .map((group) => [
+      group.getAttribute("aria-label"),
+      ...within(group)
+        .queryAllByRole("link")
+        .map((link) => [link.textContent, link.getAttribute("href")]),
+    ]);
+}
+
+describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    localStorage.clear();
+  });
+
+  it("shows a TenantAdmin the seven groups and their 24 items in the order of the spec (NG1; CL1, LC1, F1)", () => {
+    renderShell(user());
+
+    expect(shownNav()).toEqual(adminNav);
+    expect(adminNav.flatMap(([, ...items]) => items)).toHaveLength(24);
+    expect(screen.queryByText("Navigate")).not.toBeInTheDocument();
+    for (const label of adminNav.map(([group]) => group)) {
+      expect(screen.getByText(label)).toBeInTheDocument();
+    }
+    for (const group of screen.getAllByRole("group")) {
+      for (const link of within(group).getAllByRole("link")) {
+        expect(link.querySelector("svg")).not.toBeNull();
+      }
+    }
+  });
+
+  it("shows an Adviser six groups and 13 items, and no Ledger (NG2; F1)", () => {
+    renderShell(user({ role: "adviser", name: "Sam Reed" }));
+
+    expect(shownNav()).toEqual(adviserNav);
+    expect(adviserNav.flatMap(([, ...items]) => items)).toHaveLength(13);
+    expect(screen.queryByText("Ledger")).not.toBeInTheDocument();
+  });
+
+  it("shows a leftover session of another role no group and no item (NG2)", () => {
+    renderShell(user({ role: "systemAdmin", name: "System Admin", tenantId: null, tenantCode: null }), false);
+
+    expect(shownNav()).toEqual([]);
+    expect(screen.queryAllByRole("link")).toEqual([]);
   });
 });
