@@ -1388,3 +1388,78 @@ describe("DashboardPage By customer (net worth parts NP7–NP9)", () => {
     expect(within(rowC).getByText("Not converted")).toHaveClass("text-status-attention-foreground");
   });
 });
+
+function customerEntry(name: string, id: string, ...lines: Line[]) {
+  return { customerId: id, name, currencies: [], folded: foldOf(...lines) };
+}
+
+function withCustomers(byCustomer: ReturnType<typeof customerEntry>[]) {
+  return { ...parts, breakdowns: { ...parts.breakdowns, byCustomer } };
+}
+
+/** The names of the rows of By customer, in the order of the page. */
+function customerNames(section: HTMLElement) {
+  return within(within(section).getByRole("table"))
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => within(row).getByRole("link").textContent);
+}
+
+describe("DashboardPage By customer order and the first 10 (net worth parts NP10, NP11)", () => {
+  beforeEach(stubDashboardBrowser);
+
+  it("ranks the customers by value, then by name and id, and those with nothing folded last by name (NP10)", async () => {
+    renderDashboard(
+      withCustomers([
+        customerEntry("Ada", "id-ada", foldJpy(100)),
+        customerEntry("Bea", "id-bea", foldNzd(100)),
+        customerEntry("Cal", "id-cal", foldJpy(9000)),
+        customerEntry("Dee", "id-dee-2", foldNzd(100)),
+        customerEntry("Dee", "id-dee-1", foldNzd(100)),
+        customerEntry("Eve", "id-eve", foldNzd(500)),
+        customerEntry("Fay", "id-fay", foldNzd(50), foldJpy(1000000)),
+      ]),
+    );
+
+    const section = await sectionOf("By customer");
+    expect(customerNames(section)).toEqual(["Eve", "Bea", "Dee", "Dee", "Fay", "Ada", "Cal"]);
+    const dees = within(section).getAllByRole("link", { name: "Dee" });
+    expect(dees.map((link) => link.getAttribute("href"))).toEqual(["/customers/id-dee-1", "/customers/id-dee-2"]);
+  });
+
+  it("puts Customer A before Customer B in the worked example (NP10)", async () => {
+    renderDashboard(withCustomers([...parts.breakdowns.byCustomer].reverse()));
+
+    expect(customerNames(await sectionOf("By customer"))).toEqual(["Customer A", "Customer B"]);
+  });
+
+  it("shows the first 10 rows and a button that shows every row and then the first 10 again, with no call (NP11)", async () => {
+    const eleven = Array.from({ length: 11 }, (_, index) =>
+      customerEntry(`Customer ${String(index + 1).padStart(2, "0")}`, `id-${index}`, foldNzd(1000 - index)),
+    );
+    const { fetchMock } = renderDashboard(withCustomers(eleven));
+
+    const section = await sectionOf("By customer");
+    expect(customerNames(section)).toHaveLength(10);
+    expect(customerNames(section).at(-1)).toBe("Customer 10");
+    const calls = fetchMock.mock.calls.length;
+
+    fireEvent.click(within(section).getByRole("button", { name: "Show all 11" }));
+    expect(customerNames(section)).toHaveLength(11);
+    expect(customerNames(section).at(-1)).toBe("Customer 11");
+
+    fireEvent.click(within(section).getByRole("button", { name: "Show the first 10" }));
+    expect(customerNames(section)).toHaveLength(10);
+    expect(within(section).getByRole("button", { name: "Show all 11" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.length).toBe(calls);
+  });
+
+  it("has no button with 10 customers or fewer (NP11)", async () => {
+    const ten = Array.from({ length: 10 }, (_, index) => customerEntry(`Customer ${index}`, `id-${index}`, foldNzd(100 + index)));
+    renderDashboard(withCustomers(ten));
+
+    const section = await sectionOf("By customer");
+    expect(customerNames(section)).toHaveLength(10);
+    expect(within(section).queryByRole("button")).not.toBeInTheDocument();
+  });
+});
