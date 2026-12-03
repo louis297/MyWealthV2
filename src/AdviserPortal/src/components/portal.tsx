@@ -182,14 +182,15 @@ export function FilterBar({ children }: { children: ReactNode }) {
 
 /**
  * adviser-portal-control-widths "A row of fields": fields side by side at their own widths, 12 px apart, their
- * controls on one line. A button or a link of the row has the default size and sits on the line of the controls: it is moved
- * down by the height of a label (12 px at line height 1.375) and the 8 px under it (CW8).
+ * controls on one line. A button or a link of the row has the default size and sits on the line of the controls: it
+ * is moved down by the height of a label (12 px at line height 1.375) and the 8 px under it (CW8). Below 640 px a
+ * field is as wide as the row, so a button is on a line of its own and is not moved.
  */
 export function FieldRow({ children }: { children: ReactNode }) {
   return (
     <div
       data-slot="field-row"
-      className="flex flex-wrap items-start gap-3 sm:*:data-[slot=field]:w-auto sm:*:data-[slot=field]:min-w-0 *:not-data-[slot=field]:mt-[calc(0.75rem*1.375+0.5rem)]"
+      className="flex flex-wrap items-start gap-3 sm:*:data-[slot=field]:w-auto sm:*:data-[slot=field]:min-w-0 sm:*:not-data-[slot=field]:mt-[calc(0.75rem*1.375+0.5rem)]"
     >
       {children}
     </div>
