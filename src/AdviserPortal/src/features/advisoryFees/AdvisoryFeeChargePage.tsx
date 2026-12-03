@@ -158,7 +158,7 @@ export function AdvisoryFeeChargePage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Booked at</TableHead>
-                    <TableHead>Amount</TableHead>
+                    <TableHead numeric>Amount</TableHead>
                     <TableHead>
                       <span className="sr-only">Transaction</span>
                     </TableHead>
@@ -170,7 +170,7 @@ export function AdvisoryFeeChargePage() {
                     .map((collection) => (
                       <TableRow key={collection.transactionId}>
                         <TableCell>{formatInstant(collection.bookedAt)}</TableCell>
-                        <TableCell>{money(collection.amount)}</TableCell>
+                        <TableCell numeric>{money(collection.amount)}</TableCell>
                         <TableCell>
                           <Link to={`/transactions/${collection.transactionId}`} className={recordLinkClass}>
                             View the transaction

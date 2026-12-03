@@ -587,10 +587,10 @@ export function AccountDetailPage() {
                   <TableRow>
                     <TableHead>Symbol</TableHead>
                     <TableHead>Name</TableHead>
-                    <TableHead>Quantity</TableHead>
-                    <TableHead>Cost</TableHead>
+                    <TableHead numeric>Quantity</TableHead>
+                    <TableHead numeric>Cost</TableHead>
                     <TableHead>Cost currency</TableHead>
-                    {locked ? <TableHead>Target</TableHead> : null}
+                    {locked ? <TableHead numeric>Target</TableHead> : null}
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -608,16 +608,16 @@ export function AccountDetailPage() {
                     <TableRow key={item.key}>
                       <TableCell>{item.symbol}</TableCell>
                       <TableCell>{item.name}</TableCell>
-                      <TableCell>
+                      <TableCell numeric>
                         {item.quantity}
                         {/* D69: the part live sell orders reserve. */}
                         {item.reserved > 0 ? <p className="text-muted-foreground text-xs">{`${item.reserved} reserved`}</p> : null}
                         {/* in-kind-transfers D86: bought and not settled yet. */}
                         {item.unsettled > 0 ? <p className="text-muted-foreground text-xs">{`${item.unsettled} not settled`}</p> : null}
                       </TableCell>
-                      <TableCell>{item.cost}</TableCell>
+                      <TableCell numeric>{item.cost}</TableCell>
                       <TableCell>{item.costCurrency}</TableCell>
-                      {locked ? <TableCell>{item.target}</TableCell> : null}
+                      {locked ? <TableCell numeric>{item.target}</TableCell> : null}
                     </TableRow>
                   ))}
                 </TableBody>
@@ -641,7 +641,7 @@ export function AccountDetailPage() {
                     <TableHead>Transaction</TableHead>
                     <TableHead>Type</TableHead>
                     <TableHead>Booked at</TableHead>
-                    <TableHead>Amount</TableHead>
+                    <TableHead numeric>Amount</TableHead>
                     <TableHead>
                       <span className="sr-only">Actions</span>
                     </TableHead>
@@ -659,7 +659,7 @@ export function AccountDetailPage() {
                       <TableCell>
                         <BookedAtCell item={item} />
                       </TableCell>
-                      <TableCell>
+                      <TableCell numeric>
                         <ActivityAmount
                           legs={item.cash.filter((leg) => leg.accountId === data.id)}
                           decimalPlaces={currencies.data?.find((currency) => currency.code === data.currency)?.decimalPlaces}

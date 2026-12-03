@@ -104,9 +104,9 @@ export function AdvisoryFeeDays({
             <TableHeader>
               <TableRow>
                 <TableHead>Day</TableHead>
-                <TableHead>Value</TableHead>
-                <TableHead>Rate a year</TableHead>
-                <TableHead>Amount</TableHead>
+                <TableHead numeric>Value</TableHead>
+                <TableHead numeric>Rate a year</TableHead>
+                <TableHead numeric>Amount</TableHead>
                 {chargeId ? null : <TableHead>Billing</TableHead>}
               </TableRow>
             </TableHeader>
@@ -118,7 +118,7 @@ export function AdvisoryFeeDays({
                       {row.date}
                     </Link>
                   </TableCell>
-                  <TableCell>
+                  <TableCell numeric>
                     {formatMoney(row.value, currency, decimalPlaces)}
                     {row.complete ? null : (
                       <span className="text-muted-foreground block text-xs">
@@ -126,12 +126,12 @@ export function AdvisoryFeeDays({
                       </span>
                     )}
                   </TableCell>
-                  <TableCell>
+                  <TableCell numeric>
                     <Link to={`/fees/advisory/${row.scheduleId}`} className={recordLinkClass}>
                       {`${row.ratePercent}%`}
                     </Link>
                   </TableCell>
-                  <TableCell>{row.amount.toFixed(8)}</TableCell>
+                  <TableCell numeric>{row.amount.toFixed(8)}</TableCell>
                   {chargeId ? null : (
                     <TableCell>
                       <BillingCell row={row} accountId={accountId} />

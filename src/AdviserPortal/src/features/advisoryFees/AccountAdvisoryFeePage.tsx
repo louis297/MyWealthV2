@@ -41,12 +41,12 @@ function Charges({ account, decimalPlaces }: { account: Account; decimalPlaces: 
             <TableHeader>
               <TableRow>
                 <TableHead>Period</TableHead>
-                <TableHead>Days</TableHead>
-                <TableHead>Average value</TableHead>
-                <TableHead>Charge</TableHead>
-                <TableHead>Collected</TableHead>
-                <TableHead>Waived</TableHead>
-                <TableHead>Unpaid</TableHead>
+                <TableHead numeric>Days</TableHead>
+                <TableHead numeric>Average value</TableHead>
+                <TableHead numeric>Charge</TableHead>
+                <TableHead numeric>Collected</TableHead>
+                <TableHead numeric>Waived</TableHead>
+                <TableHead numeric>Unpaid</TableHead>
                 <TableHead>Status</TableHead>
               </TableRow>
             </TableHeader>
@@ -58,12 +58,12 @@ function Charges({ account, decimalPlaces }: { account: Account; decimalPlaces: 
                       {`${charge.periodFrom} to ${charge.periodTo}`}
                     </Link>
                   </TableCell>
-                  <TableCell>{charge.days}</TableCell>
-                  <TableCell>{money(charge.averageValue)}</TableCell>
-                  <TableCell>{money(charge.amount)}</TableCell>
-                  <TableCell>{money(charge.collectedAmount)}</TableCell>
-                  <TableCell>{charge.waivedAmount > 0 ? money(charge.waivedAmount) : "—"}</TableCell>
-                  <TableCell>
+                  <TableCell numeric>{charge.days}</TableCell>
+                  <TableCell numeric>{money(charge.averageValue)}</TableCell>
+                  <TableCell numeric>{money(charge.amount)}</TableCell>
+                  <TableCell numeric>{money(charge.collectedAmount)}</TableCell>
+                  <TableCell numeric>{charge.waivedAmount > 0 ? money(charge.waivedAmount) : "—"}</TableCell>
+                  <TableCell numeric>
                     <span className={charge.unpaidAmount > 0 ? "text-destructive font-medium" : undefined}>
                       {money(charge.unpaidAmount)}
                     </span>
