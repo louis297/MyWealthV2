@@ -10,7 +10,8 @@ import { ShareBar } from "@/shared/components/ShareBar";
 import { formatShare, shareFraction } from "@/shared/format/share";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import type { NetWorth } from "@/features/dashboard/dashboardApi";
-import { formatAmount } from "@/shared/format/money";
+import { notFoldedReason } from "@/features/dashboard/valuationText";
+import { formatAmount, formatMoney } from "@/shared/format/money";
 
 /**
  * The tables of the Dashboard under its first row (adviser-portal-dashboard-work-first "Layout", rows 2 to 6). Every
@@ -141,16 +142,28 @@ export function NetWorthView({ data }: { data: NetWorth }) {
                 <TableHead>Symbol</TableHead>
                 <TableHead numeric>Quantity</TableHead>
                 <TableHead numeric>Market value</TableHead>
-                <TableHead>Currency</TableHead>
+                <TableHead numeric>{`In ${reporting}`}</TableHead>
+                {shares ? <TableHead numeric>Share</TableHead> : null}
               </TableRow>
             </TableHeader>
             <TableBody>
+              {/* NP13: in the order sent; the server ranks the holdings and cuts them to 10. */}
               {topHoldings.map((row) => (
                 <TableRow key={row.instrumentId}>
                   <TableCell>{row.symbol}</TableCell>
                   <TableCell numeric>{formatAmount(row.quantity)}</TableCell>
-                  <TableCell numeric>{formatAmount(row.marketValue, places(row.currency))}</TableCell>
-                  <TableCell>{row.currency}</TableCell>
+                  <TableCell numeric>{formatMoney(row.marketValue, row.currency, places(row.currency))}</TableCell>
+                  {row.folded.status === "Folded" && row.folded.value !== null ? (
+                    <>
+                      <TableCell numeric>{formatAmount(row.folded.value, places(reporting))}</TableCell>
+                      {shares ? <TableCell numeric>{formatShare(row.folded.value, data.folded.total)}</TableCell> : null}
+                    </>
+                  ) : (
+                    // NP14: a holding has one currency, so its row says why it is not converted.
+                    <TableCell numeric colSpan={shares ? 2 : 1} className="text-status-attention-foreground">
+                      {`Not converted (${notFoldedReason(row.folded)})`}
+                    </TableCell>
+                  )}
                 </TableRow>
               ))}
             </TableBody>
