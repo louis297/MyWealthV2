@@ -259,7 +259,7 @@ describe("PlaceOrderPage Cash card, the figures of now (PO12, PO17)", () => {
     }));
 
     await screen.findByRole("heading", { name: "Cash" });
-    await within(card("Cash")).findByText("540,000 JPY", { selector: "dd" });
+    await within(card("Cash")).findAllByText("540,000 JPY", { selector: "dd" });
     expect(figures("Cash")).toEqual([
       ["Cash", "540,000 JPY"],
       ["Available", "540,000 JPY"],

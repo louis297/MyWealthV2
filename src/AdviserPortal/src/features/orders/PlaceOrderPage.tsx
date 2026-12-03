@@ -216,7 +216,7 @@ export function PlaceOrderPage() {
         </div>
         <div className="flex flex-col gap-4">
           <AccountCard account={from} />
-          <CashCard />
+          <CashCard account={from} places={places(from.currency)} />
           <HoldingsCard />
         </div>
       </div>
