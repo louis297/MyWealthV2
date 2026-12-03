@@ -5,6 +5,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useGetAccountQuery } from "@/features/accounts/accountsApi";
 import {
   adjustmentStatusLabel,
+  adjustmentStatusTone,
   cashChangeText,
   holdingChangeText,
 } from "@/features/adjustmentRequests/adjustmentRequestLabels";
@@ -58,7 +59,7 @@ export function AdjustmentRequestsTable({ items, compact = false }: { items: Adj
                 <TableCell>{cashChangeText(item.amount, item.currency)}</TableCell>
                 <TableCell>{holdingChangeText(item.security)}</TableCell>
                 <TableCell>
-                  <StatusBadge status={adjustmentStatusLabel(item.status)} />
+                  <StatusBadge status={adjustmentStatusLabel(item.status)} tone={adjustmentStatusTone(item.status)} />
                 </TableCell>
                 <TableCell>{item.requestedBy.name}</TableCell>
               </TableRow>

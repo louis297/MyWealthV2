@@ -7,8 +7,17 @@ export function adjustmentStatusLabel(status: string) {
 }
 
 /** adviser-portal-page-pass "Tones", an adjustment request. */
-export function adjustmentStatusTone(_status: string): StatusTone {
-  return "neutral";
+export function adjustmentStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Requested":
+      return "attention";
+    case "Approved":
+      return "done";
+    case "Rejected":
+      return "failed";
+    default:
+      return "neutral";
+  }
 }
 
 /** D103: the filter values of the Adjustments page. All sends no status. */

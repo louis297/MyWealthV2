@@ -11,14 +11,11 @@ const sources = import.meta.glob<string>(["./features/**/*.tsx", "!./features/**
 
 /** The feature folders the page pass has not reached yet. Each pass removes its folders. */
 const notPassedYet = [
-  "adjustmentRequests",
   "advisers",
   "advisoryFees",
   "fees",
   "interest",
-  "ledgerCheck",
   "migrationBatches",
-  "periodClose",
 ];
 
 function folderOf(file: string): string {
