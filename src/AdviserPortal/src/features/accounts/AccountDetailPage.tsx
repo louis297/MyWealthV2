@@ -18,6 +18,7 @@ import {
   Section,
   SelectField,
   StatusBadge,
+  CustodyTag,
 } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -453,7 +454,9 @@ export function AccountDetailPage() {
         <CardContent>
           <DetailGrid>
             <DetailItem label="Type">{data.type}</DetailItem>
-            <DetailItem label="Custody">{data.custodyMode}</DetailItem>
+            <DetailItem label="Custody">
+              <CustodyTag custodyMode={data.custodyMode} />
+            </DetailItem>
             <DetailItem label="Currency">{data.currency}</DetailItem>
             <DetailItem label="Status">
               <StatusBadge status={data.status} tone={accountStatusTone(data.status)} />

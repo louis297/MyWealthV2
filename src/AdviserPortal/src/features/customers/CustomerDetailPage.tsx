@@ -3,6 +3,7 @@ import { useState } from "react";
 import { Link, useParams } from "react-router";
 import {
   ConflictNotice,
+  CustodyTag,
   DetailGrid,
   DetailItem,
   Muted,
@@ -144,7 +145,9 @@ export function CustomerDetailPage() {
                         </Link>
                       </TableCell>
                       <TableCell>{item.type}</TableCell>
-                      <TableCell>{item.custodyMode}</TableCell>
+                      <TableCell>
+                        <CustodyTag custodyMode={item.custodyMode} />
+                      </TableCell>
                       <TableCell>{item.currency}</TableCell>
                       <TableCell numeric>
                         {formatAmount(item.cashBalance, currencies.data?.find((currency) => currency.code === item.currency)?.decimalPlaces)}
