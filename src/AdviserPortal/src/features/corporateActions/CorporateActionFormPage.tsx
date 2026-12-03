@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { Messages, Page, PageHeading, SelectField, TextField } from "@/components/portal";
+import { FieldRow, FormActions, Messages, Page, PageHeading, SelectField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -135,7 +135,7 @@ export function CorporateActionFormPage() {
               <p className="text-sm">{existing.data ? `Instrument: ${existing.data.instrument.symbol} · ${existing.data.instrument.name}` : ""}</p>
             ) : (
               <div className="flex flex-col gap-2">
-                <TextField id="corporate-action-instrument" label="Instrument" value={search}
+                <TextField id="corporate-action-instrument" width="long" label="Instrument" value={search}
                   placeholder="Search by symbol or name" onChange={(event) => setSearch(event.target.value)} />
                 {chosen ? <p className="text-sm">{`Chosen: ${chosen.symbol} · ${chosen.name}`}</p> : null}
                 <ul aria-label="Instruments" className="flex flex-col gap-1">
@@ -171,39 +171,39 @@ export function CorporateActionFormPage() {
                   <TextField id="corporate-action-credit" label="Imputation credit per share" value={credit}
                     inputMode="decimal" onChange={(event) => setCredit(event.target.value)} />
                 ) : (
-                  <TextField id="corporate-action-foreign-rate" label="Foreign tax rate" value={foreignRate}
+                  <TextField id="corporate-action-foreign-rate" width="short" label="Foreign tax rate" value={foreignRate}
                     inputMode="decimal" onChange={(event) => setForeignRate(event.target.value)} />
                 )}
                 <FieldError messages={fields.imputationcreditpershare ?? fields.foreigntaxratepercent} />
               </>
             ) : (
               <>
-                <div className="flex items-end gap-2">
-                  <TextField id="corporate-action-ratio-new" label="New shares" value={ratioNew}
+                <FieldRow>
+                  <TextField id="corporate-action-ratio-new" width="short" label="New shares" value={ratioNew}
                     inputMode="numeric" onChange={(event) => setRatioNew(event.target.value)} />
-                  <TextField id="corporate-action-ratio-held" label="For every held" value={ratioHeld}
+                  <TextField id="corporate-action-ratio-held" width="short" label="For every held" value={ratioHeld}
                     inputMode="numeric" onChange={(event) => setRatioHeld(event.target.value)} />
-                </div>
+                </FieldRow>
                 {preview ? <p className="text-sm">{preview}</p> : null}
                 <FieldError messages={fields.rationew} />
               </>
             )}
-            <TextField id="corporate-action-ex-date" label="Ex-date" type="date" value={exDate}
+            <TextField id="corporate-action-ex-date" width="short" label="Ex-date" type="date" value={exDate}
               onChange={(event) => setExDate(event.target.value)} />
             <p className="text-muted-foreground text-sm">{isDividend ? dividendExDateHelp : exDateHelp}</p>
             {exDate && exDate < utcToday() ? <p className="text-sm text-status-attention-foreground">{pastExDateWarning}</p> : null}
             <FieldError messages={fields.exdate} />
-            <TextField id="corporate-action-record-date" label="Record date" type="date" value={recordDate}
+            <TextField id="corporate-action-record-date" width="short" label="Record date" type="date" value={recordDate}
               onChange={(event) => setRecordDate(event.target.value)} />
-            <TextField id="corporate-action-payment-date" label="Payment date" type="date" value={paymentDate}
+            <TextField id="corporate-action-payment-date" width="short" label="Payment date" type="date" value={paymentDate}
               onChange={(event) => setPaymentDate(event.target.value)} />
-            <TextField id="corporate-action-memo" label="Memo" value={memo} maxLength={200}
+            <TextField id="corporate-action-memo" width="full" label="Memo" value={memo} maxLength={200}
               onChange={(event) => setMemo(event.target.value)} />
             <FieldError messages={fields.memo} />
             <FieldError messages={fields.status ?? fields.origin} />
-            <div className="flex gap-2">
+            <FormActions>
               <Button type="submit" disabled={creating.isLoading || updating.isLoading}>Save</Button>
-            </div>
+            </FormActions>
           </form>
         </CardContent>
       </Card>

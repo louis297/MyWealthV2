@@ -89,7 +89,7 @@ export function CustodyMovementsPage() {
       <PageHeading title="Custody movements" />
       <Messages messages={messages} />
       <FilterBar>
-        <SelectField id="movements-status" label="Status" className="w-56" value={filter}
+        <SelectField id="movements-status" label="Status" value={filter}
           onChange={(event) => update("status", event.target.value || null)}>
           {Object.entries(movementFilters).map(([value, item]) => (
             <SelectItem key={value} value={value}>

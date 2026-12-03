@@ -304,6 +304,8 @@ describe("Corporate actions (corporate-actions D64–D68)", () => {
         "New shares": "short",
         "For every held": "short",
         "Ex-date": "short",
+        "Record date": "short",
+        "Payment date": "short",
         Memo: "full",
       });
       expect(fieldRows(form)).toEqual([["New shares", "For every held"]]);

@@ -30,7 +30,7 @@ export function TransfersListPage() {
     <Page>
       <PageHeading title="Transfers" />
       <FilterBar>
-        <SelectField id="transfers-status" label="Status" className="w-56" value={filter}
+        <SelectField id="transfers-status" label="Status" value={filter}
           onChange={(event) => update("status", event.target.value || null)}>
           {Object.entries(transferFilters).map(([value, item]) => (
             <SelectItem key={value} value={value}>

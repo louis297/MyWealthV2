@@ -114,7 +114,7 @@ function PayInCash({ action, onMessages }: { action: CorporateAction; onMessages
 
   return (
     <>
-      <Button size="sm" variant="outline" className="w-fit" onClick={() => setOpen(true)}>Pay in cash</Button>
+      <Button size="sm" variant="outline" onClick={() => setOpen(true)}>Pay in cash</Button>
       <NoteDialog
         open={open}
         title="Pay in cash"
