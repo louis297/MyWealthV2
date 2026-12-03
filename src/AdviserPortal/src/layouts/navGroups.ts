@@ -156,7 +156,7 @@ export const navGroups: NavGroup[] = [
       { to: "/fees", label: "Fees", icon: ReceiptIcon, visible: canAccessFees },
       {
         to: "/interest/rates",
-        label: "Interest rates",
+        label: "Interest",
         icon: PercentIcon,
         visible: canAccessInterestRates,
         also: ["/interest/runs"],

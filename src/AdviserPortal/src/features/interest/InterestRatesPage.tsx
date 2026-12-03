@@ -12,7 +12,8 @@ import {
   useGetAllInterestRateSchedulesQuery,
 } from "@/features/interest/interestApi";
 import { inEffectRateMessage, interestRateStateTone, rateBandsText, ratesHelp } from "@/features/interest/interestText";
-import { canManageInterestRates, canReadInterestRuns } from "@/features/session/roles";
+import { InterestTabs } from "@/features/interest/InterestTabs";
+import { canManageInterestRates } from "@/features/session/roles";
 import { problemMessages } from "@/features/statementLines/statementLineLabels";
 import { cn } from "cn";
 
@@ -61,15 +62,10 @@ export function InterestRatesPage() {
   return (
     <Page>
       <PageHeading
-        title="Interest rates"
+        title="Interest"
         description={ratesHelp}
         actions={
           <div className="flex gap-2">
-            {canReadInterestRuns(role) ? (
-              <Link to="/interest/runs" className={cn(buttonVariants({ size: "sm", variant: "outline" }))}>
-                Interest runs
-              </Link>
-            ) : null}
             {manage ? (
               <Link to="/interest/rates/new" className={cn(buttonVariants({ size: "sm" }))}>
                 New rate
@@ -78,6 +74,7 @@ export function InterestRatesPage() {
           </div>
         }
       />
+      <InterestTabs />
       <Messages messages={messages} />
       {data && items.length === 0 ? <Muted>No interest rates yet. Custodial cash earns nothing until a rate starts.</Muted> : null}
       {byCurrency(items).map(({ currency, rows }) => (
