@@ -287,6 +287,13 @@ function cellTexts(table: HTMLElement) {
     .map((row) => [...row.children].map((cell) => cell.textContent));
 }
 
+/** The rows of the currencies: every row but the header and the total row. */
+function currencyRows(table: HTMLElement) {
+  return cellTexts(table)
+    .slice(1)
+    .filter(([first]) => !first?.startsWith("Total"));
+}
+
 function rowOf(table: HTMLElement, code: string) {
   return cellTexts(table).find(([first]) => first === code);
 }
@@ -580,7 +587,7 @@ describe("DashboardPage By currency order and share (work first WF10)", () => {
     const table = await byCurrency();
     await waitFor(() => expect(rowOf(table, "NZD")?.[1]).toBe("1,000.00"));
     // JPY has the longest number and is third: the order is by the value in NZD, not by the amount.
-    expect(cellTexts(table).slice(1).map((row) => [row[0], row[3], row[4], row[5]])).toEqual([
+    expect(currencyRows(table).map((row) => [row[0], row[3], row[4], row[5]])).toEqual([
       ["NZD", "6,000.00", "6,000.00", "69.4%"],
       ["USD", "800.00", "1,385.60", "16.0%"],
       ["JPY", "120,000", "1,260.00", "14.6%"],
@@ -607,7 +614,7 @@ describe("DashboardPage By currency order and share (work first WF10)", () => {
     });
 
     const table = await byCurrency();
-    expect(cellTexts(table).slice(1).map((row) => [row[0], row[5]])).toEqual([
+    expect(currencyRows(table).map((row) => [row[0], row[5]])).toEqual([
       ["NZD", "50.0%"],
       ["USD", "50.0%"],
       ["AUD", "0.0%"],
@@ -631,7 +638,7 @@ describe("DashboardPage By currency order and share (work first WF10)", () => {
     });
 
     const table = await byCurrency();
-    expect(cellTexts(table).slice(1).map((row) => [row[0], row[5]])).toEqual([
+    expect(currencyRows(table).map((row) => [row[0], row[5]])).toEqual([
       ["NZD", "100.0%"],
       ["USD", "<0.1%"],
     ]);
@@ -660,11 +667,115 @@ describe("DashboardPage By currency order and share (work first WF10)", () => {
 
     const table = await byCurrency();
     await waitFor(() => expect(rowOf(table, "NZD")?.[4]).toBe("0.00"));
-    expect(cellTexts(table).slice(1).map((row) => [row[0], row[5]])).toEqual([
+    expect(currencyRows(table).map((row) => [row[0], row[5]])).toEqual([
       ["NZD", ""],
       ["USD", ""],
     ]);
     expect(table.querySelectorAll('[data-slot="share-bar"]')).toHaveLength(0);
+  });
+});
+
+describe("DashboardPage By currency, not converted and total (work first WF11–WF13, D108)", () => {
+  beforeEach(stubDashboardBrowser);
+
+  it("lists a currency that is not folded last, as not converted, with no value and no share (WF11)", async () => {
+    renderDashboard(worked);
+
+    const table = await byCurrency();
+    await waitFor(() => expect(rowOf(table, "NZD")?.[1]).toBe("1,000.00"));
+    expect(currencyRows(table).map((row) => row[0])).toEqual(["NZD", "USD", "JPY", "GBP"]);
+    expect(rowOf(table, "GBP")).toEqual(["GBP", "50.00", "0.00", "50.00", "Not converted (no exchange rate)"]);
+    const note = within(table).getByText("Not converted (no exchange rate)");
+    expect(note).toHaveClass("text-status-attention-foreground");
+    expect(note).toHaveAttribute("colspan", "2");
+    expect(table.querySelectorAll('[data-slot="share-bar"]')).toHaveLength(3);
+  });
+
+  it("orders the currencies that are not folded by code, each with its reason (WF11)", async () => {
+    renderDashboard({
+      ...worked,
+      currencies: [currency("GBP", 50, 0), currency("NZD", 2500, 6000), currency("USD", 800, 0)],
+      folded: folded(false),
+    });
+
+    const table = await byCurrency();
+    await waitFor(() => expect(rowOf(table, "NZD")?.[1]).toBe("2,500.00"));
+    expect(currencyRows(table).map((row) => [row[0], row[4]])).toEqual([
+      ["NZD", "8,500.00"],
+      ["GBP", "Not converted (no exchange rate)"],
+      ["USD", "Not converted (exchange rate too old)"],
+    ]);
+  });
+
+  it("ends with the total at today's rates, under the value column and with no other figure (WF12)", async () => {
+    renderDashboard(workedComplete);
+
+    const table = await byCurrency();
+    await waitFor(() => expect(rowOf(table, "NZD")?.[1]).toBe("1,000.00"));
+    expect(cellTexts(table).at(-1)).toEqual(["Total at today's rates", "8,645.60", ""]);
+    const [label, value] = [...within(table).getAllByRole("row").at(-1)!.children];
+    expect(label).toHaveAttribute("colspan", "4");
+    expect(value).toHaveClass("text-right", "tabular-nums");
+  });
+
+  it("names in the total row the currencies it does not count, by code (WF12)", async () => {
+    renderDashboard(worked);
+
+    const table = await byCurrency();
+    await waitFor(() => expect(rowOf(table, "NZD")?.[1]).toBe("1,000.00"));
+    expect(cellTexts(table).at(-1)).toEqual(["Total at today's rates, not counting GBP", "8,645.60", ""]);
+  });
+
+  it("names every currency the total row does not count (WF12)", async () => {
+    renderDashboard({
+      ...worked,
+      currencies: [currency("GBP", 50, 0), currency("NZD", 2500, 6000), currency("USD", 800, 0)],
+      folded: folded(false),
+    });
+
+    const table = await byCurrency();
+    await waitFor(() => expect(rowOf(table, "NZD")?.[1]).toBe("2,500.00"));
+    expect(cellTexts(table).at(-1)).toEqual(["Total at today's rates, not counting GBP, USD", "8,500.00", ""]);
+  });
+
+  it("spans the label of the total row over the Liabilities column when there is one (WF12, WF13)", async () => {
+    renderDashboard(netWorth);
+
+    const table = await byCurrency();
+    await waitFor(() => expect(rowOf(table, "NZD")?.[1]).toBe("1,000.00"));
+    expect(cellTexts(table).at(-1)).toEqual(["Total at today's rates", "6,024.00", ""]);
+    expect(within(table).getAllByRole("row").at(-1)!.children[0]).toHaveAttribute("colspan", "5");
+  });
+
+  it("has no value column, no share column and no total row when the only currency is the reporting currency (WF13)", async () => {
+    renderDashboard(nzdOnly);
+
+    const table = await byCurrency();
+    await waitFor(() => expect(rowOf(table, "NZD")?.[1]).toBe("1,000.00"));
+    expect(cellTexts(table)).toEqual([
+      ["Currency", "Cash", "Holdings", "Net"],
+      ["NZD", "1,000.00", "5,000.00", "6,000.00"],
+    ]);
+    expect(screen.queryByText(/Total at today's rates/)).not.toBeInTheDocument();
+    expect(table.querySelectorAll('[data-slot="share-bar"]')).toHaveLength(0);
+    // The card still shows the total.
+    expect(within(await netWorthCard()).getByText("6,000.00 NZD")).toBeInTheDocument();
+  });
+
+  it("keeps the value column for one currency that is not the reporting currency (WF13)", async () => {
+    renderDashboard({
+      ...worked,
+      currencies: [currency("USD", 300, 500)],
+      folded: { currency: "NZD", total: 1385.6, complete: true, currencies: [worked.folded.currencies[3]] },
+    });
+
+    const table = await byCurrency();
+    await waitFor(() => expect(rowOf(table, "USD")?.[1]).toBe("300.00"));
+    expect(cellTexts(table)).toEqual([
+      ["Currency", "Cash", "Holdings", "Net", "In NZD", "Share of net worth"],
+      ["USD", "300.00", "500.00", "800.00", "1,385.60", "100.0%"],
+      ["Total at today's rates", "1,385.60", ""],
+    ]);
   });
 });
 
