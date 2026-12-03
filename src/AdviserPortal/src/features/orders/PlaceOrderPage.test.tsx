@@ -307,7 +307,7 @@ describe("PlaceOrderPage instrument list (PO3–PO5, PO18)", () => {
     expect([...calls].sort()).toEqual([
       `GET /api/accounts/${accountId}`,
       `GET /api/accounts/${accountId}/holdings`,
-      "GET /api/currencies",
+      "GET /api/currencies?enabledOnly=true",
       "GET /api/instruments?enabledOnly=true&page=1&pageSize=100",
       "POST /api/orders",
       "POST /api/orders/preview",

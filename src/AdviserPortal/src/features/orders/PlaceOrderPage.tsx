@@ -1,12 +1,12 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { Messages, Muted, Page, PageHeading, SegmentedField, SelectField, TextField } from "@/components/portal";
+import { Messages, Muted, Page, PageHeading, SegmentedField, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { SelectItem } from "@/components/ui/select";
 import { useGetAccountHoldingsQuery, useGetAccountQuery } from "@/features/accounts/accountsApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { useGetInstrumentsQuery } from "@/features/instruments/instrumentsApi";
+import { InstrumentField, type InstrumentRow } from "@/features/orders/InstrumentField";
 import { shortDay } from "@/features/orders/orderLabels";
 import { type OrderPreview, useLazyPreviewOrderQuery, usePlaceOrderMutation } from "@/features/orders/ordersApi";
 import { problemMessages } from "@/features/statementLines/statementLineLabels";
@@ -90,11 +90,22 @@ export function PlaceOrderPage() {
 
   const from = account.data;
   const places = (code: string) => currencies.data?.find((item) => item.code === code)?.decimalPlaces;
-  const needle = search.trim().toLowerCase();
-  const catalog = (instruments.data?.items ?? []).filter(
-    (item) => needle === "" || item.id === instrumentId || `${item.symbol} ${item.name}`.toLowerCase().includes(needle),
-  );
   const held = holdings.data?.items ?? [];
+  const rows: InstrumentRow[] = side === "Buy"
+    ? (instruments.data?.items ?? []).map((item) => ({
+      id: item.id,
+      symbol: item.symbol,
+      name: item.name,
+      // orders R9: an order buys in the account's currency only.
+      note: item.quoteCurrency === from.currency ? item.quoteCurrency : `Quoted in ${item.quoteCurrency}`,
+      disabled: item.quoteCurrency !== from.currency,
+    }))
+    : held.map((item) => ({
+      id: item.instrumentId,
+      symbol: item.symbol,
+      name: item.name,
+      note: `${item.availableQuantity ?? item.quantity} available`,
+    }));
 
   function change(apply: () => void) {
     apply();
@@ -139,28 +150,9 @@ export function PlaceOrderPage() {
           <form className="flex flex-col gap-4" onSubmit={(event: FormEvent) => { event.preventDefault(); setReviewing(true); }}>
             <SegmentedField id="order-side" label="Side" value={side} options={sides}
               onChange={(next) => change(() => { setSide(next); setInstrumentId(""); setSearch(""); })} />
-            {side === "Buy" ? (
-              <TextField id="order-instrument-search" label="Search instruments" value={search}
-                onChange={(event) => setSearch(event.target.value)} />
-            ) : null}
-            <SelectField id="order-instrument" label="Instrument" value={instrumentId} required
-              onChange={(event) => change(() => setInstrumentId(event.target.value))}>
-              <SelectItem value="">Select an instrument</SelectItem>
-              {side === "Buy"
-                ? catalog.map((item) => (
-                  // orders R9: an order buys in the account's currency only.
-                  <SelectItem key={item.id} value={item.id} disabled={item.quoteCurrency !== from.currency}>
-                    {item.quoteCurrency === from.currency
-                      ? `${item.symbol} ${item.name}`
-                      : `${item.symbol} ${item.name} (Quoted in ${item.quoteCurrency})`}
-                  </SelectItem>
-                ))
-                : held.map((item) => (
-                  <SelectItem key={item.instrumentId} value={item.instrumentId}>
-                    {`${item.symbol} ${item.name} (${item.availableQuantity ?? item.quantity} available)`}
-                  </SelectItem>
-                ))}
-            </SelectField>
+            <InstrumentField rows={rows} text={search} onTextChange={setSearch} value={instrumentId}
+              onChoose={(id) => change(() => setInstrumentId(id))}
+              empty={side === "Sell" ? "This account has no holdings to sell." : undefined} />
             <FieldError messages={fields.instrumentid} />
             <TextField id="order-quantity" label="Quantity" inputMode="decimal" value={quantity} required
               onChange={(event) => change(() => setQuantity(event.target.value))} />
