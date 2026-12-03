@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link } from "react-router";
-import { Messages, Muted, Page, PageHeading, recordLinkClass, Section, TextField } from "@/components/portal";
+import { FormActions, Messages, Muted, Page, PageHeading, recordLinkClass, Section, TextField } from "@/components/portal";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -243,7 +243,7 @@ export function PeriodClosePage() {
               </Muted>
             ) : null}
             {current && floor === null ? (
-              <Button type="button" variant="outline" size="sm" className="self-start" onClick={() => setRemoving(true)}>
+              <Button type="button" variant="outline" size="sm" onClick={() => setRemoving(true)}>
                 Remove the close date
               </Button>
             ) : null}
@@ -262,6 +262,7 @@ export function PeriodClosePage() {
             <div className="flex flex-col gap-2">
               <TextField
                 id="period-close-date"
+                width="short"
                 label="Close through"
                 type="date"
                 max={latest}
@@ -289,6 +290,7 @@ export function PeriodClosePage() {
             <div className="flex flex-col gap-2">
               <TextField
                 id="period-close-note"
+                width="full"
                 label={noteLabel}
                 value={note}
                 aria-describedby="period-close-note-error"
@@ -312,19 +314,21 @@ export function PeriodClosePage() {
                     {`The valuation run then stores the closed days of External accounts, next at ${nextValuationRunText()}. After that the close date cannot be moved back before those days.`}
                   </p>
                 ) : null}
-                <div className="flex gap-2">
+                <FormActions>
                   <Button type="button" disabled={isLoading} onClick={() => void onConfirm()}>
                     Confirm
                   </Button>
                   <Button type="button" variant="outline" disabled={isLoading} onClick={() => setReviewing(false)}>
                     Edit
                   </Button>
-                </div>
+                </FormActions>
               </div>
             ) : (
-              <Button type="button" className="self-start" onClick={onReview}>
-                Review
-              </Button>
+              <FormActions>
+                <Button type="button" onClick={onReview}>
+                  Review
+                </Button>
+              </FormActions>
             )}
             <Muted>
               {/* Stored days SD13: a firm with an External account is told when a close can still be undone. */}

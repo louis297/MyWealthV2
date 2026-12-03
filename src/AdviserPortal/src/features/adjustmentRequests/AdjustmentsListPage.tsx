@@ -40,7 +40,7 @@ export function AdjustmentsListPage() {
     <Page>
       <PageHeading title="Adjustments" />
       <FilterBar>
-        <SelectField id="adjustments-status" label="Status" className="w-56" value={filter}
+        <SelectField id="adjustments-status" label="Status" value={filter}
           onChange={(event) => update("status", event.target.value || null)}>
           {Object.entries(adjustmentFilters).map(([value, item]) => (
             <SelectItem key={value} value={value}>
