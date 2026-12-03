@@ -70,6 +70,10 @@ public static class RichSeed
 
             logger.LogInformation("Rich seed: seed {Seed}, scale {Scale}", settings.Seed, settings.Scale);
 
+            // Rich-seed-outside-development R4, R5: what the seed stands on, written only where missing.
+            await EnsureBaseAsync(services, checks.Password!, cancellationToken);
+            logger.LogInformation("Rich seed: seed base done, the demo seed, its people and the firm settings");
+
             var people = RichSeedPeople.Plan(settings);
             var directory = await RichSeedPeopleStep.RunAsync(services, people, checks.Password!, cancellationToken);
             logger.LogInformation(
@@ -114,8 +118,23 @@ public static class RichSeed
     /// Rich-seed-outside-development R4–R7: the demo seed, in its own transaction, then the people and firm settings of
     /// the seed base with <paramref name="password"/>. Each writes only what is missing.
     /// </summary>
-    public static Task EnsureBaseAsync(IServiceProvider services, string password, CancellationToken cancellationToken) =>
-        Task.CompletedTask;
+    public static async Task EnsureBaseAsync(IServiceProvider services, string password, CancellationToken cancellationToken)
+    {
+        await using (var scope = services.CreateAsyncScope())
+        {
+            await DemoTenantSeed.RunAsync(scope.ServiceProvider, cancellationToken);
+        }
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            await SeedBase.EnsurePeopleAsync(scope.ServiceProvider, password, cancellationToken);
+        }
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            await SeedBase.EnsureFirmSettingsAsync(scope.ServiceProvider, cancellationToken);
+        }
+    }
 
     private static async Task<bool> IsSeededAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
