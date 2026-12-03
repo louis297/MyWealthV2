@@ -15,6 +15,7 @@ related:
   - ../adviser-portal/adviser-portal-advisory-fees.md
   - ../adviser-portal/frontend-conventions.md
   - ../customer-portal/customer-portal.md
+  - ../features/net-worth-breakdown-fold.md
   - ../features/net-worth.md
   - ../features/valuation-history.md
   - ../features/custody-mode-grouping.md
@@ -164,6 +165,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Decided:** an entry that is partly folded, an unpriced holding and the rank of a holding that is not folded (Q10).
 - **Also decide:** the limit on `topHoldings` (Q10 leaves the number to the spec); whether the Customer route gets the same fields (recommended: yes, it is the same reader); whether a share is sent or worked out by the page (recommended: the page divides two values the server sent).
 - **Amends:** net-worth (R6, Out, §8.1, "Breakdown sort"), custody-mode-grouping, valuation-history (R14, R15), api-design.
+- **Spec:** [net-worth-breakdown-fold.md](../features/net-worth-breakdown-fold.md), in `review` (2026-12-03). It proposes: a `folded` on each entry of `byCustomer`, `byAccountType` and `byCustodyMode`, in the shape and by the rules of the top-level `folded`, over the entry's net per currency; a `folded` `{ status, fx, value }` on each item of `topHoldings`; one rate row per currency for the whole read, so that a currency is converted everywhere in the response or nowhere; `topHoldings` ranked by the value in the reporting currency, the holdings that are not folded after the folded ones, and cut to 10; no limit and no new sort on the other breakdowns; no route, parameter, permission, script or Domain type. It answers "Also decide" as recommended: the limit is 10, the Customer route gets the same fields, and no share is sent. It refines Q10 in two places: a holding with no price has a value only when its currency is folded, and the holdings that are not folded are ranked by currency code and then by market value, so that amounts of two currencies are never ranked against each other. Its "Found while writing" says what a reader of the plan should know: each entry is rounded on its own, so the entries of a breakdown add up to the total only to within a minor unit; and both portals show `topHoldings` in the order sent, so the new order and the cut reach the Adviser Portal Dashboard and the Customer Portal Dashboard when UI4 lands, before UI5.
 
 ### UI5. Dashboard: net worth in two parts, customers and holdings
 
@@ -270,7 +272,7 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 | 1 | UI1 visual language | Portal | — | [adviser-portal-visual-language](../adviser-portal/adviser-portal-visual-language.md) | accepted and landed 2026-12-03 |
 | 2 | UI2 nav groups | Portal | — | [adviser-portal-nav-groups](../adviser-portal/adviser-portal-nav-groups.md) | accepted and landed 2026-12-03 |
 | 3 | UI3 Dashboard: work first and comparable currencies | Portal | "Exact widget layout and empty states" (Dashboard contract, "Still open") | [adviser-portal-dashboard-work-first](../adviser-portal/adviser-portal-dashboard-work-first.md) | accepted and landed 2026-12-03 |
-| 4 | UI4 fold of the breakdowns | Feature Spec | "An FX fold of the breakdowns" (net-worth, Out); "Top-N limits on breakdowns" (Dashboard contract, "Still open") | — | not opened |
+| 4 | UI4 fold of the breakdowns | Feature Spec | "An FX fold of the breakdowns" (net-worth, Out); "Top-N limits on breakdowns" (Dashboard contract, "Still open") | [net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) | in review 2026-12-03 |
 | 5 | UI5 Dashboard: net worth in two parts, customers and holdings | Portal | — | — | not opened |
 | 6 | UI7 Place order page | Portal | — | — | not opened |
 | 7 | UI6 accounts list | Portal, with a small amendment of accounts | — | — | not opened |
@@ -288,11 +290,11 @@ UI7 is before UI6 because it needs no server change.
 | [adviser-portal/frontend-conventions.md](../adviser-portal/frontend-conventions.md) | "Style" points to the visual language | UI1 |
 | [adviser-portal/adviser-portal.md](../adviser-portal/adviser-portal.md) | The shell: the nav in groups; Profile (Q4) | UI2 |
 | [adviser-portal/adviser-portal-visual-language.md](../adviser-portal/adviser-portal-visual-language.md) | "Type and measures": the key figure and the share bar | UI3 |
-| [adviser-portal/adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) | The rows that place a nav item (UI2); D2, D24, D107, D108, "Current slice" and "Still open" (UI3); D3, D4, D24, D25 (UI5); D6 (UI6); D70 (UI7) | UI2, UI3, UI5, UI6, UI7 |
+| [adviser-portal/adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) | The rows that place a nav item (UI2); D2, D24, D107, D108, "Current slice" and "Still open" (UI3); D3 for the order and the limit of the top holdings, and "Still open" (UI4); D3, D4, D24, D25 (UI5); D6 (UI6); D70 (UI7) | UI2, UI3, UI4, UI5, UI6, UI7 |
 | [adviser-portal-period-close.md](../adviser-portal/adviser-portal-period-close.md), [adviser-portal-ledger-check.md](../adviser-portal/adviser-portal-ledger-check.md), [adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md), [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), [adviser-portal-fees.md](../adviser-portal/adviser-portal-fees.md), [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | The place of their nav item; FA29 on the accounts list (UI6) | UI2, UI6 |
-| [features/net-worth.md](../features/net-worth.md), [features/valuation-history.md](../features/valuation-history.md), [features/custody-mode-grouping.md](../features/custody-mode-grouping.md) | The fold of the breakdowns; the sort of `topHoldings` | UI4 |
+| [features/net-worth.md](../features/net-worth.md), [features/valuation-history.md](../features/valuation-history.md), [features/custody-mode-grouping.md](../features/custody-mode-grouping.md) | The fold of the breakdowns; the sort and the limit of `topHoldings` | UI4 |
 | [features/accounts.md](../features/accounts.md) | The customer's name on a list item (Q12); a custody mode filter if there is none | UI6 |
-| [customer-portal/customer-portal.md](../customer-portal/customer-portal.md) | Only if the Customer route's new fields are shown (UI5), or with UI9 | UI5, UI9 |
+| [customer-portal/customer-portal.md](../customer-portal/customer-portal.md) | The order and the limit of the top holdings on its Dashboard, which shows the list as sent (UI4). Its pages only if the Customer route's new fields are shown (UI5), or with UI9 | UI4, UI5, UI9 |
 | [api-design.md](../api-design.md), [glossary.md](../glossary.md) | With each spec | all |
 | [README.md](../README.md), [adviser-portal/README.md](../adviser-portal/README.md) | Point here, and name each spec when it is accepted | now, each item |
 
