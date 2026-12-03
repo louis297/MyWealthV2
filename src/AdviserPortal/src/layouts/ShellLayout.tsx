@@ -18,7 +18,9 @@ import {
   SidebarMenuItem,
   SidebarProvider,
   SidebarRail,
+  SidebarSeparator,
   SidebarTrigger,
+  useSidebar,
 } from "@/components/ui/sidebar";
 import { startEndSession } from "@/features/session/session";
 import {
@@ -129,6 +131,9 @@ function ShellNav({
   counts: Record<NavCount, number | undefined>;
 }) {
   const [folded, setFolded] = useState(readFoldedNavGroups);
+  const sidebar = useSidebar();
+  // NG8: the rail has no group labels, so it shows every item whatever is folded. The sheet of a narrow window is the full nav.
+  const rail = sidebar.state === "collapsed" && !sidebar.isMobile;
 
   function toggle(id: string) {
     const next = folded.includes(id) ? folded.filter((other) => other !== id) : [...folded, id];
@@ -136,33 +141,37 @@ function ShellNav({
     writeFoldedNavGroups(next);
   }
 
-  return visibleNavGroups(role).map((group) => {
+  return visibleNavGroups(role).map((group, index) => {
     // NG5: the group of the current page is open whatever is kept, and its label does not fold it.
     const holdsCurrent = group.items.some((item) => isCurrentNavItem(item, pathname));
-    const open = holdsCurrent || !folded.includes(group.id);
+    const open = rail || holdsCurrent || !folded.includes(group.id);
     const listId = `nav-group-${group.id}`;
     // NG7: a folded group shows the sum of the counts of its items; an open one shows none, its items do.
     const sum = group.items.reduce((total, item) => total + ((item.count && counts[item.count]) || 0), 0);
     return (
       <SidebarGroup key={group.id} role="group" aria-label={group.label}>
-        <SidebarGroupLabel
-          render={<button type="button" />}
-          aria-expanded={open}
-          aria-controls={listId}
-          aria-disabled={holdsCurrent || undefined}
-          onClick={holdsCurrent ? undefined : () => toggle(group.id)}
-          className="w-full justify-between gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-disabled:cursor-default aria-disabled:hover:bg-transparent aria-disabled:hover:text-sidebar-foreground/70"
-        >
-          <span className="truncate">{group.label}</span>
-          {!open && sum > 0 ? (
-            <Badge variant="count" className="ml-auto">
-              {sum}
-            </Badge>
-          ) : null}
-          <ChevronDownIcon
-            className={cn("transition-transform", open ? null : "-rotate-90", holdsCurrent ? "opacity-40" : null)}
-          />
-        </SidebarGroupLabel>
+        {rail ? (
+          index > 0 ? <SidebarSeparator className="mx-0 mb-2" /> : null
+        ) : (
+          <SidebarGroupLabel
+            render={<button type="button" />}
+            aria-expanded={open}
+            aria-controls={listId}
+            aria-disabled={holdsCurrent || undefined}
+            onClick={holdsCurrent ? undefined : () => toggle(group.id)}
+            className="w-full justify-between gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-disabled:cursor-default aria-disabled:hover:bg-transparent aria-disabled:hover:text-sidebar-foreground/70"
+          >
+            <span className="truncate">{group.label}</span>
+            {!open && sum > 0 ? (
+              <Badge variant="count" className="ml-auto">
+                {sum}
+              </Badge>
+            ) : null}
+            <ChevronDownIcon
+              className={cn("transition-transform", open ? null : "-rotate-90", holdsCurrent ? "opacity-40" : null)}
+            />
+          </SidebarGroupLabel>
+        )}
         <SidebarGroupContent id={listId} hidden={!open}>
           {open ? (
             <SidebarMenu>
@@ -179,8 +188,8 @@ function ShellNav({
                     >
                       <Icon />
                       <span>{item.label}</span>
-                      {count ? (
-                        <Badge variant="count" className="ml-auto group-data-[collapsible=icon]:hidden">
+                      {count && !rail ? (
+                        <Badge variant="count" className="ml-auto">
                           {count}
                         </Badge>
                       ) : null}
