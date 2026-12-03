@@ -214,7 +214,7 @@ After a pass the Adviser Portal suite is green and the forms and lists of the gr
 | 2 Customers and accounts | 2026-12-04 |
 | 3 Trading | 2026-12-04 |
 | 4 Cash and bank | 2026-12-04 |
-| 5 Custody | — |
+| 5 Custody | 2026-12-04 |
 | 6 Ledger | — |
 | 7 Firm setup | — |
 
