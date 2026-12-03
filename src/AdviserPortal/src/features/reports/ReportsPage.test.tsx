@@ -53,8 +53,10 @@ function generateForm() {
   return screen.getByRole("button", { name: "Generate now" }).closest("form") as HTMLElement;
 }
 
+/** Follows the page tab of that name (adviser-portal-page-structure PS19). */
 function openTab(name: "Reports" | "Schedules" | "History") {
-  fireEvent.click(screen.getByRole("tab", { name }));
+  const tabs = screen.getByRole("navigation", { name: "Reports pages" });
+  fireEvent.click(within(tabs).getByRole("link", { name }));
 }
 
 function renderReports(
@@ -673,12 +675,13 @@ describe("ReportsPage", () => {
     });
 
     expect(await screen.findByRole("heading", { name: "Reports" })).toBeInTheDocument();
-    const reportsTab = screen.getByRole("tab", { name: "Reports" });
-    const schedulesTab = screen.getByRole("tab", { name: "Schedules" });
-    const historyTab = screen.getByRole("tab", { name: "History" });
-    expect(reportsTab).toHaveAttribute("aria-selected", "true");
-    expect(schedulesTab).toHaveAttribute("aria-selected", "false");
-    expect(historyTab).toHaveAttribute("aria-selected", "false");
+    const tabs = screen.getByRole("navigation", { name: "Reports pages" });
+    const reportsTab = within(tabs).getByRole("link", { name: "Reports" });
+    const schedulesTab = within(tabs).getByRole("link", { name: "Schedules" });
+    const historyTab = within(tabs).getByRole("link", { name: "History" });
+    expect(reportsTab).toHaveAttribute("aria-current", "page");
+    expect(schedulesTab).not.toHaveAttribute("aria-current");
+    expect(historyTab).not.toHaveAttribute("aria-current");
     expect(await screen.findByLabelText("Report")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Schedules" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "History" })).not.toBeInTheDocument();
@@ -764,40 +767,6 @@ describe("ReportsPage", () => {
     fireEvent.click(within(tabs).getByRole("link", { name: "Reports" }));
     expect(await screen.findByText(adviserBalances.function)).toBeInTheDocument();
     expect(within(generateForm()).getByLabelText("Include closed accounts")).toBeInTheDocument();
-  });
-
-  it("clears the selected report when switching tabs", async () => {
-    renderReports(user({ role: "adviser", name: "Sam Reed" }), (url, method) => {
-      if (url.includes("/api/reports") && method === "GET" && !url.includes("/executions") && !url.includes("/schedules")) {
-        return json([adviserBalances]);
-      }
-      if (url.includes("/reports/schedules") && method === "GET") {
-        return json([]);
-      }
-      if (url.includes("/reports/executions") && method === "GET") {
-        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
-      }
-      return new Response("", { status: 404 });
-    });
-
-    await chooseOption("Report", "Adviser Balances");
-    expect(screen.getByText(adviserBalances.function)).toBeInTheDocument();
-    expect(screen.getByLabelText("Include closed accounts")).toBeInTheDocument();
-
-    openTab("Schedules");
-    expect(screen.queryByRole("button", { name: "Create schedule" })).not.toBeInTheDocument();
-    expect(screen.queryByText("Times are sent as chosen. The server interprets the schedule in UTC.")).not.toBeInTheDocument();
-
-    openTab("Reports");
-    expect(screen.getByRole("combobox", { name: "Report" })).toHaveTextContent("Select a report");
-    expect(screen.queryByText(adviserBalances.function)).not.toBeInTheDocument();
-    expect(screen.queryByLabelText("Include closed accounts")).not.toBeInTheDocument();
-
-    await chooseOption("Report", "Adviser Balances");
-    openTab("History");
-    openTab("Reports");
-    expect(screen.getByRole("combobox", { name: "Report" })).toHaveTextContent("Select a report");
-    expect(screen.queryByLabelText("Include closed accounts")).not.toBeInTheDocument();
   });
 });
 

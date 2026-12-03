@@ -11,7 +11,7 @@ const sources = import.meta.glob<string>(["./features/**/*.tsx", "!./features/**
 });
 
 /** The sources of the cuts that have not landed yet, each with the tab row or the navigation it still draws. */
-const notMovedYet = ["./features/accounts/AccountDetailPage.tsx", "./features/reports/ReportsPage.tsx"];
+const notMovedYet = ["./features/accounts/AccountDetailPage.tsx"];
 
 /** What draws a tab row or a navigation: the tabs of the ui kit, a NavLink, a nav element, a tab role. */
 const tabRow = /@\/components\/ui\/tabs|\bNavLink\b|<nav\b|role=["']tab(?:list)?["']/g;

@@ -33,7 +33,7 @@ import { InterestRunsPage } from "@/features/interest/InterestRunsPage";
 import { CreatePortfolioPage } from "@/features/portfolios/CreatePortfolioPage";
 import { PortfolioDetailPage } from "@/features/portfolios/PortfolioDetailPage";
 import { PortfoliosListPage } from "@/features/portfolios/PortfoliosListPage";
-import { ReportsPage } from "@/features/reports/ReportsPage";
+import { ReportsHistoryTab, ReportsPage, ReportsRunTab, ReportsSchedulesTab } from "@/features/reports/ReportsPage";
 import { CreateAdjustmentPage } from "@/features/transactions/CreateAdjustmentPage";
 import { CreateFxConversionPage } from "@/features/transactions/CreateFxConversionPage";
 import { CreateInternalTransferPage } from "@/features/transactions/CreateInternalTransferPage";
@@ -101,7 +101,16 @@ export const appRoutes: RouteObject[] = [
           {
             path: "/reports",
             element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
-            children: [{ index: true, element: <ReportsPage /> }],
+            children: [
+              {
+                element: <ReportsPage />,
+                children: [
+                  { index: true, element: <ReportsRunTab /> },
+                  { path: "schedules", element: <ReportsSchedulesTab /> },
+                  { path: "history", element: <ReportsHistoryTab /> },
+                ],
+              },
+            ],
           },
           {
             path: "/portfolios",
