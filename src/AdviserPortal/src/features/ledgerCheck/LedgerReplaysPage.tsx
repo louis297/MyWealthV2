@@ -100,10 +100,10 @@ export function LedgerReplaysPage() {
                     <TableHead>By</TableHead>
                     <TableHead>Account</TableHead>
                     <TableHead>Instrument</TableHead>
-                    <TableHead>Quantity</TableHead>
-                    <TableHead>Cost before</TableHead>
-                    <TableHead>Cost after</TableHead>
-                    <TableHead>Restated legs</TableHead>
+                    <TableHead numeric>Quantity</TableHead>
+                    <TableHead numeric>Cost before</TableHead>
+                    <TableHead numeric>Cost after</TableHead>
+                    <TableHead numeric>Restated legs</TableHead>
                     <TableHead />
                   </TableRow>
                 </TableHeader>
@@ -122,10 +122,10 @@ export function LedgerReplaysPage() {
                         <span className="block text-xs text-muted-foreground">{record.account.custodyMode}</span>
                       </TableCell>
                       <TableCell>{record.instrument.symbol}</TableCell>
-                      <TableCell>{quantity(record.quantity)}</TableCell>
-                      <TableCell>{money(record.costBefore, record.costCurrency)}</TableCell>
-                      <TableCell>{money(record.costAfter, record.costCurrency)}</TableCell>
-                      <TableCell>{record.restatedLegs}</TableCell>
+                      <TableCell numeric>{quantity(record.quantity)}</TableCell>
+                      <TableCell numeric>{money(record.costBefore, record.costCurrency)}</TableCell>
+                      <TableCell numeric>{money(record.costAfter, record.costCurrency)}</TableCell>
+                      <TableCell numeric>{record.restatedLegs}</TableCell>
                       <TableCell>
                         <Link to={`/ledger-replays/${record.id}`} className={recordLinkClass}>
                           Open

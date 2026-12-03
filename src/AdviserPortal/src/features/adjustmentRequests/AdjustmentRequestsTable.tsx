@@ -31,7 +31,7 @@ export function AdjustmentRequestsTable({ items, compact = false }: { items: Adj
               {compact ? null : <TableHead>Customer</TableHead>}
               {compact ? null : <TableHead>Account</TableHead>}
               <TableHead>Reason</TableHead>
-              <TableHead>Cash</TableHead>
+              <TableHead numeric>Cash</TableHead>
               <TableHead>Holding</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Requested by</TableHead>
@@ -56,7 +56,7 @@ export function AdjustmentRequestsTable({ items, compact = false }: { items: Adj
                   </TableCell>
                 )}
                 <TableCell>{adjustmentReasonLabel(item.reason)}</TableCell>
-                <TableCell>{cashChangeText(item.amount, item.currency)}</TableCell>
+                <TableCell numeric>{cashChangeText(item.amount, item.currency)}</TableCell>
                 <TableCell>{holdingChangeText(item.security)}</TableCell>
                 <TableCell>
                   <StatusBadge status={adjustmentStatusLabel(item.status)} tone={adjustmentStatusTone(item.status)} />
