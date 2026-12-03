@@ -10,9 +10,6 @@ const sources = import.meta.glob<string>(["./features/**/*.tsx", "!./features/**
   eager: true,
 });
 
-/** The sources of the cuts that have not landed yet, each with the tab row or the navigation it still draws. */
-const notMovedYet = ["./features/accounts/AccountDetailPage.tsx"];
-
 /** What draws a tab row or a navigation: the tabs of the ui kit, a NavLink, a nav element, a tab role. */
 const tabRow = /@\/components\/ui\/tabs|\bNavLink\b|<nav\b|role=["']tab(?:list)?["']/g;
 
@@ -43,14 +40,8 @@ describe("feature code draws no tab row of its own (PS2)", () => {
     expect(tabRowsDrawn("x.tsx", text)).toEqual(["x.tsx:1", "x.tsx:2", "x.tsx:3", "x.tsx:4"]);
   });
 
-  it("finds no tab row in feature code, but in the sources of the cuts not landed yet", () => {
-    const found = Object.entries(sources)
-      .filter(([file]) => !notMovedYet.includes(file))
-      .flatMap(([file, text]) => tabRowsDrawn(file, text));
+  it("finds no tab row in feature code", () => {
+    const found = Object.entries(sources).flatMap(([file, text]) => tabRowsDrawn(file, text));
     expect(found).toEqual([]);
-  });
-
-  it("lists as not moved only a source that still draws a tab row", () => {
-    expect(notMovedYet.filter((file) => tabRowsDrawn(file, sources[file] ?? "").length === 0)).toEqual([]);
   });
 });

@@ -392,9 +392,7 @@ describe("Account page with orders (orders D69, D74)", () => {
   it("shows the cash figures, the reserved quantity, the open orders and Place order", async () => {
     const { requests } = renderFees(me, routes, `/accounts/${accountId}`, serve);
 
-    expect(await screen.findByRole("link", { name: "Place order" })).toHaveAttribute("href", `/accounts/${accountId}/order`);
-    expect(screen.queryByRole("link", { name: "Buy" })).not.toBeInTheDocument();
-    expect(screen.queryByRole("link", { name: "Sell" })).not.toBeInTheDocument();
+    await screen.findByText("Reserved", { selector: "dt" });
     for (const [label, value] of [
       ["Reserved", "1,055.25 USD"], ["Available", "5,144.75 USD"], ["Not settled", "2,000.00 USD"], ["Available to withdraw", "3,144.75 USD"],
     ]) {
@@ -407,6 +405,10 @@ describe("Account page with orders (orders D69, D74)", () => {
     expect(list.searchParams.get("accountId")).toBe(accountId);
     // D74: a fill that has not settled, and no hand reverse of it.
     await openAccountTab("Holdings");
+    // Page structure "Actions": Place order is on the tab Holdings, and no hand Buy or Sell is offered.
+    expect(await screen.findByRole("link", { name: "Place order" })).toHaveAttribute("href", `/accounts/${accountId}/order`);
+    expect(screen.queryByRole("link", { name: "Buy" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Sell" })).not.toBeInTheDocument();
     expect(within(await screen.findByRole("table", { name: "Holdings" })).getByText("40 reserved")).toBeInTheDocument();
     await openAccountTab("Activity");
     const activity = await screen.findByRole("table", { name: "Activity" });

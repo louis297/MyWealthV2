@@ -70,6 +70,34 @@ const currencyCatalog = [
   { code: "USD", name: "US dollar", decimalPlaces: 2, isActive: true },
 ];
 
+/** The action links of the account page that are on the screen, in their order (page structure "Actions"). */
+function actionLinks() {
+  const actions = [
+    "Place order",
+    "Transfer securities",
+    "Transfer",
+    "Convert",
+    "Withdraw",
+    "Cash in or out",
+    "Adjust",
+    "New transaction",
+    "TransferIn",
+    "TransferOut",
+    "Buy",
+    "Sell",
+    "StockIn",
+    "StockOut",
+    "Split",
+    "Bonus",
+    "Scrip",
+    "CloseOut",
+  ];
+  return screen
+    .queryAllByRole("link")
+    .map((link) => link.textContent ?? "")
+    .filter((text) => actions.includes(text));
+}
+
 function renderDetail(
   fetchImpl: (url: string, method: string, body?: string) => Response,
   me: CurrentUser = user(),
@@ -331,8 +359,8 @@ describe("AccountDetailPage", () => {
     expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
     await openAccountTab("Holdings");
     expect(await screen.findByText("100")).toBeInTheDocument();
-    await openAccountTab("Overview");
-    const buy = await screen.findByRole("link", { name: "Buy" });
+    // Page structure "Actions": New transaction on Holdings opens the form on Buy.
+    const buy = await screen.findByRole("link", { name: "New transaction" });
     expect(buy).toHaveAttribute("href", `/accounts/${accountId}/transactions/new?type=Buy`);
     fireEvent.click(buy);
 
@@ -448,8 +476,9 @@ describe("AccountDetailPage", () => {
     expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
     await openAccountTab("Holdings");
     expect(await screen.findByText("100")).toBeInTheDocument();
-    await openAccountTab("Overview");
-    fireEvent.click(await screen.findByRole("link", { name: "Sell" }));
+    // Page structure "Actions": the type is chosen on the form that New transaction opens.
+    fireEvent.click(await screen.findByRole("link", { name: "New transaction" }));
+    await chooseOption("Type", "Sell");
 
     await chooseOption("Instrument", "DEMO Demo Fund");
     fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "40" } });
@@ -523,7 +552,7 @@ describe("AccountDetailPage", () => {
   });
 
   it.each(["Bank", "Cash", "Brokerage", "Other"] as const)(
-    "links an open %s account to TransferIn and TransferOut",
+    "links an open %s account to Cash in or out, Transfer and Convert, and to New transaction where it holds securities",
     async (type) => {
       renderDetail((url, method) => {
         if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
@@ -539,14 +568,13 @@ describe("AccountDetailPage", () => {
       });
 
       expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
-      expect(await screen.findByRole("link", { name: "TransferIn" })).toHaveAttribute(
+      // Page structure "Actions": TransferIn and TransferOut are chosen on the form that "Cash in or out" opens.
+      expect(await screen.findByRole("link", { name: "Cash in or out" })).toHaveAttribute(
         "href",
         `/accounts/${accountId}/transactions/new?type=TransferIn`,
       );
-      expect(screen.getByRole("link", { name: "TransferOut" })).toHaveAttribute(
-        "href",
-        `/accounts/${accountId}/transactions/new?type=TransferOut`,
-      );
+      expect(screen.queryByRole("link", { name: "TransferIn" })).not.toBeInTheDocument();
+      expect(screen.queryByRole("link", { name: "TransferOut" })).not.toBeInTheDocument();
       expect(screen.getByRole("link", { name: "Transfer" })).toHaveAttribute(
         "href",
         `/accounts/${accountId}/transfer`,
@@ -555,10 +583,10 @@ describe("AccountDetailPage", () => {
         "href",
         `/accounts/${accountId}/convert`,
       );
-      if (type === "Bank" || type === "Cash") {
-        expect(screen.queryByRole("link", { name: "Buy" })).not.toBeInTheDocument();
-        expect(screen.queryByRole("link", { name: "Sell" })).not.toBeInTheDocument();
-      }
+      await openAccountTab("Holdings");
+      await screen.findByRole("heading", { name: "Holdings" });
+      expect(screen.queryByRole("link", { name: "New transaction" }) !== null).toBe(type === "Brokerage" || type === "Other");
+      expect(screen.queryByRole("link", { name: "Buy" })).not.toBeInTheDocument();
       expect(document.querySelector('input[type="password"]')).toBeNull();
     },
   );
@@ -636,7 +664,7 @@ describe("AccountDetailPage", () => {
       </Provider>,
     );
 
-    fireEvent.click(await screen.findByRole("link", { name: "TransferIn" }));
+    fireEvent.click(await screen.findByRole("link", { name: "Cash in or out" }));
     fireEvent.change(await screen.findByLabelText("Amount"), { target: { value: "80" } });
     fireEvent.change(screen.getByLabelText("Memo"), { target: { value: "Salary" } });
     fireEvent.change(screen.getByLabelText("Booked at"), {
@@ -675,13 +703,11 @@ describe("AccountDetailPage", () => {
   it.each([
     // D39: deposits to a Custodial account come from the bank statement. D44 (withdrawals R45): money leaves it as a
     // withdrawal, not a hand TransferOut. D69 (orders R48): a trade on it is an order. In-kind-transfers D86 (R48):
-    // securities move in or out by an in-kind transfer.
-    ["Custodial", ["Place order", "Transfer securities", "Transfer", "Convert", "Adjust", "Withdraw"]],
-    [
-      "External",
-      ["TransferIn", "TransferOut", "Buy", "Sell", "StockIn", "StockOut", "Split", "Bonus", "Scrip", "Transfer", "Convert"],
-    ],
-  ])("offers the manual entry matrix actions on a %s Brokerage account (D18)", async (custodyMode, expected) => {
+    // securities move in or out by an in-kind transfer. Page structure "Actions": each action is on the tab of what it
+    // changes, and an External account enters a hand type from "Cash in or out" and "New transaction" (PS32).
+    ["Custodial", ["Transfer", "Convert", "Withdraw", "Adjust"], ["Place order", "Transfer securities"]],
+    ["External", ["Transfer", "Convert", "Cash in or out"], ["New transaction"]],
+  ])("offers the manual entry matrix actions on a %s Brokerage account, each on its tab (D18)", async (custodyMode, overview, holdings) => {
     renderDetail((url, method) => {
       if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
         return json({ items: [] });
@@ -695,8 +721,11 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
-    const nav = await screen.findByRole("navigation", { name: "Transaction actions" });
-    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(expected);
+    await screen.findByRole("link", { name: "Transfer" });
+    expect(actionLinks()).toEqual(overview);
+    await openAccountTab("Holdings");
+    await screen.findByRole("heading", { name: "Holdings" });
+    expect(actionLinks()).toEqual(holdings);
   });
 
   it("hides transfer actions when the account is closed", async () => {
@@ -1040,8 +1069,7 @@ describe("AccountDetailPage", () => {
     expect(await screen.findByText("Open")).toBeInTheDocument();
     expect(screen.queryByRole("button", { name: "Reopen" })).not.toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Close" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "TransferIn" })).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: "Buy" })).toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Cash in or out" })).toBeInTheDocument();
     expect(posted).toEqual([JSON.stringify({ rowVersion: "AAAA" })]);
     expect(window.confirm).toHaveBeenCalledWith("Reopen this account?");
 
@@ -1430,19 +1458,20 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
+    // D44 (withdrawals R45): cash leaves a Custodial account as a withdrawal, also while a portfolio is assigned.
+    expect(await screen.findByRole("link", { name: "Withdraw" })).toBeInTheDocument();
+    await openAccountTab("Holdings");
     // D69: an assigned account follows its portfolio, so no order can be placed.
     expect(await screen.findByRole("button", { name: "Place order" })).toBeDisabled();
     expect(screen.queryByRole("link", { name: "Place order" })).not.toBeInTheDocument();
     // In-kind-transfers D86: Transfer securities is disabled with the same sentence.
     expect(screen.getAllByText("This account follows a portfolio.")).toHaveLength(2);
     expect(screen.getByRole("button", { name: "Transfer securities" })).toBeDisabled();
-    // D44 (withdrawals R45): cash leaves a Custodial account as a withdrawal, also while a portfolio is assigned.
-    expect(screen.getByRole("link", { name: "Withdraw" })).toBeInTheDocument();
     await openAccountTab("Settings");
     fireEvent.click(await screen.findByRole("button", { name: "Unassign" }));
     await waitFor(() => expect(screen.queryByRole("button", { name: "Unassign" })).not.toBeInTheDocument());
     expect(deleted.some((url) => url.includes(`/api/accounts/${accountId}/portfolio`))).toBe(true);
-    await openAccountTab("Overview");
+    await openAccountTab("Holdings");
     expect(await screen.findByRole("link", { name: "Place order" })).toHaveAttribute("href", `/accounts/${accountId}/order`);
   });
 
@@ -1758,7 +1787,7 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
     ])("does not offer Adjust to %s", async (_case, served, me) => {
       renderDetail(serveAccount(served), me);
 
-      await screen.findByRole("navigation", { name: "Transaction actions" });
+      await screen.findByRole("link", { name: "Transfer" });
       expect(screen.queryByRole("link", { name: "Adjust" })).not.toBeInTheDocument();
     });
 

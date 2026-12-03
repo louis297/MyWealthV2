@@ -441,19 +441,20 @@ describe("AccountDetailPage with in-kind transfers (in-kind-transfers D86)", () 
   it("offers Transfer securities, shows the reserved and unsettled quantities, and lists the open transfers", async () => {
     const { requests } = renderFees(me, routes, `/accounts/${accountId}`, serve(null));
 
-    expect(await screen.findByRole("link", { name: "Transfer securities" })).toHaveAttribute("href", `/accounts/${accountId}/transfer-securities`);
     const open = await screen.findByRole("table", { name: "Transfers" });
     expect(within(open).getByText("Waiting for approval")).toBeInTheDocument();
     const lookup = new URL(requestsTo(requests, "GET", "/in-kind-transfers")[0].url);
     expect(lookup.searchParams.get("accountId")).toBe(accountId);
     expect(lookup.searchParams.get("status")).toBe("Requested,Approved,Sent");
     await openAccountTab("Holdings");
+    // Page structure "Actions": Transfer securities is on the tab Holdings.
+    expect(await screen.findByRole("link", { name: "Transfer securities" })).toHaveAttribute("href", `/accounts/${accountId}/transfer-securities`);
     expect(await screen.findByText("20 reserved")).toBeInTheDocument();
     expect(screen.getByText("10 not settled")).toBeInTheDocument();
   });
 
   it("disables Transfer securities on an account that follows a portfolio", async () => {
-    renderFees(me, routes, `/accounts/${accountId}`,
+    renderFees(me, routes, `/accounts/${accountId}/holdings`,
       serve({ accountId, portfolioId: "ffffffff-0000-0000-0000-000000000001", status: "Active", rowVersion: "AAAA" }));
 
     expect(await screen.findByRole("button", { name: "Transfer securities" })).toBeDisabled();

@@ -125,8 +125,8 @@ describe("Close action on the account page (account-closure D53)", () => {
     const routes = [accountPageRoute];
     renderFees(feeUser(), routes, `/accounts/${accountId}`, serve(account({ cashBalance: 0.004, availableCash: 0.004 })));
 
-    const nav = await screen.findByRole("navigation", { name: "Transaction actions" });
-    expect(within(nav).queryByRole("link", { name: "CloseOut" })).not.toBeInTheDocument();
+    expect(await screen.findByRole("link", { name: "Withdraw" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "CloseOut" })).not.toBeInTheDocument();
   });
 });
 

@@ -20,7 +20,7 @@ import {
   useGetDepositInstructionsQuery,
   useReopenAccountMutation,
 } from "@/features/accounts/accountsApi";
-import { allowsManualEntry, isCustodial } from "@/features/accounts/custodyRules";
+import { isCustodial } from "@/features/accounts/custodyRules";
 import { withdrawalStatusLabel } from "@/features/withdrawals/withdrawalLabels";
 import { useGetWithdrawalQuery } from "@/features/withdrawals/withdrawalsApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
@@ -66,8 +66,6 @@ function problemMessages(error: unknown): string[] {
   return [];
 }
 
-const cashActions = ["TransferIn", "TransferOut"] as const;
-const securityActions = ["Buy", "Sell", "StockIn", "StockOut", "Split", "Bonus", "Scrip"] as const;
 
 /**
  * trade-fees R22: the activity row shows the sum of this account's cash legs, and the `Fee` legs in it
@@ -109,10 +107,6 @@ function ActivityAmount({
 
 function isNotFound(error: unknown) {
   return typeof error === "object" && error !== null && "status" in error && error.status === 404;
-}
-
-function canPostCash(status: string) {
-  return status === "Open";
 }
 
 function canPostSecurity(type: string, status: string) {
@@ -292,98 +286,41 @@ export function AccountDetailPage() {
 
 /** adviser-portal-page-structure PS11: the tab Overview of the account page. */
 export function AccountOverviewTab() {
-  const { id } = useParams();
   const role = useAppSelector((state) => state.session.currentUser?.role);
   const { account: data, places, closing } = useAccountPage();
-  // P13: only an Open Custodial account can hold a portfolio (custody-modes R14).
-  const eligible = data.status === "Open" && isCustodial(data);
-  const assignment = useGetAccountPortfolioQuery(id ?? "", { skip: !id || !eligible });
-  // D32: deposit instructions are read only for an Open Custodial account (client-money-accounts R21).
-  const locked = assignment.isSuccess && assignment.data?.status === "Active";
   // D55: a closing account accepts no new activity, so every action is hidden.
   const open = data.status === "Open" && !closing;
-  const actions = closing ? [] : [
-    ...(canPostCash(data.status) ? cashActions : []),
-    ...(canPostSecurity(data.type, data.status) && !locked ? securityActions : []),
-  ].filter((action) => allowsManualEntry(data.custodyMode, action));
-  const withdrawable = open && isCustodial(data);
+  const custodial = isCustodial(data);
+  const link = cn(buttonVariants({ variant: "outline", size: "sm" }));
 
   return (
     <div className="flex flex-col gap-4">
-      {actions.length > 0 || withdrawable ? (
-        <nav aria-label="Transaction actions" className="flex flex-wrap gap-2">
-          {withdrawable && (data.type === "Brokerage" || data.type === "Other") ? (
-            // D69: a trade on a Custodial account is an order; an assigned account follows its portfolio.
-            locked ? (
-              <span className="flex items-center gap-2">
-                <Button type="button" variant="outline" size="sm" disabled>
-                  Place order
-                </Button>
-                <span className="text-muted-foreground text-sm">This account follows a portfolio.</span>
-              </span>
-            ) : (
-              <Link to={`/accounts/${data.id}/order`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-                Place order
-              </Link>
-            )
-          ) : null}
-          {withdrawable ? (
-            // in-kind-transfers D86: securities move in or out by an in-kind transfer.
-            locked ? (
-              <span className="flex items-center gap-2">
-                <Button type="button" variant="outline" size="sm" disabled>
-                  Transfer securities
-                </Button>
-                <span className="text-muted-foreground text-sm">This account follows a portfolio.</span>
-              </span>
-            ) : (
-              <Link to={`/accounts/${data.id}/transfer-securities`} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
-                Transfer securities
-              </Link>
-            )
-          ) : null}
-          {actions.map((action) => (
-            <Link
-              key={action}
-              to={`/accounts/${data.id}/transactions/new?type=${action}`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              {action}
+      {open ? (
+        // adviser-portal-page-structure "Actions": the actions on the cash of the account, at the right of the tab.
+        <div className="flex flex-wrap justify-end gap-2">
+          <Link to={`/accounts/${data.id}/transfer`} className={link}>
+            Transfer
+          </Link>
+          <Link to={`/accounts/${data.id}/convert`} className={link}>
+            Convert
+          </Link>
+          {custodial ? (
+            // D44 (withdrawals R45): cash leaves a Custodial account as a withdrawal.
+            <Link to={`/accounts/${data.id}/withdraw`} className={link}>
+              Withdraw
             </Link>
-          ))}
-          {canPostCash(data.status) && !closing ? (
-            <Link
-              to={`/accounts/${data.id}/transfer`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Transfer
+          ) : (
+            // D18: an External account enters its cash by hand, from the form of a new Transaction.
+            <Link to={`/accounts/${data.id}/transactions/new?type=TransferIn`} className={link}>
+              Cash in or out
             </Link>
-          ) : null}
-          {canPostCash(data.status) && !closing ? (
-            <Link
-              to={`/accounts/${data.id}/convert`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Convert
-            </Link>
-          ) : null}
-          {role === roles.tenantAdmin && open && isCustodial(data) ? (
-            <Link
-              to={`/accounts/${data.id}/adjust`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
+          )}
+          {custodial && role === roles.tenantAdmin ? (
+            <Link to={`/accounts/${data.id}/adjust`} className={link}>
               Adjust
             </Link>
           ) : null}
-          {withdrawable ? (
-            <Link
-              to={`/accounts/${data.id}/withdraw`}
-              className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
-            >
-              Withdraw
-            </Link>
-          ) : null}
-        </nav>
+        </div>
       ) : null}
       <Card>
         <CardContent>
@@ -440,7 +377,7 @@ export function AccountOverviewTab() {
  * column when the account follows a portfolio, and a line that names the portfolio with a link to the Settings tab.
  */
 export function AccountHoldingsTab() {
-  const { account: data } = useAccountPage();
+  const { account: data, closing } = useAccountPage();
   // P13: only an Open Custodial account can hold a portfolio (custody-modes R14).
   const eligible = data.status === "Open" && isCustodial(data);
   const holdings = useGetAccountHoldingsQuery(data.id);
@@ -457,6 +394,46 @@ export function AccountHoldingsTab() {
 
   const items = holdings.data.items;
   const locked = assignment.isSuccess && assignment.data?.status === "Active";
+  // D55: a closing account accepts no new activity, so every action is hidden.
+  const open = data.status === "Open" && !closing;
+  const link = cn(buttonVariants({ variant: "outline", size: "sm" }));
+  const actions = !open ? null : isCustodial(data) ? (
+    <div className="flex flex-wrap items-center justify-end gap-2">
+      {data.type === "Brokerage" || data.type === "Other" ? (
+        // D69: a trade on a Custodial account is an order; an assigned account follows its portfolio.
+        locked ? (
+          <span className="flex items-center gap-2">
+            <Button type="button" variant="outline" size="sm" disabled>
+              Place order
+            </Button>
+            <span className="text-muted-foreground text-sm">This account follows a portfolio.</span>
+          </span>
+        ) : (
+          <Link to={`/accounts/${data.id}/order`} className={link}>
+            Place order
+          </Link>
+        )
+      ) : null}
+      {/* in-kind-transfers D86: securities move in or out by an in-kind transfer. */}
+      {locked ? (
+        <span className="flex items-center gap-2">
+          <Button type="button" variant="outline" size="sm" disabled>
+            Transfer securities
+          </Button>
+          <span className="text-muted-foreground text-sm">This account follows a portfolio.</span>
+        </span>
+      ) : (
+        <Link to={`/accounts/${data.id}/transfer-securities`} className={link}>
+          Transfer securities
+        </Link>
+      )}
+    </div>
+  ) : canPostSecurity(data.type, data.status) ? (
+    // D18: an External account enters its securities by hand; the form groups its types (PS32).
+    <Link to={`/accounts/${data.id}/transactions/new?type=Buy`} className={link}>
+      New transaction
+    </Link>
+  ) : null;
   const weights = new Map((targetPortfolio.data?.lines ?? []).map((line) => [line.instrumentId, line.targetWeight]));
   const catalogById = new Map((catalog.data?.items ?? []).map((item) => [item.id, item]));
   const held = new Set(items.map((item) => item.instrumentId));
@@ -492,7 +469,7 @@ export function AccountHoldingsTab() {
   ];
 
   return (
-    <Section title="Holdings">
+    <Section title="Holdings" actions={actions}>
       {locked && targetPortfolio.data ? (
         <p className="text-sm">
           <span>{`This account follows the portfolio ${targetPortfolio.data.name}.`}</span>{" "}
@@ -562,8 +539,19 @@ export function AccountActivityTab() {
   const [page, setPage] = useState(1);
   const transactions = useGetTransactionsQuery({ accountId: data.id, page });
 
+  // D18: an External account enters a Transaction by hand; the form groups its types (PS32).
+  const actions =
+    !isCustodial(data) && data.status === "Open" && !closing ? (
+      <Link
+        to={`/accounts/${data.id}/transactions/new?type=Buy`}
+        className={cn(buttonVariants({ variant: "outline", size: "sm" }))}
+      >
+        New transaction
+      </Link>
+    ) : null;
+
   return (
-    <Section title="Activity">
+    <Section title="Activity" actions={actions}>
       {transactions.data && transactions.data.items.length === 0 ? <Muted>No activity.</Muted> : null}
       {(transactions.data?.items.length ?? 0) === 0 ? null : (
       <Card className="gap-0 py-0">
