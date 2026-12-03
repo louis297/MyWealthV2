@@ -22,6 +22,10 @@ import { Pager } from "@/shared/components/Pager";
 const statuses = ["Open", "Closed", "All"] as const;
 type StatusFilter = (typeof statuses)[number];
 
+/** The four types an account can be opened with (accounts R8); "" is All. */
+const types = ["", "Bank", "Brokerage", "Cash", "Other"] as const;
+const custodyModes = ["", "Custodial", "External"] as const;
+
 /** A value the page does not know is read as the default of its filter (AL4). */
 function known<T extends string>(value: string | null, options: readonly T[], fallback: T): T {
   return options.find((option) => option === value) ?? fallback;
@@ -33,8 +37,12 @@ export function AccountsListPage() {
   // adviser-portal-advisory-fees FA29: kept in the address as unpaidFee=1.
   const unpaidOnly = params.get("unpaidFee") === "1";
   const status: StatusFilter = known(params.get("status"), statuses, "Open");
+  const type = known(params.get("type"), types, "");
+  const custodyMode = known(params.get("custodyMode"), custodyModes, "");
   const { data } = useGetAccountsQuery({
     page,
+    type: type || undefined,
+    custodyMode: custodyMode || undefined,
     hasUnpaidAdvisoryFee: unpaidOnly || undefined,
     status: status === "All" ? undefined : status,
   });
@@ -59,6 +67,34 @@ export function AccountsListPage() {
     <Page>
       <PageHeading title="Accounts" />
       <FilterBar>
+        <div className="w-36">
+          <SelectField
+            id="accounts-type"
+            label="Type"
+            value={type}
+            onChange={(event) => updateParam("type", event.target.value || null)}
+          >
+            {types.map((option) => (
+              <SelectItem key={option} value={option}>
+                {option || "All"}
+              </SelectItem>
+            ))}
+          </SelectField>
+        </div>
+        <div className="w-36">
+          <SelectField
+            id="accounts-custody"
+            label="Custody"
+            value={custodyMode}
+            onChange={(event) => updateParam("custodyMode", event.target.value || null)}
+          >
+            {custodyModes.map((option) => (
+              <SelectItem key={option} value={option}>
+                {option || "All"}
+              </SelectItem>
+            ))}
+          </SelectField>
+        </div>
         <div className="w-32">
           <SelectField
             id="accounts-status"

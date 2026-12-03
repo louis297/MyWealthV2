@@ -6,7 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { AccountsListPage } from "@/features/accounts/AccountsListPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
-import { chooseOption, openSelect } from "@/test/chooseOption";
+import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { adviser, currencies, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -356,7 +356,7 @@ describe("AccountsListPage Type and Custody filters (accounts list AL3, AL4)", (
       "Cash",
       "Other",
     ]);
-    await chooseOption("Type", "Bank");
+    await pickOption("Bank");
     await waitFor(() => expect(router.state.location.search).toBe("?type=Bank"));
     await waitFor(async () =>
       expect(params(await lastQuery(requests))).toEqual(["page=1", "pageSize=20", "status=Open", "type=Bank"]),
@@ -372,7 +372,7 @@ describe("AccountsListPage Type and Custody filters (accounts list AL3, AL4)", (
 
     await openSelect("Custody");
     expect(screen.getAllByRole("option").map((option) => option.textContent?.trim())).toEqual(["All", "Custodial", "External"]);
-    await chooseOption("Custody", "Custodial");
+    await pickOption("Custodial");
     await waitFor(() => expect(router.state.location.search).toBe("?custodyMode=Custodial"));
     await waitFor(async () => expect((await lastQuery(requests)).get("custodyMode")).toBe("Custodial"));
   });
