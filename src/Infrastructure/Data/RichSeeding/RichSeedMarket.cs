@@ -64,12 +64,38 @@ public static class RichSeedMarket
         return factors;
     }
 
+    /// <summary>Rich-seed-outside-development R16: the source of every price and rate the rich seed writes.</summary>
+    public const string Source = "Seed";
+
+    /// <summary>R12: a series is live when it has a stored row in the last this many days of the seed window.</summary>
+    public const int LiveDays = 7;
+
+    /// <summary>
+    /// Rich-seed-outside-development R12–R14: the rows the seed writes for one series. <paramref name="stored"/> holds the
+    /// stored rows in the seed window; <paramref name="opening"/> is the opening value, or null when there is none.
+    /// </summary>
+    public static SeriesPlan PlanSeries(
+        int seed,
+        string key,
+        SeedWindow window,
+        IReadOnlyDictionary<DateOnly, decimal> stored,
+        decimal? opening,
+        bool weekdaysOnly,
+        int decimals) =>
+        new(false, new Dictionary<DateOnly, decimal>());
+
+    /// <summary>R11, R14: the opening value of a price series, the stored row of 2026-01-01, else the demo catalog's.</summary>
+    public static decimal? OpeningPrice(string symbol, decimal? storedOnOpeningDay) => null;
+
     private static double Step(Random random) => (random.NextDouble() * 2 - 1) * MaxStep;
 
     /// <summary>Within <c>1 ± 0.4</c> however far the walk goes.</summary>
     private static decimal ToFactor(double level) =>
         decimal.Round((decimal)(1 + Reach * Math.Tanh(level)), 6, MidpointRounding.AwayFromZero);
 }
+
+/// <summary>The rows the seed writes for one series, and whether the series is live (rich-seed-outside-development R12).</summary>
+public sealed record SeriesPlan(bool Live, IReadOnlyDictionary<DateOnly, decimal> Rows);
 
 /// <summary>Rich-demo-seed R22: writes the prices and rates of the seed window where no row exists.</summary>
 public static class RichSeedMarketStep

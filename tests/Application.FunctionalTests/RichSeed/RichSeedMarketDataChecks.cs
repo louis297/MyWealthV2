@@ -9,7 +9,8 @@ using RichSeedRunner = MyWealthV2.Infrastructure.Data.RichSeeding.RichSeed;
 
 namespace MyWealthV2.Application.FunctionalTests.RichSeed;
 
-// rich-demo-seed R22: a price per weekday and a rate per day over the seed window, only where no row exists.
+// rich-seed-outside-development R13–R16 (formerly rich-demo-seed R22): in a Development database no series is live, so
+// every weekday gets a price and every day a rate over the seed window, only where no row exists, with the source Seed.
 internal static class RichSeedMarketDataChecks
 {
     private static RichSeedSettings Small => RichSeedWholeRunTests.Settings;
@@ -74,7 +75,6 @@ internal static class RichSeedMarketDataChecks
         }
     }
 
-    /// <summary>Stores a price of a priced demo instrument on a weekday of the window, before the run.</summary>
     /// <summary>Stores a price of a priced demo instrument on a weekday of the window, before the run: 1.1 times its
     /// opening price plus a cent, a value the walk is unlikely to give, inside the 40 % the other checks hold.</summary>
     internal static async Task<(int InstrumentId, DateOnly Day, decimal Price)> StoreAPriceAsync()
@@ -110,6 +110,35 @@ internal static class RichSeedMarketDataChecks
                 .Select(row => row.Price)
                 .ToListAsync())
             .ShouldBe([stored.Price]);
+    }
+
+    /// <summary>
+    /// Rich-seed-outside-development R16: every price and rate the seed wrote carries the source Seed. TestSeed's rows,
+    /// from 2026-01-01 to 2026-03-31, and the price stored before the run keep theirs.
+    /// </summary>
+    internal static async Task Run_MarksEveryPriceAndRateItWrote_WithTheSourceSeed((int InstrumentId, DateOnly Day, decimal Price) stored)
+    {
+        var window = SeedWindow.StartingAt(DateTimeOffset.UtcNow);
+        var testSeedTo = new DateOnly(2026, 3, 31);
+
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var prices = await db.InstrumentPrices.AsNoTracking()
+            .Where(row => row.AsOfDate >= window.From && row.AsOfDate <= window.To
+                && (row.AsOfDate < OpeningDay || row.AsOfDate > testSeedTo)
+                && !(row.InstrumentId == stored.InstrumentId && row.AsOfDate == stored.Day))
+            .Select(row => row.Source)
+            .ToListAsync();
+        prices.ShouldNotBeEmpty();
+        prices.ShouldAllBe(source => source == RichSeedMarket.Source);
+
+        var rates = await db.FxRates.AsNoTracking()
+            .Where(row => row.AsOfDate >= window.From && row.AsOfDate <= window.To
+                && (row.AsOfDate < OpeningDay || row.AsOfDate > testSeedTo))
+            .Select(row => row.Source)
+            .ToListAsync();
+        rates.ShouldNotBeEmpty();
+        rates.ShouldAllBe(source => source == RichSeedMarket.Source);
     }
 
     private static IEnumerable<DateOnly> Days(SeedWindow window)
