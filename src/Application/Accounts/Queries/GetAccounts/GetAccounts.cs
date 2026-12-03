@@ -130,6 +130,7 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
             }
         }
 
+        // Accounts-list-filters R5: the account's name, the Customer's name, or the account's id; inside the scope above.
         var search = request.Search?.Trim();
         if (!string.IsNullOrEmpty(search))
         {
@@ -137,11 +138,12 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
             {
                 query = query.Where(row =>
                     row.account.PublicId == publicId
-                    || row.account.Name.Contains(search));
+                    || row.account.Name.Contains(search)
+                    || row.customer.Name.Contains(search));
             }
             else
             {
-                query = query.Where(row => row.account.Name.Contains(search));
+                query = query.Where(row => row.account.Name.Contains(search) || row.customer.Name.Contains(search));
             }
         }
 
