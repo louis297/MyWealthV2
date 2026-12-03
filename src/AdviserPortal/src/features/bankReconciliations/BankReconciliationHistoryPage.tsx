@@ -3,7 +3,7 @@ import { FilterBar, Muted, Page, PageHeading, recordLinkClass, SelectField, Stat
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { runStatusLabel } from "@/features/bankReconciliations/bankReconciliationLabels";
+import { runStatusLabel, runStatusTone } from "@/features/bankReconciliations/bankReconciliationLabels";
 import { useGetBankReconciliationsQuery } from "@/features/bankReconciliations/bankReconciliationsApi";
 import { forbiddenSentence } from "@/features/bankReconciliations/BankReconciliationOverviewPage";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
@@ -93,7 +93,7 @@ export function BankReconciliationHistoryPage() {
                       </TableCell>
                       <TableCell>{item.ranBy ? item.ranBy.name : "Daily run"}</TableCell>
                       <TableCell>
-                        <StatusBadge status={runStatusLabel(item)} />
+                        <StatusBadge status={runStatusLabel(item)} tone={runStatusTone(item)} />
                       </TableCell>
                       <TableCell>
                         {item.difference === null ? "" : formatAmount(item.difference, places(item.clientMoneyAccount.currency))}

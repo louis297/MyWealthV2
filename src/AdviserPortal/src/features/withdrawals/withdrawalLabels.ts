@@ -18,8 +18,22 @@ export function withdrawalStatusLabel(status: string) {
 }
 
 /** adviser-portal-page-pass "Tones", a withdrawal. A withdrawal that was returned did not pay the Customer. */
-export function withdrawalStatusTone(_status: string): StatusTone {
-  return "neutral";
+export function withdrawalStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Requested":
+      return "attention";
+    case "Approved":
+    case "Sent":
+      return "progress";
+    case "Paid":
+      return "done";
+    case "Rejected":
+    case "Failed":
+    case "Returned":
+      return "failed";
+    default:
+      return "neutral";
+  }
 }
 
 /** D46: the filter values of the Withdrawals page. All sends no status. */

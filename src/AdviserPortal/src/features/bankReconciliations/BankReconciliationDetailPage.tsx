@@ -6,6 +6,7 @@ import {
   itemClasses,
   kindLabel,
   runStatusLabel,
+  runStatusTone,
   unexplainedSentence,
 } from "@/features/bankReconciliations/bankReconciliationLabels";
 import { useGetBankReconciliationQuery } from "@/features/bankReconciliations/bankReconciliationsApi";
@@ -54,7 +55,7 @@ export function BankReconciliationDetailPage() {
         <DetailItem label="Ran at">{formatInstant(run.ranAt)}</DetailItem>
         <DetailItem label="By">{run.ranBy ? run.ranBy.name : "Daily run"}</DetailItem>
         <DetailItem label="Status">
-          <StatusBadge status={runStatusLabel(run)} />
+          <StatusBadge status={runStatusLabel(run)} tone={runStatusTone(run)} />
         </DetailItem>
         {run.status === "NoBankBalance" ? null : (
           <>

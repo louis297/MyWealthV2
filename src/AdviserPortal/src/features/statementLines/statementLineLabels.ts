@@ -12,8 +12,18 @@ export function statusLabel(status: string) {
 }
 
 /** adviser-portal-page-pass "Tones", a bank receipt. A receipt that was returned ended as a TenantAdmin decided. */
-export function statementLineStatusTone(_status: string): StatusTone {
-  return "neutral";
+export function statementLineStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Unmatched":
+      return "attention";
+    case "Matched":
+      return "done";
+    case "ReturnRequested":
+    case "ReturnSent":
+      return "progress";
+    default:
+      return "neutral";
+  }
 }
 
 /** D34: the reason labels of an unmatched receipt. */

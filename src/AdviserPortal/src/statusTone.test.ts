@@ -14,7 +14,6 @@ const notPassedYet = [
   "adjustmentRequests",
   "advisers",
   "advisoryFees",
-  "bankReconciliations",
   "corporateActions",
   "custodianReconciliations",
   "custodyMovements",
@@ -24,8 +23,6 @@ const notPassedYet = [
   "ledgerCheck",
   "migrationBatches",
   "periodClose",
-  "statementLines",
-  "withdrawals",
 ];
 
 function folderOf(file: string): string {

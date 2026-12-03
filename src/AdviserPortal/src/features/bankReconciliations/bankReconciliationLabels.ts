@@ -17,8 +17,17 @@ export function runStatusLabel(run: Pick<BankReconciliationListItem, "status" | 
 }
 
 /** adviser-portal-page-pass "Tones", a bank reconciliation run, or an account without one. */
-export function runStatusTone(_run: Pick<BankReconciliationListItem, "status"> | null): StatusTone {
-  return "neutral";
+export function runStatusTone(run: Pick<BankReconciliationListItem, "status"> | null): StatusTone {
+  switch (run?.status) {
+    case "Agreed":
+      return "done";
+    case "Breaks":
+      return "attention";
+    case "NoBankBalance":
+      return "progress";
+    default:
+      return "neutral";
+  }
 }
 
 /** D51: the label of each item kind. */

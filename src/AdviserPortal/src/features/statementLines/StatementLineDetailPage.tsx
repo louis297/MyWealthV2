@@ -15,7 +15,7 @@ import {
   problemMessages,
   problemStatus,
   reasonLabel,
-  statusLabel, settlementMismatchSentence } from "@/features/statementLines/statementLineLabels";
+  statusLabel, statementLineStatusTone, settlementMismatchSentence } from "@/features/statementLines/statementLineLabels";
 import {
   type NoteAction,
   useGetStatementLineQuery,
@@ -156,7 +156,7 @@ export function StatementLineDetailPage() {
         <CardContent>
           <DetailGrid>
             <DetailItem label="Status">
-              <StatusBadge status={statusLabel(line.status)} />
+              <StatusBadge status={statusLabel(line.status)} tone={statementLineStatusTone(line.status)} />
               {line.status === "ReturnRequested" && line.returnPayment ? (
                 <p className="text-muted-foreground mt-1 text-sm">
                   {line.returnPayment.lastFailure
