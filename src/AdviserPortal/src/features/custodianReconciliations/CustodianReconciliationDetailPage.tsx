@@ -8,6 +8,7 @@ import {
   custodianFeedLabel,
   custodianForbiddenSentence,
   custodianRunStatusLabel,
+  custodianRunStatusTone,
   lineClasses,
 } from "@/features/custodianReconciliations/custodianReconciliationLabels";
 import {
@@ -130,7 +131,7 @@ export function CustodianReconciliationDetailPage() {
         <DetailItem label="Ran at">{formatInstant(run.ranAt)}</DetailItem>
         <DetailItem label="By">{run.ranBy ? run.ranBy.name : "Daily run"}</DetailItem>
         <DetailItem label="Status">
-          <StatusBadge status={custodianRunStatusLabel(run)} />
+          <StatusBadge status={custodianRunStatusLabel(run)} tone={custodianRunStatusTone(run)} />
         </DetailItem>
         <DetailItem label="Positions as at">{run.positionsAt ? formatInstant(run.positionsAt) : "—"}</DetailItem>
       </DetailGrid>

@@ -2,7 +2,7 @@ import { Link, useSearchParams } from "react-router";
 import { Page, PageHeading, recordLinkClass, StatusBadge } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { custodianRunStatusLabel } from "@/features/custodianReconciliations/custodianReconciliationLabels";
+import { custodianRunStatusLabel, custodianRunStatusTone } from "@/features/custodianReconciliations/custodianReconciliationLabels";
 import { useGetCustodianReconciliationsQuery } from "@/features/custodianReconciliations/custodianReconciliationsApi";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
@@ -38,7 +38,7 @@ export function CustodianReconciliationHistoryPage() {
                   <TableCell>{run.safekeepingAccount.accountNumber}</TableCell>
                   <TableCell>{run.ranBy ? run.ranBy.name : "Daily run"}</TableCell>
                   <TableCell>
-                    <StatusBadge status={custodianRunStatusLabel(run)} />
+                    <StatusBadge status={custodianRunStatusLabel(run)} tone={custodianRunStatusTone(run)} />
                   </TableCell>
                   <TableCell>{run.positionsAt ? formatInstant(run.positionsAt) : "—"}</TableCell>
                 </TableRow>

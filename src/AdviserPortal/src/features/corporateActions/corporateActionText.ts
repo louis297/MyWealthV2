@@ -78,8 +78,16 @@ export function originLabel(origin: string) {
 }
 
 /** adviser-portal-page-pass "Tones", a corporate action and a dividend, whose words differ and whose tones do not. */
-export function corporateActionStatusTone(_status: string): StatusTone {
-  return "neutral";
+export function corporateActionStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Announced":
+    case "Effective":
+      return "progress";
+    case "Applied":
+      return "done";
+    default:
+      return "neutral";
+  }
 }
 
 /** D64: the status of a corporate action. */

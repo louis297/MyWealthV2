@@ -51,8 +51,17 @@ export function ignoreHint(reason: string | null) {
 }
 
 /** adviser-portal-page-pass "Tones", a custody movement. */
-export function movementStatusTone(_status: string): StatusTone {
-  return "neutral";
+export function movementStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Unmatched":
+      return "attention";
+    case "Received":
+      return "progress";
+    case "Matched":
+      return "done";
+    default:
+      return "neutral";
+  }
 }
 
 export function movementStatusLabel(status: string) {

@@ -17,8 +17,17 @@ export function custodianRunStatusLabel(run: { status: string; breakCount: numbe
 }
 
 /** adviser-portal-page-pass "Tones", a custodian reconciliation run. */
-export function custodianRunStatusTone(_run: { status: string }): StatusTone {
-  return "neutral";
+export function custodianRunStatusTone(run: { status: string }): StatusTone {
+  switch (run.status) {
+    case "Agreed":
+      return "done";
+    case "Breaks":
+      return "attention";
+    case "NoPositions":
+      return "progress";
+    default:
+      return "neutral";
+  }
 }
 
 /** D91: the feed state of a safekeeping account, as BO23 shows a feed: never read, last success, or failing since. */

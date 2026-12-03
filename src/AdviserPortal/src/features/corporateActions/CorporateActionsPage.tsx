@@ -1,13 +1,13 @@
 import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { FilterBar, Page, PageHeading, recordLinkClass, SelectField } from "@/components/portal";
+import { FilterBar, Page, PageHeading, recordLinkClass, SelectField, StatusBadge } from "@/components/portal";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useAppSelector } from "@/app/hooks";
 import { useGetCorporateActionsQuery } from "@/features/corporateActions/corporateActionsApi";
-import { dividendStatusLabel, kindLabel, originLabel, ratioText, statusLabel } from "@/features/corporateActions/corporateActionText";
+import { corporateActionStatusTone, dividendStatusLabel, kindLabel, originLabel, ratioText, statusLabel } from "@/features/corporateActions/corporateActionText";
 import { canManageCorporateActions } from "@/features/session/roles";
 import { Pager } from "@/shared/components/Pager";
 import { cn } from "cn";
@@ -79,7 +79,10 @@ export function CorporateActionsPage() {
                   <TableCell>{item.exDate}</TableCell>
                   <TableCell>{originLabel(item.origin)}</TableCell>
                   <TableCell>
-                    {item.kind === "Dividend" ? dividendStatusLabel(item.status, item.payment?.paidAt) : statusLabel(item.status)}
+                    <StatusBadge
+                      status={item.kind === "Dividend" ? dividendStatusLabel(item.status, item.payment?.paidAt) : statusLabel(item.status)}
+                      tone={corporateActionStatusTone(item.status)}
+                    />
                   </TableCell>
                   <TableCell>
                     <p>{`${item.entitlements.posted} of ${item.entitlements.total}`}</p>

@@ -11,6 +11,7 @@ import {
   movementReasonLabel,
   movementsForbiddenSentence,
   movementStatusLabel,
+  movementStatusTone,
 } from "@/features/custodyMovements/custodyMovementLabels";
 import {
   type CustodyMovement,
@@ -125,7 +126,7 @@ export function CustodyMovementsPage() {
                   <TableCell>{item.quantity}</TableCell>
                   <TableCell>{item.counterpartyName ?? "—"}</TableCell>
                   <TableCell>
-                    <StatusBadge status={movementStatusLabel(item.status)} />
+                    <StatusBadge status={movementStatusLabel(item.status)} tone={movementStatusTone(item.status)} />
                   </TableCell>
                   <TableCell>{movementReasonLabel(item.unmatchedReason)}</TableCell>
                   <TableCell>

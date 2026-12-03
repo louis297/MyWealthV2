@@ -7,6 +7,7 @@ import {
   custodianFeedLabel,
   custodianForbiddenSentence,
   custodianRunStatusLabel,
+  custodianRunStatusTone,
   noSafekeepingSentence,
 } from "@/features/custodianReconciliations/custodianReconciliationLabels";
 import {
@@ -70,7 +71,7 @@ export function CustodianReconciliationOverviewPage() {
                         ) : null}
                       </TableCell>
                       <TableCell>
-                        {latest ? <StatusBadge status={custodianRunStatusLabel(latest)} /> : <Muted>No positions yet</Muted>}
+                        {latest ? <StatusBadge status={custodianRunStatusLabel(latest)} tone={custodianRunStatusTone(latest)} /> : <Muted>No positions yet</Muted>}
                       </TableCell>
                       <TableCell>{custodianFeedLabel(entry.custodianFeed, formatInstant)}</TableCell>
                       <TableCell>

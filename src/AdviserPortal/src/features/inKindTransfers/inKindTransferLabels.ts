@@ -18,8 +18,21 @@ export function transferStatusLabel(status: string) {
 }
 
 /** adviser-portal-page-pass "Tones", a transfer of securities. */
-export function transferStatusTone(_status: string): StatusTone {
-  return "neutral";
+export function transferStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Requested":
+      return "attention";
+    case "Approved":
+    case "Sent":
+      return "progress";
+    case "Completed":
+      return "done";
+    case "Rejected":
+    case "Failed":
+      return "failed";
+    default:
+      return "neutral";
+  }
 }
 
 /** D88: an open transfer is Requested, Approved or Sent. */
