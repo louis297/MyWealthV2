@@ -1,7 +1,7 @@
-import { screen, within } from "@testing-library/react";
+import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { accountPageRoute } from "@/test/accountPage";
-import { adviser, feeUser, json, renderFees, stubBrowser, type Handler } from "@/test/fees";
+import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 
 // adviser-portal-page-structure PS9–PS15: the account page in page tabs under the header of the account.
 
@@ -183,5 +183,117 @@ describe("the tab Overview (PS11)", () => {
     expect(follows(cash, chart)).toBe(true);
     expect(follows(chart, progress)).toBe(true);
     expect(follows(progress, withdrawals)).toBe(true);
+  });
+});
+
+describe("the tabs Holdings and Activity (PS12, PS13)", () => {
+  const portfolioId = "pppppppp-0000-0000-0000-000000000001";
+  const instrumentId = "dddddddd-0000-0000-0000-000000000001";
+  const holding = {
+    id: "hhhhhhhh-0000-0000-0000-000000000001",
+    accountId,
+    instrumentId,
+    symbol: "DEMO",
+    name: "Demo Fund",
+    quantity: 100,
+    cost: 5000,
+    costCurrency: "USD",
+  };
+
+  function transaction(n: number) {
+    return {
+      id: `tttttttt-0000-0000-0000-${String(n).padStart(12, "0")}`,
+      tenantId: "22222222-2222-2222-2222-222222222222",
+      accountId,
+      customerId,
+      type: "TransferIn",
+      cash: [{ accountId, customerId, amount: n, currency: "USD" }],
+      bookedAt: "2026-10-11T20:00:00Z",
+      memo: null,
+      reference: null,
+      originalTransactionId: null,
+      reversedByTransactionId: null,
+      rowVersion: "AAAA",
+    };
+  }
+
+  function withHoldings(assigned: boolean): Handler {
+    return (request) => {
+      const route = path(request);
+      if (route === `/accounts/${accountId}/holdings`) {
+        return json({ items: [holding] });
+      }
+      if (assigned && route === `/accounts/${accountId}/portfolio`) {
+        return json({ accountId, portfolioId, status: "Active", rebalance: null });
+      }
+      if (assigned && route === `/portfolios/${portfolioId}`) {
+        return json({
+          id: portfolioId,
+          tenantId: "22222222-2222-2222-2222-222222222222",
+          name: "Growth",
+          baseCurrency: "USD",
+          isActive: true,
+          driftAbsolute: 5,
+          driftRelative: 20,
+          minimumTrade: 0,
+          cashResidualPercent: 1,
+          rowVersion: "AAAA",
+          lines: [{ instrumentId, targetWeight: 99 }],
+        });
+      }
+      if (route === "/transactions") {
+        const pageNumber = Number(new URL(request.url).searchParams.get("page") ?? "1");
+        const items = pageNumber === 1 ? Array.from({ length: 20 }, (_, index) => transaction(index + 1)) : [transaction(21)];
+        return json({ items, page: pageNumber, pageSize: 20, totalCount: 21 });
+      }
+      return serve(account())(request);
+    };
+  }
+
+  it("holds the holdings on Holdings, and neither the cash figures nor the activity", async () => {
+    stubBrowser(`/accounts/${accountId}/holdings`);
+    renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}/holdings`, withHoldings(false));
+
+    const table = await screen.findByRole("table", { name: "Holdings" });
+    expect(within(table).getByText("DEMO")).toBeInTheDocument();
+    expect(currentTab()).toEqual(["Holdings"]);
+    expect(screen.queryByRole("table", { name: "Activity" })).not.toBeInTheDocument();
+    expect(screen.queryByText("Cash", { selector: "dt" })).not.toBeInTheDocument();
+  });
+
+  it("names on Holdings the portfolio the account follows, with a link to the Settings tab, and the Target column", async () => {
+    stubBrowser(`/accounts/${accountId}/holdings`);
+    renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}/holdings`, withHoldings(true));
+
+    expect(await screen.findByText("This account follows the portfolio Growth.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "Portfolio settings" })).toHaveAttribute("href", `/accounts/${accountId}/settings`);
+    const table = screen.getByRole("table", { name: "Holdings" });
+    await waitFor(() => expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toContain("Target"));
+  });
+
+  it("lists every Transaction on Activity, 20 to a page, with a pager", async () => {
+    stubBrowser(`/accounts/${accountId}/activity`);
+    const { requests } = renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}/activity`, withHoldings(false));
+
+    const table = await screen.findByRole("table", { name: "Activity" });
+    expect(within(table).getAllByRole("row")).toHaveLength(21);
+    expect(currentTab()).toEqual(["Activity"]);
+    expect(screen.queryByRole("table", { name: "Holdings" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Next" }));
+    await waitFor(() => expect(within(screen.getByRole("table", { name: "Activity" })).getAllByRole("row")).toHaveLength(2));
+    const pages = requestsTo(requests, "GET", "/transactions").map((request) => new URL(request.url).searchParams);
+    expect(pages.map((params) => [params.get("accountId"), params.get("page")])).toEqual([
+      [accountId, "1"],
+      [accountId, "2"],
+    ]);
+  });
+
+  it("has neither the holdings nor the activity on Overview", async () => {
+    stubBrowser(`/accounts/${accountId}`);
+    renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`, withHoldings(false));
+
+    expect(await screen.findByRole("heading", { name: "In progress" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Holdings" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Activity" })).not.toBeInTheDocument();
   });
 });
