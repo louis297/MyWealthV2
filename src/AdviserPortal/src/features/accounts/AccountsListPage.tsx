@@ -12,6 +12,7 @@ import {
   StatusBadge,
   TextField,
 } from "@/components/portal";
+import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -89,6 +90,16 @@ export function AccountsListPage() {
     setParams(withParam(params, key, value));
   }
 
+  // AL5, AL10: the filters that differ from their default; the checkbox is told apart for the sentence of FA29.
+  const otherFilters = search !== "" || type !== "" || custodyMode !== "" || status !== "Open";
+  const filtered = otherFilters || unpaidOnly;
+  const empty = data !== undefined && data.items.length === 0;
+
+  function clearFilters() {
+    setSearchInput("");
+    setParams(new URLSearchParams());
+  }
+
   return (
     <Page>
       <PageHeading title="Accounts" />
@@ -147,8 +158,19 @@ export function AccountsListPage() {
         <CheckField checked={unpaidOnly} onChange={(event) => updateParam("unpaidFee", event.target.checked ? "1" : null)}>
           Unpaid advisory fee
         </CheckField>
+        {filtered ? (
+          <Button type="button" variant="outline" onClick={clearFilters}>
+            Clear filters
+          </Button>
+        ) : null}
       </FilterBar>
-      {unpaidOnly && data && data.items.length === 0 ? <Muted>No account has an unpaid advisory fee.</Muted> : null}
+      {!empty ? null : otherFilters ? (
+        <Muted>No account matches these filters.</Muted>
+      ) : unpaidOnly ? (
+        <Muted>No account has an unpaid advisory fee.</Muted>
+      ) : (
+        <Muted>No open accounts.</Muted>
+      )}
       <Card className="gap-0 py-0">
         <CardContent className="px-0">
           <Table>
