@@ -395,20 +395,20 @@ describe("DashboardPage", () => {
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
-  it("shows the currency net for each account type", async () => {
-    renderDashboard(withBreakdowns);
+  it("shows the net of each account type in the reporting currency, with its amounts and its share (D3, NP12)", async () => {
+    // The only account type holds the whole net worth.
+    renderDashboard({ ...withBreakdowns, folded: { ...withBreakdowns.folded, total: 7260 } });
 
     const heading = await screen.findByRole("heading", { name: "By account type" });
     const section = heading.closest("section");
     expect(section).not.toBeNull();
-    expect(within(section!).getByText("Brokerage")).toBeInTheDocument();
-    // work first WF14: an amount of the Net list is written by formatMoney, the amount and then the code.
-    await waitFor(() => expect(within(section!).queryByText("6,000.00 NZD")).toBeInTheDocument());
+    // work first WF14: an amount under the type is written by formatMoney, the amount and then the code.
+    await waitFor(() => expect(within(section!).queryByText("7,260.00")).toBeInTheDocument());
     expect(cellTexts(within(section!).getByRole("table"))).toEqual([
-      ["Type", "Net"],
-      ["Brokerage", "6,000.00 NZD120,000 JPY"],
+      ["Type", "Net in NZD", "Share of net worth"],
+      ["Brokerage120,000 JPY · 6,000.00 NZD", "7,260.00", "100.0%"],
     ]);
-    expect(within(section!).getByText("6,000.00 NZD").closest("td")).toHaveClass("text-left");
+    expect(within(section!).getByText("7,260.00").closest("td")).toHaveClass("text-right");
   });
 
   it("links each customer to their detail and shows that customer's net in the reporting currency (D4, NP7)", async () => {
@@ -1461,5 +1461,60 @@ describe("DashboardPage By customer order and the first 10 (net worth parts NP10
     const section = await sectionOf("By customer");
     expect(customerNames(section)).toHaveLength(10);
     expect(within(section).queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
+describe("DashboardPage By account type (net worth parts NP12)", () => {
+  beforeEach(stubDashboardBrowser);
+
+  it("has Type, the net in the reporting currency and the share, the largest first (NP12)", async () => {
+    renderDashboard(parts);
+
+    const section = await sectionOf("By account type");
+    const table = within(section).getByRole("table");
+    expect(cellTexts(table)).toEqual([
+      ["Type", "Net in NZD", "Share of net worth"],
+      ["Brokerage1,200,000 JPY · 2,200.00 NZD · 1,000.00 USD", "3,932.00Not counting JPY", "61.1%"],
+      ["Bank", "2,500.00", "38.9%"],
+    ]);
+    const [header, first] = within(table).getAllByRole("row");
+    for (const cell of [header.children[1], header.children[2], first.children[1], first.children[2]]) {
+      expect(cell).toHaveClass("text-right", "tabular-nums");
+    }
+    const bar = first.children[2].querySelector('[data-slot="share-bar"]');
+    expect(bar).toHaveAttribute("aria-hidden", "true");
+    expect(within(first).getByText("Not counting JPY")).toHaveClass("text-status-attention-foreground");
+  });
+
+  it("breaks a tie by the type, and shows Not converted across the last two columns for nothing folded (NP12)", async () => {
+    renderDashboard({
+      ...parts,
+      breakdowns: {
+        ...parts.breakdowns,
+        byAccountType: [
+          { type: "Bank", currencies: [], folded: foldOf(foldNzd(2500)) },
+          { type: "Brokerage", currencies: [], folded: foldOf(foldNzd(2500)) },
+          { type: "Cash", currencies: [], folded: foldOf(foldJpy(5000)) },
+        ],
+      },
+    });
+
+    const table = within(await sectionOf("By account type")).getByRole("table");
+    const rows = cellTexts(table).slice(1);
+    expect(rows.map(([type]) => type)).toEqual(["Bank", "Brokerage", "Cash5,000 JPY"]);
+    expect(rows[2]).toEqual(["Cash5,000 JPY", "Not converted"]);
+    const cash = within(table).getAllByRole("row")[3];
+    expect(cash.children[1]).toHaveAttribute("colspan", "2");
+    expect(within(cash).getByText("Not converted")).toHaveClass("text-status-attention-foreground");
+  });
+
+  it("draws no share column when the total is 0 or below (NP12)", async () => {
+    renderDashboard({
+      ...parts,
+      folded: { ...parts.folded, total: 0 },
+    });
+
+    const table = within(await sectionOf("By account type")).getByRole("table");
+    expect(cellTexts(table)[0]).toEqual(["Type", "Net in NZD"]);
   });
 });
