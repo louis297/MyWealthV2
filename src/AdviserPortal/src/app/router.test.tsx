@@ -338,7 +338,7 @@ describe("app routes", () => {
   it("lets TenantAdmin open a new transaction form", async () => {
     renderApp(user(), "/accounts/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/transactions/new");
 
-    expect(await screen.findByRole("heading", { name: "New transaction" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Buy" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
@@ -349,7 +349,7 @@ describe("app routes", () => {
       "/accounts/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee/transactions/new",
     );
 
-    expect(await screen.findByRole("heading", { name: "New transaction" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "Buy" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
   });
 
