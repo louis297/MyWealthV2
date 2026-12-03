@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Dashboard, work first and comparable currencies
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-12-03
@@ -16,6 +16,7 @@ related:
   - ../features/custody-mode-grouping.md
   - ../features/in-kind-transfers.md
   - ../features/adjustment-review.md
+  - ../glossary.md
 ---
 
 # Adviser Portal — Dashboard, work first and comparable currencies
@@ -26,7 +27,7 @@ The Dashboard shows a table of totals per currency, one line with the total in t
 
 This cut is the part that needs **no server change**: no route, field, permission, problem code or BFF prefix. The value of each currency in the reporting currency is already in `folded.currencies[].value` of `GET /net-worth` ([valuation-history](../features/valuation-history.md) R14). So it is a portal spec and not a Feature Spec (roadmap §1). The part that needs the fold of the breakdowns is UI5, after UI4.
 
-**Status is `review`.** It is not a build contract yet. "Points to confirm" lists what this file decides beyond the roadmap.
+**Status is `accepted`** (2026-12-03). It is the build contract of UI3. "Points confirmed" lists what this file decides beyond the roadmap.
 
 Decided by the roadmap, and written as rules here: the panel has the three counts of the nav, and an Adviser sees no panel (Q7); By account type stays, and recent activity leaves the contract (Q8); a headline amount has the portal's format (Q9); the page shows a value in the reporting currency only when the server sent it (U11), and a currency that is not folded has no value and no share (U8).
 
@@ -127,7 +128,7 @@ A shared component, `KeyFigure` in `components/portal.tsx`, so that UI5 and UI7 
 | Value | 24 px, weight 600, tabular figures, never wrapped |
 | Note | 12 px, `muted-foreground`; a warning in the `attention` text colour |
 
-The visual language has no size for a headline figure today. This file proposes one, and the visual language gains the row when this file is accepted.
+The visual language had no size for a headline figure. This file sets one, and the visual language holds the row ("Type and measures").
 
 ---
 
@@ -300,9 +301,9 @@ Found while writing, by reading the portal's code and the Feature Specs.
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative that is not taken.
+Accepted 2026-12-03 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
 1. **The panel is first in the document and at the right of row 1 at a wide window.** Recommended: roadmap U2 says work is shown before any figure, which holds on a narrow window and for a screen reader; the wide layout is as drawn. Alternative: the card first everywhere, as the reading order of the drawing.
 2. **Every line of the panel is listed, also with 0.** Recommended: the user sees which queues the panel watches, and "0" is an answer. Alternative: only the lines above 0, and no panel when nothing waits, which looks the same as a panel that failed.
@@ -334,13 +335,13 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-12-03). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
 | [adviser-portal-dashboard.md](adviser-portal-dashboard.md) | "Current slice": the recent activity widget goes. Routes, `/dashboard`: the widgets are those of this file. D2: the By currency table of WF9–WF13. D24: the place of WF14. D107: the chart is in row 1 (WF5). D108: the total is the card and the total row (WF2, WF3, WF12, WF13); the line under the table is gone. A section "Work first and comparable currencies" that points here. "Still open": "Exact widget layout and empty states" goes. History row |
-| [adviser-portal-visual-language.md](adviser-portal-visual-language.md) | "Type and measures": the key figure (label 12 px, value 24 px, note 12 px) and the share bar. History row |
-| [README.md](README.md) | The row of this file: accepted |
+| [adviser-portal-visual-language.md](adviser-portal-visual-language.md) | "Type and measures": the key figure (label 12 px, value 24 px, note 12 px) and the share bar. A History section with its first row |
+| [README.md](README.md) | The row of this file: accepted. The row of the roadmap says so |
 | [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI3 and §8 step 3: accepted. §10.3: the rows of UI3 become a pointer to this file; the rows of UI5 stay |
 | [docs/README.md](../README.md) | The roadmap row: UI3 accepted |
 | [glossary.md](../glossary.md) | Share of net worth; Waiting for someone |

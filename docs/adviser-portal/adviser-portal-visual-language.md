@@ -10,6 +10,7 @@ related:
   - frontend-conventions.md
   - adviser-portal.md
   - adviser-portal-dashboard.md
+  - adviser-portal-dashboard-work-first.md
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - ../adr/0003-react-redux-typescript-vite-tailwind-frontend.md
 ---
@@ -142,6 +143,8 @@ What changes, with what the portal has today. Anything not in this table stays.
 | Badge (`Badge`) | A pill, 10 px, weight 500 | Radius `sm`, 11 px, weight 600. 20 px high as today |
 | Page (`Page`) | At most 1,152 px wide, 24 px between its parts | At most 1,280 px wide, 16 px between its parts |
 | Section title (`Section`) | 16 px, weight 500 | 14 px, weight 600 |
+| Key figure (`KeyFigure`) | None: a headline figure was a line of text in its page | A label of 12 px, weight 600, in `muted-foreground`; a value of 24 px, weight 600, with tabular figures, never wrapped; a note of 12 px in `muted-foreground`, or in the `attention` text colour for a warning. First use: the net worth card of the Dashboard ([adviser-portal-dashboard-work-first.md](adviser-portal-dashboard-work-first.md)) |
+| Share bar (`ShareBar`) | None | A track 64 px wide and 6 px high on `muted`, with a fill in `primary` as wide as the share of the track, and at least 2 px wide for a share above 0. It is hidden from a screen reader: the percentage beside it is the text, and a bar is never the only sign of size |
 
 Unchanged, and named so that the page pass does not change them: the page title (18 px, weight 600, in `PageHeading`); a sentence (`Muted`, 14 px); a control (28 px high; an input 14 px, a button 12 px); the row hover (`muted` at half strength).
 
@@ -311,3 +314,13 @@ Made when this file was accepted (2026-12-03). Each doc is changed in place.
 | [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI1 and §8 step 1: accepted. §10.1 becomes a pointer to this file |
 | [docs/README.md](../README.md) | The roadmap row: UI1 accepted |
 | [glossary.md](../glossary.md) | Visual language, Status tone, Numeric cell |
+
+---
+
+## History
+
+What changed in this file after it was accepted. Each row is a section above. The text of each change is in git (`git log -p -- docs/adviser-portal/adviser-portal-visual-language.md`).
+
+| Date | With | Section |
+| --- | --- | --- |
+| 2026-12-03 | [adviser-portal-dashboard-work-first](adviser-portal-dashboard-work-first.md) | Type and measures: the key figure and the share bar |
