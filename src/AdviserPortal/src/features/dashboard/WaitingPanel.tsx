@@ -58,9 +58,11 @@ export function WaitingPanel({ className }: { className?: string }) {
                   aria-label={`${line.label}, ${said}`}
                   className="flex items-center gap-2 py-2 text-sm hover:underline"
                 >
-                  <span className="font-medium">{line.label}</span>
-                  <span className="text-muted-foreground">{words[line.count]}</span>
-                  <span className="ml-auto">
+                  <span className="flex min-w-0 flex-wrap gap-x-2">
+                    <span className="font-medium">{line.label}</span>
+                    <span className="text-muted-foreground">{words[line.count]}</span>
+                  </span>
+                  <span className="ml-auto shrink-0 whitespace-nowrap">
                     {failed ? (
                       <span className="text-xs text-muted-foreground">Not loaded</span>
                     ) : count === undefined ? null : count > 0 ? (
