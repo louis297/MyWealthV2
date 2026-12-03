@@ -289,7 +289,7 @@ export function SegmentedField({
         id={id}
         role="radiogroup"
         aria-labelledby={labelId}
-        className="flex h-7 w-fit overflow-hidden rounded-md border border-input"
+        className="flex h-7 w-fit! overflow-hidden rounded-md border border-input"
       >
         {options.map((option, index) => {
           const checked = option.value === value;
