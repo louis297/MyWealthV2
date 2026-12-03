@@ -386,6 +386,7 @@ Later portals copy the last BFF row: `bff-customer-portal`, `BffCustomerPortal`,
 | Visual language | The colours, type sizes and measures of the Adviser Portal: the theme tokens of a light and a dark set, and the defaults of the shared components. Contract: [adviser-portal/adviser-portal-visual-language.md](adviser-portal/adviser-portal-visual-language.md). | A colour or size written in a page; the look of the Back Office or the Customer Portal |
 | Status tone | What a status asks of the reader, shown by the fill and text colour of its `StatusBadge`: `neutral`, `progress` (the platform or an outside party is working on it), `attention` (it waits for a person of the firm), `done`, `failed`. The word is always shown beside it. | The status itself; a colour chosen page by page |
 | Numeric cell | A table cell or header marked `numeric`: aligned right, tabular figures, never wrapped. Every column of amounts or quantities is one. | An amount aligned left; a number written as text |
+| Nav group | One of the seven named groups of the Adviser Portal nav, by kind of work: Overview, Customers and accounts, Trading, Cash and bank, Custody, Ledger, Firm setup. A group folds from its label, and a folded group shows the sum of the counts of its items. Contract: [adviser-portal/adviser-portal-nav-groups.md](adviser-portal/adviser-portal-nav-groups.md). | A role or a permission: an item is shown by role, whatever its group. A group named "Clients": the *Client* is the firm |
 
 ---
 

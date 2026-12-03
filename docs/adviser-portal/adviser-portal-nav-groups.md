@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Nav groups
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-12-03
@@ -14,6 +14,8 @@ related:
   - adviser-portal-ledger-check.md
   - adviser-portal-fees.md
   - frontend-conventions.md
+  - frontend-implementation-notes.md
+  - ../glossary.md
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - ../adr/0003-react-redux-typescript-vite-tailwind-frontend.md
 ---
@@ -26,7 +28,7 @@ The nav is one flat list of 25 items today, under the label "Navigate". The orde
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (roadmap §1).
 
-**Status is `review`.** It is not a build contract yet. "Points to confirm" lists what this file decides beyond the roadmap.
+**Status is `accepted`** (2026-12-03). It is the build contract of UI2. "Points confirmed" lists what this file decides beyond the roadmap.
 
 Decided by the roadmap, and written as rules here: the groups by kind of work (Q6); the icons and the icon rail stay (Q3); Profile moves to a menu on the user's name (Q4); every group starts open, the state is kept in the browser, and the group of the current page is always open (Q5).
 
@@ -231,9 +233,9 @@ The list of groups is configuration with no logic. The tests of NG1 and NG2 are 
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative that is not taken.
+Accepted 2026-12-03 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
 1. **The second group is "Customers and accounts", not "Clients".** Recommended: this refines roadmap Q6, which took the name as drawn. The glossary keeps "Client" for the contracted firm and says it is not the Customer, and every page of the portal says "Customer". A group named "Clients" over an item named "Customers" uses two words for one thing. Alternative: "Clients", as drawn, with a line in the glossary that the nav label is an exception.
 2. **The items of a group are in the order drawn.** Recommended: nothing in the review questioned it. Alternative: the item most used first in each group, which nobody has measured.
@@ -261,18 +263,18 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-12-03). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
 | [adviser-portal.md](adviser-portal.md) | C2 and C3: the nav items are in their groups (NG1, NG2), and Profile is in the user menu (NG9). C13: Sign out is in the user menu |
 | [adviser-portal-dashboard.md](adviser-portal-dashboard.md) | D59: "in the nav", not "under Fees in the nav". "Ledger check": the place of the item is that of this file, not "after Period close". The rows that name a nav item with no place (D34, D42, D46, D51, D64, D71, D76, D80, D88, D90, D91, D103) do not change. History row |
-| [adviser-portal-period-close.md](adviser-portal-period-close.md) | The "Nav" line under "Routes", CL1 and point 12: the item is in the group "Ledger" of this file, not "after Transactions". History row |
-| [adviser-portal-ledger-check.md](adviser-portal-ledger-check.md) | The "Nav" line under "Routes", LC1 and point 3: the item is in the group "Ledger" of this file, not "after Period close". The records mark the item (NG6). History row |
+| [adviser-portal-period-close.md](adviser-portal-period-close.md) | The "Nav" line under "Routes", CL1 and point 12: the item is in the group "Ledger" of this file, not "after Transactions". A History section with its first row |
+| [adviser-portal-ledger-check.md](adviser-portal-ledger-check.md) | The "Nav" line under "Routes", LC1 and point 3: the item is in the group "Ledger" of this file, not "after Period close". The records mark the item (NG6). A History section with its first row |
 | [adviser-portal-fees.md](adviser-portal-fees.md) | The "Nav" line under "Routes": the item is in the group "Firm setup" of this file, not "after Portfolios". History row |
 | [adviser-portal-portfolios.md](adviser-portal-portfolios.md), [adviser-portal-reports.md](adviser-portal-reports.md), [adviser-portal-advisory-fees.md](adviser-portal-advisory-fees.md) | None. Each names its item and who sees it, and no place. Roadmap UI2 listed them to be checked |
 | [frontend-implementation-notes.md](frontend-implementation-notes.md) | §6 "Shell": a line that the nav and the header are those of this file |
-| [README.md](README.md) | The row of this file: accepted |
+| [README.md](README.md) | The row of this file: accepted. The row of the roadmap says so |
 | [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI2 and §8 step 2: accepted. §10.2 becomes a pointer to this file |
 | [docs/README.md](../README.md) | The roadmap row: UI2 accepted |
 | [glossary.md](../glossary.md) | Nav group |

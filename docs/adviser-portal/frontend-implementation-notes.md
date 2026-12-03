@@ -4,10 +4,11 @@ status: review
 phase: 1
 language: en
 created: 2026-09-14
-updated: 2026-11-11
+updated: 2026-12-03
 related:
   - README.md
   - adviser-portal.md
+  - adviser-portal-nav-groups.md
   - frontend-conventions.md
   - ../function-plan.md
   - ../features/identity-auth.md
@@ -203,6 +204,8 @@ Order:
 ---
 
 ## 6. Shell
+
+The nav and the header are those of [adviser-portal-nav-groups.md](adviser-portal-nav-groups.md) since 2026-12-03: the items in named groups, and Profile and Sign out in a menu on the user's name. The list below is the first cut, and it still says who sees each item.
 
 - Top bar: product name, firm **Name** from by-code, `tenantCode` as secondary, display name, role, sign out
 - Side nav:

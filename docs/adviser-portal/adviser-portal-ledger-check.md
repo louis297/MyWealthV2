@@ -4,13 +4,14 @@ status: accepted
 phase: 2
 language: en
 created: 2026-11-30
-updated: 2026-12-01
+updated: 2026-12-03
 related:
   - README.md
   - frontend-conventions.md
   - adviser-portal.md
   - adviser-portal-dashboard.md
   - adviser-portal-period-close.md
+  - adviser-portal-nav-groups.md
   - ../backoffice/back-office-ledger.md
   - ../roadmaps/ledger-replay-roadmap.md
   - ../features/tenant-admin-ledger-reads.md
@@ -92,7 +93,7 @@ Session stays the BFF cookie. All calls go through `/api`.
 | `/ledger-replays` | TenantAdmin | The ledger replay records of the firm. Optional queries `accountId`, `instrumentId`, `page`. Adviser → `/forbidden`. |
 | `/ledger-replays/:id` | TenantAdmin | One record with its restated legs. Adviser → `/forbidden`. |
 
-Nav: a **Ledger check** item after Period close, visible to a TenantAdmin only. The records have no nav item; they are reached from the Ledger check page.
+Nav: a **Ledger check** item, visible to a TenantAdmin only. Its place is the group "Ledger" of [adviser-portal-nav-groups.md](adviser-portal-nav-groups.md). The records have no nav item; they are reached from the Ledger check page, and on them "Ledger check" is the current item (NG6).
 
 No other route is added. `/period-close` and `/transactions/:id` keep their routes.
 
@@ -280,7 +281,7 @@ For a TenantAdmin, each security leg of the list of [adviser-portal-dashboard](a
 
 | ID | Behaviour |
 | --- | --- |
-| LC1 | A TenantAdmin sees "Ledger check" in the nav, after Period close. An Adviser does not, and `/ledger-check`, `/ledger-replays` and `/ledger-replays/:id` render `/forbidden` for an Adviser. The records have no nav item. |
+| LC1 | A TenantAdmin sees "Ledger check" in the nav, in the group "Ledger" ([adviser-portal-nav-groups.md](adviser-portal-nav-groups.md) NG1). An Adviser does not, and `/ledger-check`, `/ledger-replays` and `/ledger-replays/:id` render `/forbidden` for an Adviser. The records have no nav item; on them "Ledger check" is the current item (NG6). |
 | LC2 | `/ledger-check` reads the Tenant item again when it opens and then calls `GET /api/tenants/{id}/ledger-check` with the `id` of that item and no `accountId`. It shows "Checking the ledger…" while the read runs, then "All accounts", the read line from `ledgerReadAt` in local time and `checked`, and the close date line. With `agrees` `true` it shows the sentence that the ledger agrees and no table. |
 | LC3 | "Check again" reads the check again, and an open of the page after another page was visited reads it again too: no answer is reused. |
 | LC4 | The holdings are shown in the order of the answer, in one group per Account, with the columns above. `CostDiffers` reads "Cost differs"; a `null` `projection` reads "No row"; a `projectionAgrees` of `false` adds "Holdings row differs from the legs" and marks the row figure; a `costDifference` of 86.25 reads "86.25 USD too high", one of −450 "450.00 USD too low", and `null` "—". The Account name links to `/accounts/:id`, and "Records" to `/ledger-replays` with both ids. |
@@ -348,7 +349,7 @@ Accepted 2026-11-30 as recommended. Each point states the choice, written into t
 
 1. **A portal spec that waits for a Feature Spec.** Recommended: roadmap §10.3 asks a Feature Spec for LF4 and a portal spec for PA7. The two are written together so that the server change is judged with the page it is for; this file is accepted after [tenant-admin-ledger-reads](../features/tenant-admin-ledger-reads.md) and built after it has landed. Alternative: write the pages into the Feature Spec's §9, which [features/README.md](../features/README.md) does not allow for the Adviser Portal.
 2. **The page is called "Ledger check", not "Ledger health".** This refines roadmap PA7. Recommended: "Ledger check" is the glossary term, the name of the read and the name of the Back Office page, so the firm and the platform team use one word. Alternative: "Ledger health", with a glossary term for it.
-3. **A nav item after Period close, for a TenantAdmin; the records are reached from the page.** Recommended: a close is the moment the check is for, and the item sits beside it. One item, not two: the records are the trace of the same subject. Alternative: no nav item, and only the link on the Period close page; or two nav items.
+3. **A nav item for a TenantAdmin, beside Period close in the group "Ledger" of [adviser-portal-nav-groups.md](adviser-portal-nav-groups.md); the records are reached from the page.** Recommended: a close is the moment the check is for, and the item sits beside it. One item, not two: the records are the trace of the same subject. Alternative: no nav item, and only the link on the Period close page; or two nav items.
 4. **The check runs when the page opens, and nothing is kept.** Recommended: as the Back Office page (back-office-ledger point 3). The page exists to show the check, and a kept answer would show a ledger that a correction has changed since. Alternative: an empty page with a "Run the check" button, so that a click on the nav item does not read every leg of the firm.
 5. **No Repair action, and a sentence that says who repairs.** Recommended: a ledger repair is a SystemAdmin's (tenant-admin-ledger-reads point 9). The sentence says that no quantity and no cash is wrong, so that the firm does not take a cost that differs for a reason not to close. Alternative: a "Request a repair" action, which needs a server record of the request.
 6. **A sentence that says what to do, by status and by custody mode, with links to the Transaction and the Account.** Recommended: the reader is the person who can correct the history. On a Custodial account no hand write corrects a fault, so the sentence says to report it. Alternative: the figures only, as a diagnostic.
@@ -400,3 +401,13 @@ Made when this file was accepted (2026-11-30). Each doc is changed in place.
 | [backoffice/back-office-ledger.md](../backoffice/back-office-ledger.md) | Out and "Still open": the Adviser Portal page of the same reads is this file |
 | [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) | §10.2 PA7 and §10.3 step 6: accepted. PA7: the page is called "Ledger check" |
 | [docs/README.md](../README.md) | The roadmap row: step 6 of §10.3 accepted |
+
+---
+
+## History
+
+What changed in this file after it was accepted. Each row is a section above. The text of each change is in git (`git log -p -- docs/adviser-portal/adviser-portal-ledger-check.md`).
+
+| Date | With | Section |
+| --- | --- | --- |
+| 2026-12-03 | [adviser-portal-nav-groups](adviser-portal-nav-groups.md) | Routes, LC1, point 3: the place of the nav item; the records mark the item |

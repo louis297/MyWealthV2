@@ -142,7 +142,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Also decide:** whether the page title moves into the header bar, as the mockups draw it (today each page shows its own title).
 - **Amends:** the rows that place a nav item by its neighbour, in the Dashboard contract (D59, D64, D71 and the like) and in adviser-portal-period-close (CL1), adviser-portal-ledger-check (LC1), adviser-portal-portfolios, adviser-portal-reports, adviser-portal-fees, adviser-portal-advisory-fees: each keeps its item and its role, and points to the new spec for the place.
 - **Material:** §10.2.
-- **Spec:** [adviser-portal-nav-groups.md](../adviser-portal/adviser-portal-nav-groups.md), in `review` (2026-12-03). It proposes: the 24 items in seven groups with one order, stated in one table; a group that folds from its label, with the folded groups kept in `localStorage`; the group of the current page open whatever is kept, and not to be folded; the sum of its counts on a folded group; every item on the icon rail whatever is folded; Interest runs and the ledger replay records marking the item they are reached from; a menu on the user's name with Profile and Sign out; and a rule that a later spec places its nav item in that file. It answers "Also decide": each page keeps its title. It refines Q6 in one name: the second group is "Customers and accounts", because the glossary keeps "Client" for the firm. Of the docs under "Amends", only the Dashboard contract (D59), period close, ledger check and fees name a place; portfolios, reports and advisory fees name none and do not change.
+- **Spec:** [adviser-portal-nav-groups.md](../adviser-portal/adviser-portal-nav-groups.md), accepted 2026-12-03, with every point as recommended. It sets: the 24 items in seven groups with one order, stated in one table; a group that folds from its label, with the folded groups kept in `localStorage`; the group of the current page open whatever is kept, and not to be folded; the sum of its counts on a folded group; every item on the icon rail whatever is folded; Interest runs and the ledger replay records marking the item they are reached from; a menu on the user's name with Profile and Sign out; and a rule that a later spec places its nav item in that file. It answers "Also decide": each page keeps its title. It refines Q6 in one name: the second group is "Customers and accounts", because the glossary keeps "Client" for the firm. Of the docs under "Amends", only the Dashboard contract (D59), period close, ledger check and fees name a place; portfolios, reports and advisory fees name none and do not change.
 
 ### UI3. Dashboard: work first and comparable currencies
 
@@ -268,7 +268,7 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 | Step | Item | Kind of spec | Closes | Spec | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | UI1 visual language | Portal | — | [adviser-portal-visual-language](../adviser-portal/adviser-portal-visual-language.md) | accepted and landed 2026-12-03 |
-| 2 | UI2 nav groups | Portal | — | [adviser-portal-nav-groups](../adviser-portal/adviser-portal-nav-groups.md) | in review 2026-12-03 |
+| 2 | UI2 nav groups | Portal | — | [adviser-portal-nav-groups](../adviser-portal/adviser-portal-nav-groups.md) | accepted 2026-12-03 |
 | 3 | UI3 Dashboard: work first and comparable currencies | Portal | "Exact widget layout and empty states" (Dashboard contract, "Still open") | [adviser-portal-dashboard-work-first](../adviser-portal/adviser-portal-dashboard-work-first.md) | in review 2026-12-03 |
 | 4 | UI4 fold of the breakdowns | Feature Spec | "An FX fold of the breakdowns" (net-worth, Out); "Top-N limits on breakdowns" (Dashboard contract, "Still open") | — | not opened |
 | 5 | UI5 Dashboard: net worth in two parts, customers and holdings | Portal | — | — | not opened |
@@ -308,19 +308,7 @@ Moved into [adviser-portal-visual-language.md](../adviser-portal/adviser-portal-
 
 ### 10.2 Nav groups (UI2)
 
-As drawn in A′, and as decided in Q6. The groups of UI2 are the right-hand column. The spec of UI2 proposes the final groups, with one name changed, and the order of every item; when it is accepted this section becomes a pointer to it.
-
-| Group | As drawn | Decided (Q6) |
-| --- | --- | --- |
-| Overview | Dashboard, Reports | The same |
-| Clients | Customers, Accounts, Portfolios | The same |
-| Trading | Orders, Rebalances, Trade settlements, Transactions | The same |
-| Cash and bank | Bank receipts, Bank reconciliation, Withdrawals, Bank account checks | The same |
-| Custody | Custody movements, Custodian reconciliation, Transfers, Corporate actions | The same |
-| Period end | Period close, Ledger check, Interest rates, Fees | "Ledger": Adjustments, Period close, Ledger check |
-| Admin | Advisers, Adjustments, Migration batches | "Firm setup": Fees, Interest rates, Advisers, Migration batches |
-
-Behaviour drawn: the group label is a button with a chevron; a folded group shows no item and one count, the sum of its items' counts; the current item has the lighter ground. Profile is in no group (Q4).
+Moved into [adviser-portal-nav-groups.md](../adviser-portal/adviser-portal-nav-groups.md), accepted 2026-12-03. Its "Groups" holds the seven groups and the order of every item; "Folding", "Counts" and "The user menu" hold the behaviour; its "Where this differs from the mockups" says what it changed from the groups as drawn, which were here.
 
 ### 10.3 Dashboard (UI3, UI5)
 
