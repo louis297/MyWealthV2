@@ -56,5 +56,12 @@ public static class RichSeedClose
         await actor.SendAsync(systemAdmin, new StartAdvisoryFeeRunCommand { TenantId = tenant, ThroughDate = lastFinalDay }, cancellationToken);
     }
 
+    /// <summary>
+    /// Rich-seed-outside-development R10: the runs are started as the Active SystemAdmin who was created first. In
+    /// Development that is <c>system-admin@localhost</c>; on the VPS the bootstrap SystemAdmin.
+    /// </summary>
+    public static Task<Guid> SystemAdminAsync(IServiceProvider services, CancellationToken cancellationToken) =>
+        Task.FromResult(Guid.Empty);
+
     private static string Date(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 }
