@@ -3,7 +3,7 @@ title: Feature Specs
 status: draft
 language: en
 created: 2026-09-12
-updated: 2026-12-03
+updated: 2026-12-04
 related:
   - ../function-plan.md
   - ../api-design.md
@@ -273,6 +273,7 @@ Host start-up outside Development, for the VPS showcase in [deployment.md](../de
 | --- | --- | --- | --- | --- |
 | [demo-tenant-seed](demo-tenant-seed.md) | accepted (2026-11-14; landed on master) | Operator (`webapi --seed-demo`; no HTTP caller) | Demo tenant `demo` with reporting `USD`, the 18-instrument demo catalog with its tax attributes and the four report grants, in any environment. Idempotent, never changes existing rows, except that it classifies a demo catalog instrument that has no tax attribute. No people, prices or FX. No script | Amends tenants R17. First part of future-plans §6 |
 | [rich-demo-seed](rich-demo-seed.md) | accepted (2026-12-02; landed on master 2026-12-03) | Developer (`simulator --seed-rich`, then `webapi --seed-rich`; explicit-start AppHost resources) | A year of data in tenant `demo` for designing the portals: about 25 Customers, 60 Accounts, 1,500 Transactions, stored valuations, and items in each status of each workflow. Development only, once per database, deterministic. Commands where they accept the data, `TestSeed`-style rows for the past of Custodial accounts, past schedules, prices and rates. No script | Development tooling, not product behaviour; two hosts |
+| [rich-seed-outside-development](rich-seed-outside-development.md) | draft (2026-12-04) | Operator (`simulator --seed-rich`, then `webapi --seed-rich`, on the VPS) | The rich seed in any environment: a password from configuration for every person it creates, checks before the first write, the seed base (the demo seed, four people and the firm settings) ensured by the seed itself, real price and rate series kept and only continued backwards, invented rows marked with the source `Seed`. No reset, no logins for visitors. No script | Draft. Changes rich-demo-seed R2, R22, R30, demo-tenant-seed, tenants R17 and deployment §12 when accepted |
 | [production-hosting](production-hosting.md) | accepted | Platform (no HTTP caller) | OpenIddict certificates and explicit issuer on `identity`; Data Protection folder and application name per public host; forwarded headers from configured networks; no in-host HTTPS redirection; health endpoints on the health port; `--healthcheck` self-check | Cross-cutting host start-up. Not a resource slice |
 
 Related amendments (2026-11-12, `review`): [bff-adviser-portal](bff-adviser-portal.md) and [bff-customer-portal](bff-customer-portal.md) serve the SPA build; [identity-auth](identity-auth.md) bootstrap SystemAdmin.
