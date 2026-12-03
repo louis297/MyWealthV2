@@ -1,9 +1,16 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDownIcon, LandmarkIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
-import { Link, NavLink, Outlet, useLocation } from "react-router";
+import { Link, Outlet, useLocation } from "react-router";
 import { useAppSelector } from "@/app/hooks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLinkItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { Separator } from "@/components/ui/separator";
 import {
   Sidebar,
@@ -75,24 +82,6 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
         </SidebarHeader>
         <SidebarContent>
           <ShellNav role={role} pathname={pathname} counts={counts} />
-          {canAccessProfile(role) ? (
-            <SidebarGroup>
-              <SidebarGroupContent>
-                <SidebarMenu>
-                  <SidebarMenuItem>
-                    <SidebarMenuButton
-                      render={<NavLink to="/profile" />}
-                      isActive={isNavActive(pathname, "/profile")}
-                      tooltip="Profile"
-                    >
-                      <UserRoundIcon />
-                      <span>Profile</span>
-                    </SidebarMenuButton>
-                  </SidebarMenuItem>
-                </SidebarMenu>
-              </SidebarGroupContent>
-            </SidebarGroup>
-          ) : null}
         </SidebarContent>
         <SidebarRail />
       </Sidebar>
@@ -105,13 +94,9 @@ export function ShellLayout({ children }: { children?: ReactNode }) {
             <span className="text-sm text-muted-foreground">{me.tenantCode}</span>
           ) : null}
           <div className="ml-auto flex flex-wrap items-center gap-2">
-            {me?.name ? <span className="text-sm">{me.name}</span> : null}
+            <UserMenu name={me?.name ?? me?.email ?? "Account"} profile={canAccessProfile(role)} />
             {me?.role ? <Badge variant="secondary">{me.role}</Badge> : null}
             <ModeToggle />
-            <Button variant="outline" size="sm" onClick={() => void startEndSession()}>
-              <LogOutIcon />
-              Sign out
-            </Button>
           </div>
         </header>
         <div className="flex flex-1 flex-col p-4">{children ?? <Outlet />}</div>
@@ -205,6 +190,30 @@ function ShellNav({
   });
 }
 
-function isNavActive(pathname: string, to: string) {
-  return pathname === to || pathname.startsWith(`${to}/`);
+/** NG9: the user's name as a button, with Profile and Sign out in its menu. */
+function UserMenu({ name, profile }: { name: string; profile: boolean }) {
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <Button variant="ghost" size="sm">
+            <span className="max-w-48 truncate">{name}</span>
+            <ChevronDownIcon />
+          </Button>
+        }
+      />
+      <DropdownMenuContent align="end" className="w-auto">
+        {profile ? (
+          <DropdownMenuLinkItem render={<Link to="/profile" />}>
+            <UserRoundIcon />
+            Profile
+          </DropdownMenuLinkItem>
+        ) : null}
+        <DropdownMenuItem onClick={() => void startEndSession()}>
+          <LogOutIcon />
+          Sign out
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }
