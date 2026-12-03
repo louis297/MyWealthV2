@@ -1,7 +1,7 @@
 import { Children, cloneElement, isValidElement, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
-import { Field, FieldLabel } from "@/components/ui/field";
+import { Field, FieldLabel, type ControlWidth } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "cn";
@@ -161,9 +161,15 @@ export function FilterBar({ children }: { children: ReactNode }) {
   return <div className="flex flex-wrap items-end gap-3">{children}</div>;
 }
 
-export function TextField({ id, label, className, ...props }: ComponentProps<typeof Input> & { id: string; label: string }) {
+export function TextField({
+  id,
+  label,
+  className,
+  width,
+  ...props
+}: ComponentProps<typeof Input> & { id: string; label: string; width?: ControlWidth }) {
   return (
-    <Field>
+    <Field width={width}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Input id={id} className={className} {...props} />
     </Field>
@@ -218,11 +224,13 @@ export function SelectField({
   onChange,
   required,
   disabled,
+  width,
   children,
 }: {
   id: string;
   label: string;
   className?: string;
+  width?: ControlWidth;
   value?: string;
   onChange?: (event: { target: { value: string } }) => void;
   required?: boolean;
@@ -232,7 +240,7 @@ export function SelectField({
   const selected = value === "" || value == null ? null : value;
 
   return (
-    <Field>
+    <Field width={width}>
       <FieldLabel htmlFor={id}>{label}</FieldLabel>
       <Select
         items={readItems(children)}

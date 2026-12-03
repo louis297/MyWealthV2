@@ -69,11 +69,15 @@ const fieldVariants = cva(
   }
 )
 
+/** adviser-portal-control-widths "The four widths": how wide the control of a field is, by what it holds. */
+type ControlWidth = "short" | "standard" | "long" | "full"
+
 function Field({
   className,
   orientation = "vertical",
+  width: _width,
   ...props
-}: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants>) {
+}: React.ComponentProps<"div"> & VariantProps<typeof fieldVariants> & { width?: ControlWidth }) {
   return (
     <div
       role="group"
@@ -236,3 +240,4 @@ export {
   FieldContent,
   FieldTitle,
 }
+export type { ControlWidth }
