@@ -20,7 +20,8 @@ public record GetAccountsQuery(
     string? Type = null,
     string? CustodyMode = null,
     string? DepositReference = null,
-    string? HasUnpaidAdvisoryFee = null) : IRequest<PagedList<AccountDto>>;
+    string? HasUnpaidAdvisoryFee = null,
+    string? Status = null) : IRequest<PagedList<AccountDto>>;
 
 public class GetAccountsQueryValidator : AbstractValidator<GetAccountsQuery>
 {
@@ -37,6 +38,10 @@ public class GetAccountsQueryValidator : AbstractValidator<GetAccountsQuery>
         RuleFor(query => query.Type)
             .Must(type => type is null || Enum.TryParse<AccountType>(type, ignoreCase: false, out _))
             .WithMessage("Type must be an account type name.");
+        // Accounts-list-filters R6: the exact enum names; any other value, an empty one too, is refused.
+        RuleFor(query => query.Status)
+            .Must(status => status is null || Enum.GetNames<AccountStatus>().Contains(status))
+            .WithMessage("Status must be Open or Closed.");
         RuleFor(query => query.CustodyMode)
             .Must(custodyMode => custodyMode is null || Enum.GetNames<CustodyMode>().Contains(custodyMode))
             .WithMessage("CustodyMode must be External or Custodial.");
@@ -93,6 +98,13 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
             query = query.Where(row => row.account.IsActive);
         }
 
+        // Accounts-list-filters R6: combined with enabledOnly and every other filter by "and".
+        if (request.Status is not null)
+        {
+            var status = Enum.Parse<AccountStatus>(request.Status);
+            query = query.Where(row => row.account.Status == status);
+        }
+
         if (request.CustomerId is { } customerPublicId)
         {
             query = query.Where(row => row.customer.PublicId == customerPublicId);
@@ -130,6 +142,7 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
             }
         }
 
+        // Accounts-list-filters R5: the account's name, the Customer's name, or the account's id; inside the scope above.
         var search = request.Search?.Trim();
         if (!string.IsNullOrEmpty(search))
         {
@@ -137,18 +150,22 @@ public class GetAccountsQueryHandler(IApplicationDbContext db, ICurrentUser curr
             {
                 query = query.Where(row =>
                     row.account.PublicId == publicId
-                    || row.account.Name.Contains(search));
+                    || row.account.Name.Contains(search)
+                    || row.customer.Name.Contains(search));
             }
             else
             {
-                query = query.Where(row => row.account.Name.Contains(search));
+                query = query.Where(row => row.account.Name.Contains(search) || row.customer.Name.Contains(search));
             }
         }
 
         var totalCount = await query.CountAsync(cancellationToken);
+        // Accounts-list-filters R7: a complete order, so a page holds the same rows on every call.
         var items = await query
             .OrderBy(row => row.account.Name)
+            .ThenBy(row => row.customer.Name)
             .ThenBy(row => row.account.Type)
+            .ThenBy(row => row.account.Id)
             .Skip((request.Page - 1) * request.PageSize)
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);

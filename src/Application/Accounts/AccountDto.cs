@@ -11,6 +11,9 @@ public sealed class AccountDto
 
     public required Guid CustomerId { get; init; }
 
+    /// <summary>The Customer's name as stored at the read; never stored on the Account (accounts-list-filters R2–R4).</summary>
+    public required string CustomerName { get; init; }
+
     public required string Name { get; init; }
 
     public required string Type { get; init; }
@@ -91,6 +94,7 @@ public sealed class AccountDto
         Id = account.PublicId,
         TenantId = tenant.PublicId,
         CustomerId = customer.PublicId,
+        CustomerName = customer.Name,
         Name = account.Name,
         Type = account.Type.ToString(),
         CustodyMode = account.CustodyMode.ToString(),

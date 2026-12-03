@@ -1,7 +1,7 @@
 import type { FoldLine, FundsDay } from "@/features/dashboard/dashboardApi";
 
 /** "no exchange rate" or "exchange rate too old": why a currency was not folded (D107, D108). */
-export function notFoldedReason(line: FoldLine): string {
+export function notFoldedReason(line: Pick<FoldLine, "status">): string {
   return line.status === "StaleRate" ? "exchange rate too old" : "no exchange rate";
 }
 

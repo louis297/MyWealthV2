@@ -79,10 +79,12 @@ public class Accounts : IEndpointGroup
         string? type = null,
         string? custodyMode = null,
         string? depositReference = null,
-        string? hasUnpaidAdvisoryFee = null)
+        string? hasUnpaidAdvisoryFee = null,
+        string? status = null)
     {
         var result = await sender.Send(new GetAccountsQuery(
-            page, pageSize, enabledOnly, search, tenantId, customerId, type, custodyMode, depositReference, hasUnpaidAdvisoryFee));
+            page, pageSize, enabledOnly, search, tenantId, customerId, type, custodyMode, depositReference, hasUnpaidAdvisoryFee,
+            status));
         return TypedResults.Ok(result);
     }
 

@@ -251,7 +251,7 @@ Accepted 2026-12-03 as recommended. Each point states the choice, written into t
 
 - A mark on the rail for a group that has a count. The rail shows no count today.
 - Bank reconciliation and Custodian reconciliation have the same icon, which reads as one item twice on the rail.
-- A path before the title of a page ("Accounts / <account> /"), which the mockups draw for the accounts list and for Place order: roadmap UI6 and UI7.
+- A path before the title of a page ("Accounts / <account> /"), which the mockups draw for Place order: roadmap UI7. The accounts list has none ([adviser-portal-accounts-list.md](adviser-portal-accounts-list.md), point 7).
 - A search over the nav.
 - The folded state as a setting of the user on the server.
 

@@ -92,6 +92,17 @@ const currencyCatalog = [
   { code: "USD", name: "US Dollar", decimalPlaces: 2, isActive: true },
 ];
 
+/** The fold of Amy Able's NZD and JPY, the JPY at 0.0105. */
+const amyFolded = {
+  currency: "NZD",
+  total: 7260,
+  complete: true,
+  currencies: [
+    { currency: "JPY", total: 120000, status: "Folded", fx: { rate: 0.0105, date: "2026-10-12", source: "Frankfurter" }, value: 1260 },
+    { currency: "NZD", total: 6000, status: "Folded", fx: null, value: 6000 },
+  ],
+};
+
 const withBreakdowns = {
   ...netWorth,
   breakdowns: {
@@ -113,6 +124,7 @@ const withBreakdowns = {
             net: 120000,
           },
         ],
+        folded: amyFolded,
       },
     ],
     byAccountType: [
@@ -132,6 +144,7 @@ const withBreakdowns = {
             net: 120000,
           },
         ],
+        folded: amyFolded,
       },
     ],
     byCustodyMode: [],
@@ -142,6 +155,7 @@ const withBreakdowns = {
         quantity: 1250.5,
         marketValue: 5000,
         currency: "NZD",
+        folded: { status: "Folded", fx: null, value: 5000 },
       },
       {
         instrumentId: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
@@ -149,6 +163,7 @@ const withBreakdowns = {
         quantity: 2,
         marketValue: 40,
         currency: "USD",
+        folded: { status: "Folded", fx: { rate: 1.6, date: "2026-10-12", source: "Frankfurter" }, value: 64 },
       },
     ],
   },
@@ -325,8 +340,24 @@ const withCustodyModes = {
   breakdowns: {
     ...netWorth.breakdowns,
     byCustodyMode: [
-      { custodyMode: "Custodial", currencies: [currency("NZD", 1000, 5000)] },
-      { custodyMode: "External", currencies: [currency("NZD", 2500, 0), currency("USD", 0, 800)] },
+      {
+        custodyMode: "Custodial",
+        currencies: [currency("NZD", 1000, 5000)],
+        folded: { currency: "NZD", total: 6000, complete: true, currencies: [{ currency: "NZD", total: 6000, status: "Folded", fx: null, value: 6000 }] },
+      },
+      {
+        custodyMode: "External",
+        currencies: [currency("NZD", 2500, 0), currency("USD", 0, 800)],
+        folded: {
+          currency: "NZD",
+          total: 3780,
+          complete: true,
+          currencies: [
+            { currency: "NZD", total: 2500, status: "Folded", fx: null, value: 2500 },
+            { currency: "USD", total: 800, status: "Folded", fx: { rate: 1.6, date: "2026-10-12", source: "Frankfurter" }, value: 1280 },
+          ],
+        },
+      },
     ],
   },
 };
@@ -360,18 +391,18 @@ describe("DashboardPage", () => {
       .map((row) => within(row).getAllByRole("cell")[0]?.textContent);
     expect(symbols).toEqual(["DEMO", "SMALL"]);
     // work first WF14: a market value has the decimal places of its currency, a quantity is as sent, grouped.
-    await waitFor(() => expect(within(holdings).queryByText("5,000.00")).toBeInTheDocument());
+    await waitFor(() => expect(within(holdings).queryByText("5,000.00 NZD")).toBeInTheDocument());
+    // NP13: the code is in the Market value cell, with the value and the share beside it.
     expect(cellTexts(holdings)).toEqual([
-      ["Symbol", "Quantity", "Market value", "Currency"],
-      ["DEMO", "1,250.5", "5,000.00", "NZD"],
-      ["SMALL", "2", "40.00", "USD"],
+      ["Symbol", "Quantity", "Market value", "In NZD", "Share"],
+      ["DEMO", "1,250.5", "5,000.00 NZD", "5,000.00", "83.0%"],
+      ["SMALL", "2", "40.00 USD", "64.00", "1.1%"],
     ]);
     const [header, first] = within(holdings).getAllByRole("row");
-    for (const cell of [header.children[1], header.children[2], first.children[1], first.children[2]]) {
+    for (const cell of [...header.children].slice(1).concat([...first.children].slice(1))) {
       expect(cell).toHaveClass("text-right", "tabular-nums");
     }
     expect(header.children[0]).toHaveClass("text-left");
-    expect(header.children[3]).toHaveClass("text-left");
 
     expect(requestedUrls(fetchMock).filter((url) => url.endsWith("/net-worth"))).toEqual(["http://localhost:3000/api/net-worth"]);
     const request = fetchMock.mock.calls[0][0] as Request;
@@ -380,32 +411,32 @@ describe("DashboardPage", () => {
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
-  it("shows the currency net for each account type", async () => {
-    renderDashboard(withBreakdowns);
+  it("shows the net of each account type in the reporting currency, with its amounts and its share (D3, NP12)", async () => {
+    // The only account type holds the whole net worth.
+    renderDashboard({ ...withBreakdowns, folded: { ...withBreakdowns.folded, total: 7260 } });
 
     const heading = await screen.findByRole("heading", { name: "By account type" });
     const section = heading.closest("section");
     expect(section).not.toBeNull();
-    expect(within(section!).getByText("Brokerage")).toBeInTheDocument();
-    // work first WF14: an amount of the Net list is written by formatMoney, the amount and then the code.
-    await waitFor(() => expect(within(section!).queryByText("6,000.00 NZD")).toBeInTheDocument());
+    // work first WF14: an amount under the type is written by formatMoney, the amount and then the code.
+    await waitFor(() => expect(within(section!).queryByText("7,260.00")).toBeInTheDocument());
     expect(cellTexts(within(section!).getByRole("table"))).toEqual([
-      ["Type", "Net"],
-      ["Brokerage", "6,000.00 NZD120,000 JPY"],
+      ["Type", "Net in NZD", "Share of net worth"],
+      ["Brokerage120,000 JPY · 6,000.00 NZD", "7,260.00", "100.0%"],
     ]);
-    expect(within(section!).getByText("6,000.00 NZD").closest("td")).toHaveClass("text-left");
+    expect(within(section!).getByText("7,260.00").closest("td")).toHaveClass("text-right");
   });
 
-  it("links each customer to their detail and shows that customer's net", async () => {
+  it("links each customer to their detail and shows that customer's net in the reporting currency (D4, NP7)", async () => {
     const { router } = renderDashboard(withBreakdowns);
 
     const link = await screen.findByRole("link", { name: "Amy Able" });
     expect(link).toHaveAttribute("href", `/customers/${customerId}`);
 
     const row = screen.getByRole("row", { name: /Amy Able/ });
-    await waitFor(() => expect(within(row).queryByText("6,000.00 NZD")).toBeInTheDocument());
-    expect([...row.children].map((cell) => cell.textContent)).toEqual(["Amy Able", "6,000.00 NZD120,000 JPY"]);
-    expect(within(row).getByText("6,000.00 NZD").closest("td")).toHaveClass("text-left");
+    await waitFor(() => expect(within(row).queryByText("7,260.00")).toBeInTheDocument());
+    expect([...row.children].map((cell) => cell.textContent)).toEqual(["Amy Able120,000 JPY · 6,000.00 NZD", "7,260.00"]);
+    expect(within(row).getByText("7,260.00").closest("td")).toHaveClass("text-right");
 
     fireEvent.click(link);
     expect(router.state.location.pathname).toBe(`/customers/${customerId}`);
@@ -413,54 +444,15 @@ describe("DashboardPage", () => {
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
-  it("shows funds under management and external assets per currency under By currency and above By customer (D24, WF14)", async () => {
+  it("has no section Funds under management and no section External assets: the card holds them (D24, NP1)", async () => {
     renderDashboard(withCustodyModes);
 
-    const managedHeading = await screen.findByRole("heading", { name: "Funds under management" });
-    const managed = managedHeading.closest("section")!;
-    await waitFor(() => expect(within(managed).queryByText("6,000.00")).toBeInTheDocument());
-    expect(cellTexts(within(managed).getByRole("table"))).toEqual([
-      ["Currency", "Assets"],
-      ["NZD", "6,000.00"],
-    ]);
-    const [managedHeader, managedNzd] = within(managed).getAllByRole("row");
-    expect(managedHeader.children[1]).toHaveClass("text-right", "tabular-nums");
-    expect(managedNzd.children[1]).toHaveClass("text-right", "tabular-nums");
-    expect(within(managed).queryByText("USD")).not.toBeInTheDocument();
-
-    const externalHeading = screen.getByRole("heading", { name: "External assets" });
-    const external = externalHeading.closest("section")!;
-    expect(cellTexts(within(external).getByRole("table"))).toEqual([
-      ["Currency", "Assets"],
-      ["NZD", "2,500.00"],
-      ["USD", "800.00"],
-    ]);
-
-    const totals = screen.getByRole("table", { name: "By currency" });
-    const byCustomer = screen.getByRole("heading", { name: "By customer" });
-    const chart = screen.getByRole("heading", { name: "Funds under management over time" });
-    expect(totals.compareDocumentPosition(managedHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    // The chart is no longer between the two figures and By customer.
-    expect(chart.compareDocumentPosition(totals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(managedHeading.compareDocumentPosition(externalHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(externalHeading.compareDocumentPosition(byCustomer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    await screen.findByRole("heading", { name: "By customer" });
+    await screen.findByText("Total net worth");
+    expect(screen.queryByRole("heading", { name: "Funds under management" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "External assets" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("table", { name: /Funds under management|External assets/ })).not.toBeInTheDocument();
     expect(screen.queryByText(/has not checked/)).not.toBeInTheDocument();
-  });
-
-  it("shows None. under a custody mode that has no entry", async () => {
-    renderDashboard({
-      ...netWorth,
-      breakdowns: {
-        ...netWorth.breakdowns,
-        byCustodyMode: [{ custodyMode: "External", currencies: [currency("NZD", 2500, 0)] }],
-      },
-    });
-
-    const managed = (await screen.findByRole("heading", { name: "Funds under management" })).closest("section")!;
-    expect(within(managed).getByText("None.")).toBeInTheDocument();
-    expect(within(managed).queryByRole("row")).not.toBeInTheDocument();
-    const external = screen.getByRole("heading", { name: "External assets" }).closest("section")!;
-    await waitFor(() => expect(within(external).queryByText("2,500.00")).toBeInTheDocument());
   });
 });
 
@@ -866,7 +858,7 @@ describe("DashboardPage layout (work first WF1, WF5, WF15)", () => {
 
   const card = (element: Element | null) => element?.closest('[data-slot="card"]') ?? null;
 
-  it("shows a TenantAdmin the parts of the page in the order of the spec, with no recent activity (WF1, WF5)", async () => {
+  it("shows a TenantAdmin the parts of the page in the order of the spec, with no recent activity (WF1, WF5, NP1)", async () => {
     renderFees(feeUser(), alone, "/dashboard", serve);
 
     expect(await partsInOrder()).toEqual([
@@ -875,13 +867,22 @@ describe("DashboardPage layout (work first WF1, WF5, WF15)", () => {
       "Total net worth",
       "Funds under management over time",
       "By currency",
-      "Funds under management",
-      "External assets",
       "By customer",
-      "By account type",
       "Top holdings",
+      "By account type",
     ]);
     expect(screen.queryByText(/recent activity/i)).not.toBeInTheDocument();
+  });
+
+  it("holds By customer and Top holdings in one row, and By account type after it (NP1)", async () => {
+    renderFees(feeUser(), alone, "/dashboard", serve);
+    await partsInOrder();
+
+    const section = (title: string) => screen.getByRole("heading", { name: title }).closest("section")!;
+    const row = section("By customer").parentElement!;
+    expect([...row.children]).toEqual([section("By customer"), section("Top holdings")]);
+    expect(row.contains(section("By account type"))).toBe(false);
+    expect(row.contains(screen.getByRole("heading", { name: "By currency" }))).toBe(false);
   });
 
   it("holds the panel, the net worth card and the chart in one row, each a card (WF1, WF5)", async () => {
@@ -908,11 +909,9 @@ describe("DashboardPage layout (work first WF1, WF5, WF15)", () => {
       "Total net worth",
       "Funds under management over time",
       "By currency",
-      "Funds under management",
-      "External assets",
       "By customer",
-      "By account type",
       "Top holdings",
+      "By account type",
     ]);
     const chart = card(screen.getByRole("heading", { name: "Funds under management over time" }));
     expect(chart).not.toBeNull();
@@ -922,7 +921,7 @@ describe("DashboardPage layout (work first WF1, WF5, WF15)", () => {
   it.each([
     ["a TenantAdmin", feeUser(), ["/adjustment-requests", "/currencies", "/custody-movements", "/in-kind-transfers", "/net-worth", "/net-worth/funds-under-management"]],
     ["an Adviser", adviser(), ["/currencies", "/net-worth", "/net-worth/funds-under-management"]],
-  ])("reads net worth, the series, the currencies and the counts of %s, and nothing else (WF15)", async (_who, me, expected) => {
+  ])("reads net worth, the series, the currencies and the counts of %s, and nothing else (WF15, NP16)", async (_who, me, expected) => {
     const { requests } = renderFees(me, alone, "/dashboard", serve);
     await partsInOrder();
     await screen.findByText("8,645.60 NZD");
@@ -1232,3 +1231,467 @@ function folded(complete: boolean) {
         ],
       };
 }
+
+/* adviser-portal-dashboard-net-worth-parts (UI5). The fixture is example 1 of net-worth-breakdown-fold §1.1: NZD is
+ * the reporting currency, USD is folded at 1.732 and the JPY rate is too old, so JPY is folded nowhere in the read. */
+
+const usdRate = { rate: 1.732, date: "2026-12-03", source: "Frankfurter" };
+const jpyRate = { rate: 0.0105, date: "2026-11-20", source: "Frankfurter" };
+
+type Line = {
+  currency: string;
+  total: number;
+  status: string;
+  fx: { rate: number; date: string; source: string } | null;
+  value: number | null;
+};
+
+function foldNzd(total: number): Line {
+  return { currency: "NZD", total, status: "Folded", fx: null, value: total };
+}
+
+function foldUsd(total: number): Line {
+  return { currency: "USD", total, status: "Folded", fx: usdRate, value: Math.round(total * 1.732 * 100) / 100 };
+}
+
+function foldJpy(total: number): Line {
+  return { currency: "JPY", total, status: "StaleRate", fx: jpyRate, value: null };
+}
+
+/** The folded of an entry: its lines by code, the total of the folded ones, complete when every one is folded. */
+function foldOf(...lines: Line[]) {
+  const sorted = [...lines].sort((a, b) => a.currency.localeCompare(b.currency));
+  return {
+    currency: "NZD",
+    total: Math.round(sorted.reduce((sum, line) => sum + (line.value ?? 0), 0) * 100) / 100,
+    complete: sorted.every((line) => line.status === "Folded"),
+    currencies: sorted,
+  };
+}
+
+const customerA = "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa";
+const customerB = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
+
+const parts = {
+  asOf: "2026-12-03T01:00:00.000Z",
+  currencies: [currency("JPY", 0, 1200000), currency("NZD", 3500, 1200), currency("USD", 200, 800)],
+  folded: foldOf(foldJpy(1200000), foldNzd(4700), foldUsd(1000)),
+  breakdowns: {
+    byCustomer: [
+      { customerId: customerA, name: "Customer A", currencies: [], folded: foldOf(foldNzd(2200), foldUsd(1000)) },
+      { customerId: customerB, name: "Customer B", currencies: [], folded: foldOf(foldJpy(1200000), foldNzd(2500)) },
+    ],
+    byAccountType: [
+      { type: "Bank", currencies: [], folded: foldOf(foldNzd(2500)) },
+      { type: "Brokerage", currencies: [], folded: foldOf(foldJpy(1200000), foldNzd(2200), foldUsd(1000)) },
+    ],
+    byCustodyMode: [
+      { custodyMode: "Custodial", currencies: [currency("NZD", 1000, 1200)], folded: foldOf(foldNzd(2200)) },
+      {
+        custodyMode: "External",
+        currencies: [currency("JPY", 0, 1200000), currency("NZD", 2500, 0), currency("USD", 200, 800)],
+        folded: foldOf(foldJpy(1200000), foldNzd(2500), foldUsd(1000)),
+      },
+    ],
+    topHoldings: [
+      { instrumentId: "u", symbol: "UUU", quantity: 20, marketValue: 800, currency: "USD", folded: { status: "Folded", fx: usdRate, value: 1385.6 } },
+      { instrumentId: "a", symbol: "AAA", quantity: 100, marketValue: 1200, currency: "NZD", folded: { status: "Folded", fx: null, value: 1200 } },
+      { instrumentId: "n", symbol: "NNN", quantity: 10, marketValue: 0, currency: "USD", folded: { status: "Folded", fx: usdRate, value: 0 } },
+      { instrumentId: "j", symbol: "JJJ", quantity: 1000, marketValue: 1200000, currency: "JPY", folded: { status: "StaleRate", fx: jpyRate, value: null } },
+    ],
+  },
+};
+
+/** A line of amounts: each amount is a part of its own, so the matcher reads the whole line. */
+function amountsLine(text: string) {
+  return (_content: string, element: Element | null) => element?.tagName === "P" && element.textContent === text;
+}
+
+/** A section of the page by its title, once the currencies have answered, so that amounts are formatted. */
+async function sectionOf(title: string) {
+  const heading = await screen.findByRole("heading", { name: title });
+  const section = heading.closest("section")!;
+  await waitFor(() => expect(within(section).queryAllByText(/\.00/).length).toBeGreaterThan(0));
+  return section;
+}
+
+describe("DashboardPage By customer (net worth parts NP7–NP9)", () => {
+  beforeEach(stubDashboardBrowser);
+
+  it("has the columns Customer and Net in the reporting currency, the value numeric with no code (NP7)", async () => {
+    renderDashboard(parts);
+
+    const table = within(await sectionOf("By customer")).getByRole("table");
+    expect(cellTexts(table)).toEqual([
+      ["Customer", "Net in NZD"],
+      ["Customer A2,200.00 NZD · 1,000.00 USD", "3,932.00"],
+      ["Customer B1,200,000 JPY · 2,500.00 NZD", "2,500.00Not counting JPY"],
+    ]);
+    const [header, first] = within(table).getAllByRole("row");
+    expect(header.children[1]).toHaveClass("text-right", "tabular-nums");
+    expect(first.children[1]).toHaveClass("text-right", "tabular-nums");
+    expect(within(table).getByRole("link", { name: "Customer A" })).toHaveAttribute("href", `/customers/${customerA}`);
+  });
+
+  it("writes the amounts under the name, by code, and none for an entry in the reporting currency only (NP8)", async () => {
+    renderDashboard({
+      ...parts,
+      breakdowns: {
+        ...parts.breakdowns,
+        byCustomer: [
+          { customerId: customerA, name: "Customer A", currencies: [], folded: foldOf(foldUsd(1000), foldNzd(2200)) },
+          { customerId: customerB, name: "Customer B", currencies: [], folded: foldOf(foldNzd(2500)) },
+        ],
+      },
+    });
+
+    const section = await sectionOf("By customer");
+    const amounts = within(section).getByText(amountsLine("2,200.00 NZD · 1,000.00 USD"));
+    expect(amounts).toHaveClass("text-xs", "text-muted-foreground");
+    const rowB = within(section).getByRole("row", { name: /Customer B/ });
+    expect([...rowB.children].map((cell) => cell.textContent)).toEqual(["Customer B", "2,500.00"]);
+  });
+
+  it("names the currencies an entry leaves out, and shows Not converted for an entry with nothing folded (NP9)", async () => {
+    renderDashboard({
+      ...parts,
+      breakdowns: {
+        ...parts.breakdowns,
+        byCustomer: [
+          ...parts.breakdowns.byCustomer,
+          { customerId: "cccccccc-cccc-cccc-cccc-cccccccccccc", name: "Customer C", currencies: [], folded: foldOf(foldJpy(5000)) },
+        ],
+      },
+    });
+
+    const section = await sectionOf("By customer");
+    const left = within(section).getByText("Not counting JPY");
+    expect(left).toHaveClass("text-xs", "text-status-attention-foreground");
+    const rowC = within(section).getByRole("row", { name: /Customer C/ });
+    expect([...rowC.children].map((cell) => cell.textContent)).toEqual(["Customer C5,000 JPY", "Not converted"]);
+    expect(within(rowC).getByText("Not converted")).toHaveClass("text-status-attention-foreground");
+  });
+});
+
+function customerEntry(name: string, id: string, ...lines: Line[]) {
+  return { customerId: id, name, currencies: [], folded: foldOf(...lines) };
+}
+
+function withCustomers(byCustomer: ReturnType<typeof customerEntry>[]) {
+  return { ...parts, breakdowns: { ...parts.breakdowns, byCustomer } };
+}
+
+/** The names of the rows of By customer, in the order of the page. */
+function customerNames(section: HTMLElement) {
+  return within(within(section).getByRole("table"))
+    .getAllByRole("row")
+    .slice(1)
+    .map((row) => within(row).getByRole("link").textContent);
+}
+
+describe("DashboardPage By customer order and the first 10 (net worth parts NP10, NP11)", () => {
+  beforeEach(stubDashboardBrowser);
+
+  it("ranks the customers by value, then by name and id, and those with nothing folded last by name (NP10)", async () => {
+    renderDashboard(
+      withCustomers([
+        customerEntry("Ada", "id-ada", foldJpy(100)),
+        customerEntry("Bea", "id-bea", foldNzd(100)),
+        customerEntry("Cal", "id-cal", foldJpy(9000)),
+        customerEntry("Dee", "id-dee-2", foldNzd(100)),
+        customerEntry("Dee", "id-dee-1", foldNzd(100)),
+        customerEntry("Eve", "id-eve", foldNzd(500)),
+        customerEntry("Fay", "id-fay", foldNzd(50), foldJpy(1000000)),
+      ]),
+    );
+
+    const section = await sectionOf("By customer");
+    expect(customerNames(section)).toEqual(["Eve", "Bea", "Dee", "Dee", "Fay", "Ada", "Cal"]);
+    const dees = within(section).getAllByRole("link", { name: "Dee" });
+    expect(dees.map((link) => link.getAttribute("href"))).toEqual(["/customers/id-dee-1", "/customers/id-dee-2"]);
+  });
+
+  it("puts Customer A before Customer B in the worked example (NP10)", async () => {
+    renderDashboard(withCustomers([...parts.breakdowns.byCustomer].reverse()));
+
+    expect(customerNames(await sectionOf("By customer"))).toEqual(["Customer A", "Customer B"]);
+  });
+
+  it("shows the first 10 rows and a button that shows every row and then the first 10 again, with no call (NP11)", async () => {
+    const eleven = Array.from({ length: 11 }, (_, index) =>
+      customerEntry(`Customer ${String(index + 1).padStart(2, "0")}`, `id-${index}`, foldNzd(1000 - index)),
+    );
+    const { fetchMock } = renderDashboard(withCustomers(eleven));
+
+    const section = await sectionOf("By customer");
+    expect(customerNames(section)).toHaveLength(10);
+    expect(customerNames(section).at(-1)).toBe("Customer 10");
+    const calls = fetchMock.mock.calls.length;
+
+    fireEvent.click(within(section).getByRole("button", { name: "Show all 11" }));
+    expect(customerNames(section)).toHaveLength(11);
+    expect(customerNames(section).at(-1)).toBe("Customer 11");
+
+    fireEvent.click(within(section).getByRole("button", { name: "Show the first 10" }));
+    expect(customerNames(section)).toHaveLength(10);
+    expect(within(section).getByRole("button", { name: "Show all 11" })).toBeInTheDocument();
+    expect(fetchMock.mock.calls.length).toBe(calls);
+  });
+
+  it("has no button with 10 customers or fewer (NP11)", async () => {
+    const ten = Array.from({ length: 10 }, (_, index) => customerEntry(`Customer ${index}`, `id-${index}`, foldNzd(100 + index)));
+    renderDashboard(withCustomers(ten));
+
+    const section = await sectionOf("By customer");
+    expect(customerNames(section)).toHaveLength(10);
+    expect(within(section).queryByRole("button")).not.toBeInTheDocument();
+  });
+});
+
+describe("DashboardPage By account type (net worth parts NP12)", () => {
+  beforeEach(stubDashboardBrowser);
+
+  it("has Type, the net in the reporting currency and the share, the largest first (NP12)", async () => {
+    renderDashboard(parts);
+
+    const section = await sectionOf("By account type");
+    const table = within(section).getByRole("table");
+    expect(cellTexts(table)).toEqual([
+      ["Type", "Net in NZD", "Share of net worth"],
+      ["Brokerage1,200,000 JPY · 2,200.00 NZD · 1,000.00 USD", "3,932.00Not counting JPY", "61.1%"],
+      ["Bank", "2,500.00", "38.9%"],
+    ]);
+    const [header, first] = within(table).getAllByRole("row");
+    for (const cell of [header.children[1], header.children[2], first.children[1], first.children[2]]) {
+      expect(cell).toHaveClass("text-right", "tabular-nums");
+    }
+    const bar = first.children[2].querySelector('[data-slot="share-bar"]');
+    expect(bar).toHaveAttribute("aria-hidden", "true");
+    expect(within(first).getByText("Not counting JPY")).toHaveClass("text-status-attention-foreground");
+  });
+
+  it("breaks a tie by the type, and shows Not converted across the last two columns for nothing folded (NP12)", async () => {
+    renderDashboard({
+      ...parts,
+      breakdowns: {
+        ...parts.breakdowns,
+        byAccountType: [
+          { type: "Bank", currencies: [], folded: foldOf(foldNzd(2500)) },
+          { type: "Brokerage", currencies: [], folded: foldOf(foldNzd(2500)) },
+          { type: "Cash", currencies: [], folded: foldOf(foldJpy(5000)) },
+        ],
+      },
+    });
+
+    const table = within(await sectionOf("By account type")).getByRole("table");
+    const rows = cellTexts(table).slice(1);
+    expect(rows.map(([type]) => type)).toEqual(["Bank", "Brokerage", "Cash5,000 JPY"]);
+    expect(rows[2]).toEqual(["Cash5,000 JPY", "Not converted"]);
+    const cash = within(table).getAllByRole("row")[3];
+    expect(cash.children[1]).toHaveAttribute("colspan", "2");
+    expect(within(cash).getByText("Not converted")).toHaveClass("text-status-attention-foreground");
+  });
+
+  it("draws no share column when the total is 0 or below (NP12)", async () => {
+    renderDashboard({
+      ...parts,
+      folded: { ...parts.folded, total: 0 },
+    });
+
+    const table = within(await sectionOf("By account type")).getByRole("table");
+    expect(cellTexts(table)[0]).toEqual(["Type", "Net in NZD"]);
+  });
+});
+
+describe("DashboardPage Top holdings (net worth parts NP13, NP14)", () => {
+  beforeEach(stubDashboardBrowser);
+
+  it("has the value in the reporting currency and the share, in the order sent, every column but Symbol numeric (NP13, NP14)", async () => {
+    renderDashboard(parts);
+
+    const table = within(await sectionOf("Top holdings")).getByRole("table", { name: "Top holdings" });
+    expect(cellTexts(table)).toEqual([
+      ["Symbol", "Quantity", "Market value", "In NZD", "Share"],
+      ["UUU", "20", "800.00 USD", "1,385.60", "21.5%"],
+      ["AAA", "100", "1,200.00 NZD", "1,200.00", "18.7%"],
+      ["NNN", "10", "0.00 USD", "0.00", "0.0%"],
+      ["JJJ", "1,000", "1,200,000 JPY", "Not converted (exchange rate too old)"],
+    ]);
+    const rows = within(table).getAllByRole("row");
+    for (const row of rows.slice(0, 2)) {
+      expect(row.children[0]).toHaveClass("text-left");
+      for (const cell of [...row.children].slice(1)) {
+        expect(cell).toHaveClass("text-right", "tabular-nums");
+      }
+    }
+    expect(table.querySelector('[data-slot="share-bar"]')).toBeNull();
+    const jjj = rows[4].children[3];
+    expect(jjj).toHaveAttribute("colspan", "2");
+    expect(jjj).toHaveClass("text-status-attention-foreground");
+  });
+
+  it("says no exchange rate for a holding whose currency has none, and has no share column for a total of 0 (NP14)", async () => {
+    renderDashboard({
+      ...parts,
+      folded: { ...parts.folded, total: 0 },
+      breakdowns: {
+        ...parts.breakdowns,
+        topHoldings: [
+          { ...parts.breakdowns.topHoldings[1], folded: { status: "Folded", fx: null, value: 0 } },
+          { ...parts.breakdowns.topHoldings[3], folded: { status: "NoRate", fx: null, value: null } },
+        ],
+      },
+    });
+
+    const table = within(await sectionOf("Top holdings")).getByRole("table", { name: "Top holdings" });
+    expect(cellTexts(table)).toEqual([
+      ["Symbol", "Quantity", "Market value", "In NZD"],
+      ["AAA", "100", "1,200.00 NZD", "0.00"],
+      ["JJJ", "1,000", "1,200,000 JPY", "Not converted (no exchange rate)"],
+    ]);
+    expect(within(table).getAllByRole("row")[2].children[3]).toHaveAttribute("colspan", "1");
+  });
+});
+
+describe("DashboardPage with the reporting currency only (net worth parts NP15)", () => {
+  beforeEach(stubDashboardBrowser);
+
+  const nzdParts = {
+    ...parts,
+    currencies: [currency("NZD", 4800, 1200)],
+    folded: foldOf(foldNzd(6000)),
+    breakdowns: {
+      byCustomer: [
+        customerEntry("Customer A", customerA, foldNzd(3500)),
+        customerEntry("Customer B", customerB, foldNzd(2500)),
+      ],
+      byAccountType: [{ type: "Bank", currencies: [], folded: foldOf(foldNzd(6000)) }],
+      byCustodyMode: [{ custodyMode: "External", currencies: [currency("NZD", 4800, 1200)], folded: foldOf(foldNzd(6000)) }],
+      topHoldings: [parts.breakdowns.topHoldings[1]],
+    },
+  };
+
+  it("has no In NZD column in Top holdings, and keeps the share (NP15)", async () => {
+    renderDashboard(nzdParts);
+
+    const table = within(await sectionOf("Top holdings")).getByRole("table", { name: "Top holdings" });
+    expect(cellTexts(table)).toEqual([
+      ["Symbol", "Quantity", "Market value", "Share"],
+      ["AAA", "100", "1,200.00 NZD", "20.0%"],
+    ]);
+  });
+
+  it("shows no amounts under the name of any entry (NP15)", async () => {
+    renderDashboard(nzdParts);
+
+    const customers = within(await sectionOf("By customer")).getByRole("table");
+    expect(cellTexts(customers).slice(1)).toEqual([
+      ["Customer A", "3,500.00"],
+      ["Customer B", "2,500.00"],
+    ]);
+    const types = within(await sectionOf("By account type")).getByRole("table");
+    expect(cellTexts(types).slice(1)).toEqual([["Bank", "6,000.00", "100.0%"]]);
+  });
+});
+
+/** The two lines of the net worth card, each by its whole text, once the amounts are formatted. */
+async function cardLines() {
+  const card = await netWorthCard();
+  await waitFor(() => expect(within(card).queryAllByText(/\.00 NZD/).length).toBeGreaterThan(1));
+  return { card, lines: [...card.querySelectorAll<HTMLElement>('[data-slot="net-worth-part"]')] };
+}
+
+function withCustodyEntries(byCustodyMode: { custodyMode: string; currencies: never[]; folded: ReturnType<typeof foldOf> }[]) {
+  return { ...parts, breakdowns: { ...parts.breakdowns, byCustodyMode } };
+}
+
+describe("DashboardPage net worth card in two parts (net worth parts NP2–NP6)", () => {
+  beforeEach(stubDashboardBrowser);
+
+  it("shows funds under management and External assets under the total, each with its value and share (NP2, NP3)", async () => {
+    renderDashboard(parts);
+
+    const { card, lines } = await cardLines();
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "Funds under managementCustodial accounts2,200.00 NZD34.2%",
+      "External assetsExternal accounts · 1,200,000 JPY · 2,500.00 NZD · 1,000.00 USD4,232.00 NZD65.8%Not counting JPY",
+    ]);
+    expect(within(lines[1]).getByText("Not counting JPY")).toHaveClass("text-xs", "text-status-attention-foreground");
+    expect(within(lines[0]).getByText("2,200.00 NZD")).toHaveClass("tabular-nums");
+    const marks = lines.map((line) => line.querySelector('[data-slot="net-worth-part-mark"]'));
+    expect(marks[0]).toHaveClass("bg-primary");
+    expect(marks[1]).toHaveClass("bg-chart-2");
+    expect(marks.every((mark) => mark?.getAttribute("aria-hidden") === "true")).toBe(true);
+    // The total above them is the work first key figure.
+    expect(within(card).getByText("6,432.00 NZD")).toBeInTheDocument();
+    expect(within(card).getByText("Not counted: JPY (exchange rate too old)")).toBeInTheDocument();
+  });
+
+  it("draws the parts bar above the two lines, each part as wide as its share (NP5)", async () => {
+    renderDashboard(parts);
+
+    const { card, lines } = await cardLines();
+    const bar = card.querySelector<HTMLElement>('[data-slot="parts-bar"]');
+    expect(bar).not.toBeNull();
+    expect(bar!.compareDocumentPosition(lines[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const widths = [...bar!.querySelectorAll<HTMLElement>('[data-slot="parts-bar-part"]')].map((part) => part.style.width);
+    expect(widths).toEqual(["34.2%", "65.8%"]);
+  });
+
+  it("shows Not converted and no share for an entry with nothing folded, and no part of the bar for it (NP3, NP5)", async () => {
+    renderDashboard(
+      withCustodyEntries([
+        { custodyMode: "Custodial", currencies: [], folded: foldOf(foldNzd(2200)) },
+        { custodyMode: "External", currencies: [], folded: foldOf(foldJpy(1200000)) },
+      ]),
+    );
+
+    const { card, lines } = await cardLines();
+    expect(lines[1].textContent).toBe("External assetsExternal accounts · 1,200,000 JPY" + "Not converted");
+    expect(within(lines[1]).getByText("Not converted")).toHaveClass("text-status-attention-foreground");
+    expect(card.querySelectorAll('[data-slot="parts-bar-part"]')).toHaveLength(1);
+  });
+
+  it("keeps the line of a custody mode with no entry, with None and no share (NP4)", async () => {
+    renderDashboard(withCustodyEntries([{ custodyMode: "External", currencies: [], folded: foldOf(foldNzd(2500), foldUsd(1000)) }]));
+
+    const { lines } = await cardLines();
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "Funds under managementCustodial accountsNone",
+      "External assetsExternal accounts · 2,500.00 NZD · 1,000.00 USD4,232.00 NZD65.8%",
+    ]);
+    expect(within(lines[0]).getByText("None")).toHaveClass("text-muted-foreground");
+  });
+
+  it("has no bar and no line with no entry at all, and reads as WF4 with no balances (NP4)", async () => {
+    renderDashboard(noBalances);
+
+    const card = await netWorthCard();
+    expect(await within(card).findByText("0.00 NZD")).toBeInTheDocument();
+    expect(within(card).getByText("No balances.")).toBeInTheDocument();
+    expect(card.querySelector('[data-slot="net-worth-part"]')).toBeNull();
+    expect(card.querySelector('[data-slot="parts-bar"]')).toBeNull();
+  });
+
+  it("shows no share and no bar when the total is 0 or below (NP4)", async () => {
+    renderDashboard({ ...parts, folded: { ...parts.folded, total: 0 } });
+
+    const { card, lines } = await cardLines();
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "Funds under managementCustodial accounts2,200.00 NZD",
+      "External assetsExternal accounts · 1,200,000 JPY · 2,500.00 NZD · 1,000.00 USD4,232.00 NZDNot counting JPY",
+    ]);
+    expect(card.querySelector('[data-slot="parts-bar"]')).toBeNull();
+  });
+
+  it("shows the total the server sent, not the sum of the two parts (NP6)", async () => {
+    renderDashboard({ ...parts, folded: { ...parts.folded, total: 6432.01 } });
+
+    const { card, lines } = await cardLines();
+    expect(within(card).getByText("6,432.01 NZD")).toBeInTheDocument();
+    expect(lines.map((line) => within(line).getByText(/NZD$/, { selector: ".tabular-nums" }).textContent)).toEqual([
+      "2,200.00 NZD",
+      "4,232.00 NZD",
+    ]);
+  });
+});

@@ -49,7 +49,7 @@ Decided by the roadmap, and written as rules here: the dark theme stays, with a 
 - The words of any page. No label, sentence or message changes.
 - The typeface. Inter stays, one face for every text.
 - The icons, and a logo.
-- A second series in a chart (`--chart-2` to `--chart-5` keep their values; nothing uses them).
+- A second series in a chart (`--chart-3` to `--chart-5` keep their values; nothing uses them). `--chart-2` has a value since [adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md): the second part of a parts bar.
 - The Customer Portal (roadmap UI9) and the Back Office.
 - A print style, and a high-contrast theme.
 - Any server change.
@@ -93,6 +93,7 @@ The theme toggle keeps its three choices: Light, Dark, System.
 | `--input` | `#D5D9DF` | `#334155` | The outline of a control |
 | `--ring` | `#0B5F7A` | `#5CC0DE` | The focus ring |
 | `--chart-1` | `#0B5F7A` | `#5CC0DE` | The line of a chart |
+| `--chart-2` | `#B8C4CC` | `#56657A` | The second part of a parts bar, External assets on the net worth card ([adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md)). It differs from `--primary` in lightness in both sets. It is not a text colour |
 | `--radius` | `0.5rem` | `0.5rem` | A card is 8 px (`lg`), a control 6.4 px (`md`), a badge 4.8 px (`sm`) |
 | `--sidebar` | `#111827` | `#111827` | The nav ground. The nav is dark in both sets |
 | `--sidebar-foreground` | `#C9CED6` | `#C9CED6` | Nav text |
@@ -121,7 +122,7 @@ Each is also named in the `@theme` block, so that a utility exists for it (`bg-s
 | `--status-done-foreground` | `#14532D` | `#86D9A5` | |
 | `--status-failed` | `#FDECEC` | `#3B1518` | Failed |
 | `--status-failed-foreground` | `#991B1B` | `#F8A5A5` | |
-| `--primary-subtle` | `#E3F1F6` | `#0E3340` | A tint of the primary colour: a chosen row, the Custodial tag |
+| `--primary-subtle` | `#E3F1F6` | `#0E3340` | A tint of the primary colour: a chosen row, the Custodial tag (`CustodyTag` in `components/portal.tsx`, first used on the accounts list, [adviser-portal-accounts-list.md](adviser-portal-accounts-list.md) AL7) |
 | `--primary-subtle-foreground` | `#08465A` | `#8AD3EA` | |
 | `--count` | `#F59E0B` | `#F59E0B` | A count of work that waits |
 | `--count-foreground` | `#1F1300` | `#1F1300` | |
@@ -145,6 +146,7 @@ What changes, with what the portal has today. Anything not in this table stays.
 | Section title (`Section`) | 16 px, weight 500 | 14 px, weight 600 |
 | Key figure (`KeyFigure`) | None: a headline figure was a line of text in its page | A label of 12 px, weight 600, in `muted-foreground`; a value of 24 px, weight 600, with tabular figures, never wrapped; a note of 12 px in `muted-foreground`, or in the `attention` text colour for a warning. First use: the net worth card of the Dashboard ([adviser-portal-dashboard-work-first.md](adviser-portal-dashboard-work-first.md)) |
 | Share bar (`ShareBar`) | None | A track 64 px wide and 6 px high on `muted`, with a fill in `primary` as wide as the share of the track, and at least 2 px wide for a share above 0. It is hidden from a screen reader: the percentage beside it is the text, and a bar is never the only sign of size |
+| Parts bar (`PartsBar`) | None | A bar 8 px high and as wide as its card, of two parts with a gap of 2 px and a radius of 4 px at its two ends: the first in `primary`, the second in `chart-2`. A part is as wide as its share, at least 2 px for a share above 0, and not drawn with no share. It is hidden from a screen reader, as the share bar. First use: the net worth card of the Dashboard ([adviser-portal-dashboard-net-worth-parts.md](adviser-portal-dashboard-net-worth-parts.md)) |
 
 Unchanged, and named so that the page pass does not change them: the page title (18 px, weight 600, in `PageHeading`); a sentence (`Muted`, 14 px); a control (28 px high; an input 14 px, a button 12 px); the row hover (`muted` at half strength).
 
@@ -224,7 +226,7 @@ Until the page pass reaches a page, a column of numbers aligned left on it is no
 
 | ID | Behaviour |
 | --- | --- |
-| VL1 | `index.css` gives every token of "Tokens" its value in `:root` and in `.dark`, as hex. Each new token is named in `@theme`. `--chart-2` to `--chart-5` are as before. |
+| VL1 | `index.css` gives every token of "Tokens" its value in `:root` and in `.dark`, as hex. Each new token is named in `@theme`. `--chart-2` has the values of "Tokens"; `--chart-3` to `--chart-5` are as before. |
 | VL2 | The theme toggle offers Light, Dark and System, as before, and the choice is kept as before. The nav has the same ground in both sets. |
 | VL3 | `TableHead` and `TableCell` take `numeric`. With it the cell is aligned right, has tabular figures and does not wrap. Without it the cell is aligned left, as before. The table text, the header and the cell padding are those of "Type and measures". |
 | VL4 | `Card`, `Badge`, `Page` and `Section` have the measures of "Type and measures". A control, the page title and `Muted` are as before. |
@@ -296,7 +298,7 @@ Accepted 2026-12-03 as recommended. Each point states the choice, written into t
 
 - The tone of every status outside the orders table: the page pass (UI8) assigns each by the rule of "Status tones".
 - The outline of a control (`--input`) has a contrast below 3:1 on a card in the light set, as drawn and as today.
-- `--chart-2` to `--chart-5`, when a chart gets a second series.
+- `--chart-3` to `--chart-5`, when a chart gets a second series.
 - The tokens of the Customer Portal (roadmap UI9).
 - A print style.
 
@@ -324,3 +326,5 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | Date | With | Section |
 | --- | --- | --- |
 | 2026-12-03 | [adviser-portal-dashboard-work-first](adviser-portal-dashboard-work-first.md) | Type and measures: the key figure and the share bar |
+| 2026-12-03 | [adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md) | Tokens: `--chart-2`. VL1: its values. Type and measures: the parts bar. Still open: `--chart-3` to `--chart-5` |
+| 2026-12-03 | [adviser-portal-accounts-list](adviser-portal-accounts-list.md) | Tokens, `--primary-subtle`: the Custodial tag is `CustodyTag` |

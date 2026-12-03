@@ -123,7 +123,7 @@ Confirmed 2026-09-21: (1) Adviser may read / open / rename / close / reopen acco
 | R14 | PUT updates `name` only. Other fields in the body → 400. A body that carries `custodyMode`, `depositReference` or `reinvestDividends` → 400. |
 | R15 | No physical delete. Close is the only way to take a row out of “open” pickers. |
 | R16 | **Close.** `CloseAccount` rejects while cash `SUM ≠ 0` or any holdings quantity remains (400 ordinary `errors`; [posting.md](posting.md) R12, [holdings.md](holdings.md) R16). Both flat (including never booked) may close. Do not write cash or holdings inside `Account.Close()`. An Open **Custodial** account is closed only through an account closure, which pays out the balance as a withdrawal, writes off a remainder below the minor unit and closes the Account (account-closure R7–R9, R17): `POST /accounts/{id}/close` on it → 400 with the message `A Custodial account is closed with an account closure.` under the empty `errors` key, for every caller, SystemAdmin included (account-closure R22). An already Closed Custodial account → 204 (R12). While a closure is `InProgress` the Account is **closing**: it is Open but accepts no hand write (account-closure R11–R13). Reopen, rename and the Disable-Customer guard do not change; a Closed account keeps its closures, and a later closure is a new row. |
-| R17 | List is one tenant. TenantAdmin: current tenant, every Customer. Adviser: current tenant, assigned Customers only. SystemAdmin: `tenantId` query. Every item includes `status`, `isActive`, `tenantId`, `customerId`, `type`, `currency`. `enabledOnly` omitted/`false` = all; `true` = `IsActive` only; any other value 400. Optional `customerId` (Customer PublicId). Optional `type` (exact enum name). `page` default 1, `pageSize` default 20 max 100. Optional `search`: Name contains (CI) or PublicId exact. Sort name then type. Every item also includes `custodyMode` and the computed fields of R23. Optional `custodyMode` filter. Optional `depositReference`, matched exactly after trim and upper-casing, with the visibility of the list: it returns at most one Account, and an invalid value returns an empty list, not a 400 (used by the TenantAdmin's manual match of a bank receipt). Optional filter `hasUnpaidAdvisoryFee` (`true` / `false`; any other value → 400) ([advisory-fee-collection.md](advisory-fee-collection.md) R26). |
+| R17 | List is one tenant. TenantAdmin: current tenant, every Customer. Adviser: current tenant, assigned Customers only. SystemAdmin: `tenantId` query. Every item includes `status`, `isActive`, `tenantId`, `customerId`, `customerName`, `type`, `currency`; `customerName` is the Customer's name as stored at the read, never stored on the Account ([accounts-list-filters.md](accounts-list-filters.md) R2–R4). `enabledOnly` omitted/`false` = all; `true` = `IsActive` only; any other value 400. Optional `status` (`Open` / `Closed`, exact enum name; any other value, an empty one too, → 400 `errors.Status`), combined with `enabledOnly` by "and" ([accounts-list-filters.md](accounts-list-filters.md) R6). Optional `customerId` (Customer PublicId). Optional `type` (exact enum name). `page` default 1, `pageSize` default 20 max 100. Optional `search`: the account's name contains (CI), the Customer's name contains (CI), or the account's PublicId exact, inside the caller's scope ([accounts-list-filters.md](accounts-list-filters.md) R5). Sort by the account's name, then the Customer's name, then type, then the order of opening (the internal id), a complete order ([accounts-list-filters.md](accounts-list-filters.md) R7). Every item also includes `custodyMode` and the computed fields of R23. Optional `custodyMode` filter. Optional `depositReference`, matched exactly after trim and upper-casing, with the visibility of the list: it returns at most one Account, and an invalid value returns an empty list, not a 400 (used by the TenantAdmin's manual match of a bank receipt). Optional filter `hasUnpaidAdvisoryFee` (`true` / `false`; any other value → 400) ([advisory-fee-collection.md](advisory-fee-collection.md) R26). |
 | R18 | A Customer has `accounts.read`: list, get, cash-balance and holdings reads for the caller's own accounts only; another Customer's account id → 404. A Customer has no `accounts.create` or `accounts.manage` → 403 on every write. SystemAdmin has all three account policies. Adviser Portal does not add SystemAdmin ledger nav. |
 | R19 | Disable Customer (existing people route): if any Account for that Customer has `IsActive = true` → 400 ordinary `errors` (not §4.1). Closed-only Customers may be disabled. Do not bulk-close on disable. |
 | R20 | Bank / Cash (and reserved Credit) must not hold instruments **when holdings exist**. This slice does not create holdings and does not need a holdings guard. Brokerage / Other (and reserved Property) may hold later. |
@@ -260,7 +260,7 @@ Keep [database-design.md](../database-design.md) in the same change.
 | Command | `UpdateAccount` | void | `accounts.manage`; `rowVersion`; name only; Adviser assigned; SystemAdmin may cross tenants |
 | Command | `CloseAccount` | void | `accounts.manage`; `rowVersion`; idempotent |
 | Command | `ReopenAccount` | void | `accounts.manage`; `rowVersion`; idempotent; Customer not Disabled |
-| Query | `GetAccounts` | list envelope | `accounts.read`; one tenant; Adviser assigned filter; `enabledOnly`; `customerId`; `type`; search; page |
+| Query | `GetAccounts` | list envelope | `accounts.read`; one tenant; Adviser assigned filter; `enabledOnly`; `status`; `customerId`; `type`; search by the account's or the Customer's name; the complete order of R17; page |
 | Query | `GetAccountById` | one item | `accounts.read`; TenantAdmin same tenant; Adviser assigned; SystemAdmin any tenant |
 | Command | `DisableCustomer` (existing) | void | add open-account guard; 400 while any `IsActive` |
 
@@ -345,6 +345,7 @@ List / get item:
   "id": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
   "tenantId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
   "customerId": "3fa85f64-5717-4562-b3fc-2c963f66afa6",
+  "customerName": "Jack Harris",
   "name": "Everyday spending",
   "type": "Bank",
   "currency": "NZD",
@@ -379,7 +380,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 None in this slice.
 
-Adviser Portal Accounts page is a later portal cut. Do not invent nav or form layout here.
+Adviser Portal Accounts page is a later portal cut. Do not invent nav or form layout here. The accounts list is now [adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-accounts-list.md) (2026-12-03); its rules on the server change by [accounts-list-filters.md](accounts-list-filters.md), not by that file.
 
 SystemAdmin uses Scalar (and later Back Office), not this portal.
 
@@ -445,7 +446,7 @@ Still open, not this slice:
 - Institution / account-number columns
 - Live market data
 - Opening Property or Credit
-- Adviser Portal Accounts page
+- Adviser Portal Accounts page: the list is [adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-accounts-list.md); the account page is the Dashboard contract, D6
 
 ---
 
@@ -469,3 +470,5 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | The account item: `accruedAdvisoryFee`, `advisoryFeeAccruedThrough`. §8: the two routes under the Account |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | The account item: `unpaidAdvisoryFee`, the new `availableCash`, `withdrawableCash` and `accruedAdvisoryFee`. R17: the filter `hasUnpaidAdvisoryFee`. §8: the charge routes |
 | 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | The closure item gains `advisoryFeeCollected` and `advisoryFeeWaived`; the accrual row gains `billable`; `unpaidAdvisoryFee` is 0 on a closing and a Closed account (note) |
+| 2026-12-03 | [accounts-list-filters.md](accounts-list-filters.md) | The account item: `customerName`. R17: the `status` filter, `search` by the Customer's name too, and the complete order. §7: `GetAccounts`. §8.1: the item |
+| 2026-12-03 | [adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-accounts-list.md) | §9 and Still open: the accounts list of the Adviser Portal is that file |

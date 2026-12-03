@@ -358,6 +358,8 @@ A refused request shows the server's sentence as today; it names the unpaid fee 
 
 A checkbox "Unpaid advisory fee" above the table sends `hasUnpaidAdvisoryFee=true`, and is kept in the address as `?unpaidFee=1`. A row whose `unpaidAdvisoryFee` is above 0 shows "Fee unpaid 195.89 NZD" under its cash balance, with or without the filter. With the filter and no row: "No account has an unpaid advisory fee."
 
+Since [adviser-portal-accounts-list.md](adviser-portal-accounts-list.md) (UI6) the checkbox is one of the filters of the page, the list holds the Open accounts by default, and the sentence with no row is the first case of its "No row". A Closed account owes no fee, so the filter finds the same rows. FA29 keeps its text.
+
 ### Close account (`/accounts/:id/close`)
 
 The page works out one estimate from the account item, with `dp` the decimal places of the currency:
@@ -558,3 +560,13 @@ Made when this file was accepted (2026-12-02). Each doc is changed in place.
 | [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) | AF4 and §8 step 4: accepted, for this portal. §3: the target rows a page closes |
 | [function-plan.md](../function-plan.md) | §5, the fees line: the Adviser Portal pages |
 | [docs/README.md](../README.md), [future-plans.md](../future-plans.md) | The roadmap row and step 4: this file accepted |
+
+---
+
+## History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/adviser-portal/adviser-portal-advisory-fees.md`).
+
+| Date | With | Section |
+| --- | --- | --- |
+| 2026-12-03 | [adviser-portal-accounts-list](adviser-portal-accounts-list.md) | Accounts list: the checkbox is one of the filters of the page, the list opens on the Open accounts, and the sentence with no row is the first case of "No row" |

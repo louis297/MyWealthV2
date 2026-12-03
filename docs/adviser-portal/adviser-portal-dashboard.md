@@ -11,6 +11,8 @@ related:
   - adviser-portal-visual-language.md
   - adviser-portal-nav-groups.md
   - adviser-portal-dashboard-work-first.md
+  - adviser-portal-dashboard-net-worth-parts.md
+  - adviser-portal-accounts-list.md
   - README.md
   - frontend-conventions.md
   - frontend-implementation-notes.md
@@ -98,10 +100,10 @@ Session remains the BFF cookie. All API calls go through `/api`. Do not re-intro
 | Path | Who | Behaviour |
 | --- | --- | --- |
 | `/` | TenantAdmin, Adviser | Redirect to `/dashboard`. SystemAdmin still does not land on a workspace (C4 from Phase 1). |
-| `/dashboard` | TenantAdmin, Adviser | Firm / adviser net-worth. Its parts, in the order of [adviser-portal-dashboard-work-first.md](adviser-portal-dashboard-work-first.md) "Layout": "Waiting for someone" for a TenantAdmin, the net worth card, the chart of funds under management, By currency, the two figures per custody mode, By customer, By account type, Top holdings. |
+| `/dashboard` | TenantAdmin, Adviser | Firm / adviser net-worth. Its parts, in the order of [adviser-portal-dashboard-work-first.md](adviser-portal-dashboard-work-first.md) "Layout": "Waiting for someone" for a TenantAdmin, the net worth card, the chart of funds under management, By currency, then By customer and Top holdings, and By account type ([adviser-portal-dashboard-net-worth-parts.md](adviser-portal-dashboard-net-worth-parts.md) "Layout"). The net worth card holds the two figures per custody mode. |
 | `/customers/:id` | Same as Phase 1 | Person fields and that customer's accounts, with New account. No firm net-worth breakdowns. |
 | `/customers/:id/accounts/new` | TenantAdmin, Adviser | New account for that customer. `POST /accounts` with `customerId`, name, type, and currency. Omit `tenantId`. |
-| `/accounts` | TenantAdmin, Adviser (assigned) | List of accounts the caller can see. |
+| `/accounts` | TenantAdmin, Adviser (assigned) | List of accounts the caller can see, with the Customer of each row, a search and the filters Type, Custody, Status and "Unpaid advisory fee" kept in the address; it opens on the Open accounts ([adviser-portal-accounts-list.md](adviser-portal-accounts-list.md) AL1–AL12). |
 | `/accounts/:id` | Same | Detail: cash balance, holdings list, recent activity, an Amount column with the cash leg on this account (negative on the source of a transfer, positive on the destination; when the account has a `Principal` and a `Fee` leg, the sum of both, [features/trade-fees.md](../features/trade-fees.md) R22), a rate line "1 NZD = 0.5912 USD (as of 2026-11-09)" under the amount when the item has `fx`, action buttons (TransferIn / TransferOut / Transfer / Convert on an Open account; Buy / Sell / StockIn / StockOut / Split / Reverse / Close). The "Booked at" cell of a Transaction booked on its outside date: [adviser-portal-outside-date.md](adviser-portal-outside-date.md) OD1–OD3. |
 | `/accounts/:id/holdings` | Same | Holdings projection for the account. |
 | `/accounts/:id/transactions/new` | Same | Create form. Type selector drives the body shape from the Feature Specs. Requires `Idempotency-Key`. |
@@ -158,10 +160,10 @@ Unchanged from the BFF cut. Probe is still `GET /api/users/me`. 401 does not ref
 | --- | --- |
 | D1 | TenantAdmin / Adviser open `/` → land on `/dashboard`. SystemAdmin still has no Customers workspace. |
 | D2 | Dashboard loads `GET /net-worth` and renders the table "By currency": for each currency Cash, Holdings and Net, its value in the reporting currency and its share of the total, the largest value first, and a total row ([adviser-portal-dashboard-work-first.md](adviser-portal-dashboard-work-first.md) WF9–WF13). There is no Assets column, and a Liabilities column only when a row has one. Closed accounts do not appear. |
-| D3 | Breakdowns render: by customer (name), by account type, top holdings in the order sent: the largest value in the reporting currency first, the holdings that are not converted last, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11). |
-| D4 | Customer list on Dashboard (or existing `/customers`) shows a net-worth summary per customer; click navigates to `/customers/:id`. |
+| D3 | Breakdowns render: by customer, by account type and top holdings, each with its value in the reporting currency ([adviser-portal-dashboard-net-worth-parts.md](adviser-portal-dashboard-net-worth-parts.md) NP7–NP15). The top holdings are in the order sent: the largest value in the reporting currency first, the holdings that are not converted last, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11). |
+| D4 | By customer on the Dashboard shows a net-worth summary per customer: one value in the reporting currency with the amounts per currency under the name, the largest value first, the first 10 rows and "Show all" ([adviser-portal-dashboard-net-worth-parts.md](adviser-portal-dashboard-net-worth-parts.md) NP7–NP11); a click on the name navigates to `/customers/:id`. |
 | D5 | `/customers/:id` shows the person and that customer's accounts. It does not render by customer, by account type, or top holdings. Unassigned / other-tenant customer id remains 404. |
-| D6 | `/accounts` and `/accounts/:id` list and show cash balance + holdings. Adviser sees only assigned customers’ accounts. `/accounts` has the checkbox "Unpaid advisory fee" and shows "Fee unpaid" under the cash balance of a row that owes one ([adviser-portal-advisory-fees](adviser-portal-advisory-fees.md) FA29). |
+| D6 | `/accounts` and `/accounts/:id` list and show cash balance + holdings. Adviser sees only assigned customers’ accounts. The columns, the filters, the address and the sentences with no row of `/accounts` are [adviser-portal-accounts-list.md](adviser-portal-accounts-list.md) AL1–AL12; its checkbox "Unpaid advisory fee" and the "Fee unpaid" line under the cash balance of a row that owes one are [adviser-portal-advisory-fees](adviser-portal-advisory-fees.md) FA29. |
 | D7 | `/transactions` shows activity; filters by account or customer work with existing endpoints. |
 | D8 | No React password page. All calls go through the BFF `/api` prefix. Customer still receives no session. |
 | D9 | Missing / dead session → authorize flow. Wrong-role leftover → `/forbidden`. |
@@ -181,12 +183,12 @@ Every account has a custody mode, `External` or `Custodial`. Only `External` can
 
 - `/customers/:id/accounts/new`: `POST /accounts` also sends `custodyMode: "External"`. The form has no custody control; the selector arrives when Custodial accounts can be opened.
 - `/accounts`, the accounts table on `/customers/:id`, and `/accounts/:id`: show "Custody" next to "Type". The text is the enum name from the item's `custodyMode`, as for Type.
-- No filter control for custody mode. Action buttons and write forms do not read it.
+- The accounts list filters by custody mode and shows Custodial as a tag ([adviser-portal-accounts-list.md](adviser-portal-accounts-list.md) AL3, AL7). Action buttons and write forms do not read it.
 
 | ID | Behaviour |
 | --- | --- |
 | D15 | Removed 2026-11-17: the New account form sent `External` with no custody control. Replaced by D17. |
-| D16 | The accounts list, the accounts table on the customer page and the account page show each account's custody mode next to its type. |
+| D16 | The accounts list, the accounts table on the customer page and the account page show each account's custody mode next to its type. On the accounts list a Custodial account has the custody tag (AL7). |
 
 ---
 
@@ -236,8 +238,8 @@ Field rules: [custody-mode-grouping](../features/custody-mode-grouping.md). D24 
 
 | ID | Behaviour |
 | --- | --- |
-| D24 | `/dashboard` shows two figures under "By currency" (D2) and above "By customer": "Funds under management" and "External assets". Each lists, per currency, `assets.total` of the `Custodial` or the `External` entry of `breakdowns.byCustodyMode` from `GET /net-worth`, in a numeric cell with the decimal places of the currency (work first WF14). |
-| D25 | A custody mode with no entry in `byCustodyMode` shows "None." under its figure. The figures show no note; the "not checked" note is for the Customer only. |
+| D24 | `/dashboard` shows two figures as the two lines of the net worth card, under its total: "Funds under management" and "External assets". Each has the `folded.total` of the `Custodial` or the `External` entry of `breakdowns.byCustodyMode` from `GET /net-worth`, its share of the total, and its amounts per currency under the label, with a parts bar above the two lines ([adviser-portal-dashboard-net-worth-parts.md](adviser-portal-dashboard-net-worth-parts.md) NP2–NP6). |
+| D25 | A custody mode with no entry in `byCustodyMode` keeps its line, with "None" in place of the value and no share (NP4). The figures show no note; the "not checked" note is for the Customer only. |
 
 The Reports page does not change. The Adviser Balances and Customer Transactions PDFs gain a Custody column (custody-mode-grouping R10, R14); that is server output.
 
@@ -536,6 +538,14 @@ Field rules: [advisory-fee-accrual](../features/advisory-fee-accrual.md), [advis
 
 Field rules: [net-worth](../features/net-worth.md) and [valuation-history](../features/valuation-history.md). Page scope, bindings and acceptance: [adviser-portal-dashboard-work-first.md](adviser-portal-dashboard-work-first.md) (WF1–WF15). It adds no route and no call. It gives `/dashboard` a first row with the "Waiting for someone" panel of a TenantAdmin, the net worth card and the chart of D107; the table "By currency" of D2, with the value of each currency in the reporting currency and its share of the total; and the format of every amount of the page. D2, D24, D107 and D108 point there. The rows here are not repeated there.
 
+### Net worth in two parts, customers and holdings
+
+Field rules: [net-worth](../features/net-worth.md) and [net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md). Page scope, bindings and acceptance: [adviser-portal-dashboard-net-worth-parts.md](adviser-portal-dashboard-net-worth-parts.md) (NP1–NP16). It adds no route and no call. It gives the net worth card of `/dashboard` a parts bar and two lines, funds under management and External assets, each with its value in the reporting currency and its share; By customer one value per customer, the largest first, with the first 10 rows; By account type the value and the share; and Top holdings the value and the share in the order sent. D3, D4, D24 and D25 point there. The rows here are not repeated there.
+
+### Accounts list
+
+Field rules: [accounts](../features/accounts.md) and [accounts-list-filters](../features/accounts-list-filters.md). Page scope, bindings and acceptance: [adviser-portal-accounts-list.md](adviser-portal-accounts-list.md) (AL1–AL12). It adds no route. It gives `/accounts` a Customer column with a link to the customer; a search by account or customer name and the filters Type, Custody and Status beside "Unpaid advisory fee", each kept in the address; the Open accounts by default; "Clear filters" and three sentences for a list with no row; and the cash balance, the custody mode and the status in the visual language. D6 and D16 point there. The rows here are not repeated there.
+
 ## Tests
 
 Portal tests assert routes, role visibility, and that the Dashboard consumes the net-worth shape. Do not re-prove backend isolation or net-worth aggregation rules here.
@@ -544,7 +554,6 @@ Portal tests assert routes, role visibility, and that the Dashboard consumes the
 
 ## Still open
 
-- The value and the share of a top holding, one value per customer, and the net worth card in two parts (roadmap UI5). The limit of the top holdings is 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R11); the other breakdowns have none.
 - A chart on the customer page (`/customers/:id`) and a series of one Customer (valuation-history, Out).
 - Multi-instrument tickets, lots, realized-gain views.
 - Instruments management UI (Back Office / Scalar only; not this portal).
@@ -596,3 +605,5 @@ What changed in this file after it was accepted. Each row is a subsection of "Ac
 | 2026-12-03 | [adviser-portal-nav-groups](adviser-portal-nav-groups.md) | Interest run, D59: the place of the nav item is that file's. Ledger check: the same |
 | 2026-12-03 | [adviser-portal-dashboard-work-first](adviser-portal-dashboard-work-first.md) | Current slice: no recent activity. Routes: `/dashboard`. D2, D24, D107, D108. Work first and comparable currencies. Still open: the widget layout is decided |
 | 2026-12-03 | [net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) | D3: the top holdings in the order sent, the largest value in the reporting currency first, at most 10. Still open: the limit is decided |
+| 2026-12-03 | [adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md) | Routes: `/dashboard`. D3, D4: the value in the reporting currency. D24, D25: the two lines of the net worth card. Net worth in two parts, customers and holdings. Still open: UI5 is decided |
+| 2026-12-03 | [adviser-portal-accounts-list](adviser-portal-accounts-list.md) | Routes: `/accounts`. D6: the list is that file's. Account custody mode, D16: the filter and the tag. Accounts list |
