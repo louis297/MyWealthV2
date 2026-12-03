@@ -8,6 +8,7 @@ import { useGetAccountHoldingsQuery, useGetAccountQuery } from "@/features/accou
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { useGetInstrumentsQuery } from "@/features/instruments/instrumentsApi";
 import { InstrumentField, type InstrumentRow } from "@/features/orders/InstrumentField";
+import { AccountCard, CashCard, HoldingsCard } from "@/features/orders/OrderAccountColumn";
 import { shortDay } from "@/features/orders/orderLabels";
 import { type OrderPreview, useLazyPreviewOrderQuery, usePlaceOrderMutation } from "@/features/orders/ordersApi";
 import { problemMessages } from "@/features/statementLines/statementLineLabels";
@@ -132,7 +133,7 @@ export function PlaceOrderPage() {
   }
 
   return (
-    <Page className="max-w-lg">
+    <Page>
       <PageHeading title="Place order" />
       {(account.data?.unpaidAdvisoryFee ?? 0) > 0 && account.data ? (
         // adviser-portal-advisory-fees FA28: the preview sentence is as before.
@@ -148,67 +149,77 @@ export function PlaceOrderPage() {
       ) : null}
       <Messages messages={messages} />
       <FieldError messages={fields.accountid} />
-      <Card>
-        <CardContent>
-          <form id="place-order-form" className="flex flex-col gap-4" onSubmit={(event: FormEvent) => { event.preventDefault(); setReviewing(true); }}>
-            <SegmentedField id="order-side" label="Side" value={side} options={sides}
-              onChange={(next) => change(() => { setSide(next); setInstrumentId(""); setSearch(""); })} />
-            <InstrumentField rows={rows} text={search} onTextChange={setSearch} value={instrumentId}
-              onChoose={(id) => change(() => setInstrumentId(id))}
-              empty={side === "Sell" ? "This account has no holdings to sell." : undefined} />
-            <FieldError messages={fields.instrumentid} />
-            <TextField id="order-quantity" label="Quantity" inputMode="decimal" value={quantity} required
-              onChange={(event) => change(() => setQuantity(event.target.value))} />
-            {chosen ? (
-              // adviser-portal-place-order PO6.
-              <Muted>
-                {holding ? `You hold ${holding.quantity} ${chosen.symbol} in this account.` : `You hold no ${chosen.symbol} in this account.`}
-              </Muted>
-            ) : null}
-            <FieldError messages={fields.quantity} />
-            {preview ? <p className="text-muted-foreground text-sm">{previewSentence(side, preview, places(preview.currency))}</p> : null}
-            <TextField id="order-memo" label="Memo" value={memo} maxLength={200}
-              onChange={(event) => { setMemo(event.target.value); setReviewing(false); }} />
-            <FieldError messages={fields.memo} />
-          </form>
-        </CardContent>
-        <CardFooter className="flex-wrap justify-between gap-3 border-t">
-          <p className="text-sm">
-            {preview && chosen ? (
-              // adviser-portal-place-order PO8: the order in words, with the estimate the preview sentence opens with.
-              <>
-                {`${side} `}
-                <strong className="font-semibold">{`${Number(quantity)} ${chosen.symbol}`}</strong>
-                {", about "}
-                <strong className="font-semibold tabular-nums">
-                  {formatMoney(preview.estimatedGross, preview.currency, places(preview.currency) ?? 2)}
-                </strong>
-              </>
-            ) : null}
-          </p>
-          <div className="flex items-center gap-2">
-            <Link to={`/accounts/${accountId}`} className={cn(buttonVariants({ variant: "ghost" }))}>
-              Cancel
-            </Link>
-            <Button type="submit" form="place-order-form" disabled={!preview}>
-              Review order
-            </Button>
-          </div>
-        </CardFooter>
-      </Card>
-      {reviewing && preview ? (
-        <Card>
-          <CardContent className="flex flex-col gap-3">
-            {/* adviser-portal-place-order PO10: the action in words where it is committed. */}
-            <p className="font-semibold">{`${side} ${Number(quantity)} ${chosen?.symbol ?? ""} in ${from.name} (${from.customerName})`}</p>
-            <p>{previewSentence(side, preview, places(preview.currency))}</p>
-            <p>{limitSentence(side, preview)}</p>
-            <Button type="button" disabled={isLoading} onClick={() => void onConfirm()}>
-              Confirm order
-            </Button>
-          </CardContent>
-        </Card>
-      ) : null}
+      {/* adviser-portal-place-order "Layout": the form at the left, the account at the right, from the lg breakpoint. */}
+      <div className="grid items-start gap-4 lg:grid-cols-3">
+        <div className="flex flex-col gap-4 lg:col-span-2">
+          <Card>
+            <CardContent>
+              <form id="place-order-form" className="flex flex-col gap-4" onSubmit={(event: FormEvent) => { event.preventDefault(); setReviewing(true); }}>
+                <SegmentedField id="order-side" label="Side" value={side} options={sides}
+                  onChange={(next) => change(() => { setSide(next); setInstrumentId(""); setSearch(""); })} />
+                <InstrumentField rows={rows} text={search} onTextChange={setSearch} value={instrumentId}
+                  onChoose={(id) => change(() => setInstrumentId(id))}
+                  empty={side === "Sell" ? "This account has no holdings to sell." : undefined} />
+                <FieldError messages={fields.instrumentid} />
+                <TextField id="order-quantity" label="Quantity" inputMode="decimal" value={quantity} required
+                  onChange={(event) => change(() => setQuantity(event.target.value))} />
+                {chosen ? (
+                  // adviser-portal-place-order PO6.
+                  <Muted>
+                    {holding ? `You hold ${holding.quantity} ${chosen.symbol} in this account.` : `You hold no ${chosen.symbol} in this account.`}
+                  </Muted>
+                ) : null}
+                <FieldError messages={fields.quantity} />
+                {preview ? <p className="text-muted-foreground text-sm">{previewSentence(side, preview, places(preview.currency))}</p> : null}
+                <TextField id="order-memo" label="Memo" value={memo} maxLength={200}
+                  onChange={(event) => { setMemo(event.target.value); setReviewing(false); }} />
+                <FieldError messages={fields.memo} />
+              </form>
+            </CardContent>
+            <CardFooter className="flex-wrap justify-between gap-3 border-t">
+              <p className="text-sm">
+                {preview && chosen ? (
+                  // adviser-portal-place-order PO8: the order in words, with the estimate the preview sentence opens with.
+                  <>
+                    {`${side} `}
+                    <strong className="font-semibold">{`${Number(quantity)} ${chosen.symbol}`}</strong>
+                    {", about "}
+                    <strong className="font-semibold tabular-nums">
+                      {formatMoney(preview.estimatedGross, preview.currency, places(preview.currency) ?? 2)}
+                    </strong>
+                  </>
+                ) : null}
+              </p>
+              <div className="flex items-center gap-2">
+                <Link to={`/accounts/${accountId}`} className={cn(buttonVariants({ variant: "ghost" }))}>
+                  Cancel
+                </Link>
+                <Button type="submit" form="place-order-form" disabled={!preview}>
+                  Review order
+                </Button>
+              </div>
+            </CardFooter>
+          </Card>
+          {reviewing && preview ? (
+            <Card>
+              <CardContent className="flex flex-col gap-3">
+                {/* adviser-portal-place-order PO10: the action in words where it is committed. */}
+                <p className="font-semibold">{`${side} ${Number(quantity)} ${chosen?.symbol ?? ""} in ${from.name} (${from.customerName})`}</p>
+                <p>{previewSentence(side, preview, places(preview.currency))}</p>
+                <p>{limitSentence(side, preview)}</p>
+                <Button type="button" disabled={isLoading} onClick={() => void onConfirm()}>
+                  Confirm order
+                </Button>
+              </CardContent>
+            </Card>
+          ) : null}
+        </div>
+        <div className="flex flex-col gap-4">
+          <AccountCard account={from} />
+          <CashCard />
+          <HoldingsCard />
+        </div>
+      </div>
     </Page>
   );
 }
