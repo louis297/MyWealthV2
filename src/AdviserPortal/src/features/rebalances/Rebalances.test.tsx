@@ -8,6 +8,7 @@ import { RebalancesListPage } from "@/features/rebalances/RebalancesListPage";
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const rebalanceId = "12121212-0000-0000-0000-000000000001";
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
@@ -163,6 +164,25 @@ describe("RebalanceDetailPage (rebalances P15–P18)", () => {
     expect(screen.getByText("Waiting for confirmation")).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Confirm" })).toBeInTheDocument();
     expect(screen.getByRole("button", { name: "Cancel" })).toBeInTheDocument();
+  });
+
+  it("has numeric cells in the columns of figures of the proposal (adviser-portal-page-pass PP4)", async () => {
+    renderFees(me, routes, `/rebalances/${rebalanceId}`, serve(rebalance()));
+
+    const table = await screen.findByRole("table", { name: "Proposal" });
+    expect(numericColumns(table)).toEqual(numericOnly(["Holding", "Now %", "Target %", "About", "Fee"]));
+  });
+
+  it("has numeric cells in the quantity and the filled quantity of the orders of the waves (adviser-portal-page-pass PP4)", async () => {
+    renderFees(me, routes, `/rebalances/${rebalanceId}`, serve(rebalance({
+      status: "Buying",
+      waves: 1,
+      confirmedAt: "2026-11-23T02:15:00Z",
+      orders: [{ id: orderId, wave: 1, side: "Sell", instrument: old, quantity: 40, filledQuantity: 40, status: "Filled" }],
+    })));
+
+    const table = await screen.findByRole("table", { name: "Rebalance orders" });
+    expect(numericColumns(table)).toEqual(numericOnly(["Quantity", "Filled"]));
   });
 
   it("says a proposal by the job was proposed by the platform", async () => {
