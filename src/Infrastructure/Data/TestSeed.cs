@@ -217,36 +217,13 @@ public static class TestSeed
         FifTreatment Treatment = FifTreatment.NotClassified,
         string? Note = null);
 
-    // Development-only fake prices for the shared demo catalog (demo-tenant-seed R13).
-    private static readonly Dictionary<string, decimal> DevelopmentPrices = new(StringComparer.Ordinal)
-    {
-        ["VTI"] = 250m,
-        ["AAPL"] = 180m,
-        ["MSFT"] = 400m,
-        ["AIA"] = 8.50m,
-        ["FPH"] = 30m,
-        ["MEL"] = 5.50m,
-        ["BHP"] = 45m,
-        ["CBA"] = 130m,
-        ["WOW"] = 35m,
-        ["SAP"] = 180m,
-        ["AIR"] = 150m,
-        ["OR"] = 400m,
-        ["SHEL"] = 28m,
-        ["HSBA"] = 7m,
-        ["ULVR"] = 45m,
-        ["7203"] = 3000m,
-        ["6758"] = 13000m,
-        ["9984"] = 8000m
-    };
-
     private const string SimulatedSuffix = ".SIM";
     private const string SimulatorSource = "Simulator";
 
     private static readonly SeedInstrument[] Catalog =
     [
         .. DemoCatalog.Instruments.Select(item => new SeedInstrument(
-            item.Symbol, item.Name, item.QuoteCurrency, true, DevelopmentPrices[item.Symbol], item.IssuerCountry, item.Treatment, item.Note)),
+            item.Symbol, item.Name, item.QuoteCurrency, true, item.OpeningPrice, item.IssuerCountry, item.Treatment, item.Note)),
         // Instrument-tax-attributes R25: the disabled row stays not classified.
         new("NZD-CASH", "Demo disabled cash proxy", "NZD", false, null),
 
