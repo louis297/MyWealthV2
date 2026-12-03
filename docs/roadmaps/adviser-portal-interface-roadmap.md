@@ -14,6 +14,7 @@ related:
   - ../adviser-portal/adviser-portal-dashboard-work-first.md
   - ../adviser-portal/adviser-portal-dashboard-net-worth-parts.md
   - ../adviser-portal/adviser-portal-accounts-list.md
+  - ../adviser-portal/adviser-portal-place-order.md
   - ../adviser-portal/adviser-portal-advisory-fees.md
   - ../adviser-portal/frontend-conventions.md
   - ../customer-portal/customer-portal.md
@@ -78,7 +79,7 @@ How to use this document:
 | Dashboard, recent activity | The contract lists a recent activity widget ("Current slice" In, and the route table). The page shows none | Dashboard contract; `DashboardPage.tsx` |
 | The fold | `folded` on the two net-worth reads: the total in the reporting currency, and for each currency a line with its `value` in the reporting currency, its `status` and the rate used. The breakdowns are not folded; UI4 folds them ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md)) | net-worth R6 and Out; valuation-history R10, R11, R14, R15 |
 | Accounts list | Name, Type, Custody, Currency, Cash balance, Status. One filter, the checkbox "Unpaid advisory fee". A list item has `customerId` and no customer name. The route already takes `enabledOnly`, `customerId`, `type`, `custodyMode` and a search by the account's name; it cannot ask for the Closed accounts alone. The cash balance is printed as sent. UI6 adds the name, the search by it and a `status` filter ([accounts-list-filters](../features/accounts-list-filters.md)) | `features/accounts/AccountsListPage.tsx`; accounts R17 |
-| Place order | One column: Side, an instrument search, Quantity, Memo, the preview sentence of D70, then Review and Confirm | `features/orders/PlaceOrderPage.tsx` |
+| Place order | One column, at most 512 px wide: Side, a search field and an Instrument select, Quantity, Memo, the preview sentence of D70, then Review and Confirm. The page does not name the account. The instrument item has no price, and the list of a buy is the first 100 enabled instruments, filtered in the page. UI7 draws the two columns ([adviser-portal-place-order](../adviser-portal/adviser-portal-place-order.md)) | `features/orders/PlaceOrderPage.tsx`; `features/instruments/instrumentsApi.ts` |
 
 Two things in this table disagree with what the review assumed, and the plan follows the table:
 
@@ -201,6 +202,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Decided:** "after this order" subtracts the most the order reserves (Q13).
 - **Also decide:** the Sell side (the quantity after, and no cash figure that the platform cannot know before the fill); an account that follows a portfolio (unchanged: the "Place order" button is disabled, D69).
 - **Material:** §10.5.
+- **Spec:** [adviser-portal-place-order.md](../adviser-portal/adviser-portal-place-order.md), in `review` (2026-12-03). It proposes: two columns from the `lg` breakpoint, the form at the left and the account at the right; Side as two segments, a shared component; the instrument as one field with the matching rows under it, at most 8, in place of a search field and a select; under Quantity what the account holds of the instrument; in the footer of the form the order in words, "Cancel" and "Review order"; a review card that opens with the order and the account in words; an Account card with links to the account and the customer; a Cash card with Cash, Reserved, the unpaid advisory fee, Available and Not settled, and for a buy "Available after this order is placed", the preview's available cash less the most the order reserves (Q13); a Holdings card where the line of the instrument shows the quantity now and when the order is filled. No call and no field is added, so "Server change: none" holds. It answers "Also decide": a sell shows the quantity when it is filled, no cash figure after, and a note that the proceeds are added at the fill; an account that follows a portfolio is unchanged. Its "Where this differs from the mockups" says what it does not take from §10.5: the last price in a row of the instrument list, which the instrument item does not carry; the "Estimated value" block; the "≈" before the figure after the order; and the path before the title. Its "Found while writing" says what a reader of the plan should know: a firm with more than 100 enabled instruments cannot find the others on this page, today and after the cut.
 
 ### UI8. Page pass
 
@@ -281,12 +283,12 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 | 3 | UI3 Dashboard: work first and comparable currencies | Portal | "Exact widget layout and empty states" (Dashboard contract, "Still open") | [adviser-portal-dashboard-work-first](../adviser-portal/adviser-portal-dashboard-work-first.md) | accepted and landed 2026-12-03 |
 | 4 | UI4 fold of the breakdowns | Feature Spec | "An FX fold of the breakdowns" (net-worth, Out); "Top-N limits on breakdowns" (Dashboard contract, "Still open") | [net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) | accepted and landed 2026-12-03 |
 | 5 | UI5 Dashboard: net worth in two parts, customers and holdings | Portal | — | [adviser-portal-dashboard-net-worth-parts](../adviser-portal/adviser-portal-dashboard-net-worth-parts.md) | accepted and landed 2026-12-03 |
-| 6 | UI7 Place order page | Portal | — | — | not opened |
+| 6 | UI7 Place order page | Portal | — | [adviser-portal-place-order](../adviser-portal/adviser-portal-place-order.md) | in review 2026-12-03 |
 | 7 | UI6 accounts list | Feature Spec for the server part, then Portal | — | [accounts-list-filters](../features/accounts-list-filters.md), [adviser-portal-accounts-list](../adviser-portal/adviser-portal-accounts-list.md) | both accepted and landed 2026-12-03 |
 | 8 | UI8 page pass | None (UI1 is its contract) | — | — | not opened |
 | 9 | UI9 Customer Portal look | Portal, in `customer-portal/` | — | — | not opened; after the others |
 
-UI7 is before UI6 because it needs no server change. The specs of UI6 were written before the spec of UI7 (2026-12-03); the order in which the items land is still the one of the table.
+UI7 was placed before UI6 because it needs no server change. UI6 was written and landed first (2026-12-03), and UI7 follows it; neither depends on the other.
 
 ---
 
@@ -296,12 +298,13 @@ UI7 is before UI6 because it needs no server change. The specs of UI6 were writt
 | --- | --- | --- |
 | [adviser-portal/frontend-conventions.md](../adviser-portal/frontend-conventions.md) | "Style" points to the visual language | UI1 |
 | [adviser-portal/adviser-portal.md](../adviser-portal/adviser-portal.md) | The shell: the nav in groups; Profile (Q4) | UI2 |
-| [adviser-portal/adviser-portal-nav-groups.md](../adviser-portal/adviser-portal-nav-groups.md) | "Still open": the path before the title, decided for the accounts list (none) | UI6 |
-| [adviser-portal/adviser-portal-visual-language.md](../adviser-portal/adviser-portal-visual-language.md) | "Type and measures": the key figure and the share bar (UI3); the parts bar, and the values of `--chart-2` in "Tokens" (UI5) | UI3, UI5 |
+| [adviser-portal/adviser-portal-nav-groups.md](../adviser-portal/adviser-portal-nav-groups.md) | "Still open": the path before the title, decided for the accounts list (none), and for Place order when its spec is accepted (none) | UI6, UI7 |
+| [adviser-portal/adviser-portal-visual-language.md](../adviser-portal/adviser-portal-visual-language.md) | "Type and measures": the key figure and the share bar (UI3); the parts bar, and the values of `--chart-2` in "Tokens" (UI5); the segmented field, and the chosen row of the instrument list under `--primary-subtle` (UI7) | UI3, UI5, UI7 |
 | [adviser-portal/adviser-portal-dashboard-work-first.md](../adviser-portal/adviser-portal-dashboard-work-first.md) | "Layout", "The other tables" and WF14: the rows under By currency are those of UI5 | UI5 |
-| [adviser-portal/adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) | The rows that place a nav item (UI2); D2, D24, D107, D108, "Current slice" and "Still open" (UI3); D3 for the order and the limit of the top holdings, and "Still open" (UI4); D3, D4, D24, D25 (UI5); D6, the `/accounts` route row and "Account custody mode" (UI6); D70 (UI7) | UI2, UI3, UI4, UI5, UI6, UI7 |
-| [adviser-portal-period-close.md](../adviser-portal/adviser-portal-period-close.md), [adviser-portal-ledger-check.md](../adviser-portal/adviser-portal-ledger-check.md), [adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md), [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), [adviser-portal-fees.md](../adviser-portal/adviser-portal-fees.md), [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | The place of their nav item; in adviser-portal-advisory-fees, "Accounts list": the checkbox of FA29 is one of the filters of the page (UI6) | UI2, UI6 |
+| [adviser-portal/adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) | The rows that place a nav item (UI2); D2, D24, D107, D108, "Current slice" and "Still open" (UI3); D3 for the order and the limit of the top holdings, and "Still open" (UI4); D3, D4, D24, D25 (UI5); D6, the `/accounts` route row and "Account custody mode" (UI6); D70, the `/accounts/:id/order` route row and "Still open" (UI7) | UI2, UI3, UI4, UI5, UI6, UI7 |
+| [adviser-portal-period-close.md](../adviser-portal/adviser-portal-period-close.md), [adviser-portal-ledger-check.md](../adviser-portal/adviser-portal-ledger-check.md), [adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md), [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), [adviser-portal-fees.md](../adviser-portal/adviser-portal-fees.md), [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | The place of their nav item; in adviser-portal-advisory-fees, "Accounts list": the checkbox of FA29 is one of the filters of the page (UI6), and "Forms that show available cash": on Place order the unpaid fee is also a row of the Cash card (UI7) | UI2, UI6, UI7 |
 | [features/net-worth.md](../features/net-worth.md), [features/valuation-history.md](../features/valuation-history.md), [features/custody-mode-grouping.md](../features/custody-mode-grouping.md) | The fold of the breakdowns; the sort and the limit of `topHoldings` | UI4 |
+| [features/orders.md](../features/orders.md) | §9: the copy of D70 follows the Dashboard contract and names [adviser-portal-place-order](../adviser-portal/adviser-portal-place-order.md). No rule of an order changes | UI7 |
 | [features/accounts.md](../features/accounts.md) | R17, §7 and §8.1: the customer's name on the item (Q12), the search by it, the `status` filter and the order of the list, by [accounts-list-filters](../features/accounts-list-filters.md). No custody mode filter is added: the route has one | UI6 |
 | [customer-portal/customer-portal.md](../customer-portal/customer-portal.md) | The order and the limit of the top holdings on its Dashboard, which shows the list as sent (UI4). Its pages only if the Customer route's new fields are shown (UI5), or with UI9 | UI4, UI5, UI9 |
 | [api-design.md](../api-design.md), [glossary.md](../glossary.md) | With each spec | all |
@@ -333,7 +336,7 @@ Moved into [adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-ac
 
 ### 10.5 Place order (UI7)
 
-As drawn in A′.
+As drawn in A′. The spec of the page, [adviser-portal-place-order.md](../adviser-portal/adviser-portal-place-order.md), proposes its final form and says where it differs from this list; when it is accepted this section becomes a pointer to it.
 
 - Path "Accounts / <account> /" before the title "Place order".
 - Left, a card with the form: Side as two segments; Instrument as one field with the matching rows under it (symbol, name, last price with its code), the chosen row tinted; Quantity, with "You hold 69 MSFT in this account." under it; beside it "Estimated value" with "20 × 478.91. The fee is added at review."; Memo.
