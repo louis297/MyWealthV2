@@ -316,6 +316,38 @@ describe("PlaceOrderPage instrument list (PO3–PO5, PO18)", () => {
   });
 });
 
+describe("PlaceOrderPage what the account holds (PO6)", () => {
+  beforeEach(() => stubBrowser(path));
+
+  const initechId = "11111111-0000-0000-0000-000000000004";
+  const withInitech = [...instruments, instrument(initechId, "INITECH.SIM", "Initech")];
+
+  it("says under Quantity how much of the chosen instrument the account holds, or that it holds none", async () => {
+    renderFees(me, routes, path, serve({ instruments: withInitech }));
+
+    await screen.findByRole("option", { name: "ACME.SIM Acme Holdings USD" });
+    expect(screen.queryByText(/^You hold/)).not.toBeInTheDocument();
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    const line = screen.getByText("You hold 100 ACME.SIM in this account.");
+    expect(screen.getByLabelText("Quantity").compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(line.compareDocumentPosition(screen.getByLabelText("Memo")) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await chooseInstrument("INITECH.SIM Initech USD");
+    expect(screen.getByText("You hold no INITECH.SIM in this account.")).toBeInTheDocument();
+    expect(screen.queryByText("You hold 100 ACME.SIM in this account.")).not.toBeInTheDocument();
+  });
+
+  it("says it for a sell too", async () => {
+    renderFees(me, routes, path, serve());
+
+    await chooseSide("Sell");
+    await chooseInstrument("GLOBEX.SIM Globex Corporation 25 available");
+
+    expect(screen.getByText("You hold 25 GLOBEX.SIM in this account.")).toBeInTheDocument();
+  });
+});
+
 describe("PlaceOrderPage preview and order (orders D70; PO7, PO10)", () => {
   beforeEach(() => stubBrowser(path));
 
