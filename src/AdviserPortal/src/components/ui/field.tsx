@@ -86,8 +86,9 @@ const controlWidthClass: Record<ControlWidth, string> = {
 }
 
 /**
- * A field. Its control is an Input, a SelectTrigger, or an element of feature code marked `data-control` (an input
- * with its button, say); each takes the control width of the field.
+ * A field. Its control is an Input, a SelectTrigger, or an element of feature code marked `data-control` (the list
+ * of instruments of Place order, a file input); each takes the control width of the field. A field with a button
+ * beside it is a FieldRow of the field and the button.
  */
 function Field({
   className,
