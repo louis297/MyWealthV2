@@ -956,6 +956,76 @@ describe("ReportsPage schedules as a table (adviser-portal-page-structure PS21)"
   });
 });
 
+describe("ReportsPage history as a table (adviser-portal-page-structure PS22)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const succeeded = {
+    id: "e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1",
+    reportId: adviserBalances.id,
+    status: "Succeeded",
+    triggerKind: "Scheduled",
+    created: "2026-10-16T08:30:00+00:00",
+    asOf: "2026-10-16T08:30:00+00:00",
+    parameters: { includeClosedAccounts: false, date: "2026-10-14" },
+  };
+  const failed = {
+    id: "e2e2e2e2-e2e2-e2e2-e2e2-e2e2e2e2e2e2",
+    reportId: adviserBalances.id,
+    status: "Failed",
+    triggerKind: "Manual",
+    created: "2026-10-15T08:30:00+00:00",
+    parameters: { includeClosedAccounts: false },
+  };
+
+  function serve(url: string, method: string) {
+    if (url.includes("/reports/executions") && method === "GET") {
+      return json({ items: [succeeded, failed], page: 1, pageSize: 20, totalCount: 2 });
+    }
+    if (method === "GET" && new URL(url).pathname === "/api/reports") {
+      return json([adviserBalances]);
+    }
+    return new Response("", { status: 404 });
+  }
+
+  it("lists the runs as a table: Report, Status, Trigger, Created, Parameters, As of, and Download for a run that succeeded", async () => {
+    renderReports(user({ role: "adviser", name: "Sam Reed" }), serve, "/reports/history");
+
+    const table = await screen.findByRole("table", { name: "History" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Report",
+      "Status",
+      "Trigger",
+      "Created",
+      "Parameters",
+      "As of",
+      "",
+    ]);
+    const rows = within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent));
+    expect(rows).toEqual([
+      ["Adviser Balances", "Succeeded", "Scheduled", "2026-10-16", "At the end of 2026-10-14", "2026-10-16 21:30", "Download"],
+      ["Adviser Balances", "Failed", "Manual", "2026-10-15", "", "", ""],
+    ]);
+  });
+
+  it("filters the runs by a select Report in a filter bar", async () => {
+    renderReports(user({ role: "adviser", name: "Sam Reed" }), serve, "/reports/history");
+
+    await screen.findByRole("table", { name: "History" });
+    const filter = screen.getByRole("combobox", { name: "Report" });
+    expect(filter.closest("[data-slot=field]")?.parentElement).toHaveAttribute("data-slot", "filter-bar");
+  });
+});
+
 describe("ReportsPage the run under the form (adviser-portal-page-structure PS23)", () => {
   const executionId = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
   const adviser = user({ role: "adviser", name: "Sam Reed", adviserId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" });
