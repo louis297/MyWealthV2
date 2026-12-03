@@ -59,9 +59,9 @@ function LineGroup({ heading, lines, collapsed }: { heading: string; lines: Cust
                 <TableHeader>
                   <TableRow>
                     <TableHead>Instrument</TableHead>
-                    <TableHead>At the custodian</TableHead>
-                    <TableHead>On the platform</TableHead>
-                    <TableHead>Difference</TableHead>
+                    <TableHead numeric>At the custodian</TableHead>
+                    <TableHead numeric>On the platform</TableHead>
+                    <TableHead numeric>Difference</TableHead>
                     <TableHead>Explained by</TableHead>
                   </TableRow>
                 </TableHeader>
@@ -76,9 +76,9 @@ function LineGroup({ heading, lines, collapsed }: { heading: string; lines: Cust
                           </>
                         )}
                       </TableCell>
-                      <TableCell>{line.custodianQuantity}</TableCell>
-                      <TableCell>{line.platformQuantity}</TableCell>
-                      <TableCell>{line.difference}</TableCell>
+                      <TableCell numeric>{line.custodianQuantity}</TableCell>
+                      <TableCell numeric>{line.platformQuantity}</TableCell>
+                      <TableCell numeric>{line.difference}</TableCell>
                       <TableCell>
                         <Components line={line} />
                       </TableCell>

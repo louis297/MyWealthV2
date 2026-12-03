@@ -239,15 +239,15 @@ export function CorporateActionPage() {
                     <TableHead>Account</TableHead>
                     {isDividend ? (
                       <>
-                        <TableHead>Shares</TableHead>
-                        <TableHead>Gross</TableHead>
-                        <TableHead>Foreign tax</TableHead>
-                        <TableHead>Net</TableHead>
+                        <TableHead numeric>Shares</TableHead>
+                        <TableHead numeric>Gross</TableHead>
+                        <TableHead numeric>Foreign tax</TableHead>
+                        <TableHead numeric>Net</TableHead>
                       </>
                     ) : (
                       <>
-                        <TableHead>Before</TableHead>
-                        <TableHead>After</TableHead>
+                        <TableHead numeric>Before</TableHead>
+                        <TableHead numeric>After</TableHead>
                       </>
                     )}
                     <TableHead>Status</TableHead>
@@ -263,18 +263,18 @@ export function CorporateActionPage() {
                       </TableCell>
                       {isDividend ? (
                         <>
-                          <TableCell>{quantity(row.entitledQuantity ?? null)}</TableCell>
-                          <TableCell>{money(row.grossAmount, row.currency)}</TableCell>
-                          <TableCell>{money(row.foreignTax, row.currency)}</TableCell>
-                          <TableCell>
+                          <TableCell numeric>{quantity(row.entitledQuantity ?? null)}</TableCell>
+                          <TableCell numeric>{money(row.grossAmount, row.currency)}</TableCell>
+                          <TableCell numeric>{money(row.foreignTax, row.currency)}</TableCell>
+                          <TableCell numeric>
                             <p>{money(row.netAmount, row.netCurrency)}</p>
                             {row.reinvestedQuantity != null ? <p className="text-xs">{`${row.reinvestedQuantity} new shares`}</p> : null}
                           </TableCell>
                         </>
                       ) : (
                         <>
-                          <TableCell>{quantity(row.quantityBefore)}</TableCell>
-                          <TableCell>{quantity(row.quantityAfter)}</TableCell>
+                          <TableCell numeric>{quantity(row.quantityBefore)}</TableCell>
+                          <TableCell numeric>{quantity(row.quantityAfter)}</TableCell>
                         </>
                       )}
                       <TableCell>{entitlementLabel(row.status, row.reason)}</TableCell>

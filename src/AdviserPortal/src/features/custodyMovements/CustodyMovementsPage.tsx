@@ -107,7 +107,7 @@ export function CustodyMovementsPage() {
                 <TableHead>Direction</TableHead>
                 <TableHead>Kind</TableHead>
                 <TableHead>Instrument</TableHead>
-                <TableHead>Quantity</TableHead>
+                <TableHead numeric>Quantity</TableHead>
                 <TableHead>Counterparty</TableHead>
                 <TableHead>Status</TableHead>
                 <TableHead>Reason</TableHead>
@@ -123,7 +123,7 @@ export function CustodyMovementsPage() {
                   <TableCell>{item.direction}</TableCell>
                   <TableCell>{item.kind ?? "Unknown"}</TableCell>
                   <TableCell>{item.instrument ? item.instrument.symbol : `${item.symbol} ${item.currency}`}</TableCell>
-                  <TableCell>{item.quantity}</TableCell>
+                  <TableCell numeric>{item.quantity}</TableCell>
                   <TableCell>{item.counterpartyName ?? "—"}</TableCell>
                   <TableCell>
                     <StatusBadge status={movementStatusLabel(item.status)} tone={movementStatusTone(item.status)} />

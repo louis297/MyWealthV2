@@ -26,7 +26,7 @@ export function TransfersTable({ items, compact = false }: { items: InKindTransf
               {compact ? null : <TableHead>Account</TableHead>}
               <TableHead>Direction</TableHead>
               <TableHead>Instrument</TableHead>
-              <TableHead>Quantity</TableHead>
+              <TableHead numeric>Quantity</TableHead>
               <TableHead>Counterparty</TableHead>
               <TableHead>Status</TableHead>
               <TableHead>Requested by</TableHead>
@@ -52,7 +52,7 @@ export function TransfersTable({ items, compact = false }: { items: InKindTransf
                 )}
                 <TableCell>{item.direction}</TableCell>
                 <TableCell>{item.instrument.symbol}</TableCell>
-                <TableCell>{item.quantity}</TableCell>
+                <TableCell numeric>{item.quantity}</TableCell>
                 <TableCell>{item.counterparty.name}</TableCell>
                 <TableCell>
                   <StatusBadge status={transferStatusLabel(item.status)} tone={transferStatusTone(item.status)} />
