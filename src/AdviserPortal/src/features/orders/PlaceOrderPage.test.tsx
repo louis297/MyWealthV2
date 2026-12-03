@@ -345,6 +345,123 @@ describe("PlaceOrderPage Cash card after the order (PO13, PO14)", () => {
   });
 });
 
+function holdingLines() {
+  return within(card("Holdings")).queryAllByRole("listitem");
+}
+
+function holdingLine(symbol: string) {
+  return holdingLines().find((line) => within(line).queryByText(symbol))!;
+}
+
+describe("PlaceOrderPage Holdings card (PO15, PO16)", () => {
+  beforeEach(() => stubBrowser(path));
+
+  it("lists each holding in the order sent with its symbol, its name and its quantity, and the reserved and unsettled parts", async () => {
+    renderFees(me, routes, path, serve({ holdings: [acme, { ...globex, unsettledQuantity: 5 }] }));
+
+    await within(await waitForCard("Holdings")).findByText("GLOBEX.SIM");
+    const [first, second] = holdingLines();
+    expect(holdingLines()).toHaveLength(2);
+    expect(within(first).getByText("ACME.SIM")).toBeInTheDocument();
+    expect(within(first).getByText("Acme Holdings")).toBeInTheDocument();
+    expect(within(first).getByText("100")).toHaveClass("text-right", "tabular-nums");
+    expect(within(first).getByText("40 reserved")).toBeInTheDocument();
+    expect(within(first).queryByText(/not settled/)).not.toBeInTheDocument();
+    expect(within(second).getByText("GLOBEX.SIM")).toBeInTheDocument();
+    expect(within(second).getByText("25")).toBeInTheDocument();
+    expect(within(second).getByText("5 not settled")).toBeInTheDocument();
+    expect(within(second).queryByText(/reserved/)).not.toBeInTheDocument();
+    expect(first).not.toHaveClass("font-semibold");
+  });
+
+  it("says No holdings. for an account with none", async () => {
+    renderFees(me, routes, path, serve({ holdings: [] }));
+
+    expect(await within(await waitForCard("Holdings")).findByText("No holdings.")).toBeInTheDocument();
+    expect(holdingLines()).toHaveLength(0);
+  });
+
+  it("marks the line of the chosen instrument and shows the quantity now and when a buy is filled", async () => {
+    renderFees(me, routes, path, serve());
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    expect(holdingLine("ACME.SIM")).toHaveClass("font-semibold");
+    expect(holdingLine("GLOBEX.SIM")).not.toHaveClass("font-semibold");
+    expect(within(holdingLine("ACME.SIM")).getByText("100")).toBeInTheDocument();
+    expect(within(card("Holdings")).queryByText("when this order is filled")).not.toBeInTheDocument();
+
+    typeQuantity("10");
+    await screen.findByText(buySentence);
+
+    const cell = within(holdingLine("ACME.SIM")).getByRole("group", { name: "100 now, 110 when this order is filled" });
+    expect(within(cell).getByText("100 → 110")).toBeInTheDocument();
+    expect(within(cell).getByText("when this order is filled")).toBeInTheDocument();
+    expect(within(holdingLine("ACME.SIM")).getByText("40 reserved")).toBeInTheDocument();
+    expect(within(holdingLine("GLOBEX.SIM")).queryByText(/→/)).not.toBeInTheDocument();
+  });
+
+  it("shows the quantity when a sell is filled, and keeps the reserved part", async () => {
+    renderFees(me, routes, path, serve({ preview: () => json(sellPreview) }));
+
+    await chooseSide("Sell");
+    await chooseInstrument("ACME.SIM Acme Holdings 60 available");
+    typeQuantity("10");
+    await screen.findByText(sellSentence);
+
+    expect(within(holdingLine("ACME.SIM")).getByRole("group", { name: "100 now, 90 when this order is filled" })).toHaveTextContent("100 → 90");
+    expect(within(holdingLine("ACME.SIM")).getByText("40 reserved")).toBeInTheDocument();
+  });
+
+  it("shows the quantity alone after a 400", async () => {
+    renderFees(me, routes, path, serve({ preview: () => problem(400, { errors: { Quantity: ["Too much."] } }) }));
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    typeQuantity("100");
+    await screen.findByText("Too much.");
+
+    expect(within(holdingLine("ACME.SIM")).queryByText(/→/)).not.toBeInTheDocument();
+    expect(within(holdingLine("ACME.SIM")).getByText("100")).toBeInTheDocument();
+  });
+
+  it("adds a line at the end for a buy of an instrument the account does not hold", async () => {
+    const initech = instrument("11111111-0000-0000-0000-000000000004", "INITECH.SIM", "Initech");
+    renderFees(me, routes, path, serve({ instruments: [...instruments, initech] }));
+
+    await within(await waitForCard("Holdings")).findByText("GLOBEX.SIM");
+    expect(holdingLines()).toHaveLength(2);
+    await chooseInstrument("INITECH.SIM Initech USD");
+
+    expect(holdingLines()).toHaveLength(3);
+    const line = holdingLines()[2];
+    expect(within(line).getByText("INITECH.SIM")).toBeInTheDocument();
+    expect(within(line).getByText("Initech")).toBeInTheDocument();
+    expect(within(line).getByText("0")).toBeInTheDocument();
+    expect(line).toHaveClass("font-semibold");
+
+    typeQuantity("10");
+    await screen.findByText(buySentence);
+    expect(within(holdingLines()[2]).getByRole("group", { name: "0 now, 10 when this order is filled" })).toHaveTextContent("0 → 10");
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    expect(holdingLines()).toHaveLength(2);
+  });
+
+  it("rounds the quantity after to 8 decimal places", async () => {
+    renderFees(me, routes, path, serve({ holdings: [{ ...acme, quantity: 0.1, reservedQuantity: 0, availableQuantity: 0.1 }] }));
+
+    await chooseInstrument("ACME.SIM Acme Holdings USD");
+    typeQuantity("0.2");
+    await screen.findByText(buySentence);
+
+    expect(within(holdingLine("ACME.SIM")).getByRole("group", { name: "0.1 now, 0.3 when this order is filled" })).toHaveTextContent("0.1 → 0.3");
+  });
+});
+
+async function waitForCard(title: string) {
+  await screen.findByRole("heading", { name: title });
+  return card(title);
+}
+
 describe("PlaceOrderPage side (PO2)", () => {
   beforeEach(() => stubBrowser(path));
 
