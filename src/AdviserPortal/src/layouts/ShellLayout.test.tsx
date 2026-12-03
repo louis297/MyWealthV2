@@ -46,7 +46,7 @@ function user(overrides: Partial<CurrentUser> = {}): CurrentUser {
   };
 }
 
-function renderShell(me: CurrentUser, withTenant = true) {
+function renderShell(me: CurrentUser, withTenant = true, path = "/") {
   const store = configureStore({
     reducer: {
       session: sessionSlice.reducer,
@@ -69,13 +69,14 @@ function renderShell(me: CurrentUser, withTenant = true) {
           { path: "/advisers", element: <p>advisers</p> },
           { path: "/profile", element: <p>profile</p> },
           { path: "/session", element: <p>session probe</p> },
+          { path: "*", element: <p>page</p> },
         ],
       },
     ],
-    { initialEntries: ["/"] },
+    { initialEntries: [path] },
   );
 
-  render(
+  return render(
     <Provider store={store}>
       <RouterProvider router={router} />
     </Provider>,
@@ -225,6 +226,24 @@ function shownNav() {
     ]);
 }
 
+const foldedKey = "adviser-portal-nav-folded";
+
+/** The label of a nav group, which folds and opens it. */
+function groupLabel(name: string | RegExp) {
+  return screen.queryByRole("button", { name });
+}
+
+function linksOf(group: string) {
+  return shownNav()
+    .find(([label]) => label === group)
+    ?.slice(1)
+    .map((link) => link?.[0]);
+}
+
+function keptFolded() {
+  return JSON.parse(localStorage.getItem(foldedKey) ?? "[]");
+}
+
 describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
   beforeEach(() => {
     sessionStorage.clear();
@@ -260,5 +279,82 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
 
     expect(shownNav()).toEqual([]);
     expect(screen.queryAllByRole("link")).toEqual([]);
+  });
+
+  it("folds and opens a group from its label (NG3)", () => {
+    renderShell(user());
+
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "true");
+    expect(linksOf("Trading")).toEqual(["Orders", "Rebalances", "Trade settlements", "Transactions"]);
+
+    fireEvent.click(groupLabel("Trading")!);
+
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "false");
+    expect(linksOf("Trading")).toEqual([]);
+    expect(screen.queryByRole("link", { name: "Orders" })).not.toBeInTheDocument();
+    expect(linksOf("Custody")).toHaveLength(4);
+
+    fireEvent.click(groupLabel("Trading")!);
+
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "true");
+    expect(linksOf("Trading")).toEqual(["Orders", "Rebalances", "Trade settlements", "Transactions"]);
+  });
+
+  it("names the list a label controls (NG3)", () => {
+    renderShell(user());
+
+    const label = groupLabel("Trading");
+    const list = document.getElementById(label?.getAttribute("aria-controls") ?? "");
+    expect(list).not.toBeNull();
+    expect(within(list!).getByRole("link", { name: "Orders" })).toBeInTheDocument();
+  });
+
+  it("opens every group when nothing is kept (NG4)", () => {
+    renderShell(user());
+
+    expect(adminNav.map(([group]) => groupLabel(group)?.getAttribute("aria-expanded"))).toEqual(
+      adminNav.map(() => "true"),
+    );
+    expect(localStorage.getItem(foldedKey)).toBeNull();
+  });
+
+  it("keeps the folded groups in the browser (NG4)", () => {
+    const first = renderShell(user());
+
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "true");
+    fireEvent.click(groupLabel("Trading")!);
+    fireEvent.click(groupLabel("Custody")!);
+    expect(keptFolded()).toEqual(["trading", "custody"]);
+
+    fireEvent.click(groupLabel("Trading")!);
+    expect(keptFolded()).toEqual(["custody"]);
+
+    first.unmount();
+    renderShell(user());
+
+    expect(groupLabel("Custody")).toHaveAttribute("aria-expanded", "false");
+    expect(linksOf("Custody")).toEqual([]);
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "true");
+    expect(linksOf("Trading")).toHaveLength(4);
+  });
+
+  it.each([
+    ["text that is not JSON", "trading"],
+    ["JSON that is not a list", '{"trading":true}'],
+    ["a list of things that are not ids", "[1, null, {}]"],
+  ])("ignores a kept value that cannot be read: %s (NG4)", (_case, value) => {
+    localStorage.setItem(foldedKey, value);
+    renderShell(user());
+
+    expect(shownNav()).toEqual(adminNav);
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "true");
+  });
+
+  it("ignores a kept id that is no group, and folds the ones that are (NG4)", () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["period-end", "ledger"]));
+    renderShell(user());
+
+    expect(linksOf("Ledger")).toEqual([]);
+    expect(shownNav().filter(([, ...links]) => links.length === 0).map(([label]) => label)).toEqual(["Ledger"]);
   });
 });
