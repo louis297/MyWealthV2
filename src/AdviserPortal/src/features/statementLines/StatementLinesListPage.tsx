@@ -121,7 +121,7 @@ export function StatementLinesListPage() {
                   <TableRow>
                     <TableHead>Value date</TableHead>
                     <TableHead>Received</TableHead>
-                    <TableHead>Amount</TableHead>
+                    <TableHead numeric>Amount</TableHead>
                     <TableHead>Currency</TableHead>
                     <TableHead>Payer</TableHead>
                     <TableHead>Reference</TableHead>
@@ -138,7 +138,7 @@ export function StatementLinesListPage() {
                         </Link>
                       </TableCell>
                       <TableCell>{formatInstant(item.receivedAt)}</TableCell>
-                      <TableCell>{formatAmount(item.amount, places(item.currency))}</TableCell>
+                      <TableCell numeric>{formatAmount(item.amount, places(item.currency))}</TableCell>
                       <TableCell>{item.currency}</TableCell>
                       <TableCell>{item.payerName ?? ""}</TableCell>
                       <TableCell>

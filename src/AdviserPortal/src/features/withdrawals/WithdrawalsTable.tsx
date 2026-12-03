@@ -29,7 +29,7 @@ export function WithdrawalsTable({ items, places, compact = false }: {
               <TableHead>Requested</TableHead>
               {compact ? null : <TableHead>Customer</TableHead>}
               {compact ? null : <TableHead>Account</TableHead>}
-              <TableHead>Amount</TableHead>
+              <TableHead numeric>Amount</TableHead>
               <TableHead>Currency</TableHead>
               <TableHead>To</TableHead>
               <TableHead>Status</TableHead>
@@ -54,7 +54,7 @@ export function WithdrawalsTable({ items, places, compact = false }: {
                     <AccountName id={item.accountId} />
                   </TableCell>
                 )}
-                <TableCell>{formatAmount(item.amount, places(item.currency))}</TableCell>
+                <TableCell numeric>{formatAmount(item.amount, places(item.currency))}</TableCell>
                 <TableCell>{item.currency}</TableCell>
                 <TableCell>
                   {payeeLabel(item.nominatedBankAccount)}

@@ -77,7 +77,7 @@ export function BankReconciliationHistoryPage() {
                     <TableHead>Bank account</TableHead>
                     <TableHead>By</TableHead>
                     <TableHead>Status</TableHead>
-                    <TableHead>Difference</TableHead>
+                    <TableHead numeric>Difference</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -95,7 +95,7 @@ export function BankReconciliationHistoryPage() {
                       <TableCell>
                         <StatusBadge status={runStatusLabel(item)} tone={runStatusTone(item)} />
                       </TableCell>
-                      <TableCell>
+                      <TableCell numeric>
                         {item.difference === null ? "" : formatAmount(item.difference, places(item.clientMoneyAccount.currency))}
                       </TableCell>
                     </TableRow>

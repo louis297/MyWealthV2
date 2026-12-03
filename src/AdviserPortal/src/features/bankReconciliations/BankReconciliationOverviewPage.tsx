@@ -54,9 +54,9 @@ export function BankReconciliationOverviewPage() {
                   <TableHead>Bank account</TableHead>
                   <TableHead>Last run</TableHead>
                   <TableHead>Status</TableHead>
-                  <TableHead>Bank balance</TableHead>
-                  <TableHead>Custodial cash</TableHead>
-                  <TableHead>Difference</TableHead>
+                  <TableHead numeric>Bank balance</TableHead>
+                  <TableHead numeric>Custodial cash</TableHead>
+                  <TableHead numeric>Difference</TableHead>
                   <TableHead>Statement read</TableHead>
                   <TableHead />
                 </TableRow>
@@ -85,9 +85,9 @@ export function BankReconciliationOverviewPage() {
                       <TableCell>
                         <StatusBadge status={runStatusLabel(latest)} tone={runStatusTone(latest)} />
                       </TableCell>
-                      <TableCell>{amount(latest?.bankBalance, account.currency)}</TableCell>
-                      <TableCell>{amount(latest?.custodialCash, account.currency)}</TableCell>
-                      <TableCell>{amount(latest?.difference, account.currency)}</TableCell>
+                      <TableCell numeric>{amount(latest?.bankBalance, account.currency)}</TableCell>
+                      <TableCell numeric>{amount(latest?.custodialCash, account.currency)}</TableCell>
+                      <TableCell numeric>{amount(latest?.difference, account.currency)}</TableCell>
                       <TableCell>
                         {latest?.balanceAt ? formatInstant(latest.balanceAt) : ""}
                         {failing ? (
