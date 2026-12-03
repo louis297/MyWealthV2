@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useState } from "react";
 import { useNavigate, useParams } from "react-router";
-import { ConflictNotice, Muted, Page, PageHeading, TextField } from "@/components/portal";
+import { ConflictNotice, FormActions, Muted, Page, PageHeading, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useGetAdviserQuery, useUpdateAdviserMutation } from "@/features/advisers/advisersApi";
@@ -57,12 +57,15 @@ export function EditAdviserPage() {
           <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
             <TextField
               id="edit-adviser-name"
+              width="long"
               label="Name"
               value={name}
               onChange={(event) => setName(event.target.value)}
               required
             />
-            <Button type="submit">Save</Button>
+            <FormActions>
+              <Button type="submit">Save</Button>
+            </FormActions>
           </form>
         </CardContent>
       </Card>

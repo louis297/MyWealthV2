@@ -49,7 +49,7 @@ export function MigrationBatchesListPage() {
         actions={<Link to="/migration-batches/new" className={cn(buttonVariants({ size: "sm" }))}>New batch</Link>}
       />
       <FilterBar>
-        <SelectField id="migration-batches-status" label="Status" className="w-64" value={filter}
+        <SelectField id="migration-batches-status" label="Status" value={filter}
           onChange={(event) => update("status", event.target.value || null)}>
           {Object.entries(migrationBatchFilters).map(([value, item]) => (
             <SelectItem key={value} value={value}>

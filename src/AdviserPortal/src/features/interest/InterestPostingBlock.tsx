@@ -58,7 +58,7 @@ export function InterestPostingBlock({ transaction }: { transaction: Transaction
       </DetailGrid>
       {principal ? (
         <>
-          <Button type="button" size="sm" variant="outline" className="w-fit" onClick={() => setOpen((value) => !value)}>
+          <Button type="button" size="sm" variant="outline" onClick={() => setOpen((value) => !value)}>
             Daily interest
           </Button>
           {open ? <DailyInterest accountId={principal.accountId} transactionId={transaction.id} decimalPlaces={places} /> : null}

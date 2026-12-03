@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { useNavigate } from "react-router";
-import { ErrorNotice, Page, PageHeading, TextField } from "@/components/portal";
+import { ErrorNotice, FormActions, Page, PageHeading, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { useCreateAdviserMutation } from "@/features/advisers/advisersApi";
@@ -36,9 +36,10 @@ export function CreateAdviserPage() {
       <Card>
         <CardContent>
           <form className="flex flex-col gap-4" onSubmit={(event) => void onSubmit(event)}>
-            <TextField id="adviser-name" label="Name" value={name} onChange={(event) => setName(event.target.value)} required />
+            <TextField id="adviser-name" width="long" label="Name" value={name} onChange={(event) => setName(event.target.value)} required />
             <TextField
               id="adviser-email"
+              width="long"
               label="Email"
               type="email"
               value={email}
@@ -47,6 +48,7 @@ export function CreateAdviserPage() {
             />
             <TextField
               id="adviser-password"
+              width="long"
               label="Password"
               type="password"
               minLength={8}
@@ -56,6 +58,7 @@ export function CreateAdviserPage() {
             />
             <TextField
               id="adviser-confirm-password"
+              width="long"
               label="Confirm password"
               type="password"
               minLength={8}
@@ -63,7 +66,9 @@ export function CreateAdviserPage() {
               onChange={(event) => setConfirmPassword(event.target.value)}
               required
             />
-            <Button type="submit">Create adviser</Button>
+            <FormActions>
+              <Button type="submit">Create adviser</Button>
+            </FormActions>
           </form>
         </CardContent>
       </Card>

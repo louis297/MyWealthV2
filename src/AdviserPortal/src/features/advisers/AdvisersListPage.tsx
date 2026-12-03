@@ -71,7 +71,6 @@ export function AdvisersListPage() {
         <TextField
           id="advisers-search"
           label="Search"
-          className="w-56"
           value={searchInput}
           onChange={(event) => setSearchInput(event.target.value)}
         />
