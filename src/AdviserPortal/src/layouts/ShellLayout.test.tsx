@@ -227,6 +227,7 @@ function shownNav() {
 }
 
 const foldedKey = "adviser-portal-nav-folded";
+const adminNavIds = ["overview", "customers", "trading", "cash-and-bank", "custody", "ledger", "firm-setup"];
 
 /** The label of a nav group, which folds and opens it. */
 function groupLabel(name: string | RegExp) {
@@ -356,5 +357,86 @@ describe("ShellLayout nav groups (adviser-portal-nav-groups)", () => {
 
     expect(linksOf("Ledger")).toEqual([]);
     expect(shownNav().filter(([, ...links]) => links.length === 0).map(([label]) => label)).toEqual(["Ledger"]);
+  });
+
+  it("keeps the group of the current page open whatever is kept, and does not fold it from its label (NG5)", () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["trading", "custody"]));
+    renderShell(user(), true, "/orders");
+
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "true");
+    expect(groupLabel("Trading")).toHaveAttribute("aria-disabled", "true");
+    expect(linksOf("Trading")).toHaveLength(4);
+    expect(groupLabel("Custody")).toHaveAttribute("aria-expanded", "false");
+    expect(groupLabel("Custody")).not.toHaveAttribute("aria-disabled");
+    expect(groupLabel("Overview")).not.toHaveAttribute("aria-disabled");
+
+    fireEvent.click(groupLabel("Trading")!);
+
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "true");
+    expect(linksOf("Trading")).toHaveLength(4);
+    expect(keptFolded()).toEqual(["trading", "custody"]);
+  });
+
+  it("does not fold the group of the current page that is not kept as folded (NG5)", () => {
+    renderShell(user(), true, "/customers");
+
+    expect(groupLabel("Customers and accounts")).toHaveAttribute("aria-disabled", "true");
+    fireEvent.click(groupLabel("Customers and accounts")!);
+
+    expect(linksOf("Customers and accounts")).toHaveLength(3);
+    expect(keptFolded()).toEqual([]);
+  });
+
+  it("folds a group that is kept as folded again when the user goes to a page of another group (NG5)", () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["trading"]));
+    renderShell(user(), true, "/orders");
+    expect(linksOf("Trading")).toHaveLength(4);
+
+    fireEvent.click(screen.getByRole("link", { name: "Customers" }));
+
+    expect(screen.getByText("customers")).toBeInTheDocument();
+    expect(groupLabel("Trading")).toHaveAttribute("aria-expanded", "false");
+    expect(groupLabel("Trading")).not.toHaveAttribute("aria-disabled");
+    expect(linksOf("Trading")).toEqual([]);
+    expect(groupLabel("Customers and accounts")).toHaveAttribute("aria-disabled", "true");
+    expect(keptFolded()).toEqual(["trading"]);
+  });
+
+  it.each([
+    ["/dashboard", "Dashboard"],
+    ["/accounts/aaaa/orders/new", "Accounts"],
+    ["/interest/rates", "Interest rates"],
+    ["/interest/rates/new", "Interest rates"],
+    ["/interest/runs", "Interest rates"],
+    ["/interest/runs/aaaa", "Interest rates"],
+    ["/ledger-check", "Ledger check"],
+    ["/ledger-replays", "Ledger check"],
+    ["/ledger-replays/aaaa", "Ledger check"],
+  ])("marks one current item on %s: %s (NG6)", (path, label) => {
+    renderShell(user(), true, path);
+
+    const current = screen.getAllByRole("link").filter((link) => link.getAttribute("aria-current") === "page");
+    expect(current.map((link) => link.textContent)).toEqual([label]);
+  });
+
+  it("opens the group of a page that is reached from another item (NG6)", () => {
+    localStorage.setItem(foldedKey, JSON.stringify(["ledger", "firm-setup"]));
+    renderShell(user(), true, "/ledger-replays/aaaa");
+
+    expect(linksOf("Ledger")).toEqual(["Adjustments", "Period close", "Ledger check"]);
+    expect(groupLabel("Ledger")).toHaveAttribute("aria-disabled", "true");
+    expect(linksOf("Firm setup")).toEqual([]);
+  });
+
+  it.each(["/profile", "/forbidden", "/session"])("marks no current item and opens no group on %s (NG6)", (path) => {
+    localStorage.setItem(foldedKey, JSON.stringify(adminNavIds));
+    renderShell(user(), true, path);
+
+    expect(adminNav.map(([group]) => groupLabel(group)?.getAttribute("aria-expanded"))).toEqual(
+      adminNav.map(() => "false"),
+    );
+    expect(adminNav.map(([group]) => groupLabel(group)?.getAttribute("aria-disabled"))).toEqual(adminNav.map(() => null));
+    const inGroups = screen.getAllByRole("group").flatMap((group) => within(group).queryAllByRole("link"));
+    expect(inGroups).toEqual([]);
   });
 });
