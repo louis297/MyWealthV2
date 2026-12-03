@@ -13,6 +13,7 @@ import type { AdjustmentRequest } from "@/features/adjustmentRequests/adjustment
 import { CustomerName } from "@/features/nominatedBankAccounts/BankAccountChecksPage";
 import { adjustmentReasonLabel } from "@/features/transactions/ReverseTransactionButton";
 import { formatInstant } from "@/shared/time/instant";
+import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 
 function AccountName({ id }: { id: string }) {
   const { data } = useGetAccountQuery(id);
@@ -21,6 +22,8 @@ function AccountName({ id }: { id: string }) {
 
 /** D103 columns: Requested, Customer, Account, Reason, Cash, Holding, Status, Requested by. */
 export function AdjustmentRequestsTable({ items, compact = false }: { items: AdjustmentRequest[]; compact?: boolean }) {
+  const currencies = useGetCurrenciesQuery();
+  const places = (code: string) => currencies.data?.find((currency) => currency.code === code)?.decimalPlaces;
   return (
     <Card className="gap-0 py-0">
       <CardContent className="px-0">
@@ -56,7 +59,7 @@ export function AdjustmentRequestsTable({ items, compact = false }: { items: Adj
                   </TableCell>
                 )}
                 <TableCell>{adjustmentReasonLabel(item.reason)}</TableCell>
-                <TableCell numeric>{cashChangeText(item.amount, item.currency)}</TableCell>
+                <TableCell numeric>{cashChangeText(item.amount, item.currency, places(item.currency))}</TableCell>
                 <TableCell>{holdingChangeText(item.security)}</TableCell>
                 <TableCell>
                   <StatusBadge status={adjustmentStatusLabel(item.status)} tone={adjustmentStatusTone(item.status)} />
