@@ -10,7 +10,7 @@ import { ReportsPage } from "@/features/reports/ReportsPage";
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
-import { formActions, notStandard } from "@/test/fieldWidths";
+import { filterBar, formActions, notStandard } from "@/test/fieldWidths";
 import { numericColumns, numericOnly } from "@/test/numeric";
 
 const usdId = "bbbbbbbb-0000-0000-0000-000000000001";
@@ -293,6 +293,12 @@ describe("BankReconciliationHistoryPage (D51)", () => {
     expect(numericColumns(row.closest("table") as HTMLElement)).toEqual(numericOnly(["Difference"]));
   });
 
+  it("has its status filter standard in the filter bar (adviser-portal-control-widths CW3)", async () => {
+    renderFees(feeUser(), routes, `/bank-reconciliations/history?clientMoneyAccountId=${usdId}`, serve);
+
+    await screen.findByRole("row", { name: /2 breaks/ });
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
+  });
   it("lists the runs of the account and filters by status", async () => {
     const { requests } = renderFees(feeUser(), routes, `/bank-reconciliations/history?clientMoneyAccountId=${usdId}`, serve);
 

@@ -7,6 +7,7 @@ import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { fieldRows, filterBar, formActions, notStandard } from "@/test/fieldWidths";
 
 const lineId = "3f2c0000-0000-0000-0000-0000000000e1";
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
@@ -117,6 +118,13 @@ describe("StatementLinesListPage (deposit-matching D34)", () => {
 
   beforeEach(() => stubBrowser("/statement-lines"));
 
+  it("has Status, Direction and Kind standard in the filter bar (adviser-portal-control-widths CW3)", async () => {
+    renderFees(feeUser(), routes, "/statement-lines", (request) =>
+      path(request) === "/statement-lines" ? page([unmatched]) : undefined);
+
+    await screen.findByLabelText("Kind");
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
+  });
   it("lists unmatched receipts by default with the columns and the reason label", async () => {
     const { requests } = renderFees(feeUser(), routes, "/statement-lines", (request) =>
       path(request) === "/statement-lines" ? page([unmatched]) : undefined,
@@ -422,6 +430,28 @@ describe("MatchStatementLinePage (deposit-matching D36)", () => {
     });
   });
 
+  it("puts the deposit reference, a long field, in a row with Find, gives the note a full field and Confirm match a form-actions (adviser-portal-control-widths CW2, CW4, CW5, CW8)", async () => {
+    renderFees(feeUser(), routes, matchPath, serveMatch(() => new Response(null, { status: 204 })));
+
+    fireEvent.change(await screen.findByLabelText("Deposit reference"), { target: { value: "k7m3q9pxb" } });
+    expect(fieldRows(document.body)).toEqual([["Deposit reference", "Find"]]);
+    expect(screen.getByRole("button", { name: "Find" })).toHaveAttribute("data-size", "default");
+    fireEvent.click(screen.getByRole("button", { name: "Find" }));
+    fireEvent.click(await screen.findByRole("button", { name: /Managed portfolio/ }));
+
+    const form = screen.getByRole("button", { name: "Confirm match" }).closest("form") as HTMLElement;
+    expect(notStandard(document.body)).toEqual({ "Deposit reference": "long", Note: "full" });
+    expect(formActions(form)).toEqual([["Confirm match"]]);
+  });
+
+  it("puts the customer, a long field, in a row with Search (adviser-portal-control-widths CW2, CW4, CW8)", async () => {
+    renderFees(feeUser(), routes, matchPath, serveMatch(() => new Response(null, { status: 204 })));
+
+    fireEvent.click(await screen.findByRole("button", { name: "By customer" }));
+    expect(fieldRows(document.body)).toEqual([["Customer", "Search"]]);
+    expect(notStandard(document.body)).toEqual({ Customer: "long" });
+    expect(screen.getByRole("button", { name: "Search" })).toHaveAttribute("data-size", "default");
+  });
   it("matches the receipt to a Draft migration batch (D83)", async () => {
     const batchId = "7b1ae0a4-0000-0000-0000-000000000001";
     const draft = {
