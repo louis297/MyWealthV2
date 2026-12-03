@@ -6,7 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ReportsHistoryTab, ReportsPage, ReportsRunTab, ReportsSchedulesTab } from "@/features/reports/ReportsPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
-import { chooseOption } from "@/test/chooseOption";
+import { chooseOption, pickOption } from "@/test/chooseOption";
 import { formActions, notStandard } from "@/test/fieldWidths";
 import { reportRows, runReport } from "@/test/reports";
 
@@ -806,6 +806,149 @@ describe("ReportsPage", () => {
     fireEvent.click(within(tabs).getByRole("link", { name: "Reports" }));
     expect(await screen.findByText(adviserBalances.function)).toBeInTheDocument();
     expect(within(generateForm()).getByLabelText("Include closed accounts")).toBeInTheDocument();
+  });
+});
+
+describe("ReportsPage schedules as a table (adviser-portal-page-structure PS21)", () => {
+  const manualReport = {
+    id: "99999999-9999-9999-9999-999999999999",
+    code: "future-book",
+    name: "Future Book",
+    function: "Later.",
+    scope: "Book",
+    allowedTriggers: ["manual"],
+  };
+  const daily = {
+    id: "51515151-5151-5151-5151-515151515151",
+    reportId: adviserBalances.id,
+    parameters: { includeClosedAccounts: false },
+    cron: "0 9 * * *",
+    isActive: true,
+    rowVersion: "AAAA",
+  };
+  const monthly = {
+    id: "52525252-5252-5252-5252-525252525252",
+    reportId: adviserBalances.id,
+    parameters: { includeClosedAccounts: true },
+    cron: "30 6 1 * *",
+    isActive: false,
+    rowVersion: "AAAB",
+  };
+  const manualSchedule = {
+    id: "53535353-5353-5353-5353-535353535353",
+    reportId: manualReport.id,
+    parameters: { from: "2026-01-01", to: "2026-03-31" },
+    cron: "0 9 * * 1",
+    isActive: true,
+    rowVersion: "AAAC",
+  };
+  const adviser = user({ role: "adviser", name: "Sam Reed", adviserId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" });
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function serve(catalog: unknown[], schedules: unknown[]) {
+    return (url: string, method: string) => {
+      const path = new URL(url).pathname;
+      if (method === "GET" && path === "/api/reports/schedules") {
+        return json(schedules);
+      }
+      if (method === "POST" && path === "/api/reports/schedules") {
+        return json({ id: "ssssssss-ssss-ssss-ssss-ssssssssssss" }, 201);
+      }
+      if (method === "GET" && path === "/api/reports") {
+        return json(catalog);
+      }
+      return new Response("", { status: 404 });
+    };
+  }
+
+  function rowsOf(table: HTMLElement) {
+    return within(table)
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent));
+  }
+
+  it("lists the schedules as a table: Report, Frequency, Parameters, Status, and Edit and Disable schedule", async () => {
+    renderReports(adviser, serve([adviserBalances, manualReport], [daily, monthly, manualSchedule]), "/reports/schedules");
+
+    const table = await screen.findByRole("table", { name: "Schedules" });
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.textContent)).toEqual([
+      "Report",
+      "Frequency",
+      "Parameters",
+      "Status",
+      "",
+    ]);
+    expect(rowsOf(table)).toEqual([
+      ["Adviser Balances", "every day at 09:00", "", "Active", "EditDisable schedule"],
+      ["Adviser Balances", "1st of the month at 06:30", "", "Inactive", ""],
+      ["Future Book", "every Monday at 09:00", "2026-01-01 to 2026-03-31", "Active", "Disable schedule"],
+    ]);
+    expect(within(table).getAllByText("Active")[0]).toHaveAttribute("data-tone", "done");
+    expect(within(table).getByText("Inactive")).toHaveAttribute("data-tone", "neutral");
+  });
+
+  it("filters the table by Report and opens no form", async () => {
+    renderReports(adviser, serve([adviserBalances, manualReport], [daily, manualSchedule]), "/reports/schedules");
+
+    const table = await screen.findByRole("table", { name: "Schedules" });
+    await chooseOption("Report", "Future Book");
+    await waitFor(() => expect(rowsOf(table).map((row) => row[0])).toEqual(["Future Book"]));
+    expect(screen.queryByRole("button", { name: "Create schedule" })).not.toBeInTheDocument();
+    await chooseOption("Report", "Adviser Balances");
+    await waitFor(() => expect(rowsOf(table).map((row) => row[0])).toEqual(["Adviser Balances"]));
+    expect(screen.queryByRole("button", { name: "Create schedule" })).not.toBeInTheDocument();
+  });
+
+  it("opens the form with New schedule, the report chosen there from those that can be scheduled", async () => {
+    const { fetchMock } = renderReports(adviser, serve([adviserBalances, manualReport], []), "/reports/schedules");
+
+    expect(await screen.findByText("No schedules.")).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create schedule" })).not.toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "New schedule" }));
+    const form = (await screen.findByRole("button", { name: "Create schedule" })).closest("form") as HTMLElement;
+    fireEvent.click(within(form).getByLabelText("Report"));
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual(["Adviser Balances"]);
+    await pickOption("Adviser Balances");
+    fireEvent.change(within(form).getByLabelText("Time"), { target: { value: "09:00" } });
+    fireEvent.click(within(form).getByRole("button", { name: "Create schedule" }));
+
+    expect(await screen.findByText("Schedule saved")).toBeInTheDocument();
+    const request = fetchMock.mock.calls
+      .map(([input]) => input)
+      .find((input): input is Request => input instanceof Request && input.method === "POST");
+    expect(JSON.parse(await request!.clone().text())).toEqual({
+      reportId: adviserBalances.id,
+      parameters: { includeClosedAccounts: false },
+      cron: "0 9 * * *",
+      isActive: true,
+    });
+  });
+
+  it("shows no New schedule when no report can be scheduled", async () => {
+    renderReports(adviser, serve([manualReport], [manualSchedule]), "/reports/schedules");
+
+    expect(await screen.findByRole("table", { name: "Schedules" })).toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "New schedule" })).not.toBeInTheDocument();
+  });
+
+  it("opens the same form for a row with Edit, with its frequency and time", async () => {
+    renderReports(adviser, serve([adviserBalances], [{ ...daily, cron: "15 7 * * 1" }]), "/reports/schedules");
+
+    const table = await screen.findByRole("table", { name: "Schedules" });
+    fireEvent.click(within(table).getByRole("button", { name: "Edit" }));
+    const form = (await screen.findByRole("button", { name: "Save schedule" })).closest("form") as HTMLElement;
+    expect(within(form).getByText("Adviser Balances")).toBeInTheDocument();
+    expect(within(form).getByLabelText("Time")).toHaveValue("07:15");
+    expect(within(form).getByRole("combobox", { name: "Frequency" })).toHaveTextContent("Weekly");
   });
 });
 

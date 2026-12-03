@@ -11,3 +11,8 @@ export function reportExecutionStatusTone(status: string): StatusTone {
       return "progress";
   }
 }
+
+/** adviser-portal-page-structure PS21: the status of a schedule, "Active" or "Inactive", with its tone. */
+export function reportScheduleStatus(_isActive: boolean): { status: string; tone: StatusTone } {
+  return { status: "", tone: "neutral" };
+}
