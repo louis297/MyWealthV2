@@ -86,7 +86,7 @@
     --input: #D5D9DF;
     --ring: #0B5F7A;
     --chart-1: #0B5F7A;
-    --chart-2: oklch(0.556 0 0);
+    --chart-2: #B8C4CC;
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
@@ -137,7 +137,7 @@
     --input: #334155;
     --ring: #5CC0DE;
     --chart-1: #5CC0DE;
-    --chart-2: oklch(0.556 0 0);
+    --chart-2: #56657A;
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);

@@ -14,7 +14,7 @@ describe("PartsBar (net worth parts NP5)", () => {
     const { track } = bar(0.342, 0.658);
 
     expect(track).toHaveAttribute("aria-hidden", "true");
-    expect(track).toHaveClass("h-2", "w-full", "gap-0.5", "rounded-sm");
+    expect(track).toHaveClass("h-2", "w-full", "gap-0.5", "rounded-[4px]");
   });
 
   it("draws funds under management in primary and External assets in chart-2, each as wide as its share", () => {
