@@ -82,7 +82,7 @@ public class NetWorthFoldTests : TestBase
     }
 
     [Test]
-    public async Task TheBreakdownsAndThePerCurrencyTotals_StayPerCurrency()
+    public async Task TheAmountsPerCurrency_AreUnchanged_BesideEachFold()
     {
         var (_, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
         await FundedAsync(tokens.AccessToken, customer.PublicId, "NZD", 8_500.00m);

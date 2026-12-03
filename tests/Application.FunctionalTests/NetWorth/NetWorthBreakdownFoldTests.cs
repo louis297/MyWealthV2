@@ -1,17 +1,20 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.FunctionalTests.Accounts;
 using MyWealthV2.Application.FunctionalTests.Custody;
 using MyWealthV2.Application.FunctionalTests.Valuations;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Infrastructure.Data;
 using static MyWealthV2.Application.FunctionalTests.Valuations.ValuationHttp;
 
 namespace MyWealthV2.Application.FunctionalTests.NetWorth;
 
 /// <summary>The fold of the net-worth breakdowns (docs/features/net-worth-breakdown-fold.md): <c>folded</c> on each
-/// entry of <c>byCustomer</c>, <c>byAccountType</c> and <c>byCustodyMode</c>, with one rate row per currency for the
-/// whole read.</summary>
+/// entry of <c>byCustomer</c>, <c>byAccountType</c> and <c>byCustodyMode</c> and on each item of <c>topHoldings</c>,
+/// with one rate row per currency for the whole read; <c>topHoldings</c> ranked by that value and cut to 10.</summary>
 [Parallelizable]
 public class NetWorthBreakdownFoldTests : TestBase
 {
@@ -104,14 +107,136 @@ public class NetWorthBreakdownFoldTests : TestBase
         AssertEntry(Entries(netWorth.GetProperty("breakdowns"), "byCustomer").Single(), 260.26m, complete: true, lines: 1);
     }
 
+    [Test]
+    public async Task Example1_FoldsEachHolding_AndRanksThemByTheirValueInTheReportingCurrency()
+    {
+        var world = await SeedExample1Async();
+
+        var netWorth = await ValuationRunHttp.GetAsync(world.Admin.AccessToken, "/net-worth");
+
+        var top = Entries(netWorth.GetProperty("breakdowns"), "topHoldings");
+        top.Select(item => item.GetProperty("symbol").GetString()).ShouldBe(["UUU", "AAA", "NNN", "JJJ"]);
+        top[0].EnumerateObject().Select(property => property.Name).ShouldBe([
+            "instrumentId", "symbol", "quantity", "marketValue", "currency", "folded"
+        ]);
+        top[0].GetProperty("folded").EnumerateObject().Select(property => property.Name).ShouldBe(["status", "fx", "value"]);
+        AssertHolding(top[0], world.Uuu, 20m, 800.00m, "USD");
+        FoldAssert.Rated(top[0].GetProperty("folded"), "Folded", (1.732m, Today), 1_385.60m);
+        AssertHolding(top[1], world.Aaa, 100m, 1_200.00m, "NZD");
+        FoldAssert.Rated(top[1].GetProperty("folded"), "Folded", null, 1_200.00m);
+        AssertHolding(top[2], world.Nnn, 10m, 0m, "USD");
+        FoldAssert.Rated(top[2].GetProperty("folded"), "Folded", (1.732m, Today), 0.00m);
+        AssertHolding(top[3], world.Jjj, 1_000m, 1_200_000m, "JPY");
+        FoldAssert.Rated(top[3].GetProperty("folded"), "StaleRate", (0.0105m, Today.AddDays(-5)), null);
+
+        AssertOneRatePerCurrency(netWorth);
+    }
+
+    [Test]
+    public async Task AHoldingWithNoPrice_HasValueZeroWhenItsCurrencyIsFolded_AndNoValueWhenItIsNot()
+    {
+        var (_, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        var pounds = await AccountHttp.OpenAccountAsync(tokens.AccessToken, customer.PublicId, "Pounds", "Brokerage", "GBP");
+        var kiwi = await AccountHttp.OpenAccountAsync(tokens.AccessToken, customer.PublicId, "Kiwi", "Brokerage", "NZD");
+        var unpricedGbp = await CustodialHttp.CreateInstrumentAsync(tokens.AccessToken, "GGG", "GBP", price: null);
+        var unpricedNzd = await CustodialHttp.CreateInstrumentAsync(tokens.AccessToken, "KKK", "NZD", price: null);
+        await PostAsync(tokens.AccessToken, Opening(pounds, BookedAt, (unpricedGbp, 5m, 1m)));
+        await PostAsync(tokens.AccessToken, Opening(kiwi, BookedAt, (unpricedNzd, 7m, 1m)));
+
+        var netWorth = await ValuationRunHttp.GetAsync(tokens.AccessToken, "/net-worth");
+
+        var top = Entries(netWorth.GetProperty("breakdowns"), "topHoldings");
+        top.Count.ShouldBe(2);
+        AssertHolding(top[0], unpricedNzd, 7m, 0m, "NZD");
+        FoldAssert.Rated(top[0].GetProperty("folded"), "Folded", null, 0.00m);
+        AssertHolding(top[1], unpricedGbp, 5m, 0m, "GBP");
+        FoldAssert.Rated(top[1].GetProperty("folded"), "NoRate", null, null);
+    }
+
+    [Test]
+    public async Task TwelvePricedHoldings_GiveTheTenOfLargestValue()
+    {
+        var (_, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        var account = await AccountHttp.OpenAccountAsync(tokens.AccessToken, customer.PublicId, "Broker", "Brokerage", "NZD");
+        var legs = new List<(Guid, decimal, decimal)>();
+        for (var index = 1; index <= 12; index++)
+        {
+            legs.Add((await CustodialHttp.CreateInstrumentAsync(tokens.AccessToken, $"S{index:00}", "NZD", index * 10m), 1m, 1m));
+        }
+
+        await PostAsync(tokens.AccessToken, Opening(account, BookedAt, [.. legs]));
+
+        var netWorth = await ValuationRunHttp.GetAsync(tokens.AccessToken, "/net-worth");
+
+        Entries(netWorth.GetProperty("breakdowns"), "topHoldings").Select(item => item.GetProperty("symbol").GetString())
+            .ShouldBe(["S12", "S11", "S10", "S09", "S08", "S07", "S06", "S05", "S04", "S03"]);
+    }
+
+    [Test]
+    public async Task BothRoutesAndEveryScope_FoldTheSame_AndNoOtherCustomerOrTenantIsIn()
+    {
+        var world = await SeedExample1Async(customerBHasAnotherAdviser: true);
+
+        var customerRoute = await ValuationRunHttp.GetAsync(
+            world.Admin.AccessToken, $"/users/customers/{world.CustomerA.PublicId}/net-worth");
+        var breakdowns = customerRoute.GetProperty("breakdowns");
+        var entry = Entries(breakdowns, "byCustomer").Single();
+        entry.GetProperty("customerId").GetGuid().ShouldBe(world.CustomerA.PublicId);
+        var lines = AssertEntry(entry, 3_932.00m, complete: true, lines: 2);
+        FoldAssert.Line(lines[0], "NZD", 2_200.00m, "Folded", null, 2_200.00m);
+        FoldAssert.Line(lines[1], "USD", 1_000.00m, "Folded", (1.732m, Today), 1_732.00m);
+        var top = Entries(breakdowns, "topHoldings");
+        top.Select(item => item.GetProperty("symbol").GetString()).ShouldBe(["UUU", "AAA", "NNN"]);
+        FoldAssert.Rated(top[0].GetProperty("folded"), "Folded", (1.732m, Today), 1_385.60m);
+
+        var customerA = await TestApp.IssueAccessTokenAsync(world.CustomerA);
+        var own = await ValuationRunHttp.GetAsync(customerA.AccessToken, "/net-worth");
+        own.GetProperty("breakdowns").GetRawText().ShouldBe(breakdowns.GetRawText());
+        own.Folded().GetRawText().ShouldBe(customerRoute.Folded().GetRawText());
+
+        var adviser = await TestApp.IssueAccessTokenAsync(world.Adviser);
+        var assigned = (await ValuationRunHttp.GetAsync(adviser.AccessToken, "/net-worth")).GetProperty("breakdowns");
+        Entries(assigned, "byCustomer").Select(row => row.GetProperty("name").GetString()).ShouldBe(["Customer A"]);
+        Entries(assigned, "topHoldings").Select(item => item.GetProperty("symbol").GetString()).ShouldBe(["UUU", "AAA", "NNN"]);
+
+        var (south, _, southCustomer, southTokens) = await AccountHttp.SignInTenantAdmin(
+            "South Co", "south-co", "tess@south.example", adviserEmail: "ann@south.example", customerEmail: "ned@south.example");
+        await SetReportingCurrencyAsync(south.Id, "USD");
+        var southBroker = await AccountHttp.OpenAccountAsync(southTokens.AccessToken, southCustomer.PublicId, "South broker", "Brokerage", "NZD");
+        var sss = await CustodialHttp.CreateInstrumentAsync(southTokens.AccessToken, "SSS", "NZD", 10.00m);
+        await PostAsync(southTokens.AccessToken, Opening(southBroker, BookedAt, (sss, 10m, 1m)));
+        await AddRateAsync("NZD", "USD", Today, 0.6m);
+
+        var southRead = await ValuationRunHttp.GetAsync(southTokens.AccessToken, "/net-worth");
+        var southEntry = Entries(southRead.GetProperty("breakdowns"), "byCustomer").Single();
+        southEntry.GetProperty("customerId").GetGuid().ShouldBe(southCustomer.PublicId);
+        southEntry.GetProperty("folded").GetProperty("currency").GetString().ShouldBe("USD");
+        southEntry.GetProperty("folded").GetProperty("total").GetDecimal().ShouldBe(60.00m);
+        var southHolding = Entries(southRead.GetProperty("breakdowns"), "topHoldings").Single();
+        southHolding.GetProperty("instrumentId").GetGuid().ShouldBe(sss);
+        FoldAssert.Rated(southHolding.GetProperty("folded"), "Folded", (0.6m, Today), 60.00m);
+
+        var north = (await ValuationRunHttp.GetAsync(world.Admin.AccessToken, "/net-worth")).GetProperty("breakdowns");
+        Entries(north, "byCustomer").Select(row => row.GetProperty("name").GetString()).ShouldBe(["Customer A", "Customer B"]);
+        Entries(north, "topHoldings").Select(item => item.GetProperty("instrumentId").GetGuid()).ShouldNotContain(sss);
+        (await AccountHttp.Send(
+            HttpMethod.Get, $"/users/customers/{southCustomer.PublicId}/net-worth", world.Admin.AccessToken))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
     /// <summary>Example 1 of §1.1: Customer A with A1 (Custodial, NZD) and A2 (External, USD), Customer B with B1
     /// (External Bank, NZD) and B2 (External, JPY); a fresh USD rate and a JPY rate five days old.</summary>
-    private static async Task<Example1> SeedExample1Async()
+    /// <param name="customerBHasAnotherAdviser">Customer B is assigned to a second Adviser, so the first one has
+    /// Customer A alone.</param>
+    private static async Task<Example1> SeedExample1Async(bool customerBHasAnotherAdviser = false)
     {
         var (tenant, adviser, _, tokens) = await AccountHttp.SignInTenantAdmin();
         var token = tokens.AccessToken;
+        var adviserOfB = customerBHasAnotherAdviser
+            ? await TestApp.CreatePersonAsync(UserRole.Adviser, "Blair", "blair@north.example", "Password1!", tenant.Id)
+            : adviser;
         var a = await TestApp.CreatePersonAsync(UserRole.Customer, "Customer A", "a@north.example", "Password1!", tenant.Id, adviser.Id);
-        var b = await TestApp.CreatePersonAsync(UserRole.Customer, "Customer B", "b@north.example", "Password1!", tenant.Id, adviser.Id);
+        var b = await TestApp.CreatePersonAsync(UserRole.Customer, "Customer B", "b@north.example", "Password1!", tenant.Id, adviserOfB.Id);
 
         var a1 = await CustodialHttp.OpenCustodialAsync(token, a.PublicId, "A1", "NZD");
         var a2 = await AccountHttp.OpenAccountAsync(token, a.PublicId, "A2", "Brokerage", "USD");
@@ -157,7 +282,8 @@ public class NetWorthBreakdownFoldTests : TestBase
         return rows;
     }
 
-    /// <summary>R3: a currency has one <c>status</c> and one <c>fx</c> in every fold of the response.</summary>
+    /// <summary>R3: a currency has one <c>status</c> and one <c>fx</c> in every fold of the response: the top level,
+    /// each entry and each holding quoted in it.</summary>
     private static void AssertOneRatePerCurrency(JsonElement netWorth)
     {
         var expected = netWorth.Folded().GetProperty("currencies").EnumerateArray()
@@ -169,6 +295,26 @@ public class NetWorthBreakdownFoldTests : TestBase
         {
             Rate(line).ShouldBe(expected[line.GetProperty("currency").GetString()!]);
         }
+
+        foreach (var holding in Entries(breakdowns, "topHoldings"))
+        {
+            Rate(holding.GetProperty("folded")).ShouldBe(expected[holding.GetProperty("currency").GetString()!]);
+        }
+    }
+
+    private static void AssertHolding(JsonElement item, Guid instrumentId, decimal quantity, decimal marketValue, string currency)
+    {
+        item.GetProperty("instrumentId").GetGuid().ShouldBe(instrumentId);
+        item.GetProperty("quantity").GetDecimal().ShouldBe(quantity);
+        item.GetProperty("marketValue").GetDecimal().ShouldBe(marketValue);
+        item.GetProperty("currency").GetString().ShouldBe(currency);
+    }
+
+    private static async Task SetReportingCurrencyAsync(int tenantId, string currency)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE [Tenants] SET [ReportingCurrency] = {currency} WHERE [Id] = {tenantId}");
     }
 
     private static string Rate(JsonElement line) =>

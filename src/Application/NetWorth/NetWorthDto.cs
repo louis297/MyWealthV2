@@ -105,4 +105,7 @@ public sealed class NetWorthTopHoldingDto
     public required decimal MarketValue { get; init; }
 
     public required string Currency { get; init; }
+
+    /// <summary>Net-worth-breakdown-fold R8: the market value in the Tenant's reporting currency.</summary>
+    public required HoldingFoldDto Folded { get; init; }
 }

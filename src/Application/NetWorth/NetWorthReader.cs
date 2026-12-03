@@ -126,7 +126,8 @@ internal static class NetWorthReader
                         Symbol = group.First().Symbol,
                         Quantity = group.Sum(holding => holding.Quantity),
                         MarketValue = group.Sum(holding => holding.MarketValue),
-                        Currency = group.First().Currency
+                        Currency = group.First().Currency,
+                        Folded = new HoldingFoldDto("NoRate", null, null)
                     })
                     .OrderByDescending(holding => holding.MarketValue)
                     .ThenBy(holding => holding.Symbol, StringComparer.Ordinal)

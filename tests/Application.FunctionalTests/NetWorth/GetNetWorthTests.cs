@@ -274,7 +274,7 @@ public class GetNetWorthTests : TestBase
         var top = breakdowns.GetProperty("topHoldings").EnumerateArray().ToList();
         top.Select(row => row.GetProperty("symbol").GetString()).ShouldBe(["AAA", "MMM", "BOND", "ZED"]);
         top[0].EnumerateObject().Select(property => property.Name).ShouldBe([
-            "instrumentId", "symbol", "quantity", "marketValue", "currency"
+            "instrumentId", "symbol", "quantity", "marketValue", "currency", "folded"
         ]);
         top[0].GetProperty("instrumentId").GetGuid().ShouldBe(aaa);
         top[0].GetProperty("quantity").GetDecimal().ShouldBe(3m);
