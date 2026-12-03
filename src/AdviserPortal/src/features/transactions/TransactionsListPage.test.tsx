@@ -268,7 +268,8 @@ describe("TransactionsListPage", () => {
       middleware: (getDefault) => getDefault().concat(api.middleware),
     });
     store.dispatch(setCurrentUser(user()));
-    vi.mocked(fetch).mockImplementation(async () =>
+    vi.mocked(fetch).mockImplementation(async (input) =>
+      currenciesAnswer(input) ??
       new Response(
         JSON.stringify({
           items: [
