@@ -174,6 +174,11 @@ function renderDetail(
   return { fetchMock, router, unmount: view.unmount };
 }
 
+/** adviser-portal-page-structure PS16: the reports of a Customer are its tab Reports. */
+function renderReports(...[me, fetchImpl]: Parameters<typeof renderDetail>) {
+  return renderDetail(me, fetchImpl, `/customers/${customerId}/reports`);
+}
+
 describe("CustomerDetailPage", () => {
   afterEach(() => {
     vi.useRealTimers();
@@ -499,7 +504,7 @@ describe("CustomerDetailPage", () => {
     });
 
     expect(await screen.findByText("Jordan Lee")).toBeInTheDocument();
-    expect(screen.getByText(customerId)).toBeInTheDocument();
+    expect(screen.getByText(`Created 2026-09-14 · Id ${customerId}`)).toBeInTheDocument();
     expect(screen.queryByRole("textbox")).not.toBeInTheDocument();
     expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute(
       "href",
@@ -545,7 +550,7 @@ describe("CustomerDetailPage", () => {
   });
 
   it("lists customer-scoped reports and does not request book scope", async () => {
-    const { fetchMock } = renderDetail(user(), (url, method) => {
+    const { fetchMock } = renderReports(user(), (url, method) => {
       if (url.includes("/api/reports") && method === "GET") {
         const scope = new URL(url).searchParams.get("scope");
         return json(scope === "Customer" ? [customerTransactions] : [adviserBalances]);
@@ -589,7 +594,7 @@ describe("CustomerDetailPage", () => {
   });
 
   it("shows an empty customer report list", async () => {
-    renderDetail(user(), (url, method) => {
+    renderReports(user(), (url, method) => {
       if (url.includes("/api/reports") && method === "GET") {
         return json([]);
       }
@@ -608,7 +613,7 @@ describe("CustomerDetailPage", () => {
     const pending = new Promise<void>((resolve) => {
       release = resolve;
     });
-    renderDetail(user(), async (url, method) => {
+    renderReports(user(), async (url, method) => {
       if (method === "GET" && new URL(url).pathname === "/api/reports") {
         await pending;
         return json([]);
@@ -632,7 +637,7 @@ describe("CustomerDetailPage", () => {
 
   it("retries a failed customer report list", async () => {
     let reportGets = 0;
-    renderDetail(user(), (url, method) => {
+    renderReports(user(), (url, method) => {
       if (method === "GET" && new URL(url).pathname === "/api/reports") {
         reportGets += 1;
         if (reportGets === 1) {
@@ -667,7 +672,7 @@ describe("CustomerDetailPage", () => {
       scope: "Customer",
       allowedTriggers: ["manual"],
     };
-    renderDetail(user(), (url, method) => {
+    renderReports(user(), (url, method) => {
       if (url.includes("/api/reports") && method === "GET") {
         return json([futureReport]);
       }
@@ -687,7 +692,7 @@ describe("CustomerDetailPage", () => {
   }
 
   async function openGenerate(fetchImpl: Parameters<typeof renderDetail>[1]) {
-    const rendered = renderDetail(user(), (url, method, body) => {
+    const rendered = renderReports(user(), (url, method, body) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -820,7 +825,7 @@ describe("CustomerDetailPage", () => {
   });
 
   it("creates a daily customer schedule from presets", async () => {
-    const { fetchMock } = renderDetail(user(), (url, method) => {
+    const { fetchMock } = renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -879,7 +884,7 @@ describe("CustomerDetailPage", () => {
   });
 
   it("lists this customer's schedules and hides another customer's", async () => {
-    renderDetail(user(), (url, method) => {
+    renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -940,7 +945,7 @@ describe("CustomerDetailPage", () => {
 
   it("sends rowVersion when a schedule is edited and shows a stale row", async () => {
     const puts: string[] = [];
-    renderDetail(user(), (url, method, body) => {
+    renderReports(user(), (url, method, body) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -976,7 +981,7 @@ describe("CustomerDetailPage", () => {
   it("disables a schedule and keeps the inactive row", async () => {
     let scheduleGets = 0;
     const posted: Array<{ url: string; body: string | undefined }> = [];
-    renderDetail(user(), (url, method, body) => {
+    renderReports(user(), (url, method, body) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -1029,7 +1034,7 @@ describe("CustomerDetailPage", () => {
   }
 
   it("lists this customer's runs and offers download only when succeeded", async () => {
-    const { fetchMock } = renderDetail(user(), (url, method) => {
+    const { fetchMock } = renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -1088,7 +1093,7 @@ describe("CustomerDetailPage", () => {
     const createObjectURL = vi.fn((_blob: Blob) => "blob:report");
     Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectURL });
     let downloads = 0;
-    renderDetail(user(), (url, method) => {
+    renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -1123,7 +1128,7 @@ describe("CustomerDetailPage", () => {
   });
 
   it("shows an empty run list", async () => {
-    renderDetail(user(), (url, method) => {
+    renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -1264,7 +1269,7 @@ describe("CustomerDetailPage FIF report (D114)", () => {
   }
 
   async function openFif(fetchImpl: (url: string, method: string) => Response | Promise<Response>) {
-    const rendered = renderDetail(user(), (url, method) => {
+    const rendered = renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -1375,7 +1380,7 @@ describe("CustomerDetailPage FIF report (D114)", () => {
   });
 
   it("shows Tax year in the History summary", async () => {
-    renderDetail(user(), (url, method) => {
+    renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -1440,7 +1445,7 @@ describe("CustomerDetailPage Tax Year Income Summary (D115)", () => {
   });
 
   function render(fetchImpl: (url: string, method: string) => Response | Promise<Response>) {
-    return renderDetail(user(), (url, method) => {
+    return renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -1604,7 +1609,7 @@ describe("CustomerDetailPage closed tax year in the tax year form (adviser-porta
   }
 
   function render(tenant: Tenant, me: CurrentUser = user()) {
-    return renderDetail(me, (url, method) => {
+    return renderReports(me, (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }
@@ -1792,7 +1797,7 @@ describe("CustomerDetailPage report widths (adviser-portal-control-widths CW2, C
   }
 
   async function open(report: string) {
-    renderDetail(user(), (url, method) => {
+    renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
       }

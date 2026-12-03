@@ -7,7 +7,13 @@ import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
 import { AccountsListPage } from "@/features/accounts/AccountsListPage";
 import { CreateAccountPage } from "@/features/accounts/CreateAccountPage";
 import { CreateCustomerPage } from "@/features/customers/CreateCustomerPage";
-import { CustomerDetailPage } from "@/features/customers/CustomerDetailPage";
+import {
+  CustomerAccountsTab,
+  CustomerBankAccountsTab,
+  CustomerDetailPage,
+  CustomerReportsTab,
+  CustomerTaxTab,
+} from "@/features/customers/CustomerDetailPage";
 import { CustomersListPage } from "@/features/customers/CustomersListPage";
 import { EditCustomerPage } from "@/features/customers/EditCustomerPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
@@ -351,7 +357,16 @@ export const appRoutes: RouteObject[] = [
               { path: "new", element: <CreateCustomerPage /> },
               { path: ":id/accounts/new", element: <CreateAccountPage /> },
               { path: ":id/bank-accounts/new", element: <AddBankAccountPage /> },
-              { path: ":id", element: <CustomerDetailPage /> },
+              {
+                path: ":id",
+                element: <CustomerDetailPage />,
+                children: [
+                  { index: true, element: <CustomerAccountsTab /> },
+                  { path: "tax", element: <CustomerTaxTab /> },
+                  { path: "bank-accounts", element: <CustomerBankAccountsTab /> },
+                  { path: "reports", element: <CustomerReportsTab /> },
+                ],
+              },
               { path: ":id/edit", element: <EditCustomerPage /> },
             ],
           },
