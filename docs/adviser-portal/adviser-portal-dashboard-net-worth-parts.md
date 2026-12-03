@@ -23,11 +23,11 @@ related:
 
 Portal cut for the second part of the new Dashboard. It is item **UI5** of [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md), step 5 of its §8. It owns the rows `NP` below. The page stays a page of [adviser-portal-dashboard.md](adviser-portal-dashboard.md), the Dashboard contract: its rows D3, D4, D24 and D25 are changed in place and point here.
 
-Since [work first](adviser-portal-dashboard-work-first.md) (UI3) the Dashboard shows the net worth of now as one figure, and each currency with its value in the reporting currency. Its other parts are as they were: funds under management and External assets are two lists of amounts per currency, a customer has a list of amounts in several currencies, and a top holding has its market value in its own currency only. Since [net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) (UI4) the read sends the value of each of these in the reporting currency, and the top holdings come ranked by it. The page shows the new order and no value that explains it.
+Since [work first](adviser-portal-dashboard-work-first.md) (UI3) the Dashboard shows the net worth of now as one figure, and each currency with its value in the reporting currency. Before this cut its other parts were as they had been: funds under management and External assets were two lists of amounts per currency, a customer had a list of amounts in several currencies, and a top holding had its market value in its own currency only. Since [net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) (UI4) the read sends the value of each of these in the reporting currency, and the top holdings come ranked by it; the page showed the new order and no value that explained it.
 
 This cut shows those values. It needs **no server change**: no route, field, permission, problem code or BFF prefix. Every value it shows is a `folded` of `GET /net-worth` that UI4 added. So it is a portal spec and not a Feature Spec (roadmap §1).
 
-**Status is `accepted`** (2026-12-03). It is the build contract of UI5. "Points confirmed" lists what this file decides beyond the roadmap.
+**Status is `accepted`** (2026-12-03), landed 2026-12-03. It is the build contract of UI5. "Points confirmed" lists what this file decides beyond the roadmap.
 
 Decided by the roadmap, and written as rules here: net worth is shown as a total with its two parts, funds under management and External assets, each with its share (K3, U4); a customer has one value, with the amounts per currency under the name (K4); the card shows the figures of now, and the chart keeps its own (Q11); By account type stays (Q8); a headline amount has the portal's format (Q9); the page shows a value in the reporting currency only when the server sent it (U11), and what is not folded has no value and no share (U8).
 
@@ -135,6 +135,8 @@ The reason a currency is not folded (no exchange rate, or one too old) is not re
 
 The page adds nothing up. The value of an entry is the one the server sent, and the total beside the two lines of the card is the top-level `folded.total`, not the sum of the two.
 
+These rules are written once, in `src/features/dashboard/foldedEntry.tsx` (`entryAmounts`, `EntryValue`, `orderEntries`), and the card and the two tables call them.
+
 ---
 
 ## The net worth card in two parts
@@ -157,7 +159,7 @@ Rules:
 
 ### The parts bar
 
-A shared component, `PartsBar` in `shared/components`, beside `ShareBar`.
+A shared component, `PartsBar` in `shared/components`, beside `ShareBar`. It takes the share of each part as a fraction of the total.
 
 - A bar 8 px high and as wide as the card, of two parts with a gap of 2 px between them and a radius of 4 px at its two ends.
 - The first part is funds under management, in `primary`. The second is External assets, in `chart-2`, which gets a value in this cut ("Changes to other docs"): `#B8C4CC` in the light set and `#56657A` in the dark set. The two differ in lightness in both sets (roadmap U9).
@@ -302,25 +304,23 @@ What the example shows:
 
 ## Tests
 
-Portal tests assert, in `src/features/dashboard/DashboardPage.test.tsx`, with the worked example as the fixture:
+The portal tests of `src/AdviserPortal` are the executable form of these rules. The blocks are in `src/features/dashboard/DashboardPage.test.tsx`, with the worked example as the fixture:
 
-- NP1 by the order of the parts in the document, and by the two sections that are gone.
-- NP2 to NP4 and NP6 on the card: the two lines with their values and shares, the amounts, an entry that is partly folded, one with no `Folded` line, a custody mode with no entry, no entry at all, and a total of 0.
-- NP7 to NP11 on By customer: the columns, the link, the amounts, the two notes, the order, and the button with 10 entries and with 11.
-- NP12 on By account type.
-- NP13 to NP15 on Top holdings: the columns, the format of each cell, the row that is not converted, the holding with no price, and the table of one currency.
-- NP16 by the calls the page sent.
+| Rows | Where |
+| --- | --- |
+| NP1, NP16 | "DashboardPage layout": the order of the parts, By customer and Top holdings in one row, and the calls the page sent, for a TenantAdmin and for an Adviser; "DashboardPage": no section of the two figures of D24 |
+| NP2–NP6 | "DashboardPage net worth card in two parts": the two lines with their values and shares, the amounts, an entry partly folded and one with nothing folded, a custody mode with no entry, no entry at all, a total of 0, and the total as sent |
+| NP5 | `src/shared/components/PartsBar.test.tsx`: the width of each part, the least width, a part that is not drawn, no bar with no part, and that the bar is hidden from a screen reader |
+| NP7–NP9 | "DashboardPage By customer": the columns, the link, the amounts, Not counting and Not converted |
+| NP10, NP11 | "DashboardPage By customer order and the first 10": the order with its tie-breaks, and the button with 10 and with 11 entries |
+| NP12 | "DashboardPage By account type" |
+| NP13, NP14 | "DashboardPage Top holdings": the columns, the format of each cell, the row that is not converted, the holding with no price, and no share for a total of 0 |
+| NP15 | "DashboardPage with the reporting currency only" |
+| VL1 | `src/theme.test.ts` reads the two values of `--chart-2`. It asserts no contrast for it: it is not a text colour |
 
-`src/shared/components/PartsBar.test.tsx` asserts NP5: the width of each part, the least width, a part that is not drawn, no bar with no part, and that the bar is hidden from a screen reader.
+The tests of D3 and D4 in "DashboardPage" read the value in the reporting currency in place of the Net list, and the fixtures of the page carry the `folded` the server sends.
 
-Tests that change with their rows:
-
-- "DashboardPage layout" asserts the order of NP1 in place of the order of WF1.
-- The test of the two figures of D24 and of the three breakdowns (WF14) asserts NP2 to NP15 in its place. The assert that the Net cell of By customer and of By account type is a list of amounts ("6,000.00 NZD") becomes the assert of NP8.
-- The fixtures of the page gain `folded` on each entry and each holding, which the server always sends since UI4.
-- `src/theme.test.ts` reads the two values of `--chart-2` (VL1). It asserts no contrast for it: it is not a text colour.
-
-Not asserted by a test: the width of a column of row 3, the breakpoint, the height of the bar and a colour value. The test environment has no layout. The page is looked at in the browser at a wide, a middle and a narrow window, in both themes, as a TenantAdmin and as an Adviser, with the worked example and with one currency, before the cut lands.
+Not asserted by a test: the width of a column of row 3, the breakpoint, the height of the bar and a colour value. The test environment has no layout. The page was looked at in a browser at a wide, a middle and a narrow window, in both themes, as a TenantAdmin and as an Adviser, with the worked example and with one currency, before the cut landed (2026-12-03), with the calls answered from fixtures.
 
 ---
 
@@ -395,18 +395,3 @@ Made when this file was accepted (2026-12-03). Each doc is changed in place.
 
 No Feature Spec changes: the page reads fields that [net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) already states. Its §9 and "Still open" name UI5 as the page; they are reworded to name this file.
 
----
-
-## Suggested commits
-
-One behaviour per cycle: a failing test, then the change.
-
-1. An entry in By customer: the columns, the value, the amounts under the name, "Not counting …" and "Not converted" (NP7–NP9).
-2. By customer: the order, the first 10 and "Show all" (NP10, NP11).
-3. By account type, with the share (NP12).
-4. Top holdings: the columns, the value and the share, a holding that is not converted, one with no price (NP13, NP14).
-5. One currency: no value column in Top holdings and no amounts (NP15).
-6. The parts bar, with the values of `chart-2` (NP5).
-7. The net worth card in two parts: the two lines, the amounts, a custody mode with no entry, no entry at all (NP2–NP4, NP6).
-8. The layout: By customer and Top holdings in one row, By account type last, the two figures of D24 gone (NP1, NP16).
-9. Landing: the changes of "Changes to other docs", and the page looked at in the browser at a wide, a middle and a narrow window, in both themes.
