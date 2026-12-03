@@ -38,6 +38,17 @@ export function PageHeading({
   );
 }
 
+/** A tab of the page tabs: the route it opens and its label. `end` marks the tab of the subject's own address. */
+export type PageTab = { to: string; label: string; end?: boolean };
+
+/**
+ * The page tabs, the one form of the secondary navigation (adviser-portal-page-structure PS1, PS2, PS7): a row of
+ * links under the header of a page, each a route. The caller passes only the tabs this reader sees (PS6).
+ */
+export function PageTabs(_props: { label: string; tabs: PageTab[] }) {
+  return null;
+}
+
 export function Section({
   title,
   actions,
