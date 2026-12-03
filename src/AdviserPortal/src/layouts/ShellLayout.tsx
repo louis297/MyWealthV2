@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ChevronDownIcon, LandmarkIcon, LogOutIcon, UserRoundIcon } from "lucide-react";
-import { NavLink, Outlet, useLocation } from "react-router";
+import { Link, NavLink, Outlet, useLocation } from "react-router";
 import { useAppSelector } from "@/app/hooks";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
@@ -30,8 +30,15 @@ import {
 import { useGetCustodyMovementsQuery } from "@/features/custodyMovements/custodyMovementsApi";
 import { useGetAdjustmentRequestsQuery } from "@/features/adjustmentRequests/adjustmentRequestsApi";
 import { useGetInKindTransfersQuery } from "@/features/inKindTransfers/inKindTransfersApi";
+import { cn } from "cn";
 import { ModeToggle } from "@/components/mode-toggle";
-import { type NavCount, readFoldedNavGroups, visibleNavGroups, writeFoldedNavGroups } from "@/layouts/navGroups";
+import {
+  isCurrentNavItem,
+  type NavCount,
+  readFoldedNavGroups,
+  visibleNavGroups,
+  writeFoldedNavGroups,
+} from "@/layouts/navGroups";
 
 export function ShellLayout({ children }: { children?: ReactNode }) {
   const me = useAppSelector((state) => state.session.currentUser);
@@ -130,7 +137,9 @@ function ShellNav({
   }
 
   return visibleNavGroups(role).map((group) => {
-    const open = !folded.includes(group.id);
+    // NG5: the group of the current page is open whatever is kept, and its label does not fold it.
+    const holdsCurrent = group.items.some((item) => isCurrentNavItem(item, pathname));
+    const open = holdsCurrent || !folded.includes(group.id);
     const listId = `nav-group-${group.id}`;
     return (
       <SidebarGroup key={group.id} role="group" aria-label={group.label}>
@@ -138,11 +147,14 @@ function ShellNav({
           render={<button type="button" />}
           aria-expanded={open}
           aria-controls={listId}
-          onClick={() => toggle(group.id)}
-          className="w-full justify-between gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground"
+          aria-disabled={holdsCurrent || undefined}
+          onClick={holdsCurrent ? undefined : () => toggle(group.id)}
+          className="w-full justify-between gap-2 hover:bg-sidebar-accent hover:text-sidebar-accent-foreground aria-disabled:cursor-default aria-disabled:hover:bg-transparent aria-disabled:hover:text-sidebar-foreground/70"
         >
           <span className="truncate">{group.label}</span>
-          <ChevronDownIcon className={open ? "transition-transform" : "-rotate-90 transition-transform"} />
+          <ChevronDownIcon
+            className={cn("transition-transform", open ? null : "-rotate-90", holdsCurrent ? "opacity-40" : null)}
+          />
         </SidebarGroupLabel>
         <SidebarGroupContent id={listId} hidden={!open}>
           {open ? (
@@ -150,11 +162,12 @@ function ShellNav({
               {group.items.map((item) => {
                 const Icon = item.icon;
                 const count = item.count ? counts[item.count] : undefined;
+                const current = isCurrentNavItem(item, pathname);
                 return (
                   <SidebarMenuItem key={item.to}>
                     <SidebarMenuButton
-                      render={<NavLink to={item.to} />}
-                      isActive={isNavActive(pathname, item.to)}
+                      render={<Link to={item.to} aria-current={current ? "page" : undefined} />}
+                      isActive={current}
                       tooltip={item.label}
                     >
                       <Icon />

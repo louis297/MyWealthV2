@@ -61,6 +61,8 @@ export type NavItem = {
   visible: (role: string | null | undefined) => boolean;
   /** A count shown beside the label when above 0. */
   count?: NavCount;
+  /** NG6: routes of pages with no item of their own that are reached from this item, and mark it. */
+  also?: string[];
 };
 
 export type NavGroup = {
@@ -138,7 +140,13 @@ export const navGroups: NavGroup[] = [
     items: [
       { to: "/adjustments", label: "Adjustments", icon: PencilLineIcon, visible: canManageAdjustments, count: "adjustments" },
       { to: "/period-close", label: "Period close", icon: CalendarCheckIcon, visible: canManagePeriodClose },
-      { to: "/ledger-check", label: "Ledger check", icon: ListChecksIcon, visible: canReadLedgerCheck },
+      {
+        to: "/ledger-check",
+        label: "Ledger check",
+        icon: ListChecksIcon,
+        visible: canReadLedgerCheck,
+        also: ["/ledger-replays"],
+      },
     ],
   },
   {
@@ -146,7 +154,13 @@ export const navGroups: NavGroup[] = [
     label: "Firm setup",
     items: [
       { to: "/fees", label: "Fees", icon: ReceiptIcon, visible: canAccessFees },
-      { to: "/interest/rates", label: "Interest rates", icon: PercentIcon, visible: canAccessInterestRates },
+      {
+        to: "/interest/rates",
+        label: "Interest rates",
+        icon: PercentIcon,
+        visible: canAccessInterestRates,
+        also: ["/interest/runs"],
+      },
       { to: "/advisers", label: "Advisers", icon: UserRoundCogIcon, visible: canAccessAdvisers },
       { to: "/migration-batches", label: "Migration batches", icon: ImportIcon, visible: canManageMigrationBatches },
     ],
@@ -158,6 +172,11 @@ export function visibleNavGroups(role: string | null | undefined): NavGroup[] {
   return navGroups
     .map((group) => ({ ...group, items: group.items.filter((item) => item.visible(role)) }))
     .filter((group) => group.items.length > 0);
+}
+
+/** NG6: an item is current when the path is its route, or one of the routes that mark it, or a path under one. */
+export function isCurrentNavItem(item: NavItem, pathname: string): boolean {
+  return [item.to, ...(item.also ?? [])].some((route) => pathname === route || pathname.startsWith(`${route}/`));
 }
 
 /** NG4: where the browser keeps the ids of the folded groups, as a JSON list. Not a token, so `localStorage` is allowed. */
