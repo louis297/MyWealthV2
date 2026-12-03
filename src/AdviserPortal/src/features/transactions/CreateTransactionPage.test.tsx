@@ -1130,3 +1130,53 @@ describe("CreateTransactionPage", () => {
     });
   });
 });
+
+describe("CreateTransactionPage title and groups of types (adviser-portal-page-structure PS32)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  function groups() {
+    return screen.getAllByRole("group").map((group) => [
+      group.getAttribute("aria-labelledby") ? document.getElementById(group.getAttribute("aria-labelledby")!)?.textContent : "",
+      within(group)
+        .getAllByRole("option")
+        .map((option) => option.textContent?.trim()),
+    ]);
+  }
+
+  it("names the type in the title, and follows the type chosen", async () => {
+    renderForm(user(), 201, "", {}, "errors", "?type=StockIn");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Stock in" })).toBeInTheDocument();
+    await chooseOption("Type", "Dividend");
+    expect(await screen.findByRole("heading", { level: 1, name: "Dividend" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "New transaction" })).not.toBeInTheDocument();
+  });
+
+  it("offers the types of a Brokerage account in the groups Trade, Securities in or out, Corporate action, Income and Cash", async () => {
+    renderForm(user(), 201, "", {}, "errors", "?type=Buy");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Buy" })).toBeInTheDocument();
+    await openSelect("Type");
+    expect(groups()).toEqual([
+      ["Trade", ["Buy", "Sell"]],
+      ["Securities in or out", ["StockIn", "StockOut"]],
+      ["Corporate action", ["Split", "Bonus", "Scrip"]],
+      ["Income", ["Dividend", "Interest"]],
+      ["Cash", ["TransferIn", "TransferOut"]],
+    ]);
+  });
+
+  it("offers a Bank account only the groups of the types it takes, Income and Cash", async () => {
+    renderForm(user(), 201, "", { type: "Bank" }, "errors", "?type=TransferIn");
+
+    expect(await screen.findByRole("heading", { level: 1, name: "Transfer in" })).toBeInTheDocument();
+    await openSelect("Type");
+    expect(groups()).toEqual([
+      ["Income", ["Dividend", "Interest"]],
+      ["Cash", ["TransferIn", "TransferOut"]],
+    ]);
+  });
+});
