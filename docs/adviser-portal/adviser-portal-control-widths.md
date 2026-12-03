@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Control widths
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-12-04
@@ -24,7 +24,7 @@ The [visual language](adviser-portal-visual-language.md) set the height and the 
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix.
 
-**Status is `review`.** It is not a build contract yet. "Points to confirm" lists what this file decides.
+**Status is `accepted`** (2026-12-04). It is the build contract of UI10, with the [visual language](adviser-portal-visual-language.md) for every other measure. It has not landed: "Passes landed" says what has. "Points confirmed" lists what this file decides.
 
 ## What was measured
 
@@ -266,13 +266,12 @@ What a reader of the plan should know.
 - **A help text inside a narrow field wraps at the width of the control.** The trade fee schedule form has its help under "Effective from" inside the field. At 160 px it takes six lines. This is why CW7 frees the sentences under a field.
 - **80 of the 173 buttons of feature code are the small size (24 px), and a control is 28 px.** Beside an input the two heights show. CW8 mends the buttons of a row; one size for the others is left open.
 - **The report forms of `/reports` and of the customer page were not drawn**, because the fixtures had no report. Their fields and their "Generate" button are written like the others and follow the same rules.
-- **The first figure given in the review was wrong by one.** Twelve pages have a stretched button of a form: the ten at 478 px and Transfer and Convert.
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative that is not taken.
+Accepted 2026-12-04 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
 1. **A width by what the field holds, not by the width of the page.** Recommended: the width tells the reader what the field expects, and a date is the same on every screen. Alternative: steps by the width of the window, which still stretches a date on a wide one.
 2. **Four widths: 160, 224, 320 and at most 480 px.** Recommended: each is about 1.4 times the one before, and each was checked against what it holds. Alternative: three widths, with a name and an amount in the same one.
@@ -300,18 +299,18 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted, but for the last row, which is made as each pass lands. Each doc is changed in place.
+Made when this file was accepted (2026-12-04), but for the last row, which is made as each pass lands. Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
-| [adviser-portal-visual-language.md](adviser-portal-visual-language.md) | "Current slice", Out: the width of a control is this file. "Type and measures": a row for the width of a control, a row for a button, and the line of what is unchanged. VL4: a control is as before but for its width. History row |
-| [adviser-portal-page-pass.md](adviser-portal-page-pass.md) | "Found while writing", "The forms need no pass": true of colour and height; the width is this file |
-| [adviser-portal-accounts-list.md](adviser-portal-accounts-list.md) | The filters are `standard` (CW3). History row |
-| [adviser-portal-place-order.md](adviser-portal-place-order.md) | The fields of the form have the widths of this file. History row |
+| [adviser-portal-visual-language.md](adviser-portal-visual-language.md) | "Current slice", Out: the width of a control is this file. "Type and measures": a row for the width of a control, a row for a button, a row for a page with a cap, and the line of what is unchanged. "Where the rules apply": a row for the widths. VL4: a control is as before but for its width. History row |
+| [adviser-portal-page-pass.md](adviser-portal-page-pass.md) | "Current slice", Out, and "Found while writing", "The forms need no pass": true of colour and height; the width is this file |
+| [adviser-portal-accounts-list.md](adviser-portal-accounts-list.md) | "Filters": each field of the row is `standard` (CW3). History row |
+| [adviser-portal-place-order.md](adviser-portal-place-order.md) | "The form": the widths of its fields (CW2); the footer stays. A History section, with its first row |
 | [frontend-conventions.md](frontend-conventions.md) | "Style": feature code names no fixed width |
 | [README.md](README.md) | The row of this file: accepted. The row of the roadmap says so |
-| [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI10 and §8 step 10: accepted |
-| [docs/README.md](../README.md) | The roadmap row: UI10 |
+| [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | §1, UI10, §8 step 10 and §9: accepted |
+| [docs/README.md](../README.md) | The roadmap row: UI10 accepted |
 | [glossary.md](../glossary.md) | Control width |
 | This file, with each pass | "Passes landed": the date of the pass |
 

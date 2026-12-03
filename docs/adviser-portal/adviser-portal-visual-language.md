@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-04
 related:
   - README.md
   - frontend-conventions.md
@@ -12,6 +12,7 @@ related:
   - adviser-portal-dashboard.md
   - adviser-portal-dashboard-work-first.md
   - adviser-portal-page-pass.md
+  - adviser-portal-control-widths.md
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - ../adr/0003-react-redux-typescript-vite-tailwind-frontend.md
 ---
@@ -46,7 +47,7 @@ Decided by the roadmap, and written as rules here: the dark theme stays, with a 
 - The nav in groups, Profile in a menu, and the page title in the header bar: UI2.
 - The layout of any page. The Dashboard is UI3 and UI5, the accounts list UI6, Place order UI7.
 - Numeric columns and tones on every other page: the page pass, UI8, in [adviser-portal-page-pass.md](adviser-portal-page-pass.md), which takes the rules of this file to each page ("Where the rules apply").
-- The size of a control. A button, an input and a select keep their height and their text size.
+- The size of a control. A button, an input and a select keep their height and their text size. How wide each is, is [adviser-portal-control-widths.md](adviser-portal-control-widths.md) (roadmap UI10).
 - The words of any page. No label, sentence or message changes.
 - The typeface. Inter stays, one face for every text.
 - The icons, and a logo.
@@ -149,8 +150,11 @@ What changes, with what the portal has today. Anything not in this table stays.
 | Share bar (`ShareBar`) | None | A track 64 px wide and 6 px high on `muted`, with a fill in `primary` as wide as the share of the track, and at least 2 px wide for a share above 0. It is hidden from a screen reader: the percentage beside it is the text, and a bar is never the only sign of size |
 | Parts bar (`PartsBar`) | None | A bar 8 px high and as wide as its card, of two parts with a gap of 2 px and a radius of 4 px at its two ends: the first in `primary`, the second in `chart-2`. A part is as wide as its share, at least 2 px for a share above 0, and not drawn with no share. It is hidden from a screen reader, as the share bar. First use: the net worth card of the Dashboard ([adviser-portal-dashboard-net-worth-parts.md](adviser-portal-dashboard-net-worth-parts.md)) |
 | Segmented field (`SegmentedField`) | None: a choice of two was a select | A label above, then the options side by side in one control as high as a control, with a 1 px line of `input` around it. The group is a `radiogroup` and each option a `radio`. The chosen segment has the fill `primary-subtle`, its text colour and weight 600; the others the text colour on the ground. First use: Side on Place order ([adviser-portal-place-order.md](adviser-portal-place-order.md)) |
+| Width of a control (`TextField`, `SelectField`, `Field`) | None: a control fills whatever holds it | One of four widths by what the field holds, as `width` and `data-width`: `short` 160 px, `standard` 224 px, the default, `long` 320 px, `full` at most 480 px. Below 640 px a field is as wide as what holds it. Which field has which width, a row of fields and the filter bar are in [adviser-portal-control-widths.md](adviser-portal-control-widths.md) |
+| Width of a button (`Button`) | Stretched when it is a direct child of a column | As wide as its words and its icon. The actions of a form are a row at its end, at the left (`FormActions`) |
+| Page with a cap (`Page`) | Centred in the page | Narrower from the right: it starts at the left edge, where every page starts |
 
-Unchanged, and named so that the page pass does not change them: the page title (18 px, weight 600, in `PageHeading`); a sentence (`Muted`, 14 px); a control (28 px high; an input 14 px, a button 12 px); the row hover (`muted` at half strength).
+Unchanged, and named so that the page pass does not change them: the page title (18 px, weight 600, in `PageHeading`); a sentence (`Muted`, 14 px); the height and the text size of a control (28 px high; an input 14 px, a button 12 px); the row hover (`muted` at half strength).
 
 ---
 
@@ -220,6 +224,7 @@ Feature code names a token, never a colour.
 | No colour in feature code | Every page at once | — |
 | A tone passed by the page | The orders table; the "Needs attention" badge | Every other status, by the page pass ([adviser-portal-page-pass.md](adviser-portal-page-pass.md)), one nav group at a time |
 | `numeric` columns | Quantity and Filled of the orders table | Every other table, by the page pass ([adviser-portal-page-pass.md](adviser-portal-page-pass.md)) |
+| The width of a control and of a button | — | Every page at once for the default width, the button and the filter bar, when the shared components of [adviser-portal-control-widths.md](adviser-portal-control-widths.md) land; then the fields that are not `standard`, one nav group at a time (its "Passes landed") |
 
 Until the page pass reaches a page, a column of numbers aligned left on it is not a defect of this cut. A page that a later spec changes (UI3, UI5, UI6, UI7) follows every rule of this file from that spec on.
 
@@ -232,7 +237,7 @@ Until the page pass reaches a page, a column of numbers aligned left on it is no
 | VL1 | `index.css` gives every token of "Tokens" its value in `:root` and in `.dark`, as hex. Each new token is named in `@theme`. `--chart-2` has the values of "Tokens"; `--chart-3` to `--chart-5` are as before. |
 | VL2 | The theme toggle offers Light, Dark and System, as before, and the choice is kept as before. The nav has the same ground in both sets. |
 | VL3 | `TableHead` and `TableCell` take `numeric`. With it the cell is aligned right, has tabular figures and does not wrap. Without it the cell is aligned left, as before. The table text, the header and the cell padding are those of "Type and measures". |
-| VL4 | `Card`, `Badge`, `Page` and `Section` have the measures of "Type and measures". A control, the page title and `Muted` are as before. |
+| VL4 | `Card`, `Badge`, `Page` and `Section` have the measures of "Type and measures". A control, the page title and `Muted` are as before, but for the width of a control and of a button, which are the rows `CW` of [adviser-portal-control-widths.md](adviser-portal-control-widths.md). |
 | VL5 | `StatusBadge` shows its word and has `data-tone` with one of `neutral`, `progress`, `attention`, `done`, `failed`. `tone` sets it. With no `tone`: "Open", "open" and "Active" give `done`, "Failed" gives `failed`, "Closed", "Disabled" and any other word give `neutral`. |
 | VL6 | The orders table, on `/orders` and in the Orders section of an account page: each status has the word and the tone of "The orders table". An order with a fill that is not booked shows a second badge "Needs attention" of tone `attention`. "Cancelling" is as before. The headers and the cells of Quantity and Filled are `numeric`. |
 | VL7 | The count beside Transfers, Custody movements and Adjustments in the nav has the fill `count` and its text colour. When it is shown, and its number, are as before (D88, D90, D103). |
@@ -332,3 +337,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-03 | [adviser-portal-accounts-list](adviser-portal-accounts-list.md) | Tokens, `--primary-subtle`: the Custodial tag is `CustodyTag` |
 | 2026-12-03 | [adviser-portal-place-order](adviser-portal-place-order.md) | Type and measures: the segmented field. Tokens, `--primary-subtle`: the chosen row of the instrument list and the chosen segment |
 | 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | The introduction, Current slice and Where the rules apply: the page pass has a file. Status tones: the tone of every other status is in its "Tones". Still open: the tone of every status is decided there |
+| 2026-12-04 | [adviser-portal-control-widths](adviser-portal-control-widths.md) | Current slice, Out: the width of a control has a file. Type and measures: the width of a control, the width of a button and a page with a cap. Where the rules apply: the widths. VL4 |

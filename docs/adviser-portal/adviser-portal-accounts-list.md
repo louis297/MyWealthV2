@@ -4,13 +4,14 @@ status: accepted
 phase: 2
 language: en
 created: 2026-12-03
-updated: 2026-12-03
+updated: 2026-12-04
 related:
   - README.md
   - adviser-portal-dashboard.md
   - adviser-portal-visual-language.md
   - adviser-portal-nav-groups.md
   - adviser-portal-advisory-fees.md
+  - adviser-portal-control-widths.md
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - ../features/accounts-list-filters.md
   - ../features/accounts.md
@@ -88,7 +89,7 @@ An Adviser's list holds the accounts of the Adviser's Customers only. The server
 
 ## Filters
 
-One row above the table, in this order. Each control has its label, as on the other lists of the portal.
+One row above the table, in this order. Each control has its label, as on the other lists of the portal. Each field of the row is `standard`, 224 px wide, as every filter of a list is ([adviser-portal-control-widths.md](adviser-portal-control-widths.md), CW3); the checkbox and "Clear filters" follow the fields.
 
 | Control | Options | Default | Sends |
 | --- | --- | --- | --- |
@@ -288,3 +289,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Section |
 | --- | --- | --- |
 | 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | Still open: the custody tag of the account page and the customer page is PP7 there; the shared pager stays, and "Page 1 of 5" stays open |
+| 2026-12-04 | [adviser-portal-control-widths](adviser-portal-control-widths.md) | Filters: each field of the row is `standard` |
