@@ -33,7 +33,7 @@ export function OrdersListPage() {
     <Page>
       <PageHeading title="Orders" />
       <FilterBar>
-        <SelectField id="orders-status" label="Status" className="w-56" value={filter}
+        <SelectField id="orders-status" label="Status" value={filter}
           onChange={(event) => update("status", event.target.value || null)}>
           {Object.entries(orderFilters).map(([value, item]) => (
             <SelectItem key={value} value={value}>

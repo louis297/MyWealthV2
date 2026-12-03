@@ -25,12 +25,8 @@ const notPassedYet: string[] = [
   "ledgerCheck",
   "migrationBatches",
   "nominatedBankAccounts",
-  "orders",
   "periodClose",
-  "rebalances",
   "statementLines",
-  "tradeSettlements",
-  "transactions",
   "withdrawals",
 ];
 

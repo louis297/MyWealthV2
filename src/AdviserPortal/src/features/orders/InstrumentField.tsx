@@ -1,5 +1,6 @@
 import { type KeyboardEvent } from "react";
-import { TextField } from "@/components/portal";
+import { Field, FieldLabel } from "@/components/ui/field";
+import { Input } from "@/components/ui/input";
 import { cn } from "cn";
 
 /** A row of the instrument list: the note is the quote currency of a buy, or "60 available" for a sell. */
@@ -10,7 +11,8 @@ export const shownRows = 8;
 
 /**
  * adviser-portal-place-order "Instrument" (PO3–PO5): one field, with the rows that match its text under it. The page
- * filters the rows it has; no call is sent for a key.
+ * filters the rows it has; no call is sent for a key. adviser-portal-control-widths "The four widths": the field is
+ * full, and its list is a control of the field, as wide as its input.
  */
 export function InstrumentField({
   rows,
@@ -42,10 +44,10 @@ export function InstrumentField({
   }
 
   return (
-    <div className="flex flex-col gap-2">
-      <TextField
+    <Field width="full">
+      <FieldLabel htmlFor="order-instrument">Instrument</FieldLabel>
+      <Input
         id="order-instrument"
-        label="Instrument"
         placeholder="Symbol or name"
         autoComplete="off"
         value={text}
@@ -54,7 +56,7 @@ export function InstrumentField({
       {empty && rows.length === 0 ? (
         <p className="text-sm text-muted-foreground">{empty}</p>
       ) : (
-        <div role="listbox" aria-label="Instruments" className="flex flex-col overflow-hidden rounded-md border">
+        <div role="listbox" aria-label="Instruments" data-control className="flex flex-col overflow-hidden rounded-md border">
           {shown.map((row) => {
             const selected = row.id === value;
             return (
@@ -85,6 +87,6 @@ export function InstrumentField({
         </div>
       )}
       {more > 0 ? <p className="text-xs text-muted-foreground">{`${more} more. Type more of the symbol or the name.`}</p> : null}
-    </div>
+    </Field>
   );
 }

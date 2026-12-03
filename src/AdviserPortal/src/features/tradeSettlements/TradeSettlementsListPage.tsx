@@ -38,7 +38,7 @@ export function TradeSettlementsListPage() {
     <Page>
       <PageHeading title="Trade settlements" />
       <FilterBar>
-        <SelectField id="trade-settlements-status" label="Status" className="w-64" value={filter}
+        <SelectField id="trade-settlements-status" label="Status" value={filter}
           onChange={(event) => update("status", event.target.value || null)}>
           {Object.entries(tradeSettlementFilters).map(([value, item]) => (
             <SelectItem key={value} value={value}>
