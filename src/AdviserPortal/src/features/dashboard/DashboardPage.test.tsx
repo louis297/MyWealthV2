@@ -1568,3 +1568,44 @@ describe("DashboardPage Top holdings (net worth parts NP13, NP14)", () => {
     expect(within(table).getAllByRole("row")[2].children[3]).toHaveAttribute("colspan", "1");
   });
 });
+
+describe("DashboardPage with the reporting currency only (net worth parts NP15)", () => {
+  beforeEach(stubDashboardBrowser);
+
+  const nzdParts = {
+    ...parts,
+    currencies: [currency("NZD", 4800, 1200)],
+    folded: foldOf(foldNzd(6000)),
+    breakdowns: {
+      byCustomer: [
+        customerEntry("Customer A", customerA, foldNzd(3500)),
+        customerEntry("Customer B", customerB, foldNzd(2500)),
+      ],
+      byAccountType: [{ type: "Bank", currencies: [], folded: foldOf(foldNzd(6000)) }],
+      byCustodyMode: [{ custodyMode: "External", currencies: [currency("NZD", 4800, 1200)], folded: foldOf(foldNzd(6000)) }],
+      topHoldings: [parts.breakdowns.topHoldings[1]],
+    },
+  };
+
+  it("has no In NZD column in Top holdings, and keeps the share (NP15)", async () => {
+    renderDashboard(nzdParts);
+
+    const table = within(await sectionOf("Top holdings")).getByRole("table", { name: "Top holdings" });
+    expect(cellTexts(table)).toEqual([
+      ["Symbol", "Quantity", "Market value", "Share"],
+      ["AAA", "100", "1,200.00 NZD", "20.0%"],
+    ]);
+  });
+
+  it("shows no amounts under the name of any entry (NP15)", async () => {
+    renderDashboard(nzdParts);
+
+    const customers = within(await sectionOf("By customer")).getByRole("table");
+    expect(cellTexts(customers).slice(1)).toEqual([
+      ["Customer A", "3,500.00"],
+      ["Customer B", "2,500.00"],
+    ]);
+    const types = within(await sectionOf("By account type")).getByRole("table");
+    expect(cellTexts(types).slice(1)).toEqual([["Bank", "6,000.00", "100.0%"]]);
+  });
+});
