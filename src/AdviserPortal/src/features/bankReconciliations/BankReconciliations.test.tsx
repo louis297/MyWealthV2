@@ -6,13 +6,13 @@ import {
   BankReconciliationOverviewPage,
   forbiddenSentence,
 } from "@/features/bankReconciliations/BankReconciliationOverviewPage";
-import { ReportsPage } from "@/features/reports/ReportsPage";
+import { ReportsHistoryTab, ReportsPage, ReportsRunTab, ReportsSchedulesTab } from "@/features/reports/ReportsPage";
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 import { filterBar, formActions, notStandard } from "@/test/fieldWidths";
 import { numericColumns, numericOnly } from "@/test/numeric";
-import { newSchedule, runReport } from "@/test/reports";
+import { newSchedule, reportRows, runReport } from "@/test/reports";
 
 const usdId = "bbbbbbbb-0000-0000-0000-000000000001";
 const nzdId = "bbbbbbbb-0000-0000-0000-000000000002";
@@ -417,6 +417,168 @@ describe("Firm reports on the Reports tab (D52)", () => {
 
     expect(await screen.findByRole("heading", { name: "Reports" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Firm reports" })).not.toBeInTheDocument();
+    expect(requests.some((request) => new URL(request.url).searchParams.get("scope") === "Tenant")).toBe(false);
+  });
+});
+
+describe("The reports of the firm in the tabs of /reports (D52, adviser-portal-page-structure PS25)", () => {
+  const routes = [
+    {
+      path: "/reports",
+      element: <ReportsPage />,
+      children: [
+        { index: true, element: <ReportsRunTab /> },
+        { path: "schedules", element: <ReportsSchedulesTab /> },
+        { path: "history", element: <ReportsHistoryTab /> },
+      ],
+    },
+  ];
+  const balancesReport = {
+    id: "5a9d3c70-2e84-4b1f-8c36-7f1e0a9d5b22",
+    code: "adviser-balances",
+    name: "Adviser Balances",
+    function: "Cash and holdings for an adviser's book.",
+    scope: "Book",
+    allowedTriggers: ["manual", "scheduled"],
+  };
+  const bankReport = {
+    id: bankReportId,
+    code: "bank-reconciliation",
+    name: "Bank reconciliation",
+    function: "A stored bank reconciliation of one client money account.",
+    scope: "Tenant",
+    allowedTriggers: ["manual", "scheduled"],
+  };
+  const bookSchedule = {
+    id: "51515151-5151-5151-5151-515151515151",
+    reportId: balancesReport.id,
+    parameters: { adviserId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", includeClosedAccounts: false },
+    cron: "0 9 * * *",
+    isActive: true,
+    rowVersion: "AAAA",
+  };
+  const firmSchedule = {
+    id: "52525252-5252-5252-5252-525252525252",
+    reportId: bankReport.id,
+    parameters: { clientMoneyAccountId: usdId },
+    cron: "0 7 * * *",
+    isActive: true,
+    rowVersion: "AAAB",
+  };
+
+  function reports(tenantReports: unknown[] = [bankReport]): Handler {
+    return (request) => {
+      const p = path(request);
+      const scope = new URL(request.url).searchParams.get("scope");
+      if (request.method === "GET" && p === "/reports") {
+        return json(scope === "Tenant" ? tenantReports : [balancesReport]);
+      }
+      if (request.method === "GET" && p === "/reports/schedules") {
+        return json(scope === "Tenant" ? [firmSchedule] : [bookSchedule]);
+      }
+      if (request.method === "GET" && p === "/reports/executions") {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (request.method === "POST" && p === "/reports/request") {
+        return json({ id: "99999999-0000-0000-0000-000000000001" }, 202);
+      }
+      return serve(request);
+    };
+  }
+
+  function headers(name: string) {
+    return within(screen.getByRole("table", { name }))
+      .getAllByRole("columnheader")
+      .map((cell) => cell.textContent);
+  }
+
+  beforeEach(() => stubBrowser("/reports"));
+
+  it("lists the reports of an adviser's book and of the firm in one list, with the column For, and no Firm reports", async () => {
+    renderFees(feeUser(), routes, "/reports", reports());
+
+    await waitFor(async () =>
+      expect(await reportRows()).toEqual([
+        ["Adviser Balances", balancesReport.function, "An adviser's book", "Run"],
+        ["Bank reconciliation", bankReport.function, "The firm", "Run"],
+      ]),
+    );
+    expect(headers("Reports")).toEqual(["Report", "What it shows", "For", ""]);
+    expect(screen.queryByRole("heading", { name: "Firm reports" })).not.toBeInTheDocument();
+  });
+
+  it("has no column For when the firm has no report of its own", async () => {
+    const { requests } = renderFees(feeUser(), routes, "/reports", reports([]));
+
+    expect(await reportRows()).toEqual([["Adviser Balances", balancesReport.function, "Run"]]);
+    await waitFor(() =>
+      expect(requests.some((request) => new URL(request.url).searchParams.get("scope") === "Tenant")).toBe(true),
+    );
+    expect(headers("Reports")).toEqual(["Report", "What it shows", ""]);
+  });
+
+  it("runs a report of the firm from the list for a client money account", async () => {
+    const { requests } = renderFees(feeUser(), routes, "/reports", reports());
+
+    await waitFor(async () => expect((await reportRows()).map((row) => row[0])).toContain("Bank reconciliation"));
+    await runReport("Bank reconciliation");
+    const form = within((await screen.findByRole("button", { name: "Generate now" })).closest("form") as HTMLElement);
+    await chooseOption("Client money account", "USD · SIM-DEMO-USD", form);
+    fireEvent.click(form.getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
+    const posted = requestsTo(requests, "POST", "/reports/request");
+    expect(JSON.parse(await posted[0].clone().text())).toEqual({
+      reportId: bankReportId,
+      parameters: { clientMoneyAccountId: usdId },
+    });
+  });
+
+  it("lists the schedules of both in one table with the column For, and New schedule offers the reports of both", async () => {
+    stubBrowser("/reports/schedules");
+    renderFees(feeUser(), routes, "/reports/schedules", reports());
+
+    await waitFor(() => expect(within(screen.getByRole("table", { name: "Schedules" })).getAllByRole("row")).toHaveLength(3));
+    expect(headers("Schedules")).toEqual(["Report", "For", "Frequency", "Parameters", "Status", ""]);
+    const rows = within(screen.getByRole("table", { name: "Schedules" }))
+      .getAllByRole("row")
+      .slice(1)
+      .map((row) => within(row).getAllByRole("cell").slice(0, 3).map((cell) => cell.textContent));
+    expect(rows).toEqual([
+      ["Adviser Balances", "An adviser's book", "every day at 09:00"],
+      ["Bank reconciliation", "The firm", "every day at 07:00"],
+    ]);
+    const form = await newSchedule();
+    fireEvent.click(within(form).getByLabelText("Report"));
+    expect((await screen.findAllByRole("option")).map((option) => option.textContent)).toEqual([
+      "Select a report",
+      "Adviser Balances",
+      "Bank reconciliation",
+    ]);
+  });
+
+  it("gives History a filter For, An adviser's book first, that reads the runs of the scope chosen", async () => {
+    stubBrowser("/reports/history");
+    const { requests } = renderFees(feeUser(), routes, "/reports/history", reports());
+
+    const filter = await screen.findByRole("combobox", { name: "For" });
+    expect(filter).toHaveTextContent("An adviser's book");
+    const scopes = () =>
+      requestsTo(requests, "GET", "/reports/executions").map((request) => new URL(request.url).searchParams.get("scope"));
+    await waitFor(() => expect(scopes()).toEqual(["Book"]));
+    await chooseOption("For", "The firm");
+    await waitFor(() => expect(scopes()).toEqual(["Book", "Tenant"]));
+  });
+
+  it("gives an Adviser no column and no filter For, and reads no report of the firm", async () => {
+    const { requests } = renderFees(adviser(), routes, "/reports", reports());
+
+    expect(await reportRows()).toEqual([["Adviser Balances", balancesReport.function, "Run"]]);
+    expect(headers("Reports")).toEqual(["Report", "What it shows", ""]);
+    const tabs = screen.getByRole("navigation", { name: "Reports pages" });
+    fireEvent.click(within(tabs).getByRole("link", { name: "History" }));
+    expect(await screen.findByText("No runs yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("combobox", { name: "For" })).not.toBeInTheDocument();
     expect(requests.some((request) => new URL(request.url).searchParams.get("scope") === "Tenant")).toBe(false);
   });
 });
