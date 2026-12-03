@@ -96,14 +96,34 @@ describe("advisory fee runs (adviser-portal-advisory-fees FA15–FA17)", () => {
     vi.restoreAllMocks();
   });
 
-  it("gives a TenantAdmin the Advisory fee runs button on the tab, and an Adviser not (FA15, FA17)", async () => {
+  it("gives a TenantAdmin Advisory fee runs as the third tab of Fees, and no button for it on the Advisory fees tab (FA15, PS27)", async () => {
     renderFees(feeUser(), routes, "/fees/advisory", serve());
-    expect(await screen.findByRole("link", { name: "Advisory fee runs" })).toHaveAttribute("href", "/fees/advisory-runs");
+    const tabs = await screen.findByRole("navigation", { name: "Fee kinds" });
+    expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Trade fees",
+      "Advisory fees",
+      "Advisory fee runs",
+    ]);
+    expect(within(tabs).getByRole("link", { name: "Advisory fee runs" })).toHaveAttribute("href", "/fees/advisory-runs");
+    expect(screen.getAllByRole("link", { name: "Advisory fee runs" })).toHaveLength(1);
   });
 
-  it("does not give an Adviser the button (FA17)", async () => {
+  it("shows the runs under the title Fees and the tab row, with Advisory fee runs current (PS27)", async () => {
+    renderFees(feeUser(), routes, "/fees/advisory-runs", serve());
+    await screen.findByRole("table", { name: "Advisory fee runs" });
+    expect(screen.getByRole("heading", { level: 1, name: "Fees" })).toBeInTheDocument();
+    const tabs = screen.getByRole("navigation", { name: "Fee kinds" });
+    const current = within(tabs)
+      .getAllByRole("link")
+      .filter((link) => link.getAttribute("aria-current") === "page");
+    expect(current.map((link) => link.textContent)).toEqual(["Advisory fee runs"]);
+  });
+
+  it("does not give an Adviser the tab (FA17, PS6)", async () => {
     renderFees(adviser(), routes, "/fees/advisory", serve());
     await screen.findByText("No advisory fee schedules yet. No account is charged until a schedule starts.");
+    const tabs = screen.getByRole("navigation", { name: "Fee kinds" });
+    expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Trade fees", "Advisory fees"]);
     expect(screen.queryByRole("link", { name: "Advisory fee runs" })).not.toBeInTheDocument();
   });
 
