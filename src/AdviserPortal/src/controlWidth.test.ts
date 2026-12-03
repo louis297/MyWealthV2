@@ -10,13 +10,6 @@ const sources = import.meta.glob<string>(["./features/**/*.tsx", "!./features/**
   eager: true,
 });
 
-/** The feature folders the passes have not reached yet. Each pass removes its folders. */
-const notPassedYet: string[] = [
-];
-
-function folderOf(file: string): string {
-  return file.split("/")[2];
-}
 
 function lineOf(text: string, index: number): number {
   return text.slice(0, index).split("\n").length;
@@ -69,11 +62,6 @@ describe("feature code names no fixed width (CW12)", () => {
     expect(Object.keys(sources).some((file) => file.endsWith(".test.tsx"))).toBe(false);
   });
 
-  it("lists only folders that exist", () => {
-    const folders = new Set(Object.keys(sources).map(folderOf));
-    expect(notPassedYet.filter((folder) => !folders.has(folder))).toEqual([]);
-  });
-
   it("finds a fixed width and a Button with a width in a source", () => {
     const text = [
       '<div className="w-56">',
@@ -86,10 +74,8 @@ describe("feature code names no fixed width (CW12)", () => {
     expect(widthsNamed("x.tsx", text)).toEqual(["x.tsx:1", "x.tsx:3", "x.tsx:4", "x.tsx:5"]);
   });
 
-  it("finds no fixed width in a passed folder", () => {
-    const found = Object.entries(sources)
-      .filter(([file]) => !notPassedYet.includes(folderOf(file)))
-      .flatMap(([file, text]) => widthsNamed(file, text));
+  it("finds no fixed width in feature code", () => {
+    const found = Object.entries(sources).flatMap(([file, text]) => widthsNamed(file, text));
     expect(found).toEqual([]);
   });
 });
