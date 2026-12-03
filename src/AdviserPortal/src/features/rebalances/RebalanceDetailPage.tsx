@@ -5,7 +5,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetAccountQuery } from "@/features/accounts/accountsApi";
-import { orderStatusLabel } from "@/features/orders/orderLabels";
+import { orderStatusLabel, orderStatusTone } from "@/features/orders/orderLabels";
 import { useRebalanceAccountMutation } from "@/features/portfolios/portfoliosApi";
 import { CancelRebalanceDialog } from "@/features/rebalances/CancelRebalanceDialog";
 import {
@@ -14,6 +14,7 @@ import {
   noChangeSentence,
   proposalSentence,
   rebalanceStatusText,
+  rebalanceStatusTone,
   rebalanceTriggerLabel,
   tradeLabel,
 } from "@/features/rebalances/rebalanceLabels";
@@ -96,7 +97,7 @@ export function RebalanceDetailPage() {
       <Card>
         <CardContent>
           <DetailGrid>
-            <DetailItem label="Status"><StatusBadge status={rebalanceStatusText(rebalance)} /></DetailItem>
+            <DetailItem label="Status"><StatusBadge status={rebalanceStatusText(rebalance)} tone={rebalanceStatusTone(rebalance)} /></DetailItem>
             <DetailItem label="Account">
               <Link to={`/accounts/${rebalance.accountId}`} className={recordLinkClass}><AccountName id={rebalance.accountId} /></Link>
             </DetailItem>
@@ -192,7 +193,7 @@ function OrdersByWave({ rebalance }: { rebalance: Rebalance }) {
                   <TableCell>{order.instrument.symbol}</TableCell>
                   <TableCell>{Number(order.quantity)}</TableCell>
                   <TableCell>{Number(order.filledQuantity)}</TableCell>
-                  <TableCell><StatusBadge status={orderStatusLabel(order.status)} /></TableCell>
+                  <TableCell><StatusBadge status={orderStatusLabel(order.status)} tone={orderStatusTone(order.status)} /></TableCell>
                 </TableRow>
               ))}
             </TableBody>

@@ -24,10 +24,7 @@ const notPassedYet = [
   "ledgerCheck",
   "migrationBatches",
   "periodClose",
-  "rebalances",
   "statementLines",
-  "tradeSettlements",
-  "transactions",
   "withdrawals",
 ];
 

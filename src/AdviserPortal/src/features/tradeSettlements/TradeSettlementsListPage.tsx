@@ -3,7 +3,7 @@ import { FilterBar, Muted, Page, PageHeading, recordLinkClass, SelectField, Stat
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { netLabel, tradeSettlementFilters, tradeSettlementStatusLabel } from "@/features/tradeSettlements/tradeSettlementLabels";
+import { netLabel, tradeSettlementFilters, tradeSettlementStatusLabel, tradeSettlementStatusTone } from "@/features/tradeSettlements/tradeSettlementLabels";
 import { useGetTradeSettlementsQuery } from "@/features/tradeSettlements/tradeSettlementsApi";
 import { Pager } from "@/shared/components/Pager";
 
@@ -71,7 +71,7 @@ export function TradeSettlementsListPage() {
                     <TableCell>{item.clientMoneyAccount.currency}</TableCell>
                     <TableCell>{item.fillCount}</TableCell>
                     <TableCell>{netLabel(item.netAmount)}</TableCell>
-                    <TableCell><StatusBadge status={tradeSettlementStatusLabel(item.status)} /></TableCell>
+                    <TableCell><StatusBadge status={tradeSettlementStatusLabel(item.status)} tone={tradeSettlementStatusTone(item.status)} /></TableCell>
                   </TableRow>
                 ))}
               </TableBody>

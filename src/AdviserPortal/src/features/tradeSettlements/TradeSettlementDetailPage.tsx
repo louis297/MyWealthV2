@@ -12,6 +12,7 @@ import {
   paymentStatusLabel,
   setAsideSentence,
   tradeSettlementStatusLabel,
+  tradeSettlementStatusTone,
 } from "@/features/tradeSettlements/tradeSettlementLabels";
 import {
   useGetTradeSettlementQuery,
@@ -93,7 +94,7 @@ export function TradeSettlementDetailPage() {
       <Card>
         <CardContent>
           <DetailGrid>
-            <DetailItem label="Status"><StatusBadge status={tradeSettlementStatusLabel(data.status)} /></DetailItem>
+            <DetailItem label="Status"><StatusBadge status={tradeSettlementStatusLabel(data.status)} tone={tradeSettlementStatusTone(data.status)} /></DetailItem>
             <DetailItem label="Settled date">{data.settledDate}</DetailItem>
             <DetailItem label="Net">{netLabel(data.netAmount)}</DetailItem>
             <DetailItem label="Trust account">{`${data.clientMoneyAccount.accountNumber} · ${currency}`}</DetailItem>

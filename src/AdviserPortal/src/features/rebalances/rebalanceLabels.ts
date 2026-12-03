@@ -36,8 +36,21 @@ export function rebalanceStatusText(rebalance: Pick<Rebalance, "status" | "cance
 }
 
 /** adviser-portal-page-pass "Tones", a rebalance. */
-export function rebalanceStatusTone(_rebalance: Pick<Rebalance, "status" | "cancelRequest">): StatusTone {
-  return "neutral";
+export function rebalanceStatusTone(rebalance: Pick<Rebalance, "status" | "cancelRequest">): StatusTone {
+  switch (rebalance.status) {
+    case "Proposed":
+      return "attention";
+    case "Selling":
+    case "Buying":
+      return "progress";
+    case "Completed":
+      return "done";
+    case "Incomplete":
+    case "Failed":
+      return "failed";
+    default:
+      return "neutral";
+  }
 }
 
 /** P19: what started a rebalance. */

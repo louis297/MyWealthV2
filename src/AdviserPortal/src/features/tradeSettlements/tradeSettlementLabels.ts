@@ -21,8 +21,19 @@ export function tradeSettlementStatusLabel(status: string) {
 }
 
 /** adviser-portal-page-pass "Tones", a trade settlement. A payment that failed waits for Pay again (D76). */
-export function tradeSettlementStatusTone(_status: string): StatusTone {
-  return "neutral";
+export function tradeSettlementStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "AwaitingPayment":
+    case "AwaitingReceipt":
+      return "progress";
+    case "PaymentFailed":
+    case "Disputed":
+      return "attention";
+    case "Completed":
+      return "done";
+    default:
+      return "neutral";
+  }
 }
 
 /** D76: the filter values of the Trade settlements page; Open reads `open=true`, All sends nothing. */
