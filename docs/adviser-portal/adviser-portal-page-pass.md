@@ -25,11 +25,11 @@ related:
 
 Portal cut for the pages that no other item of the interface roadmap redraws. It is item **UI8** of [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md), step 8 of its §8. It owns the rows `PP` below, and the table that gives every status its tone. It owns no page: each page contract keeps its rows.
 
-The [visual language](adviser-portal-visual-language.md) reached every page at once through the tokens and the shared components. Three of its rules reach a page only when the page is changed: the tone of a status, the numeric cell, and the format of an amount. Today 4 of the 53 files of the portal that draw a table have a numeric cell, 34 of the 36 status badges pass no tone, so that "Waiting for approval" and "Cancelled" are the same grey, and several pages print an amount as the server sent it ("5000"). The page pass takes these rules to every page, one nav group at a time.
+The [visual language](adviser-portal-visual-language.md) reached every page at once through the tokens and the shared components. Three of its rules reach a page only when the page is changed: the tone of a status, the numeric cell, and the format of an amount. Before this cut 4 of the 53 files of the portal that draw a table had a numeric cell, 34 of the 36 status badges passed no tone, so that "Waiting for approval" and "Cancelled" were the same grey, and several pages printed an amount as the server sent it ("5000"). The page pass takes these rules to every page, one nav group at a time.
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix.
 
-**Status is `accepted`** (2026-12-03). It is the build contract of UI8, with the [visual language](adviser-portal-visual-language.md) for every measure and colour. "Points confirmed" lists what this file decides beyond the roadmap.
+**Status is `accepted`** (2026-12-03), landed 2026-12-03, every pass of "Passes landed". It is the build contract of UI8, with the [visual language](adviser-portal-visual-language.md) for every measure and colour. "Points confirmed" lists what this file decides beyond the roadmap.
 
 ## Why the pass has a spec
 
@@ -356,22 +356,19 @@ Each row holds for the pages of a pass once that pass has landed, and for every 
 
 ## Tests
 
-Portal tests assert, in the test file of each feature:
+The portal tests of `src/AdviserPortal` are the executable form of these rules. Each block is in the test file of its feature and is named after the row it asserts ("adviser-portal-page-pass PP2" and the like):
 
-- PP2 and PP3 by one test per list of "Tones": each status of the list is drawn, and its badge is read by its word and its `data-tone`. The tone functions are also tested alone, with every status of their table and with a word that is not in it.
-- PP4 by one test per table: the headers that are numeric, by name, and one row whose cells are numeric in those columns and in no other.
-- PP6 by the amounts of the page in their new form, in a currency of two decimal places and, where the fixture has one, in JPY.
-- PP7 on the account page and on the customer page, with a Custodial and an External account.
+| Rows | Where |
+| --- | --- |
+| PP1 | `src/statusTone.test.ts`, which reads every source under `src/features` that is not a test, as `src/noColour.test.ts` does, and names the file and the line of a `<StatusBadge` with no `tone` |
+| PP2, PP3 | One test per list of "Tones", on its list page (or its page where it has no list): each status drawn and its badge read by its word and its `data-tone`. Each tone function is tested alone, with every status of its table and a word that is not in it, in a `*.test.ts` beside it: `shared/status/personStatus.test.ts`, `accounts/accountStatus.test.ts`, `portfolios/portfolioStatus.test.ts`, `nominatedBankAccounts/bankAccountStatus.test.ts`, `advisoryFees/chargeStatus.test.ts`, `reports/reportLabels.test.ts`, `rebalances/rebalanceLabels.test.ts`, `tradeSettlements/tradeSettlementLabels.test.ts`, `statementLines/statementLineLabels.test.ts`, `bankReconciliations/bankReconciliationLabels.test.ts`, `withdrawals/withdrawalLabels.test.ts`, `custodyMovements/custodyMovementLabels.test.ts`, `custodianReconciliations/custodianReconciliationLabels.test.ts`, `inKindTransfers/inKindTransferLabels.test.ts`, `corporateActions/corporateActionText.test.ts`, `adjustmentRequests/adjustmentRequestLabels.test.ts`, `fees/scheduleState.test.ts`, `interest/interestText.test.ts`, `migrationBatches/migrationBatchLabels.test.ts` |
+| PP4, PP5 | One test per table, with `numericColumns` of `src/test/numeric.ts`: the names of the numeric headers, and of the headers over the numeric cells of a row. A table that another test already draws (a fee preview, a run, the totals of a batch) is read in that test |
+| PP6, PP8 | The amounts of the customer page, the account page, the New transaction form, the Convert form, the transactions list and the adjustments table in their new form; the tests of those pages serve `GET /currencies` |
+| PP7 | `features/accounts/AccountDetailPage.test.tsx` and `features/customers/CustomerDetailPage.test.tsx`, with a Custodial and an External account |
 
-One test reads the sources, as `src/noColour.test.ts` does: `src/statusTone.test.ts` finds every `<StatusBadge` under `src/features` and fails for one with no `tone` (PP1). It names the file and the line. Until the seventh pass lands it holds a list of the folders that are not passed yet, and each pass removes its folders from it.
+The tones live beside the label of each feature, as `orderStatusTone` does: `personStatusTone` in `shared/status/personStatus.ts` for a customer, an adviser and Profile, `scheduleStateTone` in `features/fees/scheduleState.ts` for both kinds of fee schedule, and one function in the labels file of every other feature.
 
-Tests that change with their rows:
-
-- A test that reads an amount as sent ("5000", "fee -400 NZD") reads it in the form of PP6.
-- A test that finds a status of PP3 by its text finds the same text, in a badge.
-- A test whose requests are counted, or whose handler refuses an unknown call, serves `GET /currencies` where the page now reads it.
-
-Not asserted by a test: a colour value and a size. Each pass is looked at in the browser before it lands: every page of the group that has a table or a status, at a wide and a narrow window, in both themes, as a TenantAdmin and, where an Adviser sees the page, as an Adviser.
+Not asserted by a test: a colour value and a size. Each pass was looked at in a browser before it landed (2026-12-03): the pages of the group that have a table or a status, at a wide and a narrow window, in both themes, as a TenantAdmin, with the calls answered from fixtures.
 
 ---
 
@@ -385,6 +382,9 @@ What a reader of the plan should know.
 - **"No contract row changes" holds for the rows, not for every word of the docs.** A doc that quotes an amount as a page prints it today changes with the pass of its page. One is known: [adviser-portal-advisory-fees.md](adviser-portal-advisory-fees.md) says the transactions list reads "fee -400 NZD".
 - **A person's status is printed as the server's word**, so a person who is not active yet reads "PendingActivation". The pass does not change words; a label for it is left open.
 - **Two reconciliation items share an icon and the pager says "1 / 5".** Neither is part of the pass (point 7; nav groups, "Still open").
+- **Some pages write an amount with two decimal places whatever its currency** (the ledger check, the trade settlements, the migration batches, the cost of a security leg). They are formatted, not printed as sent, so the pass leaves them; a JPY amount there reads "500.00 JPY".
+- **The badges of Open, Closed, Active and Failed read their tone before the pass**, from the default of the badge. Their tests pass on the page from the start, and the tone function of each is what failed first.
+- **The transactions list is wider than a window of 1,440 px** with ids in its Account and Customer columns, as before the pass.
 
 ---
 
@@ -432,18 +432,3 @@ Made when this file was accepted (2026-12-03), but for the last two rows, which 
 | [glossary.md](../glossary.md) | None: no new term |
 | This file, with each pass | "Passes landed": the date of the pass |
 | A doc that quotes an amount as a page prints it, with the pass of that page | The amount in its new form. Known: [adviser-portal-advisory-fees.md](adviser-portal-advisory-fees.md), the Cash column of the transactions list |
-
----
-
-## Suggested commits
-
-One behaviour per cycle: a failing test, then the change. The same three cycles for each pass, in the order of "Passes".
-
-1. Once, before the first pass: `src/statusTone.test.ts` with every folder in its list (PP1).
-2. For each pass:
-   1. The tone functions of the group and their badges, the statuses that become a badge in it, and its folders out of the list of the source test (PP1–PP3).
-   2. The numeric columns of the group's tables (PP4, PP5).
-   3. The amounts of the group's pages (PP6), with `GET /currencies` where a page needs it (PP8).
-   4. In pass 2 only: the custody tag on the account page and on the customer page (PP7).
-   5. Landing of the pass: the full suite, the pages of the group looked at in the browser, "Passes landed", and the docs that quote an amount of the group.
-3. After the seventh pass: the source test holds no list, and the changes of "Changes to other docs" that wait for the whole pass.
