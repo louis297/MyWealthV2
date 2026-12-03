@@ -9,6 +9,8 @@ related:
   - ../adviser-portal/README.md
   - ../adviser-portal/adviser-portal.md
   - ../adviser-portal/adviser-portal-dashboard.md
+  - ../adviser-portal/adviser-portal-visual-language.md
+  - ../adviser-portal/adviser-portal-nav-groups.md
   - ../adviser-portal/adviser-portal-advisory-fees.md
   - ../adviser-portal/frontend-conventions.md
   - ../customer-portal/customer-portal.md
@@ -57,6 +59,8 @@ How to use this document:
 | --- | --- | --- |
 | Shell | The shadcn `Sidebar` (inset, folds to an icon rail) and a header with the firm name, the tenant code, the user's name, a role badge, the theme toggle and Sign out | `src/AdviserPortal/src/layouts/ShellLayout.tsx` |
 | Nav | One group, "Navigate", with 25 items in one flat list, each with an icon. An item is shown by role. The order was set item by item by the spec that added each one ("after Transactions", "under Fees") | `ShellLayout.tsx`, `features/session/roles.ts` |
+| Current item | An item is current when the path is its route or starts with it. Two pages mark none: Interest runs (`/interest/runs`) and the ledger replay records (`/ledger-replays`), each reached from the page of another item | `ShellLayout.tsx` |
+| Page title | Each page draws its own title with `PageHeading`, which also holds a description and the action buttons of the page. 78 pages use it. The header bar holds no title | `components/portal.tsx` |
 | Counts in the nav | Three items show a count for a TenantAdmin: Transfers (status `Requested`), Custody movements (`Unmatched`), Adjustments (`Requested`). The shell sends three list calls with `pageSize=1` | Dashboard contract D88, D90, D103 |
 | Theme | The shadcn neutral tokens (greys in `oklch`, `--radius: 0.45rem`), Inter, a light and a dark set with a toggle. The Customer Portal has the same setup in its own tree | `src/AdviserPortal/src/index.css` |
 | Style rule | "Tailwind utilities only. No second CSS-in-JS stack." No rule about colour, density or type | frontend-conventions, "Style" |
@@ -136,6 +140,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Also decide:** whether the page title moves into the header bar, as the mockups draw it (today each page shows its own title).
 - **Amends:** the rows that place a nav item by its neighbour, in the Dashboard contract (D59, D64, D71 and the like) and in adviser-portal-period-close (CL1), adviser-portal-ledger-check (LC1), adviser-portal-portfolios, adviser-portal-reports, adviser-portal-fees, adviser-portal-advisory-fees: each keeps its item and its role, and points to the new spec for the place.
 - **Material:** §10.2.
+- **Spec:** [adviser-portal-nav-groups.md](../adviser-portal/adviser-portal-nav-groups.md), in `review` (2026-12-03). It proposes: the 24 items in seven groups with one order, stated in one table; a group that folds from its label, with the folded groups kept in `localStorage`; the group of the current page open whatever is kept, and not to be folded; the sum of its counts on a folded group; every item on the icon rail whatever is folded; Interest runs and the ledger replay records marking the item they are reached from; a menu on the user's name with Profile and Sign out; and a rule that a later spec places its nav item in that file. It answers "Also decide": each page keeps its title. It refines Q6 in one name: the second group is "Customers and accounts", because the glossary keeps "Client" for the firm. Of the docs under "Amends", only the Dashboard contract (D59), period close, ledger check and fees name a place; portfolios, reports and advisory fees name none and do not change.
 
 ### UI3. Dashboard: work first and comparable currencies
 
@@ -260,7 +265,7 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 | Step | Item | Kind of spec | Closes | Spec | Status |
 | --- | --- | --- | --- | --- | --- |
 | 1 | UI1 visual language | Portal | — | [adviser-portal-visual-language](../adviser-portal/adviser-portal-visual-language.md) | accepted and landed 2026-12-03 |
-| 2 | UI2 nav groups | Portal | — | — | not opened |
+| 2 | UI2 nav groups | Portal | — | [adviser-portal-nav-groups](../adviser-portal/adviser-portal-nav-groups.md) | in review 2026-12-03 |
 | 3 | UI3 Dashboard: work first and comparable currencies | Portal | "Exact widget layout and empty states" (Dashboard contract, "Still open") | — | not opened |
 | 4 | UI4 fold of the breakdowns | Feature Spec | "An FX fold of the breakdowns" (net-worth, Out); "Top-N limits on breakdowns" (Dashboard contract, "Still open") | — | not opened |
 | 5 | UI5 Dashboard: net worth in two parts, customers and holdings | Portal | — | — | not opened |
@@ -285,7 +290,7 @@ UI7 is before UI6 because it needs no server change.
 | [features/accounts.md](../features/accounts.md) | The customer's name on a list item (Q12); a custody mode filter if there is none | UI6 |
 | [customer-portal/customer-portal.md](../customer-portal/customer-portal.md) | Only if the Customer route's new fields are shown (UI5), or with UI9 | UI5, UI9 |
 | [api-design.md](../api-design.md), [glossary.md](../glossary.md) | With each spec | all |
-| [README.md](../README.md), [adviser-portal/README.md](../adviser-portal/README.md) | Point here, and name each spec when it is accepted | now, UI1 |
+| [README.md](../README.md), [adviser-portal/README.md](../adviser-portal/README.md) | Point here, and name each spec when it is accepted | now, each item |
 
 ---
 
@@ -299,7 +304,7 @@ Moved into [adviser-portal-visual-language.md](../adviser-portal/adviser-portal-
 
 ### 10.2 Nav groups (UI2)
 
-As drawn in A′, and as decided in Q6. The groups of UI2 are the right-hand column:
+As drawn in A′, and as decided in Q6. The groups of UI2 are the right-hand column. The spec of UI2 proposes the final groups, with one name changed, and the order of every item; when it is accepted this section becomes a pointer to it.
 
 | Group | As drawn | Decided (Q6) |
 | --- | --- | --- |
