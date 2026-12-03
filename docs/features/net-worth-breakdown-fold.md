@@ -27,13 +27,13 @@ related:
 
 Item **UI4** of [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md), step 4 of its §8. It is the one server change of that roadmap. It writes decision **Q10** as rules, and it closes "An FX fold of the breakdowns" ([net-worth](net-worth.md), Out) and "Top-N limits for breakdowns" (net-worth, "Still open").
 
-Since [valuation-history](valuation-history.md) the two net-worth reads fold their top-level totals into the Tenant's reporting currency (`folded`). The breakdowns are not folded. So a page can show the firm's net worth as one figure, but not its funds under management, not the net worth of one Customer, and not the value of one holding. And `topHoldings` is ranked by market value, each in its own currency: a holding of 1,200,000 JPY is listed above one of 800.00 USD because the number is longer.
+Since [valuation-history](valuation-history.md) the two net-worth reads fold their top-level totals into the Tenant's reporting currency (`folded`). Before this slice the breakdowns were not folded. So a page could show the firm's net worth as one figure, but not its funds under management, not the net worth of one Customer, and not the value of one holding. And `topHoldings` was ranked by market value, each in its own currency: a holding of 1,200,000 JPY was listed above one of 800.00 USD because the number is longer.
 
 This slice folds the breakdowns of net worth now with the rule the top-level `folded` has. Each entry of `byCustomer`, `byAccountType` and `byCustodyMode` gains a `folded` of its own. Each item of `topHoldings` gains its value in the reporting currency, and the list is ranked by that value and cut to 10 items.
 
 New: field `folded` on each entry of the three breakdowns and on each item of `topHoldings`, on `GET /net-worth` and on `GET /users/customers/{id}/net-worth`. Changed: the order of `topHoldings`, and its length. No script, table, route, parameter, permission, problem code, domain event, port, job, setting or Domain type. Nothing is stored. No portal page changes; the pages that show the new fields are item UI5 of the roadmap.
 
-**Status is `accepted` (2026-12-03).** It is the build contract of UI4. The twelve points of §11 are confirmed as recommended. The docs listed in §12 were changed when it was accepted.
+**Status is `accepted` (2026-12-03), landed 2026-12-03.** It is the build contract of UI4. The twelve points of §11 are confirmed as recommended. The docs listed in §12 were changed when it was accepted.
 
 ---
 
@@ -248,25 +248,25 @@ None. No script. The read uses the queries it uses today: the Open accounts of t
 
 ## 7. Application use cases
 
-The names of new members are working names; the landing notes fix them.
+The names are those of the code, in `src/Application/NetWorth`.
 
 | Kind | Name | Change |
 | --- | --- | --- |
 | Query | `GetNetWorth`, `GetCustomerNetWorth` (existing) | No change of their own: both call the reader |
 | Internal | `NetWorthReader` (existing, `src/Application/NetWorth`) | Finds the rates once (R3); adds `folded` to each entry (R4) and to each holding (R8); ranks and cuts `topHoldings` (R10, R11) |
-| Internal | `NetWorthFold` (existing) | Split in two: read the rate rows of a read once; fold a list of per-currency nets with those rows. The top-level `folded` uses both, with the same result as today |
-| Internal | `TopHoldingsRank` (new, static, no I/O) | The order of R10 and the limit of R11, over the folded items |
+| Internal | `NetWorthFold` (existing) | Now an object made once per read. `ReadRatesAsync` reads the rate row of each currency of the top-level totals; `Fold` folds a list of per-currency nets with those rows, for the top-level `folded` (with the same result as before) and for each entry; `FoldHolding` folds the market value of one holding |
+| Internal | `TopHoldingsRank` (new, public static, no I/O) | `Rank` gives the order of R10 and cuts it to `Limit`, 10 (R11), over the folded items. It is public so that Application.UnitTests can reach it |
 | DTO | `NetWorthCustomerBreakdownDto`, `NetWorthAccountTypeBreakdownDto`, `NetWorthCustodyModeBreakdownDto` (existing) | Gain `Folded`, a `FoldedTotalDto` |
-| DTO | `NetWorthTopHoldingDto` (existing) | Gains `Folded`, a new `HoldingFoldDto` `{ Status, Fx, Value }` |
+| DTO | `NetWorthTopHoldingDto` (existing) | Gains `Folded`, a new `HoldingFoldDto` `{ Status, Fx, Value }` in `FoldDto.cs` |
 
 Where each rule lives:
 
 | Rule | Where |
 | --- | --- |
 | The fold of an entry and of a holding (R4, R5, R8, R9) | `FxFold.Compute`, unchanged |
-| One row per currency for the whole read (R3) | `NetWorthReader`, through `NetWorthFold` |
+| One row per currency for the whole read (R3) | `NetWorthFold.ReadRatesAsync`, called once by `NetWorthReader` |
 | The rank and the limit (R10, R11) | `TopHoldingsRank` |
-| The decimal places of `total` and `value` in the response | `FoldLineDto.From` and its like for a holding, as valuation-history §8.1 |
+| The decimal places of `total` and `value` in the response | `FoldLineDto.From`, also for a holding, as valuation-history §8.1 |
 
 ---
 
@@ -379,15 +379,15 @@ None in this slice. Neither BFF changes: `/net-worth` and `/users` are on both a
 
 ## 10. Tests
 
-| Project | Assert |
-| --- | --- |
-| Application.UnitTests (`NetWorth/TopHoldingsRankTests`) | R10: the four holdings of example 1 come out as `UUU`, `AAA`, `NNN`, `JJJ`. Two folded items with the same value are ordered by `symbol`, then by `instrumentId`. A holding that is not folded comes after a folded holding of value 0. Among the items that are not folded: by `currency` code first, then `marketValue` descending, then `symbol`. R11: 12 items give the first 10 of the order; 10 items give 10; none gives none; a list with 10 folded items and 2 that are not folded holds only the folded ones |
-| Application.FunctionalTests (`NetWorth/NetWorthBreakdownFoldTests`) | Example 1 through the API, as the TenantAdmin on `GET /net-worth`: every figure of the two tables of §1.1 and the body of §8.1: `folded` of the six entries with their lines, the four holdings with their `folded` and their order. The top-level `folded` is the one of today |
-| Application.FunctionalTests (`NetWorth/NetWorthBreakdownFoldTests`) | R3: the `status` and the `fx` of USD and of JPY are the same in the top level, in every entry that has the currency and on every holding quoted in it. R5: with no row for a pair, the line is `NoRate` with `fx` `null` and no `value`; an entry whose only currency is not folded has `total` 0 and `complete` `false`. R9: a holding with no price quoted in a currency that is not folded has `status` `NoRate` and `value` `null` |
-| Application.FunctionalTests (`NetWorth/NetWorthBreakdownFoldTests`) | R7: example 2 through the API: 173.53, 86.72 and 260.26. In example 1 the totals of the entries of each breakdown add up to the top-level total, and the top level is complete exactly when every entry is |
-| Application.FunctionalTests (`NetWorth/NetWorthBreakdownFoldTests`) | R11: a Customer with 12 priced holdings gets 10 items, the 10 with the largest value. R2: the three other breakdowns list every entry, in the order of today, and every amount per currency equals the amount before this slice. R15: no Open account gives four empty arrays |
-| Application.FunctionalTests (`NetWorth/NetWorthBreakdownFoldTests`) | R1, R12: the Customer route of Customer A answers one `byCustomer` entry with the `folded` of example 1, and only the holdings of Customer A. Customer A reads the same on `GET /net-worth`. An Adviser assigned to Customer A alone gets no entry and no holding of Customer B. Two-tenant fixture: a second Tenant with another reporting currency folds into its own currency, none of its Customers or holdings is in the first Tenant's response, and its Customer id on the Customer route → 404 for the first Tenant's TenantAdmin |
-| Application.FunctionalTests (`NetWorth/GetNetWorthTests`, `NetWorthFoldTests`, `NetWorthByCustodyModeTests`) | Changed with this spec, because they list the properties of an entry or of a holding: each list gains `folded`. `Breakdowns_GroupCustomersAndAccountTypes_AndRankHoldings` keeps its order (`AAA`, `MMM`, `BOND`, `ZED`): its holdings are all in USD with no rate, so they are ranked by market value inside one currency. `TheBreakdownsAndThePerCurrencyTotals_StayPerCurrency` now says that the amounts per currency are unchanged |
+The tests are the executable form of §4. Where they live:
+
+| Project | Where | Asserts |
+| --- | --- | --- |
+| Application.UnitTests | `NetWorth/TopHoldingsRankTests` | R10: the four holdings of example 1 come out as `UUU`, `AAA`, `NNN`, `JJJ`; two folded items with the same value by `symbol`, then by `instrumentId`; a holding that is not folded after a folded holding of value 0; the items that are not folded by `currency`, then `marketValue` descending, then `symbol`. R11: 12 items give the first 10 of the order; 10 items give the 10 in order; none gives none; 10 folded items and 2 that are not hold only the folded ones |
+| Application.FunctionalTests | `NetWorth/NetWorthBreakdownFoldTests` | Example 1 through the API as the TenantAdmin: the top-level `folded` as before, the `folded` of the six entries with their lines, the entries in the order of before with their amounts per currency (R2), one `status` and `fx` per currency in the top level, every entry and every holding (R3), the entries of each breakdown adding up to the top-level total, which is complete exactly when every entry is (R7); the four holdings in the order of R10 with their `folded`. An entry whose only currency has no row: `NoRate`, `total` 0, `complete` `false` (R5). Example 2: 173.53, 86.72 and 260.26 (R7). A holding with no price: value 0 when quoted in the reporting currency, `NoRate` with no value in a currency with no row (R9). Twelve priced holdings give the ten of largest value (R11). R1, R12: the Customer route of Customer A, Customer A's own `GET /net-worth` and an Adviser of Customer A alone; a second Tenant that reports in USD folds into USD, is not in the first Tenant's read, and its Customer is 404 there |
+| Application.FunctionalTests | `NetWorth/GetNetWorthTests`, `NetWorth/NetWorthByCustodyModeTests`, `NetWorth/NetWorthFoldTests` | The property lists of an entry and of a holding gain `folded`. `Breakdowns_GroupCustomersAndAccountTypes_AndRankHoldings` keeps its order (`AAA`, `MMM`, `BOND`, `ZED`): its holdings are all in USD with no rate, so they are ranked by market value inside one currency. `TheAmountsPerCurrency_AreUnchanged_BesideEachFold` (named `TheBreakdownsAndThePerCurrencyTotals_StayPerCurrency` before). The assert of a fold line is shared, `NetWorth/FoldAssert` |
+
+R15 is the behaviour of before (`NetWorthDto.Empty`): `NetWorthByCustodyModeTests.NoAccounts_IsAnEmptyArray` and `NetWorthFoldTests.NoOpenAccount_FoldsToZero_AndIsComplete` hold it; no test was added for it, since it could not fail first.
 
 No Domain.UnitTests: `FxFold.Compute` does not change, and `Valuations/FxFoldTests` already holds its rules. No Infrastructure.IntegrationTests: there is no script and no mapping. No portal test: no page changes. The partitions of this slice are `NetWorth` on Application.FunctionalTests, with Application.UnitTests.
 
@@ -434,7 +434,7 @@ Accepted 2026-12-03 as recommended. Each point states the choice, written into t
 - **An amount of 0 in a currency with no rate makes an entry incomplete.** An Open account with no money in a currency that has no row gives a `NoRate` line with a total of 0. The top-level `folded` does this today; with this slice it also marks the entries that have the account.
 - **Funds under management now has two folded figures on one page**: `folded` of the `Custodial` entry, at today's rates and prices, and the last point of the series, of the last final day at that day's rate. They differ by design (roadmap Q11; valuation-history, "Found while writing").
 - **net-worth §11 said "Customer 403" in its "Caller" row.** Its §1 and its history give a Customer the read of their own net worth since the Customer Portal. The row was reworded when this spec was accepted (§12); no rule changed.
-- **Three existing functional tests list the properties of an entry or of a holding exactly**, so they fail when a field is added. They change with this spec (§10); that is the spec changing, not a test being weakened.
+- **Two existing functional tests list the properties of an entry or of a holding exactly** (`GetNetWorthTests`, `NetWorthByCustodyModeTests`), so they fail when a field is added. They change with this spec (§10); that is the spec changing, not a test being weakened.
 - **`marketValue` is not rounded in the response**, and the amounts of `currencies` are not either; the lines of a fold are. A quantity with decimals times a price can give more places than the currency has. This slice does not change it.
 
 Still open, not this slice:
@@ -468,15 +468,3 @@ Made when this spec was accepted (2026-12-03). Each doc is changed in place.
 | [glossary.md](../glossary.md) | "FX fold": also each breakdown entry and each top holding of net worth now. "Funds under management" and "External assets": of now, also one figure in the reporting currency. "Net worth": the top holdings are ranked by their value in the reporting currency, at most 10. "Share of net worth": the values a later page divides are sent here |
 | [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI4 and its row of §8: accepted. §2 "The fold" and "Dashboard, breakdowns" |
 | [features/README.md](README.md), [adviser-portal/README.md](../adviser-portal/README.md), [README.md](../README.md) | Status: UI4 accepted |
-
----
-
-## 13. Suggested commits
-
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. `TopHoldingsRank`: the order of R10 and the limit of R11.
-2. `folded` on each entry of `byCustomer`, `byAccountType` and `byCustodyMode`, with one set of rates for the read (R3 to R7; examples 1 and 2).
-3. `folded` on each item of `topHoldings`, ranked and cut (R8 to R11; example 1).
-4. Access and isolation of the new fields on both routes (R1, R12).
-5. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap rows, the indexes and the root README.
