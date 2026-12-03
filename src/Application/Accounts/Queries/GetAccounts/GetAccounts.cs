@@ -20,7 +20,8 @@ public record GetAccountsQuery(
     string? Type = null,
     string? CustodyMode = null,
     string? DepositReference = null,
-    string? HasUnpaidAdvisoryFee = null) : IRequest<PagedList<AccountDto>>;
+    string? HasUnpaidAdvisoryFee = null,
+    string? Status = null) : IRequest<PagedList<AccountDto>>;
 
 public class GetAccountsQueryValidator : AbstractValidator<GetAccountsQuery>
 {

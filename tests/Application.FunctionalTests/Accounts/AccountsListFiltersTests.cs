@@ -107,6 +107,60 @@ public class AccountsListFiltersTests : TestBase
             .StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 
+    [Test]
+    public async Task Status_FiltersByOpenOrClosed_AndIsCombinedWithTheOtherFilters()
+    {
+        var world = await World.CreateAsync();
+        var token = world.Admin.AccessToken;
+
+        (await ReadIdsAsync("/accounts", token)).Count.ShouldBe(5);
+        var open = await ReadPageAsync("/accounts?status=Open", token);
+        open.Items.Select(item => item.Id)
+            .ShouldBe([world.JackShares, world.RajShares, world.Everyday, world.Trust], ignoreOrder: true);
+        open.Items.ShouldAllBe(item => item.Status == "Open");
+        open.TotalCount.ShouldBe(4);
+
+        // §1.1 rows 4 and 5.
+        var closed = await ReadPageAsync("/accounts?status=Closed", token);
+        closed.Items.Select(item => item.Id).ShouldBe([world.OldSavings]);
+        closed.TotalCount.ShouldBe(1);
+        (await ReadPageAsync("/accounts?status=Open&search=harris", token)).Items.Select(item => item.Id)
+            .ShouldBe([world.JackShares, world.Trust], ignoreOrder: true);
+
+        (await ReadIdsAsync("/accounts?status=Closed&type=Bank", token)).ShouldBe([world.OldSavings]);
+        (await ReadIdsAsync("/accounts?status=Closed&type=Brokerage", token)).ShouldBeEmpty();
+        (await ReadIdsAsync("/accounts?status=Open&custodyMode=External&type=Other", token)).ShouldBe([world.Trust]);
+        (await ReadIdsAsync("/accounts?status=Closed&custodyMode=Custodial", token)).ShouldBeEmpty();
+        (await ReadIdsAsync($"/accounts?status=Closed&customerId={world.Mia.PublicId}", token)).ShouldBeEmpty();
+
+        // R6: both applied when both are sent.
+        (await ReadIdsAsync("/accounts?enabledOnly=true&status=Open", token)).Count.ShouldBe(4);
+        var none = await ReadPageAsync("/accounts?enabledOnly=true&status=Closed", token);
+        none.Items.ShouldBeEmpty();
+        none.TotalCount.ShouldBe(0);
+        (await ReadIdsAsync("/accounts?enabledOnly=false&status=Closed", token)).ShouldBe([world.OldSavings]);
+
+        // An Adviser's list: Ana has Old savings among her Customers' accounts, Ben's Customer is not in it.
+        (await ReadIdsAsync("/accounts?status=Closed", world.Ana.AccessToken)).ShouldBe([world.OldSavings]);
+        (await ReadIdsAsync("/accounts?status=Closed", world.South.AccessToken)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Status_OtherThanOpenOrClosed_Returns400()
+    {
+        var world = await World.CreateAsync();
+
+        foreach (var value in new[] { "closed", "Active", "", "OPEN", "1" })
+        {
+            var response = await AccountHttp.Send(HttpMethod.Get, $"/accounts?status={value}", world.Admin.AccessToken);
+            var body = await response.Content.ReadAsStringAsync();
+            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, $"status={value}: {body}");
+            using var json = JsonDocument.Parse(body);
+            json.RootElement.GetProperty("errors").GetProperty("Status").EnumerateArray()
+                .Select(message => message.GetString()).ShouldBe(["Status must be Open or Closed."], $"status={value}");
+        }
+    }
+
     private sealed record Page(List<Item> Items, int TotalCount);
 
     private static async Task<Page> ReadPageAsync(string path, string accessToken)
