@@ -45,8 +45,11 @@ public readonly record struct SeedWindow(DateOnly RunDay)
     }
 }
 
-/// <summary>Rich-demo-seed R6, R8: the seed number (<c>RichSeed:Seed</c>) and the scale (<c>RichSeed:Scale</c>).</summary>
-public sealed record RichSeedSettings(int Seed, decimal Scale)
+/// <summary>
+/// Rich-demo-seed R6, R8: the seed number (<c>RichSeed:Seed</c>) and the scale (<c>RichSeed:Scale</c>); and the
+/// configured password (<c>RichSeed:Password</c>, rich-seed-outside-development R2), which the record never prints.
+/// </summary>
+public sealed record RichSeedSettings(int Seed, decimal Scale, string? Password = null)
 {
     public const string SeedKey = "RichSeed:Seed";
     public const string ScaleKey = "RichSeed:Scale";
