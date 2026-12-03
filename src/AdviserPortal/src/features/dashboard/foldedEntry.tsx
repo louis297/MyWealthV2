@@ -64,14 +64,27 @@ export function PartsLine({ parts }: { parts: string[] }) {
  * NP9: the value of the entry, with "Not counting <currencies>" under it when some line is not folded, or "Not
  * converted" in its place when none is.
  */
-export function EntryValue({ fold, value }: { fold: FoldedTotal; value: string }) {
+export function EntryValue({
+  fold,
+  value,
+  valueClassName,
+  share,
+}: {
+  fold: FoldedTotal;
+  value: string;
+  /** The value as an element of its own with these classes; as plain text in its cell without. */
+  valueClassName?: string;
+  /** The share under the value, where the part shows one. */
+  share?: string | null;
+}) {
   if (!hasFolded(fold)) {
     return <span className="text-status-attention-foreground">Not converted</span>;
   }
   const left = notCounted(fold);
   return (
     <>
-      {value}
+      {valueClassName ? <p className={valueClassName}>{value}</p> : value}
+      {share ? <p className="text-xs text-muted-foreground">{share}</p> : null}
       {left.length === 0 ? null : (
         <p className="text-xs text-status-attention-foreground">{`Not counting ${left.join(", ")}`}</p>
       )}
