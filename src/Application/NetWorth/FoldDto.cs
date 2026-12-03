@@ -19,3 +19,8 @@ public sealed record FoldLineDto(string Currency, decimal Total, string Status, 
         line.Fx is { } fx ? new FoldRateDto(fx.Rate / 1.000000000000000000000000000000000m, fx.AsOfDate, fx.Source) : null,
         line.Value is { } value ? decimal.Round(value, decimalPlaces(reportingCurrency), MidpointRounding.AwayFromZero) : null);
 }
+
+/// <summary>The fold of one top holding (net-worth-breakdown-fold R8): the fold line of its market value in its own
+/// currency, without the currency and the total the item already has. <c>value</c> only when <c>status</c> is
+/// <c>Folded</c>.</summary>
+public sealed record HoldingFoldDto(string Status, FoldRateDto? Fx, decimal? Value);

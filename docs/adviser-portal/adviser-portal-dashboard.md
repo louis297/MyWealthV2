@@ -158,7 +158,7 @@ Unchanged from the BFF cut. Probe is still `GET /api/users/me`. 401 does not ref
 | --- | --- |
 | D1 | TenantAdmin / Adviser open `/` → land on `/dashboard`. SystemAdmin still has no Customers workspace. |
 | D2 | Dashboard loads `GET /net-worth` and renders the table "By currency": for each currency Cash, Holdings and Net, its value in the reporting currency and its share of the total, the largest value first, and a total row ([adviser-portal-dashboard-work-first.md](adviser-portal-dashboard-work-first.md) WF9–WF13). There is no Assets column, and a Liabilities column only when a row has one. Closed accounts do not appear. |
-| D3 | Breakdowns render: by customer (name), by account type, top holdings (market value descending). |
+| D3 | Breakdowns render: by customer (name), by account type, top holdings in the order sent: the largest value in the reporting currency first, the holdings that are not converted last, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11). |
 | D4 | Customer list on Dashboard (or existing `/customers`) shows a net-worth summary per customer; click navigates to `/customers/:id`. |
 | D5 | `/customers/:id` shows the person and that customer's accounts. It does not render by customer, by account type, or top holdings. Unassigned / other-tenant customer id remains 404. |
 | D6 | `/accounts` and `/accounts/:id` list and show cash balance + holdings. Adviser sees only assigned customers’ accounts. `/accounts` has the checkbox "Unpaid advisory fee" and shows "Fee unpaid" under the cash balance of a row that owes one ([adviser-portal-advisory-fees](adviser-portal-advisory-fees.md) FA29). |
@@ -544,7 +544,7 @@ Portal tests assert routes, role visibility, and that the Dashboard consumes the
 
 ## Still open
 
-- Top-N limits on breakdowns (sort is locked in the Feature Spec; limit is not).
+- The value and the share of a top holding, one value per customer, and the net worth card in two parts (roadmap UI5). The limit of the top holdings is 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R11); the other breakdowns have none.
 - A chart on the customer page (`/customers/:id`) and a series of one Customer (valuation-history, Out).
 - Multi-instrument tickets, lots, realized-gain views.
 - Instruments management UI (Back Office / Scalar only; not this portal).
@@ -595,3 +595,4 @@ What changed in this file after it was accepted. Each row is a subsection of "Ac
 | 2026-12-03 | [adviser-portal-visual-language](adviser-portal-visual-language.md) | Orders and settlement, D71: "Needs attention" is a status of tone `attention`. Dividends, D95: the difference has the `attention` text colour |
 | 2026-12-03 | [adviser-portal-nav-groups](adviser-portal-nav-groups.md) | Interest run, D59: the place of the nav item is that file's. Ledger check: the same |
 | 2026-12-03 | [adviser-portal-dashboard-work-first](adviser-portal-dashboard-work-first.md) | Current slice: no recent activity. Routes: `/dashboard`. D2, D24, D107, D108. Work first and comparable currencies. Still open: the widget layout is decided |
+| 2026-12-03 | [net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) | D3: the top holdings in the order sent, the largest value in the reporting currency first, at most 10. Still open: the limit is decided |

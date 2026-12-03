@@ -62,20 +62,30 @@ internal static class NetWorthReader
         var priced = holdings.Select(holding => Price(holding, marketData)).ToList();
         var totals = CurrenciesFor(accounts, priced, cashByAccount);
 
+        // Net-worth-breakdown-fold R3: every currency of an entry or of a holding is one of the top-level totals,
+        // so the rows of those currencies serve every fold of the response.
+        var fold = await NetWorthFold.ReadRatesAsync(
+            fxRates, currencies, totals.Select(row => row.Currency), reportingCurrency, LedgerDay.Of(now), cancellationToken);
+
         return new NetWorthDto
         {
             AsOf = now,
             Currencies = totals,
-            Folded = await NetWorthFold.FoldAsync(fxRates, currencies, totals, reportingCurrency, LedgerDay.Of(now), cancellationToken),
+            Folded = fold.Fold(totals),
             Breakdowns = new NetWorthBreakdownsDto
             {
                 ByCustomer = accounts
                     .GroupBy(account => account.CustomerId)
-                    .Select(group => new NetWorthCustomerBreakdownDto
+                    .Select(group =>
                     {
-                        CustomerId = group.Key,
-                        Name = group.First().CustomerName,
-                        Currencies = CurrenciesFor(group, priced, cashByAccount)
+                        var entry = CurrenciesFor(group, priced, cashByAccount);
+                        return new NetWorthCustomerBreakdownDto
+                        {
+                            CustomerId = group.Key,
+                            Name = group.First().CustomerName,
+                            Currencies = entry,
+                            Folded = fold.Fold(entry)
+                        };
                     })
                     .OrderBy(row => row.Name, StringComparer.Ordinal)
                     .ThenBy(row => row.CustomerId)
@@ -83,35 +93,47 @@ internal static class NetWorthReader
                 ByAccountType = accounts
                     .GroupBy(account => account.Type)
                     .OrderBy(group => group.Key.ToString(), StringComparer.Ordinal)
-                    .Select(group => new NetWorthAccountTypeBreakdownDto
+                    .Select(group =>
                     {
-                        Type = group.Key.ToString(),
-                        Currencies = CurrenciesFor(group, priced, cashByAccount)
+                        var entry = CurrenciesFor(group, priced, cashByAccount);
+                        return new NetWorthAccountTypeBreakdownDto
+                        {
+                            Type = group.Key.ToString(),
+                            Currencies = entry,
+                            Folded = fold.Fold(entry)
+                        };
                     })
                     .ToList(),
                 ByCustodyMode = accounts
                     .GroupBy(account => account.CustodyMode)
                     .OrderBy(group => group.Key.ToString(), StringComparer.Ordinal)
-                    .Select(group => new NetWorthCustodyModeBreakdownDto
+                    .Select(group =>
                     {
-                        CustodyMode = group.Key.ToString(),
-                        Currencies = CurrenciesFor(group, priced, cashByAccount)
+                        var entry = CurrenciesFor(group, priced, cashByAccount);
+                        return new NetWorthCustodyModeBreakdownDto
+                        {
+                            CustodyMode = group.Key.ToString(),
+                            Currencies = entry,
+                            Folded = fold.Fold(entry)
+                        };
                     })
                     .ToList(),
-                TopHoldings = priced
+                TopHoldings = TopHoldingsRank.Rank(priced
                     .GroupBy(holding => holding.InstrumentId)
-                    .Select(group => new NetWorthTopHoldingDto
+                    .Select(group =>
                     {
-                        InstrumentId = group.Key,
-                        Symbol = group.First().Symbol,
-                        Quantity = group.Sum(holding => holding.Quantity),
-                        MarketValue = group.Sum(holding => holding.MarketValue),
-                        Currency = group.First().Currency
-                    })
-                    .OrderByDescending(holding => holding.MarketValue)
-                    .ThenBy(holding => holding.Symbol, StringComparer.Ordinal)
-                    .ThenBy(holding => holding.InstrumentId)
-                    .ToList()
+                        var marketValue = group.Sum(holding => holding.MarketValue);
+                        var currency = group.First().Currency;
+                        return new NetWorthTopHoldingDto
+                        {
+                            InstrumentId = group.Key,
+                            Symbol = group.First().Symbol,
+                            Quantity = group.Sum(holding => holding.Quantity),
+                            MarketValue = marketValue,
+                            Currency = currency,
+                            Folded = fold.FoldHolding(currency, marketValue)
+                        };
+                    }))
             }
         };
     }

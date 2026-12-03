@@ -69,6 +69,9 @@ public sealed class NetWorthCustomerBreakdownDto
     public required string Name { get; init; }
 
     public required IReadOnlyList<NetWorthCurrencyDto> Currencies { get; init; }
+
+    /// <summary>Net-worth-breakdown-fold R4, R5: the entry's <c>net</c> per currency folded into the reporting currency.</summary>
+    public required FoldedTotalDto Folded { get; init; }
 }
 
 public sealed class NetWorthAccountTypeBreakdownDto
@@ -76,6 +79,9 @@ public sealed class NetWorthAccountTypeBreakdownDto
     public required string Type { get; init; }
 
     public required IReadOnlyList<NetWorthCurrencyDto> Currencies { get; init; }
+
+    /// <summary>Net-worth-breakdown-fold R4, R5: the entry's <c>net</c> per currency folded into the reporting currency.</summary>
+    public required FoldedTotalDto Folded { get; init; }
 }
 
 public sealed class NetWorthCustodyModeBreakdownDto
@@ -83,6 +89,9 @@ public sealed class NetWorthCustodyModeBreakdownDto
     public required string CustodyMode { get; init; }
 
     public required IReadOnlyList<NetWorthCurrencyDto> Currencies { get; init; }
+
+    /// <summary>Net-worth-breakdown-fold R4, R5: the entry's <c>net</c> per currency folded into the reporting currency.</summary>
+    public required FoldedTotalDto Folded { get; init; }
 }
 
 public sealed class NetWorthTopHoldingDto
@@ -96,4 +105,7 @@ public sealed class NetWorthTopHoldingDto
     public required decimal MarketValue { get; init; }
 
     public required string Currency { get; init; }
+
+    /// <summary>Net-worth-breakdown-fold R8: the market value in the Tenant's reporting currency.</summary>
+    public required HoldingFoldDto Folded { get; init; }
 }

@@ -5,13 +5,14 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-18
-last_updated: 2026-11-26
+last_updated: 2026-12-03
 related:
   - account-custody-mode.md
   - custody-modes.md
   - tenant-custody-modes.md
   - external-caller-numbers.md
   - net-worth.md
+  - net-worth-breakdown-fold.md
   - reports.md
   - accounts.md
   - leg-accounts.md
@@ -68,7 +69,7 @@ Implementation notes (2026-11-19), where the rules left a detail open:
 **Out**
 
 - Any write rule, any change to how a value is computed (cash `SUM`, market value from `IMarketData`, missing price → 0), the Closed-account rule, liabilities
-- An FX fold of funds under management or of any other total
+- An FX fold of funds under management or of any other total. The fold of the entries of net worth now is [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md)
 - A `custodyMode` query parameter on the net-worth reads or a custody parameter on either report
 - A custody split inside `byCustomer`, `byAccountType` or `topHoldings`, and on the Adviser Portal customer page (`/customers/:id` shows no breakdowns, D5)
 - A custody filter control on the Adviser Portal `/accounts` list (the API filter from slice 1 already exists)
@@ -99,18 +100,18 @@ Implementation notes (2026-11-19), where the rules left a detail open:
 | --- | --- |
 | R1 | **Access unchanged.** net-worth R1–R4 and R9 (and its Customer Portal amendment), reports R1–R14, the Customer Portal backend amendments. Who may read what, the 401 / 403 / 404 rules, PublicId only, the `tenantId` rules. This slice adds no route, no policy and no parameter. |
 | R2 | **Grouping key.** The group of a value is the `CustodyMode` of the Account it belongs to: a cash balance belongs to its Account, a holding to the Account that holds it, a report row to its account row (leg-accounts R20). The custody mode is immutable (account-custody-mode R2), so a report generated later puts an account in the same group. |
-| R3 | **Same values.** Grouping only splits the existing values. Cash, holding market value, the missing-price rule, the Closed-account rule, the zero-balance rule of the Adviser Balances Report and per-currency totals with no FX fold are unchanged. An External holding is valued at the stored price like a Custodial one (external-caller-numbers R24). |
+| R3 | **Same values.** Grouping only splits the existing values. Cash, holding market value, the missing-price rule, the Closed-account rule, the zero-balance rule of the Adviser Balances Report and per-currency totals are unchanged. Beside them, each entry of the breakdowns also carries `folded` ([net-worth-breakdown-fold.md](net-worth-breakdown-fold.md)). An External holding is valued at the stored price like a Custodial one (external-caller-numbers R24). |
 
 ### 4.2 Net worth
 
 | ID | Rule |
 | --- | --- |
-| R4 | **New breakdown.** `breakdowns.byCustodyMode` is an array of `{ custodyMode, currencies }`. `custodyMode` is the enum name (`Custodial` or `External`). `currencies` has the shape and rules of the top-level `currencies` (net-worth §8.1, R6–R8), computed over the Open accounts in scope with that custody mode. |
+| R4 | **New breakdown.** `breakdowns.byCustodyMode` is an array of `{ custodyMode, currencies }`. `custodyMode` is the enum name (`Custodial` or `External`). `currencies` has the shape and rules of the top-level `currencies` (net-worth §8.1, R6–R8), computed over the Open accounts in scope with that custody mode. Each entry also has `folded`, its `net` per currency folded into the Tenant's reporting currency ([net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) R4, R5). |
 | R5 | **Entries.** One entry per custody mode that has at least one Open account in scope, as `byAccountType` has one entry per account type. An Open account with no cash legs and no holdings still makes an entry, with zero amounts in the account's currency (the existing `byAccountType` behaviour). No Open account of a mode → no entry for it. No Open account at all → an empty array. Sorted by enum name: `Custodial`, then `External`. |
 | R6 | **Partition.** For every currency, the sums over the `byCustodyMode` entries of `assets.cash`, `assets.holdings`, `assets.total` and `net` equal the top-level values for that currency. |
 | R7 | **Both routes.** `GET /net-worth` (firm, adviser or Customer self scope, with the existing optional `customerId`) and `GET /users/customers/{id}/net-worth` return the breakdown for their scope. A Customer gets their own. |
-| R8 | **Funds under management.** The `Custodial` entry is the scope's funds under management. The `External` entry is its External assets. Both are per currency. Funds under management of a past day is a different figure, the sum of the stored valuations of that day ([valuation-run.md](valuation-run.md) R26), read through the series of [valuation-history.md](valuation-history.md). |
-| R9 | **Additive.** `currencies`, `byCustomer`, `byAccountType` and `topHoldings` do not change. A client that ignores the new field keeps working. |
+| R8 | **Funds under management.** The `Custodial` entry is the scope's funds under management. The `External` entry is its External assets. Both are per currency, and each is also one figure in the reporting currency at today's rates: the `folded` of the entry ([net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) R6). Funds under management of a past day is a different figure, the sum of the stored valuations of that day ([valuation-run.md](valuation-run.md) R26), read through the series of [valuation-history.md](valuation-history.md). |
+| R9 | **Additive.** `currencies`, `byCustomer`, `byAccountType` and `topHoldings` do not change. A client that ignores the new field keeps working. Later, [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) adds `folded` to every entry and every top holding, and ranks and cuts `topHoldings`. |
 
 Worked example. A Customer has an NZD Custodial account with cash `1,000.00` and holdings worth `5,000.00`, an NZD External account with cash `2,500.00`, and a USD External account with holdings worth `800.00`. Top-level: NZD cash `3,500.00`, holdings `5,000.00`, total `8,500.00`; USD holdings `800.00`. `byCustodyMode`: `Custodial` → NZD `1,000.00` / `5,000.00` / `6,000.00`; `External` → NZD `2,500.00` / `0` / `2,500.00` and USD `0` / `800.00` / `800.00`.
 
@@ -207,14 +208,16 @@ The worked example of §4.2, other fields as in net-worth §8.1:
         "custodyMode": "Custodial",
         "currencies": [
           { "currency": "NZD", "assets": { "cash": 1000.00, "holdings": 5000.00, "total": 6000.00 }, "liabilities": { "total": 0 }, "net": 6000.00 }
-        ]
+        ],
+        "folded": { /* net-worth-breakdown-fold R4 */ }
       },
       {
         "custodyMode": "External",
         "currencies": [
           { "currency": "NZD", "assets": { "cash": 2500.00, "holdings": 0, "total": 2500.00 }, "liabilities": { "total": 0 }, "net": 2500.00 },
           { "currency": "USD", "assets": { "cash": 0, "holdings": 800.00, "total": 800.00 }, "liabilities": { "total": 0 }, "net": 800.00 }
-        ]
+        ],
+        "folded": { /* net-worth-breakdown-fold R4 */ }
       }
     ],
     "topHoldings": [ /* unchanged */ ]
@@ -269,7 +272,7 @@ No new ADR. [ADR 0020](../adr/0020-account-custody-mode.md) said net worth still
 | Item | Lock |
 | --- | --- |
 | Grouping key | The custody mode of the value's Account |
-| Values | Unchanged; grouping only partitions them. No FX fold |
+| Values | Unchanged; grouping only partitions them. The fold of each entry is [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) |
 | Net worth | `breakdowns.byCustodyMode`: entries for modes present, `Custodial` then `External`, same currency shape |
 | Adviser Balances | Custody column with enum names; order unchanged; subtotal blocks per mode, then "All accounts" |
 | Customer Transactions | Custody column with Customer labels; one note when any row is External |
@@ -290,7 +293,7 @@ Still open, not this slice:
 
 - Funds under management per Customer (in `byCustomer` or on the Adviser Portal customer page)
 - A custody filter on the Adviser Portal accounts list and on the net-worth reads
-- An FX fold of funds under management now into a reporting currency (the series of a past day is folded: [valuation-history.md](valuation-history.md))
+- Funds under management that leaves a liability out, once an account type has one (point 6). The FX fold of funds under management now is [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) R6; the series of a past day is folded by [valuation-history.md](valuation-history.md)
 - The advisory fee and platform billing base
 
 ---
@@ -302,3 +305,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | §2 Out: the base of the advisory fee is each account's stored valuation (note) |
+| 2026-12-03 | [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) | R3, R4, R8, R9 and §8.1: the entries also carry `folded`; funds under management and External assets of now are folded. §2 Out, §11 "Values" and "Still open": the fold of funds under management is closed |

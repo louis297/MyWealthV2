@@ -31,7 +31,7 @@ public class NetWorthByCustodyModeTests : TestBase
 
         var entries = Entries(root);
         entries.Select(entry => entry.GetProperty("custodyMode").GetString()).ShouldBe(["Custodial", "External"]);
-        entries[0].EnumerateObject().Select(property => property.Name).ShouldBe(["custodyMode", "currencies"]);
+        entries[0].EnumerateObject().Select(property => property.Name).ShouldBe(["custodyMode", "currencies", "folded"]);
 
         var custodialCurrencies = entries[0].GetProperty("currencies").EnumerateArray().ToList();
         custodialCurrencies.Count.ShouldBe(1);

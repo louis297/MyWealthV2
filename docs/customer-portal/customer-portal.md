@@ -4,7 +4,7 @@ status: accepted
 phase: 3
 language: en
 created: 2026-11-02
-updated: 2026-12-02
+updated: 2026-12-03
 related:
   - README.md
   - ../adviser-portal/frontend-conventions.md
@@ -107,7 +107,7 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 | --- | --- | --- |
 | `/bff/login` | BFF, not React | Challenge. `returnUrl` is an in-app path. |
 | `/` | Customer | Redirect `/dashboard`. |
-| `/dashboard` | Customer | Own net worth. Widgets: per-currency totals, byAccountType, topHoldings. |
+| `/dashboard` | Customer | Own net worth. Widgets: per-currency totals, byAccountType, topHoldings in the order sent, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11). |
 | `/accounts` | Customer | List of own accounts. |
 | `/accounts/:id` | Customer | Read-only detail: cash balance, holdings, activity, and on an account held on the platform the advisory fee ([Advisory fees](#advisory-fees)). Activity shows the amount of the cash leg on this account (the sum of its `Principal` and `Fee` legs when a trade has a fee, [features/trade-fees.md](../features/trade-fees.md) R22). An `InternalTransfer` is labelled "Transfer"; no counterparty is shown ([internal-transfers](../features/internal-transfers.md) §9). An `FxConversion` is labelled "Currency exchange" on each of the Customer's two Accounts, with that Account's leg and the rate line ([fx-conversions](../features/fx-conversions.md) §9). |
 | `/accounts/:id/valuation` | Customer | Read only: the value of one day of an own account. Query `date` (`yyyy-MM-dd`). See [Value on a day](#value-on-a-day). |
@@ -206,7 +206,7 @@ Requires the BFF and the backend prerequisites above. Do not re-test Adviser Por
 | C1 | Customer, no session | Open `/dashboard` | Authorize → hosted login → BFF callback → land on `/dashboard`. No React password page. |
 | C2 | Same session as C1 | Shell | Nav: Dashboard, Accounts, Reports, Profile. Name from `/users/me`. |
 | C3 | TenantAdmin / Adviser / SystemAdmin + correct password | Hosted login for this client | No authorization code. Portal never stores that session. |
-| C4 | Customer | Dashboard | Per-currency net worth and the self breakdowns. Closed accounts excluded. |
+| C4 | Customer | Dashboard | Per-currency net worth and the self breakdowns. Closed accounts excluded. The top holdings are listed in the order sent: the largest value in the reporting currency first, the holdings that are not converted last, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11). |
 | C5 | Customer | Accounts list | Only own accounts. Click through to detail shows cash, holdings, activity. |
 | C6 | Customer | Open another customer’s account id | “Not found” on that URL. Not 403. |
 | C7 | Customer | Reports page | Only Customer-scoped granted + active reports. Generate sets `customerId` to self. History shows only own executions. Download when Succeeded. |
@@ -494,6 +494,7 @@ Portal tests assert routes, role visibility (Customer only), and API-client shap
 - Firm name in the shell (`tenants.read` for Customer).
 - Instrument detail pages.
 - A parameter schema for dynamic forms (the Reports page hard-codes two forms, the tax year form serving two reports).
+- The value of a top holding in the reporting currency, which ranks the list (C4), is sent and not shown ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) §9).
 
 ---
 
@@ -529,3 +530,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-01 | [adviser-portal-closed-day-valuations](../adviser-portal/adviser-portal-closed-day-valuations.md) | API calls used by the portal: the stored valuation of either custody mode. C47: an External account is C59. C54: the read of SD4. Stored days of an account held elsewhere (C59) |
 | 2026-12-01 | [adviser-portal-closed-tax-year](../adviser-portal/adviser-portal-closed-tax-year.md) | Reports page (field bindings): `taxYear`. API calls used by the portal: the tax year read. C50, C52: the mark and the line. Closed tax year (C60). Still open: the bullet of the mark goes |
 | 2026-12-02 | [customer-portal-advisory-fees](customer-portal-advisory-fees.md) | Current slice, Routes: the advisory fee on the account page. API calls used by the portal: the three reads. C23, C33: the fee owed (C61). C26: the fee of a closure (C66). Advisory fees (C61–C67) |
+| 2026-12-03 | [net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) | Routes, `/dashboard`, and C4: the top holdings in the order sent, at most 10. Still open: the value of a top holding is not shown |
