@@ -9,7 +9,7 @@ import { formatMoney } from "@/shared/format/money";
  * adviser-portal-dashboard-work-first WF2–WF4: the net worth of now in the reporting currency, as the server folded
  * it, with the currencies the total leaves out. It names no date: net worth now uses the latest price of any age.
  */
-export function NetWorthCard({ data }: { data: NetWorth }) {
+export function NetWorthCard({ data, className }: { data: NetWorth; className?: string }) {
   const currencies = useGetCurrenciesQuery();
   const { folded } = data;
   const places = currencies.data?.find((currency) => currency.code === folded.currency)?.decimalPlaces;
@@ -19,7 +19,7 @@ export function NetWorthCard({ data }: { data: NetWorth }) {
     .sort((a, b) => a.currency.localeCompare(b.currency));
 
   return (
-    <Card>
+    <Card className={className}>
       <CardContent>
         <KeyFigure label="Total net worth" value={formatMoney(folded.total, folded.currency, places)}>
           <KeyFigureNote>{basis(data)}</KeyFigureNote>
