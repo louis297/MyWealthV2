@@ -2,6 +2,7 @@ import { Link, useSearchParams } from "react-router";
 import { Page, PageHeading, recordLinkClass, StatusBadge } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { CustodianReconciliationTabs } from "@/features/custodianReconciliations/CustodianReconciliationTabs";
 import { custodianRunStatusLabel, custodianRunStatusTone } from "@/features/custodianReconciliations/custodianReconciliationLabels";
 import { useGetCustodianReconciliationsQuery } from "@/features/custodianReconciliations/custodianReconciliationsApi";
 import { Pager } from "@/shared/components/Pager";
@@ -16,7 +17,8 @@ export function CustodianReconciliationHistoryPage() {
 
   return (
     <Page>
-      <PageHeading title="Custodian reconciliation history" />
+      <PageHeading title="Custodian reconciliation" />
+      <CustodianReconciliationTabs />
       <Card className="gap-0 py-0">
         <CardContent className="px-0">
           <Table aria-label="Runs">

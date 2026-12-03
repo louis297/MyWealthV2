@@ -3,6 +3,7 @@ import { FilterBar, Muted, Page, PageHeading, recordLinkClass, SelectField, Stat
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { BankReconciliationTabs } from "@/features/bankReconciliations/BankReconciliationTabs";
 import { runStatusLabel, runStatusTone } from "@/features/bankReconciliations/bankReconciliationLabels";
 import { useGetBankReconciliationsQuery } from "@/features/bankReconciliations/bankReconciliationsApi";
 import { forbiddenSentence } from "@/features/bankReconciliations/BankReconciliationOverviewPage";
@@ -48,7 +49,8 @@ export function BankReconciliationHistoryPage() {
 
   return (
     <Page>
-      <PageHeading title="Bank reconciliation history" />
+      <PageHeading title="Bank reconciliation" />
+      <BankReconciliationTabs />
       {problemStatus(error) === 403 ? (
         <Muted>{forbiddenSentence}</Muted>
       ) : (

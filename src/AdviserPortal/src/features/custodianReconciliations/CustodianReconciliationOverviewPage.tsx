@@ -14,6 +14,7 @@ import {
   useGetCustodianReconciliationOverviewQuery,
   useRunCustodianReconciliationMutation,
 } from "@/features/custodianReconciliations/custodianReconciliationsApi";
+import { CustodianReconciliationTabs } from "@/features/custodianReconciliations/CustodianReconciliationTabs";
 import { problemStatus } from "@/features/statementLines/statementLineLabels";
 import { formatInstant } from "@/shared/time/instant";
 
@@ -31,6 +32,7 @@ export function CustodianReconciliationOverviewPage() {
   return (
     <Page>
       <PageHeading title="Custodian reconciliation" />
+      <CustodianReconciliationTabs />
       {problemStatus(error) === 403 ? <Muted>{custodianForbiddenSentence}</Muted> : null}
       {data && data.items.length === 0 ? <Muted>{noSafekeepingSentence}</Muted> : null}
       {data && data.items.length > 0 ? (
