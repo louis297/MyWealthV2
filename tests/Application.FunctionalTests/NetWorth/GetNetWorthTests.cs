@@ -254,7 +254,7 @@ public class GetNetWorthTests : TestBase
         var breakdowns = root.GetProperty("breakdowns");
         var byCustomer = breakdowns.GetProperty("byCustomer").EnumerateArray().ToList();
         byCustomer.Select(row => row.GetProperty("name").GetString()).ShouldBe(["Amy Able", "Ned North"]);
-        byCustomer[0].EnumerateObject().Select(property => property.Name).ShouldBe(["customerId", "name", "currencies"]);
+        byCustomer[0].EnumerateObject().Select(property => property.Name).ShouldBe(["customerId", "name", "currencies", "folded"]);
         byCustomer[0].GetProperty("customerId").GetGuid().ShouldBe(amy.PublicId);
         var amyCurrencies = byCustomer[0].GetProperty("currencies").EnumerateArray().ToList();
         amyCurrencies.Select(row => row.GetProperty("currency").GetString()).ShouldBe(["NZD", "USD"]);
@@ -266,7 +266,7 @@ public class GetNetWorthTests : TestBase
 
         var byType = breakdowns.GetProperty("byAccountType").EnumerateArray().ToList();
         byType.Select(row => row.GetProperty("type").GetString()).ShouldBe(["Bank", "Brokerage", "Cash"]);
-        byType[0].EnumerateObject().Select(property => property.Name).ShouldBe(["type", "currencies"]);
+        byType[0].EnumerateObject().Select(property => property.Name).ShouldBe(["type", "currencies", "folded"]);
         AssertCurrency(byType[0].GetProperty("currencies").EnumerateArray().Single(), "NZD", cash: 110m, holdings: 0m);
         AssertCurrency(byType[1].GetProperty("currencies").EnumerateArray().Single(), "USD", cash: 0m, holdings: 110m);
         AssertCurrency(byType[2].GetProperty("currencies").EnumerateArray().Single(), "GBP", cash: 0m, holdings: 0m);

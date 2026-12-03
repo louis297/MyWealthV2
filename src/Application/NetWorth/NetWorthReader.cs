@@ -75,7 +75,8 @@ internal static class NetWorthReader
                     {
                         CustomerId = group.Key,
                         Name = group.First().CustomerName,
-                        Currencies = CurrenciesFor(group, priced, cashByAccount)
+                        Currencies = CurrenciesFor(group, priced, cashByAccount),
+                        Folded = new FoldedTotalDto(reportingCurrency, 0m, true, [])
                     })
                     .OrderBy(row => row.Name, StringComparer.Ordinal)
                     .ThenBy(row => row.CustomerId)
@@ -86,7 +87,8 @@ internal static class NetWorthReader
                     .Select(group => new NetWorthAccountTypeBreakdownDto
                     {
                         Type = group.Key.ToString(),
-                        Currencies = CurrenciesFor(group, priced, cashByAccount)
+                        Currencies = CurrenciesFor(group, priced, cashByAccount),
+                        Folded = new FoldedTotalDto(reportingCurrency, 0m, true, [])
                     })
                     .ToList(),
                 ByCustodyMode = accounts
@@ -95,7 +97,8 @@ internal static class NetWorthReader
                     .Select(group => new NetWorthCustodyModeBreakdownDto
                     {
                         CustodyMode = group.Key.ToString(),
-                        Currencies = CurrenciesFor(group, priced, cashByAccount)
+                        Currencies = CurrenciesFor(group, priced, cashByAccount),
+                        Folded = new FoldedTotalDto(reportingCurrency, 0m, true, [])
                     })
                     .ToList(),
                 TopHoldings = priced
