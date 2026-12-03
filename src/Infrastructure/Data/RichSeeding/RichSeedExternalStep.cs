@@ -30,8 +30,9 @@ public static class RichSeedExternalStep
         RichSeedPeopleDirectory directory,
         CancellationToken cancellationToken)
     {
-        var (catalog, instruments) = await CatalogAsync(services, cancellationToken);
-        var plan = RichSeedExternal.Plan(settings, window, people, catalog, new StoredPrices(new Dictionary<string, IReadOnlyDictionary<DateOnly, decimal>>()));
+        var market = await MarketAsync(services, window, cancellationToken);
+        var instruments = market.Ids;
+        var plan = RichSeedExternal.Plan(settings, window, people, market.Catalog, market.Prices);
         var actor = services.GetRequiredService<IRichSeedActor>();
         var keys = new IdempotencyKeys(settings);
 
@@ -87,7 +88,7 @@ public static class RichSeedExternalStep
     }
 
     private static MediatR.IRequest<IdempotentResult> Command(
-        PlannedEntry entry, Dictionary<string, Guid> accounts, Dictionary<string, Guid> instruments, string key, decimal? bought)
+        PlannedEntry entry, Dictionary<string, Guid> accounts, IReadOnlyDictionary<string, Guid> instruments, string key, decimal? bought)
     {
         var account = accounts[entry.AccountKey];
         return entry.Kind switch
@@ -207,9 +208,12 @@ public static class RichSeedExternalStep
         return document.RootElement.GetProperty("id").GetGuid();
     }
 
-    /// <summary>The demo catalog instruments that are active and have TestSeed's opening price, and their PublicIds.</summary>
-    private static async Task<(List<CatalogInstrument> Catalog, Dictionary<string, Guid> Ids)> CatalogAsync(
-        IServiceProvider services, CancellationToken cancellationToken)
+    /// <summary>
+    /// Rich-seed-outside-development R17: the instruments the plan chooses from, the active instruments of the demo
+    /// catalog, with their PublicIds and their prices stored in the seed window. Read after the market step has written
+    /// its prices.
+    /// </summary>
+    public static async Task<ExternalMarket> MarketAsync(IServiceProvider services, SeedWindow window, CancellationToken cancellationToken)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
@@ -217,23 +221,23 @@ public static class RichSeedExternalStep
         var rows = await db.Instruments.AsNoTracking()
             .Where(instrument => instrument.IsActive && symbols.Contains(instrument.Symbol)
                 && db.Tenants.Any(tenant => tenant.Id == instrument.TenantId && tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode))
-            .Select(instrument => new
-            {
-                instrument.PublicId,
-                instrument.Symbol,
-                instrument.QuoteCurrency,
-                instrument.IssuerCountry,
-                Opening = db.InstrumentPrices
-                    .Where(price => price.InstrumentId == instrument.Id && price.AsOfDate == RichSeedMarket.OpeningDay)
-                    .Select(price => (decimal?)price.Price)
-                    .FirstOrDefault()
-            })
-            .Where(instrument => instrument.Opening != null)
             .OrderBy(instrument => instrument.Symbol)
+            .Select(instrument => new { instrument.Id, instrument.PublicId, instrument.Symbol, instrument.QuoteCurrency, instrument.IssuerCountry })
             .ToListAsync(cancellationToken);
-        return (
-            rows.Select(row => new CatalogInstrument(row.Symbol, row.QuoteCurrency, row.IssuerCountry ?? "", row.Opening!.Value)).ToList(),
-            rows.ToDictionary(row => row.Symbol, row => row.PublicId, StringComparer.Ordinal));
+        var ids = rows.Select(row => row.Id).ToList();
+        var prices = (await db.InstrumentPrices.AsNoTracking()
+                .Where(price => ids.Contains(price.InstrumentId) && price.AsOfDate >= window.From && price.AsOfDate <= window.To)
+                .Select(price => new { price.InstrumentId, price.AsOfDate, price.Price })
+                .ToListAsync(cancellationToken))
+            .GroupBy(price => price.InstrumentId)
+            .ToDictionary(group => group.Key, group => group.ToDictionary(price => price.AsOfDate, price => price.Price));
+        return new ExternalMarket(
+            rows.Select(row => new CatalogInstrument(row.Symbol, row.QuoteCurrency.Trim(), row.IssuerCountry ?? "")).ToList(),
+            rows.ToDictionary(row => row.Symbol, row => row.PublicId, StringComparer.Ordinal),
+            new StoredPrices(rows.ToDictionary(
+                row => row.Symbol,
+                row => (IReadOnlyDictionary<DateOnly, decimal>)(prices.GetValueOrDefault(row.Id) ?? []),
+                StringComparer.Ordinal)));
     }
 
     private static async Task<string> RowVersionAsync(IServiceProvider services, Guid accountId, CancellationToken cancellationToken)
@@ -247,6 +251,10 @@ public static class RichSeedExternalStep
         return Convert.ToBase64String(rowVersion ?? []);
     }
 }
+
+/// <summary>The demo catalog instruments the External plan chooses from, their PublicIds and their stored prices.</summary>
+public sealed record ExternalMarket(
+    IReadOnlyList<CatalogInstrument> Catalog, IReadOnlyDictionary<string, Guid> Ids, StoredPrices Prices);
 
 /// <summary>R6: idempotency keys drawn from the generator, so a run's keys are the same every time.</summary>
 public sealed class IdempotencyKeys(RichSeedSettings settings)

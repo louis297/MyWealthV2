@@ -13,13 +13,15 @@ public class RichSeedExternalPlanTests
 
     internal static readonly CatalogInstrument[] Catalog =
     [
-        new("VTI", "USD", "US", 250m), new("AAPL", "USD", "US", 180m), new("MSFT", "USD", "US", 400m),
-        new("AIA", "NZD", "NZ", 8.50m), new("FPH", "NZD", "NZ", 30m), new("MEL", "NZD", "NZ", 5.50m),
-        new("BHP", "AUD", "AU", 45m), new("CBA", "AUD", "AU", 130m), new("WOW", "AUD", "AU", 35m),
-        new("SAP", "EUR", "DE", 180m), new("AIR", "EUR", "NL", 150m), new("OR", "EUR", "FR", 400m),
-        new("SHEL", "GBP", "GB", 28m), new("HSBA", "GBP", "GB", 7m), new("ULVR", "GBP", "GB", 45m),
-        new("7203", "JPY", "JP", 3000m), new("6758", "JPY", "JP", 13000m), new("9984", "JPY", "JP", 8000m)
+        new("VTI", "USD", "US"), new("AAPL", "USD", "US"), new("MSFT", "USD", "US"),
+        new("AIA", "NZD", "NZ"), new("FPH", "NZD", "NZ"), new("MEL", "NZD", "NZ"),
+        new("BHP", "AUD", "AU"), new("CBA", "AUD", "AU"), new("WOW", "AUD", "AU"),
+        new("SAP", "EUR", "DE"), new("AIR", "EUR", "NL"), new("OR", "EUR", "FR"),
+        new("SHEL", "GBP", "GB"), new("HSBA", "GBP", "GB"), new("ULVR", "GBP", "GB"),
+        new("7203", "JPY", "JP"), new("6758", "JPY", "JP"), new("9984", "JPY", "JP")
     ];
+
+    private static decimal OpeningPrice(string symbol) => RichSeedMarket.OpeningPrice(symbol, null)!.Value;
 
     private static ExternalPlan Plan(RichSeedSettings settings) =>
         RichSeedExternal.Plan(settings, Window, RichSeedPeople.Plan(settings), Catalog, WalkPrices(settings, Window));
@@ -30,7 +32,7 @@ public class RichSeedExternalPlanTests
         new(Catalog.ToDictionary(
             item => item.Symbol,
             item => (IReadOnlyDictionary<DateOnly, decimal>)RichSeedMarket.PlanSeries(
-                settings.Seed, item.Symbol, window, new Dictionary<DateOnly, decimal>(), item.OpeningPrice, weekdaysOnly: true,
+                settings.Seed, item.Symbol, window, new Dictionary<DateOnly, decimal>(), OpeningPrice(item.Symbol), weekdaysOnly: true,
                 decimals: 2).Rows));
 
     // rich-seed-outside-development R17: a trade is priced at the stored price on or before its day.
@@ -41,7 +43,7 @@ public class RichSeedExternalPlanTests
         var prices = new StoredPrices(Catalog.ToDictionary(
             item => item.Symbol,
             item => (IReadOnlyDictionary<DateOnly, decimal>)Weekdays(Window)
-                .ToDictionary(day => day, day => item.OpeningPrice + day.DayNumber % 11)));
+                .ToDictionary(day => day, day => OpeningPrice(item.Symbol) + day.DayNumber % 11)));
         var plan = RichSeedExternal.Plan(Full, Window, RichSeedPeople.Plan(Full), Catalog, prices);
 
         var trades = plan.Entries.Where(entry => entry.Kind is PlannedEntryKind.Buy or PlannedEntryKind.Sell).ToList();
@@ -50,7 +52,7 @@ public class RichSeedExternalPlanTests
         {
             var day = DateOnly.FromDateTime(trade.BookedAt.UtcDateTime);
             var stored = Weekdays(Window).Where(weekday => weekday <= day).DefaultIfEmpty(Weekdays(Window).First()).Max();
-            var opening = Catalog.Single(item => item.Symbol == trade.Symbol).OpeningPrice;
+            var opening = OpeningPrice(trade.Symbol!);
             trade.Price.ShouldBe(opening + stored.DayNumber % 11, $"{trade.Symbol} on {day}");
         }
     }
