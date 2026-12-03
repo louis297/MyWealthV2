@@ -15,6 +15,7 @@ related:
   - ../adviser-portal/adviser-portal-dashboard-net-worth-parts.md
   - ../adviser-portal/adviser-portal-accounts-list.md
   - ../adviser-portal/adviser-portal-place-order.md
+  - ../adviser-portal/adviser-portal-page-pass.md
   - ../adviser-portal/adviser-portal-advisory-fees.md
   - ../adviser-portal/frontend-conventions.md
   - ../customer-portal/customer-portal.md
@@ -49,7 +50,7 @@ How to use this document:
 
 ## 1. Assessment: one spec or several
 
-**Several: two Feature Specs and five portal specs.** The plan first counted one Feature Spec; the server part of UI6 became a second, small one when its spec was written (2026-12-03). Reasons:
+**Several: two Feature Specs and seven portal specs** (UI1, UI2, UI3, UI5, the page of UI6, UI7 and UI8), with one more for UI9. The plan first counted one Feature Spec; the server part of UI6 became a second, small one when its spec was written (2026-12-03). It planned no spec for the page pass; UI8 got one when the pass was looked at (2026-12-03), because the tone of each status is a decision that the visual language leaves open. Reasons:
 
 1. **Two kinds of doc own the work.** A portal spec does not invent a route or a field ([README](../README.md), "What each kind of doc owns"). The fold of the breakdowns (UI4) changes a response of `webapi`, so it is a Feature Spec with isolation tests. So is the server part of the accounts list (UI6): a field, a filter and what the search matches. Everything else is page work.
 2. **The dependency is uneven.** Most of the redesign needs no server change (§2 shows that the value of each currency in the reporting currency is already sent). Three figures of the Dashboard do. One spec would hold the page work back until the server part is accepted.
@@ -94,7 +95,7 @@ The redesign is done when these hold in the Adviser Portal:
 
 | # | Target | Items |
 | --- | --- | --- |
-| T1 | Every page uses one set of colours, type sizes, table and form measures, in a light and a dark theme, through the shared components | UI1, UI8 |
+| T1 | Every page uses one set of colours, type sizes, table and form measures, in a light and a dark theme, through the shared components. A status has the tone of what it asks of the reader, a column of figures is aligned right, and an amount has one format | UI1, UI8 |
 | T2 | The nav shows its items in named groups that fold, and a user finds a page by the kind of work | UI2 |
 | T3 | The Dashboard answers three questions in its first row: what waits for someone, what the firm's customers are worth in one currency, and how funds under management have moved | UI3, UI5 |
 | T4 | No list on the Dashboard ranks or lines up amounts of different currencies as if they could be compared | UI3, UI4, UI5 |
@@ -207,8 +208,9 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 ### UI8. Page pass
 
 - **What:** the other pages take the visual language: their tables, forms and status words use the shared components of UI1, and a local colour or size is removed. No contract row changes.
-- **How:** one pass per nav group of UI2, each a refactor under green tests. No spec of its own; UI1 is its contract.
+- **How:** one pass per nav group of UI2. The plan said "each a refactor under green tests. No spec of its own; UI1 is its contract." That did not hold when the pass was looked at: see "Spec".
 - **Depends on:** UI1, UI2.
+- **Spec:** [adviser-portal-page-pass.md](../adviser-portal/adviser-portal-page-pass.md), in `review` (2026-12-03). It exists because the visual language leaves the tone of every status outside the orders table open, about 90 status words in 21 lists, and because a tone and the form of an amount are behaviour that needs a failing test first. It proposes: a table that gives every status its tone, with how the rule is read for a rejected request (`failed`), a draft (`neutral`), a thing that failed and can be tried again (`attention`) and a thing that waits for its date (`progress`); a tone passed by every `StatusBadge`, with a test that reads the sources for one that passes none; four statuses that are plain text or a plain badge today as a `StatusBadge` (a corporate action, a portfolio, an advisory fee charge, a report execution), and a status written as a sentence left as text; `numeric` on every column of amounts, quantities, prices, rates, percentages and counts; every amount of money in the format of the portal, where several pages print it as sent today; the custody tag on the account page and in the accounts table of the customer page, which the accounts list left to the pass; and seven passes, one per nav group, each landed alone. No word of a page changes but the form of an amount. Its "Found while writing" says what a reader of the plan should know: the forms need no pass, because they are on the shared controls already, and no table sets a size of its own; 4 of the 53 files that draw a table have a numeric cell and 34 of the 36 status badges pass no tone. It keeps the shared pager as it is, which closes the question the accounts list left.
 
 ### UI9. Customer Portal look (later)
 
@@ -285,7 +287,7 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 | 5 | UI5 Dashboard: net worth in two parts, customers and holdings | Portal | — | [adviser-portal-dashboard-net-worth-parts](../adviser-portal/adviser-portal-dashboard-net-worth-parts.md) | accepted and landed 2026-12-03 |
 | 6 | UI7 Place order page | Portal | — | [adviser-portal-place-order](../adviser-portal/adviser-portal-place-order.md) | in review 2026-12-03 |
 | 7 | UI6 accounts list | Feature Spec for the server part, then Portal | — | [accounts-list-filters](../features/accounts-list-filters.md), [adviser-portal-accounts-list](../adviser-portal/adviser-portal-accounts-list.md) | both accepted and landed 2026-12-03 |
-| 8 | UI8 page pass | None (UI1 is its contract) | — | — | not opened |
+| 8 | UI8 page pass | Portal; first planned with none | The tone of every status (visual language, "Still open"); the custody tag of two pages and the pager (accounts list, "Still open") | [adviser-portal-page-pass](../adviser-portal/adviser-portal-page-pass.md) | in review 2026-12-03 |
 | 9 | UI9 Customer Portal look | Portal, in `customer-portal/` | — | — | not opened; after the others |
 
 UI7 was placed before UI6 because it needs no server change. UI6 was written and landed first (2026-12-03), and UI7 follows it; neither depends on the other.
@@ -299,10 +301,11 @@ UI7 was placed before UI6 because it needs no server change. UI6 was written and
 | [adviser-portal/frontend-conventions.md](../adviser-portal/frontend-conventions.md) | "Style" points to the visual language | UI1 |
 | [adviser-portal/adviser-portal.md](../adviser-portal/adviser-portal.md) | The shell: the nav in groups; Profile (Q4) | UI2 |
 | [adviser-portal/adviser-portal-nav-groups.md](../adviser-portal/adviser-portal-nav-groups.md) | "Still open": the path before the title, decided for the accounts list (none), and for Place order when its spec is accepted (none) | UI6, UI7 |
-| [adviser-portal/adviser-portal-visual-language.md](../adviser-portal/adviser-portal-visual-language.md) | "Type and measures": the key figure and the share bar (UI3); the parts bar, and the values of `--chart-2` in "Tokens" (UI5); the segmented field, and the chosen row of the instrument list under `--primary-subtle` (UI7) | UI3, UI5, UI7 |
+| [adviser-portal/adviser-portal-visual-language.md](../adviser-portal/adviser-portal-visual-language.md) | "Type and measures": the key figure and the share bar (UI3); the parts bar, and the values of `--chart-2` in "Tokens" (UI5); the segmented field, and the chosen row of the instrument list under `--primary-subtle` (UI7); "Where the rules apply", "Status tones" and "Still open": the page pass has a file, which holds the tone of every status (UI8) | UI3, UI5, UI7, UI8 |
+| [adviser-portal/adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-accounts-list.md) | "Still open": the custody tag of the account page and the customer page, and the pager, are decided by the page pass | UI8 |
 | [adviser-portal/adviser-portal-dashboard-work-first.md](../adviser-portal/adviser-portal-dashboard-work-first.md) | "Layout", "The other tables" and WF14: the rows under By currency are those of UI5 | UI5 |
-| [adviser-portal/adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) | The rows that place a nav item (UI2); D2, D24, D107, D108, "Current slice" and "Still open" (UI3); D3 for the order and the limit of the top holdings, and "Still open" (UI4); D3, D4, D24, D25 (UI5); D6, the `/accounts` route row and "Account custody mode" (UI6); D70, the `/accounts/:id/order` route row and "Still open" (UI7) | UI2, UI3, UI4, UI5, UI6, UI7 |
-| [adviser-portal-period-close.md](../adviser-portal/adviser-portal-period-close.md), [adviser-portal-ledger-check.md](../adviser-portal/adviser-portal-ledger-check.md), [adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md), [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), [adviser-portal-fees.md](../adviser-portal/adviser-portal-fees.md), [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | The place of their nav item; in adviser-portal-advisory-fees, "Accounts list": the checkbox of FA29 is one of the filters of the page (UI6), and "Forms that show available cash": on Place order the unpaid fee is also a row of the Cash card (UI7) | UI2, UI6, UI7 |
+| [adviser-portal/adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) | The rows that place a nav item (UI2); D2, D24, D107, D108, "Current slice" and "Still open" (UI3); D3 for the order and the limit of the top holdings, and "Still open" (UI4); D3, D4, D24, D25 (UI5); D6, the `/accounts` route row and "Account custody mode" (UI6); D70, the `/accounts/:id/order` route row and "Still open" (UI7); D16 and "Account custody mode" for the custody tag on the account page and the customer page (UI8) | UI2, UI3, UI4, UI5, UI6, UI7, UI8 |
+| [adviser-portal-period-close.md](../adviser-portal/adviser-portal-period-close.md), [adviser-portal-ledger-check.md](../adviser-portal/adviser-portal-ledger-check.md), [adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md), [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), [adviser-portal-fees.md](../adviser-portal/adviser-portal-fees.md), [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | The place of their nav item; in adviser-portal-advisory-fees, "Accounts list": the checkbox of FA29 is one of the filters of the page (UI6), and "Forms that show available cash": on Place order the unpaid fee is also a row of the Cash card (UI7). In adviser-portal-portfolios, adviser-portal-reports and adviser-portal-advisory-fees: the status of a portfolio, of a report execution and of a charge is a status badge with its tone (UI8) | UI2, UI6, UI7, UI8 |
 | [features/net-worth.md](../features/net-worth.md), [features/valuation-history.md](../features/valuation-history.md), [features/custody-mode-grouping.md](../features/custody-mode-grouping.md) | The fold of the breakdowns; the sort and the limit of `topHoldings` | UI4 |
 | [features/orders.md](../features/orders.md) | §9: the copy of D70 follows the Dashboard contract and names [adviser-portal-place-order](../adviser-portal/adviser-portal-place-order.md). No rule of an order changes | UI7 |
 | [features/accounts.md](../features/accounts.md) | R17, §7 and §8.1: the customer's name on the item (Q12), the search by it, the `status` filter and the order of the list, by [accounts-list-filters](../features/accounts-list-filters.md). No custody mode filter is added: the route has one | UI6 |
