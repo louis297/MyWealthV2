@@ -13,10 +13,12 @@ related:
   - ../adviser-portal/adviser-portal-nav-groups.md
   - ../adviser-portal/adviser-portal-dashboard-work-first.md
   - ../adviser-portal/adviser-portal-dashboard-net-worth-parts.md
+  - ../adviser-portal/adviser-portal-accounts-list.md
   - ../adviser-portal/adviser-portal-advisory-fees.md
   - ../adviser-portal/frontend-conventions.md
   - ../customer-portal/customer-portal.md
   - ../features/net-worth-breakdown-fold.md
+  - ../features/accounts-list-filters.md
   - ../features/net-worth.md
   - ../features/valuation-history.md
   - ../features/custody-mode-grouping.md
@@ -46,9 +48,9 @@ How to use this document:
 
 ## 1. Assessment: one spec or several
 
-**Several: one Feature Spec and five portal specs.** Reasons:
+**Several: two Feature Specs and five portal specs.** The plan first counted one Feature Spec; the server part of UI6 became a second, small one when its spec was written (2026-12-03). Reasons:
 
-1. **Two kinds of doc own the work.** A portal spec does not invent a route or a field ([README](../README.md), "What each kind of doc owns"). The fold of the breakdowns (UI4) changes a response of `webapi`, so it is a Feature Spec with isolation tests. Everything else is page work.
+1. **Two kinds of doc own the work.** A portal spec does not invent a route or a field ([README](../README.md), "What each kind of doc owns"). The fold of the breakdowns (UI4) changes a response of `webapi`, so it is a Feature Spec with isolation tests. So is the server part of the accounts list (UI6): a field, a filter and what the search matches. Everything else is page work.
 2. **The dependency is uneven.** Most of the redesign needs no server change (§2 shows that the value of each currency in the reporting currency is already sent). Three figures of the Dashboard do. One spec would hold the page work back until the server part is accepted.
 3. **An accepted spec is a build contract.** One spec would fix the nav, the theme, three page layouts and a response shape together. Each of these can be discussed, accepted and landed alone, and a mistake in one does not reopen the others.
 4. **Different docs own the rules today.** The Dashboard and Place order are rows of [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) (`D2`, `D3`, `D24`, `D70`, `D107`, `D108`). The nav order is spread over the specs that each added an item. The style has one line in [frontend-conventions.md](../adviser-portal/frontend-conventions.md). Each spec here changes its owner in place.
@@ -75,7 +77,7 @@ How to use this document:
 | Dashboard, breakdowns | By customer (name, net per currency), By account type, Top holdings (symbol, quantity, market value, currency). Top holdings is sorted by market value, each in its own currency, so 645,150,132 JPY is listed above 6,799,085.27 USD. UI4 ranks it by the value in the reporting currency and cuts it to 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11) | net-worth, "Breakdown sort" |
 | Dashboard, recent activity | The contract lists a recent activity widget ("Current slice" In, and the route table). The page shows none | Dashboard contract; `DashboardPage.tsx` |
 | The fold | `folded` on the two net-worth reads: the total in the reporting currency, and for each currency a line with its `value` in the reporting currency, its `status` and the rate used. The breakdowns are not folded; UI4 folds them ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md)) | net-worth R6 and Out; valuation-history R10, R11, R14, R15 |
-| Accounts list | Name, Type, Custody, Currency, Cash balance, Status. One filter, the checkbox "Unpaid advisory fee". A list item has `customerId` and no customer name. The route already takes `enabledOnly`, `customerId`, `type` and a search | `features/accounts/AccountsListPage.tsx`; accounts R17 |
+| Accounts list | Name, Type, Custody, Currency, Cash balance, Status. One filter, the checkbox "Unpaid advisory fee". A list item has `customerId` and no customer name. The route already takes `enabledOnly`, `customerId`, `type`, `custodyMode` and a search by the account's name; it cannot ask for the Closed accounts alone. The cash balance is printed as sent. UI6 adds the name, the search by it and a `status` filter ([accounts-list-filters](../features/accounts-list-filters.md)) | `features/accounts/AccountsListPage.tsx`; accounts R17 |
 | Place order | One column: Side, an instrument search, Quantity, Memo, the preview sentence of D70, then Review and Confirm | `features/orders/PlaceOrderPage.tsx` |
 
 Two things in this table disagree with what the review assumed, and the plan follows the table:
@@ -186,6 +188,9 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 - **Depends on:** UI1.
 - **Also decide:** the default of the status filter (recommended: Open, where today the list shows every row); whether the search also matches the customer's name; the filters kept in the address, as `unpaidFee=1` is today.
 - **Material:** §10.4.
+- **Specs:** two, both in `review` (2026-12-03), because a portal spec adds no field and no parameter (§1).
+  - [accounts-list-filters.md](../features/accounts-list-filters.md), the Feature Spec of the server part. It proposes: `customerName` on the account item, on the list and on the get, read from the Customer and never stored (Q12); `search` that also matches the Customer's name, inside the scope of the caller; a `status` parameter, `Open` or `Closed`, beside `enabledOnly`; and a complete order of the list, by the account's name, the Customer's name, the type and the order of opening. No route, permission, script or Domain type. It answers "to check in the spec": the route already takes `custodyMode`, so no custody filter is added. Its "Found while writing" says what a reader of the plan should know: the order of today has no last key, so two accounts of the same name and type can change places between two pages.
+  - [adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-accounts-list.md), the portal spec of the page, accepted and landed after the first. It proposes: a Customer column with a link to the customer; a row of filters, a search by account or customer name, Type, Custody, Status and the checkbox "Unpaid advisory fee", each kept in the address and left out of it at its default; the list opening on the Open accounts; "Clear filters", and three sentences for a list with no row; the cash balance as a numeric cell in the format of its currency, Custodial as a tag and the status as a badge with its tone. It answers "Also decide" as recommended. Its "Where this differs from the mockups" says what it does not take from §10.4: the path "Clients /" before the title, and the footer of the table, where the shared pager stays.
 
 ### UI7. Place order page
 
@@ -277,11 +282,11 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 | 4 | UI4 fold of the breakdowns | Feature Spec | "An FX fold of the breakdowns" (net-worth, Out); "Top-N limits on breakdowns" (Dashboard contract, "Still open") | [net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) | accepted and landed 2026-12-03 |
 | 5 | UI5 Dashboard: net worth in two parts, customers and holdings | Portal | — | [adviser-portal-dashboard-net-worth-parts](../adviser-portal/adviser-portal-dashboard-net-worth-parts.md) | in review 2026-12-03 |
 | 6 | UI7 Place order page | Portal | — | — | not opened |
-| 7 | UI6 accounts list | Portal, with a small amendment of accounts | — | — | not opened |
+| 7 | UI6 accounts list | Feature Spec for the server part, then Portal | — | [accounts-list-filters](../features/accounts-list-filters.md), [adviser-portal-accounts-list](../adviser-portal/adviser-portal-accounts-list.md) | both in review 2026-12-03 |
 | 8 | UI8 page pass | None (UI1 is its contract) | — | — | not opened |
 | 9 | UI9 Customer Portal look | Portal, in `customer-portal/` | — | — | not opened; after the others |
 
-UI7 is before UI6 because it needs no server change.
+UI7 is before UI6 because it needs no server change. The specs of UI6 were written before the spec of UI7 (2026-12-03); the order in which the items land is still the one of the table.
 
 ---
 
@@ -291,12 +296,13 @@ UI7 is before UI6 because it needs no server change.
 | --- | --- | --- |
 | [adviser-portal/frontend-conventions.md](../adviser-portal/frontend-conventions.md) | "Style" points to the visual language | UI1 |
 | [adviser-portal/adviser-portal.md](../adviser-portal/adviser-portal.md) | The shell: the nav in groups; Profile (Q4) | UI2 |
+| [adviser-portal/adviser-portal-nav-groups.md](../adviser-portal/adviser-portal-nav-groups.md) | "Still open": the path before the title, decided for the accounts list (none) | UI6 |
 | [adviser-portal/adviser-portal-visual-language.md](../adviser-portal/adviser-portal-visual-language.md) | "Type and measures": the key figure and the share bar (UI3); the parts bar, and the values of `--chart-2` in "Tokens" (UI5) | UI3, UI5 |
 | [adviser-portal/adviser-portal-dashboard-work-first.md](../adviser-portal/adviser-portal-dashboard-work-first.md) | "Layout", "The other tables" and WF14: the rows under By currency are those of UI5 | UI5 |
-| [adviser-portal/adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) | The rows that place a nav item (UI2); D2, D24, D107, D108, "Current slice" and "Still open" (UI3); D3 for the order and the limit of the top holdings, and "Still open" (UI4); D3, D4, D24, D25 (UI5); D6 (UI6); D70 (UI7) | UI2, UI3, UI4, UI5, UI6, UI7 |
-| [adviser-portal-period-close.md](../adviser-portal/adviser-portal-period-close.md), [adviser-portal-ledger-check.md](../adviser-portal/adviser-portal-ledger-check.md), [adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md), [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), [adviser-portal-fees.md](../adviser-portal/adviser-portal-fees.md), [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | The place of their nav item; FA29 on the accounts list (UI6) | UI2, UI6 |
+| [adviser-portal/adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) | The rows that place a nav item (UI2); D2, D24, D107, D108, "Current slice" and "Still open" (UI3); D3 for the order and the limit of the top holdings, and "Still open" (UI4); D3, D4, D24, D25 (UI5); D6, the `/accounts` route row and "Account custody mode" (UI6); D70 (UI7) | UI2, UI3, UI4, UI5, UI6, UI7 |
+| [adviser-portal-period-close.md](../adviser-portal/adviser-portal-period-close.md), [adviser-portal-ledger-check.md](../adviser-portal/adviser-portal-ledger-check.md), [adviser-portal-portfolios.md](../adviser-portal/adviser-portal-portfolios.md), [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), [adviser-portal-fees.md](../adviser-portal/adviser-portal-fees.md), [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | The place of their nav item; in adviser-portal-advisory-fees, "Accounts list": the checkbox of FA29 is one of the filters of the page (UI6) | UI2, UI6 |
 | [features/net-worth.md](../features/net-worth.md), [features/valuation-history.md](../features/valuation-history.md), [features/custody-mode-grouping.md](../features/custody-mode-grouping.md) | The fold of the breakdowns; the sort and the limit of `topHoldings` | UI4 |
-| [features/accounts.md](../features/accounts.md) | The customer's name on a list item (Q12); a custody mode filter if there is none | UI6 |
+| [features/accounts.md](../features/accounts.md) | R17, §7 and §8.1: the customer's name on the item (Q12), the search by it, the `status` filter and the order of the list, by [accounts-list-filters](../features/accounts-list-filters.md). No custody mode filter is added: the route has one | UI6 |
 | [customer-portal/customer-portal.md](../customer-portal/customer-portal.md) | The order and the limit of the top holdings on its Dashboard, which shows the list as sent (UI4). Its pages only if the Customer route's new fields are shown (UI5), or with UI9 | UI4, UI5, UI9 |
 | [api-design.md](../api-design.md), [glossary.md](../glossary.md) | With each spec | all |
 | [README.md](../README.md), [adviser-portal/README.md](../adviser-portal/README.md) | Point here, and name each spec when it is accepted | now, each item |
@@ -333,7 +339,7 @@ Rules the drawing implies, as UI3 wrote them for a currency: the share of a row 
 
 ### 10.4 Accounts list (UI6)
 
-As drawn in A; A′ did not redraw it.
+As drawn in A; A′ did not redraw it. The spec of the page, [adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-accounts-list.md), proposes its final form and says where it differs from this list; when it is accepted this section becomes a pointer to it.
 
 - Path "Clients /" before the title.
 - One row of filters: a search ("Account or customer name"), Type (All, Bank, Brokerage, Cash, Other), Custody (All, Custodial, External), Status (Open, Closed, All; Open chosen), the checkbox "Unpaid advisory fee".
