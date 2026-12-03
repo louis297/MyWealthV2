@@ -1,6 +1,6 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
-import { accountPageRoute } from "@/test/accountPage";
+import { accountPageRoute, openAccountTab } from "@/test/accountPage";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 
 // adviser-portal-page-structure PS9–PS15: the account page in page tabs under the header of the account.
@@ -56,7 +56,9 @@ function serve(data: Record<string, unknown>): Handler {
     if (
       route === `/accounts/${accountId}/portfolio` ||
       route === `/accounts/${accountId}/deposit-instructions` ||
-      route === `/accounts/${accountId}/advisory-fee-schedule`
+      route === `/accounts/${accountId}/advisory-fee-schedule` ||
+      route === `/accounts/${accountId}/valuation` ||
+      route.startsWith(`/accounts/${accountId}/valuations/`)
     ) {
       return json({ status: 404 }, 404);
     }
@@ -295,5 +297,52 @@ describe("the tabs Holdings and Activity (PS12, PS13)", () => {
     expect(await screen.findByRole("heading", { name: "In progress" })).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Holdings" })).not.toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Activity" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the tabs Valuation and Advisory fee (PS14)", () => {
+  it("shows Value on a day under the header of the account, the tab Valuation current, with no title and no account line of its own", async () => {
+    stubBrowser(`/accounts/${accountId}/valuation`);
+    renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}/valuation`, serve(account()));
+
+    expect(await screen.findByRole("heading", { level: 2, name: "Value on a day" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((heading) => heading.textContent)).toEqual(["Managed portfolio"]);
+    expect(currentTab()).toEqual(["Valuation"]);
+    expect(screen.getByLabelText("Day (UTC)")).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Managed portfolio" })).not.toBeInTheDocument();
+  });
+
+  it("shows the advisory fee of the account under its header, the tab Advisory fee current, with no title and no account line of its own", async () => {
+    stubBrowser(`/accounts/${accountId}/advisory-fee`);
+    renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}/advisory-fee`, serve(account()));
+
+    expect(await screen.findByRole("heading", { name: "Charges" })).toBeInTheDocument();
+    expect(screen.getAllByRole("heading", { level: 1 }).map((heading) => heading.textContent)).toEqual(["Managed portfolio"]);
+    expect(currentTab()).toEqual(["Advisory fee"]);
+    expect(screen.queryByRole("link", { name: "Managed portfolio" })).not.toBeInTheDocument();
+  });
+
+  it("keeps the sentence of an External account on its advisory fee route, under the header", async () => {
+    stubBrowser(`/accounts/${accountId}/advisory-fee`);
+    renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}/advisory-fee`, serve(external));
+
+    expect(await screen.findByText("An External account pays no advisory fee.")).toBeInTheDocument();
+    expect(screen.getByRole("heading", { level: 1, name: "Everyday spending" })).toBeInTheDocument();
+  });
+
+  it("has no Advisory fee section and no link to the charges on Overview, and no Value on a day button on Holdings", async () => {
+    stubBrowser(`/accounts/${accountId}`);
+    const schedule: Handler = (request) =>
+      path(request) === `/accounts/${accountId}/advisory-fee-schedule`
+        ? json({ currency: "USD", current: { effectiveFrom: "2026-01-01", bands: [{ from: 0, ratePercent: 1 }] }, upcoming: [] })
+        : serve(account({ advisoryFeeAccrued: 12.5, advisoryFeeAccruedThrough: "2026-11-30" }))(request);
+    renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`, schedule);
+
+    expect(await screen.findByRole("heading", { name: "In progress" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Advisory fee" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Charges and daily amounts" })).not.toBeInTheDocument();
+    await openAccountTab("Holdings");
+    expect(await screen.findByRole("heading", { name: "Holdings" })).toBeInTheDocument();
+    expect(screen.queryByRole("link", { name: "Value on a day" })).not.toBeInTheDocument();
   });
 });

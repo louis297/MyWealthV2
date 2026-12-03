@@ -7,6 +7,8 @@ import {
   AccountOverviewTab,
   AccountSettingsTab,
 } from "@/features/accounts/AccountDetailPage";
+import { AccountValuationPage } from "@/features/accountValuation/AccountValuationPage";
+import { AccountAdvisoryFeePage } from "@/features/advisoryFees/AccountAdvisoryFeePage";
 
 /**
  * adviser-portal-page-structure PS9: the account page as the router has it, its header with its tabs as children. A
@@ -19,6 +21,8 @@ export const accountPageRoute: RouteObject = {
     { index: true, element: <AccountOverviewTab /> },
     { path: "holdings", element: <AccountHoldingsTab /> },
     { path: "activity", element: <AccountActivityTab /> },
+    { path: "valuation", element: <AccountValuationPage /> },
+    { path: "advisory-fee", element: <AccountAdvisoryFeePage /> },
     { path: "settings", element: <AccountSettingsTab /> },
   ],
 };
