@@ -3,15 +3,16 @@ import { useAppSelector } from "@/app/hooks";
 import { canAccessAccounts, roles } from "@/features/session/roles";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { DividendReinvestmentSection } from "@/features/accounts/DividendReinvestmentSection";
-import { Link, useNavigate, useParams } from "react-router";
+import { Link, Outlet, useNavigate, useOutletContext, useParams } from "react-router";
 import { AssignmentRebalanceLine } from "@/features/rebalances/AssignmentRebalanceLine";
 import { noChangeSentence } from "@/features/rebalances/rebalanceLabels";
-import { ConflictNotice, CustodyTag, DetailGrid, DetailItem, FieldRow, Messages, Muted, Page, PageHeading, recordLinkClass, Section, SelectField, StatusBadge } from "@/components/portal";
+import { ConflictNotice, CustodyTag, DetailGrid, DetailItem, FieldRow, Messages, Muted, Page, PageHeading, PageTabs, recordLinkClass, Section, SelectField, StatusBadge } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
+  type Account,
   useCloseAccountMutation,
   useGetAccountHoldingsQuery,
   useGetAccountQuery,
@@ -121,15 +122,23 @@ function canPostSecurity(type: string, status: string) {
   return status === "Open" && (type === "Brokerage" || type === "Other");
 }
 
+/** What the header of the account page gives its tabs: the account, its decimal places and whether it is closing. */
+export type AccountPageContext = { account: Account; places: number | undefined; closing: boolean };
+
+/** The account of the page, for a tab of the account page (adviser-portal-page-structure PS3). */
+export function useAccountPage() {
+  return useOutletContext<AccountPageContext>();
+}
+
+/**
+ * adviser-portal-page-structure PS9, PS10: the page of an account. The header (the name, a line with the Customer as a
+ * link, the type, the custody tag, the currency and the status, and Close or Reopen) and the notice of a closure are
+ * on every tab; the tabs are Overview, Holdings, Activity and Valuation, and for a Custodial account Advisory fee and
+ * Settings.
+ */
 export function AccountDetailPage() {
   const { id } = useParams();
-  const role = useAppSelector((state) => state.session.currentUser?.role);
   const account = useGetAccountQuery(id ?? "", { skip: !id });
-  const holdings = useGetAccountHoldingsQuery(id ?? "", { skip: !id || !account.data });
-  const transactions = useGetTransactionsQuery(
-    { accountId: id },
-    { skip: !id || !account.data },
-  );
   // D55 (account-closure R11): an Account with a closure in progress is closing.
   const closing = account.data?.closure?.status === "InProgress";
   const closureWithdrawal = useGetWithdrawalQuery(account.data?.closure?.withdrawalId ?? "", {
@@ -145,8 +154,154 @@ export function AccountDetailPage() {
         !(closureForFee.status === "InProgress" || (account.data?.status === "Closed" && closureForFee.status === "Completed")),
     },
   );
+  const [closeAccount] = useCloseAccountMutation();
+  const [reopenAccount] = useReopenAccountMutation();
+  const currencies = useGetCurrenciesQuery();
+  const [messages, setMessages] = useState<string[]>([]);
+  const [conflict, setConflict] = useState(false);
+
+  async function onLifecycle(action: "close" | "reopen") {
+    const current = account.data;
+    if (!current) {
+      return;
+    }
+    const closing = action === "close";
+    if (current.status !== (closing ? "Open" : "Closed")) {
+      return;
+    }
+    if (!window.confirm(closing ? "Close this account?" : "Reopen this account?")) {
+      return;
+    }
+    try {
+      const body = { id: current.id, rowVersion: current.rowVersion };
+      if (closing) {
+        await closeAccount(body).unwrap();
+      } else {
+        await reopenAccount(body).unwrap();
+      }
+      setMessages([]);
+      setConflict(false);
+    } catch (error: unknown) {
+      if (isStatus(error, 409)) {
+        setConflict(true);
+        setMessages([]);
+        void account.refetch();
+        return;
+      }
+      setConflict(false);
+      setMessages(problemMessages(error));
+    }
+  }
+
+  if (isNotFound(account.error)) {
+    return <Muted>Not found</Muted>;
+  }
+
+  if (!account.data) {
+    return <Muted>Loading…</Muted>;
+  }
+
+  const data = account.data;
+  const places = currencies.data?.find((currency) => currency.code === data.currency)?.decimalPlaces;
+  const closedByClosure = data.status === "Closed" && data.closure?.status === "Completed" && data.closure.completedAt
+    ? formatInstant(data.closure.completedAt).slice(0, 10)
+    : null;
+  const base = `/accounts/${data.id}`;
+  const context: AccountPageContext = { account: data, places, closing };
+
+  return (
+    <Page>
+      <PageHeading
+        title={data.name}
+        description={
+          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+            <Link to={`/customers/${data.customerId}`} className={recordLinkClass}>
+              {data.customerName || "Customer"}
+            </Link>
+            <span>{data.type}</span>
+            <CustodyTag custodyMode={data.custodyMode} />
+            <span>{data.currency}</span>
+            <StatusBadge status={data.status} tone={accountStatusTone(data.status)} />
+          </span>
+        }
+        actions={
+          closing ? null : data.status === "Open" && isCustodial(data) ? (
+            // D53: a Custodial account is closed with an account closure.
+            <Link to={`${base}/close`} className={cn(buttonVariants({ variant: "destructive" }))}>
+              Close
+            </Link>
+          ) : data.status === "Open" ? (
+            <Button type="button" variant="destructive" onClick={() => void onLifecycle("close")}>
+              Close
+            </Button>
+          ) : (
+            <Button type="button" variant="outline" onClick={() => void onLifecycle("reopen")}>
+              Reopen
+            </Button>
+          )
+        }
+      />
+      {closing && data.closure ? (
+        <Card>
+          <CardContent className="flex flex-col gap-2">
+            <p>
+              {`Being closed. ${formatMoney(data.closure.payoutAmount, data.currency, places)} is being paid out (${
+                closureWithdrawal.data ? withdrawalStatusLabel(closureWithdrawal.data.status) : "…"
+              }). The account accepts no new activity.`}
+            </p>
+            {(closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
+              <p>{`An advisory fee of ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, data.currency, places)} was taken first.`}</p>
+            ) : null}
+            {data.closure.withdrawalId ? (
+              <Link to={`/withdrawals/${data.closure.withdrawalId}`} className={recordLinkClass}>
+                View the withdrawal
+              </Link>
+            ) : null}
+          </CardContent>
+        </Card>
+      ) : null}
+      {closedByClosure ? (
+        <div className="text-muted-foreground text-sm">
+          <p>{`Closed by account closure on ${closedByClosure}`}</p>
+          {(closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
+            <p>{`Advisory fee taken at the closure: ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, data.currency, places)}.`}</p>
+          ) : null}
+          {(closureFee.data?.advisoryFeeWaived ?? 0) > 0 ? (
+            <p>{`Advisory fee waived at the closure: ${formatMoney(closureFee.data?.advisoryFeeWaived ?? 0, data.currency, places)}.`}</p>
+          ) : null}
+        </div>
+      ) : null}
+      {conflict ? <ConflictNotice /> : null}
+      <Messages messages={messages} />
+      <PageTabs
+        label="Account pages"
+        tabs={[
+          { to: base, label: "Overview", end: true },
+          { to: `${base}/holdings`, label: "Holdings" },
+          { to: `${base}/activity`, label: "Activity" },
+          { to: `${base}/valuation`, label: "Valuation" },
+          ...(isCustodial(data)
+            ? [
+                { to: `${base}/advisory-fee`, label: "Advisory fee" },
+                { to: `${base}/settings`, label: "Settings" },
+              ]
+            : []),
+        ]}
+      />
+      <Outlet context={context} />
+    </Page>
+  );
+}
+
+/** adviser-portal-page-structure PS11: the tab Overview of the account page. */
+export function AccountOverviewTab() {
+  const { id } = useParams();
+  const role = useAppSelector((state) => state.session.currentUser?.role);
+  const { account: data, places, closing } = useAccountPage();
+  const holdings = useGetAccountHoldingsQuery(id ?? "", { skip: !id });
+  const transactions = useGetTransactionsQuery({ accountId: id }, { skip: !id });
   // P13: only an Open Custodial account can hold a portfolio (custody-modes R14).
-  const eligible = Boolean(account.data && account.data.status === "Open" && isCustodial(account.data));
+  const eligible = data.status === "Open" && isCustodial(data);
   const assignment = useGetAccountPortfolioQuery(id ?? "", { skip: !id || !eligible });
   // D32: deposit instructions are read only for an Open Custodial account (client-money-accounts R21).
   const depositInstructions = useGetDepositInstructionsQuery(id ?? "", { skip: !id || !eligible });
@@ -155,8 +310,6 @@ export function AccountDetailPage() {
   });
   const catalog = useGetInstrumentsQuery(undefined, { skip: assignment.data?.status !== "Active" });
   const portfolioChoices = useGetPortfoliosQuery({ pageSize: 100 }, { skip: !eligible });
-  const [closeAccount] = useCloseAccountMutation();
-  const [reopenAccount] = useReopenAccountMutation();
   const [assignPortfolio] = useAssignPortfolioMutation();
   const [unassignPortfolio] = useUnassignPortfolioMutation();
   const [rebalanceAccount] = useRebalanceAccountMutation();
@@ -220,48 +373,10 @@ export function AccountDetailPage() {
     }
   }
 
-  async function onLifecycle(action: "close" | "reopen") {
-    const current = account.data;
-    if (!current) {
-      return;
-    }
-    const closing = action === "close";
-    if (current.status !== (closing ? "Open" : "Closed")) {
-      return;
-    }
-    if (!window.confirm(closing ? "Close this account?" : "Reopen this account?")) {
-      return;
-    }
-    try {
-      const body = { id: current.id, rowVersion: current.rowVersion };
-      if (closing) {
-        await closeAccount(body).unwrap();
-      } else {
-        await reopenAccount(body).unwrap();
-      }
-      setMessages([]);
-      setConflict(false);
-    } catch (error: unknown) {
-      if (isStatus(error, 409)) {
-        setConflict(true);
-        setMessages([]);
-        void account.refetch();
-        return;
-      }
-      setConflict(false);
-      setMessages(problemMessages(error));
-    }
-  }
-
-  if (isNotFound(account.error)) {
-    return <Muted>Not found</Muted>;
-  }
-
-  if (!account.data || !holdings.data) {
+  if (!holdings.data) {
     return <Muted>Loading…</Muted>;
   }
 
-  const data = account.data;
   const items = holdings.data.items;
   const locked = assignment.isSuccess && assignment.data?.status === "Active";
   const weights = new Map((targetPortfolio.data?.lines ?? []).map((line) => [line.instrumentId, line.targetWeight]));
@@ -297,7 +412,6 @@ export function AccountDetailPage() {
         };
       }),
   ];
-  const places = currencies.data?.find((currency) => currency.code === data.currency)?.decimalPlaces;
   // D55: a closing account accepts no new activity, so every action is hidden.
   const open = data.status === "Open" && !closing;
   const actions = closing ? [] : [
@@ -305,61 +419,9 @@ export function AccountDetailPage() {
     ...(canPostSecurity(data.type, data.status) && !locked ? securityActions : []),
   ].filter((action) => allowsManualEntry(data.custodyMode, action));
   const withdrawable = open && isCustodial(data);
-  const closedByClosure = data.status === "Closed" && data.closure?.status === "Completed" && data.closure.completedAt
-    ? formatInstant(data.closure.completedAt).slice(0, 10)
-    : null;
 
   return (
-    <Page>
-      <PageHeading
-        title={data.name}
-        actions={
-          closing ? null : data.status === "Open" && isCustodial(data) ? (
-            // D53: a Custodial account is closed with an account closure.
-            <Link to={`/accounts/${data.id}/close`} className={cn(buttonVariants({ variant: "destructive" }))}>
-              Close
-            </Link>
-          ) : data.status === "Open" ? (
-            <Button type="button" variant="destructive" onClick={() => void onLifecycle("close")}>
-              Close
-            </Button>
-          ) : (
-            <Button type="button" variant="outline" onClick={() => void onLifecycle("reopen")}>
-              Reopen
-            </Button>
-          )
-        }
-      />
-      {closing && data.closure ? (
-        <Card>
-          <CardContent className="flex flex-col gap-2">
-            <p>
-              {`Being closed. ${formatMoney(data.closure.payoutAmount, data.currency, places)} is being paid out (${
-                closureWithdrawal.data ? withdrawalStatusLabel(closureWithdrawal.data.status) : "…"
-              }). The account accepts no new activity.`}
-            </p>
-            {(closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
-              <p>{`An advisory fee of ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, data.currency, places)} was taken first.`}</p>
-            ) : null}
-            {data.closure.withdrawalId ? (
-              <Link to={`/withdrawals/${data.closure.withdrawalId}`} className={recordLinkClass}>
-                View the withdrawal
-              </Link>
-            ) : null}
-          </CardContent>
-        </Card>
-      ) : null}
-      {closedByClosure ? (
-        <div className="text-muted-foreground text-sm">
-          <p>{`Closed by account closure on ${closedByClosure}`}</p>
-          {(closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
-            <p>{`Advisory fee taken at the closure: ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, data.currency, places)}.`}</p>
-          ) : null}
-          {(closureFee.data?.advisoryFeeWaived ?? 0) > 0 ? (
-            <p>{`Advisory fee waived at the closure: ${formatMoney(closureFee.data?.advisoryFeeWaived ?? 0, data.currency, places)}.`}</p>
-          ) : null}
-        </div>
-      ) : null}
+    <div className="flex flex-col gap-4">
       {actions.length > 0 || withdrawable ? (
         <nav aria-label="Transaction actions" className="flex flex-wrap gap-2">
           {withdrawable && (data.type === "Brokerage" || data.type === "Other") ? (
@@ -439,15 +501,8 @@ export function AccountDetailPage() {
       <Messages messages={messages} />
       <Card>
         <CardContent>
+          {/* PS10, PS11: the type, the custody, the currency and the status are in the header. */}
           <DetailGrid>
-            <DetailItem label="Type">{data.type}</DetailItem>
-            <DetailItem label="Custody">
-              <CustodyTag custodyMode={data.custodyMode} />
-            </DetailItem>
-            <DetailItem label="Currency">{data.currency}</DetailItem>
-            <DetailItem label="Status">
-              <StatusBadge status={data.status} tone={accountStatusTone(data.status)} />
-            </DetailItem>
             <DetailItem label={isCustodial(data) ? "Cash" : "Cash balance"}>{formatMoney(data.cashBalance, data.currency, places)}</DetailItem>
             {isCustodial(data) && (data.reservedCash ?? 0) !== 0 ? (
               // D69: withdrawals and orders.
@@ -671,13 +726,8 @@ export function AccountDetailPage() {
           </Card>
         )}
       </Section>
-    </Page>
+    </div>
   );
-}
-
-/** adviser-portal-page-structure PS11: the tab Overview of the account page. */
-export function AccountOverviewTab() {
-  return null;
 }
 
 /** PS12: the tab Holdings of the account page. */

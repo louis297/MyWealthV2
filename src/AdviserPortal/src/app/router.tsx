@@ -3,7 +3,13 @@ import { AdviserDetailPage } from "@/features/advisers/AdviserDetailPage";
 import { AdvisersListPage } from "@/features/advisers/AdvisersListPage";
 import { CreateAdviserPage } from "@/features/advisers/CreateAdviserPage";
 import { EditAdviserPage } from "@/features/advisers/EditAdviserPage";
-import { AccountDetailPage } from "@/features/accounts/AccountDetailPage";
+import {
+  AccountActivityTab,
+  AccountDetailPage,
+  AccountHoldingsTab,
+  AccountOverviewTab,
+  AccountSettingsTab,
+} from "@/features/accounts/AccountDetailPage";
 import { AccountsListPage } from "@/features/accounts/AccountsListPage";
 import { CreateAccountPage } from "@/features/accounts/CreateAccountPage";
 import { CreateCustomerPage } from "@/features/customers/CreateCustomerPage";
@@ -196,7 +202,16 @@ export const appRoutes: RouteObject[] = [
             element: <RoleGate allow={[roles.tenantAdmin, roles.adviser]} />,
             children: [
               { index: true, element: <AccountsListPage /> },
-              { path: ":id", element: <AccountDetailPage /> },
+              {
+                path: ":id",
+                element: <AccountDetailPage />,
+                children: [
+                  { index: true, element: <AccountOverviewTab /> },
+                  { path: "holdings", element: <AccountHoldingsTab /> },
+                  { path: "activity", element: <AccountActivityTab /> },
+                  { path: "settings", element: <AccountSettingsTab /> },
+                ],
+              },
               { path: ":id/transactions/new", element: <CreateTransactionPage /> },
               { path: ":id/transfer", element: <CreateInternalTransferPage /> },
               { path: ":id/convert", element: <CreateFxConversionPage /> },

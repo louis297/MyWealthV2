@@ -196,9 +196,10 @@ describe("AccountDetailPage", () => {
       });
 
       await screen.findByRole("heading", { name: "Everyday spending" });
-      const custody = screen.getByText("Custody", { selector: "dt" }).nextElementSibling as HTMLElement;
-      expect(custody.textContent).toBe(custodyMode);
-      expect(custody.querySelector('[data-slot="custody-tag"]') !== null).toBe(tagged);
+      // adviser-portal-page-structure PS10: the custody is in the line of the header.
+      const line = screen.getByRole("heading", { level: 1, name: "Everyday spending" }).nextElementSibling as HTMLElement;
+      expect(within(line).getByText(custodyMode)).toBeInTheDocument();
+      expect(line.querySelector('[data-slot="custody-tag"]') !== null).toBe(tagged);
     },
   );
 
@@ -214,9 +215,8 @@ describe("AccountDetailPage", () => {
     });
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
-    expect(screen.getByText("1,250.50 NZD")).toBeInTheDocument();
+    expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("Brokerage")).toBeInTheDocument();
-    expect(screen.getByText("Custody")).toBeInTheDocument();
     expect(screen.getByText("External")).toBeInTheDocument();
     expect(screen.queryByText("Forbidden")).not.toBeInTheDocument();
     expect(document.querySelector('input[type="password"]')).toBeNull();
@@ -528,7 +528,7 @@ describe("AccountDetailPage", () => {
       });
 
       expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
-      expect(screen.getByRole("link", { name: "TransferIn" })).toHaveAttribute(
+      expect(await screen.findByRole("link", { name: "TransferIn" })).toHaveAttribute(
         "href",
         `/accounts/${accountId}/transactions/new?type=TransferIn`,
       );
@@ -1873,6 +1873,7 @@ describe("AccountDetailPage deposit instructions (client-money-accounts D32)", (
     );
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
+    await screen.findByText("Deposit reference");
     expect(detailValue("Deposit reference")).toBe(reference);
     expect(screen.queryByRole("heading", { name: "Deposit instructions" })).not.toBeInTheDocument();
     expect(instructionCalls(fetchMock)).toHaveLength(0);
