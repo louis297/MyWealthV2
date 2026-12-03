@@ -1609,3 +1609,105 @@ describe("DashboardPage with the reporting currency only (net worth parts NP15)"
     expect(cellTexts(types).slice(1)).toEqual([["Bank", "6,000.00", "100.0%"]]);
   });
 });
+
+/** The two lines of the net worth card, each by its whole text, once the amounts are formatted. */
+async function cardLines() {
+  const card = await netWorthCard();
+  await waitFor(() => expect(within(card).queryAllByText(/\.00 NZD/).length).toBeGreaterThan(1));
+  return { card, lines: [...card.querySelectorAll<HTMLElement>('[data-slot="net-worth-part"]')] };
+}
+
+function withCustodyEntries(byCustodyMode: { custodyMode: string; currencies: never[]; folded: ReturnType<typeof foldOf> }[]) {
+  return { ...parts, breakdowns: { ...parts.breakdowns, byCustodyMode } };
+}
+
+describe("DashboardPage net worth card in two parts (net worth parts NP2–NP6)", () => {
+  beforeEach(stubDashboardBrowser);
+
+  it("shows funds under management and External assets under the total, each with its value and share (NP2, NP3)", async () => {
+    renderDashboard(parts);
+
+    const { card, lines } = await cardLines();
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "Funds under managementCustodial accounts2,200.00 NZD34.2%",
+      "External assetsExternal accounts · 1,200,000 JPY · 2,500.00 NZD · 1,000.00 USD4,232.00 NZD65.8%Not counting JPY",
+    ]);
+    expect(within(lines[1]).getByText("Not counting JPY")).toHaveClass("text-xs", "text-status-attention-foreground");
+    expect(within(lines[0]).getByText("2,200.00 NZD")).toHaveClass("tabular-nums");
+    const marks = lines.map((line) => line.querySelector('[data-slot="net-worth-part-mark"]'));
+    expect(marks[0]).toHaveClass("bg-primary");
+    expect(marks[1]).toHaveClass("bg-chart-2");
+    expect(marks.every((mark) => mark?.getAttribute("aria-hidden") === "true")).toBe(true);
+    // The total above them is the work first key figure.
+    expect(within(card).getByText("6,432.00 NZD")).toBeInTheDocument();
+    expect(within(card).getByText("Not counted: JPY (exchange rate too old)")).toBeInTheDocument();
+  });
+
+  it("draws the parts bar above the two lines, each part as wide as its share (NP5)", async () => {
+    renderDashboard(parts);
+
+    const { card, lines } = await cardLines();
+    const bar = card.querySelector<HTMLElement>('[data-slot="parts-bar"]');
+    expect(bar).not.toBeNull();
+    expect(bar!.compareDocumentPosition(lines[0]) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const widths = [...bar!.querySelectorAll<HTMLElement>('[data-slot="parts-bar-part"]')].map((part) => part.style.width);
+    expect(widths).toEqual(["34.2%", "65.8%"]);
+  });
+
+  it("shows Not converted and no share for an entry with nothing folded, and no part of the bar for it (NP3, NP5)", async () => {
+    renderDashboard(
+      withCustodyEntries([
+        { custodyMode: "Custodial", currencies: [], folded: foldOf(foldNzd(2200)) },
+        { custodyMode: "External", currencies: [], folded: foldOf(foldJpy(1200000)) },
+      ]),
+    );
+
+    const { card, lines } = await cardLines();
+    expect(lines[1].textContent).toBe("External assetsExternal accounts · 1,200,000 JPY" + "Not converted");
+    expect(within(lines[1]).getByText("Not converted")).toHaveClass("text-status-attention-foreground");
+    expect(card.querySelectorAll('[data-slot="parts-bar-part"]')).toHaveLength(1);
+  });
+
+  it("keeps the line of a custody mode with no entry, with None and no share (NP4)", async () => {
+    renderDashboard(withCustodyEntries([{ custodyMode: "External", currencies: [], folded: foldOf(foldNzd(2500), foldUsd(1000)) }]));
+
+    const { lines } = await cardLines();
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "Funds under managementCustodial accountsNone",
+      "External assetsExternal accounts · 2,500.00 NZD · 1,000.00 USD4,232.00 NZD65.8%",
+    ]);
+    expect(within(lines[0]).getByText("None")).toHaveClass("text-muted-foreground");
+  });
+
+  it("has no bar and no line with no entry at all, and reads as WF4 with no balances (NP4)", async () => {
+    renderDashboard(noBalances);
+
+    const card = await netWorthCard();
+    expect(await within(card).findByText("0.00 NZD")).toBeInTheDocument();
+    expect(within(card).getByText("No balances.")).toBeInTheDocument();
+    expect(card.querySelector('[data-slot="net-worth-part"]')).toBeNull();
+    expect(card.querySelector('[data-slot="parts-bar"]')).toBeNull();
+  });
+
+  it("shows no share and no bar when the total is 0 or below (NP4)", async () => {
+    renderDashboard({ ...parts, folded: { ...parts.folded, total: 0 } });
+
+    const { card, lines } = await cardLines();
+    expect(lines.map((line) => line.textContent)).toEqual([
+      "Funds under managementCustodial accounts2,200.00 NZD",
+      "External assetsExternal accounts · 1,200,000 JPY · 2,500.00 NZD · 1,000.00 USD4,232.00 NZDNot counting JPY",
+    ]);
+    expect(card.querySelector('[data-slot="parts-bar"]')).toBeNull();
+  });
+
+  it("shows the total the server sent, not the sum of the two parts (NP6)", async () => {
+    renderDashboard({ ...parts, folded: { ...parts.folded, total: 6432.01 } });
+
+    const { card, lines } = await cardLines();
+    expect(within(card).getByText("6,432.01 NZD")).toBeInTheDocument();
+    expect(lines.map((line) => within(line).getByText(/NZD$/, { selector: ".tabular-nums" }).textContent)).toEqual([
+      "2,200.00 NZD",
+      "4,232.00 NZD",
+    ]);
+  });
+});
