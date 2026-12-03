@@ -1,6 +1,6 @@
 ---
 title: Rich seed outside Development
-status: draft
+status: accepted
 phase: 3
 language: en
 owner: ""
@@ -25,7 +25,7 @@ related:
 
 The operator runs the rich seed on the VPS: `simulator --seed-rich`, then `webapi --seed-rich`. The demo tenant of the showcase then holds the same year of data a developer sees locally. Every person the seed creates signs in with one password that only the operator knows, so the data is for the owner to look at and to show, not for visitors.
 
-**Status is `draft`.** It is not a build contract. It changes rules of [rich-demo-seed.md](rich-demo-seed.md), which stays the owner of what the rich seed writes; this spec owns what is needed for the seed to run where `TestSeed` and `DevelopmentIdentitySeeder` do not.
+**Status is `accepted` (2026-12-04).** Not built yet. It changes rules of [rich-demo-seed.md](rich-demo-seed.md), which stays the owner of what the rich seed writes; this spec owns what is needed for the seed to run where `TestSeed` and `DevelopmentIdentitySeeder` do not.
 
 ---
 
@@ -56,7 +56,7 @@ It adds no script, no route, no policy and no reset. The visitors' demo ([future
 - Prices and rates: the opening price of the demo catalog, live series, the source `Seed`, and the price of a planned trade (§4.4)
 - `deploy/compose.yml` and `deploy/.env.example`: the key `RICH_SEED_PASSWORD` for `webapi`
 - Docs: the runbook step in [deployment.md](../deployment.md) §12, and the other changes of §11
-- Tests: Application.UnitTests, Application.FunctionalTests (one whole run on a database shaped like production), Simulator.Tests
+- Tests: Application.UnitTests, Application.FunctionalTests, Simulator.Tests, and one whole run on a database shaped like production that only a full run of the suite includes (§10.1)
 
 **Out**
 
@@ -230,28 +230,39 @@ Locally nothing changes: the two AppHost resources of rich-demo-seed §8.1.
 | --- | --- |
 | `tests/Application.UnitTests/RichSeeding/` | R2: the password of each environment, and a value that fails a rule. R12–R14: which series are live, the backward walk of a live series ending on its first row, the full walk of the others, the opening value of a catalog instrument with no stored row. R17: the plan prices a trade from the prices it is given |
 | `tests/Application.FunctionalTests/RichSeed/` | R3: each check, one at a time, on a database that fails it: code 1, the log names it, no row written. R5–R9: the seed base on an empty database, on a Development database (nothing written) and on a database where the operator added a client money account by hand (kept, none added) |
-| `tests/Application.FunctionalTests/RichSeed/` | One whole run at a small scale with `isDevelopment: false`, on a database shaped like production: a bootstrap SystemAdmin, no tenant, real-shaped prices for the USD, AUD, EUR and GBP instruments from 2026-01-02 with a holiday gap, rates for the thirty pairs. Then the checks of the `*Checks` classes, and: every seeded person signs in with the password of R2 and none with the Development password; the runs name the bootstrap SystemAdmin (R10); no `Seed` price lies after a live series' first row (R13); every seeded row has the source `Seed` (R16). A second run writes nothing |
+| `tests/Application.FunctionalTests/ShowcaseSeed/ShowcaseSeedWholeRunTests.cs` | The whole run of §10.1 |
 | `tests/Simulator.Tests/Seeding/SimulatorRichSeedTests.cs` | R1: a run outside Development writes what a Development run writes. R19: a missing standing account or instrument, nothing written |
 | Existing rich seed tests | Still pass. The whole run in Development is unchanged apart from the source `Seed` and the prices of the planned trades from 2026-01-01 to 2026-03-31 |
 
-The whole run on a production-shaped database is a second run of minutes in Application.FunctionalTests. It is the only test of the path the VPS takes, so it is kept.
+### 10.1 The whole run on a production-shaped database
+
+One run at a small scale with `isDevelopment: false`, on a database shaped like production: a bootstrap SystemAdmin, no tenant, real-shaped prices for the USD, AUD, EUR and GBP instruments from 2026-01-02 with a holiday gap, and rates for the thirty pairs. Then the checks of the `*Checks` classes of `RichSeed/`, and: every seeded person signs in with the password of R2 and none with the Development password; the runs name the bootstrap SystemAdmin (R10); no `Seed` price lies after a live series' first row (R13); every row the seed wrote has the source `Seed` (R16). A second run writes nothing.
+
+It is the only test of the path the VPS takes, and it takes minutes. It therefore runs **only when Application.FunctionalTests runs in full**: before the landing commit of a slice, before a push, and in CI. No partition includes it:
+
+- It lives in its own folder and namespace, `ShowcaseSeed`, and its namespace, its class name and its test names do not contain `RichSeed`, so the partition filter `FullyQualifiedName~RichSeed` does not match it.
+- `ShowcaseSeed` is no feature's partition. A change to the rich seed, to the seed base or to shared code does not add it to the partition tests, whatever a search of `tests/` for the changed types finds. `CLAUDE.md` says so.
+- It is run by name only in the commit that adds it or changes the fixture itself.
+
+What a partition run still proves, in seconds: the checks of R3 one at a time, the seed base on an empty database, and the unit tests of the password, the series and the plan. The whole run in Development stays in the `RichSeed` partition as today.
 
 ---
 
 ## 11. Changes to other docs
 
-The plan while this spec is `draft`. The other docs change when it is accepted.
+Made when this spec was accepted (2026-12-04), except [deployment.md](../deployment.md), which describes the VPS as it runs and changes with the code.
 
 | Doc | Change |
 | --- | --- |
-| [rich-demo-seed.md](rich-demo-seed.md) | Intro, §1, §2: the seed runs in any environment; a pointer here for what differs outside Development. R1: the commands also run the checks. R2: `Removed (rich-seed-outside-development R1)`. R4: the failure text of R20. R9, R10: the password of R2. R21: the advisory fee schedules of the seed base. R22: replaced by R11–R18 here. R30: the SystemAdmin of R10. §10, §11: the tests and the lock "Development only". History row |
-| [demo-tenant-seed.md](demo-tenant-seed.md) | §2 Out, R5, R9: outside Development the rich seed adds the people, the client money accounts and the safekeeping accounts. R13, §5.1: the catalog holds the opening price of each instrument |
-| [tenants.md](tenants.md) | R17: people and ledger data may be written to tenant `demo` outside Development by the rich seed only |
-| [deployment.md](../deployment.md) | §2 Out: demo data for the owner exists; for visitors it stays deferred. §5: the `RichSeed__Password` key of `webapi`. §6: the secret `RICH_SEED_PASSWORD` and where it lives. §7: a backup is taken before the rich seed. §12: an optional step after the demo seed step, with the order of §8.1. §13 item 7 |
+| [rich-demo-seed.md](rich-demo-seed.md) | Intro, §1, §2: the seed runs in any environment; a pointer here for what differs outside Development. R1: the commands also run the checks. R2: removed. R4: the restore of R20. R10: the password of R2. R16: the price of a planned trade. R21: the advisory fee schedules of the seed base. R22: removed, replaced by R11–R18 here. R30: the SystemAdmin of R10. §10, §11: the tests and the lock "Development only". A History section |
+| [demo-tenant-seed.md](demo-tenant-seed.md) | §2 Out, R5: the rich seed adds the people and the client money accounts, outside Development too. R13, §5.1: the catalog holds the opening price of each instrument, and the two simulated instruments come from the seed base |
+| [tenants.md](tenants.md) | R17: the rich seed runs the demo seed, and is the only thing that writes people and ledger data to tenant `demo` outside Development |
+| [deployment.md](../deployment.md) | **With the code, not yet made.** §2 Out: demo data for the owner exists; for visitors it stays deferred. §5: the `RichSeed__Password` key of `webapi`. §6: the secret `RICH_SEED_PASSWORD` and where it lives. §7: a backup is taken before the rich seed. §12: an optional step after the demo seed step, with the order of §8.1. §13 item 7 |
 | [future-plans.md](../future-plans.md) | §6: the rich seed runs on the showcase with a secret password; the shared logins, the guards and the reset stay open |
 | [instrument-prices.md](instrument-prices.md), [fx-rates.md](fx-rates.md) | The `Source` column also holds `Seed`, for a row the rich seed wrote |
-| [glossary.md](../glossary.md) | *Rich seed*: no longer Development only. *Demo tenant*: what it holds outside Development after the rich seed. *Demo catalog*: the opening prices. *Seed base* and *Live series*, added with this draft, lose their "draft" mark |
+| [glossary.md](../glossary.md) | *Rich seed*: no longer Development only. *Demo tenant*: what it holds outside Development after the rich seed. *Demo catalog*: the opening prices. *Seed base* and *Live series*: new rows |
 | [features/README.md](README.md) | The index row of this spec and of rich-demo-seed |
+| `CLAUDE.md` (repository root) | The partition rules: `ShowcaseSeed/` runs only in a full run (§10.1) |
 
 ---
 
@@ -269,30 +280,32 @@ Each is one behaviour: a red commit, then a green commit.
 8. The price of a planned trade from the stored prices (R17)
 9. The simulator side in any environment, with its check (R1, R19)
 10. The failure text (R20); `compose.yml` and `.env.example` (config, no test)
-11. The whole run on a production-shaped database; the docs of §11; full suite
+11. The whole run on a production-shaped database (§10.1), run by name for its red and its green; [deployment.md](../deployment.md); full suite
 
 ---
 
 ## 13. Locked in this spec
 
-Nothing is locked while the status is `draft`. The decisions it proposes:
+No new ADR.
 
-| Item | Proposal |
+| Item | Lock |
 | --- | --- |
+| Callers | The operator on the VPS and a developer locally, through `simulator --seed-rich` and `webapi --seed-rich` |
 | Switch | The argument `--seed-rich` only. No environment check and no separate "enabled" key |
-| Who can sign in | Whoever knows `RichSeed:Password`. One password for every seeded person |
+| Who can sign in | Whoever knows `RichSeed:Password`. One password for every seeded person, the TenantAdmins included |
 | What it stands on | The seed base, ensured by the platform side itself; the operator runs no other seed first |
-| Real prices | Kept. A live series gets rows only before its first real row |
-| Invented rows | Marked with the source `Seed` |
+| Real prices | Kept. A series with a row in the last seven days of the seed window is live, and gets rows only before its first real row |
+| Invented rows | Marked with the source `Seed`, in every environment |
+| Simulator accounts | The account numbers and symbols named in R19. A simulator whose standing accounts have other numbers fails the check; the seed does not read them from the simulator's settings |
 | Undo | A backup taken before the run |
+| The production-shaped run | Only in a full run of Application.FunctionalTests (§10.1) |
+| Scripts / policy | None |
 
-Open, for the review of this draft:
+Still open, not this slice ([future-plans.md](../future-plans.md) §6):
 
-- Whether the TenantAdmins should get a second password, so that a later visitors' demo can publish the Adviser and Customer password without publishing the TenantAdmin's
-- Whether seven days is the right test for a live series (R12)
-- Whether the simulator side should read its account numbers from the simulator's standing account settings instead of failing on a VPS that renamed them (R19)
-
-Not this slice: everything [future-plans.md](../future-plans.md) §6 still lists for visitors.
+- Logins for visitors: a password that may be published, and what a shared login must not do. A second password for the TenantAdmins belongs there
+- A reset of the demo tenant, nightly or by hand
+- Where the demo credentials are shown
 
 ### Found while reading
 

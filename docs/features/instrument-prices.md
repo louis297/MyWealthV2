@@ -122,7 +122,7 @@ Columns (minimum):
 | InstrumentId | int | no | FK → Instruments.Id |
 | Price | decimal(18,8) | no | In the instrument’s QuoteCurrency |
 | AsOfDate | date | no | Date the source published |
-| Source | nvarchar(50) | no | `'EODHD'` |
+| Source | nvarchar(50) | no | `'EODHD'`. `'Simulator'` on a row a market data connection wrote ([simulated-instruments.md](simulated-instruments.md)); `'Seed'` on a row the rich seed wrote (rich-seed-outside-development R16) |
 | FetchedAt | datetimeoffset | no | When the job wrote the row |
 
 No PublicId. No RowVersion. No audit columns beyond `FetchedAt`. No seed in the script — the job populates it. Development / TestAppHost uses `TestSeed` with round, obviously-fake prices (see §11).
@@ -250,3 +250,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-25 | [market-data-history.md](market-data-history.md) | R1, R5, R6, R12, §11: history from the floor date, final rows, the price read route |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R6: `storedBefore`, the read of a closed day. R7: the rows are stored whatever is closed |
+| 2026-12-04 | [rich-seed-outside-development.md](rich-seed-outside-development.md) | §6: the `Source` value `Seed` |
