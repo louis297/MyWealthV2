@@ -293,7 +293,19 @@ describe("Interest (interest-run D58–D63)", () => {
       expect(screen.getByRole("link", { name: "New rate" })).toBeInTheDocument();
       expect(within(usd).getAllByRole("link", { name: "Edit" })).toHaveLength(1);
       expect(within(usd).getAllByRole("button", { name: "Delete" })).toHaveLength(1);
-      expect(screen.getByRole("link", { name: "Interest runs" })).toBeInTheDocument();
+    });
+
+    it("shows a TenantAdmin the title Interest and the tabs Rates and Runs, Rates current, and no runs button (PS28)", async () => {
+      renderFees(feeUser(), routes, "/interest/rates", list);
+      await screen.findByRole("table", { name: "USD interest rates" });
+      expect(screen.getByRole("heading", { level: 1, name: "Interest" })).toBeInTheDocument();
+      const tabs = screen.getByRole("navigation", { name: "Interest pages" });
+      expect(within(tabs).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual([
+        ["Rates", "/interest/rates"],
+        ["Runs", "/interest/runs"],
+      ]);
+      expect(within(tabs).getByRole("link", { name: "Rates" })).toHaveAttribute("aria-current", "page");
+      expect(screen.queryByRole("link", { name: "Interest runs" })).not.toBeInTheDocument();
     });
 
     it("hides New, Edit, Delete and the runs link from an Adviser", async () => {
@@ -303,6 +315,8 @@ describe("Interest (interest-run D58–D63)", () => {
       expect(screen.queryByRole("link", { name: "Edit" })).not.toBeInTheDocument();
       expect(screen.queryByRole("button", { name: "Delete" })).not.toBeInTheDocument();
       expect(screen.queryByRole("link", { name: "Interest runs" })).not.toBeInTheDocument();
+      const tabs = screen.getByRole("navigation", { name: "Interest pages" });
+      expect(within(tabs).getAllByRole("link").map((link) => link.textContent)).toEqual(["Rates"]);
     });
 
     it("shows the in-effect sentence when a delete is refused with interest_schedule_in_effect", async () => {
@@ -398,6 +412,10 @@ describe("Interest (interest-run D58–D63)", () => {
       expect(within(table).getByText("Account closure")).toBeInTheDocument();
       expect(within(table).getAllByText("42")).toHaveLength(2);
       expect(within(table).getAllByText("96.12 NZD, 410.55 USD")).toHaveLength(2);
+      expect(screen.getByRole("heading", { level: 1, name: "Interest" })).toBeInTheDocument();
+      const tabs = screen.getByRole("navigation", { name: "Interest pages" });
+      expect(within(tabs).getByRole("link", { name: "Runs" })).toHaveAttribute("aria-current", "page");
+      expect(within(tabs).getByRole("link", { name: "Rates" })).not.toHaveAttribute("aria-current");
       expect(within(table).getAllByText("21.07 NZD, 93.40 USD")).toHaveLength(2);
       expect(within(table).getByText("1").className).toContain("text-destructive");
       expect(screen.queryByRole("button", { name: /run/i })).not.toBeInTheDocument();
