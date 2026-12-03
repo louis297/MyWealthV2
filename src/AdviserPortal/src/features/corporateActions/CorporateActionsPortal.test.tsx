@@ -10,6 +10,7 @@ import { TransactionDetailPage } from "@/features/transactions/TransactionDetail
 import { TransactionsListPage } from "@/features/transactions/TransactionsListPage";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const actionId = "aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa";
 const instrumentId = "99999999-9999-9999-9999-999999999999";
@@ -168,6 +169,14 @@ describe("Corporate actions (corporate-actions D64–D68)", () => {
         return undefined;
       };
     }
+
+    it("has numeric cells in the quantities before and after of the entitlements (adviser-portal-page-pass PP4)", async () => {
+      renderFees(feeUser(), routes, `/corporate-actions/${actionId}`, handler(action({ status: "Applied" })));
+
+      const table = await screen.findByRole("table", { name: "Entitlements" });
+      await within(table).findByText("Casey Customer");
+      expect(numericColumns(table)).toEqual(numericOnly(["Before", "After"]));
+    });
 
     it("shows the ratio sentence, who did what and the entitlements", async () => {
       renderFees(feeUser(), routes, `/corporate-actions/${actionId}`, handler(

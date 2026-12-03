@@ -2,6 +2,7 @@ import { fireEvent, screen, waitFor, within } from "@testing-library/react";
 import { beforeEach, describe, expect, it } from "vitest";
 import { CustodyMovementsPage } from "@/features/custodyMovements/CustodyMovementsPage";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const movementId = "88888888-0000-0000-0000-000000000001";
 const transferId = "99999999-0000-0000-0000-000000000001";
@@ -81,6 +82,14 @@ describe("CustodyMovementsPage (in-kind-transfers D90)", () => {
     expect(await badge(1, "Received")).toHaveAttribute("data-tone", "progress");
     expect(await badge(2, "Matched")).toHaveAttribute("data-tone", "done");
     expect(await badge(3, "Ignored")).toHaveAttribute("data-tone", "neutral");
+  });
+
+  it("has a numeric cell in the quantity (adviser-portal-page-pass PP4)", async () => {
+    renderFees(feeUser(), routes, "/custody-movements", serve([movement()]));
+
+    const table = await screen.findByRole("table", { name: "Custody movements" });
+    await within(table).findByText("VTI");
+    expect(numericColumns(table)).toEqual(numericOnly(["Quantity"]));
   });
 
   it("ignores a movement with a required note, showing the hint of its reason", async () => {

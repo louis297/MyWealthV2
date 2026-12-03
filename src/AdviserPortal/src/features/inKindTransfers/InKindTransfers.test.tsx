@@ -9,6 +9,7 @@ import { TransactionDetailPage } from "@/features/transactions/TransactionDetail
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -261,6 +262,15 @@ describe("TransfersListPage tones (adviser-portal-page-pass PP2)", () => {
   const routes = [{ path: "/transfers", element: <TransfersListPage /> }];
 
   beforeEach(() => stubBrowser("/transfers"));
+
+  it("has a numeric cell in the quantity (adviser-portal-page-pass PP4)", async () => {
+    renderFees(me, routes, "/transfers", (request) =>
+      new URL(request.url).pathname === "/api/in-kind-transfers" ? page([transfer()]) : undefined);
+
+    const table = await screen.findByRole("table", { name: "Transfers" });
+    await within(table).findByText("Waiting for approval");
+    expect(numericColumns(table)).toEqual(numericOnly(["Quantity"]));
+  });
 
   it("shows the status of each transfer as a status badge with its tone", async () => {
     const statuses = ["Requested", "Approved", "Sent", "Completed", "Rejected", "Failed", "Cancelled", "SetAside"];

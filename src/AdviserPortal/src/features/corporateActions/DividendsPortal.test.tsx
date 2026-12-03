@@ -12,6 +12,7 @@ import { reasonLabel } from "@/features/statementLines/statementLineLabels";
 import { TransactionDetailPage } from "@/features/transactions/TransactionDetailPage";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const actionId = "aaaaaaaa-1111-1111-1111-aaaaaaaaaaaa";
 const instrumentId = "99999999-9999-9999-9999-999999999999";
@@ -136,6 +137,14 @@ describe("Dividends (dividends D94–D101)", () => {
         return undefined;
       };
     }
+
+    it("has numeric cells in the shares and the amounts of the entitlements (adviser-portal-page-pass PP4)", async () => {
+      renderFees(feeUser(), routes, `/corporate-actions/${actionId}`, handler(dividend()));
+
+      const table = await screen.findByRole("table", { name: "Entitlements" });
+      await within(table).findByText("Casey Customer");
+      expect(numericColumns(table)).toEqual(numericOnly(["Shares", "Gross", "Foreign tax", "Net"]));
+    });
 
     it("shows the terms, the payment with its difference in the attention colour, the election and the entitlements", async () => {
       renderFees(feeUser(), routes, `/corporate-actions/${actionId}`, handler(dividend({ election: { ...dividend().election!, sharesReceived: 2.68 } })));

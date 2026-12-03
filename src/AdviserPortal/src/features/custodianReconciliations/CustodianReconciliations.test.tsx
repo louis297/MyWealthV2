@@ -4,6 +4,7 @@ import { CustodianReconciliationDetailPage } from "@/features/custodianReconcili
 import { CustodianReconciliationHistoryPage } from "@/features/custodianReconciliations/CustodianReconciliationHistoryPage";
 import { CustodianReconciliationOverviewPage } from "@/features/custodianReconciliations/CustodianReconciliationOverviewPage";
 import { feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const runId = "66666666-0000-0000-0000-000000000001";
 const safekeepingId = "55555555-0000-0000-0000-000000000001";
@@ -119,6 +120,15 @@ describe("CustodianReconciliationOverviewPage (in-kind-transfers D91)", () => {
 
 describe("CustodianReconciliationDetailPage (in-kind-transfers D92)", () => {
   beforeEach(() => stubBrowser(`/custodian-reconciliations/${runId}`));
+
+  it("has numeric cells in the quantities of each group (adviser-portal-page-pass PP4)", async () => {
+    renderFees(feeUser(), [{ path: "/custodian-reconciliations/:id", element: <CustodianReconciliationDetailPage /> }],
+      `/custodian-reconciliations/${runId}`, (request) =>
+        new URL(request.url).pathname === `/api/custodian-reconciliations/${runId}` ? json(run) : undefined);
+
+    const row = (await screen.findByText("BETA.SIM")).closest("tr") as HTMLElement;
+    expect(numericColumns(row.closest("table") as HTMLElement)).toEqual(numericOnly(["At the custodian", "On the platform", "Difference"]));
+  });
 
   it("groups the lines and explains the components that are not 0", async () => {
     renderFees(feeUser(), [{ path: "/custodian-reconciliations/:id", element: <CustodianReconciliationDetailPage /> }],
