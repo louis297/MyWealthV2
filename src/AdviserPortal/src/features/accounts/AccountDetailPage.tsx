@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAppSelector } from "@/app/hooks";
 import { canAccessAccounts, roles } from "@/features/session/roles";
+import { AccountInProgressSection } from "@/features/accounts/AccountInProgressSection";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { DividendReinvestmentSection } from "@/features/accounts/DividendReinvestmentSection";
 import { Link, Outlet, useNavigate, useOutletContext, useParams } from "react-router";
@@ -20,10 +21,6 @@ import {
   useReopenAccountMutation,
 } from "@/features/accounts/accountsApi";
 import { allowsManualEntry, isCustodial } from "@/features/accounts/custodyRules";
-import { AccountOrdersSection } from "@/features/orders/AccountOrdersSection";
-import { AccountWithdrawalsSection } from "@/features/withdrawals/AccountWithdrawalsSection";
-import { AccountAdjustmentRequestsSection } from "@/features/adjustmentRequests/AccountAdjustmentRequestsSection";
-import { AccountTransfersSection } from "@/features/inKindTransfers/AccountTransfersSection";
 import { withdrawalStatusLabel } from "@/features/withdrawals/withdrawalLabels";
 import { useGetWithdrawalQuery } from "@/features/withdrawals/withdrawalsApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
@@ -543,6 +540,9 @@ export function AccountOverviewTab() {
       </Card>
       {isCustodial(data) || data.valuedThrough ? <AccountValueSection account={data} decimalPlaces={places} /> : null}
       {isCustodial(data) ? (
+        <AccountInProgressSection accountId={data.id} withAdjustments={role === roles.tenantAdmin} />
+      ) : null}
+      {isCustodial(data) ? (
         <DividendReinvestmentSection
           account={data}
           canManage={canAccessAccounts(role)}
@@ -672,11 +672,6 @@ export function AccountOverviewTab() {
           </Card>
         )}
       </Section>
-      {isCustodial(data) ? <AccountOrdersSection accountId={data.id} /> : null}
-      {isCustodial(data) ? <AccountTransfersSection accountId={data.id} /> : null}
-      {isCustodial(data) ? <AccountWithdrawalsSection accountId={data.id} /> : null}
-      {/* adjustment-review D105: the account's open adjustment requests, above the activity. */}
-      {isCustodial(data) && role === roles.tenantAdmin ? <AccountAdjustmentRequestsSection accountId={data.id} /> : null}
       <Section title="Activity">
         {(transactions.data?.items.length ?? 0) === 0 ? <Muted>No activity.</Muted> : (
           <Card className="gap-0 py-0">
