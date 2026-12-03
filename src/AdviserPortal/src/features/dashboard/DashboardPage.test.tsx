@@ -106,6 +106,12 @@ const withBreakdowns = {
             liabilities: { total: 0 },
             net: 6000,
           },
+          {
+            currency: "JPY",
+            assets: { cash: 20000, holdings: 100000, total: 120000 },
+            liabilities: { total: 0 },
+            net: 120000,
+          },
         ],
       },
     ],
@@ -119,6 +125,12 @@ const withBreakdowns = {
             liabilities: { total: 0 },
             net: 6000,
           },
+          {
+            currency: "JPY",
+            assets: { cash: 20000, holdings: 100000, total: 120000 },
+            liabilities: { total: 0 },
+            net: 120000,
+          },
         ],
       },
     ],
@@ -127,7 +139,7 @@ const withBreakdowns = {
       {
         instrumentId: "dddddddd-dddd-dddd-dddd-dddddddddddd",
         symbol: "DEMO",
-        quantity: 100,
+        quantity: 1250.5,
         marketValue: 5000,
         currency: "NZD",
       },
@@ -347,8 +359,19 @@ describe("DashboardPage", () => {
       .slice(1)
       .map((row) => within(row).getAllByRole("cell")[0]?.textContent);
     expect(symbols).toEqual(["DEMO", "SMALL"]);
-    expect(within(holdings).getByText("5000")).toBeInTheDocument();
-    expect(within(holdings).getByText("40")).toBeInTheDocument();
+    // work first WF14: a market value has the decimal places of its currency, a quantity is as sent, grouped.
+    await waitFor(() => expect(within(holdings).queryByText("5,000.00")).toBeInTheDocument());
+    expect(cellTexts(holdings)).toEqual([
+      ["Symbol", "Quantity", "Market value", "Currency"],
+      ["DEMO", "1,250.5", "5,000.00", "NZD"],
+      ["SMALL", "2", "40.00", "USD"],
+    ]);
+    const [header, first] = within(holdings).getAllByRole("row");
+    for (const cell of [header.children[1], header.children[2], first.children[1], first.children[2]]) {
+      expect(cell).toHaveClass("text-right", "tabular-nums");
+    }
+    expect(header.children[0]).toHaveClass("text-left");
+    expect(header.children[3]).toHaveClass("text-left");
 
     expect(requestedUrls(fetchMock).filter((url) => url.endsWith("/net-worth"))).toEqual(["http://localhost:3000/api/net-worth"]);
     const request = fetchMock.mock.calls[0][0] as Request;
@@ -364,8 +387,13 @@ describe("DashboardPage", () => {
     const section = heading.closest("section");
     expect(section).not.toBeNull();
     expect(within(section!).getByText("Brokerage")).toBeInTheDocument();
-    expect(within(section!).getByText("NZD")).toBeInTheDocument();
-    expect(within(section!).getByText("6000")).toBeInTheDocument();
+    // work first WF14: an amount of the Net list is written by formatMoney, the amount and then the code.
+    await waitFor(() => expect(within(section!).queryByText("6,000.00 NZD")).toBeInTheDocument());
+    expect(cellTexts(within(section!).getByRole("table"))).toEqual([
+      ["Type", "Net"],
+      ["Brokerage", "6,000.00 NZD120,000 JPY"],
+    ]);
+    expect(within(section!).getByText("6,000.00 NZD").closest("td")).toHaveClass("text-left");
   });
 
   it("links each customer to their detail and shows that customer's net", async () => {
@@ -375,8 +403,9 @@ describe("DashboardPage", () => {
     expect(link).toHaveAttribute("href", `/customers/${customerId}`);
 
     const row = screen.getByRole("row", { name: /Amy Able/ });
-    expect(within(row).getByText("NZD")).toBeInTheDocument();
-    expect(within(row).getByText("6000")).toBeInTheDocument();
+    await waitFor(() => expect(within(row).queryByText("6,000.00 NZD")).toBeInTheDocument());
+    expect([...row.children].map((cell) => cell.textContent)).toEqual(["Amy Able", "6,000.00 NZD120,000 JPY"]);
+    expect(within(row).getByText("6,000.00 NZD").closest("td")).toHaveClass("text-left");
 
     fireEvent.click(link);
     expect(router.state.location.pathname).toBe(`/customers/${customerId}`);
@@ -384,23 +413,35 @@ describe("DashboardPage", () => {
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
-  it("shows funds under management and external assets per currency below the totals", async () => {
+  it("shows funds under management and external assets per currency under By currency and above By customer (D24, WF14)", async () => {
     renderDashboard(withCustodyModes);
 
     const managedHeading = await screen.findByRole("heading", { name: "Funds under management" });
     const managed = managedHeading.closest("section")!;
-    const managedNzd = within(managed).getByRole("row", { name: /NZD/ });
-    expect(within(managedNzd).getByText("6000")).toBeInTheDocument();
+    await waitFor(() => expect(within(managed).queryByText("6,000.00")).toBeInTheDocument());
+    expect(cellTexts(within(managed).getByRole("table"))).toEqual([
+      ["Currency", "Assets"],
+      ["NZD", "6,000.00"],
+    ]);
+    const [managedHeader, managedNzd] = within(managed).getAllByRole("row");
+    expect(managedHeader.children[1]).toHaveClass("text-right", "tabular-nums");
+    expect(managedNzd.children[1]).toHaveClass("text-right", "tabular-nums");
     expect(within(managed).queryByText("USD")).not.toBeInTheDocument();
 
     const externalHeading = screen.getByRole("heading", { name: "External assets" });
     const external = externalHeading.closest("section")!;
-    expect(within(within(external).getByRole("row", { name: /NZD/ })).getByText("2500")).toBeInTheDocument();
-    expect(within(within(external).getByRole("row", { name: /USD/ })).getByText("800")).toBeInTheDocument();
+    expect(cellTexts(within(external).getByRole("table"))).toEqual([
+      ["Currency", "Assets"],
+      ["NZD", "2,500.00"],
+      ["USD", "800.00"],
+    ]);
 
-    const totals = screen.getAllByRole("table")[0];
+    const totals = screen.getByRole("table", { name: "By currency" });
     const byCustomer = screen.getByRole("heading", { name: "By customer" });
+    const chart = screen.getByRole("heading", { name: "Funds under management over time" });
     expect(totals.compareDocumentPosition(managedHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    // The chart is no longer between the two figures and By customer.
+    expect(chart.compareDocumentPosition(totals) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(managedHeading.compareDocumentPosition(externalHeading) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(externalHeading.compareDocumentPosition(byCustomer) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(screen.queryByText(/has not checked/)).not.toBeInTheDocument();
@@ -419,7 +460,7 @@ describe("DashboardPage", () => {
     expect(within(managed).getByText("None.")).toBeInTheDocument();
     expect(within(managed).queryByRole("row")).not.toBeInTheDocument();
     const external = screen.getByRole("heading", { name: "External assets" }).closest("section")!;
-    expect(within(external).getByText("2500")).toBeInTheDocument();
+    await waitFor(() => expect(within(external).queryByText("2,500.00")).toBeInTheDocument());
   });
 });
 
@@ -778,6 +819,118 @@ describe("DashboardPage By currency, not converted and total (work first WF11–
       ["USD", "300.00", "500.00", "800.00", "1,385.60", "100.0%"],
       ["Total at today's rates", "1,385.60", ""],
     ]);
+  });
+});
+
+describe("DashboardPage layout (work first WF1, WF5, WF15)", () => {
+  beforeEach(() => {
+    stubDashboardBrowser();
+    localStorage.clear();
+  });
+
+  const alone = [{ path: "/dashboard", element: <DashboardPage /> }];
+  const lists = ["/in-kind-transfers", "/custody-movements", "/adjustment-requests"];
+
+  const serve: Handler = (request) => {
+    const path = new URL(request.url).pathname.replace(/^\/api/, "");
+    if (path === "/net-worth") {
+      return json({ ...worked, breakdowns: { ...withBreakdowns.breakdowns, byCustodyMode: withCustodyModes.breakdowns.byCustodyMode } });
+    }
+    if (path === "/net-worth/funds-under-management") {
+      return json(series);
+    }
+    return lists.includes(path) ? json({ items: [], page: 1, pageSize: 1, totalCount: 1 }) : undefined;
+  };
+
+  /** The parts of the page, by a text each has, in the order they are in the document. */
+  async function partsInOrder() {
+    await screen.findByRole("heading", { name: "By customer" });
+    await screen.findByRole("heading", { name: "Funds under management over time" });
+    const parts: [string, Element | null][] = [
+      ["Dashboard", screen.queryByRole("heading", { name: "Dashboard" })],
+      ["Waiting for someone", screen.queryByRole("heading", { name: "Waiting for someone" })],
+      ["Total net worth", screen.queryByText("Total net worth")],
+      ["Funds under management over time", screen.queryByRole("heading", { name: "Funds under management over time" })],
+      ["By currency", screen.queryByRole("heading", { name: "By currency" })],
+      ["Funds under management", screen.queryByRole("heading", { name: "Funds under management" })],
+      ["External assets", screen.queryByRole("heading", { name: "External assets" })],
+      ["By customer", screen.queryByRole("heading", { name: "By customer" })],
+      ["By account type", screen.queryByRole("heading", { name: "By account type" })],
+      ["Top holdings", screen.queryByRole("heading", { name: "Top holdings" })],
+    ];
+    return parts
+      .filter((part): part is [string, Element] => part[1] !== null)
+      .sort(([, a], [, b]) => (a.compareDocumentPosition(b) & Node.DOCUMENT_POSITION_FOLLOWING ? -1 : 1))
+      .map(([name]) => name);
+  }
+
+  const card = (element: Element | null) => element?.closest('[data-slot="card"]') ?? null;
+
+  it("shows a TenantAdmin the parts of the page in the order of the spec, with no recent activity (WF1, WF5)", async () => {
+    renderFees(feeUser(), alone, "/dashboard", serve);
+
+    expect(await partsInOrder()).toEqual([
+      "Dashboard",
+      "Waiting for someone",
+      "Total net worth",
+      "Funds under management over time",
+      "By currency",
+      "Funds under management",
+      "External assets",
+      "By customer",
+      "By account type",
+      "Top holdings",
+    ]);
+    expect(screen.queryByText(/recent activity/i)).not.toBeInTheDocument();
+  });
+
+  it("holds the panel, the net worth card and the chart in one row, each a card (WF1, WF5)", async () => {
+    renderFees(feeUser(), alone, "/dashboard", serve);
+    await partsInOrder();
+
+    const panel = card(screen.getByRole("heading", { name: "Waiting for someone" }));
+    const netWorthCard = card(screen.getByText("Total net worth"));
+    const chart = card(screen.getByRole("heading", { name: "Funds under management over time" }));
+    expect(chart).not.toBeNull();
+    expect(panel).not.toBe(chart);
+    expect(netWorthCard).not.toBe(chart);
+    const row = chart!.parentElement!;
+    expect([...row.children]).toEqual([panel, netWorthCard, chart]);
+    // By currency is under the row, not in it.
+    expect(row.contains(screen.getByRole("heading", { name: "By currency" }))).toBe(false);
+  });
+
+  it("holds the net worth card and the chart in the first row of an Adviser, who has no panel (WF8)", async () => {
+    renderFees(adviser(), alone, "/dashboard", serve);
+
+    expect(await partsInOrder()).toEqual([
+      "Dashboard",
+      "Total net worth",
+      "Funds under management over time",
+      "By currency",
+      "Funds under management",
+      "External assets",
+      "By customer",
+      "By account type",
+      "Top holdings",
+    ]);
+    const chart = card(screen.getByRole("heading", { name: "Funds under management over time" }));
+    expect(chart).not.toBeNull();
+    expect([...chart!.parentElement!.children]).toEqual([card(screen.getByText("Total net worth")), chart]);
+  });
+
+  it.each([
+    ["a TenantAdmin", feeUser(), ["/adjustment-requests", "/currencies", "/custody-movements", "/in-kind-transfers", "/net-worth", "/net-worth/funds-under-management"]],
+    ["an Adviser", adviser(), ["/currencies", "/net-worth", "/net-worth/funds-under-management"]],
+  ])("reads net worth, the series, the currencies and the counts of %s, and nothing else (WF15)", async (_who, me, expected) => {
+    const { requests } = renderFees(me, alone, "/dashboard", serve);
+    await partsInOrder();
+    await screen.findByText("8,645.60 NZD");
+
+    const paths = requests.map((request) => new URL(request.url).pathname.replace(/^\/api/, ""));
+    expect([...new Set(paths)].sort()).toEqual(expected);
+    expect(paths).toHaveLength(expected.length);
+    expect(requests.every((request) => request.method === "GET")).toBe(true);
   });
 });
 
