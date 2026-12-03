@@ -269,9 +269,14 @@ function itemLabel(node: ReactNode): string {
   return "";
 }
 
+/** The items of a select, also those inside a SelectGroup (adviser-portal-page-structure PS32). */
 function readItems(children: ReactNode) {
   const items: { label: string; value: string | null }[] = [];
   Children.forEach(children, (child) => {
+    if (isValidElement<{ children?: ReactNode }>(child) && child.type === SelectGroup) {
+      items.push(...readItems(child.props.children));
+      return;
+    }
     if (!isValidElement<{ value?: string | null; children?: ReactNode }>(child) || child.type !== SelectItem) {
       return;
     }
@@ -284,8 +289,11 @@ function readItems(children: ReactNode) {
   return items;
 }
 
-function withNullEmpty(children: ReactNode) {
+function withNullEmpty(children: ReactNode): ReactNode {
   return Children.map(children, (child) => {
+    if (isValidElement<{ children?: ReactNode }>(child) && child.type === SelectGroup) {
+      return cloneElement(child, {}, withNullEmpty(child.props.children));
+    }
     if (!isValidElement<{ value?: string | null }>(child) || child.type !== SelectItem) {
       return child;
     }
@@ -294,6 +302,11 @@ function withNullEmpty(children: ReactNode) {
     }
     return child;
   });
+}
+
+/** Whether the items of a select are in groups, each a SelectGroup with its label (PS32). */
+function hasGroups(children: ReactNode) {
+  return Children.toArray(children).some((child) => isValidElement(child) && child.type === SelectGroup);
 }
 
 export function SelectField({
@@ -333,7 +346,7 @@ export function SelectField({
           <SelectValue />
         </SelectTrigger>
         <SelectContent alignItemWithTrigger={false}>
-          <SelectGroup>{withNullEmpty(children)}</SelectGroup>
+          {hasGroups(children) ? withNullEmpty(children) : <SelectGroup>{withNullEmpty(children)}</SelectGroup>}
         </SelectContent>
       </Select>
     </Field>
