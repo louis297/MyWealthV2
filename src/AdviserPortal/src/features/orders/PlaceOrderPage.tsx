@@ -1,8 +1,9 @@
 import { type FormEvent, useEffect, useState } from "react";
-import { useNavigate, useParams } from "react-router";
+import { Link, useNavigate, useParams } from "react-router";
+import { cn } from "cn";
 import { Messages, Muted, Page, PageHeading, SegmentedField, TextField } from "@/components/portal";
-import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
+import { Button, buttonVariants } from "@/components/ui/button";
+import { Card, CardContent, CardFooter } from "@/components/ui/card";
 import { useGetAccountHoldingsQuery, useGetAccountQuery } from "@/features/accounts/accountsApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { useGetInstrumentsQuery } from "@/features/instruments/instrumentsApi";
@@ -149,7 +150,7 @@ export function PlaceOrderPage() {
       <FieldError messages={fields.accountid} />
       <Card>
         <CardContent>
-          <form className="flex flex-col gap-4" onSubmit={(event: FormEvent) => { event.preventDefault(); setReviewing(true); }}>
+          <form id="place-order-form" className="flex flex-col gap-4" onSubmit={(event: FormEvent) => { event.preventDefault(); setReviewing(true); }}>
             <SegmentedField id="order-side" label="Side" value={side} options={sides}
               onChange={(next) => change(() => { setSide(next); setInstrumentId(""); setSearch(""); })} />
             <InstrumentField rows={rows} text={search} onTextChange={setSearch} value={instrumentId}
@@ -169,11 +170,31 @@ export function PlaceOrderPage() {
             <TextField id="order-memo" label="Memo" value={memo} maxLength={200}
               onChange={(event) => { setMemo(event.target.value); setReviewing(false); }} />
             <FieldError messages={fields.memo} />
-            <Button type="submit" variant="outline" disabled={!preview}>
-              Review
-            </Button>
           </form>
         </CardContent>
+        <CardFooter className="flex-wrap justify-between gap-3 border-t">
+          <p className="text-sm">
+            {preview && chosen ? (
+              // adviser-portal-place-order PO8: the order in words, with the estimate the preview sentence opens with.
+              <>
+                {`${side} `}
+                <strong className="font-semibold">{`${Number(quantity)} ${chosen.symbol}`}</strong>
+                {", about "}
+                <strong className="font-semibold tabular-nums">
+                  {formatMoney(preview.estimatedGross, preview.currency, places(preview.currency) ?? 2)}
+                </strong>
+              </>
+            ) : null}
+          </p>
+          <div className="flex items-center gap-2">
+            <Link to={`/accounts/${accountId}`} className={cn(buttonVariants({ variant: "ghost" }))}>
+              Cancel
+            </Link>
+            <Button type="submit" form="place-order-form" disabled={!preview}>
+              Review order
+            </Button>
+          </div>
+        </CardFooter>
       </Card>
       {reviewing && preview ? (
         <Card>
