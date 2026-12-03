@@ -11,7 +11,7 @@ namespace MyWealthV2.Application.FunctionalTests.RichSeed;
 
 using static TestApp;
 
-// rich-demo-seed R2, R4: Development only, and once per database.
+// rich-demo-seed R4: once per database. The checks before the first write are RichSeedChecksTests.
 [Parallelizable]
 public class RichSeedRunTests : TestBase
 {
@@ -22,18 +22,6 @@ public class RichSeedRunTests : TestBase
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         await DevelopmentIdentitySeeder.SeedFirmsAsync(scope.ServiceProvider, CancellationToken.None);
         await TestSeed.SeedAsync(scope.ServiceProvider, CancellationToken.None);
-    }
-
-    [Test]
-    public async Task OutsideDevelopment_WritesNothing()
-    {
-        var before = await PeopleAsync();
-
-        var result = await RichSeedRunner.RunAsync(
-            FunctionalTestSetup.WebApiServices, isDevelopment: false, CancellationToken.None);
-
-        result.ShouldBe(RichSeedResult.NotDevelopment);
-        (await PeopleAsync()).ShouldBe(before);
     }
 
     [Test]

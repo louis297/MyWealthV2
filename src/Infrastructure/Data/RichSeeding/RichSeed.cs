@@ -61,6 +61,13 @@ public static class RichSeed
             }
 
             settings ??= RichSeedSettings.From(services.GetRequiredService<IConfiguration>());
+            var checks = await RichSeedChecks.RunAsync(
+                services, isDevelopment, settings, SeedWindow.StartingAt(services.GetRequiredService<TimeProvider>().GetUtcNow()).RunDay,
+                cancellationToken);
+            if (!checks.Passed)
+            {
+                return RichSeedResult.Failed;
+            }
             logger.LogInformation("Rich seed: seed {Seed}, scale {Scale}", settings.Seed, settings.Scale);
 
             var password = await PasswordAsync(services, settings, isDevelopment, cancellationToken);
