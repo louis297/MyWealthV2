@@ -8,6 +8,7 @@ import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { filterBar } from "@/test/fieldWidths";
 
 const settlementId = "55555555-0000-0000-0000-000000000001";
 const orderId = "99999999-0000-0000-0000-000000000001";
@@ -109,6 +110,13 @@ describe("TradeSettlementsListPage (trade-settlement D76)", () => {
     expect(numericColumns(screen.getByRole("table", { name: "Trade settlements" }))).toEqual(numericOnly(["Trades"]));
   });
 
+  it("has its status filter standard in the filter bar (adviser-portal-control-widths CW3)", async () => {
+    renderFees(me, routes, "/trade-settlements", (request) =>
+      new URL(request.url).pathname === "/api/trade-settlements" ? page([]) : undefined);
+
+    await screen.findByLabelText("Status");
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
+  });
   it("filters by a status", async () => {
     const { requests } = renderFees(me, routes, "/trade-settlements", (request) =>
       new URL(request.url).pathname === "/api/trade-settlements" ? page([settlement({ status: "Disputed" })]) : undefined);

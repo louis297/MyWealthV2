@@ -13,6 +13,7 @@ import {
   payoutOnOutsideDate,
   reversalOfDepositOnOutsideDate,
 } from "@/test/outsideDate";
+import { filterBar } from "@/test/fieldWidths";
 
 const transactionId = "dddddddd-dddd-dddd-dddd-dddddddddddd";
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -212,6 +213,12 @@ describe("TransactionsListPage", () => {
     expect(await screen.findByText("-50.00 NZD, 50.00 NZD")).toBeInTheDocument();
   });
 
+  it("has Account and Customer, which take an id, long in the filter bar (adviser-portal-control-widths CW3)", async () => {
+    renderList(user());
+
+    await screen.findByLabelText("Account");
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: { Account: "long", Customer: "long" } });
+  });
   it("uses the same unscoped list for an Adviser", async () => {
     const { fetchMock } = renderList(user({ role: "adviser", name: "Sam Reed" }));
 
