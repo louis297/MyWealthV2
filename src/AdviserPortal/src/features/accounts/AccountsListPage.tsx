@@ -20,6 +20,7 @@ import { useGetAccountsQuery } from "@/features/accounts/accountsApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 import { Pager } from "@/shared/components/Pager";
+import { accountStatusTone } from "@/features/accounts/accountStatus";
 
 /** adviser-portal-accounts-list "Filters": Status opens on Open; All sends no status. */
 const statuses = ["Open", "Closed", "All"] as const;
@@ -212,7 +213,7 @@ export function AccountsListPage() {
                     ) : null}
                   </TableCell>
                   <TableCell>
-                    <StatusBadge status={item.status} />
+                    <StatusBadge status={item.status} tone={accountStatusTone(item.status)} />
                   </TableCell>
                 </TableRow>
               ))}

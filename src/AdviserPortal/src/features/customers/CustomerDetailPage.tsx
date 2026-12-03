@@ -25,6 +25,8 @@ import {
 } from "@/features/customers/customersApi";
 import { Pager } from "@/shared/components/Pager";
 import { cn } from "cn";
+import { personStatusTone } from "@/shared/status/personStatus";
+import { accountStatusTone } from "@/features/accounts/accountStatus";
 
 function isStatus(error: unknown, status: number) {
   return typeof error === "object" && error !== null && "status" in error && error.status === status;
@@ -101,7 +103,7 @@ export function CustomerDetailPage() {
           <DetailGrid>
             <DetailItem label="Email">{data.email}</DetailItem>
             <DetailItem label="Status">
-              <StatusBadge status={data.status} />
+              <StatusBadge status={data.status} tone={personStatusTone(data.status)} />
             </DetailItem>
             <DetailItem label="Created">{data.created.slice(0, 10)}</DetailItem>
             <DetailItem label="Id">{data.id}</DetailItem>
@@ -143,7 +145,7 @@ export function CustomerDetailPage() {
                       <TableCell>{item.currency}</TableCell>
                       <TableCell>{item.cashBalance}</TableCell>
                       <TableCell>
-                        <StatusBadge status={item.status} />
+                        <StatusBadge status={item.status} tone={accountStatusTone(item.status)} />
                       </TableCell>
                     </TableRow>
                   ))}

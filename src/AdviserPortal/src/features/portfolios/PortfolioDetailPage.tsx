@@ -1,6 +1,6 @@
 import { type FormEvent, useRef, useState } from "react";
 import { Link, useParams } from "react-router";
-import { ConflictNotice, DetailGrid, DetailItem, Messages, Muted, Page, PageHeading, recordLinkClass, Section, SelectField, TextField } from "@/components/portal";
+import { ConflictNotice, DetailGrid, DetailItem, Messages, Muted, Page, PageHeading, recordLinkClass, Section, SelectField, StatusBadge, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -8,6 +8,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useGetInstrumentsQuery } from "@/features/instruments/instrumentsApi";
 import { problemCode, staleRowVersion } from "@/shared/api/problem";
 import {
+  portfolioStatusTone,
   useDisablePortfolioMutation,
   useGetAssignedAccountsQuery,
   useGetPortfolioQuery,
@@ -257,7 +258,9 @@ export function PortfolioDetailPage() {
         <CardContent>
           <DetailGrid>
             <DetailItem label="Base currency">{data.baseCurrency}</DetailItem>
-            <DetailItem label="Status">{data.isActive ? "Active" : "Inactive"}</DetailItem>
+            <DetailItem label="Status">
+              <StatusBadge status={data.isActive ? "Active" : "Inactive"} tone={portfolioStatusTone(data.isActive)} />
+            </DetailItem>
           </DetailGrid>
         </CardContent>
       </Card>

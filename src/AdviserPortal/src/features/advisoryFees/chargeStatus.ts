@@ -17,6 +17,14 @@ export function chargeStatus(
 }
 
 /** adviser-portal-page-pass "Tones": an unpaid charge is collected when cash arrives, so nobody has to act. */
-export function chargeStatusTone(_status: ChargeStatus): StatusTone {
-  return "neutral";
+export function chargeStatusTone(status: ChargeStatus): StatusTone {
+  switch (status) {
+    case "Paid":
+      return "done";
+    case "Part paid":
+    case "Unpaid":
+      return "progress";
+    default:
+      return "neutral";
+  }
 }

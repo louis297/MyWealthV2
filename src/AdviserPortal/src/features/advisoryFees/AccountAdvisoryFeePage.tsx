@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { CheckField, Muted, Page, PageHeading, recordLinkClass, Section } from "@/components/portal";
+import { CheckField, Muted, Page, PageHeading, recordLinkClass, Section, StatusBadge } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetAccountQuery } from "@/features/accounts/accountsApi";
@@ -8,7 +8,7 @@ import { isCustodial } from "@/features/accounts/custodyRules";
 import { AdvisoryFeeDays } from "@/features/advisoryFees/AdvisoryFeeDays";
 import { useGetAdvisoryFeeChargesQuery } from "@/features/advisoryFees/advisoryFeesApi";
 import { AdvisoryFeeSummary, useAdvisoryFeeRates } from "@/features/advisoryFees/AdvisoryFeeSection";
-import { chargeStatus } from "@/features/advisoryFees/chargeStatus";
+import { chargeStatus, chargeStatusTone } from "@/features/advisoryFees/chargeStatus";
 import { isNotFound } from "@/features/advisoryFees/problems";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { useGetAccountPortfolioQuery } from "@/features/portfolios/portfoliosApi";
@@ -68,7 +68,9 @@ function Charges({ account, decimalPlaces }: { account: Account; decimalPlaces: 
                       {money(charge.unpaidAmount)}
                     </span>
                   </TableCell>
-                  <TableCell>{chargeStatus(charge)}</TableCell>
+                  <TableCell>
+                    <StatusBadge status={chargeStatus(charge)} tone={chargeStatusTone(chargeStatus(charge))} />
+                  </TableCell>
                 </TableRow>
               ))}
             </TableBody>

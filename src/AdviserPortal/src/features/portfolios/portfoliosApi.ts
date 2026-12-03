@@ -205,6 +205,6 @@ export const {
 } = portfoliosApi;
 
 /** adviser-portal-page-pass "Tones": the tone of a portfolio's status. */
-export function portfolioStatusTone(_isActive: boolean): StatusTone {
-  return "neutral";
+export function portfolioStatusTone(isActive: boolean): StatusTone {
+  return isActive ? "done" : "neutral";
 }

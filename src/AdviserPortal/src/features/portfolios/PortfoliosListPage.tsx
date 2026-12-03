@@ -1,9 +1,9 @@
 import { Link, useSearchParams } from "react-router";
-import { Muted, Page, PageHeading, recordLinkClass } from "@/components/portal";
+import { Muted, Page, PageHeading, recordLinkClass, StatusBadge } from "@/components/portal";
 import { buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useGetPortfoliosQuery } from "@/features/portfolios/portfoliosApi";
+import { portfolioStatusTone, useGetPortfoliosQuery } from "@/features/portfolios/portfoliosApi";
 import { Pager } from "@/shared/components/Pager";
 import { cn } from "cn";
 
@@ -44,7 +44,9 @@ export function PortfoliosListPage() {
                       </Link>
                     </TableCell>
                     <TableCell>{item.baseCurrency}</TableCell>
-                    <TableCell>{item.isActive ? "Active" : "Inactive"}</TableCell>
+                    <TableCell>
+                      <StatusBadge status={item.isActive ? "Active" : "Inactive"} tone={portfolioStatusTone(item.isActive)} />
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

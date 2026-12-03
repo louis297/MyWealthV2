@@ -60,6 +60,7 @@ import { AdvisoryFeeSection } from "@/features/advisoryFees/AdvisoryFeeSection";
 import { availableBelowZeroLine } from "@/features/advisoryFees/advisoryFeeText";
 import { useGetAccountClosureQuery } from "@/features/advisoryFees/advisoryFeesApi";
 import { cn } from "cn";
+import { accountStatusTone } from "@/features/accounts/accountStatus";
 
 function isStatus(error: unknown, status: number) {
   return typeof error === "object" && error !== null && "status" in error && error.status === status;
@@ -454,7 +455,7 @@ export function AccountDetailPage() {
             <DetailItem label="Custody">{data.custodyMode}</DetailItem>
             <DetailItem label="Currency">{data.currency}</DetailItem>
             <DetailItem label="Status">
-              <StatusBadge status={data.status} />
+              <StatusBadge status={data.status} tone={accountStatusTone(data.status)} />
             </DetailItem>
             <DetailItem label={isCustodial(data) ? "Cash" : "Cash balance"}>{data.cashBalance}</DetailItem>
             {isCustodial(data) && (data.reservedCash ?? 0) !== 0 ? (

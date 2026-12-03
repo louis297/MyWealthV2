@@ -11,8 +11,6 @@ const sources = import.meta.glob<string>(["./features/**/*.tsx", "!./features/**
 
 /** The feature folders the page pass has not reached yet. Each pass removes its folders. */
 const notPassedYet = [
-  "accountValuation",
-  "accounts",
   "adjustmentRequests",
   "advisers",
   "advisoryFees",
@@ -20,16 +18,12 @@ const notPassedYet = [
   "corporateActions",
   "custodianReconciliations",
   "custodyMovements",
-  "customers",
   "fees",
   "inKindTransfers",
   "interest",
   "ledgerCheck",
   "migrationBatches",
-  "nominatedBankAccounts",
   "periodClose",
-  "portfolios",
-  "profile",
   "rebalances",
   "statementLines",
   "tradeSettlements",
