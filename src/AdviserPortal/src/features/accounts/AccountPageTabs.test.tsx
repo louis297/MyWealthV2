@@ -346,3 +346,56 @@ describe("the tabs Valuation and Advisory fee (PS14)", () => {
     expect(screen.queryByRole("link", { name: "Value on a day" })).not.toBeInTheDocument();
   });
 });
+
+describe("the tab Settings (PS15, PS6)", () => {
+  const instructions = {
+    accountId,
+    bankName: "ANZ",
+    accountName: "Client money",
+    accountNumber: "06-0123-0456789-00",
+    reference: "K7M3Q9PXB",
+    currency: "USD",
+  };
+  const withSettings: Handler = (request) => {
+    const route = path(request);
+    if (route === `/accounts/${accountId}/deposit-instructions`) {
+      return json(instructions);
+    }
+    if (route === "/portfolios") {
+      return page([]);
+    }
+    return serve(account())(request);
+  };
+
+  it("holds Portfolio, Dividends and Deposit instructions, in this order", async () => {
+    stubBrowser(`/accounts/${accountId}/settings`);
+    renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}/settings`, withSettings);
+
+    const deposit = await screen.findByRole("heading", { name: "Deposit instructions" });
+    const portfolio = await screen.findByRole("heading", { name: "Portfolio" });
+    const dividends = screen.getByRole("heading", { name: "Dividends" });
+    expect(Boolean(portfolio.compareDocumentPosition(dividends) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(Boolean(dividends.compareDocumentPosition(deposit) & Node.DOCUMENT_POSITION_FOLLOWING)).toBe(true);
+    expect(currentTab()).toEqual(["Settings"]);
+    expect(screen.queryByText("Cash", { selector: "dt" })).not.toBeInTheDocument();
+  });
+
+  it("has neither Portfolio, Dividends nor Deposit instructions on Overview", async () => {
+    stubBrowser(`/accounts/${accountId}`);
+    renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`, withSettings);
+
+    expect(await screen.findByRole("heading", { name: "In progress" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Portfolio" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Dividends" })).not.toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Deposit instructions" })).not.toBeInTheDocument();
+  });
+
+  it("opens the first tab for an External account, which has no Settings (PS6)", async () => {
+    stubBrowser(`/accounts/${accountId}/settings`);
+    const { router } = renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}/settings`, serve(external));
+
+    await screen.findByRole("heading", { level: 1, name: "Everyday spending" });
+    await waitFor(() => expect(router.state.location.pathname).toBe(`/accounts/${accountId}`));
+    expect(currentTab()).toEqual(["Overview"]);
+  });
+});
