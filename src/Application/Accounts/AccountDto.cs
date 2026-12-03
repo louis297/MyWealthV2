@@ -94,7 +94,7 @@ public sealed class AccountDto
         Id = account.PublicId,
         TenantId = tenant.PublicId,
         CustomerId = customer.PublicId,
-        CustomerName = string.Empty,
+        CustomerName = customer.Name,
         Name = account.Name,
         Type = account.Type.ToString(),
         CustodyMode = account.CustodyMode.ToString(),
