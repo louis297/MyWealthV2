@@ -173,6 +173,9 @@ describe("CustomerDetailPage", () => {
       if (url.includes("/api/accounts") && method === "GET") {
         return json({ items: [account], page: 1, pageSize: 20, totalCount: 1 });
       }
+      if (url.includes("/currencies") && method === "GET") {
+        return json([{ code: "NZD", name: "New Zealand dollar", decimalPlaces: 2, isActive: true }]);
+      }
       if (url.endsWith(`/users/customers/${customerId}/net-worth`) && method === "GET") {
         return json(emptyNetWorth);
       }
@@ -187,7 +190,8 @@ describe("CustomerDetailPage", () => {
       "href",
       `/accounts/${accountId}`,
     );
-    expect(screen.getByText("1250.5")).toBeInTheDocument();
+    // adviser-portal-page-pass PP6: the table has a Currency column, so the cash balance has no code.
+    expect(await screen.findByText("1,250.50")).toBeInTheDocument();
     expect(screen.getByText("Bank")).toBeInTheDocument();
     expect(screen.getByRole("columnheader", { name: "Custody" })).toBeInTheDocument();
     expect(screen.getByRole("cell", { name: "External" })).toBeInTheDocument();

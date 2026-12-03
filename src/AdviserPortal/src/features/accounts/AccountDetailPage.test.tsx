@@ -193,7 +193,7 @@ describe("AccountDetailPage", () => {
     });
 
     expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
-    expect(screen.getByText("1250.5")).toBeInTheDocument();
+    expect(screen.getByText("1,250.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("Brokerage")).toBeInTheDocument();
     expect(screen.getByText("Custody")).toBeInTheDocument();
     expect(screen.getByText("External")).toBeInTheDocument();
@@ -204,7 +204,7 @@ describe("AccountDetailPage", () => {
     expect(within(holdings).getByText("DEMO")).toBeInTheDocument();
     expect(within(holdings).getByText("Demo Fund")).toBeInTheDocument();
     expect(within(holdings).getByText("100")).toBeInTheDocument();
-    expect(within(holdings).getByText("5000")).toBeInTheDocument();
+    expect(within(holdings).getByText("5,000.00")).toBeInTheDocument();
     expect(within(holdings).getByText("NZD")).toBeInTheDocument();
 
     const requests = fetchMock.mock.calls.map(([input]) => input).filter((input): input is Request => input instanceof Request);
@@ -301,7 +301,7 @@ describe("AccountDetailPage", () => {
       </Provider>,
     );
 
-    expect(await screen.findByText("1250.5")).toBeInTheDocument();
+    expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("100")).toBeInTheDocument();
     const buy = screen.getByRole("link", { name: "Buy" });
     expect(buy).toHaveAttribute("href", `/accounts/${accountId}/transactions/new?type=Buy`);
@@ -322,7 +322,7 @@ describe("AccountDetailPage", () => {
     );
     expect(screen.getByText("0.5")).toBeInTheDocument();
     expect(screen.getByText("150")).toBeInTheDocument();
-    expect(screen.queryByText("1250.5")).not.toBeInTheDocument();
+    expect(screen.queryByText("1,250.50 NZD")).not.toBeInTheDocument();
     expect(screen.queryByText("100")).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
     expect(document.querySelector('input[type="password"]')).toBeNull();
@@ -411,7 +411,7 @@ describe("AccountDetailPage", () => {
       </Provider>,
     );
 
-    expect(await screen.findByText("1250.5")).toBeInTheDocument();
+    expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("100")).toBeInTheDocument();
     fireEvent.click(screen.getByRole("link", { name: "Sell" }));
 
@@ -427,7 +427,7 @@ describe("AccountDetailPage", () => {
     expect(await screen.findByText("2500.5")).toBeInTheDocument();
     expect(screen.getByText("60")).toBeInTheDocument();
     expect(screen.getByText("3000")).toBeInTheDocument();
-    expect(screen.queryByText("1250.5")).not.toBeInTheDocument();
+    expect(screen.queryByText("1,250.50 NZD")).not.toBeInTheDocument();
     expect(screen.queryByText("100")).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
 
@@ -480,7 +480,7 @@ describe("AccountDetailPage", () => {
       return new Response("", { status: 404 });
     });
 
-    expect(await screen.findByText("1250.5")).toBeInTheDocument();
+    expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
     expect(screen.getByText("No holdings.")).toBeInTheDocument();
   });
 
@@ -722,7 +722,7 @@ describe("AccountDetailPage", () => {
     const activity = await screen.findByRole("table", { name: "Activity" });
     expect(within(activity).getByRole("columnheader", { name: "Amount" })).toBeInTheDocument();
     const row = within(activity).getByRole("row", { name: /InternalTransfer/ });
-    expect(row).toHaveTextContent("-500 NZD");
+    expect(row).toHaveTextContent("-500.00 NZD");
     expect(row).not.toHaveTextContent(/(^|[^-])500 NZD/);
   });
 
@@ -774,11 +774,11 @@ describe("AccountDetailPage", () => {
 
     const activity = await screen.findByRole("table", { name: "Activity" });
     const buy = within(activity).getByRole("row", { name: /Buy/ });
-    expect(buy).toHaveTextContent("-1260 NZD");
-    expect(buy).not.toHaveTextContent("-1250 NZD");
+    expect(buy).toHaveTextContent("-1,260.00 NZD");
+    expect(buy).not.toHaveTextContent("-1,250.00 NZD");
     expect(within(buy).getByText("incl. fee 10.00 NZD")).toBeInTheDocument();
     const sell = within(activity).getByRole("row", { name: /Sell/ });
-    expect(sell).toHaveTextContent("800 NZD");
+    expect(sell).toHaveTextContent("800.00 NZD");
     expect(sell).not.toHaveTextContent("incl. fee");
   });
 

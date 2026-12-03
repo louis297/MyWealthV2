@@ -131,7 +131,7 @@ describe("an advisory fee collection on the transaction pages (adviser-portal-ad
     const link = await screen.findByRole("link", { name: "tx-fee-1" });
     const row = within(link.closest("tr") as HTMLElement);
     expect(row.getByText("Advisory fee")).toBeInTheDocument();
-    expect(row.getByText("-400 NZD")).toBeInTheDocument();
+    expect(row.getByText("-400.00 NZD")).toBeInTheDocument();
     expect(row.queryByText(/incl\. fee/)).not.toBeInTheDocument();
   });
 });
