@@ -140,6 +140,13 @@ describe("AdjustmentsListPage (adjustment-review D103)", () => {
     expect(numericColumns(table)).toEqual(numericOnly(["Cash"]));
   });
 
+  it("writes the cash with the decimal places of its currency (adviser-portal-page-pass PP6)", async () => {
+    renderFees(me, routes, "/adjustments", serve);
+
+    const table = await screen.findByRole("table", { name: "Adjustments" });
+    expect(await within(table).findByText("-0.60 USD")).toBeInTheDocument();
+  });
+
   it("filters by status, and All sends none", async () => {
     const { requests } = renderFees(me, routes, "/adjustments", serve);
 
