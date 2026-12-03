@@ -11,6 +11,7 @@ related:
   - adviser-portal.md
   - adviser-portal-dashboard.md
   - adviser-portal-dashboard-work-first.md
+  - adviser-portal-page-pass.md
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - ../adr/0003-react-redux-typescript-vite-tailwind-frontend.md
 ---
@@ -23,7 +24,7 @@ The portal has the neutral theme it was created with: greys with no colour of it
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (roadmap §1).
 
-**Status is `accepted`** (2026-12-03), landed 2026-12-03. It is the build contract of UI1 and, for the page pass, of UI8. "Points confirmed" lists what this file decides beyond the roadmap.
+**Status is `accepted`** (2026-12-03), landed 2026-12-03. It is the build contract of UI1 and, with [adviser-portal-page-pass.md](adviser-portal-page-pass.md), of the page pass, UI8. "Points confirmed" lists what this file decides beyond the roadmap.
 
 Decided by the roadmap, and written as rules here: the dark theme stays, with a set of its own (Q1); the rules live in this file (Q2); an amount has one format (Q9).
 
@@ -44,7 +45,7 @@ Decided by the roadmap, and written as rules here: the dark theme stays, with a 
 
 - The nav in groups, Profile in a menu, and the page title in the header bar: UI2.
 - The layout of any page. The Dashboard is UI3 and UI5, the accounts list UI6, Place order UI7.
-- Numeric columns and tones on every other page: the page pass, UI8. This file is its contract ("Where the rules apply").
+- Numeric columns and tones on every other page: the page pass, UI8, in [adviser-portal-page-pass.md](adviser-portal-page-pass.md), which takes the rules of this file to each page ("Where the rules apply").
 - The size of a control. A button, an input and a select keep their height and their text size.
 - The words of any page. No label, sentence or message changes.
 - The typeface. Inter stays, one face for every text.
@@ -170,6 +171,7 @@ Rules:
 - `StatusBadge` takes `tone`. It writes the tone on its element as `data-tone`.
 - With no `tone`, the tone comes from the word, whatever its case: "Open" and "Active" are `done`; "Failed" is `failed`; every other word is `neutral`. This keeps the pages that pass a plain status right before the page pass reaches them.
 - A page that knows what its statuses mean passes `tone`. The label function of a feature (`orderStatusLabel` and the like) gains a tone function beside it.
+- The tone of every status outside the orders table, and how this rule is read for a rejected request, a draft, a thing that can be tried again and a thing that waits for its date, are in [adviser-portal-page-pass.md](adviser-portal-page-pass.md), "Tones".
 - A warning that is a sentence or a figure, not a status, has the text colour of `attention` (`text-status-attention-foreground`). A warning box has the fill and the text colour of `attention`.
 - An error keeps `destructive`.
 - The count of work that waits, in the nav, has the fill `count`.
@@ -216,8 +218,8 @@ Feature code names a token, never a colour.
 | --- | --- | --- |
 | Tokens, and the measures of the shared components | Every page at once, through `index.css` and the components | — |
 | No colour in feature code | Every page at once | — |
-| A tone passed by the page | The orders table; the "Needs attention" badge | Every other status, by the page pass (UI8), one nav group at a time |
-| `numeric` columns | Quantity and Filled of the orders table | Every other table, by the page pass (UI8) |
+| A tone passed by the page | The orders table; the "Needs attention" badge | Every other status, by the page pass ([adviser-portal-page-pass.md](adviser-portal-page-pass.md)), one nav group at a time |
+| `numeric` columns | Quantity and Filled of the orders table | Every other table, by the page pass ([adviser-portal-page-pass.md](adviser-portal-page-pass.md)) |
 
 Until the page pass reaches a page, a column of numbers aligned left on it is not a defect of this cut. A page that a later spec changes (UI3, UI5, UI6, UI7) follows every rule of this file from that spec on.
 
@@ -297,7 +299,6 @@ Accepted 2026-12-03 as recommended. Each point states the choice, written into t
 
 ## Still open
 
-- The tone of every status outside the orders table: the page pass (UI8) assigns each by the rule of "Status tones".
 - The outline of a control (`--input`) has a contrast below 3:1 on a card in the light set, as drawn and as today.
 - `--chart-3` to `--chart-5`, when a chart gets a second series.
 - The tokens of the Customer Portal (roadmap UI9).
@@ -330,3 +331,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-03 | [adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md) | Tokens: `--chart-2`. VL1: its values. Type and measures: the parts bar. Still open: `--chart-3` to `--chart-5` |
 | 2026-12-03 | [adviser-portal-accounts-list](adviser-portal-accounts-list.md) | Tokens, `--primary-subtle`: the Custodial tag is `CustodyTag` |
 | 2026-12-03 | [adviser-portal-place-order](adviser-portal-place-order.md) | Type and measures: the segmented field. Tokens, `--primary-subtle`: the chosen row of the instrument list and the chosen segment |
+| 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | The introduction, Current slice and Where the rules apply: the page pass has a file. Status tones: the tone of every other status is in its "Tones". Still open: the tone of every status is decided there |

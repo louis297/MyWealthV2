@@ -285,6 +285,8 @@ The page title is "Advisory fee", with the account's name as a link back to `/ac
 | Part paid | `unpaidAmount` above 0 and `collectedAmount` above 0 |
 | Unpaid | `unpaidAmount` above 0 and `collectedAmount` 0 |
 
+The status is a status badge with its word and the tone of [adviser-portal-page-pass.md](adviser-portal-page-pass.md), "Tones" (PP3), on this table and on the charge page.
+
 A checkbox "Unpaid only" sends `unpaid=true`. With no charge: "No advisory fee has been billed on this account yet."
 
 **Daily amounts** (`GET /accounts/{id}/advisory-fee-accruals`, 20 to a page, the newest day first):
@@ -571,3 +573,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-12-03 | [adviser-portal-accounts-list](adviser-portal-accounts-list.md) | Accounts list: the checkbox is one of the filters of the page, the list opens on the Open accounts, and the sentence with no row is the first case of "No row" |
 | 2026-12-03 | [adviser-portal-place-order](adviser-portal-place-order.md) | Forms that show available cash, Place order: the unpaid fee is also a row of the Cash card; FA28 keeps its text |
+| 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | The advisory fee of an account: the status of a charge is a status badge with its tone |

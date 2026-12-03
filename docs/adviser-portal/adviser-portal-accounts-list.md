@@ -260,8 +260,7 @@ Accepted 2026-12-03 as recommended. Each point states the choice, written into t
 - A mark on an account that is being closed.
 - A filter by currency.
 - The number of accounts that match, beside the pager.
-- The custody tag on the account page and on the customer page: the page pass (UI8).
-- A pager with "Page 1 of 5" in the footer of a table, for every list: the page pass (UI8).
+- A pager with "Page 1 of 5" in the footer of a table, for every list. The page pass keeps the shared pager as it is ([adviser-portal-page-pass.md](adviser-portal-page-pass.md), point 7), and leaves this open there.
 - A path before the title of a page under an account: Place order (UI7).
 
 ---
@@ -282,3 +281,10 @@ Made when this file was accepted (2026-12-03). Each doc is changed in place.
 | [features/accounts.md](../features/accounts.md) | §9 and "Still open": the accounts list of the Adviser Portal is this file. Its rules change by [accounts-list-filters](../features/accounts-list-filters.md), not by this file |
 | [glossary.md](../glossary.md) | None: no new term |
 
+## History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/adviser-portal/adviser-portal-accounts-list.md`).
+
+| Date | With | Section |
+| --- | --- | --- |
+| 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | Still open: the custody tag of the account page and the customer page is PP7 there; the shared pager stays, and "Page 1 of 5" stays open |

@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Page pass
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-12-03
@@ -29,7 +29,7 @@ The [visual language](adviser-portal-visual-language.md) reached every page at o
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix.
 
-**Status is `review`.** It is not a build contract yet. "Points to confirm" lists what this file decides.
+**Status is `accepted`** (2026-12-03). It is the build contract of UI8, with the [visual language](adviser-portal-visual-language.md) for every measure and colour. "Points confirmed" lists what this file decides beyond the roadmap.
 
 ## Why the pass has a spec
 
@@ -388,9 +388,9 @@ What a reader of the plan should know.
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, written into the sections above, and the alternative that is not taken.
+Accepted 2026-12-03 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
 1. **The pass has a spec.** Recommended: "Why the pass has a spec". The roadmap said none. Alternative: no spec; the implementer assigns each tone by the rule of the visual language, and the amounts stay as they are.
 2. **The tones of "Tones".** Recommended: each by the rule, with the five readings at the head of the section. The calls that could go the other way: a rejected request is `failed` (alternative `neutral`, as a decision of the firm); a draft migration batch is `neutral` (alternative `attention`, because its author still has to submit it); a failed payment of a trade settlement is `attention` (alternative `failed`, by its word); an unpaid advisory fee charge is `progress` (alternative `attention`, because an Adviser may want to ask the Customer for cash); a scheduled fee schedule is `progress` (alternative `neutral`).
@@ -418,7 +418,7 @@ Each point states the recommendation, written into the sections above, and the a
 
 ## Changes to other docs
 
-A plan while this file is in `review`. The changes are made when it is accepted, but for the last two rows, which are made as each pass lands. Each doc is changed in place.
+Made when this file was accepted (2026-12-03), but for the last two rows, which are made as each pass lands. Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
