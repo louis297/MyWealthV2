@@ -375,18 +375,18 @@ describe("DashboardPage", () => {
       .map((row) => within(row).getAllByRole("cell")[0]?.textContent);
     expect(symbols).toEqual(["DEMO", "SMALL"]);
     // work first WF14: a market value has the decimal places of its currency, a quantity is as sent, grouped.
-    await waitFor(() => expect(within(holdings).queryByText("5,000.00")).toBeInTheDocument());
+    await waitFor(() => expect(within(holdings).queryByText("5,000.00 NZD")).toBeInTheDocument());
+    // NP13: the code is in the Market value cell, with the value and the share beside it.
     expect(cellTexts(holdings)).toEqual([
-      ["Symbol", "Quantity", "Market value", "Currency"],
-      ["DEMO", "1,250.5", "5,000.00", "NZD"],
-      ["SMALL", "2", "40.00", "USD"],
+      ["Symbol", "Quantity", "Market value", "In NZD", "Share"],
+      ["DEMO", "1,250.5", "5,000.00 NZD", "5,000.00", "83.0%"],
+      ["SMALL", "2", "40.00 USD", "64.00", "1.1%"],
     ]);
     const [header, first] = within(holdings).getAllByRole("row");
-    for (const cell of [header.children[1], header.children[2], first.children[1], first.children[2]]) {
+    for (const cell of [...header.children].slice(1).concat([...first.children].slice(1))) {
       expect(cell).toHaveClass("text-right", "tabular-nums");
     }
     expect(header.children[0]).toHaveClass("text-left");
-    expect(header.children[3]).toHaveClass("text-left");
 
     expect(requestedUrls(fetchMock).filter((url) => url.endsWith("/net-worth"))).toEqual(["http://localhost:3000/api/net-worth"]);
     const request = fetchMock.mock.calls[0][0] as Request;
@@ -1516,5 +1516,55 @@ describe("DashboardPage By account type (net worth parts NP12)", () => {
 
     const table = within(await sectionOf("By account type")).getByRole("table");
     expect(cellTexts(table)[0]).toEqual(["Type", "Net in NZD"]);
+  });
+});
+
+describe("DashboardPage Top holdings (net worth parts NP13, NP14)", () => {
+  beforeEach(stubDashboardBrowser);
+
+  it("has the value in the reporting currency and the share, in the order sent, every column but Symbol numeric (NP13, NP14)", async () => {
+    renderDashboard(parts);
+
+    const table = within(await sectionOf("Top holdings")).getByRole("table", { name: "Top holdings" });
+    expect(cellTexts(table)).toEqual([
+      ["Symbol", "Quantity", "Market value", "In NZD", "Share"],
+      ["UUU", "20", "800.00 USD", "1,385.60", "21.5%"],
+      ["AAA", "100", "1,200.00 NZD", "1,200.00", "18.7%"],
+      ["NNN", "10", "0.00 USD", "0.00", "0.0%"],
+      ["JJJ", "1,000", "1,200,000 JPY", "Not converted (exchange rate too old)"],
+    ]);
+    const rows = within(table).getAllByRole("row");
+    for (const row of rows.slice(0, 2)) {
+      expect(row.children[0]).toHaveClass("text-left");
+      for (const cell of [...row.children].slice(1)) {
+        expect(cell).toHaveClass("text-right", "tabular-nums");
+      }
+    }
+    expect(table.querySelector('[data-slot="share-bar"]')).toBeNull();
+    const jjj = rows[4].children[3];
+    expect(jjj).toHaveAttribute("colspan", "2");
+    expect(jjj).toHaveClass("text-status-attention-foreground");
+  });
+
+  it("says no exchange rate for a holding whose currency has none, and has no share column for a total of 0 (NP14)", async () => {
+    renderDashboard({
+      ...parts,
+      folded: { ...parts.folded, total: 0 },
+      breakdowns: {
+        ...parts.breakdowns,
+        topHoldings: [
+          { ...parts.breakdowns.topHoldings[1], folded: { status: "Folded", fx: null, value: 0 } },
+          { ...parts.breakdowns.topHoldings[3], folded: { status: "NoRate", fx: null, value: null } },
+        ],
+      },
+    });
+
+    const table = within(await sectionOf("Top holdings")).getByRole("table", { name: "Top holdings" });
+    expect(cellTexts(table)).toEqual([
+      ["Symbol", "Quantity", "Market value", "In NZD"],
+      ["AAA", "100", "1,200.00 NZD", "0.00"],
+      ["JJJ", "1,000", "1,200,000 JPY", "Not converted (no exchange rate)"],
+    ]);
+    expect(within(table).getAllByRole("row")[2].children[3]).toHaveAttribute("colspan", "1");
   });
 });
