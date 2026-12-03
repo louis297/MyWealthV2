@@ -24,11 +24,11 @@ related:
 
 Portal cut for the nav of the Adviser Portal. It is item **UI2** of [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md), step 2 of its §8. It owns the nav: which items it has, their groups and their order, how a group folds, and the menu on the user's name. It owns no page: a page contract keeps its own rows, and says only that its page has a nav item and who sees it.
 
-The nav is one flat list of 25 items today, under the label "Navigate". The order was set item by item, by the spec that added each one ("after Transactions", "under Fees"), so no document states the whole order and a user reads the list from the top to find a page. The design review of 2026-12-03 chose named groups that fold (roadmap K5).
+Before this cut the nav was one flat list of 25 items, under the label "Navigate". The order was set item by item, by the spec that added each one ("after Transactions", "under Fees"), so no document stated the whole order and a user read the list from the top to find a page. The design review of 2026-12-03 chose named groups that fold (roadmap K5).
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. So it is a portal spec and not a Feature Spec (roadmap §1).
 
-**Status is `accepted`** (2026-12-03). It is the build contract of UI2. "Points confirmed" lists what this file decides beyond the roadmap.
+**Status is `accepted`** (2026-12-03), landed 2026-12-03. It is the build contract of UI2. "Points confirmed" lists what this file decides beyond the roadmap.
 
 Decided by the roadmap, and written as rules here: the groups by kind of work (Q6); the icons and the icon rail stay (Q3); Profile moves to a menu on the user's name (Q4); every group starts open, the state is kept in the browser, and the group of the current page is always open (Q5).
 
@@ -108,7 +108,7 @@ Rules:
 - A group with no item the user sees is not shown. A TenantAdmin sees seven groups and 24 items. An Adviser sees six groups and 13 items; "Ledger" is not shown.
 - The label "Navigate" is gone. The mark and the name "Adviser Portal" at the head of the nav stay.
 - Profile is not a nav item ("The user menu").
-- The groups and their items are one list in `src/layouts`, which `ShellLayout` draws. No other file places an item.
+- The groups and their items are one list, `src/layouts/navGroups.ts`, which `ShellLayout` draws. No other file places an item.
 - **A later spec that adds a nav item** names its group and its place in the table above, in the same change. It does not say "after" another item in its own file.
 
 ---
@@ -145,14 +145,14 @@ The nav still folds to a rail of icons, from the same control and with the same 
 
 ## The current item
 
-The current item has the ground `sidebar-accent`, as today. An item is current when the path is its route or starts with its route and a `/`, as today, with two additions:
+The current item has the ground `sidebar-accent`, and its link has `aria-current`. An item is current when the path is its route or starts with its route and a `/`, with two additions:
 
 | Path | Current item | Why |
 | --- | --- | --- |
 | `/interest/runs`, `/interest/runs/:id` | Interest rates | The runs are reached from the Interest rates page (D60) |
 | `/ledger-replays`, `/ledger-replays/:id` | Ledger check | The records are reached from the Ledger check page (LC1) |
 
-Today neither page marks an item. With groups that fold, the group of these two pages must be known, so that it is open.
+Before this cut neither page marked an item. With groups that fold, the group of these two pages must be known, so that it is open.
 
 `/profile`, `/forbidden` and `/session` have no current item, and no group is opened for them.
 
@@ -199,23 +199,19 @@ In the header, in place of the user's name as text and the "Sign out" button:
 
 ## Tests
 
-Portal tests assert:
+The portal tests of `src/AdviserPortal` are the executable form of these rules. All are in `src/layouts/ShellLayout.test.tsx` unless a file is named:
 
-- NG1 and NG2 in `src/layouts/ShellLayout.test.tsx`: the labels of the groups and of the links, in document order, for a TenantAdmin and for an Adviser, compared with the whole list. One test holds the order; no other test asserts that one item comes after another.
-- NG3 to NG5 on the shell: `aria-expanded` and the links that are in the document, before and after a press; the value in `localStorage`; a shell drawn with a kept value; a shell drawn on a page of a group that is kept as folded.
-- NG6 with a router at each of the four paths, and at `/profile`.
-- NG7 with the three list calls answered: the count in an item, the sum on a folded group, none on an open one, and the number of calls.
-- NG9: the menu opens from the button with the user's name; "Profile" is a link to `/profile`; "Sign out" calls the end of the session once.
+| Rows | Where |
+| --- | --- |
+| NG1, NG2 | "ShellLayout nav groups": one test holds the whole order, the labels of the groups and the label and route of each link, for a TenantAdmin and for an Adviser. No other test asserts that one item comes after another |
+| NG3, NG4 | The same block: `aria-expanded` and the links in the document before and after a press; the value in `localStorage`; a shell drawn with a kept value, with a value that cannot be read and with an id that is no group |
+| NG5, NG6 | The same block: a shell drawn on a page of a group that is kept as folded, a press on its label, a visit to a page of another group; the current item at each path, by `aria-current` |
+| NG7 | "ShellLayout nav counts", with the three list calls answered: the count in an item, the sum on a folded group, none on an open one, and the calls sent. The counts of the items are also in `InKindTransfers.test.tsx` and `AdjustmentRequests.test.tsx`, unchanged |
+| NG8 | "ShellLayout icon rail": the items in the document after the nav is folded to the rail |
+| NG9, NG10 | "ShellLayout user menu" |
+| NG11 | Every other portal test, unchanged: each group is open when nothing is kept, so the tests of other features that draw the shell find their nav item as before |
 
-Tests that change with their rows:
-
-- `ShellLayout.test.tsx` has three tests of a neighbour: "Period close right after Transactions" (CL1), "Ledger check right after Period close" (LC1) and "Fees right after Portfolios" (F1). The test of the whole order replaces them. Their role cases stay.
-- The tests that find the link "Profile" in the nav and the button "Sign out" in the header find them in the menu.
-- The tests of other features that draw the shell to read a nav item or a count (`Orders.test.tsx`, `InKindTransfers.test.tsx`, `AdjustmentRequests.test.tsx` and the like) pass unchanged: every group is open when nothing is kept.
-
-Not asserted by a test: the width of the nav, a colour, and what the rail looks like beyond the items it holds. The test environment has no layout. The rail and the sheet are looked at in the browser before the cut lands, in both themes.
-
-The list of groups is configuration with no logic. The tests of NG1 and NG2 are still written first, and fail on the missing group labels.
+Not asserted by a test: the width of the nav, a colour, the tooltip of an item on the rail, and what the rail looks like beyond the items it holds. The test environment has no layout. The full nav, the rail with its tooltips, the user menu and the sheet of a narrow window were looked at in a browser, in both themes, before the cut landed (2026-12-03), with the calls answered from fixtures.
 
 ---
 
@@ -278,17 +274,3 @@ Made when this file was accepted (2026-12-03). Each doc is changed in place.
 | [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI2 and §8 step 2: accepted. §10.2 becomes a pointer to this file |
 | [docs/README.md](../README.md) | The roadmap row: UI2 accepted |
 | [glossary.md](../glossary.md) | Nav group |
-
----
-
-## Suggested commits
-
-One behaviour per cycle: a failing test, then the change.
-
-1. The groups and their order, with the groups an Adviser sees (NG1, NG2). The three tests of a neighbour go.
-2. Folding from the label, and the state kept in the browser (NG3, NG4).
-3. The group of the current page, and the two pages that mark an item (NG5, NG6).
-4. The count of a folded group (NG7).
-5. The icon rail (NG8).
-6. The user menu (NG9, NG10).
-7. Landing: the changes of "Changes to other docs", and the rail and the sheet looked at in the browser.
