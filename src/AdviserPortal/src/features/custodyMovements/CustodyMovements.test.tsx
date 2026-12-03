@@ -57,12 +57,6 @@ describe("CustodyMovementsPage (in-kind-transfers D90)", () => {
     };
   }
 
-  it("has its status filter standard in the filter bar (adviser-portal-control-widths CW3)", async () => {
-    renderFees(feeUser(), routes, "/custody-movements", serve([movement()]));
-
-    await screen.findByLabelText("Status");
-    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
-  });
   it("lists the movements in suspense by default with their reason, and a symbol when there is no instrument", async () => {
     const { requests } = renderFees(feeUser(), routes, "/custody-movements", serve([
       movement(),
@@ -128,5 +122,12 @@ describe("CustodyMovementsPage (in-kind-transfers D90)", () => {
       new URL(request.url).pathname === "/api/custody-movements" ? problem(403, {}) : undefined);
 
     expect(await screen.findByText("Only a firm administrator can see custody movements.")).toBeInTheDocument();
+  });
+
+  it("has its status filter standard in the filter bar (adviser-portal-control-widths CW3)", async () => {
+    renderFees(feeUser(), routes, "/custody-movements", serve([movement()]));
+
+    await screen.findByLabelText("Status");
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
   });
 });
