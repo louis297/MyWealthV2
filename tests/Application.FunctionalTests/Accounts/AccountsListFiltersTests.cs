@@ -72,6 +72,56 @@ public class AccountsListFiltersTests : TestBase
             .ShouldBe("Raj Patel");
     }
 
+    [Test]
+    public async Task Search_MatchesTheCustomerName_AndTheAccountName_EachRowOnce()
+    {
+        var world = await World.CreateAsync();
+
+        // §1.1 row 2: the Customer's name matches twice and the account's name once. South's Jack Harris is in no row.
+        var harris = await ReadPageAsync("/accounts?search=harris", world.Admin.AccessToken);
+        harris.Items.Select(item => item.Id)
+            .ShouldBe([world.JackShares, world.Trust, world.OldSavings], ignoreOrder: true);
+        harris.TotalCount.ShouldBe(3);
+
+        (await ReadIdsAsync("/accounts?search=%20Robinson%20", world.Admin.AccessToken))
+            .ShouldBe([world.Everyday, world.Trust], ignoreOrder: true);
+        (await ReadIdsAsync("/accounts?search=Everyday", world.Admin.AccessToken)).ShouldBe([world.Everyday]);
+        (await ReadIdsAsync($"/accounts?search={world.RajShares}", world.Admin.AccessToken)).ShouldBe([world.RajShares]);
+        (await ReadIdsAsync("/accounts?search=mia@north.example", world.Admin.AccessToken)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task Search_ByTheNameOfACustomerOutsideTheScope_FindsNothing()
+    {
+        var world = await World.CreateAsync();
+
+        // §1.1 row 3: Raj Patel is not Ana's Customer.
+        (await ReadPageAsync("/accounts?search=patel", world.Ana.AccessToken)).TotalCount.ShouldBe(0);
+        (await ReadIdsAsync("/accounts?search=patel", world.Admin.AccessToken)).ShouldBe([world.RajShares]);
+
+        // The other Tenant's Jack Harris: South's search finds South's account only, and North's finds none of South's.
+        (await ReadIdsAsync("/accounts?search=Jack%20Harris", world.South.AccessToken)).ShouldBe([world.SouthShares]);
+        (await ReadIdsAsync("/accounts?search=Jack%20Harris", world.Admin.AccessToken))
+            .ShouldBe([world.JackShares, world.OldSavings], ignoreOrder: true);
+        (await AccountHttp.Send(HttpMethod.Get, $"/accounts/{world.SouthShares}", world.Admin.AccessToken))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
+    private sealed record Page(List<Item> Items, int TotalCount);
+
+    private static async Task<Page> ReadPageAsync(string path, string accessToken)
+    {
+        var response = await AccountHttp.Send(HttpMethod.Get, path, accessToken);
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, await response.Content.ReadAsStringAsync());
+        using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
+        return new Page(
+            json.RootElement.GetProperty("items").EnumerateArray().Select(ToItem).ToList(),
+            json.RootElement.GetProperty("totalCount").GetInt32());
+    }
+
+    private static async Task<List<Guid>> ReadIdsAsync(string path, string accessToken) =>
+        (await ReadItemsAsync(path, accessToken)).Select(item => item.Id).ToList();
+
     private sealed record Item(Guid Id, string Name, string? CustomerName, string Status);
 
     private static async Task<List<Item>> ReadItemsAsync(string path, string accessToken)
