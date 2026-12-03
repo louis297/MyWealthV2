@@ -157,16 +157,47 @@ export function DetailItem({ label, children }: { label: string; children: React
   );
 }
 
+/**
+ * adviser-portal-control-widths "The filter bar": the filters of a list in one row, each field a direct child at its
+ * own width. A field moves to the next line when the row has no room; below 640 px each is as wide as the page.
+ */
 export function FilterBar({ children }: { children: ReactNode }) {
-  return <div className="flex flex-wrap items-end gap-3">{children}</div>;
+  return (
+    <div
+      data-slot="filter-bar"
+      className="flex flex-wrap items-end gap-3 sm:*:data-[slot=field]:w-auto sm:*:data-[slot=field]:min-w-0"
+    >
+      {children}
+    </div>
+  );
 }
 
+/**
+ * adviser-portal-control-widths "A row of fields": fields side by side at their own widths, 12 px apart, their
+ * controls on one line. A button of the row has the default size and sits on the line of the controls: it is moved
+ * down by the height of a label (12 px at line height 1.375) and the 8 px under it (CW8).
+ */
 export function FieldRow({ children }: { children: ReactNode }) {
-  return <div>{children}</div>;
+  return (
+    <div
+      data-slot="field-row"
+      className="flex flex-wrap items-start gap-3 sm:*:data-[slot=field]:w-auto sm:*:data-[slot=field]:min-w-0 *:data-[slot=button]:mt-[calc(0.75rem*1.375+0.5rem)]"
+    >
+      {children}
+    </div>
+  );
 }
 
+/**
+ * adviser-portal-control-widths "Buttons": the actions of a form in one row at its end, at the left, 8 px apart, in
+ * the order of the page.
+ */
 export function FormActions({ children }: { children: ReactNode }) {
-  return <div>{children}</div>;
+  return (
+    <div data-slot="form-actions" className="flex flex-wrap items-center gap-2">
+      {children}
+    </div>
+  );
 }
 
 export function TextField({
