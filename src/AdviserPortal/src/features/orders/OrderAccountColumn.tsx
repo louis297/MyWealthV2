@@ -2,7 +2,7 @@ import { type ReactNode } from "react";
 import { Link } from "react-router";
 import { CustodyTag, recordLinkClass } from "@/components/portal";
 import { Card, CardContent, CardHeader } from "@/components/ui/card";
-import type { Account } from "@/features/accounts/accountsApi";
+import type { Account, AccountHolding } from "@/features/accounts/accountsApi";
 import type { OrderPreview } from "@/features/orders/ordersApi";
 import { availableBelowZeroLine } from "@/features/advisoryFees/advisoryFeeText";
 import { formatMoney } from "@/shared/format/money";
@@ -102,7 +102,63 @@ export function CashCard({
   );
 }
 
-/** adviser-portal-place-order "Holdings" (PO15, PO16). */
-export function HoldingsCard() {
-  return <ColumnCard title="Holdings" />;
+/** The instrument chosen in the form, and the quantity of the order while the page holds a preview. */
+export type ChosenInstrument = { id: string; symbol: string; name: string; orderQuantity: number | null };
+
+type HoldingLine = { instrumentId: string; symbol: string; name: string; quantity: number; reserved: number; unsettled: number };
+
+/**
+ * adviser-portal-place-order "Holdings" (PO15, PO16): the holdings of the account, and for the chosen instrument the
+ * quantity when the order is filled. A buy of an instrument the account does not hold adds a line of 0 at the end.
+ */
+export function HoldingsCard({ holdings, side, chosen }: { holdings: AccountHolding[]; side: string; chosen: ChosenInstrument | null }) {
+  const lines: HoldingLine[] = holdings.map((item) => ({
+    instrumentId: item.instrumentId,
+    symbol: item.symbol,
+    name: item.name,
+    quantity: item.quantity,
+    reserved: item.reservedQuantity ?? 0,
+    unsettled: item.unsettledQuantity ?? 0,
+  }));
+  if (chosen && side === "Buy" && !lines.some((line) => line.instrumentId === chosen.id)) {
+    lines.push({ instrumentId: chosen.id, symbol: chosen.symbol, name: chosen.name, quantity: 0, reserved: 0, unsettled: 0 });
+  }
+
+  return (
+    <ColumnCard title="Holdings">
+      {lines.length === 0 ? (
+        <p className="text-muted-foreground">No holdings.</p>
+      ) : (
+        <ul className="flex flex-col gap-2">
+          {lines.map((line) => {
+            const isChosen = line.instrumentId === chosen?.id;
+            const after = isChosen && chosen.orderQuantity != null
+              // orders R6: a quantity has at most 8 decimal places.
+              ? roundTo(line.quantity + (side === "Buy" ? chosen.orderQuantity : -chosen.orderQuantity), 8)
+              : null;
+            return (
+              <li key={line.instrumentId} className={cn("flex items-start justify-between gap-3", isChosen && "font-semibold")}>
+                <div className="min-w-0">
+                  <span>{line.symbol}</span>{" "}
+                  <span className={cn("break-words", !isChosen && "text-muted-foreground")}>{line.name}</span>
+                </div>
+                <div className="flex flex-col items-end text-right">
+                  {after == null ? (
+                    <span className="text-right whitespace-nowrap tabular-nums">{line.quantity}</span>
+                  ) : (
+                    <div role="group" aria-label={`${line.quantity} now, ${after} when this order is filled`} className="flex flex-col items-end">
+                      <span className="text-right whitespace-nowrap tabular-nums">{`${line.quantity} → ${after}`}</span>
+                      <span className="text-xs font-normal text-muted-foreground">when this order is filled</span>
+                    </div>
+                  )}
+                  {line.reserved !== 0 ? <span className="text-xs font-normal text-muted-foreground">{`${line.reserved} reserved`}</span> : null}
+                  {line.unsettled !== 0 ? <span className="text-xs font-normal text-muted-foreground">{`${line.unsettled} not settled`}</span> : null}
+                </div>
+              </li>
+            );
+          })}
+        </ul>
+      )}
+    </ColumnCard>
+  );
 }
