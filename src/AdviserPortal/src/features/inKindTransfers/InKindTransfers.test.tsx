@@ -10,6 +10,7 @@ import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -198,6 +199,29 @@ describe("TransferSecuritiesPage (in-kind-transfers D87)", () => {
     });
   });
 
+  it("gives each field its width, with Review and Confirm each a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderFees(me, routes, `/accounts/${accountId}/transfer-securities`, serve());
+
+    await chooseOption("Direction", "In");
+    await chooseOption("Instrument", "ACME.SIM Acme Simulated");
+    const form = screen.getByRole("button", { name: "Review" }).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({
+      Instrument: "long",
+      "Acquired on (optional)": "short",
+      "Broker or registry": "long",
+      "Account or holder number": "long",
+      "Name on the account": "long",
+      Memo: "full",
+    });
+    fireEvent.change(screen.getByLabelText("Quantity"), { target: { value: "100" } });
+    fireEvent.change(screen.getByLabelText("Cost"), { target: { value: "9500" } });
+    fireEvent.click(screen.getByLabelText(/^No/));
+    fillCounterparty();
+    fireEvent.click(screen.getByRole("button", { name: "Review" }));
+
+    await screen.findByRole("button", { name: "Confirm transfer" });
+    expect(formActions(document.body)).toEqual([["Review"], ["Confirm transfer"]]);
+  });
   it("requests a transfer out from a holding with what is available, and sends no cost", async () => {
     const { requests } = renderFees(me, routes, `/accounts/${accountId}/transfer-securities`, serve());
 

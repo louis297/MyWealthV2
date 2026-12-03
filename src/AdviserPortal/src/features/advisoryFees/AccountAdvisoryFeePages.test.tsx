@@ -7,6 +7,7 @@ import { accountA, accountSchedule, accrual, chargeA1, custodialAccount, page } 
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 import { numericColumns, numericOnly } from "@/test/numeric";
+import { filterBar } from "@/test/fieldWidths";
 
 const routes = [
   { path: "/accounts/:id/advisory-fee", element: <AccountAdvisoryFeePage /> },
@@ -203,6 +204,12 @@ describe("the advisory fee of an account and one charge (adviser-portal-advisory
     expect(never.getByText("Accrued before the account was closed. It is not charged.")).toBeInTheDocument();
   });
 
+  it("has Billing standard and From and To short in the filter bar of the daily amounts (adviser-portal-control-widths CW3)", async () => {
+    renderFees(feeUser(), routes, feePath, serve());
+    await screen.findByRole("table", { name: "Daily amounts" });
+
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: { From: "short", To: "short" } });
+  });
   it("sends billed, from and to from the filters of the daily amounts (FA22)", async () => {
     const { requests } = renderFees(feeUser(), routes, feePath, serve());
     await screen.findByRole("table", { name: "Daily amounts" });

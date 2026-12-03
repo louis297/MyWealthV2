@@ -6,6 +6,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { ProfilePage } from "@/features/profile/ProfilePage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 const startLogin = vi.fn();
 
@@ -63,6 +64,16 @@ describe("ProfilePage", () => {
     vi.stubGlobal("fetch", vi.fn());
   });
 
+  it("gives the name and the passwords long fields, with each action a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderProfile(user());
+
+    const name = (await screen.findByRole("button", { name: "Save name" })).closest("form") as HTMLElement;
+    const password = screen.getByRole("button", { name: "Change password" }).closest("form") as HTMLElement;
+    expect(notStandard(name)).toEqual({ Name: "long" });
+    expect(notStandard(password)).toEqual({ "Current password": "long", "New password": "long" });
+    expect(formActions(name)).toEqual([["Save name"]]);
+    expect(formActions(password)).toEqual([["Change password"]]);
+  });
   it("shows read-only identity and PUTs a trimmed name with rowVersion", async () => {
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));

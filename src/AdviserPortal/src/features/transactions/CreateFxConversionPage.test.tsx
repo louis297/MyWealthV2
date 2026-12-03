@@ -6,6 +6,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { CreateFxConversionPage } from "@/features/transactions/CreateFxConversionPage";
 import { api } from "@/shared/api/api";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 const tenantId = "22222222-2222-2222-2222-222222222222";
 const nedId = "c1111111-1111-1111-1111-111111111111";
@@ -208,6 +209,13 @@ describe("CreateFxConversionPage", () => {
     expect(urls(fetchMock).some((url) => url.includes("/users/customers?"))).toBe(false);
   });
 
+  it("gives the memo a full field and the reference a long one, with Review a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderForm({ accounts: quotedAccounts });
+    await chooseUsdAndType("1000");
+
+    expect(notStandard(document.body)).toEqual({ Memo: "full", Reference: "long" });
+    expect(formActions(document.body)).toEqual([["Review conversion"]]);
+  });
   it("greys out same-currency, Closed and source Accounts with a reason", async () => {
     renderForm();
 

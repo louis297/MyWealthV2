@@ -6,6 +6,7 @@ import { CustomerBankAccountsSection } from "@/features/nominatedBankAccounts/Cu
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 const customerId = "cccccccc-0000-0000-0000-000000000001";
 const me = feeUser();
@@ -134,6 +135,13 @@ describe("AddBankAccountPage (withdrawals D41)", () => {
     await chooseOption("Currency", "USD US dollar");
   }
 
+  it("gives the bank, the account name and the account number long fields and the currency a short one, with the action a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderFees(me, routes, `/customers/${customerId}/bank-accounts/new`, () => undefined);
+
+    const form = (await screen.findByRole("button", { name: "Add bank account" })).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({ Bank: "long", "Account name": "long", "Account number": "long", Currency: "short" });
+    expect(formActions(form)).toEqual([["Add bank account"]]);
+  });
   it("says who the account must belong to, posts the fields and returns to the customer", async () => {
     const { requests } = renderFees(me, routes, `/customers/${customerId}/bank-accounts/new`, (request) =>
       request.method === "POST" ? json({ id: "new" }, 201) : undefined);

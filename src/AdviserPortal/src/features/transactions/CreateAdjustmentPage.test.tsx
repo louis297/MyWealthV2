@@ -3,6 +3,7 @@ import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CreateAdjustmentPage } from "@/features/transactions/CreateAdjustmentPage";
 import { chooseOption, openSelect } from "@/test/chooseOption";
 import { feeUser, json, renderFees, requestsTo, stubBrowser, tenantId, type Handler } from "@/test/fees";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const heldId = "dddddddd-dddd-dddd-dddd-dddddddddddd";
@@ -134,6 +135,18 @@ describe("CreateAdjustmentPage (adviser-portal-dashboard D29, adjustment-review 
     });
   });
 
+  it("gives the memo a full field and the instrument a long one, with Review and then Confirm and Back each a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderFees(feeUser(), routes, path, serve());
+    await fillCashAndCost();
+
+    const form = screen.getByRole("button", { name: "Review adjustment" }).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({ Memo: "full", Instrument: "long" });
+    expect(formActions(form)).toEqual([["Review adjustment"]]);
+    fireEvent.click(screen.getByRole("button", { name: "Review adjustment" }));
+
+    await screen.findByRole("button", { name: "Confirm adjustment" });
+    expect(formActions(form)).toEqual([["Confirm adjustment", "Back"]]);
+  });
   it("posts a cash-only adjustment without a security part", async () => {
     const { requests } = renderFees(feeUser(), routes, path, serve());
     await chooseOption("Reason", "Reconciliation");

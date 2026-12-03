@@ -8,6 +8,7 @@ import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/sessi
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { adviser, currencies, feeUser, json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { filterBar } from "@/test/fieldWidths";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const customerId = "cccccccccccccccc-cccc-cccc-cccc-cccccccccccc";
@@ -452,6 +453,12 @@ describe("AccountsListPage search (accounts list AL3, AL4)", () => {
 describe("AccountsListPage Clear filters and no row (accounts list AL5, AL10)", () => {
   beforeEach(() => stubBrowser("/accounts"));
 
+  it("has its four filters standard and as direct children of the filter bar (adviser-portal-control-widths CW3)", async () => {
+    openList();
+    await table();
+
+    expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
+  });
   it("shows no Clear filters at the defaults (AL5)", async () => {
     openList();
     await table();

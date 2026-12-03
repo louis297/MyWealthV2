@@ -7,6 +7,7 @@ import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/sessi
 import { CreateTransactionPage } from "@/features/transactions/CreateTransactionPage";
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
+import { formActions, notStandard } from "@/test/fieldWidths";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const instrumentId = "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee";
@@ -268,6 +269,43 @@ describe("CreateTransactionPage", () => {
     expect(body).not.toHaveProperty("ratio");
   });
 
+  it("gives the instrument of a Buy a long field and its FX rate a short one, with the action a form-actions (adviser-portal-control-widths CW2, CW5)", async () => {
+    renderForm();
+
+    expect(await screen.findByRole("heading", { name: "New transaction" })).toBeInTheDocument();
+    await chooseOption("Type", "Buy");
+    await chooseOption("Instrument", "DEMO Demo Fund");
+    const form = screen.getByRole("button", { name: "Post transaction" }).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({ Instrument: "long", "FX rate (1 USD = ? NZD)": "short" });
+    expect(formActions(form)).toEqual([["Post transaction"]]);
+  });
+
+  it("gives the memo of Interest a full field and its reference a long one (adviser-portal-control-widths CW2)", async () => {
+    renderForm();
+
+    expect(await screen.findByRole("heading", { name: "New transaction" })).toBeInTheDocument();
+    await chooseOption("Type", "Interest");
+    const form = screen.getByRole("button", { name: "Post transaction" }).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({ Memo: "full", Reference: "long" });
+  });
+
+  it("gives the fields of a dividend their widths (adviser-portal-control-widths CW2)", async () => {
+    renderForm(user(), 201, "", {}, "errors", "?type=Dividend");
+
+    expect(await screen.findByRole("heading", { name: "New transaction" })).toBeInTheDocument();
+    await chooseOption("Type", "Dividend");
+    await chooseOption("Instrument", "DEMO Demo Fund");
+    const form = screen.getByRole("button", { name: "Post transaction" }).closest("form") as HTMLElement;
+    expect(notStandard(form)).toEqual({
+      Instrument: "long",
+      "FX rate (1 USD = ? NZD)": "short",
+      "Ex-date": "short",
+      "Record date": "short",
+      "Payment date": "short",
+      Memo: "full",
+      Reference: "long",
+    });
+  });
   it("shows Price and Fee only once an instrument is picked on an External account (D22)", async () => {
     renderForm();
 
