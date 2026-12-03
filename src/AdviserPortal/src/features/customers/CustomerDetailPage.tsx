@@ -175,3 +175,23 @@ export function CustomerDetailPage() {
     </Page>
   );
 }
+
+/** adviser-portal-page-structure PS16: the tab Accounts of the customer page. */
+export function CustomerAccountsTab() {
+  return null;
+}
+
+/** PS16: the tab Tax details of the customer page. */
+export function CustomerTaxTab() {
+  return null;
+}
+
+/** PS16: the tab Bank accounts of the customer page. */
+export function CustomerBankAccountsTab() {
+  return null;
+}
+
+/** PS16: the tab Reports of the customer page. */
+export function CustomerReportsTab() {
+  return null;
+}

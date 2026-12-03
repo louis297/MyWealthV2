@@ -124,6 +124,7 @@ describe("AddBankAccountPage (withdrawals D41)", () => {
   const routes = [
     { path: "/customers/:id/bank-accounts/new", element: <AddBankAccountPage /> },
     { path: "/customers/:id", element: <p>Customer page</p> },
+    { path: "/customers/:id/bank-accounts", element: <p>Bank accounts tab</p> },
   ];
 
   beforeEach(() => stubBrowser(`/customers/${customerId}/bank-accounts/new`));
@@ -142,7 +143,7 @@ describe("AddBankAccountPage (withdrawals D41)", () => {
     expect(notStandard(form)).toEqual({ Bank: "long", "Account name": "long", "Account number": "long", Currency: "short" });
     expect(formActions(form)).toEqual([["Add bank account"]]);
   });
-  it("says who the account must belong to, posts the fields and returns to the customer", async () => {
+  it("says who the account must belong to, posts the fields and returns to the Bank accounts tab of the customer (adviser-portal-page-structure PS18)", async () => {
     const { requests } = renderFees(me, routes, `/customers/${customerId}/bank-accounts/new`, (request) =>
       request.method === "POST" ? json({ id: "new" }, 201) : undefined);
 
@@ -150,7 +151,7 @@ describe("AddBankAccountPage (withdrawals D41)", () => {
     await fill();
     fireEvent.click(screen.getByRole("button", { name: "Add bank account" }));
 
-    expect(await screen.findByText("Customer page")).toBeInTheDocument();
+    expect(await screen.findByText("Bank accounts tab")).toBeInTheDocument();
     expect(await body(requestsTo(requests, "POST", "/nominated-bank-accounts")[0])).toEqual({
       customerId,
       currency: "USD",

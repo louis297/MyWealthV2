@@ -3,7 +3,13 @@ import { act, fireEvent, render, screen, waitFor, within } from "@testing-librar
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import { CustomerDetailPage } from "@/features/customers/CustomerDetailPage";
+import {
+  CustomerAccountsTab,
+  CustomerBankAccountsTab,
+  CustomerDetailPage,
+  CustomerReportsTab,
+  CustomerTaxTab,
+} from "@/features/customers/CustomerDetailPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect } from "@/test/chooseOption";
@@ -117,6 +123,7 @@ function renderDetail(
     method: string,
     body: string | undefined,
   ) => Response | Promise<Response>,
+  path = `/customers/${customerId}`,
 ) {
   const store = configureStore({
     reducer: {
@@ -143,10 +150,19 @@ function renderDetail(
   const router = createMemoryRouter(
     [
       { path: "/customers", element: <p>customers list</p> },
-      { path: "/customers/:id", element: <CustomerDetailPage /> },
+      {
+        path: "/customers/:id",
+        element: <CustomerDetailPage />,
+        children: [
+          { index: true, element: <CustomerAccountsTab /> },
+          { path: "tax", element: <CustomerTaxTab /> },
+          { path: "bank-accounts", element: <CustomerBankAccountsTab /> },
+          { path: "reports", element: <CustomerReportsTab /> },
+        ],
+      },
       { path: "/customers/:id/edit", element: <p>edit customer</p> },
     ],
-    { initialEntries: [`/customers/${customerId}`] },
+    { initialEntries: [path] },
   );
 
   const view = render(
@@ -168,6 +184,109 @@ describe("CustomerDetailPage", () => {
     sessionStorage.clear();
     vi.stubGlobal("fetch", vi.fn());
     vi.spyOn(window, "confirm").mockReturnValue(true);
+  });
+
+  describe("the header and the tabs (adviser-portal-page-structure PS16, PS17)", () => {
+    const tabs = [
+      ["Accounts", `/customers/${customerId}`],
+      ["Tax details", `/customers/${customerId}/tax`],
+      ["Bank accounts", `/customers/${customerId}/bank-accounts`],
+      ["Reports", `/customers/${customerId}/reports`],
+    ];
+
+    function serve(url: string, method: string) {
+      if (method !== "GET") {
+        return new Response("", { status: 404 });
+      }
+      if (url.endsWith(`/users/customers/${customerId}`)) {
+        return json(customer);
+      }
+      if (url.includes("/api/accounts")) {
+        return json({ items: [account], page: 1, pageSize: 20, totalCount: 1 });
+      }
+      if (url.includes(`/users/customers/${customerId}/tax-profile`)) {
+        return json({ customerId, residency: "Resident", rate: 0.105, withholding: true, rowVersion: "AAAA" });
+      }
+      if (url.includes("/nominated-bank-accounts")) {
+        return json({ items: [], page: 1, pageSize: 100, totalCount: 0 });
+      }
+      if (url.includes("/reports/executions")) {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (url.includes("/reports/schedules")) {
+        return json([]);
+      }
+      if (url.includes("/api/reports")) {
+        return json([customerTransactions]);
+      }
+      if (url.includes("/currencies")) {
+        return json([{ code: "NZD", name: "New Zealand dollar", decimalPlaces: 2, isActive: true }]);
+      }
+      return new Response("", { status: 404 });
+    }
+
+    function paths(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
+      return fetchMock.mock.calls.map(([input]) => {
+        const raw = input instanceof Request ? input.url : String(input);
+        return new URL(raw, "http://localhost:3000").pathname;
+      });
+    }
+
+    it("shows the name, the email and the status, Edit and Disable, Created and Id under them, and the four tabs", async () => {
+      renderDetail(user(), serve);
+
+      expect(await screen.findByRole("heading", { level: 1, name: "Jordan Lee" })).toBeInTheDocument();
+      expect(screen.getByText("jordan@north.example")).toBeInTheDocument();
+      expect(screen.getByRole("link", { name: "Edit" })).toHaveAttribute("href", `/customers/${customerId}/edit`);
+      expect(screen.getByRole("button", { name: "Disable" })).toBeInTheDocument();
+      expect(screen.getByText(`Created 2026-09-14 · Id ${customerId}`)).toBeInTheDocument();
+      const nav = screen.getByRole("navigation", { name: "Customer pages" });
+      expect(within(nav).getAllByRole("link").map((link) => [link.textContent, link.getAttribute("href")])).toEqual(tabs);
+      expect(within(nav).getByRole("link", { name: "Accounts" })).toHaveAttribute("aria-current", "page");
+    });
+
+    it("gives an Adviser the four tabs", async () => {
+      renderDetail(user({ role: "adviser", name: "Sam Reed", adviserId }), serve);
+
+      const nav = await screen.findByRole("navigation", { name: "Customer pages" });
+      expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual(tabs.map(([label]) => label));
+    });
+
+    it.each([
+      [`/customers/${customerId}`, "Accounts", "Accounts"],
+      [`/customers/${customerId}/tax`, "Tax details", "Tax details"],
+      [`/customers/${customerId}/bank-accounts`, "Bank accounts", "Bank accounts"],
+      [`/customers/${customerId}/reports`, "Reports", "Schedules"],
+    ])("opens %s on the tab %s, with the header and the block of the tab only", async (path, tab, heading) => {
+      renderDetail(user(), serve, path);
+
+      expect(await screen.findByRole("heading", { name: heading })).toBeInTheDocument();
+      expect(screen.getByRole("heading", { level: 1, name: "Jordan Lee" })).toBeInTheDocument();
+      const nav = screen.getByRole("navigation", { name: "Customer pages" });
+      const current = within(nav)
+        .getAllByRole("link")
+        .filter((link) => link.getAttribute("aria-current") === "page");
+      expect(current.map((link) => link.textContent)).toEqual([tab]);
+      const blocks = ["Accounts", "Tax details", "Bank accounts", "Schedules"];
+      for (const other of blocks.filter((block) => block !== heading)) {
+        expect(screen.queryByRole("heading", { name: other })).not.toBeInTheDocument();
+      }
+    });
+
+    it.each([
+      [`/customers/${customerId}`, "/api/accounts", ["/tax-profile", "/nominated-bank-accounts", "/api/reports"]],
+      [`/customers/${customerId}/tax`, "/tax-profile", ["/api/accounts", "/nominated-bank-accounts", "/api/reports"]],
+      [`/customers/${customerId}/bank-accounts`, "/nominated-bank-accounts", ["/api/accounts", "/tax-profile", "/api/reports"]],
+      [`/customers/${customerId}/reports`, "/api/reports", ["/api/accounts", "/tax-profile", "/nominated-bank-accounts"]],
+    ])("sends on %s the read of its tab, %s, and no read of another tab (PS5)", async (path, own, others) => {
+      const { fetchMock } = renderDetail(user(), serve, path);
+
+      await waitFor(() => expect(paths(fetchMock).some((sent) => sent.includes(own))).toBe(true));
+      await screen.findByRole("heading", { level: 1, name: "Jordan Lee" });
+      for (const other of others) {
+        expect(paths(fetchMock).filter((sent) => sent.includes(other))).toEqual([]);
+      }
+    });
   });
 
   it("lists the customer's accounts and links to a new account", async () => {
