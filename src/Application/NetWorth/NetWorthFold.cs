@@ -6,7 +6,7 @@ namespace MyWealthV2.Application.NetWorth;
 
 /// <summary>The FX fold of one net-worth read: the rate rows into the Tenant's reporting currency, read once at the
 /// platform's UTC date (valuation-history R14; net-worth-breakdown-fold R3), and the fold of the top-level
-/// <c>net</c> and of each breakdown entry with those rows (net-worth-breakdown-fold R4, R5).</summary>
+/// <c>net</c>, of each breakdown entry and of each top holding with those rows (net-worth-breakdown-fold R4–R9).</summary>
 internal sealed class NetWorthFold
 {
     private readonly ICurrencyCatalog _currencies;
@@ -59,6 +59,17 @@ internal sealed class NetWorthFold
             decimal.Round(folded.Total, Places(_reportingCurrency), MidpointRounding.AwayFromZero),
             folded.Complete,
             folded.Lines.Select(line => FoldLineDto.From(line, Places, _reportingCurrency)).ToList());
+    }
+
+    /// <summary>Net-worth-breakdown-fold R8, R9: the fold line of a holding's market value in its own currency.</summary>
+    public HoldingFoldDto FoldHolding(string currency, decimal marketValue)
+    {
+        var line = FoldLineDto.From(
+            FxFold.Compute(new Dictionary<string, decimal> { [currency] = marketValue }, _reportingCurrency, Places(_reportingCurrency), _rates, _today)
+                .Lines.Single(),
+            Places,
+            _reportingCurrency);
+        return new HoldingFoldDto(line.Status, line.Fx, line.Value);
     }
 
     private int Places(string code) => _currencies.TryGet(code)?.DecimalPlaces

@@ -118,21 +118,22 @@ internal static class NetWorthReader
                         };
                     })
                     .ToList(),
-                TopHoldings = priced
+                TopHoldings = TopHoldingsRank.Rank(priced
                     .GroupBy(holding => holding.InstrumentId)
-                    .Select(group => new NetWorthTopHoldingDto
+                    .Select(group =>
                     {
-                        InstrumentId = group.Key,
-                        Symbol = group.First().Symbol,
-                        Quantity = group.Sum(holding => holding.Quantity),
-                        MarketValue = group.Sum(holding => holding.MarketValue),
-                        Currency = group.First().Currency,
-                        Folded = new HoldingFoldDto("NoRate", null, null)
-                    })
-                    .OrderByDescending(holding => holding.MarketValue)
-                    .ThenBy(holding => holding.Symbol, StringComparer.Ordinal)
-                    .ThenBy(holding => holding.InstrumentId)
-                    .ToList()
+                        var marketValue = group.Sum(holding => holding.MarketValue);
+                        var currency = group.First().Currency;
+                        return new NetWorthTopHoldingDto
+                        {
+                            InstrumentId = group.Key,
+                            Symbol = group.First().Symbol,
+                            Quantity = group.Sum(holding => holding.Quantity),
+                            MarketValue = marketValue,
+                            Currency = currency,
+                            Folded = fold.FoldHolding(currency, marketValue)
+                        };
+                    }))
             }
         };
     }
