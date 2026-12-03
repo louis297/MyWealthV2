@@ -14,6 +14,7 @@ import {
 } from "@/features/ledgerCheck/ledgerFixtures";
 import type { LedgerCheck } from "@/features/ledgerCheck/ledgerApi";
 import { feeUser, json, renderFees, stubBrowser, type Handler } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 function server(answer: LedgerCheck, closedThrough: string | null = null): Handler {
   return (request) => {
@@ -85,6 +86,13 @@ describe("LedgerCheckPage, what to do and the closed period", () => {
     renderPage(check({ holdings: [costDiffers()], accounts: [] }));
 
     expect(await screen.findByText(costDiffersSentence)).toBeInTheDocument();
+  });
+
+  it("has numeric cells in the balance now, the amount and the balance after (adviser-portal-page-pass PP4)", async () => {
+    renderPage(check({ holdings: [], accounts: [cashBelowZero()] }));
+
+    const table = await screen.findByRole("table", { name: "Cash below 0" });
+    expect(numericColumns(table)).toEqual(numericOnly(["Balance now", "Amount", "Balance after"]));
   });
 
   it("lists the Accounts with cash below 0 with their first step and what to do (LC8)", async () => {

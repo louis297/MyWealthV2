@@ -8,6 +8,7 @@ import { TransactionDetailPage } from "@/features/transactions/TransactionDetail
 import { ShellLayout } from "@/layouts/ShellLayout";
 import { chooseOption } from "@/test/chooseOption";
 import { adviser, feeUser, json, problem, renderFees, requestsTo, stubBrowser } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 const accountId = "aaaaaaaa-0000-0000-0000-000000000001";
 const customerId = "cccccccc-0000-0000-0000-000000000001";
@@ -129,6 +130,14 @@ describe("AdjustmentsListPage (adjustment-review D103)", () => {
     expect(within(table).getByText("Approved")).toHaveAttribute("data-tone", "done");
     expect(within(table).getByText("Rejected")).toHaveAttribute("data-tone", "failed");
     expect(within(table).getByText("Cancelled")).toHaveAttribute("data-tone", "neutral");
+  });
+
+  it("has a numeric cell in the cash (adviser-portal-page-pass PP4)", async () => {
+    renderFees(me, routes, "/adjustments", serve);
+
+    const table = await screen.findByRole("table", { name: "Adjustments" });
+    await within(table).findByText("Waiting for approval");
+    expect(numericColumns(table)).toEqual(numericOnly(["Cash"]));
   });
 
   it("filters by status, and All sends none", async () => {

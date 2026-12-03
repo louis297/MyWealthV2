@@ -13,6 +13,7 @@ import {
 } from "@/features/ledgerCheck/ledgerFixtures";
 import type { LedgerCheck } from "@/features/ledgerCheck/ledgerApi";
 import { feeUser, json, problem, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
+import { numericColumns, numericOnly } from "@/test/numeric";
 
 function path(request: Request) {
   return new URL(request.url).pathname;
@@ -201,6 +202,16 @@ describe("LedgerCheckPage", () => {
     renderPage(server(check({ holdings: [fault({ fault: { ...fault().fault!, kind, sequence: 2 } })], accounts: [] })));
 
     expect(await screen.findByText(`Fault at step 2: ${label}`)).toBeInTheDocument();
+  });
+
+  it("has numeric cells in the count of sales that differ and in the figures of the steps (adviser-portal-page-pass PP4)", async () => {
+    renderPage(server(check({ holdings: [costDiffers()], accounts: [] })));
+
+    const holdings = await screen.findByRole("table", { name: "Holdings of E2" });
+    expect(numericColumns(holdings)).toEqual(numericOnly(["Sales that differ"]));
+    fireEvent.click(screen.getByRole("button", { name: "Show the 2 steps" }));
+    const steps = screen.getByRole("table", { name: "Steps of BBB in E2" });
+    expect(numericColumns(steps)).toEqual(numericOnly(["Quantity", "Stored cost", "Should carry", "Quantity after", "Cost after"]));
   });
 
   it("shows the steps of a holding when opened, every one with its marks (LC7)", async () => {
