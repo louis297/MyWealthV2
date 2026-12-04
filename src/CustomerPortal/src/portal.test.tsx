@@ -96,6 +96,8 @@ function renderAt(
     series?: unknown;
     valuations?: unknown;
     requestReport?: () => Response;
+    executions?: unknown[];
+    execution?: unknown;
     taxYear?: () => Response | Promise<Response>;
     advisorySchedule?: unknown;
     advisoryCharges?: (params: URLSearchParams) => unknown;
@@ -211,7 +213,11 @@ function renderAt(
       return options.requestReport?.() ?? json({ id: "execution-1" }, 202);
     }
     if (url.includes("/reports/executions?")) {
-      return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      const items = options.executions ?? [];
+      return json({ items, page: 1, pageSize: 20, totalCount: items.length });
+    }
+    if (url.includes("/reports/executions/")) {
+      return options.execution ? json(options.execution) : new Response("", { status: 404 });
     }
     return new Response("", { status: 404 });
   });
@@ -652,6 +658,31 @@ describe("Customer Portal", () => {
 
     expect(await screen.findByText("Tax year 2027 can be reported from 2 April 2027.")).toBeInTheDocument();
     expect(screen.queryByText("Report is not available.")).not.toBeInTheDocument();
+  });
+
+  it("C84: shows the status of each run in History as a badge with its tone", async () => {
+    const run = (id: string, status: string) => ({ id, reportId, status, created: "2026-12-01T00:00:00Z" });
+    renderAt("/reports", me, [], "External", {
+      executions: [run("e-1", "Queued"), run("e-2", "Running"), run("e-3", "Succeeded"), run("e-4", "Failed")],
+    });
+
+    const section = (await screen.findByRole("heading", { name: "History" })).closest("section")!;
+    expect(await within(section).findByText("Queued")).toHaveAttribute("data-tone", "progress");
+    expect(within(section).getByText("Running")).toHaveAttribute("data-tone", "progress");
+    expect(within(section).getByText("Succeeded")).toHaveAttribute("data-tone", "done");
+    expect(within(section).getByText("Failed")).toHaveAttribute("data-tone", "failed");
+  });
+
+  it("C84: shows a run that failed under the form as a badge of tone failed", async () => {
+    renderAt("/reports", me, [], "External", {
+      execution: { id: "execution-1", reportId, status: "Failed", created: "2026-12-01T00:00:00Z" },
+    });
+    await chooseOption("Report", "Customer Transactions");
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-03-31" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Generate" }).closest("form")!);
+
+    expect(await screen.findByText("Failed")).toHaveAttribute("data-tone", "failed");
   });
 
   it("starts login again after a password change", async () => {
@@ -1128,8 +1159,8 @@ describe("Customer Portal bank accounts and withdrawals (withdrawals C22–C25)"
 
     const section = (await screen.findByRole("heading", { name: "Bank accounts" })).closest("section")!;
     expect(await within(section).findByText("06-0123-0456789-00")).toBeInTheDocument();
-    expect(within(section).getByText("Verified")).toBeInTheDocument();
-    expect(within(section).getByText("Being checked")).toBeInTheDocument();
+    expect(within(section).getByText("Verified")).toHaveAttribute("data-tone", "done");
+    expect(within(section).getByText("Being checked")).toHaveAttribute("data-tone", "progress");
     expect(within(section).queryByText("222")).not.toBeInTheDocument();
     expect(within(section).getByText("To change your bank accounts, contact your adviser.")).toBeInTheDocument();
     expect(within(section).queryByRole("button")).not.toBeInTheDocument();
@@ -1199,6 +1230,9 @@ describe("Customer Portal bank accounts and withdrawals (withdrawals C22–C25)"
       ["Buy 10 ACME.SIM", "Cancelled"],
       ["Buy 10 ACME.SIM", "Expired"],
     ]);
+    // C84: each status is a badge with its tone.
+    expect(within(table).getAllByRole("row").slice(1).map((row) => row.querySelector("[data-tone]")?.getAttribute("data-tone")))
+      .toEqual(["progress", "progress", "done", "failed", "neutral", "neutral"]);
     expect(within(table).queryByText(/OLD\.SIM/)).not.toBeInTheDocument();
     expect(within(table).queryByRole("button")).not.toBeInTheDocument();
     expect(within(table).queryByRole("link")).not.toBeInTheDocument();
@@ -1345,6 +1379,33 @@ describe("Customer Portal bank accounts and withdrawals (withdrawals C22–C25)"
 
     expect(await screen.findByText("Available to withdraw")).toBeInTheDocument();
     expect(screen.queryByText("Reserved")).not.toBeInTheDocument();
+  });
+
+  it("C84: shows each status of a withdrawal and the status of the account as a badge with its tone", async () => {
+    const recent = new Date(Date.now() - 5 * 86400000).toISOString();
+    const statuses = ["Requested", "Approved", "Sent", "Paid", "Rejected", "Cancelled", "Failed", "Returned"];
+    renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: custodialUsd,
+      withdrawals: statuses.map((status) => withdrawal(status, recent, `w-${status}`)),
+    });
+
+    const section = (await screen.findByRole("heading", { name: "Withdrawals" })).closest("section")!;
+    await within(section).findByText("Waiting for approval");
+    const tones = within(section).getAllByRole("row").slice(1).map((row) => {
+      const badge = row.querySelector("[data-tone]");
+      return [badge?.textContent, badge?.getAttribute("data-tone")];
+    });
+    expect(tones).toEqual([
+      ["Waiting for approval", "progress"],
+      ["Approved", "progress"],
+      ["Sent to bank", "progress"],
+      ["Paid", "done"],
+      ["Rejected", "failed"],
+      ["Cancelled", "neutral"],
+      ["Bank refused", "failed"],
+      ["Returned by bank", "failed"],
+    ]);
+    expect(screen.getByText("Open")).toHaveAttribute("data-tone", "done");
   });
 
   it("lists open withdrawals and those of the last 90 days, with no action (C24)", async () => {
@@ -1809,6 +1870,32 @@ describe("Customer Portal in-kind transfers (in-kind-transfers C39–C41)", () =
       rowVersion: "AAAA",
     };
   }
+
+  it("C84: shows each status of a transfer as a badge with its tone", async () => {
+    const recent = new Date(Date.now() - 5 * 86400000).toISOString();
+    const statuses = ["Requested", "Approved", "Sent", "Completed", "Rejected", "Cancelled", "Failed", "SetAside"];
+    renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: custodialUsd,
+      transfers: statuses.map((status) => transfer(`t-${status}`, status, "In", recent)),
+    });
+
+    const section = (await screen.findByRole("heading", { name: "Transfers" })).closest("section")!;
+    await within(section).findByText("Being checked");
+    const tones = within(section).getAllByRole("row").slice(1).map((row) => {
+      const badge = row.querySelector("[data-tone]");
+      return [badge?.textContent, badge?.getAttribute("data-tone")];
+    });
+    expect(tones).toEqual([
+      ["Being checked", "progress"],
+      ["On its way", "progress"],
+      ["On its way", "progress"],
+      ["Done", "done"],
+      ["Not accepted", "failed"],
+      ["Cancelled", "neutral"],
+      ["Not completed", "failed"],
+      ["Not completed", "failed"],
+    ]);
+  });
 
   it("lists open transfers and those that ended in the last 30 days, in the Customer's words, with no action (C39)", async () => {
     const recent = new Date(Date.now() - 5 * 86400000).toISOString();
