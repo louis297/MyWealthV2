@@ -10,7 +10,6 @@ import {
 import { NavLink, Outlet, useLocation } from "react-router";
 import { useAppSelector } from "@/app/hooks";
 import { ModeToggle } from "@/components/mode-toggle";
-import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Separator } from "@/components/ui/separator";
 import {
@@ -18,7 +17,6 @@ import {
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   SidebarMenu,
@@ -43,50 +41,51 @@ export function ShellLayout() {
 
   return (
     <SidebarProvider>
-      <Sidebar collapsible="icon" variant="inset">
+      <Sidebar collapsible="icon">
         <SidebarHeader>
           <div className="flex items-center gap-2 px-1 py-1">
             <div className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-sidebar-primary text-sidebar-primary-foreground">
               <LandmarkIcon className="size-4" />
             </div>
-            <span className="truncate text-sm font-medium group-data-[collapsible=icon]:hidden">
+            <span className="truncate font-heading text-lg font-medium text-sidebar-foreground group-data-[collapsible=icon]:hidden">
               Customer Portal
             </span>
           </div>
         </SidebarHeader>
         <SidebarContent>
           <SidebarGroup>
-            <SidebarGroupLabel>Navigate</SidebarGroupLabel>
             <SidebarGroupContent>
-              <SidebarMenu>
-                {links.map((item) => {
-                  const Icon = item.icon;
-                  return (
-                    <SidebarMenuItem key={item.to}>
-                      <SidebarMenuButton
-                        render={<NavLink to={item.to} />}
-                        isActive={pathname === item.to || pathname.startsWith(`${item.to}/`)}
-                        tooltip={item.label}
-                      >
-                        <Icon />
-                        <span>{item.label}</span>
-                      </SidebarMenuButton>
-                    </SidebarMenuItem>
-                  );
-                })}
-              </SidebarMenu>
+              <nav aria-label="Main">
+                <SidebarMenu>
+                  {links.map((item) => {
+                    const Icon = item.icon;
+                    return (
+                      <SidebarMenuItem key={item.to}>
+                        <SidebarMenuButton
+                          render={<NavLink to={item.to} />}
+                          isActive={pathname === item.to || pathname.startsWith(`${item.to}/`)}
+                          tooltip={item.label}
+                          className="text-sm data-active:bg-sidebar-primary data-active:text-sidebar-primary-foreground data-active:hover:bg-sidebar-primary data-active:hover:text-sidebar-primary-foreground"
+                        >
+                          <Icon />
+                          <span>{item.label}</span>
+                        </SidebarMenuButton>
+                      </SidebarMenuItem>
+                    );
+                  })}
+                </SidebarMenu>
+              </nav>
             </SidebarGroupContent>
           </SidebarGroup>
         </SidebarContent>
         <SidebarRail />
       </Sidebar>
       <SidebarInset>
-        <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2">
+        <header className="flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-6 py-2 lg:px-10">
           <SidebarTrigger />
           <Separator orientation="vertical" className="h-4" />
           <div className="ml-auto flex flex-wrap items-center gap-2">
             {me?.name ? <span className="text-sm">{me.name}</span> : null}
-            {me?.role ? <Badge variant="secondary">{me.role}</Badge> : null}
             <ModeToggle />
             <Button variant="outline" size="sm" onClick={() => void startEndSession()}>
               <LogOutIcon />
@@ -94,7 +93,7 @@ export function ShellLayout() {
             </Button>
           </div>
         </header>
-        <div className="flex flex-1 flex-col p-4">
+        <div className="flex flex-1 flex-col p-6 lg:p-10">
           <Outlet />
         </div>
       </SidebarInset>
