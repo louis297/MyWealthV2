@@ -1,13 +1,6 @@
-const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+import { minorDigits } from "@/shared/format/money";
 
-/** The minor unit of a currency from the browser (`Intl`); the portal cannot read the currencies (C29). */
-export function minorDigits(currency: string) {
-  try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().minimumFractionDigits ?? 2;
-  } catch {
-    return 2;
-  }
-}
+const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "1,000,000.00": the number of an amount with the currency's minor unit, up to 4 decimals. */
 export function formatMinorNumber(amount: number, currency: string) {

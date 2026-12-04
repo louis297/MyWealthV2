@@ -18,6 +18,7 @@ import {
   useGetHoldingsQuery,
 } from "@/features/accounts/accountsApi";
 import { custodyLabel, externalNote } from "@/features/accounts/custodyLabel";
+import { minorDigits } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 import { bookedOnOutsideDate } from "@/features/accounts/outsideDate";
 
@@ -171,14 +172,6 @@ function formatDown(amount: number, currency: string) {
   const factor = 10 ** digits;
   const down = Math.floor(amount * factor + 1e-9) / factor;
   return `${new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(down)} ${currency}`;
-}
-
-function minorDigits(currency: string) {
-  try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().minimumFractionDigits ?? 2;
-  } catch {
-    return 2;
-  }
 }
 
 /**

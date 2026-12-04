@@ -124,7 +124,7 @@ function Line({ item, day, currency }: { item: ValuationHolding; day: string; cu
       <TableCell>
         {item.price ? (
           <>
-            <p>{formatMoney(item.price.amount, item.price.currency)}</p>
+            <p>{`${formatNumber(item.price.amount)} ${item.price.currency}`}</p>
             {item.price.date !== day ? <Under>{`as of ${item.price.date}`}</Under> : null}
           </>
         ) : (
@@ -149,7 +149,7 @@ function Line({ item, day, currency }: { item: ValuationHolding; day: string; cu
       <TableCell>
         {item.costStatus === "Known" && item.cost !== null ? formatMoney(item.cost, costCurrency) : "Not available"}
       </TableCell>
-      <TableCell>{item.averageCost !== null ? formatMoney(item.averageCost, costCurrency) : "—"}</TableCell>
+      <TableCell>{item.averageCost !== null ? `${formatNumber(item.averageCost)} ${costCurrency}` : "—"}</TableCell>
       <TableCell>{item.unrealisedGain !== null ? formatMoney(item.unrealisedGain, costCurrency) : "—"}</TableCell>
     </TableRow>
   );
