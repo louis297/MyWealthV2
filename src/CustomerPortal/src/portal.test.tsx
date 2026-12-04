@@ -841,6 +841,54 @@ describe("Customer Portal Dashboard (customer-portal-look C76–C82)", () => {
     expect(within(elsewhere).getByText("50,000 JPY")).toBeInTheDocument();
     expect(card.querySelector("[data-slot=parts-bar]")).toBeNull();
   });
+
+  function tableOf(title: string) {
+    const section = screen.getByRole("heading", { name: title }).closest("section")!;
+    const headers = within(section).getAllByRole("columnheader");
+    const rows = within(section).getAllByRole("row").slice(1);
+    return {
+      section,
+      headers,
+      names: headers.map((header) => header.textContent),
+      rows,
+      cells: rows.map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent)),
+    };
+  }
+
+  it("C79: lists By currency ranked by the value in the reporting currency, with the ones not converted last", async () => {
+    await netWorthCard();
+
+    const table = tableOf("By currency");
+    expect(table.names).toEqual(["Currency", "Cash", "Holdings", "Net", "In NZD"]);
+    expect(table.cells).toEqual([
+      ["NZD", "3,400.00", "5,000.00", "8,400.00", "8,400.00"],
+      ["USD", "200.00", "800.00", "1,000.00", "1,600.00"],
+      ["JPY", "0", "50,000", "50,000", "Not converted (no exchange rate)"],
+    ]);
+    for (const header of table.headers.slice(1)) {
+      expect(header).toHaveClass("text-right");
+    }
+    expect(within(table.rows[0]).getAllByRole("cell")[4]).toHaveClass("text-right");
+    expect(within(table.rows[2]).getByText("Not converted (no exchange rate)")).toHaveClass("text-status-attention-foreground");
+    expect(screen.queryByRole("table", { name: "Per currency" })).not.toBeInTheDocument();
+  });
+
+  it("C79: says when the rate of a currency is too old, and shows Liabilities only when a row has one", async () => {
+    const { netWorth: worked, amounts, fold, line } = workedExample;
+    await netWorthCard({
+      ...worked,
+      currencies: [amounts("JPY", 0, 50000), amounts("NZD", 3400, 5000, 100), amounts("USD", 200, 800)],
+      folded: fold(line("JPY", 50000), line("NZD", 8300), { ...line("USD", 1000), status: "StaleRate", value: null }),
+    });
+
+    const table = tableOf("By currency");
+    expect(table.names).toEqual(["Currency", "Cash", "Holdings", "Liabilities", "Net", "In NZD"]);
+    expect(table.cells).toEqual([
+      ["NZD", "3,400.00", "5,000.00", "100.00", "8,300.00", "8,300.00"],
+      ["JPY", "0", "50,000", "0", "50,000", "Not converted (no exchange rate)"],
+      ["USD", "200.00", "800.00", "0.00", "1,000.00", "Not converted (exchange rate too old)"],
+    ]);
+  });
 });
 
 describe("Customer Portal deposit instructions", () => {
