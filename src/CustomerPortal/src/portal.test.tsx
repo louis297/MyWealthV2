@@ -941,6 +941,38 @@ describe("Customer Portal Dashboard (customer-portal-look C76–C82)", () => {
     expect(within(abroad).getByText("10 JPY")).toBeInTheDocument();
     expect(within(abroad).getByText("Not converted")).toHaveClass("text-status-attention-foreground");
   });
+
+  it("C82: shows no note on rates, no In NZD column and no amounts under an entry when the only currency is the reporting currency", async () => {
+    const { amounts, fold, line } = workedExample;
+    const card = await netWorthCard({
+      asOf: "2026-12-05T00:00:00.000Z",
+      currencies: [amounts("NZD", 3400, 5000)],
+      folded: fold(line("NZD", 8400)),
+      breakdowns: {
+        byCustomer: [],
+        byCustodyMode: [
+          { custodyMode: "Custodial", currencies: [amounts("NZD", 1000, 5000)], folded: fold(line("NZD", 6000)) },
+          { custodyMode: "External", currencies: [amounts("NZD", 2400, 0)], folded: fold(line("NZD", 2400)) },
+        ],
+        byAccountType: [{ type: "Brokerage", currencies: [amounts("NZD", 1000, 5000)], folded: fold(line("NZD", 6000)) }],
+        topHoldings: [
+          { instrumentId: "fnz", symbol: "FNZ", quantity: 1000, marketValue: 5000, currency: "NZD", folded: { status: "Folded", fx: null, value: 5000 } },
+        ],
+      },
+    });
+
+    expect(within(card).getByText("8,400.00 NZD")).toBeInTheDocument();
+    expect(within(card).queryByText(/exchange rates/)).not.toBeInTheDocument();
+    const [platform, elsewhere] = parts(card);
+    expect(within(platform).getAllByText(/NZD/).map((item) => item.textContent?.replace(/\s/g, " "))).toEqual(["6,000.00 NZD"]);
+    expect(within(platform).getByText("71.4%")).toBeInTheDocument();
+    expect(within(elsewhere).getByText("28.6%")).toBeInTheDocument();
+    expect(card.querySelector("[data-slot=parts-bar]")).not.toBeNull();
+    expect(tableOf("By currency").names).toEqual(["Currency", "Cash", "Holdings", "Net"]);
+    expect(tableOf("Top holdings").names).toEqual(["Holding", "Market value"]);
+    expect(tableOf("By account type").names).toEqual(["Type", "In NZD"]);
+    expect(within(tableOf("By account type").rows[0]).queryByText(/NZD/)).not.toBeInTheDocument();
+  });
 });
 
 describe("Customer Portal deposit instructions", () => {
