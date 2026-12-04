@@ -128,9 +128,11 @@ describe("an advisory fee collection on the transaction pages (adviser-portal-ad
   it("reads Advisory fee in the account activity, with the leg and no incl. fee line (FA26)", async () => {
     renderFees(feeUser(), routes, `/accounts/${accountA}/activity`, serve([feeTransaction()]));
 
-    const link = await screen.findByRole("link", { name: "tx-fee-1" });
+    // The Type cell is the link to the transaction (names-not-ids B6); the tab "Advisory fee" is a link too.
+    const table = await screen.findByRole("table", { name: "Activity" });
+    const link = within(table).getByRole("link", { name: "Advisory fee" });
+    expect(link).toHaveAttribute("href", "/transactions/tx-fee-1");
     const row = within(link.closest("tr") as HTMLElement);
-    expect(row.getByText("Advisory fee")).toBeInTheDocument();
     expect(row.getByText("-400.00 NZD")).toBeInTheDocument();
     expect(row.queryByText(/incl\. fee/)).not.toBeInTheDocument();
   });

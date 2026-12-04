@@ -1,5 +1,6 @@
+import { useState } from "react";
 import { Link, useSearchParams } from "react-router";
-import { FilterBar, Muted, Page, PageHeading, recordLinkClass, TextField } from "@/components/portal";
+import { FilterBar, Muted, Page, PageHeading, recordLinkClass } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -17,6 +18,10 @@ import { shortDay } from "@/features/orders/orderLabels";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { formatMoney, sumAmounts } from "@/shared/format/money";
 import { Pager } from "@/shared/components/Pager";
+import { useDebouncedValue } from "@/shared/hooks/useDebouncedValue";
+import { useGetAccountQuery, useGetAccountsQuery } from "@/features/accounts/accountsApi";
+import { useGetCustomerQuery, useGetCustomersQuery } from "@/features/customers/customersApi";
+import { NameSearchField, type NameSearchRow } from "@/features/transactions/NameSearchField";
 import { BookedAtCell } from "@/features/transactions/BookedAtCell";
 
 function isNotFound(error: unknown) {
@@ -45,17 +50,44 @@ function TaxedCash({ cash, places }: { cash: TransactionCash[]; places: (code: s
   );
 }
 
-/** adviser-portal-page-pass PP6: the quantity as sent, the cost in the format of its currency. */
+/**
+ * names-not-ids B4: the symbol, then the quantity as sent and the cost in the format of its currency
+ * (adviser-portal-page-pass PP6).
+ */
 function securityText(security: TransactionSecurity[], places: (code: string) => number | undefined) {
-  return security.map((leg) => `${leg.quantity} ${formatMoney(leg.cost, leg.costCurrency, places(leg.costCurrency))}`).join(", ");
+  return security
+    .map((leg) => `${leg.symbol} ${leg.quantity} ${formatMoney(leg.cost, leg.costCurrency, places(leg.costCurrency))}`)
+    .join(", ");
 }
 
-/** Distinct leg accounts and customers, in leg order. */
+/** Distinct leg accounts and customers with their names, in leg order (names-not-ids B4). */
 function legOwners(item: Transaction) {
   const legs = [...item.cash, ...item.security];
+  const distinct = (pairs: { id: string; name: string }[]) =>
+    [...new Map(pairs.map((pair) => [pair.id, pair])).values()];
   return {
-    accountIds: [...new Set(legs.map((leg) => leg.accountId))],
-    customerIds: [...new Set(legs.map((leg) => leg.customerId))],
+    accounts: distinct(legs.map((leg) => ({ id: leg.accountId, name: leg.accountName }))),
+    customers: distinct(legs.map((leg) => ({ id: leg.customerId, name: leg.customerName }))),
+  };
+}
+
+/**
+ * names-not-ids "The filters of the Transactions list": the text of a filter field. While the field is not being
+ * edited it shows the name of the record in the address: the one just chosen, or the one read for it.
+ */
+function useFilterText(id: string, readName: string | undefined) {
+  const [editing, setEditing] = useState<string | null>(null);
+  const [chosen, setChosen] = useState<{ id: string; name: string } | null>(null);
+  const shown = editing ?? (chosen?.id === id ? chosen.name : id ? (readName ?? "") : "");
+  const search = useDebouncedValue(editing?.trim() ?? "", 300);
+  return {
+    text: shown,
+    search: editing === null ? "" : search,
+    edit: (text: string) => setEditing(text),
+    choose: (row: NameSearchRow) => {
+      setChosen({ id: row.id, name: row.name });
+      setEditing(null);
+    },
   };
 }
 
@@ -70,6 +102,28 @@ export function TransactionsListPage() {
     customerId: customerId || undefined,
   });
   const notFound = isNotFound(error);
+  const accountRead = useGetAccountQuery(accountId, { skip: !accountId });
+  const customerRead = useGetCustomerQuery(customerId, { skip: !customerId });
+  const accountFilter = useFilterText(accountId, accountRead.data?.name);
+  const customerFilter = useFilterText(customerId, customerRead.data?.name);
+  // The Customer search lists the disabled ones too: a disabled Customer has Transactions.
+  const customerResults = useGetCustomersQuery(
+    { search: customerFilter.search, pageSize: 10 },
+    { skip: customerFilter.search === "" },
+  );
+  // Every status, inside the chosen Customer when there is one (accounts-list-filters R5).
+  const accountResults = useGetAccountsQuery(
+    { search: accountFilter.search, pageSize: 10, customerId: customerId || undefined },
+    { skip: accountFilter.search === "" },
+  );
+  const customerRows: NameSearchRow[] | null =
+    customerFilter.search !== "" && customerResults.data
+      ? customerResults.data.items.map((item) => ({ id: item.id, name: item.name, parts: [item.email] }))
+      : null;
+  const accountRows: NameSearchRow[] | null =
+    accountFilter.search !== "" && accountResults.data
+      ? accountResults.data.items.map((item) => ({ id: item.id, name: item.name, parts: [item.customerName, item.currency] }))
+      : null;
   const currencies = useGetCurrenciesQuery();
   const places = (code: string) => currencies.data?.find((item) => item.code === code)?.decimalPlaces;
 
@@ -90,19 +144,37 @@ export function TransactionsListPage() {
     <Page>
       <PageHeading title="Transactions" />
       <FilterBar>
-        <TextField
+        <NameSearchField
           id="transactions-account"
           label="Account"
-          width="long"
-          value={accountId}
-          onChange={(event) => updateParam("accountId", event.target.value || null)}
+          text={accountFilter.text}
+          onTextChange={(text) => {
+            accountFilter.edit(text);
+            if (text === "" && accountId) {
+              updateParam("accountId", null);
+            }
+          }}
+          rows={accountRows}
+          onChoose={(row) => {
+            accountFilter.choose(row);
+            updateParam("accountId", row.id);
+          }}
         />
-        <TextField
+        <NameSearchField
           id="transactions-customer"
           label="Customer"
-          width="long"
-          value={customerId}
-          onChange={(event) => updateParam("customerId", event.target.value || null)}
+          text={customerFilter.text}
+          onTextChange={(text) => {
+            customerFilter.edit(text);
+            if (text === "" && customerId) {
+              updateParam("customerId", null);
+            }
+          }}
+          rows={customerRows}
+          onChoose={(row) => {
+            customerFilter.choose(row);
+            updateParam("customerId", row.id);
+          }}
         />
       </FilterBar>
       {notFound ? <Muted>Not found</Muted> : (
@@ -136,18 +208,18 @@ export function TransactionsListPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col">
-                          {owners.accountIds.map((accountId) => (
-                            <Link key={accountId} to={`/accounts/${accountId}`} className={recordLinkClass}>
-                              {accountId}
+                          {owners.accounts.map((account) => (
+                            <Link key={account.id} to={`/accounts/${account.id}`} className={recordLinkClass}>
+                              {account.name}
                             </Link>
                           ))}
                         </div>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col">
-                          {owners.customerIds.map((customerId) => (
-                            <Link key={customerId} to={`/customers/${customerId}`} className={recordLinkClass}>
-                              {customerId}
+                          {owners.customers.map((customer) => (
+                            <Link key={customer.id} to={`/customers/${customer.id}`} className={recordLinkClass}>
+                              {customer.name}
                             </Link>
                           ))}
                         </div>

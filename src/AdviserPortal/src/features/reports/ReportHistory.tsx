@@ -36,10 +36,6 @@ export function ReportHistory({
   const history = useGetReportExecutionsQuery({ scope: shown, page, reportId: reportId || undefined, customerId });
   const rows = history.data?.items ?? [];
 
-  function reportName(id: string) {
-    return catalog.data?.find((item) => item.id === id)?.name ?? id;
-  }
-
   async function onDownload(id: string) {
     setDownloadError(false);
     setDownloadError(!(await downloadExecution(id)));
@@ -110,7 +106,7 @@ export function ReportHistory({
               <TableBody>
                 {rows.map((item) => (
                   <TableRow key={item.id}>
-                    <TableCell>{reportName(item.reportId)}</TableCell>
+                    <TableCell>{item.reportName}</TableCell>
                     <TableCell>
                       <StatusBadge status={item.status} tone={reportExecutionStatusTone(item.status)} />
                     </TableCell>

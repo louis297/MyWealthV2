@@ -24,11 +24,12 @@ public class GetPortfolioByIdQueryHandler(IApplicationDbContext db, ICurrentUser
         var portfolio = await query.SingleOrDefaultAsync(cancellationToken)
                         ?? throw new NotFoundException("Portfolio", request.Id);
         var tenant = await db.Tenants.SingleAsync(row => row.Id == portfolio.TenantId, cancellationToken);
-        var instrumentIds = await InstrumentPublicIdsAsync(db, portfolio.Lines.Select(line => line.InstrumentId), cancellationToken);
-        return PortfolioDto.From(portfolio, tenant, instrumentIds);
+        var instruments = await LineInstrumentsAsync(db, portfolio.Lines.Select(line => line.InstrumentId), cancellationToken);
+        return PortfolioDto.From(portfolio, tenant, instruments);
     }
 
-    internal static async Task<Dictionary<int, Guid>> InstrumentPublicIdsAsync(
+    /// <summary>The Instruments of the lines, disabled ones too (names-not-ids S2).</summary>
+    internal static async Task<Dictionary<int, PortfolioLineInstrument>> LineInstrumentsAsync(
         IApplicationDbContext db,
         IEnumerable<int> instrumentIds,
         CancellationToken cancellationToken)
@@ -36,6 +37,9 @@ public class GetPortfolioByIdQueryHandler(IApplicationDbContext db, ICurrentUser
         var ids = instrumentIds.Distinct().ToList();
         return await db.Instruments.AsNoTracking()
             .Where(instrument => ids.Contains(instrument.Id))
-            .ToDictionaryAsync(instrument => instrument.Id, instrument => instrument.PublicId, cancellationToken);
+            .ToDictionaryAsync(
+                instrument => instrument.Id,
+                instrument => new PortfolioLineInstrument(instrument.PublicId, instrument.Symbol, instrument.Name),
+                cancellationToken);
     }
 }

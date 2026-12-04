@@ -900,6 +900,7 @@ describe("CustomerDetailPage", () => {
           {
             id: "ssssssss-ssss-ssss-ssss-ssssssssssss",
             reportId: customerTransactions.id,
+            reportName: customerTransactions.name,
             parameters: { customerId, from: "2026-01-01", to: "2026-03-31" },
             cron: "0 9 * * *",
             isActive: true,
@@ -908,6 +909,7 @@ describe("CustomerDetailPage", () => {
           {
             id: "tttttttt-tttt-tttt-tttt-tttttttttttt",
             reportId: customerTransactions.id,
+            reportName: customerTransactions.name,
             parameters: {
               customerId: "dddddddd-dddd-dddd-dddd-dddddddddddd",
               from: "2026-04-01",
@@ -936,6 +938,7 @@ describe("CustomerDetailPage", () => {
   const customerSchedule = {
     id: "ssssssss-ssss-ssss-ssss-ssssssssssss",
     reportId: customerTransactions.id,
+    reportName: customerTransactions.name,
     parameters: {
       customerId,
       from: "2026-01-01",
@@ -1017,6 +1020,7 @@ describe("CustomerDetailPage", () => {
   const succeededExecution = {
     id: "e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1",
     reportId: customerTransactions.id,
+    reportName: customerTransactions.name,
     status: "Succeeded",
     triggerKind: "Manual",
     created: "2026-10-16T08:30:00+00:00",
@@ -1027,6 +1031,7 @@ describe("CustomerDetailPage", () => {
   const queuedExecution = {
     id: "e2e2e2e2-e2e2-e2e2-e2e2-e2e2e2e2e2e2",
     reportId: customerTransactions.id,
+    reportName: customerTransactions.name,
     status: "Queued",
     triggerKind: "Scheduled",
     created: "2026-10-15T08:30:00+00:00",
@@ -1402,6 +1407,7 @@ describe("CustomerDetailPage FIF report (D114)", () => {
             {
               id: "e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1",
               reportId: fifReport.id,
+              reportName: fifReport.name,
               status: "Succeeded",
               triggerKind: "Manual",
               created: "2026-11-28T03:12:40Z",
@@ -1542,6 +1548,7 @@ describe("CustomerDetailPage Tax Year Income Summary (D115)", () => {
             {
               id: "e2e2e2e2-e2e2-e2e2-e2e2-e2e2e2e2e2e2",
               reportId: incomeReport.id,
+              reportName: incomeReport.name,
               status: "Succeeded",
               triggerKind: "Manual",
               created: "2026-11-28T03:12:40Z",

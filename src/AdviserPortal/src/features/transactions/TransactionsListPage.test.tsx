@@ -14,6 +14,7 @@ import {
   reversalOfDepositOnOutsideDate,
 } from "@/test/outsideDate";
 import { filterBar } from "@/test/fieldWidths";
+import { json, renderFees, requestsTo, stubBrowser, type Handler } from "@/test/fees";
 
 const transactionId = "dddddddd-dddd-dddd-dddd-dddddddddddd";
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
@@ -24,7 +25,7 @@ const transaction = {
   tenantId: "22222222-2222-2222-2222-222222222222",
   type: "Buy",
   source: { kind: "Manual", id: null },
-  cash: [{ accountId, customerId, amount: -1250, currency: "NZD" }],
+  cash: [{ accountId, accountName: "Ned brokerage", customerId, customerName: "Ned North", amount: -1250, currency: "NZD" }],
   bookedAt: "2026-10-10T21:00:00Z",
   memo: "Parcel",
   reference: null,
@@ -34,8 +35,12 @@ const transaction = {
   security: [
     {
       accountId,
+      accountName: "Ned brokerage",
       customerId,
+      customerName: "Ned North",
       instrumentId: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+      symbol: "BBB",
+      instrumentName: "BBB Holdings",
       quantity: 50,
       cost: 750,
       costCurrency: "USD",
@@ -141,10 +146,10 @@ describe("TransactionsListPage", () => {
 
     expect(await screen.findByText("Buy")).toBeInTheDocument();
     expect(screen.getByText("2026-10-11 10:00")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: accountId })).toHaveAttribute("href", `/accounts/${accountId}`);
-    expect(screen.getByRole("link", { name: customerId })).toHaveAttribute("href", `/customers/${customerId}`);
+    expect(screen.getByRole("link", { name: "Ned brokerage" })).toHaveAttribute("href", `/accounts/${accountId}`);
+    expect(screen.getByRole("link", { name: "Ned North" })).toHaveAttribute("href", `/customers/${customerId}`);
     expect(await screen.findByText("-1,250.00 NZD")).toBeInTheDocument();
-    expect(screen.getByText("50 750.00 USD")).toBeInTheDocument();
+    expect(screen.getByText("BBB 50 750.00 USD")).toBeInTheDocument();
     expect(screen.getByText("Parcel")).toBeInTheDocument();
     expect(screen.getByText("1 / 1")).toBeInTheDocument();
     expect(document.querySelector('input[type="password"]')).toBeNull();
@@ -163,7 +168,7 @@ describe("TransactionsListPage", () => {
     expect(requestedUrls(fetchMock).some((item) => item.includes("/connect/"))).toBe(false);
   });
 
-  it("shows every visible leg account and its cash on a transaction with two legs", async () => {
+  it("names every visible leg account and its Customer on a transaction with two legs, and writes no id (names-not-ids B4)", async () => {
     const otherAccountId = "abababab-abab-abab-abab-abababababab";
     const otherCustomerId = "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd";
     const store = configureStore({
@@ -183,8 +188,15 @@ describe("TransactionsListPage", () => {
               ...transaction,
               type: "TransferOut",
               cash: [
-                { accountId, customerId, amount: -50, currency: "NZD" },
-                { accountId: otherAccountId, customerId: otherCustomerId, amount: 50, currency: "NZD" },
+                { accountId, accountName: "Ned brokerage", customerId, customerName: "Ned North", amount: -50, currency: "NZD" },
+                {
+                  accountId: otherAccountId,
+                  accountName: "Nora savings",
+                  customerId: otherCustomerId,
+                  customerName: "Nora North",
+                  amount: 50,
+                  currency: "NZD",
+                },
               ],
               security: [],
             },
@@ -207,13 +219,18 @@ describe("TransactionsListPage", () => {
     );
 
     expect(await screen.findByText("TransferOut")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: accountId })).toHaveAttribute("href", `/accounts/${accountId}`);
-    expect(screen.getByRole("link", { name: otherAccountId })).toHaveAttribute("href", `/accounts/${otherAccountId}`);
-    expect(screen.getByRole("link", { name: otherCustomerId })).toHaveAttribute("href", `/customers/${otherCustomerId}`);
+    const row = within(screen.getByText("TransferOut").closest("tr") as HTMLElement);
+    expect(row.getByRole("link", { name: "Ned brokerage" })).toHaveAttribute("href", `/accounts/${accountId}`);
+    expect(row.getByRole("link", { name: "Nora savings" })).toHaveAttribute("href", `/accounts/${otherAccountId}`);
+    expect(row.getByRole("link", { name: "Ned North" })).toHaveAttribute("href", `/customers/${customerId}`);
+    expect(row.getByRole("link", { name: "Nora North" })).toHaveAttribute("href", `/customers/${otherCustomerId}`);
     expect(await screen.findByText("-50.00 NZD, 50.00 NZD")).toBeInTheDocument();
+    for (const cell of screen.getAllByRole("cell")) {
+      expect(cell.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
+    }
   });
 
-  it("has Account and Customer, which take an id, long in the filter bar (adviser-portal-control-widths CW3)", async () => {
+  it("has Account and Customer long in the filter bar (adviser-portal-control-widths CW3)", async () => {
     renderList(user());
 
     await screen.findByLabelText("Account");
@@ -226,43 +243,6 @@ describe("TransactionsListPage", () => {
     const url = new URL((fetchMock.mock.calls[0][0] as Request).url);
     expect(url.pathname).toBe("/api/transactions");
     expect(url.searchParams.has("tenantId")).toBe(false);
-  });
-
-  it("forwards accountId and customerId from the URL and resets page when a filter changes", async () => {
-    const { fetchMock, router } = renderList(
-      user(),
-      `/transactions?accountId=${accountId}&customerId=${customerId}&page=2`,
-    );
-
-    expect(await screen.findByText("Buy")).toBeInTheDocument();
-    expect(screen.getByLabelText("Account")).toHaveValue(accountId);
-    expect(screen.getByLabelText("Customer")).toHaveValue(customerId);
-
-    const first = new URL((fetchMock.mock.calls[0][0] as Request).url);
-    expect(first.pathname).toBe("/api/transactions");
-    expect(first.searchParams.get("accountId")).toBe(accountId);
-    expect(first.searchParams.get("customerId")).toBe(customerId);
-    expect(first.searchParams.get("page")).toBe("2");
-    expect(first.searchParams.get("pageSize")).toBe("20");
-    expect(first.searchParams.has("tenantId")).toBe(false);
-
-    const nextAccount = "ffffffff-ffff-ffff-ffff-ffffffffffff";
-    fireEvent.change(screen.getByLabelText("Account"), { target: { value: nextAccount } });
-
-    await waitFor(() => {
-      expect(router.state.location.pathname).toBe("/transactions");
-      expect(router.state.location.search).toContain(`accountId=${nextAccount}`);
-      expect(router.state.location.search).toContain("page=1");
-      expect(router.state.location.search).toContain(`customerId=${customerId}`);
-    });
-
-    const refetched = requestedUrls(fetchMock)
-      .map((item) => new URL(item))
-      .find((url) => url.searchParams.get("accountId") === nextAccount);
-    expect(refetched?.pathname).toBe("/api/transactions");
-    expect(refetched?.searchParams.get("page")).toBe("1");
-    expect(refetched?.searchParams.get("customerId")).toBe(customerId);
-    expect(refetched?.searchParams.has("tenantId")).toBe(false);
   });
 
   it("offers Reverse on a posted Buy and not on a reversal", async () => {
@@ -461,5 +441,122 @@ describe("TransactionsListPage Booked at (adviser-portal-outside-date OD1–OD3)
     const rows = screen.getAllByRole("row").slice(1);
     expect(within(rows[2]).getByRole("button", { name: "Reverse" })).toBeInTheDocument();
     expect(within(rows[1]).queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
+  });
+});
+
+describe("TransactionsListPage filters chosen by name (names-not-ids B5)", () => {
+  const routes = [{ path: "/transactions", element: <TransactionsListPage /> }];
+  const ned = { id: customerId, tenantId: transaction.tenantId, adviserId: "ffffffff-ffff-ffff-ffff-ffffffffffff", name: "Ned North", email: "ned@north.example", status: "Active", rowVersion: "AAAA", created: "2026-10-01T00:00:00Z" };
+  const nina = { ...ned, id: "c2c2c2c2-c2c2-c2c2-c2c2-c2c2c2c2c2c2", name: "Nina North", email: "nina@north.example", status: "Disabled" };
+  const brokerage = { id: accountId, tenantId: transaction.tenantId, customerId, customerName: "Ned North", name: "Ned brokerage", type: "Brokerage", custodyMode: "External", currency: "USD", cashBalance: 0, status: "Open", isActive: true, rowVersion: "AAAA" };
+
+  function paged(items: unknown[]) {
+    return json({ items, page: 1, pageSize: 10, totalCount: items.length });
+  }
+
+  const serve: Handler = (request) => {
+    const url = new URL(request.url);
+    if (request.method !== "GET") {
+      return undefined;
+    }
+    if (url.pathname === "/api/transactions") {
+      return json({ items: [transaction], page: 1, pageSize: 20, totalCount: 1 });
+    }
+    if (url.pathname === "/api/users/customers") {
+      return paged([ned, nina]);
+    }
+    if (url.pathname === `/api/users/customers/${customerId}`) {
+      return json(ned);
+    }
+    if (url.pathname === "/api/accounts") {
+      return paged([brokerage]);
+    }
+    if (url.pathname === `/api/accounts/${accountId}`) {
+      return json(brokerage);
+    }
+    return undefined;
+  };
+
+  function listReads(requests: Request[]) {
+    return requestsTo(requests, "GET", "/transactions").map((request) => new URL(request.url).searchParams);
+  }
+
+  beforeEach(() => {
+    stubBrowser("/transactions");
+  });
+
+  it("searches Customers 300 ms after the last key, none for an empty field, and filters by the one chosen", async () => {
+    const { router, requests } = renderFees(user(), routes, "/transactions", serve);
+    await screen.findByText("Buy");
+
+    fireEvent.change(screen.getByLabelText("Customer"), { target: { value: "N" } });
+    fireEvent.change(screen.getByLabelText("Customer"), { target: { value: "Ne" } });
+    const option = await screen.findByRole("option", { name: /Nina North/ });
+    expect(option).toBeInTheDocument();
+    const searches = requestsTo(requests, "GET", "/users/customers").map((request) => new URL(request.url).searchParams);
+    expect(searches).toHaveLength(1);
+    expect(searches[0].get("search")).toBe("Ne");
+    expect(searches[0].get("pageSize")).toBe("10");
+    expect(searches[0].has("enabledOnly")).toBe(false);
+    expect(router.state.location.search).not.toContain("customerId");
+
+    fireEvent.click(screen.getByRole("option", { name: /Ned North/ }));
+
+    await waitFor(() => expect(router.state.location.search).toContain(`customerId=${customerId}`));
+    expect(router.state.location.search).toContain("page=1");
+    expect(screen.getByLabelText("Customer")).toHaveValue("Ned North");
+    expect(screen.queryByRole("listbox")).not.toBeInTheDocument();
+    await waitFor(() => expect(listReads(requests).some((params) => params.get("customerId") === customerId)).toBe(true));
+
+    const before = requestsTo(requests, "GET", "/users/customers").length;
+    fireEvent.change(screen.getByLabelText("Customer"), { target: { value: "" } });
+    await new Promise((resolve) => setTimeout(resolve, 400));
+    expect(requestsTo(requests, "GET", "/users/customers")).toHaveLength(before);
+  });
+
+  it("searches Accounts with the chosen Customer, shows the three parts of a row, and filters by the one chosen", async () => {
+    const { router, requests } = renderFees(user(), routes, `/transactions?customerId=${customerId}`, serve);
+    await screen.findByText("Buy");
+
+    fireEvent.change(screen.getByLabelText("Account"), { target: { value: "brok" } });
+    const option = await screen.findByRole("option", { name: /Ned brokerage/ });
+    expect(within(option).getByText("Ned brokerage")).toBeInTheDocument();
+    expect(within(option).getByText("Ned North")).toBeInTheDocument();
+    expect(within(option).getByText("USD")).toBeInTheDocument();
+    const searches = requestsTo(requests, "GET", "/accounts").map((request) => new URL(request.url).searchParams);
+    expect(searches).toHaveLength(1);
+    expect(searches[0].get("search")).toBe("brok");
+    expect(searches[0].get("pageSize")).toBe("10");
+    expect(searches[0].get("customerId")).toBe(customerId);
+    expect(searches[0].has("status")).toBe(false);
+
+    fireEvent.click(option);
+
+    await waitFor(() => expect(router.state.location.search).toContain(`accountId=${accountId}`));
+    expect(router.state.location.search).toContain(`customerId=${customerId}`);
+    expect(screen.getByLabelText("Account")).toHaveValue("Ned brokerage");
+    await waitFor(() => expect(listReads(requests).some((params) => params.get("accountId") === accountId)).toBe(true));
+  });
+
+  it("shows the name of the account of an address with accountId, and reads the list with it", async () => {
+    const { requests } = renderFees(user(), routes, `/transactions?accountId=${accountId}&customerId=${customerId}`, serve);
+
+    await waitFor(() => expect(screen.getByLabelText("Account")).toHaveValue("Ned brokerage"));
+    await waitFor(() => expect(screen.getByLabelText("Customer")).toHaveValue("Ned North"));
+    const first = listReads(requests)[0];
+    expect(first.get("accountId")).toBe(accountId);
+    expect(first.get("customerId")).toBe(customerId);
+    expect(screen.queryByDisplayValue(accountId)).not.toBeInTheDocument();
+  });
+
+  it("removes the parameter of an emptied field and goes back to page 1", async () => {
+    const { router } = renderFees(user(), routes, `/transactions?accountId=${accountId}&customerId=${customerId}&page=2`, serve);
+    await waitFor(() => expect(screen.getByLabelText("Account")).toHaveValue("Ned brokerage"));
+
+    fireEvent.change(screen.getByLabelText("Account"), { target: { value: "" } });
+
+    await waitFor(() => expect(router.state.location.search).not.toContain("accountId"));
+    expect(router.state.location.search).toContain("page=1");
+    expect(router.state.location.search).toContain(`customerId=${customerId}`);
   });
 });

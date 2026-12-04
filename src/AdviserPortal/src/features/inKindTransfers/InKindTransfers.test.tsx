@@ -353,6 +353,16 @@ describe("TransferDetailPage (in-kind-transfers D89)", () => {
     };
   }
 
+
+  it("writes Account, not the account's id, when the account is not read (names-not-ids B7)", async () => {
+    const answer = serve(transfer());
+    renderFees(me, routes, `/transfers/${transferId}`, (request) =>
+      new URL(request.url).pathname === `/api/accounts/${accountId}` ? new Response("", { status: 404 }) : answer(request));
+
+    expect(await screen.findByRole("link", { name: "Account" })).toHaveAttribute("href", `/accounts/${accountId}`);
+    expect(screen.queryByText(accountId)).not.toBeInTheDocument();
+  });
+
   it("lets another TenantAdmin approve a requested transfer with the rowVersion", async () => {
     const { requests } = renderFees(me, routes, `/transfers/${transferId}`, serve(transfer()));
 

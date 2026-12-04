@@ -14,6 +14,8 @@ export type Customer = {
 
 export type CustomerListArgs = {
   page?: number;
+  /** 20 when left out. */
+  pageSize?: number;
   search?: string;
   enabledOnly?: boolean;
   adviserId?: string;
@@ -32,7 +34,7 @@ export const customersApi = api.injectEndpoints({
       query: (args) => {
         const params = new URLSearchParams();
         params.set("page", String(args?.page ?? 1));
-        params.set("pageSize", "20");
+        params.set("pageSize", String(args?.pageSize ?? 20));
         if (args?.search) {
           params.set("search", args.search);
         }

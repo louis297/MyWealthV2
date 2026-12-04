@@ -8,6 +8,8 @@ export type ReportParameters = Record<string, unknown>;
 export type ReportSchedule = {
   id: string;
   reportId: string;
+  /** names-not-ids S3: the name of the report as stored at the read, granted or active or not. */
+  reportName: string;
   parameters: ReportParameters;
   cron: string;
   isActive: boolean;
@@ -17,6 +19,8 @@ export type ReportSchedule = {
 export type ReportExecution = {
   id: string;
   reportId: string;
+  /** names-not-ids S3: the name of the report as stored at the read, granted or active or not. */
+  reportName: string;
   status: string;
   triggerKind: string;
   created: string;

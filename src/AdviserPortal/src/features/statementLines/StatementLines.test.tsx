@@ -240,6 +240,19 @@ describe("StatementLineDetailPage (deposit-matching D35, D37)", () => {
     vi.restoreAllMocks();
   });
 
+
+  it("writes Account and Customer, not their ids, when they are not read (names-not-ids B7)", async () => {
+    renderFees(feeUser(), routes, detailPath, serveLine(matched, (request) =>
+      [`/accounts/${accountId}`, `/users/customers/${customerId}`].includes(path(request))
+        ? new Response("", { status: 404 })
+        : undefined));
+
+    expect(await screen.findByRole("link", { name: "Account" })).toHaveAttribute("href", `/accounts/${accountId}`);
+    expect(await screen.findByText("Customer", { selector: "dd" })).toBeInTheDocument();
+    expect(screen.queryByText(accountId)).not.toBeInTheDocument();
+    expect(screen.queryByText(customerId)).not.toBeInTheDocument();
+  });
+
   it("shows a matched line with the account, the customer and the deposit, and offers only Undo match", async () => {
     renderFees(feeUser(), routes, detailPath, serveLine(matched));
 

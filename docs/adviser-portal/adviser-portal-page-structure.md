@@ -268,7 +268,7 @@ The nav is not changed by the secondary navigation: the item of the subject is c
 | PS10 | **The header** holds the name of the account, a line with the Customer as a link to `/customers/:customerId`, the type, the custody tag, the currency and the status, and "Close" or "Reopen" as today. The notice of a closure (D53, D55, FA33) is under it, on every tab. |
 | PS11 | **Overview** holds the cash figures of the card of today (Cash to Interest accrued; the type, custody, currency and status moved to the header), the chart "Value over the last 90 days", and one section **In progress** with the tables of open orders, open transfers, open withdrawals and adjustments waiting for approval, each under its title, each only when it has a row, as today. When none has a row the section reads "Nothing in progress." |
 | PS12 | **Holdings** holds the table of holdings, with the Target column when the account follows a portfolio, and a line that says which portfolio it follows, with a link to the Settings tab. |
-| PS13 | **Activity** holds the table of Transactions with a pager: every Transaction of the account, 20 to a page, with Reverse as today. |
+| PS13 | **Activity** holds the table of Transactions with a pager: every Transaction of the account, 20 to a page, with Reverse as today. The Type cell links to the Transaction; there is no column "Transaction" ([names-not-ids](../fixes/names-not-ids.md) P5). |
 | PS14 | **Valuation** is "Value on a day", and **Advisory fee** is the page of the advisory fee of the account (FA21), which already shows the rates, the amount accrued and the unpaid fee above its charges. Both pages exist; they lose their own title and the line that names the account, which the header now does. The "Advisory fee" section of FA19 and FA20 leaves the account page: the tab says the same. The unpaid fee stays among the cash figures of Overview (FA18). The page of one charge stays a page under the Advisory fee tab. |
 | PS15 | **Settings** holds Portfolio (assign, unassign, rebalance), Dividends and Deposit instructions, as three sections. |
 
@@ -451,7 +451,7 @@ Portal tests, beside each page, and functional tests for the server part. For a 
 
 Not in this slice. Each is named so that it is not lost. The first five were found while reading the pages, the others while building the cuts.
 
-- **The Transactions list filters by an id typed by hand.** The filters "Account" and "Customer" of `/transactions` are text fields that take a PublicId. A select of names, or a search, is the work of a cut of its own.
+- **The Transactions list filters by an id typed by hand.** The filters "Account" and "Customer" of `/transactions` are text fields that take a PublicId. Closed by [names-not-ids](../fixes/names-not-ids.md) (2026-12-04): each filter is chosen by name.
 - **Dividend and Interest on an External account cannot be reached by a link** (PF7). PS32 and the actions of the account page close it.
 - **The customer page reads the report catalog three times in three components**, which the cache makes one call. The three selects are the visible form of it.
 - **The schedules of a Customer are filtered in the page.** `GET /reports/schedules?scope=Customer` sends the schedules of every Customer the caller can see, and the page keeps those of its Customer. It is right while the list is not paged. R18 gives the schedules the filter of the runs, and the page stops filtering (PS24).
@@ -512,3 +512,11 @@ Made when this file was accepted (2026-12-04); the last two rows, and the status
 | [README.md](README.md), [../README.md](../README.md), [../roadmaps/adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | Name this file and its status: accepted, not landed; then accepted and landed (2026-12-04) |
 | [adviser-portal-reports.md](adviser-portal-reports.md) | "Customer page — Reports tab": the form keeps its button under the run just queued, so that a second run can be asked (PS23) |
 | [adviser-portal-advisory-fees.md](adviser-portal-advisory-fees.md) | "Files": `AdvisoryFeeSection.tsx` holds `AdvisoryFeeSummaryCard`, the summary at the head of the tab Advisory fee, in place of the section of the account page |
+
+## History
+
+What changed in this file after it landed. The text of each change is in git (`git log -p -- docs/adviser-portal/adviser-portal-page-structure.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | PS13: the Type cell links to the Transaction, no column "Transaction". "Found while reading": the filters of the Transactions list are closed |

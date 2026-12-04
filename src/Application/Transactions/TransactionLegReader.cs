@@ -23,7 +23,9 @@ internal static class TransactionLegReader
                 leg.Id,
                 leg.TransactionId,
                 AccountId = account.PublicId,
+                AccountName = account.Name,
                 CustomerId = customer.PublicId,
+                CustomerName = customer.Name,
                 leg.Role,
                 leg.Amount,
                 leg.Currency
@@ -157,8 +159,12 @@ internal static class TransactionLegReader
                 AccountKey = leg.AccountId,
                 InstrumentKey = leg.InstrumentId,
                 AccountId = account.PublicId,
+                AccountName = account.Name,
                 CustomerId = customer.PublicId,
+                CustomerName = customer.Name,
                 InstrumentId = instrument.PublicId,
+                instrument.Symbol,
+                InstrumentName = instrument.Name,
                 leg.Quantity,
                 leg.CostAmount,
                 leg.CostCurrency
@@ -232,7 +238,9 @@ internal static class TransactionLegReader
             cashRows.ToLookup(row => row.TransactionId, row => new TransactionCashDto
             {
                 AccountId = row.AccountId,
+                AccountName = row.AccountName,
                 CustomerId = row.CustomerId,
+                CustomerName = row.CustomerName,
                 Role = row.Role.ToString(),
                 Amount = row.Amount,
                 Currency = row.Currency.Trim(),
@@ -261,8 +269,12 @@ internal static class TransactionLegReader
             securityRows.ToLookup(row => row.TransactionId, row => new TransactionSecurityDto
             {
                 AccountId = row.AccountId,
+                AccountName = row.AccountName,
                 CustomerId = row.CustomerId,
+                CustomerName = row.CustomerName,
                 InstrumentId = row.InstrumentId,
+                Symbol = row.Symbol,
+                InstrumentName = row.InstrumentName,
                 Quantity = row.Quantity,
                 Cost = row.CostAmount,
                 CostCurrency = row.CostCurrency.Trim(),

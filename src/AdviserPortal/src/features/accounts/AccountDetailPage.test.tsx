@@ -380,7 +380,7 @@ describe("AccountDetailPage", () => {
     expect(await screen.findByText("150")).toBeInTheDocument();
     expect(screen.queryByText("100")).not.toBeInTheDocument();
     await openAccountTab("Activity");
-    expect(await screen.findByRole("link", { name: createdId })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Buy" })).toHaveAttribute(
       "href",
       `/transactions/${createdId}`,
     );
@@ -676,7 +676,7 @@ describe("AccountDetailPage", () => {
     expect(await screen.findByText("1,330.50 NZD")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
     await openAccountTab("Activity");
-    expect(await screen.findByRole("link", { name: createdId })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "TransferIn" })).toHaveAttribute(
       "href",
       `/transactions/${createdId}`,
     );
@@ -1602,12 +1602,12 @@ describe("AccountDetailPage", () => {
       if (url.includes("/instruments") && method === "GET") {
         return json({
           items: [
+            // names-not-ids B7: FPH is disabled and not in the catalog read; the line names it.
             { id: holding.instrumentId, symbol: "DEMO", name: "Demo Fund", quoteCurrency: "NZD", isActive: true, tenantId: account.tenantId, rowVersion: "AAAA" },
-            { id: otherId, symbol: "FPH", name: "Fisher", quoteCurrency: "NZD", isActive: true, tenantId: account.tenantId, rowVersion: "AAAA" },
           ],
           page: 1,
           pageSize: 100,
-          totalCount: 2,
+          totalCount: 1,
         });
       }
       if (url.endsWith(`/portfolios/${portfolioId}`) && method === "GET") {
@@ -1623,8 +1623,8 @@ describe("AccountDetailPage", () => {
           minimumTrade: 100,
           cashResidualPercent: 1,
           lines: [
-            { instrumentId: holding.instrumentId, targetWeight: 60, sortOrder: 0 },
-            { instrumentId: otherId, targetWeight: 40, sortOrder: 1 },
+            { instrumentId: holding.instrumentId, symbol: "DEMO", name: "Demo Fund", targetWeight: 60, sortOrder: 0 },
+            { instrumentId: otherId, symbol: "FPH", name: "Fisher & Paykel Healthcare", targetWeight: 40, sortOrder: 1 },
           ],
         });
       }
@@ -1646,6 +1646,7 @@ describe("AccountDetailPage", () => {
     expect(demo).toHaveTextContent("100");
     expect(demo).toHaveTextContent("60");
     const fisher = within(table).getByText("FPH").closest("tr");
+    expect(fisher).toHaveTextContent("Fisher & Paykel Healthcare");
     expect(fisher).toHaveTextContent("â€”");
     expect(fisher).toHaveTextContent("40");
     // adviser-portal-page-pass PP4: the target weight is a percentage.
@@ -1724,8 +1725,11 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
     });
   }
 
+  /** The rows of the table Activity, in the order served: the table shows no id to find a row by. */
   function row(id: string) {
-    return within(screen.getByRole("link", { name: id }).closest("tr") as HTMLElement);
+    const order = [manualId, rebalanceId, seedId, reversedId, reversalId];
+    const rows = within(screen.getByRole("table", { name: "Activity" })).getAllByRole("row").slice(1);
+    return within(rows[order.indexOf(id)]);
   }
 
   it("offers Reverse on Manual rows only, never on a Rebalance, Seed, reversed or Reversal row (D27, rebalances R28)", async () => {
@@ -1755,6 +1759,34 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
 
     expect(await screen.findByText(sentence)).toBeInTheDocument();
     expect(reversed).toEqual([`http://localhost:3000/api/transactions/${manualId}/reverse`]);
+  });
+
+  it("links each Transaction by its type and has no column Transaction (names-not-ids B6)", async () => {
+    serve();
+
+    await openAccountTab("Activity");
+    const table = await screen.findByRole("table", { name: "Activity" });
+    expect(within(table).queryByRole("columnheader", { name: "Transaction" })).not.toBeInTheDocument();
+    expect(row(manualId).getByRole("link", { name: "TransferIn" })).toHaveAttribute("href", `/transactions/${manualId}`);
+    expect(row(rebalanceId).getByRole("link", { name: "Buy" })).toHaveAttribute("href", `/transactions/${rebalanceId}`);
+    expect(row(reversalId).getByRole("link", { name: "Reversal" })).toHaveAttribute("href", `/transactions/${reversalId}`);
+    for (const cell of within(table).getAllByRole("cell")) {
+      expect(cell.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
+    }
+  });
+
+  it("says Reversed. with a link to the reversal after a reverse, and writes no id (names-not-ids B6)", async () => {
+    const newReversalId = "76666666-6666-6666-6666-666666666666";
+    serve(() => json({ id: newReversalId }, 201));
+
+    await openAccountTab("Activity");
+    await screen.findByRole("table", { name: "Activity" });
+    fireEvent.click(row(manualId).getByRole("button", { name: "Reverse" }));
+
+    expect(await screen.findByText("Reversed.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View the reversal" })).toHaveAttribute("href", `/transactions/${newReversalId}`);
+    expect(row(manualId).queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
+    expect(screen.queryByText(newReversalId)).not.toBeInTheDocument();
   });
   describe("Adjust action (D28)", () => {
     function serveAccount(served: object) {
@@ -1843,7 +1875,7 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
 
       await openAccountTab("Activity");
       const table = await screen.findByRole("table", { name: "Activity" });
-      expect(within(table).getByRole("link", { name: adjustmentId })).toBeInTheDocument();
+      expect(within(table).getByRole("link", { name: "Adjustment" })).toHaveAttribute("href", `/transactions/${adjustmentId}`);
       expect(within(table).queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
     });
 
@@ -1852,7 +1884,7 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
 
       await openAccountTab("Activity");
       const table = await screen.findByRole("table", { name: "Activity" });
-      expect(within(table).getByRole("link", { name: adjustmentId })).toBeInTheDocument();
+      expect(within(table).getByRole("link", { name: "Adjustment" })).toHaveAttribute("href", `/transactions/${adjustmentId}`);
       expect(within(table).queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
     });
   });
@@ -2257,7 +2289,7 @@ describe("AccountDetailPage activity Booked at (adviser-portal-outside-date OD1â
 
   async function bookedAtCells() {
     const table = await screen.findByRole("table", { name: "Activity" });
-    return within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[2]);
+    return within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[1]);
   }
 
   it("shows the outside date with UTC and the end of that day in local time, in the order of the server (OD1, OD3)", async () => {
@@ -2283,7 +2315,7 @@ describe("AccountDetailPage activity Booked at (adviser-portal-outside-date OD1â
     await openAccountTab("Activity");
     const cells = await bookedAtCells();
     expect(cells.map((cell) => cell.textContent)).toEqual(["2026-12-08 12:59", "2026-12-08 12:59"]);
-    const row = within(screen.getByRole("link", { name: handEntryAtDayEnd.id }).closest("tr") as HTMLElement);
+    const row = within(within(screen.getByRole("table", { name: "Activity" })).getAllByRole("row")[2]);
     expect(row.getByRole("button", { name: "Reverse" })).toBeInTheDocument();
   });
 });

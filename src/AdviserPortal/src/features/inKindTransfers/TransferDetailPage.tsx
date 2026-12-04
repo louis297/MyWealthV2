@@ -90,7 +90,8 @@ export function TransferDetailPage() {
             <DetailItem label="Quantity">{item.quantity}</DetailItem>
             <DetailItem label="Account">
               <Link to={`/accounts/${item.accountId}`} className={recordLinkClass}>
-                {account.data?.name ?? item.accountId}
+                {/* names-not-ids Decision 2 */}
+                {account.isError ? "Account" : account.data?.name}
               </Link>
             </DetailItem>
             {item.cost !== null ? <DetailItem label="Cost">{formatMoney(item.cost, item.currency, places)}</DetailItem> : null}

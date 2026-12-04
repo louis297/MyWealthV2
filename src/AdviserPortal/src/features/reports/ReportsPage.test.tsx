@@ -500,6 +500,7 @@ describe("ReportsPage", () => {
           {
             id: "ssssssss-ssss-ssss-ssss-ssssssssssss",
             reportId: manualOnly.id,
+            reportName: manualOnly.name,
             parameters: { includeClosedAccounts: false },
             cron: "0 9 * * *",
             isActive: true,
@@ -544,6 +545,7 @@ describe("ReportsPage", () => {
             {
               id: executionId,
               reportId: adviserBalances.id,
+              reportName: adviserBalances.name,
               status: "Queued",
               triggerKind: "Manual",
               created: "2026-10-16T08:30:00+00:00",
@@ -613,6 +615,7 @@ describe("ReportsPage", () => {
     const balancesRun = {
       id: "e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1",
       reportId: adviserBalances.id,
+      reportName: adviserBalances.name,
       status: "Succeeded",
       triggerKind: "Manual",
       created: "2026-10-16T08:30:00+00:00",
@@ -621,6 +624,7 @@ describe("ReportsPage", () => {
     const futureRun = {
       id: "e2e2e2e2-e2e2-e2e2-e2e2-e2e2e2e2e2e2",
       reportId: futureBook.id,
+      reportName: futureBook.name,
       status: "Failed",
       triggerKind: "Scheduled",
       created: "2026-10-15T08:30:00+00:00",
@@ -822,6 +826,7 @@ describe("ReportsPage schedules as a table (adviser-portal-page-structure PS21)"
   const daily = {
     id: "51515151-5151-5151-5151-515151515151",
     reportId: adviserBalances.id,
+    reportName: adviserBalances.name,
     parameters: { includeClosedAccounts: false },
     cron: "0 9 * * *",
     isActive: true,
@@ -830,6 +835,7 @@ describe("ReportsPage schedules as a table (adviser-portal-page-structure PS21)"
   const monthly = {
     id: "52525252-5252-5252-5252-525252525252",
     reportId: adviserBalances.id,
+    reportName: adviserBalances.name,
     parameters: { includeClosedAccounts: true },
     cron: "30 6 1 * *",
     isActive: false,
@@ -838,6 +844,7 @@ describe("ReportsPage schedules as a table (adviser-portal-page-structure PS21)"
   const manualSchedule = {
     id: "53535353-5353-5353-5353-535353535353",
     reportId: manualReport.id,
+    reportName: manualReport.name,
     parameters: { from: "2026-01-01", to: "2026-03-31" },
     cron: "0 9 * * 1",
     isActive: true,
@@ -969,6 +976,7 @@ describe("ReportsPage history as a table (adviser-portal-page-structure PS22)", 
   const succeeded = {
     id: "e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1",
     reportId: adviserBalances.id,
+    reportName: adviserBalances.name,
     status: "Succeeded",
     triggerKind: "Scheduled",
     created: "2026-10-16T08:30:00+00:00",
@@ -978,6 +986,7 @@ describe("ReportsPage history as a table (adviser-portal-page-structure PS22)", 
   const failed = {
     id: "e2e2e2e2-e2e2-e2e2-e2e2-e2e2e2e2e2e2",
     reportId: adviserBalances.id,
+    reportName: adviserBalances.name,
     status: "Failed",
     triggerKind: "Manual",
     created: "2026-10-15T08:30:00+00:00",
@@ -1015,6 +1024,28 @@ describe("ReportsPage history as a table (adviser-portal-page-structure PS22)", 
       ["Adviser Balances", "Succeeded", "Scheduled", "2026-10-16", "At the end of 2026-10-14", "2026-10-16 21:30", "Download"],
       ["Adviser Balances", "Failed", "Manual", "2026-10-15", "", "", ""],
     ]);
+  });
+
+  it("names the report of a run from the run, also a report the catalog no longer lists (names-not-ids B7)", async () => {
+    const retired = {
+      ...failed,
+      id: "e3e3e3e3-e3e3-e3e3-e3e3-e3e3e3e3e3e3",
+      reportId: "f0f0f0f0-f0f0-f0f0-f0f0-f0f0f0f0f0f0",
+      reportName: "Retired Report",
+    };
+    renderReports(
+      user({ role: "adviser", name: "Sam Reed" }),
+      (url, method) =>
+        url.includes("/reports/executions") && method === "GET"
+          ? json({ items: [retired], page: 1, pageSize: 20, totalCount: 1 })
+          : serve(url, method),
+      "/reports/history",
+    );
+
+    const table = await screen.findByRole("table", { name: "History" });
+    const row = within(within(table).getAllByRole("row")[1]);
+    expect(row.getAllByRole("cell")[0]).toHaveTextContent("Retired Report");
+    expect(within(table).queryByText(retired.reportId)).not.toBeInTheDocument();
   });
 
   it("filters the runs by a select Report in a filter bar", async () => {
@@ -1055,6 +1086,7 @@ describe("ReportsPage the run under the form (adviser-portal-page-structure PS23
         return json({
           id: executionId,
           reportId: adviserBalances.id,
+          reportName: adviserBalances.name,
           status: statusOfPoll(polls),
           triggerKind: "Manual",
           created: "2026-10-16T08:30:00+00:00",
@@ -1231,6 +1263,7 @@ describe("ReportsPage Adviser Balances for a past date (D110)", () => {
         {
           id: "e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1",
           reportId: adviserBalances.id,
+          reportName: adviserBalances.name,
           status: "Succeeded",
           triggerKind: "Manual",
           created: "2026-03-13T10:00:00+00:00",
@@ -1259,6 +1292,7 @@ describe("ReportsPage status of a run (adviser-portal-page-pass PP2, PP3)", () =
     const run = (id: string, status: string) => ({
       id,
       reportId: adviserBalances.id,
+      reportName: adviserBalances.name,
       status,
       triggerKind: "Manual",
       created: "2026-10-16T08:30:00+00:00",

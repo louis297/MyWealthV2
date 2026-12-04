@@ -91,7 +91,8 @@ export function WithdrawalDetailPage() {
             <DetailItem label="Amount">{formatMoney(item.amount, item.currency, places)}</DetailItem>
             <DetailItem label="Account">
               <Link to={`/accounts/${item.accountId}`} className={recordLinkClass}>
-                {account.data?.name ?? item.accountId}
+                {/* names-not-ids Decision 2 */}
+                {account.isError ? "Account" : account.data?.name}
               </Link>
             </DetailItem>
             <DetailItem label="To">{`${payeeLabel(item.nominatedBankAccount)} (${item.nominatedBankAccount.accountName})`}</DetailItem>

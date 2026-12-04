@@ -30,7 +30,9 @@ const original = {
   cash: [
     {
       accountId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+      accountName: "Ned brokerage",
       customerId: "cccccccccccccccc-cccc-cccc-cccc-cccccccccccc",
+      customerName: "Ned North",
       amount: -1250,
       currency: "NZD",
     },
@@ -44,8 +46,12 @@ const original = {
   security: [
     {
       accountId: "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb",
+      accountName: "Ned brokerage",
       customerId: "cccccccccccccccc-cccc-cccc-cccc-cccccccccccc",
+      customerName: "Ned North",
       instrumentId: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+      symbol: "BBB",
+      instrumentName: "BBB Holdings",
       quantity: 50,
       cost: 750,
       costCurrency: "USD",
@@ -450,12 +456,24 @@ describe("TransactionDetailPage cash legs (adviser-portal-fees F13)", () => {
       user(),
       routes,
       path,
-      serve([{ accountId, customerId, role: "Principal", amount: -1250, currency: "NZD", fee: null }]),
+      serve([
+        {
+          accountId,
+          accountName: "Ned brokerage",
+          customerId,
+          customerName: "Ned North",
+          role: "Principal",
+          amount: -1250,
+          currency: "NZD",
+          fee: null,
+        },
+      ]),
     );
 
     const legs = within(await screen.findByRole("table", { name: "Cash legs" }));
     const row = within(legs.getByText("Principal").closest("tr") as HTMLElement);
-    expect(row.getByRole("link", { name: accountId })).toHaveAttribute("href", `/accounts/${accountId}`);
+    expect(row.getByRole("link", { name: "Ned brokerage" })).toHaveAttribute("href", `/accounts/${accountId}`);
+    expect(row.getByRole("link", { name: "Ned North" })).toHaveAttribute("href", `/customers/${customerId}`);
     expect(row.getByText("-1,250.00")).toBeInTheDocument();
     expect(row.getByText("NZD")).toBeInTheDocument();
     expect(screen.queryByText(/Brokerage/)).not.toBeInTheDocument();
@@ -899,5 +917,60 @@ describe("TransactionDetailPage restated cost on a Custodial account (adviser-po
     open(item);
 
     expect(await screen.findByText(sentence)).toBeInTheDocument();
+  });
+});
+
+describe("TransactionDetailPage names (names-not-ids B4)", () => {
+  const path = `/transactions/${originalId}`;
+  const routes = [{ path: "/transactions/:id", element: <TransactionDetailPage /> }];
+  const accountId = original.cash[0].accountId;
+  const customerId = original.cash[0].customerId;
+
+  function serve(): Handler {
+    return (request) => (request.method === "GET" && request.url.endsWith(path) ? json(original) : undefined);
+  }
+
+  function headers(table: HTMLElement) {
+    return within(table).getAllByRole("columnheader").map((cell) => cell.textContent);
+  }
+
+  beforeEach(() => {
+    stubBrowser(path);
+  });
+
+  it("names the Account and the Customer of a cash leg", async () => {
+    renderFees(user(), routes, path, serve());
+
+    const table = await screen.findByRole("table", { name: "Cash legs" });
+    expect(headers(table)).toEqual(["Account", "Customer", "Role", "Amount", "Currency"]);
+    const row = within(within(table).getAllByRole("row")[1]);
+    expect(row.getByRole("link", { name: "Ned brokerage" })).toHaveAttribute("href", `/accounts/${accountId}`);
+    expect(row.getByRole("link", { name: "Ned North" })).toHaveAttribute("href", `/customers/${customerId}`);
+  });
+
+  it("names the Account, the Customer and the Instrument of a security leg", async () => {
+    renderFees(user(), routes, path, serve());
+
+    const table = await screen.findByRole("table", { name: "Security legs" });
+    expect(headers(table)).toEqual(["Account", "Customer", "Instrument", "Quantity", "Cost", "Currency"]);
+    const row = within(within(table).getAllByRole("row")[1]);
+    expect(row.getByRole("link", { name: "Ned brokerage" })).toHaveAttribute("href", `/accounts/${accountId}`);
+    expect(row.getByRole("link", { name: "Ned North" })).toHaveAttribute("href", `/customers/${customerId}`);
+    expect(row.getByText("BBB")).toBeInTheDocument();
+    expect(row.getByText("BBB Holdings")).toHaveClass("text-muted-foreground", "text-xs");
+    for (const cell of screen.getAllByRole("cell")) {
+      expect(cell.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
+    }
+  });
+
+  it("shows the Transaction's own id as the last item of the card, labelled Id", async () => {
+    renderFees(user(), routes, path, serve());
+
+    await screen.findByRole("table", { name: "Security legs" });
+    const terms = Array.from(document.querySelectorAll("dt"));
+    expect(terms.at(-1)?.textContent).toBe("Id");
+    expect(terms.at(-1)?.nextElementSibling?.textContent).toBe(originalId);
+    const card = terms.at(-1)?.closest("[data-slot=card-content]") as HTMLElement;
+    expect(card.lastElementChild?.contains(terms.at(-1) as Node)).toBe(true);
   });
 });

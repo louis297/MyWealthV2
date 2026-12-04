@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-02
-last_updated: 2026-12-02
+last_updated: 2026-12-04
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -278,6 +278,12 @@ Optional settings on create, and on update when sent: `driftAbsolute` (default 1
 
 Update portfolio adds `rowVersion`. A mismatch is 409 `stale_row_version`. Sending a different `baseCurrency` is 400. Line order is the rounding order.
 
+A line of the response (`GET /portfolios`, `GET /portfolios/{id}`) carries the `symbol` and the `name` of its Instrument beside `instrumentId`, as stored at the read, for a disabled Instrument too ([names-not-ids](../fixes/names-not-ids.md) S2). The bodies of create and update do not take them:
+
+```json
+{ "instrumentId": "…", "symbol": "VTI", "name": "Vanguard Total Stock Market ETF", "targetWeight": 60.00, "sortOrder": 0 }
+```
+
 Assign:
 
 ```json
@@ -375,3 +381,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-24 | [in-kind-transfers.md](in-kind-transfers.md), [dividends.md](dividends.md) | R4, R18: in-kind transfers and dividends on an assigned account |
 | 2026-11-26 | — | The amendments above were folded into §1–§11. No rule changed |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R8, R11: `V` and the plan's cash start from available cash less the unpaid advisory fee. R18: a `Fee` Transaction is outside the trade lock |
+| 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | §8.1: `symbol` and `name` on a line of the response |

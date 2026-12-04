@@ -28,8 +28,8 @@ const portfolio = {
   cashResidualPercent: 1,
   rowVersion: "AAAA",
   lines: [
-    { instrumentId: vti, targetWeight: 60, sortOrder: 0 },
-    { instrumentId: fph, targetWeight: 40, sortOrder: 1 },
+    { instrumentId: vti, symbol: "VTI", name: "Vanguard", targetWeight: 60, sortOrder: 0 },
+    { instrumentId: fph, symbol: "FPH", name: "Fisher", targetWeight: 40, sortOrder: 1 },
   ],
 };
 
@@ -81,6 +81,8 @@ function renderDetail(options?: {
   missing?: boolean;
   /** The address opened: the page of the portfolio, or its edit form (page structure PS31). */
   path?: string;
+  /** The lines of the portfolio, in place of VTI and FPH. */
+  lines?: unknown[];
 }) {
   const store = configureStore({
     reducer: {
@@ -101,7 +103,7 @@ function renderDetail(options?: {
       if (options?.missing) {
         return new Response("", { status: 404 });
       }
-      return new Response(JSON.stringify({ ...portfolio, isActive: options?.inactive ? false : !disabled }), {
+      return new Response(JSON.stringify({ ...portfolio, lines: options?.lines ?? portfolio.lines, isActive: options?.inactive ? false : !disabled }), {
         status: 200,
         headers: { "Content-Type": "application/json" },
       });
@@ -524,5 +526,37 @@ describe("PortfolioDetailPage edit", () => {
 
     expect(await screen.findByText("Not found")).toBeInTheDocument();
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+  });
+});
+
+describe("the lines of a portfolio name their instrument from the line (names-not-ids B7)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  it("shows the symbol of a line whose instrument the catalog read does not list, and reads no catalog", async () => {
+    const retired = "abababab-abab-abab-abab-abababababab";
+    const { fetchMock } = renderDetail({
+      lines: [
+        { instrumentId: vti, symbol: "VTI", name: "Vanguard", targetWeight: 60, sortOrder: 0 },
+        { instrumentId: retired, symbol: "OLD", name: "Old Fund", targetWeight: 40, sortOrder: 1 },
+      ],
+    });
+
+    const lines = await screen.findByRole("table", { name: "Target lines" });
+    await waitFor(() =>
+      expect(
+        within(lines)
+          .getAllByRole("row")
+          .slice(1)
+          .map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent)),
+      ).toEqual([
+        ["VTI", "60"],
+        ["OLD", "40"],
+      ]),
+    );
+    const paths = fetchMock.mock.calls.map(([input]) => new URL((input as Request).url).pathname);
+    expect(paths).not.toContain("/api/instruments");
   });
 });

@@ -162,17 +162,17 @@ On 202: under the form, which keeps its button, the run that was queued: the nam
 
 **Schedules.**
 
-- A table from `GET /reports/schedules?scope=Customer&customerId=<page customer>` (reports R18; page structure PS24): Report (name resolved from reportId), Frequency (the cron, humanised from the preset), Parameters, Status ("Active" or "Inactive", a status badge), and Edit and "Disable schedule" (page structure PS21). The page does not filter the list by Customer itself.
+- A table from `GET /reports/schedules?scope=Customer&customerId=<page customer>` (reports R18; page structure PS24): Report (the row's `reportName`, which a report the firm no longer has keeps; [names-not-ids](../fixes/names-not-ids.md) S3), Frequency (the cron, humanised from the preset), Parameters, Status ("Active" or "Inactive", a status badge), and Edit and "Disable schedule" (page structure PS21). The page does not filter the list by Customer itself.
 - A select "Report" filters the table (the same Customer-scoped reports, plus All). It does nothing else.
 - **"New schedule"** opens the form under the table: the report, from those whose `allowedTriggers` includes `"scheduled"`, then the same parameter fields as Generate now, plus frequency / time / active (see Cron presets). When no report of the list can be scheduled, the button is not shown.
-- Edit opens the same form for the row and sends `PUT` with the same shape plus `rowVersion` from the list item. Disable calls the disable endpoint. No hard delete.
+- Edit opens the same form for the row, headed by the row's `reportName`, and sends `PUT` with the same shape plus `rowVersion` from the list item. Disable calls the disable endpoint. No hard delete.
 - A schedule of a report that no longer allows scheduled is shown with "Disable schedule" only.
 
 **History.**
 
 - `GET /reports/executions?scope=Customer&customerId=<page customer>&page=1&pageSize=20`: the executions of this Customer, and of no other (reports R18; page structure PS24).
 - A select "Report" filters it (All + the Customer-scoped reports). Selecting one report calls the same endpoint with `&reportId=<PublicId>`. Pagination uses the returned `totalCount` after the filter.
-- A table (page structure PS22) with the columns Report, Status, Trigger (`triggerKind`), Created, Parameters (the summary: the date range, the tax year), As of when present, and Download only when status is `Succeeded`. Failed rows show status only (no error text in the list payload). The status is a status badge with the tone of [adviser-portal-page-pass.md](adviser-portal-page-pass.md), "Tones" (PP3), here and in the History tab of `/reports`.
+- A table (page structure PS22) with the columns Report (the row's `reportName`; the catalog is read for the filter and the forms only), Status, Trigger (`triggerKind`), Created, Parameters (the summary: the date range, the tax year), As of when present, and Download only when status is `Succeeded`. Failed rows show status only (no error text in the list payload). The status is a status badge with the tone of [adviser-portal-page-pass.md](adviser-portal-page-pass.md), "Tones" (PP3), here and in the History tab of `/reports`.
 
 ### Reports page (`/reports`)
 
@@ -358,3 +358,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-01 | [adviser-portal-closed-tax-year](adviser-portal-closed-tax-year.md) | API calls used by the portal: the Tenant item. D114, D115: the mark and the line. Closed tax year. Still open: the bullet of the mark goes |
 | 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | Page structure, History panel: the status of an execution is a status badge with its tone |
 | 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Current slice, Routes, API calls, Page structure, Polling, States, Role matrix, R1–R3, R5, R6, R8, R9, D52, D114, D115, Tests, Still open: three views in both places (PS19); the reports as a list with "Run" (PS20); Schedules and History as tables, and "New schedule" (PS21, PS22); the run under the form (PS23); the runs and schedules of one Customer by `customerId` (PS24, reports R18); the firm reports in the tabs (PS25); the tabs as routes on the shared page components (PS26) |
+| 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | Customer page, Schedules and History: the Report cell, and the heading of the schedule form in edit, are the row's `reportName` |

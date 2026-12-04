@@ -25,6 +25,7 @@ public class GetReportExecutionQueryHandler(IApplicationDbContext db, ICurrentUs
                       {
                           execution.PublicId,
                           ReportPublicId = report.PublicId,
+                          ReportName = report.Name,
                           report.Scope,
                           execution.Status,
                           execution.TriggerKind,
@@ -70,6 +71,7 @@ public class GetReportExecutionQueryHandler(IApplicationDbContext db, ICurrentUs
         {
             Id = row.PublicId,
             ReportId = row.ReportPublicId,
+            ReportName = row.ReportName,
             Status = row.Status,
             TriggerKind = row.TriggerKind,
             Created = row.Created,

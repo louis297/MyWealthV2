@@ -32,6 +32,7 @@ public class GetReportSchedulesQueryHandler(IApplicationDbContext db, ICurrentUs
             {
                 schedule.PublicId,
                 ReportPublicId = report.PublicId,
+                ReportName = report.Name,
                 report.Code,
                 schedule.ParametersJson,
                 schedule.Cron,
@@ -65,7 +66,7 @@ public class GetReportSchedulesQueryHandler(IApplicationDbContext db, ICurrentUs
                     }
                 }
 
-                items.Add(ToDto(row.PublicId, row.ReportPublicId, parameters, row.Cron, row.IsActive, row.RowVersion));
+                items.Add(ToDto(row.PublicId, row.ReportPublicId, row.ReportName, parameters, row.Cron, row.IsActive, row.RowVersion));
                 continue;
             }
 
@@ -87,7 +88,7 @@ public class GetReportSchedulesQueryHandler(IApplicationDbContext db, ICurrentUs
                     }
                 }
 
-                items.Add(ToDto(row.PublicId, row.ReportPublicId, parameters, row.Cron, row.IsActive, row.RowVersion));
+                items.Add(ToDto(row.PublicId, row.ReportPublicId, row.ReportName, parameters, row.Cron, row.IsActive, row.RowVersion));
                 continue;
             }
 
@@ -99,6 +100,7 @@ public class GetReportSchedulesQueryHandler(IApplicationDbContext db, ICurrentUs
             items.Add(ToDto(
                 row.PublicId,
                 row.ReportPublicId,
+                row.ReportName,
                 JsonSerializer.Deserialize<JsonElement>(row.ParametersJson),
                 row.Cron,
                 row.IsActive,
@@ -116,6 +118,7 @@ public class GetReportSchedulesQueryHandler(IApplicationDbContext db, ICurrentUs
     private static ReportScheduleDto ToDto(
         Guid id,
         Guid reportId,
+        string reportName,
         JsonElement parameters,
         string cron,
         bool isActive,
@@ -124,6 +127,7 @@ public class GetReportSchedulesQueryHandler(IApplicationDbContext db, ICurrentUs
         {
             Id = id,
             ReportId = reportId,
+            ReportName = reportName,
             Parameters = parameters,
             Cron = cron,
             IsActive = isActive,

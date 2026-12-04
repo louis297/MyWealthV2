@@ -272,6 +272,16 @@ describe("WithdrawalDetailPage (withdrawals D47)", () => {
     };
   }
 
+
+  it("writes Account, not the account's id, when the account is not read (names-not-ids B7)", async () => {
+    const answer = serve(withdrawal());
+    renderFees(me, routes, `/withdrawals/${withdrawalId}`, (request) =>
+      new URL(request.url).pathname === `/api/accounts/${accountId}` ? new Response("", { status: 404 }) : answer(request));
+
+    expect(await screen.findByRole("link", { name: "Account" })).toHaveAttribute("href", `/accounts/${accountId}`);
+    expect(screen.queryByText(accountId)).not.toBeInTheDocument();
+  });
+
   it("lets a TenantAdmin who did not request it approve and reject, and anyone cancel", async () => {
     const { requests } = renderFees(me, routes, `/withdrawals/${withdrawalId}`, serve(withdrawal()));
 

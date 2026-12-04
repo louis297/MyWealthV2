@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-09-25
-last_updated: 2026-12-02
+last_updated: 2026-12-04
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -19,6 +19,7 @@ related:
   - ../adr/0015-idempotency-keys.md
   - ../fixes/ledger-write-guards.md
   - ../fixes/utc-instants.md
+  - ../fixes/names-not-ids.md
   - accounts.md
   - instruments.md
   - customers.md
@@ -324,7 +325,9 @@ Item:
   "cash": [
     {
       "accountId": "<account publicId>",
+      "accountName": "Ned's savings",
       "customerId": "<customer publicId>",
+      "customerName": "Ned North",
       "role": "Principal",
       "amount": 100.00,
       "currency": "NZD",
@@ -353,7 +356,7 @@ Item:
 }
 ```
 
-The item has `cash` and `security` arrays, each leg with its own `accountId` / `customerId` ([leg-accounts.md](leg-accounts.md) §8.1). Security-only types return `cash: []`; cash-only types return `security: []`. There is no flat `amount` on the item.
+The item has `cash` and `security` arrays, each leg with its own `accountId` / `customerId` and, beside them, `accountName` / `customerName`; a security leg also has `instrumentId` with `symbol` / `instrumentName` ([leg-accounts.md](leg-accounts.md) §8.1). The names are as stored at the read. Security-only types return `cash: []`; cash-only types return `security: []`. There is no flat `amount` on the item.
 
 `originalTransactionId` is set on a Reversal (points at the original). `reversedByTransactionId` is set on the original after reverse (points at the Reversal). Both are null on an unreversed original. Both are returned on list and get. Hide the Reverse button when `reversedByTransactionId` is not null or `type` is `Reversal`.
 
@@ -487,3 +490,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-11-30 | [period-close.md](period-close.md) | R11: a Transaction booked in the closed period is not reversed by hand. R24: a `bookedAt` in the closed period is refused on an External account. §8.2: the two refusals |
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R9: a flow's entry booked on its outside date is checked from its own step on, as booked. R24: the `bookedAt` of a flow |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | The type `Fee` (18). R9: available cash less the unpaid advisory fee |
+| 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | §8.1: the names beside the ids on each leg |

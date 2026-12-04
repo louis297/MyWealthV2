@@ -6,6 +6,9 @@ import type { PagedList } from "@/shared/types/page";
 
 export type PortfolioLine = {
   instrumentId: string;
+  /** names-not-ids S2: the symbol and the name of the Instrument as stored at the read, a disabled one too. */
+  symbol: string;
+  name: string;
   targetWeight: number;
   sortOrder: number;
 };
