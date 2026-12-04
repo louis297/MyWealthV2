@@ -96,6 +96,13 @@ public static class DevelopmentIdentitySeeder
                 await db.SaveChangesAsync(cancellationToken);
             }
 
+            // Rich-seed-outside-development R8: the demo firm's people have one definition, the seed base.
+            if (firm.Code == DemoTenantCode)
+            {
+                await SeedBase.EnsurePeopleAsync(services, TenantAdminPassword, cancellationToken);
+                continue;
+            }
+
             await EnsurePersonAsync(
                 db,
                 userManager,
@@ -115,20 +122,6 @@ public static class DevelopmentIdentitySeeder
                 AdviserPassword,
                 tenant.Id,
                 cancellationToken);
-
-            // Adjustment review §9.1: a second TenantAdmin approves the adjustments the first one requests.
-            if (firm.SecondTenantAdminEmail is { } secondEmail)
-            {
-                await EnsurePersonAsync(
-                    db,
-                    userManager,
-                    UserRole.TenantAdmin,
-                    firm.SecondTenantAdminName!,
-                    secondEmail,
-                    TenantAdminPassword,
-                    tenant.Id,
-                    cancellationToken);
-            }
         }
     }
 
@@ -138,14 +131,13 @@ public static class DevelopmentIdentitySeeder
         string TenantAdminEmail,
         string TenantAdminName,
         string AdviserEmail,
-        string AdviserName,
-        string? SecondTenantAdminEmail = null,
-        string? SecondTenantAdminName = null);
+        string AdviserName);
 
     private static readonly DevelopmentFirm[] Firms =
     [
-        new(DemoTenantCode, DemoTenantName, TenantAdminEmail, "Tenant Admin", AdviserEmail, "Demo Adviser",
-            DemoSecondTenantAdminEmail, "Tenant Admin B"),
+        // Its people come from the seed base (rich-seed-outside-development R8), with the second TenantAdmin of
+        // adjustment review §9.1 and the demo Customer.
+        new(DemoTenantCode, DemoTenantName, TenantAdminEmail, "Tenant Admin", AdviserEmail, "Demo Adviser"),
         new(SecondTenantCode, SecondTenantName, SecondTenantAdminEmail, "Tenant Admin 2", SecondAdviserEmail, "Demo Adviser 2"),
     ];
 

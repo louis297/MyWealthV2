@@ -50,3 +50,117 @@ public class RichSeedMarketTests
         factors.Zip(factors.Skip(1)).ShouldAllBe(pair => Math.Abs(pair.First - pair.Second) <= 0.05m);
     }
 }
+
+// rich-seed-outside-development R11–R14: which series are live, the backward walk of a live series ending on its first
+// row, the full walk of the others, and the opening value of a catalog instrument with no stored row.
+public class RichSeedSeriesPlanTests
+{
+    private const int Seed = 2026;
+    private static readonly SeedWindow Window = new(new DateOnly(2026, 12, 4));
+
+    [Test]
+    public void ARowOnTheSeventhDayBeforeTheRunDay_MakesTheSeriesLive()
+    {
+        var plan = Plan(Stored((Window.RunDay.AddDays(-7), 250m)), opening: null);
+
+        plan.Live.ShouldBeTrue();
+    }
+
+    [Test]
+    public void ARowOnlyOnTheEighthDayBeforeTheRunDay_IsNotLive_AndWithoutAnOpeningGetsNoRow()
+    {
+        var plan = Plan(Stored((Window.RunDay.AddDays(-8), 250m)), opening: null);
+
+        plan.Live.ShouldBeFalse();
+        plan.Rows.ShouldBeEmpty();
+    }
+
+    [Test]
+    public void ALiveSeries_IsContinuedBackwardsOnly_AndMeetsItsFirstRowWithoutAStep()
+    {
+        var first = new DateOnly(2026, 1, 2);
+        var stored = Stored((first, 120m), (new DateOnly(2026, 1, 5), 121m), (Window.To, 150m));
+
+        var plan = Plan(stored, opening: 100m);
+
+        plan.Live.ShouldBeTrue();
+        plan.Rows.Keys.ShouldAllBe(day => day < first);
+        var factors = RichSeedMarket.Series(Seed, "AAPL", Window.From, first);
+        var weekdays = Days(Window.From, first.AddDays(-1)).Where(IsWeekday).ToList();
+        plan.Rows.Keys.Order().ShouldBe(weekdays);
+        foreach (var day in weekdays)
+        {
+            plan.Rows[day].ShouldBe(decimal.Round(120m * factors[day] / factors[first], 2, MidpointRounding.AwayFromZero), day.ToString());
+        }
+
+        // The day before the first row is one step of the walk away from it.
+        var lastWritten = weekdays.Max();
+        Math.Abs(plan.Rows[lastWritten] / 120m - 1m).ShouldBeLessThan(0.1m);
+    }
+
+    [Test]
+    public void ALiveSeries_GetsNoRowAfterItsFirst_SoAHolidayGapStaysWithoutOne()
+    {
+        var first = new DateOnly(2026, 1, 2);
+        // 2026-01-19 (a Monday, Martin Luther King Jr. Day) has no row.
+        var stored = Stored((first, 120m), (new DateOnly(2026, 1, 16), 121m), (new DateOnly(2026, 1, 20), 122m), (Window.To, 150m));
+
+        var plan = Plan(stored, opening: 100m);
+
+        plan.Rows.ShouldNotContainKey(new DateOnly(2026, 1, 19));
+        plan.Rows.Keys.ShouldAllBe(day => day < first);
+    }
+
+    [Test]
+    public void ASeriesThatIsNotLive_IsWrittenAsBefore_EveryMissingWeekdayAtTheOpeningTimesTheWalk()
+    {
+        var kept = new DateOnly(2026, 2, 4);
+        var plan = Plan(Stored((kept, 99m)), opening: 100m);
+
+        plan.Live.ShouldBeFalse();
+        var factors = RichSeedMarket.Series(Seed, "AAPL", Window.From, Window.To);
+        var weekdays = Days(Window.From, Window.To).Where(IsWeekday).Where(day => day != kept).ToList();
+        plan.Rows.Keys.Order().ShouldBe(weekdays);
+        foreach (var day in weekdays)
+        {
+            plan.Rows[day].ShouldBe(decimal.Round(100m * factors[day], 2, MidpointRounding.AwayFromZero));
+        }
+    }
+
+    [Test]
+    public void ARateSeries_IsWrittenForEveryDay()
+    {
+        var plan = RichSeedMarket.PlanSeries(Seed, "USD|NZD", Window, Stored(), 1.5m, weekdaysOnly: false, decimals: 8);
+
+        plan.Rows.Keys.Order().ShouldBe(Days(Window.From, Window.To));
+        plan.Rows.Values.ShouldAllBe(rate => rate >= 0.9m && rate <= 2.1m);
+    }
+
+    [Test]
+    public void ACatalogInstrumentWithoutAStoredOpeningRow_OpensAtTheCatalogsOpeningPrice()
+    {
+        RichSeedMarket.OpeningPrice("AAPL", null).ShouldBe(180.00m);
+        RichSeedMarket.OpeningPrice("AAPL", 175.25m).ShouldBe(175.25m);
+        RichSeedMarket.OpeningPrice("ACME.SIM", 100m).ShouldBe(100m);
+        RichSeedMarket.OpeningPrice("ACME.SIM", null).ShouldBeNull();
+    }
+
+    private static SeriesPlan Plan(IReadOnlyDictionary<DateOnly, decimal> stored, decimal? opening) =>
+        RichSeedMarket.PlanSeries(Seed, "AAPL", Window, stored, opening, weekdaysOnly: true, decimals: 2);
+
+    private static Dictionary<DateOnly, decimal> Stored(params (DateOnly Day, decimal Value)[] rows) =>
+        rows.ToDictionary(row => row.Day, row => row.Value);
+
+    private static bool IsWeekday(DateOnly day) => day.DayOfWeek is not DayOfWeek.Saturday and not DayOfWeek.Sunday;
+
+    private static List<DateOnly> Days(DateOnly from, DateOnly to)
+    {
+        var days = new List<DateOnly>();
+        for (var day = from; day <= to; day = day.AddDays(1))
+        {
+            days.Add(day);
+        }
+
+        return days;
+    }
+}

@@ -10,7 +10,12 @@ internal sealed class FakeBrokerConnections : IBrokerConnections
 
     private readonly List<BrokerBankAccount> _bankAccounts = [];
 
-    public IReadOnlyList<BrokerConnectionInfo> All { get; } = [new(Simulator, "Simulator")];
+    private static readonly IReadOnlyList<BrokerConnectionInfo> Configured = [new(Simulator, "Simulator")];
+
+    /// <summary>A test that needs a host without a broker connection sets it (rich-seed-outside-development R3).</summary>
+    public bool Unconfigured { get; set; }
+
+    public IReadOnlyList<BrokerConnectionInfo> All => Unconfigured ? [] : Configured;
 
     public bool IsConfigured(string? name) => All.Any(entry => entry.Name == name);
 
@@ -47,6 +52,7 @@ internal sealed class FakeBrokerConnections : IBrokerConnections
 
     public void Reset()
     {
+        Unconfigured = false;
         lock (_bankAccounts)
         {
             _bankAccounts.Clear();

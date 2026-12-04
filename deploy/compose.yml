@@ -83,6 +83,9 @@ services:
       # First start of the simulator only; remove from .env after the first simulator sign-in.
       Bootstrap__SimulatorOperator__Email: ${BOOTSTRAP_SIMULATOROPERATOR_EMAIL:-}
       Bootstrap__SimulatorOperator__Password: ${BOOTSTRAP_SIMULATOROPERATOR_PASSWORD:-}
+      # The rich seed only (docs/features/rich-seed-outside-development.md R2, §8.1): the password of every person
+      # `docker compose run --rm webapi --seed-rich` creates. Set in .env for the run, then removed.
+      RichSeed__Password: ${RICH_SEED_PASSWORD:-}
       # MediatR and AutoMapper read it from the environment. Without it they only log a license warning.
       LUCKYPENNY_LICENSE_KEY: ${LUCKYPENNY_LICENSE_KEY:-}
     volumes:

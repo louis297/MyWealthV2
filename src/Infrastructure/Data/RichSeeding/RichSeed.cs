@@ -11,13 +11,13 @@ public enum RichSeedResult
 {
     Failed = 0,
     Seeded = 1,
-    AlreadySeeded = 2,
-    NotDevelopment = 3
+    AlreadySeeded = 2
 }
 
 /// <summary>
-/// Rich-demo-seed: the platform side of the rich seed, a Development-only developer command,
-/// <c>webapi --seed-rich</c>, that fills tenant <c>demo</c> with a year of data for designing the portals.
+/// Rich-demo-seed: the platform side of the rich seed, <c>webapi --seed-rich</c>, that fills tenant <c>demo</c> with a
+/// year of data. It runs in any environment (rich-seed-outside-development R1) and checks what it needs before its first
+/// write (R3).
 /// </summary>
 public static class RichSeed
 {
@@ -42,13 +42,7 @@ public static class RichSeed
         IServiceProvider services, bool isDevelopment, RichSeedSettings? settings, CancellationToken cancellationToken)
     {
         var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(RichSeed).FullName!);
-
-        // R2: Development only.
-        if (!isDevelopment)
-        {
-            logger.LogError("Rich seed: Development only. Nothing was written.");
-            return RichSeedResult.NotDevelopment;
-        }
+        var step = "checks";
 
         try
         {
@@ -60,35 +54,65 @@ public static class RichSeed
             }
 
             settings ??= RichSeedSettings.From(services.GetRequiredService<IConfiguration>());
+            var window = SeedWindow.StartingAt(services.GetRequiredService<TimeProvider>().GetUtcNow());
+
+            // Rich-seed-outside-development R3: every failed check is logged, and nothing is written.
+            var checks = await RichSeedChecks.RunAsync(services, isDevelopment, settings, window.RunDay, cancellationToken);
+            if (!checks.Passed)
+            {
+                foreach (var problem in checks.Problems)
+                {
+                    logger.LogError("Rich seed: {Problem}", problem);
+                }
+
+                logger.LogError("Rich seed: nothing was written.");
+                return RichSeedResult.Failed;
+            }
+
             logger.LogInformation("Rich seed: seed {Seed}, scale {Scale}", settings.Seed, settings.Scale);
 
+            // Rich-seed-outside-development R4, R5: what the seed stands on, written only where missing.
+            step = "seed base";
+            await EnsureBaseAsync(services, checks.Password!, cancellationToken);
+            logger.LogInformation("Rich seed: seed base done, the demo seed, its people and the firm settings");
+
+            step = "people";
             var people = RichSeedPeople.Plan(settings);
-            var directory = await RichSeedPeopleStep.RunAsync(services, people, cancellationToken);
+            var directory = await RichSeedPeopleStep.RunAsync(services, people, checks.Password!, cancellationToken);
             logger.LogInformation(
                 "Rich seed: people done, {Advisers} Advisers and {Customers} Customers",
                 people.Advisers.Count, people.Customers.Count);
 
-            var window = SeedWindow.StartingAt(services.GetRequiredService<TimeProvider>().GetUtcNow());
-            await RichSeedMarketStep.RunAsync(services, settings, window, cancellationToken);
-            logger.LogInformation("Rich seed: prices and rates done, {From} to {To}", window.From, window.To);
+            step = "prices and rates";
+            // Rich-seed-outside-development R18: no live price series means the price job has not stored its history yet.
+            var market = await RichSeedMarketStep.RunAsync(services, settings, window, cancellationToken);
+            logger.LogInformation(
+                "Rich seed: prices and rates done, {From} to {To}; price series {LivePrices} live and {FullPrices} written in full; rate series {LiveRates} live and {FullRates} written in full",
+                window.From, window.To, market.LivePrices, market.FullPrices, market.LiveRates, market.FullRates);
 
+            step = "External accounts";
             var external = await RichSeedExternalStep.RunAsync(services, settings, window, people, directory, cancellationToken);
             logger.LogInformation(
                 "Rich seed: External accounts done, {Accounts} accounts and {Entries} entries",
                 external.Accounts.Count, external.Entries.Count);
 
+            step = "Custodial accounts";
             var custodial = await RichSeedCustodial.RunAsync(services, settings, window, people, directory, cancellationToken);
             logger.LogInformation("Rich seed: Custodial accounts done, the ledger check agrees");
 
+            step = "requests";
             await RichSeedRequests.RunAsync(services, settings, custodial, directory, cancellationToken);
             logger.LogInformation("Rich seed: bank account checks, withdrawals, adjustments and in-kind transfers done");
 
+            step = "trading";
             await RichSeedTrading.RunAsync(services, settings, custodial, directory, cancellationToken);
             logger.LogInformation("Rich seed: portfolios, rebalances and orders done");
 
+            step = "firm work";
             await RichSeedFirmWork.RunAsync(services, settings, window, people, directory, cancellationToken);
             logger.LogInformation("Rich seed: migration batches, corporate actions, reports, an account closure and reconciliations done");
 
+            step = "close and runs";
             await RichSeedClose.RunAsync(services, window, directory, cancellationToken);
             logger.LogInformation("Rich seed: period closed through {CloseThrough}; valuation, interest and advisory fee runs done", RichSeedClose.CloseThrough(window.RunDay));
 
@@ -97,9 +121,35 @@ public static class RichSeed
         }
         catch (Exception exception)
         {
-            // R4: the steps write in their own transactions, so a failure can leave part of the data.
-            logger.LogError(exception, "Rich seed failed. Part of its data may be written; recreate the local database before running it again.");
+            // R4, rich-seed-outside-development R20: the steps write in their own transactions, so a failure can leave
+            // part of the data, and nothing deletes it.
+            logger.LogError(
+                exception,
+                "Rich seed failed in the step {Step}. Part of its data may be written; restore the backup taken before the run, or recreate a local database, before running it again.",
+                step);
             return RichSeedResult.Failed;
+        }
+    }
+
+    /// <summary>
+    /// Rich-seed-outside-development R4–R7: the demo seed, in its own transaction, then the people and firm settings of
+    /// the seed base with <paramref name="password"/>. Each writes only what is missing.
+    /// </summary>
+    public static async Task EnsureBaseAsync(IServiceProvider services, string password, CancellationToken cancellationToken)
+    {
+        await using (var scope = services.CreateAsyncScope())
+        {
+            await DemoTenantSeed.RunAsync(scope.ServiceProvider, cancellationToken);
+        }
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            await SeedBase.EnsurePeopleAsync(scope.ServiceProvider, password, cancellationToken);
+        }
+
+        await using (var scope = services.CreateAsyncScope())
+        {
+            await SeedBase.EnsureFirmSettingsAsync(scope.ServiceProvider, cancellationToken);
         }
     }
 

@@ -124,7 +124,7 @@ Columns (minimum):
 | QuoteCurrency | char(3) | no | FK → Currencies.Code |
 | Rate | decimal(18,8) | no | How many QuoteCurrency per 1 BaseCurrency |
 | AsOfDate | date | no | Date the source published |
-| Source | nvarchar(50) | no | `'Frankfurter'` |
+| Source | nvarchar(50) | no | `'Frankfurter'`. `'Seed'` on a row the rich seed wrote (rich-seed-outside-development R16) |
 | FetchedAt | datetimeoffset | no | When the job wrote the row |
 
 No PublicId. No RowVersion. No audit columns beyond `FetchedAt`. No seed in the script — the job populates it. Development / TestAppHost uses `TestSeed` with round, obviously-fake rates (see §11).
@@ -236,3 +236,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | [account-valuation.md](account-valuation.md) | R7: a valuation catches a missing pair and marks the line |
 | 2026-11-26 | [valuation-history.md](valuation-history.md) | Out and R7: the net-worth FX fold, which catches a missing pair as a valuation does |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R5a: the time of each base. R7: `storedBefore`, the read of a closed day. R8: the rows stay shared |
+| 2026-12-04 | [rich-seed-outside-development.md](rich-seed-outside-development.md) | §6: the `Source` value `Seed` |

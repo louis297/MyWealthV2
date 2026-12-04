@@ -13,16 +13,81 @@ public class RichSeedExternalPlanTests
 
     internal static readonly CatalogInstrument[] Catalog =
     [
-        new("VTI", "USD", "US", 250m), new("AAPL", "USD", "US", 180m), new("MSFT", "USD", "US", 400m),
-        new("AIA", "NZD", "NZ", 8.50m), new("FPH", "NZD", "NZ", 30m), new("MEL", "NZD", "NZ", 5.50m),
-        new("BHP", "AUD", "AU", 45m), new("CBA", "AUD", "AU", 130m), new("WOW", "AUD", "AU", 35m),
-        new("SAP", "EUR", "DE", 180m), new("AIR", "EUR", "NL", 150m), new("OR", "EUR", "FR", 400m),
-        new("SHEL", "GBP", "GB", 28m), new("HSBA", "GBP", "GB", 7m), new("ULVR", "GBP", "GB", 45m),
-        new("7203", "JPY", "JP", 3000m), new("6758", "JPY", "JP", 13000m), new("9984", "JPY", "JP", 8000m)
+        new("VTI", "USD", "US"), new("AAPL", "USD", "US"), new("MSFT", "USD", "US"),
+        new("AIA", "NZD", "NZ"), new("FPH", "NZD", "NZ"), new("MEL", "NZD", "NZ"),
+        new("BHP", "AUD", "AU"), new("CBA", "AUD", "AU"), new("WOW", "AUD", "AU"),
+        new("SAP", "EUR", "DE"), new("AIR", "EUR", "NL"), new("OR", "EUR", "FR"),
+        new("SHEL", "GBP", "GB"), new("HSBA", "GBP", "GB"), new("ULVR", "GBP", "GB"),
+        new("7203", "JPY", "JP"), new("6758", "JPY", "JP"), new("9984", "JPY", "JP")
     ];
 
+    private static decimal OpeningPrice(string symbol) => RichSeedMarket.OpeningPrice(symbol, null)!.Value;
+
     private static ExternalPlan Plan(RichSeedSettings settings) =>
-        RichSeedExternal.Plan(settings, Window, RichSeedPeople.Plan(settings), Catalog);
+        RichSeedExternal.Plan(settings, Window, RichSeedPeople.Plan(settings), Catalog, WalkPrices(settings, Window));
+
+    /// <summary>The prices the market step writes on a Development database: each catalog instrument's opening price
+    /// times the walk, on every weekday of the window.</summary>
+    internal static StoredPrices WalkPrices(RichSeedSettings settings, SeedWindow window) =>
+        new(Catalog.ToDictionary(
+            item => item.Symbol,
+            item => (IReadOnlyDictionary<DateOnly, decimal>)RichSeedMarket.PlanSeries(
+                settings.Seed, item.Symbol, window, new Dictionary<DateOnly, decimal>(), OpeningPrice(item.Symbol), weekdaysOnly: true,
+                decimals: 2).Rows));
+
+    // rich-seed-outside-development R17: a trade is priced at the stored price on or before its day.
+    [Test]
+    public void ATrade_IsPricedAtTheStoredPriceOnOrBeforeItsDay()
+    {
+        // A price that differs from one weekday to the next, so a lookup of the wrong day shows.
+        var prices = new StoredPrices(Catalog.ToDictionary(
+            item => item.Symbol,
+            item => (IReadOnlyDictionary<DateOnly, decimal>)Weekdays(Window)
+                .ToDictionary(day => day, day => OpeningPrice(item.Symbol) + day.DayNumber % 11)));
+        var plan = RichSeedExternal.Plan(Full, Window, RichSeedPeople.Plan(Full), Catalog, prices);
+
+        var trades = plan.Entries.Where(entry => entry.Kind is PlannedEntryKind.Buy or PlannedEntryKind.Sell).ToList();
+        trades.ShouldNotBeEmpty();
+        foreach (var trade in trades)
+        {
+            var day = DateOnly.FromDateTime(trade.BookedAt.UtcDateTime);
+            var stored = Weekdays(Window).Where(weekday => weekday <= day).DefaultIfEmpty(Weekdays(Window).First()).Max();
+            var opening = OpeningPrice(trade.Symbol!);
+            trade.Price.ShouldBe(opening + stored.DayNumber % 11, $"{trade.Symbol} on {day}");
+        }
+    }
+
+    [Test]
+    public void StoredPrices_TakeTheLatestRowOnOrBeforeTheDay_AndTheFirstRowBeforeIt()
+    {
+        var prices = new StoredPrices(new Dictionary<string, IReadOnlyDictionary<DateOnly, decimal>>
+        {
+            ["AAPL"] = new Dictionary<DateOnly, decimal>
+            {
+                [new DateOnly(2026, 1, 2)] = 180m,
+                [new DateOnly(2026, 1, 5)] = 182m,
+                [new DateOnly(2026, 1, 20)] = 190m
+            }
+        });
+
+        prices.On("AAPL", new DateOnly(2026, 1, 1)).ShouldBe(180m);
+        prices.On("AAPL", new DateOnly(2026, 1, 2)).ShouldBe(180m);
+        prices.On("AAPL", new DateOnly(2026, 1, 4)).ShouldBe(180m);
+        prices.On("AAPL", new DateOnly(2026, 1, 19)).ShouldBe(182m);
+        prices.On("AAPL", new DateOnly(2026, 1, 20)).ShouldBe(190m);
+        prices.On("AAPL", new DateOnly(2026, 12, 1)).ShouldBe(190m);
+    }
+
+    private static IEnumerable<DateOnly> Weekdays(SeedWindow window)
+    {
+        for (var day = window.From; day <= window.To; day = day.AddDays(1))
+        {
+            if (RichSeedMarket.IsWeekday(day))
+            {
+                yield return day;
+            }
+        }
+    }
 
     [Test]
     public void Accounts_BelongToActiveCustomers_EachWithANzdBank()

@@ -91,7 +91,8 @@ internal sealed record PlatformPersonBootstrap(
         logger.LogInformation("Bootstrap {Role} {Email} created.", Label, email);
     }
 
-    private static async Task<List<string>> FailedPasswordRulesAsync(
+    /// <summary>The codes of the Identity password rules <paramref name="password"/> fails; never the value.</summary>
+    internal static async Task<List<string>> FailedPasswordRulesAsync(
         UserManager<ApplicationUser> userManager,
         string email,
         string password)

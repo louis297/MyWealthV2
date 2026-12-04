@@ -45,11 +45,15 @@ public readonly record struct SeedWindow(DateOnly RunDay)
     }
 }
 
-/// <summary>Rich-demo-seed R6, R8: the seed number (<c>RichSeed:Seed</c>) and the scale (<c>RichSeed:Scale</c>).</summary>
-public sealed record RichSeedSettings(int Seed, decimal Scale)
+/// <summary>
+/// Rich-demo-seed R6, R8: the seed number (<c>RichSeed:Seed</c>) and the scale (<c>RichSeed:Scale</c>); and the
+/// configured password (<c>RichSeed:Password</c>, rich-seed-outside-development R2), which the record never prints.
+/// </summary>
+public sealed record RichSeedSettings(int Seed, decimal Scale, string? Password = null)
 {
     public const string SeedKey = "RichSeed:Seed";
     public const string ScaleKey = "RichSeed:Scale";
+    public const string PasswordKey = RichSeedPassword.Key;
     public const int DefaultSeed = 2026;
     public const decimal DefaultScale = 1m;
 
@@ -71,7 +75,14 @@ public sealed record RichSeedSettings(int Seed, decimal Scale)
             throw new InvalidOperationException($"{ScaleKey} must be a number above 0.");
         }
 
-        return new RichSeedSettings(seed, scale);
+        return new RichSeedSettings(seed, scale, configuration[PasswordKey]);
+    }
+
+    /// <summary>R2 of rich-seed-outside-development: the password never reaches a log, so the record does not print it.</summary>
+    private bool PrintMembers(System.Text.StringBuilder builder)
+    {
+        builder.Append(FormattableString.Invariant($"Seed = {Seed}, Scale = {Scale}, Password = {(Password is null ? "null" : "***")}"));
+        return true;
     }
 
     /// <summary>R8: <paramref name="baseCount"/> at scale 1, scaled and rounded, and never below one.</summary>

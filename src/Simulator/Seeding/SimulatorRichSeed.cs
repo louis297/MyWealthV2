@@ -10,13 +10,12 @@ using MyWealthV2.Simulator.Worlds;
 
 namespace MyWealthV2.Simulator.Seeding;
 
-/// <summary>What one run of the simulator side of the rich seed did (rich-demo-seed R1, R2, R28).</summary>
+/// <summary>What one run of the simulator side of the rich seed did (rich-demo-seed R1, R28).</summary>
 public enum SimulatorRichSeedResult
 {
     Failed = 0,
     Seeded = 1,
-    AlreadySeeded = 2,
-    NotDevelopment = 3
+    AlreadySeeded = 2
 }
 
 /// <summary>
@@ -37,21 +36,20 @@ public static class SimulatorRichSeed
     private static readonly string[] TrustAccounts = ["SIM-DEMO-USD", "SIM-DEMO-NZD"];
     private static readonly (string Number, string Symbol)[] SafekeepingAccounts =
         [("SIM-DEMO-CUSTODY-USD", "AAPL"), ("SIM-DEMO-CUSTODY-NZD", "FPH")];
+    private static readonly string[] Instruments = ["ACME.SIM", "KIWI.SIM"];
 
     public static bool IsRequested(string[] args) => args.Length > 0 && string.Equals(args[0], Argument, StringComparison.Ordinal);
 
     public static int ExitCode(SimulatorRichSeedResult result) =>
         result is SimulatorRichSeedResult.Seeded or SimulatorRichSeedResult.AlreadySeeded ? 0 : 1;
 
+    /// <summary>
+    /// Rich-seed-outside-development R1: the argument is the only switch, so <paramref name="isDevelopment"/> does not
+    /// change what a run does; the host passes it as the platform side's host does.
+    /// </summary>
     public static async Task<SimulatorRichSeedResult> RunAsync(IServiceProvider services, bool isDevelopment, CancellationToken cancellationToken)
     {
         var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(SimulatorRichSeed).FullName!);
-        if (!isDevelopment)
-        {
-            logger.LogError("Rich seed: Development only. Nothing was written.");
-            return SimulatorRichSeedResult.NotDevelopment;
-        }
-
         try
         {
             var world = await WorldAsync(services, cancellationToken);
@@ -59,6 +57,18 @@ public static class SimulatorRichSeed
             {
                 logger.LogInformation("Rich seed: already seeded");
                 return SimulatorRichSeedResult.AlreadySeeded;
+            }
+
+            // Rich-seed-outside-development R19: the standing accounts and instruments it names, before its first write.
+            var missing = await MissingAsync(services, cancellationToken);
+            if (missing.Count > 0)
+            {
+                foreach (var item in missing)
+                {
+                    logger.LogError("Rich seed: {Missing} is not in the simulator. Nothing was written.", item);
+                }
+
+                return SimulatorRichSeedResult.Failed;
             }
 
             var today = DateOnly.FromDateTime(world.Now(services.GetRequiredService<TimeProvider>().GetUtcNow()).UtcDateTime);
@@ -132,13 +142,13 @@ public static class SimulatorRichSeed
     private static async Task MarketAsync(IServiceProvider services, DateOnly today, CancellationToken cancellationToken)
     {
         await SendAsync(services, (http, db, time) => MarketCorporateActionEndpoints.AnnounceAsync(
-            new AnnounceCorporateActionRequest("ACME.SIM", nameof(MarketCorporateActionKind.Split), 2, 1, today.AddDays(1), today.AddDays(2), null),
+            new AnnounceCorporateActionRequest(Instruments[0], nameof(MarketCorporateActionKind.Split), 2, 1, today.AddDays(1), today.AddDays(2), null),
             http, db, time), cancellationToken);
         await SendAsync(services, (http, db, time) => MarketCorporateActionEndpoints.AnnounceAsync(
-            new AnnounceCorporateActionRequest("KIWI.SIM", nameof(MarketCorporateActionKind.Bonus), 1, 10, today.AddDays(20), today.AddDays(21), null),
+            new AnnounceCorporateActionRequest(Instruments[1], nameof(MarketCorporateActionKind.Bonus), 1, 10, today.AddDays(20), today.AddDays(21), null),
             http, db, time), cancellationToken);
         var announced = await SendAsync(services, (http, db, time) => MarketCorporateActionEndpoints.AnnounceAsync(
-            new AnnounceCorporateActionRequest("ACME.SIM", nameof(MarketCorporateActionKind.Consolidation), 1, 2, today.AddDays(40), today.AddDays(41), null),
+            new AnnounceCorporateActionRequest(Instruments[0], nameof(MarketCorporateActionKind.Consolidation), 1, 2, today.AddDays(40), today.AddDays(41), null),
             http, db, time), cancellationToken);
         var id = ((AnnouncedCorporateAction)announced!).Id;
         await SendAsync(services, (http, db, time) => MarketCorporateActionEndpoints.CancelAsync(id, http, db, time), cancellationToken);
@@ -170,6 +180,29 @@ public static class SimulatorRichSeed
     {
         await using var scope = services.CreateAsyncScope();
         return await scope.ServiceProvider.GetRequiredService<SimulatorDbContext>().Worlds.AsNoTracking().SingleAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Rich-seed-outside-development R19: the trust accounts, safekeeping accounts and instruments the seed names that the
+    /// simulator does not have. Their numbers are not read from the simulator's settings.
+    /// </summary>
+    private static async Task<List<string>> MissingAsync(IServiceProvider services, CancellationToken cancellationToken)
+    {
+        await using var scope = services.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<SimulatorDbContext>();
+        var safekeeping = SafekeepingAccounts.Select(account => account.Number).ToList();
+        var trust = await db.BankAccounts.AsNoTracking()
+            .Where(account => TrustAccounts.Contains(account.AccountNumber)).Select(account => account.AccountNumber).ToListAsync(cancellationToken);
+        var custody = await db.CustodianAccounts.AsNoTracking()
+            .Where(account => safekeeping.Contains(account.AccountNumber)).Select(account => account.AccountNumber).ToListAsync(cancellationToken);
+        var instruments = await db.MarketInstruments.AsNoTracking()
+            .Where(instrument => Instruments.Contains(instrument.Symbol)).Select(instrument => instrument.Symbol).ToListAsync(cancellationToken);
+        return
+        [
+            .. TrustAccounts.Except(trust).Select(number => $"trust account {number}"),
+            .. safekeeping.Except(custody).Select(number => $"safekeeping account {number}"),
+            .. Instruments.Except(instruments).Select(symbol => $"instrument {symbol}")
+        ];
     }
 
     /// <summary>R28: the control log is kept across resets, so the marker names the world it seeded.</summary>

@@ -2,8 +2,51 @@ using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Infrastructure.Data.RichSeeding;
 
-/// <summary>An instrument of the demo catalog with its quote currency, issuer country and opening price.</summary>
-public sealed record CatalogInstrument(string Symbol, string QuoteCurrency, string IssuerCountry, decimal OpeningPrice);
+/// <summary>An instrument of the demo catalog with its quote currency and issuer country.</summary>
+public sealed record CatalogInstrument(string Symbol, string QuoteCurrency, string IssuerCountry);
+
+/// <summary>
+/// Rich-seed-outside-development R17: the stored prices of the demo catalog in the seed window, read after the seed has
+/// written its own. A trade is priced at the price stored on or before its day.
+/// </summary>
+public sealed class StoredPrices
+{
+    private readonly Dictionary<string, (DateOnly[] Days, decimal[] Prices)> _bySymbol;
+
+    public StoredPrices(IReadOnlyDictionary<string, IReadOnlyDictionary<DateOnly, decimal>> bySymbol)
+    {
+        _bySymbol = bySymbol
+            .Where(series => series.Value.Count > 0)
+            .ToDictionary(
+                series => series.Key,
+                series =>
+                {
+                    var rows = series.Value.OrderBy(row => row.Key).ToList();
+                    return (rows.Select(row => row.Key).ToArray(), rows.Select(row => row.Value).ToArray());
+                },
+                StringComparer.Ordinal);
+    }
+
+    public bool Has(string symbol) => _bySymbol.ContainsKey(symbol);
+
+    /// <summary>
+    /// The price stored on or before <paramref name="day"/>, as every read takes the latest earlier row
+    /// (instrument-prices R6). Before the first row, which only a window that starts on a weekend has, the first row's.
+    /// </summary>
+    public decimal On(string symbol, DateOnly day)
+    {
+        var (days, prices) = _bySymbol.TryGetValue(symbol, out var series)
+            ? series
+            : throw new InvalidOperationException($"No price is stored for {symbol} in the seed window.");
+        var index = Array.BinarySearch(days, day);
+        if (index < 0)
+        {
+            index = ~index - 1;
+        }
+
+        return prices[Math.Max(index, 0)];
+    }
+}
 
 public sealed record PlannedAccount(
     string Key, string CustomerEmail, string AdviserEmail, string Name, AccountType Type, string Currency, bool Closed);
@@ -76,9 +119,9 @@ public static class RichSeedExternal
     ];
 
     public static ExternalPlan Plan(
-        RichSeedSettings settings, SeedWindow window, PeoplePlan people, IReadOnlyList<CatalogInstrument> catalog)
+        RichSeedSettings settings, SeedWindow window, PeoplePlan people, IReadOnlyList<CatalogInstrument> catalog, StoredPrices prices)
     {
-        var market = new Market(settings, window, catalog);
+        var market = new Market(catalog.Where(item => prices.Has(item.Symbol)).ToList(), prices);
         var active = people.Customers.Where(customer => !customer.Disabled).ToList();
         var accounts = new List<PlannedAccount>();
         var drafts = new List<Draft>();
@@ -231,10 +274,9 @@ public static class RichSeedExternal
             Round((low + (high - low) * (decimal)random.NextDouble()) * Scale(currency), currency);
     }
 
-    private sealed class Market(RichSeedSettings settings, SeedWindow window, IReadOnlyList<CatalogInstrument> catalog)
+    private sealed class Market(IReadOnlyList<CatalogInstrument> catalog, StoredPrices prices)
     {
         private readonly Dictionary<string, CatalogInstrument> _bySymbol = catalog.ToDictionary(item => item.Symbol, StringComparer.Ordinal);
-        private readonly Dictionary<string, IReadOnlyDictionary<DateOnly, decimal>> _factors = new(StringComparer.Ordinal);
 
         public IReadOnlyList<CatalogInstrument> In(string currency) =>
             catalog.Where(item => item.QuoteCurrency == currency).ToList();
@@ -243,18 +285,12 @@ public static class RichSeedExternal
 
         public bool IsNewZealand(string symbol) => _bySymbol[symbol].IssuerCountry == "NZ";
 
-        /// <summary>The price a trade is entered at: the walk of R22, in whole yen for a yen instrument.</summary>
-        public decimal PriceOn(string symbol, DateOnly day)
-        {
-            if (!_factors.TryGetValue(symbol, out var factors))
-            {
-                factors = RichSeedMarket.Series(settings.Seed, symbol, window.From, window.To);
-                _factors[symbol] = factors;
-            }
-
-            var instrument = _bySymbol[symbol];
-            return Money.Round(instrument.OpeningPrice * factors[day], instrument.QuoteCurrency);
-        }
+        /// <summary>
+        /// Rich-seed-outside-development R17: the price a trade is entered at, the stored price on or before its day, in
+        /// whole yen for a yen instrument. On a live series that is the real price of its day.
+        /// </summary>
+        public decimal PriceOn(string symbol, DateOnly day) =>
+            Money.Round(prices.On(symbol, day), _bySymbol[symbol].QuoteCurrency);
     }
 
     /// <summary>One Customer's accounts over the window, built in the order of the dates.</summary>

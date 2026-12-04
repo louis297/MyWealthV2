@@ -3,7 +3,7 @@ title: Future plans
 status: note
 language: en
 created: 2026-11-10
-updated: 2026-12-02
+updated: 2026-12-04
 related:
   - README.md
   - function-plan.md
@@ -176,7 +176,9 @@ Today ([deployment.md](deployment.md) §13 item 7): the first deploy has no demo
 
 Specified and accepted 2026-11-14: [features/demo-tenant-seed.md](features/demo-tenant-seed.md). The operator command `webapi --seed-demo` creates the demo tenant `demo` (reporting `USD`), its 18-instrument catalog and its two report grants in any environment, and amends tenants R17. It seeds no people. The rest of this section is still open.
 
-Accepted 2026-12-02 for Development only: [features/rich-demo-seed.md](features/rich-demo-seed.md). The rich seed fills the demo tenant with people, a year of history and items in each workflow status, for designing the portals. It is a candidate data set for visitors; whether it runs outside Development, and how it fits a nightly reset, are still open.
+Accepted 2026-12-02 for Development only: [features/rich-demo-seed.md](features/rich-demo-seed.md). The rich seed fills the demo tenant with people, a year of history and items in each workflow status, for designing the portals. It is a candidate data set for visitors; how it fits a nightly reset is still open.
+
+Accepted 2026-12-04, not built yet: [features/rich-seed-outside-development.md](features/rich-seed-outside-development.md). The operator runs the rich seed on the showcase, for the owner: every seeded person has one password that is kept secret, real prices are kept, and the only way back is a backup taken before the run. It adds no login for visitors, no guard on a shared login and no reset; those are the questions below.
 
 Direction chosen in discussion (2026-11-12), not yet a spec: a writable demo tenant with shared Adviser and Customer accounts, reset to a known state every night by a `worker` job. A read-only demo would need a new read-only role and a second authorization model, so it was not chosen.
 

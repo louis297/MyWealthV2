@@ -217,44 +217,21 @@ public static class TestSeed
         FifTreatment Treatment = FifTreatment.NotClassified,
         string? Note = null);
 
-    // Development-only fake prices for the shared demo catalog (demo-tenant-seed R13).
-    private static readonly Dictionary<string, decimal> DevelopmentPrices = new(StringComparer.Ordinal)
-    {
-        ["VTI"] = 250m,
-        ["AAPL"] = 180m,
-        ["MSFT"] = 400m,
-        ["AIA"] = 8.50m,
-        ["FPH"] = 30m,
-        ["MEL"] = 5.50m,
-        ["BHP"] = 45m,
-        ["CBA"] = 130m,
-        ["WOW"] = 35m,
-        ["SAP"] = 180m,
-        ["AIR"] = 150m,
-        ["OR"] = 400m,
-        ["SHEL"] = 28m,
-        ["HSBA"] = 7m,
-        ["ULVR"] = 45m,
-        ["7203"] = 3000m,
-        ["6758"] = 13000m,
-        ["9984"] = 8000m
-    };
-
     private const string SimulatedSuffix = ".SIM";
     private const string SimulatorSource = "Simulator";
 
     private static readonly SeedInstrument[] Catalog =
     [
         .. DemoCatalog.Instruments.Select(item => new SeedInstrument(
-            item.Symbol, item.Name, item.QuoteCurrency, true, DevelopmentPrices[item.Symbol], item.IssuerCountry, item.Treatment, item.Note)),
+            item.Symbol, item.Name, item.QuoteCurrency, true, item.OpeningPrice, item.IssuerCountry, item.Treatment, item.Note)),
         // Instrument-tax-attributes R25: the disabled row stays not classified.
         new("NZD-CASH", "Demo disabled cash proxy", "NZD", false, null),
 
         // Simulated instruments §9.1: the simulator's standing instruments, so a host without the simulator still
         // has a price. A market data connection with suffix .SIM prices them from then on.
         // Instrument-tax-attributes R25: fixtures, so a Custodial account holds a classified Instrument of each kind.
-        new("ACME.SIM", "Acme Simulated Holdings", "USD", true, 100m, "US", FifTreatment.Attributing),
-        new("KIWI.SIM", "Kiwi Simulated Fund", "NZD", true, 5m, "NZ", FifTreatment.NotForeign)
+        .. SeedBase.SimulatedInstruments.Select(item => new SeedInstrument(
+            item.Symbol, item.Name, item.QuoteCurrency, true, item.OpeningPrice, item.IssuerCountry, item.Treatment))
     ];
 
     private static async Task SeedFirmAsync(
@@ -272,8 +249,8 @@ public static class TestSeed
 
         await EnsureReportGrantsAsync(db, tenant.Id, cancellationToken);
         await EnsureCatalogAsync(db, tenant.Id, cancellationToken);
-        await EnsureClientMoneyAccountsAsync(db, tenant, cancellationToken);
-        await EnsureSafekeepingAccountsAsync(db, tenant, cancellationToken);
+        await SeedBase.EnsureClientMoneyAccountsAsync(db, tenant, cancellationToken);
+        await SeedBase.EnsureSafekeepingAccountsAsync(db, tenant, cancellationToken);
 
         if (services is not null)
         {
@@ -281,44 +258,15 @@ public static class TestSeed
         }
 
         await EnsureAccountsAsync(db, tenant.Id, firm.CustomerEmail, cancellationToken);
-        await EnsureTradeFeeScheduleAsync(db, tenant.Id, cancellationToken);
+        await SeedBase.EnsureTradeFeeScheduleAsync(db, tenant.Id, cancellationToken);
         await EnsureNominatedBankAccountAsync(db, tenant, firm, cancellationToken);
         if (firm.TenantCode == DevelopmentIdentitySeeder.DemoTenantCode)
         {
             await EnsureInterestRateScheduleAsync(db, tenant.Id, "USD", "United States Dollar", [new FeeBand(0m, 3m), new FeeBand(100000m, 2m)], cancellationToken);
             await EnsureInterestRateScheduleAsync(db, tenant.Id, "NZD", "New Zealand Dollar", [new FeeBand(0m, 3.5m)], cancellationToken);
             await EnsureTaxProfileAsync(db, tenant, firm, cancellationToken);
-            await EnsureAdvisoryFeeScheduleAsync(db, tenant.Id, "NZD", "New Zealand Dollar", cancellationToken);
-            await EnsureAdvisoryFeeScheduleAsync(db, tenant.Id, "USD", "United States Dollar", cancellationToken);
+            await SeedBase.EnsureAdvisoryFeeSchedulesAsync(db, tenant.Id, cancellationToken);
         }
-    }
-
-    /// <summary>
-    /// Advisory-fee-accrual §9.1: one advisory fee schedule per currency in the demo tenant from 2026-01-01, 1.00 % from 0
-    /// and 0.75 % from 500,000, written as a row (the command refuses a past first day) and only where no row of that
-    /// tenant, currency and date exists. The run makes the accruals.
-    /// </summary>
-    private static async Task EnsureAdvisoryFeeScheduleAsync(
-        ApplicationDbContext db,
-        int tenantId,
-        string currency,
-        string currencyName,
-        CancellationToken cancellationToken)
-    {
-        var effectiveFrom = new DateOnly(2026, 1, 1);
-        if (await db.AdvisoryFeeSchedules.AnyAsync(
-                row => row.TenantId == tenantId && row.Currency == currency && row.EffectiveFrom == effectiveFrom, cancellationToken))
-        {
-            return;
-        }
-
-        var schedule = AdvisoryFeeSchedule.Create(
-            tenantId, Currency.Create(currency, currencyName, 2), effectiveFrom,
-            [new FeeBand(0m, 1m), new FeeBand(500000m, 0.75m)], effectiveFrom.AddDays(-1));
-        schedule.Created = TimeProvider.System.GetUtcNow();
-        schedule.CreatedBy = CreatedBy;
-        db.AdvisoryFeeSchedules.Add(schedule);
-        await db.SaveChangesAsync(cancellationToken);
     }
 
     /// <summary>
@@ -414,115 +362,6 @@ public static class TestSeed
         row.Created = now;
         row.CreatedBy = CreatedBy;
         db.NominatedBankAccounts.Add(row);
-        await db.SaveChangesAsync(cancellationToken);
-    }
-
-    private static readonly string[] ClientMoneyCurrencies = ["USD", "NZD"];
-
-    /// <summary>The bank connection the seeded client money accounts are read through (deposit-matching §9.1).</summary>
-    public const string SimulatorBankConnection = "simulator";
-
-    /// <summary>In-kind transfers §9.1: the custodian connection of the seeded safekeeping accounts.</summary>
-    public const string SimulatorCustodianConnection = "simulator";
-
-    /// <summary>
-    /// An active client money account in USD and in NZD (client-money-accounts §9.1), so the Custodial demo
-    /// account has deposit instructions and new Custodial accounts open in those currencies. Idempotent on
-    /// (tenant, currency, active).
-    /// </summary>
-    private static async Task EnsureClientMoneyAccountsAsync(
-        ApplicationDbContext db,
-        Tenant tenant,
-        CancellationToken cancellationToken)
-    {
-        foreach (var code in ClientMoneyCurrencies)
-        {
-            var exists = await db.ClientMoneyAccounts.AnyAsync(
-                row => row.TenantId == tenant.Id && row.Currency == code && row.IsActive, cancellationToken);
-            if (exists)
-            {
-                continue;
-            }
-
-            var currency = await db.Set<Currency>().AsNoTracking().SingleAsync(row => row.Code == code, cancellationToken);
-            var row = ClientMoneyAccount.Create(
-                tenant.Id,
-                currency,
-                "Simulator Bank",
-                $"{tenant.Name} Client Funds Trust Account",
-                $"SIM-{tenant.Code.ToUpperInvariant()}-{code}",
-                SimulatorBankConnection);
-            row.Created = TimeProvider.System.GetUtcNow();
-            row.CreatedBy = CreatedBy;
-            db.ClientMoneyAccounts.Add(row);
-            await db.SaveChangesAsync(cancellationToken);
-        }
-    }
-
-    /// <summary>
-    /// In-kind transfers §9.1: for each client money currency an active safekeeping account on connection
-    /// <c>simulator</c>, the standing custodian accounts the AppHost opens in the simulator. Idempotent on
-    /// (tenant, currency, active).
-    /// </summary>
-    private static async Task EnsureSafekeepingAccountsAsync(
-        ApplicationDbContext db,
-        Tenant tenant,
-        CancellationToken cancellationToken)
-    {
-        foreach (var code in ClientMoneyCurrencies)
-        {
-            var exists = await db.SafekeepingAccounts.AnyAsync(
-                row => row.TenantId == tenant.Id && row.Currency == code && row.IsActive, cancellationToken);
-            if (exists)
-            {
-                continue;
-            }
-
-            var currency = await db.Set<Currency>().AsNoTracking().SingleAsync(row => row.Code == code, cancellationToken);
-            var row = SafekeepingAccount.Create(
-                tenant.Id,
-                currency,
-                "Simulator Custody",
-                $"{tenant.Name} Nominees",
-                $"SIM-{tenant.Code.ToUpperInvariant()}-CUSTODY-{code}",
-                SimulatorCustodianConnection);
-            row.Created = TimeProvider.System.GetUtcNow();
-            row.CreatedBy = CreatedBy;
-            db.SafekeepingAccounts.Add(row);
-            await db.SaveChangesAsync(cancellationToken);
-        }
-    }
-
-    /// <summary>
-    /// One USD trade fee schedule (the demo brokerage and VTI are USD): 0.5% to 10,000 then 0.3%, minimum 10. It
-    /// starts the day after the cut-off date at seed time, so it obeys trade-fees R10 and no seeded trade has a fee.
-    /// </summary>
-    private static async Task EnsureTradeFeeScheduleAsync(
-        ApplicationDbContext db,
-        int tenantId,
-        CancellationToken cancellationToken)
-    {
-        const string currency = "USD";
-        var exists = await db.TradeFeeSchedules.AnyAsync(
-            row => row.TenantId == tenantId && row.QuoteCurrency == currency, cancellationToken);
-        if (exists)
-        {
-            return;
-        }
-
-        var cutOff = await TradeFeeCutOff.ForAsync(
-            db, tenantId, currency, TradeFeeCutOff.Today(TimeProvider.System), cancellationToken);
-        var schedule = TradeFeeSchedule.Create(
-            tenantId,
-            Currency.Create(currency, "United States Dollar", 2),
-            cutOff.AddDays(1),
-            10m,
-            null,
-            [new FeeBand(0m, 0.5m), new FeeBand(10000m, 0.3m)],
-            cutOff);
-        schedule.Created = TimeProvider.System.GetUtcNow();
-        schedule.CreatedBy = CreatedBy;
-        db.TradeFeeSchedules.Add(schedule);
         await db.SaveChangesAsync(cancellationToken);
     }
 

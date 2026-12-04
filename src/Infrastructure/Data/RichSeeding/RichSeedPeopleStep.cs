@@ -23,8 +23,9 @@ public sealed class RichSeedPeopleDirectory
 /// <summary>Rich-demo-seed R9–R13: creates the people of the plan through the commands, as the demo TenantAdmin.</summary>
 public static class RichSeedPeopleStep
 {
+    /// <summary><paramref name="password"/> is the password of every person it creates (rich-seed-outside-development R2).</summary>
     public static async Task<RichSeedPeopleDirectory> RunAsync(
-        IServiceProvider services, PeoplePlan plan, CancellationToken cancellationToken)
+        IServiceProvider services, PeoplePlan plan, string password, CancellationToken cancellationToken)
     {
         var actor = services.GetRequiredService<IRichSeedActor>();
         var people = await SeededPeopleAsync(services, cancellationToken);
@@ -37,7 +38,7 @@ public static class RichSeedPeopleStep
             {
                 Name = adviser.Name,
                 Email = adviser.Email,
-                Password = DevelopmentIdentitySeeder.AdviserPassword
+                Password = password
             }, cancellationToken);
             people.Add(adviser.Email, id);
         }
@@ -48,7 +49,7 @@ public static class RichSeedPeopleStep
             {
                 Name = customer.Name,
                 Email = customer.Email,
-                Password = DevelopmentIdentitySeeder.AdviserPassword,
+                Password = password,
                 AdviserId = people[customer.AdviserEmail]
             }, cancellationToken);
             people.Add(customer.Email, id);
@@ -87,15 +88,14 @@ public static class RichSeedPeopleStep
         return people;
     }
 
-    /// <summary>The people <c>DevelopmentIdentitySeeder</c> wrote in tenant <c>demo</c>.</summary>
+    /// <summary>The people of the seed base in tenant <c>demo</c> (rich-seed-outside-development R6), and its other staff.</summary>
     private static async Task<RichSeedPeopleDirectory> SeededPeopleAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
         await using var scope = services.CreateAsyncScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var rows = await db.DomainUsers.AsNoTracking()
             .Where(person => person.Role != UserRole.Customer || person.Email == TestSeed.DemoCustomerEmail)
-            .Where(person => person.TenantId == null
-                || db.Tenants.Any(tenant => tenant.Id == person.TenantId && tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode))
+            .Where(person => db.Tenants.Any(tenant => tenant.Id == person.TenantId && tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode))
             .Select(person => new { person.Email, person.PublicId })
             .ToListAsync(cancellationToken);
 

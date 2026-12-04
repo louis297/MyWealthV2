@@ -50,6 +50,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedMarketDataChecks.Run_KeepsEveryPriceWithinFortyPercentOfItsOpening();
         await RichSeedMarketDataChecks.Run_WritesARateForEveryDayOfTheWindow_ForEachSeededPair();
         await RichSeedMarketDataChecks.Run_KeepsAPriceAlreadyStored(stored);
+        await RichSeedMarketDataChecks.Run_MarksEveryPriceAndRateItWrote_WithTheSourceSeed(stored);
 
         await RichSeedExternalChecks.Run_OpensThePlannedAccounts_AsTheirAdvisers();
         await RichSeedExternalChecks.Run_CreatesOneTransactionPerPlannedEntry_AndTheReversals();
@@ -65,7 +66,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedRunsChecks.Run_ClosesThePeriod_WithTheNoteRichSeed_AsTheDemoTenantAdmin();
         await RichSeedRunsChecks.Run_StoresEveryPastDayOfEachRichCustodialAccount();
         await RichSeedRunsChecks.Run_StoresTheClosedDaysOfTheRichExternalAccounts();
-        await RichSeedRunsChecks.Run_StartsEachRunOnce_AsTheDevelopmentSystemAdmin();
+        await RichSeedRunsChecks.Run_StartsEachRunOnce_AsTheSystemAdmin(DevelopmentIdentitySeeder.SystemAdminEmail);
 
         await RichSeedRequestsChecks.Run_LeavesBankAccountChecksInEachStatus();
         await RichSeedRequestsChecks.Run_LeavesWithdrawalsInEachStatus_RequestedByAnAdviser_DecidedByTheTenantAdmin();

@@ -1,6 +1,7 @@
 using System.Net;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Logging;
 using MyWealthV2.Simulator.Bank;
 using MyWealthV2.Simulator.Data;
 using MyWealthV2.Simulator.Market;
@@ -9,7 +10,7 @@ using MyWealthV2.Simulator.Tests.Control;
 
 namespace MyWealthV2.Simulator.Tests.Seeding;
 
-/// <summary>Rich-demo-seed R1, R2, R27–R29: the outside parties' side of the rich seed.</summary>
+/// <summary>Rich-demo-seed R1, R27–R29 and rich-seed-outside-development R1, R19: the outside parties' side of the rich seed.</summary>
 public class SimulatorRichSeedTests
 {
     private static readonly Dictionary<string, string?> Standing = new()
@@ -119,21 +120,48 @@ public class SimulatorRichSeedTests
         (await CountsAsync(host)).Lines.ShouldBe(first.Lines);
     }
 
+    // rich-seed-outside-development R1: the argument is the only switch.
     [Test]
-    public async Task OutsideDevelopment_WritesNothing()
+    public async Task OutsideDevelopment_WritesWhatADevelopmentRunWrites()
     {
-        using var host = await HostAsync("rich_seed_production");
+        using var development = await HostAsync("rich_seed_development");
+        using var production = await HostAsync("rich_seed_production");
+
+        (await SimulatorRichSeed.RunAsync(development.Services, isDevelopment: true, CancellationToken.None))
+            .ShouldBe(SimulatorRichSeedResult.Seeded);
+        (await SimulatorRichSeed.RunAsync(production.Services, isDevelopment: false, CancellationToken.None))
+            .ShouldBe(SimulatorRichSeedResult.Seeded);
+
+        (await CountsAsync(production)).ShouldBe(await CountsAsync(development));
+    }
+
+    // rich-seed-outside-development R19: the standing accounts and instruments the seed names are checked before its
+    // first write. A simulator whose .env gives them other numbers cannot run it.
+    [TestCase("Simulator:Bank:StandingAccounts:0:AccountNumber", "SIM-OTHER-USD", "SIM-DEMO-USD")]
+    [TestCase("Simulator:Custodian:StandingAccounts:1:AccountNumber", "SIM-OTHER-CUSTODY-NZD", "SIM-DEMO-CUSTODY-NZD")]
+    [TestCase("Simulator:Market:StandingInstruments:1:Symbol", "KIWI2.SIM", "KIWI.SIM")]
+    public async Task AMissingStandingAccountOrInstrument_Fails_NamingIt_AndWritesNothing(string key, string value, string missing)
+    {
+        var settings = new Dictionary<string, string?>(Standing) { [key] = value };
+        if (key.StartsWith("Simulator:Bank:StandingAccounts:0", StringComparison.Ordinal))
+        {
+            settings["Simulator:Custodian:StandingAccounts:0:IncomeAccountNumber"] = value;
+        }
+
+        using var host = await HostAsync($"rich_seed_missing_{missing.Replace('.', '_').Replace('-', '_').ToLowerInvariant()}", settings);
         var before = await CountsAsync(host);
+        var logs = new CapturedLogs(host.Services);
 
-        (await SimulatorRichSeed.RunAsync(host.Services, isDevelopment: false, CancellationToken.None))
-            .ShouldBe(SimulatorRichSeedResult.NotDevelopment);
+        (await SimulatorRichSeed.RunAsync(logs.Services, isDevelopment: false, CancellationToken.None))
+            .ShouldBe(SimulatorRichSeedResult.Failed);
 
+        logs.Lines.ShouldContain(line => line.StartsWith("Rich seed: ") && line.Contains(missing));
         (await CountsAsync(host)).ShouldBe(before);
     }
 
-    private static async Task<SimulatorFactory> HostAsync(string suffix)
+    private static async Task<SimulatorFactory> HostAsync(string suffix, IReadOnlyDictionary<string, string?>? settings = null)
     {
-        var host = new SimulatorFactory(await SimulatorTestSetup.CreateScratchDatabaseAsync(suffix), settings: Standing);
+        var host = new SimulatorFactory(await SimulatorTestSetup.CreateScratchDatabaseAsync(suffix), settings: settings ?? Standing);
         _ = host.Server;
         return host;
     }
@@ -149,5 +177,42 @@ public class SimulatorRichSeedTests
         var db = scope.ServiceProvider.GetRequiredService<SimulatorDbContext>();
         return (await db.BankLines.CountAsync(), await db.CustodianMovements.CountAsync(),
             await db.MarketCorporateActions.CountAsync(), await db.ControlLog.CountAsync());
+    }
+}
+
+/// <summary>The lines a run logs: the host's services with a logger factory that also writes to <see cref="Lines"/>.</summary>
+internal sealed class CapturedLogs : ILoggerProvider
+{
+    private readonly System.Collections.Concurrent.ConcurrentQueue<string> _lines = new();
+
+    public CapturedLogs(IServiceProvider inner)
+    {
+        Services = new LoggedServices(inner, LoggerFactory.Create(builder => builder.AddProvider(this)));
+    }
+
+    public IServiceProvider Services { get; }
+
+    public IReadOnlyList<string> Lines => [.. _lines];
+
+    public ILogger CreateLogger(string categoryName) => new Logger(_lines);
+
+    public void Dispose()
+    {
+    }
+
+    private sealed class LoggedServices(IServiceProvider inner, ILoggerFactory loggers) : IServiceProvider
+    {
+        public object? GetService(Type serviceType) =>
+            serviceType == typeof(ILoggerFactory) ? loggers : inner.GetService(serviceType);
+    }
+
+    private sealed class Logger(System.Collections.Concurrent.ConcurrentQueue<string> lines) : ILogger
+    {
+        public IDisposable? BeginScope<TState>(TState state) where TState : notnull => null;
+
+        public bool IsEnabled(LogLevel logLevel) => true;
+
+        public void Log<TState>(LogLevel logLevel, EventId eventId, TState state, Exception? exception, Func<TState, Exception?, string> formatter) =>
+            lines.Enqueue(formatter(state, exception));
     }
 }

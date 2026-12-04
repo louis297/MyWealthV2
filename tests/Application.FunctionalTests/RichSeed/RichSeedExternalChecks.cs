@@ -91,32 +91,12 @@ internal static class RichSeedExternalChecks
         writers.ShouldAllBe(writer => advisers.Contains(writer!));
     }
 
-    /// <summary>The plan the run makes: the demo catalog with the opening prices TestSeed wrote.</summary>
+    /// <summary>The plan the run makes: the demo catalog with the prices stored in the seed window.</summary>
     private static async Task<ExternalPlan> PlanAsync()
     {
-        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
-        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var symbols = DemoCatalog.Instruments.Select(instrument => instrument.Symbol).ToList();
-        var catalog = await db.Instruments.AsNoTracking()
-            .Where(instrument => instrument.IsActive && symbols.Contains(instrument.Symbol)
-                && db.Tenants.Any(tenant => tenant.Id == instrument.TenantId && tenant.Code == DevelopmentIdentitySeeder.DemoTenantCode))
-            .Select(instrument => new
-            {
-                instrument.Symbol,
-                instrument.QuoteCurrency,
-                instrument.IssuerCountry,
-                Opening = db.InstrumentPrices
-                    .Where(price => price.InstrumentId == instrument.Id && price.AsOfDate == RichSeedMarket.OpeningDay)
-                    .Select(price => price.Price)
-                    .First()
-            })
-            .OrderBy(instrument => instrument.Symbol)
-            .ToListAsync();
-        return RichSeedExternal.Plan(
-            Small,
-            SeedWindow.StartingAt(DateTimeOffset.UtcNow),
-            RichSeedPeople.Plan(Small),
-            catalog.Select(item => new CatalogInstrument(item.Symbol, item.QuoteCurrency, item.IssuerCountry ?? "", item.Opening)).ToList());
+        var window = SeedWindow.StartingAt(DateTimeOffset.UtcNow);
+        var market = await RichSeedExternalStep.MarketAsync(FunctionalTestSetup.WebApiServices, window, CancellationToken.None);
+        return RichSeedExternal.Plan(Small, window, RichSeedPeople.Plan(Small), market.Catalog, market.Prices);
     }
 
     private static Task<List<int>> RichAccountIdsAsync(ApplicationDbContext db) =>
