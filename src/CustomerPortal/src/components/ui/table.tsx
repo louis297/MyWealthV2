@@ -9,7 +9,7 @@ function Table({ className, ...props }: React.ComponentProps<"table">) {
     >
       <table
         data-slot="table"
-        className={cn("w-full caption-bottom text-xs", className)}
+        className={cn("w-full caption-bottom text-sm", className)}
         {...props}
       />
     </div>
@@ -62,16 +62,20 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
   )
 }
 
+/** customer-portal-look C71: a numeric cell is aligned right, with tabular figures, and does not wrap. */
+const alignment = (numeric?: boolean) => (numeric ? "text-right tabular-nums" : "text-left")
+
 function TableHead({
   className,
-  numeric: _numeric,
+  numeric,
   ...props
 }: React.ComponentProps<"th"> & { numeric?: boolean }) {
   return (
     <th
       data-slot="table-head"
       className={cn(
-        "h-10 px-2 text-left align-middle font-medium whitespace-nowrap text-foreground [&:has([role=checkbox])]:pr-0",
+        "h-10 px-5 align-middle text-xs font-medium whitespace-nowrap text-muted-foreground [&:has([role=checkbox])]:pr-0",
+        alignment(numeric),
         className
       )}
       {...props}
@@ -81,14 +85,15 @@ function TableHead({
 
 function TableCell({
   className,
-  numeric: _numeric,
+  numeric,
   ...props
 }: React.ComponentProps<"td"> & { numeric?: boolean }) {
   return (
     <td
       data-slot="table-cell"
       className={cn(
-        "p-2 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "px-5 py-[13px] align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        alignment(numeric),
         className
       )}
       {...props}
