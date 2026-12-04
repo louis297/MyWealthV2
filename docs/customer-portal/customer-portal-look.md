@@ -34,7 +34,7 @@ The design review of 2026-12-03 drew two directions. Direction A became the Advi
 
 This spec needs **no server change**: no route, field, permission, problem code or BFF prefix. The Dashboard reads fields that the net-worth read already sends to a Customer ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R12) and that no page of this portal shows today. So it is a portal spec and not a Feature Spec (roadmap §1).
 
-**Status is `accepted`** (2026-12-05). It is the build contract of UI9, in three cuts; none has landed. Every point of "Points confirmed" was decided by the owner on 2026-12-05, each as recommended. The other docs were changed in place when it was accepted ("Changes to other docs").
+**Status is `accepted`** (2026-12-05), landed 2026-12-05 in three cuts, every cut of "Cuts landed". It is the build contract of UI9. Every point of "Points confirmed" was decided by the owner on 2026-12-05, each as recommended. The other docs were changed in place when it was accepted ("Changes to other docs").
 
 Decided by the roadmap, and written as rules here: the Customer Portal takes direction B for its Dashboard, with the tones and the amount format of UI1 (Q14); each portal keeps its own tree of components, and this cut copies tokens and rules, not code (roadmap §6); every figure of the mockups is illustrative (K8).
 
@@ -563,6 +563,16 @@ C87 holds for every cut.
 
 After cut 1 and before cut 3, a column of numbers aligned left and a status in plain text on a page of the pass are not defects of cut 1.
 
+### Cuts landed
+
+| Cut | Landed |
+| --- | --- |
+| 1 The language | 2026-12-05 |
+| 2 The Dashboard | 2026-12-05 |
+| 3 The pass | 2026-12-05 |
+
+Each cut was looked at in a browser before it landed (2026-12-05): its pages at 1,440 px and 600 px, in both themes, with the calls answered from fixtures. No token was changed. One change came of it, in cut 2: "Not converted (…)" wraps in its cell, so that the column "In NZD" of By currency stays inside its card beside Top holdings.
+
 ---
 
 ## Acceptance
@@ -596,17 +606,18 @@ Rows of the page contract, in the form of [customer-portal.md](customer-portal.m
 
 ## Tests
 
-When this file is accepted, the portal tests of `src/CustomerPortal` are written from these rows:
+The portal tests of `src/CustomerPortal/src`, written from these rows:
 
 | Rows | Test |
 | --- | --- |
-| C68, C69, C75 | A test that reads `index.css` and works out each contrast. It holds no colour value of its own |
-| C70 | The components name `font-heading`; the test of C68 reads the token. That the face is drawn is not asserted |
-| C71, C72 | Tests of `Table`, `StatusBadge`, `KeyFigure` and `PartsBar` |
-| C73 | The shell tests of `portal.test.tsx`, changed for the label and the badge |
-| C74 | A test that reads the sources and names each file and class it finds |
-| C76–C82 | The Dashboard tests of `portal.test.tsx`, from the worked example: the card, the two parts with one custody mode and with two, a currency that is not converted, the order of By currency and of By account type, the order sent of Top holdings, and the case of one currency |
-| C83–C86 | The tests of each page in `portal.test.tsx` and `AccountValuationPage.test.tsx`: the tone of every status by `data-tone`, the numeric columns by their header, and the amounts by their text |
+| C68, C69, C75 | `theme.test.ts`: reads `index.css` and works out each contrast. It holds no colour value of its own |
+| C70 | `components/shared.test.tsx`: the titles and the key figure name `font-heading`, a table does not; `theme.test.ts` reads the token. That the face is drawn is not asserted |
+| C71, C72 | `components/shared.test.tsx` (`Table`, `KeyFigure`, `PartsBar`, `Page`) and `components/StatusBadge.test.tsx` |
+| C73 | `portal.test.tsx`, the shell test of C73 |
+| C74 | `noColour.test.ts`: reads the sources and names each file and class it finds |
+| C76–C82 | `portal.test.tsx`, "Customer Portal Dashboard", from the worked example: the card, the two parts with one custody mode and with two, a currency that is not converted, the order of By currency and of By account type, the order sent of Top holdings, and the case of one currency; the chart tests of C45 for C78 |
+| C83–C86 | `portal.test.tsx` and `features/accounts/AccountValuationPage.test.tsx`: the tone of every status by `data-tone`, the numeric columns by their header and cells, and the amounts by their text |
+| Amounts | `shared/format/money.test.ts` and `shared/format/share.test.ts` |
 | C87 | Every other portal test, unchanged but where it reads an amount, a status cell or one of the words named |
 
 Not asserted by a test: a colour value, a size in pixels and the face that is drawn. The test environment has no layout. The measures of C71 are checked against this file in review, and each cut is looked at in a browser in both themes, at a wide and a narrow window, before it lands.
@@ -644,6 +655,15 @@ B was drawn for the Adviser Portal, in a light set only. What this file does not
 - **The theme has a `--font-heading` token already**, set to the sans face, and `CardTitle` names it. The heading face needs no new token.
 - **The page title of the account page is the account's name.** At 36 px a long name wraps onto two lines; it is not cut.
 - **The Profile page is centred with a cap of its own**, so its title starts further right than the title of every other page at a wide window. The `Page` rule moves it to the left.
+
+---
+
+## Found while building
+
+- **One `formatMoney` reaches every page at once.** It changed in cut 2, so the amounts of money of "Value on a day" and of the chart took the minor unit then, and not in cut 3; a price and an average cost stayed as sent. The tests of that page were changed in the same step.
+- **A wide "Not converted (…)" pushed the last column of By currency out of its card** at 1,440 px, beside Top holdings. The words wrap in their cell. A test cannot see it: the test environment has no layout.
+- **The header of the first column of Top holdings is "Holding"**, as the table of "Top holdings" names it, where the page said "Symbol".
+- **The quantity of a holding on the account page is not grouped** ("1000"). It is "as today" by "Amounts" and was left so.
 
 ---
 
@@ -699,36 +719,3 @@ Made when this file was accepted (2026-12-05). Each doc is changed in place.
 | [../glossary.md](../glossary.md) | Visual language, Status tone, Numeric cell and Share of net worth: each row names the Customer Portal and this file. For a status tone, the reader is the Customer here |
 | [../roadmaps/adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI9, §1, §8 step 9 and §9: this file, accepted |
 | [../README.md](../README.md), [../adviser-portal/README.md](../adviser-portal/README.md) | The roadmap row: UI9 is this file, accepted, not landed |
-
----
-
-## Suggested commits
-
-One behaviour per cycle: a failing test, then the change. Each cut is landed alone: the Customer Portal suite, its pages looked at in a browser at 1,440 px and 600 px in both themes, and a line under "Cuts landed".
-
-1. Cut 1, the language:
-   1. The tokens of both sets, the status tones in `@theme`, the heading face, and the contrast test (C68, C69, C75).
-   2. The source test for a colour in feature code (C74).
-   3. `StatusBadge` with its tone (C72).
-   4. The shared components: the numeric cell and the measures, `KeyFigure`, `PartsBar`, the heading face on the titles (C70, C71).
-   5. The shell: no group label, no role badge, the light nav (C73).
-2. Cut 2, the Dashboard:
-   1. `formatMoney` with the minor unit, and the share (Amounts).
-   2. The net worth card (C76).
-   3. The two parts (C77).
-   4. The chart under the card (C78).
-   5. By currency (C79).
-   6. Top holdings and By account type (C80, C81).
-   7. One currency, the reporting currency (C82).
-3. Cut 3, the pass:
-   1. The accounts list: Cash balance in place of Custody (C83).
-   2. The tone of every status (C84).
-   3. The numeric columns (C85).
-   4. Every amount of money by `formatMoney` (C86).
-4. After cut 3: the full suite, and this file loses this section.
-
-### Cuts landed
-
-- Cut 1, the language (C68–C75), 2026-12-05. Looked at in a browser at 1,440 px and 600 px in both themes, with the calls answered from fixtures; no token was changed.
-- Cut 2, the Dashboard (C76–C82), 2026-12-05. Looked at in a browser in the same way. One change came of it: "Not converted (…)" wraps in its cell, so that the column "In NZD" of By currency stays inside its card beside Top holdings.
-- Cut 3, the pass (C83–C86), 2026-12-05. Looked at in a browser in the same way: the accounts list, the account page, Reports and Profile. Nothing was changed.
