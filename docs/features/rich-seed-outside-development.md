@@ -25,7 +25,7 @@ related:
 
 The operator runs the rich seed on the VPS: `simulator --seed-rich`, then `webapi --seed-rich`. The demo tenant of the showcase then holds the same year of data a developer sees locally. Every person the seed creates signs in with one password that only the operator knows, so the data is for the owner to look at and to show, not for visitors.
 
-**Status is `accepted` (2026-12-04).** Not built yet. It changes rules of [rich-demo-seed.md](rich-demo-seed.md), which stays the owner of what the rich seed writes; this spec owns what is needed for the seed to run where `TestSeed` and `DevelopmentIdentitySeeder` do not.
+**Status is `accepted` (2026-12-04), landed 2026-12-04.** It changes rules of [rich-demo-seed.md](rich-demo-seed.md), which stays the owner of what the rich seed writes; this spec owns what is needed for the seed to run where `TestSeed` and `DevelopmentIdentitySeeder` do not.
 
 ---
 
@@ -236,7 +236,7 @@ Locally nothing changes: the two AppHost resources of rich-demo-seed §8.1.
 
 ### 10.1 The whole run on a production-shaped database
 
-One run at a small scale with `isDevelopment: false`, on a database shaped like production: a bootstrap SystemAdmin, no tenant, real-shaped prices for the USD, AUD, EUR and GBP instruments from 2026-01-02 with a holiday gap, and rates for the thirty pairs. Then the checks of the `*Checks` classes of `RichSeed/`, and: every seeded person signs in with the password of R2 and none with the Development password; the runs name the bootstrap SystemAdmin (R10); no `Seed` price lies after a live series' first row (R13); every row the seed wrote has the source `Seed` (R16). A second run writes nothing.
+One run at a small scale with `isDevelopment: false`, on a database shaped like production: a bootstrap SystemAdmin, the demo seed with no people and no firm settings (as [deployment.md](../deployment.md) §12 step 14 leaves it; the prices below need its instruments), real-shaped prices for the USD, AUD, EUR and GBP instruments from 2026-01-02 with holiday gaps, and rates for the thirty pairs. A database without tenant `demo` is the partition test of the seed base (R5). Then the checks of the `*Checks` classes of `RichSeed/`, and: every seeded person signs in with the password of R2 and none with the Development password; the runs name the bootstrap SystemAdmin (R10); no `Seed` price lies after a live series' first row (R13); every row the seed wrote has the source `Seed` (R16). A second run writes nothing.
 
 It is the only test of the path the VPS takes, and it takes minutes. It therefore runs **only when Application.FunctionalTests runs in full**: before the landing commit of a slice, before a push, and in CI. No partition includes it:
 
@@ -250,14 +250,14 @@ What a partition run still proves, in seconds: the checks of R3 one at a time, t
 
 ## 11. Changes to other docs
 
-Made when this spec was accepted (2026-12-04), except [deployment.md](../deployment.md), which describes the VPS as it runs and changes with the code.
+Made when this spec was accepted (2026-12-04), except [deployment.md](../deployment.md), which describes the VPS as it runs and changed with the code (landed 2026-12-04).
 
 | Doc | Change |
 | --- | --- |
 | [rich-demo-seed.md](rich-demo-seed.md) | Intro, §1, §2: the seed runs in any environment; a pointer here for what differs outside Development. R1: the commands also run the checks. R2: removed. R4: the restore of R20. R10: the password of R2. R16: the price of a planned trade. R21: the advisory fee schedules of the seed base. R22: removed, replaced by R11–R18 here. R30: the SystemAdmin of R10. §10, §11: the tests and the lock "Development only". A History section |
 | [demo-tenant-seed.md](demo-tenant-seed.md) | §2 Out, R5: the rich seed adds the people and the client money accounts, outside Development too. R13, §5.1: the catalog holds the opening price of each instrument, and the two simulated instruments come from the seed base |
 | [tenants.md](tenants.md) | R17: the rich seed runs the demo seed, and is the only thing that writes people and ledger data to tenant `demo` outside Development |
-| [deployment.md](../deployment.md) | **With the code, not yet made.** §2 Out: demo data for the owner exists; for visitors it stays deferred. §5: the `RichSeed__Password` key of `webapi`. §6: the secret `RICH_SEED_PASSWORD` and where it lives. §7: a backup is taken before the rich seed. §12: an optional step after the demo seed step, with the order of §8.1. §13 item 7 |
+| [deployment.md](../deployment.md) | Made with the code. §1 and §2 Out: no scheduled backup, the one before the rich seed; demo data for the owner exists, for visitors it stays deferred. §5: the `RichSeed__Password` key of `webapi`, and the standing accounts the simulator side checks. §6: the secret `RICH_SEED_PASSWORD` and where it lives. §7: a backup is taken before the rich seed. §12: an optional step 15 after the demo seed step, with the order of §8.1; the last step becomes 16. §13 item 7 |
 | [future-plans.md](../future-plans.md) | §6: the rich seed runs on the showcase with a secret password; the shared logins, the guards and the reset stay open |
 | [instrument-prices.md](instrument-prices.md), [fx-rates.md](fx-rates.md) | The `Source` column also holds `Seed`, for a row the rich seed wrote |
 | [glossary.md](../glossary.md) | *Rich seed*: no longer Development only. *Demo tenant*: what it holds outside Development after the rich seed. *Demo catalog*: the opening prices. *Seed base* and *Live series*: new rows |
@@ -312,3 +312,11 @@ Still open, not this slice ([future-plans.md](../future-plans.md) §6):
 - No price is stored for 2026-01-01 on the VPS for any real instrument: it is a market holiday, and the history floor is that day. The rich seed reads its opening price from that day (rich-demo-seed R22), so today it would find no instrument at all outside Development. R14 is the fix.
 - The plan of the External accounts prices a trade from the opening price and the walk, not from the stored rows. In Development, from 2026-01-01 to 2026-03-31, a planned trade therefore differs from `TestSeed`'s stored price of that day by a few per cent. R17 removes the difference.
 - The simulator side names its accounts in code (`SIM-DEMO-…`), while `compose.yml` lets `.env` rename the standing accounts. R19 turns a refused control write into a check before the first write.
+
+### Found while building
+
+- **The demo Customer moved.** `customer@localhost` was written by `TestSeed`, outside a transaction. It is now one of the people of the seed base, which `DevelopmentIdentitySeeder` writes for the demo firm, with its identity row in one transaction (R6, R8). A Development database has the same people; the demo Customer's `CreatedBy` is empty now, as for the other seeded people.
+- **The two simulated instruments.** In Development `TestSeed` still writes `ACME.SIM` and `KIWI.SIM` for both firms with a price on 2026-01-01. The seed base writes them only when `webapi` has the market data connection `simulator` (R7) and writes no price for them (R9). Outside Development they then have a price only when the simulator market feeds them, and the rich seed continues that live series backwards; no plan of the rich seed trades them.
+- **Reporting currency.** A Development start creates tenant `demo` with reporting currency `NZD`, the demo seed with `USD` (R5). The rich seed does not change an existing tenant, so the two stay as they were.
+- **Real prices need the demo tenant first.** The price job prices the active instruments that exist, so on a database without tenant `demo` it stores none, and the seed, which runs the demo seed itself (R5), then finds no live price series and invents every price (R14, R18). For real prices the operator runs `webapi --seed-demo` and lets the price job run once before step 1 of §8.1 ends. [deployment.md](../deployment.md) §12 step 15 says so.
+- **The environment of the simulator side.** `simulator --seed-rich` still receives whether it runs in Development, as the platform side does, and no longer reads it (R1).

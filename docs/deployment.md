@@ -3,7 +3,7 @@ title: Deployment
 status: accepted
 language: en
 created: 2026-11-11
-updated: 2026-11-20
+updated: 2026-12-04
 related:
   - README.md
   - smoke-test.md
@@ -15,6 +15,7 @@ related:
   - features/bff-adviser-portal.md
   - features/bff-customer-portal.md
   - features/tenants.md
+  - features/rich-seed-outside-development.md
   - features/outbox.md
   - adr/0008-schema-sql-as-source-of-truth.md
   - adr/0016-bff-for-first-party-portals.md
@@ -34,7 +35,7 @@ The owner keeps a private operator runbook with the exact shell commands. It fol
 
 GitHub Actions builds one container image per .NET host and pushes it to GHCR. It then copies the `deploy/` folder to the VPS over SSH and runs `deploy.sh`, which pulls the images and starts them with `docker compose`. A reverse proxy (Caddy) is the only public entry. It terminates TLS, rate-limits hosted login, and forwards to the hosts on an internal Docker network. SQL Server runs in the same compose project. After each deploy, a post-deploy smoke test signs in to both portals as the smoke tenant's accounts. A failed smoke test rolls back the image tag and fails the deploy.
 
-There is no database backup. Every piece of state can be rebuilt from an empty VPS (§12).
+There is no scheduled database backup. Every piece of state can be rebuilt from an empty VPS (§12). The one backup the operator takes is the one before the rich seed (§7, §12 step 15).
 
 Every .NET host sends traces, metrics and logs over OTLP to a standalone Aspire Dashboard in the same compose project. The owner opens it through an SSH tunnel (§5.1).
 
@@ -56,12 +57,12 @@ Every .NET host sends traces, metrics and logs over OTLP to a standalone Aspire 
 
 **Out**
 
-- Database backup and restore
+- Scheduled database backup and restore. The only backup is the one taken by hand before the rich seed (§7)
 - High availability, more than one instance of any host, zero-downtime deploy
 - A staging environment
 - Azure Container Apps (the AppHost still declares an ACA environment; this deployment does not use it)
 - Email delivery (`NoOpEmailSender` stays; invite and activation do not work in production)
-- Demo data for visitors (deferred, [future-plans.md](future-plans.md) §6)
+- Demo data for visitors (deferred, [future-plans.md](future-plans.md) §6). Demo data for the owner exists: the optional rich seed (§12 step 15) fills the demo tenant with a year of data whose people sign in with one password only the operator knows
 - Alerting, uptime monitoring, and telemetry that outlives a restart of the dashboard container
 
 ---
@@ -145,7 +146,7 @@ The table lists the keys the compose file sets. Keys marked † are introduced b
 
 | Host | Keys |
 | --- | --- |
-| `webapi` | `ConnectionStrings__MyWealthDbV2`, `Identity__Authority`, `Reports__StorageRoot`, `Bootstrap__SystemAdmin__Email` ‡, `Bootstrap__SystemAdmin__Password` ‡, `LUCKYPENNY_LICENSE_KEY` |
+| `webapi` | `ConnectionStrings__MyWealthDbV2`, `Identity__Authority`, `Reports__StorageRoot`, `Bootstrap__SystemAdmin__Email` ‡, `Bootstrap__SystemAdmin__Password` ‡, `RichSeed__Password`, `LUCKYPENNY_LICENSE_KEY` |
 | `identity` | `ConnectionStrings__MyWealthDbV2`, `Identity__AdviserPortalClientSecret`, `Identity__CustomerPortalClientSecret`, `Identity__BackOfficeClientSecret`, `Identity__PortalOrigins__0`, `Identity__CustomerPortalOrigins__0`, `Identity__BackOfficeOrigin`, `Identity__Issuer` †, `Identity__SigningCertificatePath` †, `Identity__EncryptionCertificatePath` †, `Identity__CertificatePassword` †, `DataProtection__KeysPath` †, `ForwardedHeaders__KnownNetworks__0` † |
 | `bff-adviser-portal` | `Authentication__Authority`, `Authentication__ClientSecret`, `Authentication__PublicOrigin`, `Api__BaseAddress`, `DataProtection__KeysPath` †, `ForwardedHeaders__KnownNetworks__0` † |
 | `bff-customer-portal` | same keys as `bff-adviser-portal`, with its own secret and origin |
@@ -164,6 +165,8 @@ Market data connection `simulator` ([features/simulated-instruments.md](features
 Broker connection `simulator` ([features/orders.md](features/orders.md) R2, R19, §9.1, landed 2026-11-23): `compose.yml` gives `webapi` and `worker` `BrokerConnections__simulator__Adapter=Simulator`; `worker` also gets `BrokerConnections__simulator__BaseUrl=http://simulator:8082`, `BrokerConnections__simulator__ApiKey` from `SIMULATOR_PARTY_API_KEY` (the same party key) and `BrokerConnections__simulator__PollMinutes` from `BROKER_SIMULATOR_POLL_MINUTES` (empty: 1). No new container, secret or hostname. `worker` runs `broker-sync:simulator` on the new queue `broker`. With the simulator profile off, each run fails with `Unreachable` and placed orders wait. `webapi --seed-demo` gives the demo tenant it creates the broker connection `simulator`; a SystemAdmin sets it on any other tenant in the Back Office.
 
 Custodian connection `simulator` ([features/in-kind-transfers.md](features/in-kind-transfers.md) R2, §9.1, accepted 2026-11-24): `compose.yml` gives `webapi` and `worker` `CustodianConnections__simulator__Adapter=Simulator`; `worker` also gets `CustodianConnections__simulator__BaseUrl=http://simulator:8082`, `CustodianConnections__simulator__ApiKey` from `SIMULATOR_PARTY_API_KEY` (the same party key) and `CustodianConnections__simulator__PollMinutes` from `CUSTODIAN_SIMULATOR_POLL_MINUTES` (optional, default 1). The simulator gets `Simulator__Custodian__StandingAccounts__N__AccountNumber`, `__Currency` and `__Name` (from optional `.env` keys `SIM_CUSTODY_USD_ACCOUNT_NUMBER` and `SIM_CUSTODY_NZD_ACCOUNT_NUMBER`, defaults `SIM-DEMO-CUSTODY-USD` and `SIM-DEMO-CUSTODY-NZD`), matching the safekeeping accounts SystemAdmin adds for the demo tenant. No new container, secret or hostname. `worker` runs the two new jobs on the queue `custodian`.
+
+Rich seed ([features/rich-seed-outside-development.md](features/rich-seed-outside-development.md) R2, §8.1, landed 2026-12-04): `compose.yml` gives `webapi` `RichSeed__Password` from `RICH_SEED_PASSWORD` (empty by default). Only `webapi --seed-rich` reads it: every person that command creates gets it as their password. A normal start of `webapi` ignores it. `simulator --seed-rich` needs no key; it checks that the simulator has the standing accounts `SIM-DEMO-USD`, `SIM-DEMO-NZD`, `SIM-DEMO-CUSTODY-USD`, `SIM-DEMO-CUSTODY-NZD` and the instruments `ACME.SIM`, `KIWI.SIM`, so a `.env` that renames a standing account cannot run the rich seed.
 
 - `Api__BaseAddress` is `http://webapi:8080`. Traffic between containers on the internal network is plain HTTP.
 - Each origin key is the public `https://` origin of that host. `Identity__Issuer` is `https://id.<domain>/`.
@@ -215,6 +218,7 @@ The hosts already collect traces, metrics and logs through ServiceDefaults. They
 | OpenIddict certificate password (one password for both PFX files) | `identity` | `.env` on the VPS |
 | Bootstrap SystemAdmin email and password | `webapi`, first start only | `.env` on the VPS. Removed after the first sign-in (§12) |
 | Bootstrap SimulatorOperator email and password | `webapi`, first start of the simulator only | `.env` on the VPS. Removed after the first simulator sign-in (§12) |
+| Rich seed password (`RICH_SEED_PASSWORD`) | `webapi --seed-rich` only: the password of every person the rich seed creates | `.env` on the VPS for the run only, and the owner's password manager. Removed after the run (§12 step 15) |
 | Data Protection keys | `identity`, both BFFs, `back-office`, `simulator` | `data/dataprotection/<host>/` on the VPS, written by the hosts |
 | VPS SSH private key, host, user, host key | deploy job | GitHub environment `production` secrets `VPS_SSH_KEY`, `VPS_HOST`, `VPS_USER`, `VPS_KNOWN_HOSTS` |
 | GHCR read token | VPS `docker login` | VPS, set once. Classic personal access token with `read:packages` only |
@@ -224,7 +228,7 @@ GitHub environment `production` also holds two variables that are not secret: `S
 
 - `.env` is created by hand on the VPS from `deploy/.env.example`, `chmod 600`, owned by the deploy user. GitHub does not hold the runtime secrets. To change one, edit `.env` and run `docker compose up -d`.
 - Values in `.env` use letters, digits and `-` only. `$` triggers compose interpolation, and quotes or `;` break the SQL connection string. The exception is `LUCKYPENNY_LICENSE_KEY`: it is a JWT, pasted as issued. Its `.` and `_` are safe because compose interpolates only `$` and the value never enters the connection string.
-- Passwords that become Identity passwords (`BOOTSTRAP_SYSTEMADMIN_PASSWORD`, `BOOTSTRAP_SIMULATOROPERATOR_PASSWORD`, and the smoke passwords of [smoke-test.md](smoke-test.md) §3) must pass the Identity password options: 8+ characters with an upper-case letter, a lower-case letter, a digit and a non-alphanumeric character (only `RequiredLength` differs from the ASP.NET Core Identity defaults). A `-` satisfies the last rule and is safe in `.env`. Otherwise `webapi` refuses to start (identity-auth §4.6), or the create form rejects the password.
+- Passwords that become Identity passwords (`BOOTSTRAP_SYSTEMADMIN_PASSWORD`, `BOOTSTRAP_SIMULATOROPERATOR_PASSWORD`, `RICH_SEED_PASSWORD`, and the smoke passwords of [smoke-test.md](smoke-test.md) §3) must pass the Identity password options: 8+ characters with an upper-case letter, a lower-case letter, a digit and a non-alphanumeric character (only `RequiredLength` differs from the ASP.NET Core Identity defaults). A `-` satisfies the last rule and is safe in `.env`. Otherwise `webapi` refuses to start (identity-auth §4.6), `webapi --seed-rich` exits with code 1 and names the failed rule, or the create form rejects the password.
 - SystemAdmin credentials never leave the owner. CI never signs in as SystemAdmin.
 - Aspire user secrets are for local Development only. They are not a deployment source.
 - The OpenIddict certificates are self-signed and generated on the VPS: RSA 3072, valid 730 days, key usage `digitalSignature` for signing and `keyEncipherment` for encryption. Only the PFX files are kept.
@@ -249,7 +253,9 @@ The `aspire-dashboard` container has no volume. Its telemetry is not state (§5.
 - The .NET hosts run as UID 1654. `data/reports/`, every `data/dataprotection/<host>/` and `certs/` must belong to UID 1654, or the host fails on first read or write.
 - SQL Server runs as UID 10001. Docker sets the ownership of a new named volume, so `sql-data` needs no `chown`.
 
-No backup is taken. A weekly `BACKUP DATABASE` to the VPS disk is a cheap later option, not part of this doc.
+No scheduled backup is taken. A weekly `BACKUP DATABASE` to the VPS disk is a cheap later option, not part of this doc.
+
+The one backup the operator takes is before the rich seed (§12 step 15, [features/rich-seed-outside-development.md](features/rich-seed-outside-development.md) R20): a `BACKUP DATABASE` of both `MyWealthDbV2` and `MyWealthSimulatorDb`, copied off the `sql-data` volume. The rich seed writes through many commands, each in its own transaction, so a run that fails after its checks can leave part of its data. Restoring both backups is the only way back, and the only way to remove the rich seed later; it also removes everything written since the backup.
 
 ---
 
@@ -337,7 +343,8 @@ The operator runbook holds the commands. This list is the order and the outcome 
 12. Optional, the simulator: set `COMPOSE_PROFILES=simulator` and the `BOOTSTRAP_SIMULATOROPERATOR_*` values in `.env` (`SIMULATOR_PARTY_API_KEY` is already set: `worker` needs it from the first deploy, §5), and run `deploy.sh` again. Sign in to `sim.<domain>` as the bootstrap simulator operator ([features/simulator.md](features/simulator.md) R9). Remove the `BOOTSTRAP_SIMULATOROPERATOR_*` values and run `docker compose up -d webapi`.
 13. Create the smoke tenant and the asserted data ([smoke-test.md](smoke-test.md) §3). Store the Adviser and Customer passwords as GitHub secrets `SMOKE_ADVISER_PASSWORD` and `SMOKE_CUSTOMER_PASSWORD`, and the two portal URLs as variables, in environment `production`.
 14. Optional: create the demo tenant with `docker compose run --rm webapi --seed-demo` ([features/demo-tenant-seed.md](features/demo-tenant-seed.md)). It creates tenant `demo`, its 18 instruments and its five report grants, and no people. It exits 0 and logs one summary line. Running it again later adds only what is missing, such as a report grant added since the last run. Prices arrive with the next daily instrument-price run. It adds no client money account: before a Custodial account can be opened in the demo tenant, add one per currency on its configuration page in Back Office ([features/client-money-accounts.md](features/client-money-accounts.md) §9.1).
-15. Run the deploy workflow by hand with the smoke test on. It must go green end to end.
+15. Optional, the rich seed for the owner ([features/rich-seed-outside-development.md](features/rich-seed-outside-development.md) §8.1), after step 14, a deploy that went green, and with `COMPOSE_PROFILES=simulator`. Wait until the price job (12:00 UTC) and the FX jobs (11:30 UTC) have each run once after step 14, so the real history is stored: the price job prices only the instruments that exist, so without step 14 first every price series of the seed is invented (its log then counts no live price series). Back up `MyWealthDbV2` and `MyWealthSimulatorDb` (§7). Set `RICH_SEED_PASSWORD` in `.env` and keep it in the password manager. Run `docker compose run --rm simulator --seed-rich`, then `docker compose run --rm webapi --seed-rich`. The last log lines are `Rich seed: simulator done for world …` and `Rich seed: done`. A check that fails logs `Rich seed:` and what is missing, writes nothing and exits 1: fix it and run again. A failure after the checks names its step: restore both backups. Then remove `RICH_SEED_PASSWORD` from `.env`. The orders, payments and pulls it starts reach their later statuses when `worker` next runs.
+16. Run the deploy workflow by hand with the smoke test on. It must go green end to end.
 
 The runbook is the restore plan. Run it once on a throwaway VPS before the real deploy.
 
@@ -355,7 +362,7 @@ Found while writing this doc (2026-11-11). Updated 2026-11-12 with the decisions
 | 4 | The BFFs serve the SPA only through `DevelopmentSpaProxy` | Landed: when `Spa:DevServerUrl` is not set, each BFF serves the built SPA from `wwwroot`, with fallback to `index.html` for client routes, `no-cache` on `index.html` and `immutable` on `/assets/` ([bff-adviser-portal.md](features/bff-adviser-portal.md) §8.5, P1–P10, and [bff-customer-portal.md](features/bff-customer-portal.md) §8.5) | Done |
 | 5 | `MapDefaultEndpoints` maps `/health` and `/alive` only in Development. Chiseled images cannot run `curl` for a compose health check | Landed: outside Development they are mapped on the health port only, matched on the connection's local port. Each host accepts `--healthcheck`, calls its own `/health` and exits ([production-hosting.md](features/production-hosting.md) R12–R15) | Done |
 | 6 | The SystemAdmin exists only through `DevelopmentIdentitySeeder`. Production has no SystemAdmin | Landed: on start, `webapi` creates one SystemAdmin from `Bootstrap__SystemAdmin__*` when none exists, and fails before it listens when that configuration is incomplete or invalid ([identity-auth.md](features/identity-auth.md) §4.6, A25–A31) | Done |
-| 7 | `TestSeed` runs only in Development. [tenants.md](features/tenants.md) R17 allows seeding only in Development | Decided 2026-11-12: no demo data for the first deploy. Recorded in [future-plans.md](future-plans.md) §6. Landed 2026-11-14: [features/demo-tenant-seed.md](features/demo-tenant-seed.md), the operator command `webapi --seed-demo` creates the demo tenant and its catalog without people (§12 step 14). Shared demo logins stay in future-plans §6 | Done |
+| 7 | `TestSeed` runs only in Development. [tenants.md](features/tenants.md) R17 allows seeding only in Development | Decided 2026-11-12: no demo data for the first deploy. Recorded in [future-plans.md](future-plans.md) §6. Landed 2026-11-14: [features/demo-tenant-seed.md](features/demo-tenant-seed.md), the operator command `webapi --seed-demo` creates the demo tenant and its catalog without people (§12 step 14). Landed 2026-12-04: [features/rich-seed-outside-development.md](features/rich-seed-outside-development.md), the rich seed runs on the VPS with a password only the operator knows (§12 step 15). Shared demo logins for visitors stay in future-plans §6 | Done |
 | 8 | The AppHost is Azure-shaped (`AddAzureContainerAppEnvironment`, `AddAzureSqlServer`) | Landed: the `deploy/` folder (§5): `compose.yml`, `.env.example`, `caddy/Dockerfile`, `caddy/Caddyfile`, `deploy.sh`, `rollback.sh`. The AppHost stays the Development orchestrator | Done |
 | 9 | No Playwright project | Landed: `tests/Smoke.Tests`, its Development seed and `.github/workflows/smoke.yml` ([smoke-test.md](smoke-test.md) §8) | Done |
 | 10 | No image publish or deploy workflow | Landed: `.github/workflows/deploy.yml` (§9), SPA copy into `wwwroot/`, `wwwroot/` of both BFFs in `.gitignore`. Item 4 serves that build | Done |

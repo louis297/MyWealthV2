@@ -25,7 +25,7 @@ related:
 
 A developer runs two one-shot commands against the local Development databases to fill the demo tenant with a year of realistic data: `simulator --seed-rich` writes the outside parties' side, `webapi --seed-rich` writes the platform side. Both are explicit and idempotent. They add no script, no route and no policy. The operator runs the same two commands on the VPS; what the seed needs there, and how it treats real prices, is [rich-seed-outside-development.md](rich-seed-outside-development.md).
 
-**Status is `accepted` (2026-12-02), landed 2026-12-03.** The rules that [rich-seed-outside-development.md](rich-seed-outside-development.md) changed on 2026-12-04 (§12) are not built yet. The test databases are never touched: functional and integration tests keep building their own data (tenants R17).
+**Status is `accepted` (2026-12-02), landed 2026-12-03.** The rules that [rich-seed-outside-development.md](rich-seed-outside-development.md) changed on 2026-12-04 (§12) landed the same day. The test databases are never touched: functional and integration tests keep building their own data (tenants R17).
 
 ---
 
