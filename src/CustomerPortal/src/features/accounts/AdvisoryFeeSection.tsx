@@ -36,7 +36,7 @@ function Rates({ rates, currency, label }: { rates: AdvisoryFeeRates; currency: 
         <TableHeader>
           <TableRow>
             <TableHead>Part of the account's value</TableHead>
-            <TableHead>Rate a year</TableHead>
+            <TableHead numeric>Rate a year</TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
@@ -51,7 +51,7 @@ function Rates({ rates, currency, label }: { rates: AdvisoryFeeRates; currency: 
             return (
               <TableRow key={band.from}>
                 <TableCell>{part}</TableCell>
-                <TableCell>{`${band.ratePercent}%`}</TableCell>
+                <TableCell numeric>{`${band.ratePercent}%`}</TableCell>
               </TableRow>
             );
           })}
@@ -93,29 +93,29 @@ function Charges({ account }: { account: Account }) {
             <TableHeader>
               <TableRow>
                 <TableHead>Period</TableHead>
-                <TableHead>Days</TableHead>
-                <TableHead>Average value</TableHead>
-                <TableHead>Fee</TableHead>
-                <TableHead>Paid</TableHead>
-                <TableHead>Still owed</TableHead>
+                <TableHead numeric>Days</TableHead>
+                <TableHead numeric>Average value</TableHead>
+                <TableHead numeric>Fee</TableHead>
+                <TableHead numeric>Paid</TableHead>
+                <TableHead numeric>Still owed</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
               {rows.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell>{`${item.periodFrom} to ${item.periodTo}`}</TableCell>
-                  <TableCell>{item.days}</TableCell>
-                  <TableCell>{money(item.averageValue)}</TableCell>
-                  <TableCell>
+                  <TableCell numeric>{item.days}</TableCell>
+                  <TableCell numeric>{money(item.averageValue)}</TableCell>
+                  <TableCell numeric>
                     {money(item.amount)}
                     {item.waivedAmount > 0 ? (
-                      <p className="text-muted-foreground text-xs">
+                      <p className="text-muted-foreground text-xs whitespace-normal">
                         {`${money(item.waivedAmount)} of this fee was waived by your adviser's firm.`}
                       </p>
                     ) : null}
                   </TableCell>
-                  <TableCell>{money(item.collectedAmount)}</TableCell>
-                  <TableCell>{item.unpaidAmount > 0 ? money(item.unpaidAmount) : "—"}</TableCell>
+                  <TableCell numeric>{money(item.collectedAmount)}</TableCell>
+                  <TableCell numeric>{item.unpaidAmount > 0 ? money(item.unpaidAmount) : "—"}</TableCell>
                 </TableRow>
               ))}
             </TableBody>

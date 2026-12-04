@@ -120,8 +120,8 @@ function Line({ item, day, currency }: { item: ValuationHolding; day: string; cu
         <p>{item.symbol}</p>
         <Under>{item.name}</Under>
       </TableCell>
-      <TableCell>{formatNumber(item.quantity)}</TableCell>
-      <TableCell>
+      <TableCell numeric>{formatNumber(item.quantity)}</TableCell>
+      <TableCell numeric>
         {item.price ? (
           <>
             <p>{`${formatNumber(item.price.amount)} ${item.price.currency}`}</p>
@@ -131,7 +131,7 @@ function Line({ item, day, currency }: { item: ValuationHolding; day: string; cu
           "—"
         )}
       </TableCell>
-      <TableCell>
+      <TableCell numeric>
         {valued ? (
           <>
             <p>{formatMoney(item.value ?? 0, currency)}</p>
@@ -146,11 +146,11 @@ function Line({ item, day, currency }: { item: ValuationHolding; day: string; cu
           "Could not be valued on this day."
         )}
       </TableCell>
-      <TableCell>
+      <TableCell numeric>
         {item.costStatus === "Known" && item.cost !== null ? formatMoney(item.cost, costCurrency) : "Not available"}
       </TableCell>
-      <TableCell>{item.averageCost !== null ? `${formatNumber(item.averageCost)} ${costCurrency}` : "—"}</TableCell>
-      <TableCell>{item.unrealisedGain !== null ? formatMoney(item.unrealisedGain, costCurrency) : "—"}</TableCell>
+      <TableCell numeric>{item.averageCost !== null ? `${formatNumber(item.averageCost)} ${costCurrency}` : "—"}</TableCell>
+      <TableCell numeric>{item.unrealisedGain !== null ? formatMoney(item.unrealisedGain, costCurrency) : "—"}</TableCell>
     </TableRow>
   );
 }
@@ -166,12 +166,12 @@ function Lines({ valuation }: { valuation: AccountValuation }) {
             <TableHeader>
               <TableRow>
                 <TableHead>Holding</TableHead>
-                <TableHead>Quantity</TableHead>
-                <TableHead>Price</TableHead>
-                <TableHead>{`Value (${valuation.currency})`}</TableHead>
-                <TableHead>Cost</TableHead>
-                <TableHead>Average cost</TableHead>
-                <TableHead>Gain or loss</TableHead>
+                <TableHead numeric>Quantity</TableHead>
+                <TableHead numeric>Price</TableHead>
+                <TableHead numeric>{`Value (${valuation.currency})`}</TableHead>
+                <TableHead numeric>Cost</TableHead>
+                <TableHead numeric>Average cost</TableHead>
+                <TableHead numeric>Gain or loss</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>

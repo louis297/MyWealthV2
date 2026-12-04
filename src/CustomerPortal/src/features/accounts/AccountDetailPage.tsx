@@ -502,14 +502,14 @@ export function AccountDetailPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Symbol</TableHead>
-                    <TableHead>Quantity</TableHead>
+                    <TableHead numeric>Quantity</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {holdingsItems.map((holding) => (
                     <TableRow key={holding.id}>
                       <TableCell>{holding.symbol}</TableCell>
-                      <TableCell>
+                      <TableCell numeric>
                         {holding.quantity}
                         {(holding.reservedQuantity ?? 0) > 0 ? (
                           <p className="text-muted-foreground text-xs">{`${holding.reservedQuantity} reserved for a sale or a transfer`}</p>
@@ -597,7 +597,7 @@ export function AccountDetailPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Requested</TableHead>
-                    <TableHead>Amount</TableHead>
+                    <TableHead numeric>Amount</TableHead>
                     <TableHead>To</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
@@ -606,7 +606,7 @@ export function AccountDetailPage() {
                   {shownWithdrawals.map((item) => (
                     <TableRow key={item.id}>
                       <TableCell>{formatInstant(item.requestedAt)}</TableCell>
-                      <TableCell>{`${item.amount} ${item.currency}`}</TableCell>
+                      <TableCell numeric>{`${item.amount} ${item.currency}`}</TableCell>
                       <TableCell>{item.nominatedBankAccount.accountNumber}</TableCell>
                       <TableCell>
                         <StatusBadge status={withdrawalStatusLabel(item.status)} tone={withdrawalStatusTone(item.status)} />
@@ -629,7 +629,7 @@ export function AccountDetailPage() {
                   <TableRow>
                     <TableHead>Type</TableHead>
                     <TableHead>Booked at</TableHead>
-                    <TableHead>Amount</TableHead>
+                    <TableHead numeric>Amount</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -711,7 +711,7 @@ export function AccountDetailPage() {
                         {/* C57: a row booked on its outside date shows that date alone. */}
                         {bookedOnOutsideDate(row) ?? formatInstant(row.bookedAt)}
                       </TableCell>
-                      <TableCell>
+                      <TableCell numeric>
                         {row.interest || row.dividend || isTaxedHandInterest(row)
                           ? formatPayout(
                             (row.cash ?? []).filter((leg) => leg.accountId === id)
