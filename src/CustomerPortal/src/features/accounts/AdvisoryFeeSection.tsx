@@ -10,7 +10,8 @@ import {
   useGetAdvisoryFeeChargesQuery,
   useGetAdvisoryFeeScheduleQuery,
 } from "@/features/accounts/accountsApi";
-import { dayInSentence, formatMinor, formatMinorNumber, formatRoundedMinor } from "@/features/accounts/feeFormat";
+import { dayInSentence, formatRoundedMinor } from "@/features/accounts/feeFormat";
+import { formatAmount, formatMoney } from "@/shared/format/money";
 
 type Kind = "elsewhere" | "open" | "closing" | "closed";
 
@@ -44,10 +45,10 @@ function Rates({ rates, currency, label }: { rates: AdvisoryFeeRates; currency: 
             const next = bands[index + 1];
             const part =
               index === 0
-                ? `Up to ${formatMinor(next.from, currency)}`
+                ? `Up to ${formatMoney(next.from, currency)}`
                 : next
-                  ? `From ${formatMinorNumber(band.from, currency)} to ${formatMinor(next.from, currency)}`
-                  : `Above ${formatMinor(band.from, currency)}`;
+                  ? `From ${formatAmount(band.from, currency)} to ${formatMoney(next.from, currency)}`
+                  : `Above ${formatMoney(band.from, currency)}`;
             return (
               <TableRow key={band.from}>
                 <TableCell>{part}</TableCell>
@@ -81,7 +82,7 @@ function Charges({ account }: { account: Account }) {
   if (!data && rows.length === 0) {
     return null;
   }
-  const money = (value: number) => formatMinor(value, account.currency);
+  const money = (value: number) => formatMoney(value, account.currency);
   return (
     <div className="flex flex-col gap-2">
       <h3 className="text-sm font-medium">Fees charged</h3>

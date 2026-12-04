@@ -18,7 +18,7 @@ import {
   useGetHoldingsQuery,
 } from "@/features/accounts/accountsApi";
 import { custodyLabel, externalNote } from "@/features/accounts/custodyLabel";
-import { minorDigits } from "@/shared/format/money";
+import { formatMoney, minorDigits } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 import { bookedOnOutsideDate } from "@/features/accounts/outsideDate";
 
@@ -205,17 +205,6 @@ function shortDay(date: string) {
   return month >= 1 && month <= 12 && day ? `${day} ${months[month - 1]}` : date;
 }
 
-/** C26: an amount with the currency's minor unit, as "300.00 USD". */
-function formatPayout(amount: number, currency: string) {
-  let digits = 2;
-  try {
-    digits = new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().minimumFractionDigits ?? 2;
-  } catch {
-    // An unknown code keeps two decimals.
-  }
-  return `${new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: 4 }).format(amount)} ${currency}`;
-}
-
 /** C29: an amount rounded down to the currency's minor unit, as "4.52 USD". */
 function formatDown(amount: number, currency: string) {
   const digits = minorDigits(currency);
@@ -234,10 +223,10 @@ function InterestLines({ row }: { row: Activity }) {
   const gross = row.interest?.grossAmount ?? row.cash.find((leg) => leg.role === "Principal")?.amount ?? 0;
   return (
     <>
-      <p className="text-muted-foreground text-xs">{`Gross ${formatPayout(gross, currency)}`}</p>
+      <p className="text-muted-foreground text-xs">{`Gross ${formatMoney(gross, currency)}`}</p>
       {taxes.map((tax) => (
         <p key={tax.kind} className="text-muted-foreground text-xs">
-          {`Tax withheld (${taxLabel(tax.kind)} ${tax.ratePercent} %) ${formatPayout(tax.amount, currency)}`}
+          {`Tax withheld (${taxLabel(tax.kind)} ${tax.ratePercent} %) ${formatMoney(tax.amount, currency)}`}
         </p>
       ))}
     </>
@@ -266,14 +255,14 @@ function DividendLines({ row }: { row: Activity }) {
   const taxes = row.cash.filter((leg) => leg.role === "Tax" && leg.tax);
   return (
     <>
-      {principal ? <p className="text-muted-foreground text-xs">{`Gross ${formatPayout(principal.amount, currency)}`}</p> : null}
+      {principal ? <p className="text-muted-foreground text-xs">{`Gross ${formatMoney(principal.amount, currency)}`}</p> : null}
       {taxes.map((leg) => (
         <p key={leg.tax!.kind} className="text-muted-foreground text-xs">
-          {`${taxLabel(leg.tax!.kind)} ${leg.tax!.ratePercent} % ${formatPayout(leg.tax!.amount, currency)}`}
+          {`${taxLabel(leg.tax!.kind)} ${leg.tax!.ratePercent} % ${formatMoney(leg.tax!.amount, currency)}`}
         </p>
       ))}
       {dividend.imputationCredit > 0 ? (
-        <p className="text-muted-foreground text-xs">{`Imputation credit ${formatPayout(dividend.imputationCredit, dividend.currency)}`}</p>
+        <p className="text-muted-foreground text-xs">{`Imputation credit ${formatMoney(dividend.imputationCredit, dividend.currency)}`}</p>
       ) : null}
     </>
   );
@@ -360,7 +349,7 @@ export function AccountDetailPage() {
   const closure = account.data.closure;
   const closureWithdrawal = (withdrawals.data?.items ?? []).find((item) => item.id === closure?.withdrawalId);
   const closingNote = closure?.status === "InProgress"
-    ? `This account is being closed. ${formatPayout(closure.payoutAmount, account.data.currency)} is being paid to your bank account${
+    ? `This account is being closed. ${formatMoney(closure.payoutAmount, account.data.currency)} is being paid to your bank account${
       closureWithdrawal ? ` ${closureWithdrawal.nominatedBankAccount.accountNumber}` : ""}.`
     : null;
   const closedOn = account.data.status === "Closed" && closure?.status === "Completed" && closure.completedAt
@@ -373,18 +362,18 @@ export function AccountDetailPage() {
       {closingNote ? <p className="text-sm">{closingNote}</p> : null}
       {closingNote && (closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
         <p className="text-sm">
-          {`An advisory fee of ${formatPayout(closureFee.data?.advisoryFeeCollected ?? 0, account.data.currency)} was taken first.`}
+          {`An advisory fee of ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, account.data.currency)} was taken first.`}
         </p>
       ) : null}
       {closedOn ? <p className="text-sm text-muted-foreground">{closedOn}</p> : null}
       {closedOn && (closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
         <p className="text-sm text-muted-foreground">
-          {`An advisory fee of ${formatPayout(closureFee.data?.advisoryFeeCollected ?? 0, account.data.currency)} was taken before the account was closed.`}
+          {`An advisory fee of ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, account.data.currency)} was taken before the account was closed.`}
         </p>
       ) : null}
       {closedOn && (closureFee.data?.advisoryFeeWaived ?? 0) > 0 ? (
         <p className="text-sm text-muted-foreground">
-          {`${formatPayout(closureFee.data?.advisoryFeeWaived ?? 0, account.data.currency)} of advisory fee was waived by your adviser's firm.`}
+          {`${formatMoney(closureFee.data?.advisoryFeeWaived ?? 0, account.data.currency)} of advisory fee was waived by your adviser's firm.`}
         </p>
       ) : null}
       <Card>
@@ -402,27 +391,27 @@ export function AccountDetailPage() {
             </DetailItem>
             {cash.data ? (
               <DetailItem label={custodial ? "Cash" : "Cash balance"}>
-                {cash.data.cashBalance} {cash.data.currency}
+                {formatMoney(cash.data.cashBalance, cash.data.currency)}
               </DetailItem>
             ) : null}
             {custodial && cash.data && (cash.data.reservedCash ?? 0) !== 0 ? (
               // C33: withdrawals in progress and open buy orders.
               <DetailItem label="Reserved">
-                {cash.data.reservedCash} {cash.data.currency}
+                {formatMoney(cash.data.reservedCash ?? 0, cash.data.currency)}
               </DetailItem>
             ) : null}
             {custodial && cash.data && (cash.data.unpaidAdvisoryFee ?? 0) > 0 ? (
               // customer-portal-advisory-fees C61: the advisory fee the Customer owes.
-              <DetailItem label="Advisory fee owed">{formatPayout(cash.data.unpaidAdvisoryFee ?? 0, cash.data.currency)}</DetailItem>
+              <DetailItem label="Advisory fee owed">{formatMoney(cash.data.unpaidAdvisoryFee ?? 0, cash.data.currency)}</DetailItem>
             ) : null}
             {custodial && cash.data && (cash.data.unsettledCash ?? 0) !== 0 ? (
               <DetailItem label="From sales, not settled yet">
-                {cash.data.unsettledCash} {cash.data.currency}
+                {formatMoney(cash.data.unsettledCash ?? 0, cash.data.currency)}
               </DetailItem>
             ) : null}
             {custodial && cash.data ? (
               <DetailItem label="Available to withdraw">
-                {cash.data.withdrawableCash ?? cash.data.availableCash ?? cash.data.cashBalance} {cash.data.currency}
+                {formatMoney(cash.data.withdrawableCash ?? cash.data.availableCash ?? cash.data.cashBalance, cash.data.currency)}
                 {(cash.data.unpaidAdvisoryFee ?? 0) > 0 ? (
                   // C61: why less can be withdrawn than the cash.
                   <>
@@ -606,7 +595,7 @@ export function AccountDetailPage() {
                   {shownWithdrawals.map((item) => (
                     <TableRow key={item.id}>
                       <TableCell>{formatInstant(item.requestedAt)}</TableCell>
-                      <TableCell numeric>{`${item.amount} ${item.currency}`}</TableCell>
+                      <TableCell numeric>{formatMoney(item.amount, item.currency)}</TableCell>
                       <TableCell>{item.nominatedBankAccount.accountNumber}</TableCell>
                       <TableCell>
                         <StatusBadge status={withdrawalStatusLabel(item.status)} tone={withdrawalStatusTone(item.status)} />
@@ -673,7 +662,7 @@ export function AccountDetailPage() {
                             {Math.abs((row.cash ?? []).filter((leg) => leg.accountId === id)
                               .reduce((sum, leg) => sum + Math.round(leg.amount * 10000), 0) / 10000) < row.advisoryFee.chargeAmount ? (
                               <p className="text-muted-foreground text-xs">
-                                {`Part of a fee of ${formatPayout(row.advisoryFee.chargeAmount, row.cash[0]?.currency ?? account.data?.currency ?? "")}.`}
+                                {`Part of a fee of ${formatMoney(row.advisoryFee.chargeAmount, row.cash[0]?.currency ?? account.data?.currency ?? "")}.`}
                               </p>
                             ) : null}
                           </>
@@ -713,13 +702,13 @@ export function AccountDetailPage() {
                       </TableCell>
                       <TableCell numeric>
                         {row.interest || row.dividend || isTaxedHandInterest(row)
-                          ? formatPayout(
+                          ? formatMoney(
                             (row.cash ?? []).filter((leg) => leg.accountId === id)
                               .reduce((sum, leg) => sum + Math.round(leg.amount * 10000), 0) / 10000,
                             row.cash[0]?.currency ?? "")
                           : (row.cash ?? [])
                             .filter((leg) => leg.accountId === id)
-                            .map((leg) => `${leg.amount} ${leg.currency}`)
+                            .map((leg) => formatMoney(leg.amount, leg.currency))
                             .join(", ")}
                         {row.interest || isTaxedHandInterest(row) ? <InterestLines row={row} /> : null}
                         {row.dividend ? <DividendLines row={row} /> : null}
