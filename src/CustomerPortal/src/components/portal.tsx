@@ -84,13 +84,28 @@ export function ConflictNotice() {
   );
 }
 
-const quietStatuses = new Set(["closed", "disabled", "inactive", "failed"]);
-
 /** customer-portal-look, "Status tones": what a status asks of the Customer. */
 export type StatusTone = "neutral" | "progress" | "attention" | "done" | "failed";
 
-export function StatusBadge({ status }: { status: string; tone?: StatusTone }) {
-  return <Badge variant={quietStatuses.has(status.toLowerCase()) ? "outline" : "secondary"}>{status}</Badge>;
+const toneClass: Record<StatusTone, string> = {
+  neutral: "bg-status-neutral text-status-neutral-foreground",
+  progress: "bg-status-progress text-status-progress-foreground",
+  attention: "bg-status-attention text-status-attention-foreground",
+  done: "bg-status-done text-status-done-foreground",
+  failed: "bg-status-failed text-status-failed-foreground",
+};
+
+/** The words that mean the same on every page. Any other word is neutral until its page passes a tone. */
+const toneOfWord: Record<string, StatusTone> = { open: "done", active: "done", failed: "failed" };
+
+/** customer-portal-look C72: the word, always shown, on the fill and in the text colour of its tone. */
+export function StatusBadge({ status, tone }: { status: string; tone?: StatusTone }) {
+  const shown = tone ?? toneOfWord[status.toLowerCase()] ?? "neutral";
+  return (
+    <Badge variant={null} data-tone={shown} className={toneClass[shown]}>
+      {status}
+    </Badge>
+  );
 }
 
 export function DetailGrid({ children }: { children: ReactNode }) {
