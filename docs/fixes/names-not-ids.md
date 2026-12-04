@@ -23,7 +23,7 @@ related:
 
 # Fix: Names in place of PublicIds on the Adviser Portal pages
 
-Status: accepted (2026-12-04). Build contract. Not landed.
+Status: accepted and landed (2026-12-04). Build contract. Landed: S1 (`TransactionLegReader`), S2 (`PortfolioDto`, `GetPortfolioById`), S3 (`GetReportExecutions`, `GetReportExecution`, `GetReportSchedules`), the rule of Decisions 1 and 2 in [frontend-conventions](../adviser-portal/frontend-conventions.md), and the pages of B4–B7 in the Adviser Portal.
 
 Some pages of the Adviser Portal write a PublicId where the reader needs a name. The Transactions list is the plainest case: its Account and Customer columns are two columns of GUIDs. This fix gives the portal one rule about ids on a page, adds a name beside the id on three reads of `webapi`, and changes the pages that break the rule.
 
@@ -131,69 +131,23 @@ The two filters keep their labels, their widths (`long`) and their place in the 
 - A search by the Customer's email or id in the Account filter.
 - A test that reads the source of the feature code for an id written as text, in the way "No colour in feature code" is checked. An id reaches the page through too many forms for a pattern to find them.
 
-## Behaviours
+## Tests
 
-The tree compiles after every commit. Each behaviour is a red commit and a green commit. B1–B3 are on the server and do not depend on each other. B4–B7 are in the portal; B4 needs B1, and B7 needs B2 and B3.
+The tests are the executable form of S1–S3 and of the pages. Where they live:
 
-### B1. A leg carries the names (S1)
+| Behaviour | Where |
+| --- | --- |
+| B1, names on the legs (S1) | Application.FunctionalTests `Transactions/TransactionLegNamesTests.cs` |
+| B2, symbol and name on a portfolio line (S2) | Application.FunctionalTests `Portfolios/PortfolioLineNamesTests.cs` |
+| B3, `reportName` on a run and a schedule (S3) | Application.FunctionalTests `Reports/ReportNameTests.cs` |
+| B4, names on the Transactions list and the transaction page | Adviser Portal `transactions/TransactionsListPage.test.tsx`, `transactions/TransactionDetailPage.test.tsx` ("names-not-ids B4") |
+| B5, the filters chosen by name | Adviser Portal `transactions/TransactionsListPage.test.tsx` ("filters chosen by name") |
+| B6, a Transaction linked by its type | Adviser Portal `accounts/AccountDetailPage.test.tsx` ("names-not-ids B6") |
+| B7, the fallbacks | Adviser Portal `portfolios/PortfolioDetailPage.test.tsx`, `accounts/AccountDetailPage.test.tsx` (the Target column), `reports/ReportsPage.test.tsx`, and the detail pages of `adjustmentRequests`, `withdrawals`, `inKindTransfers` and `statementLines` ("names-not-ids B7") |
 
-Functional, in the Transactions partition, with the two-tenant fixture where it applies:
+## Points confirmed
 
-- A `Buy` read by `GET /transactions/{id}` and found in `GET /transactions`: the cash leg has `accountName` and `customerName`; the security leg has them and `symbol` and `instrumentName`. For a TenantAdmin, the Adviser of the Customer, and the Customer.
-- An Account renamed after the posting: the item shows the new name. The same for a renamed Customer and a renamed Instrument.
-- An internal transfer between the Accounts of two Advisers' Customers, read by one Adviser: the item has one leg, with the names of that Adviser's side, and the name of the other Account is nowhere in the response.
-- A Transaction of another Tenant → 404, as today.
-
-### B2. A portfolio line carries the symbol and the name (S2)
-
-Functional, in the Portfolios partition:
-
-- `GET /portfolios/{id}` and each item of `GET /portfolios`: every line has `symbol` and `name`.
-- An Instrument disabled after the portfolio was saved: the line still has both.
-
-### B3. A run and a schedule carry the report's name (S3)
-
-Functional, in the Reports partition:
-
-- A run and a schedule of a granted report: `reportName` is the name of the report, on the list and on the get.
-- The report's grant revoked, and in a second case the report made inactive: the runs that stay on `GET /reports/executions` have `reportName`. The catalog `GET /reports` no longer lists the report.
-
-### B4. The Transactions list and the transaction page show names (P1–P3)
-
-Portal tests, `TransactionsListPage.test.tsx` and `TransactionDetailPage.test.tsx`:
-
-- A row with two leg accounts of two Customers: two links in each column, by name, to `/accounts/:id` and `/customers/:id`. No cell of the table holds a GUID.
-- A `Buy`: the Security cell reads `BBB 50 750.00 USD`.
-- The transaction page of the same `Buy`: the Account, Customer and Instrument cells of both tables; the item "Id" is the last of the card.
-
-### B5. The filters of the Transactions list (P4)
-
-Portal tests:
-
-- Text typed in "Customer": one call 300 ms after the last key, none for an empty field; a press on a row sets `customerId` in the address and the name in the field; the list is read with `customerId`.
-- The same for "Account", with `customerId=` on the search when a Customer is chosen, and the three parts of a row.
-- A page opened at `/transactions?accountId=<id>`: the field shows the account's name and the list is read with `accountId`.
-- An emptied field removes the parameter and sets page 1.
-
-### B6. A Transaction is linked by its type (P5, P6)
-
-Portal tests:
-
-- The Activity tab has no column "Transaction"; the Type cell links to `/transactions/:id`.
-- After a reverse that answered 201: "Reversed." and a link "View the reversal" to the new Transaction; the id is not on the page.
-
-### B7. The fallbacks (P7–P10)
-
-Portal tests:
-
-- `/portfolios/:id` with a line whose instrument is not in the catalog read: the cell is the line's `symbol`. The page sends no `GET /instruments`.
-- The Holdings tab with such a line in the target portfolio: the symbol and the name of the line.
-- `/reports/history` with a run of a report that the catalog does not list: the cell is `reportName`.
-- `/adjustments/:id` whose `GET /accounts/{id}` answers 404: the link reads "Account". The same case on the three other pages of P9 and P10.
-
-## Points to confirm
-
-Each is written into the Decision as recommended. The alternative is kept so that it is not proposed again.
+Confirmed by the owner on 2026-12-04, when the fix was accepted, every one as recommended. The alternative of each is kept so that it is not proposed again.
 
 1. **The server sends the names** (Decision 3). Recommended: the query already joins the rows; the page shows the name with the row; one call, not one per row. It is how the account item got `customerName` on 2026-12-03. Alternative: the portal reads each name, as the six lists of "Out of scope" do. No server change, at the cost of up to 40 calls for a page of the Transactions list, an empty cell until each answers, and a third call per security leg for the symbol.
 2. **The name as stored at the read** (S1). Recommended: it is the rule of `customerName` (R2), and the link goes to a page headed by that same name. Alternative: the name at the posting, which needs columns on the legs and a script.
@@ -211,9 +165,16 @@ Not in this fix. Each is named so that it is not lost.
 - **The portfolio edit form offers the first 100 enabled instruments.** What its select shows for a line on an instrument outside that list was not checked in a browser. S2 gives the form the symbol of such a line.
 - **The Back Office instrument page writes the PublicId of the Tenant** as the text of its link to the tenant (`InstrumentDetail.razor`). The tenant admin page reads the tenant's name for the same link.
 
+## Found while building
+
+- **"Reversed." stays only until the item is read again.** The reverse invalidates the Transactions, and the item read again has `reversedByTransactionId`, so Reverse and its place go: on `/transactions` and the Activity tab the Reversal is then a row of its own, linked by its type; on `/transactions/:id` nothing on the page links the original to its Reversal, as before this fix, when the id written in its place went the same way. A line "Reversed by" on the transaction page, from `reversedByTransactionId`, and "Reversal of" from `originalTransactionId`, would close it.
+- **The list of a filter of the Transactions list stays open** until a row is chosen or the field is emptied. Escape and a press outside the field do not close it.
+- **`/orders/:id` writes "Account" while the account is read** (`OrderDetailPage`), where Decision 2 writes nothing. It was the model of the fallback and is not one of P9, P10.
+- **The tests of the Activity tab found a row by its id link.** With no id on the table, they find it by its type or its place.
+
 ## Doc changes when this is accepted
 
-Each doc is changed in place, with a row in its History.
+Made when the fix was accepted (2026-12-04). Each doc is changed in place, with a row in its History where it has one; [frontend-conventions](../adviser-portal/frontend-conventions.md), [frontend-implementation-notes](../adviser-portal/frontend-implementation-notes.md) and [adviser-portal-page-structure](../adviser-portal/adviser-portal-page-structure.md) had none, and the last gained one.
 
 - [leg-accounts](../features/leg-accounts.md) §8.1: the four fields in the item JSON, and one sentence on the name at the read. §9: the pages read the names from the legs.
 - [posting](../features/posting.md) §8: the fields of a leg.
