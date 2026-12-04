@@ -86,7 +86,10 @@ export function ConflictNotice() {
 
 const quietStatuses = new Set(["closed", "disabled", "inactive", "failed"]);
 
-export function StatusBadge({ status }: { status: string }) {
+/** customer-portal-look, "Status tones": what a status asks of the Customer. */
+export type StatusTone = "neutral" | "progress" | "attention" | "done" | "failed";
+
+export function StatusBadge({ status }: { status: string; tone?: StatusTone }) {
   return <Badge variant={quietStatuses.has(status.toLowerCase()) ? "outline" : "secondary"}>{status}</Badge>;
 }
 
