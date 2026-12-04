@@ -15,7 +15,10 @@ export type TransactionFee = {
 
 export type TransactionCash = {
   accountId: string;
+  /** names-not-ids S1: the names as stored at the read. */
+  accountName: string;
   customerId: string;
+  customerName: string;
   /** `Principal`, `Fee` (trade-fees §8.1) or `Tax` (interest-run R34). */
   role: string;
   /** In the Account currency. */
@@ -47,8 +50,13 @@ export type TransactionInterest = {
 
 export type TransactionSecurity = {
   accountId: string;
+  /** names-not-ids S1: the names as stored at the read. */
+  accountName: string;
   customerId: string;
+  customerName: string;
   instrumentId: string;
+  symbol: string;
+  instrumentName: string;
   quantity: number;
   /** The cost the leg stores now. */
   cost: number;

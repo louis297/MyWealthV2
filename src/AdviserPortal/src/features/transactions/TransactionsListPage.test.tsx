@@ -24,7 +24,7 @@ const transaction = {
   tenantId: "22222222-2222-2222-2222-222222222222",
   type: "Buy",
   source: { kind: "Manual", id: null },
-  cash: [{ accountId, customerId, amount: -1250, currency: "NZD" }],
+  cash: [{ accountId, accountName: "Ned brokerage", customerId, customerName: "Ned North", amount: -1250, currency: "NZD" }],
   bookedAt: "2026-10-10T21:00:00Z",
   memo: "Parcel",
   reference: null,
@@ -34,8 +34,12 @@ const transaction = {
   security: [
     {
       accountId,
+      accountName: "Ned brokerage",
       customerId,
+      customerName: "Ned North",
       instrumentId: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+      symbol: "BBB",
+      instrumentName: "BBB Holdings",
       quantity: 50,
       cost: 750,
       costCurrency: "USD",
@@ -141,10 +145,10 @@ describe("TransactionsListPage", () => {
 
     expect(await screen.findByText("Buy")).toBeInTheDocument();
     expect(screen.getByText("2026-10-11 10:00")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: accountId })).toHaveAttribute("href", `/accounts/${accountId}`);
-    expect(screen.getByRole("link", { name: customerId })).toHaveAttribute("href", `/customers/${customerId}`);
+    expect(screen.getByRole("link", { name: "Ned brokerage" })).toHaveAttribute("href", `/accounts/${accountId}`);
+    expect(screen.getByRole("link", { name: "Ned North" })).toHaveAttribute("href", `/customers/${customerId}`);
     expect(await screen.findByText("-1,250.00 NZD")).toBeInTheDocument();
-    expect(screen.getByText("50 750.00 USD")).toBeInTheDocument();
+    expect(screen.getByText("BBB 50 750.00 USD")).toBeInTheDocument();
     expect(screen.getByText("Parcel")).toBeInTheDocument();
     expect(screen.getByText("1 / 1")).toBeInTheDocument();
     expect(document.querySelector('input[type="password"]')).toBeNull();
@@ -163,7 +167,7 @@ describe("TransactionsListPage", () => {
     expect(requestedUrls(fetchMock).some((item) => item.includes("/connect/"))).toBe(false);
   });
 
-  it("shows every visible leg account and its cash on a transaction with two legs", async () => {
+  it("names every visible leg account and its Customer on a transaction with two legs, and writes no id (names-not-ids B4)", async () => {
     const otherAccountId = "abababab-abab-abab-abab-abababababab";
     const otherCustomerId = "cdcdcdcd-cdcd-cdcd-cdcd-cdcdcdcdcdcd";
     const store = configureStore({
@@ -183,8 +187,15 @@ describe("TransactionsListPage", () => {
               ...transaction,
               type: "TransferOut",
               cash: [
-                { accountId, customerId, amount: -50, currency: "NZD" },
-                { accountId: otherAccountId, customerId: otherCustomerId, amount: 50, currency: "NZD" },
+                { accountId, accountName: "Ned brokerage", customerId, customerName: "Ned North", amount: -50, currency: "NZD" },
+                {
+                  accountId: otherAccountId,
+                  accountName: "Nora savings",
+                  customerId: otherCustomerId,
+                  customerName: "Nora North",
+                  amount: 50,
+                  currency: "NZD",
+                },
               ],
               security: [],
             },
@@ -207,10 +218,15 @@ describe("TransactionsListPage", () => {
     );
 
     expect(await screen.findByText("TransferOut")).toBeInTheDocument();
-    expect(screen.getByRole("link", { name: accountId })).toHaveAttribute("href", `/accounts/${accountId}`);
-    expect(screen.getByRole("link", { name: otherAccountId })).toHaveAttribute("href", `/accounts/${otherAccountId}`);
-    expect(screen.getByRole("link", { name: otherCustomerId })).toHaveAttribute("href", `/customers/${otherCustomerId}`);
+    const row = within(screen.getByText("TransferOut").closest("tr") as HTMLElement);
+    expect(row.getByRole("link", { name: "Ned brokerage" })).toHaveAttribute("href", `/accounts/${accountId}`);
+    expect(row.getByRole("link", { name: "Nora savings" })).toHaveAttribute("href", `/accounts/${otherAccountId}`);
+    expect(row.getByRole("link", { name: "Ned North" })).toHaveAttribute("href", `/customers/${customerId}`);
+    expect(row.getByRole("link", { name: "Nora North" })).toHaveAttribute("href", `/customers/${otherCustomerId}`);
     expect(await screen.findByText("-50.00 NZD, 50.00 NZD")).toBeInTheDocument();
+    for (const cell of screen.getAllByRole("cell")) {
+      expect(cell.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
+    }
   });
 
   it("has Account and Customer, which take an id, long in the filter bar (adviser-portal-control-widths CW3)", async () => {
