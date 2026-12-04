@@ -311,13 +311,28 @@ describe("Customer Portal", () => {
     expect(await screen.findByRole("heading", { name: "Forbidden" })).toBeInTheDocument();
   });
 
-  it("shows the custody label next to the type on the accounts list", async () => {
-    renderAt("/accounts");
+  it("C83: lists the accounts with Name, Type, Currency, Cash balance and Status, and no Custody column", async () => {
+    renderAt("/accounts", me, [], "External", {
+      accounts: [
+        { id: "account-1", name: "Everyday", type: "Bank", custodyMode: "External", currency: "NZD", cashBalance: 1250.5, status: "Open" },
+        { id: "account-2", name: "Tokyo", type: "Brokerage", custodyMode: "External", currency: "JPY", cashBalance: 50000, status: "Closed" },
+      ],
+    });
 
     expect(await screen.findByRole("link", { name: "Everyday" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Custody" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "Held elsewhere" })).toBeInTheDocument();
-    expect(screen.queryByText("External")).not.toBeInTheDocument();
+    const headers = screen.getAllByRole("columnheader");
+    expect(headers.map((header) => header.textContent)).toEqual(["Name", "Type", "Currency", "Cash balance", "Status"]);
+    expect(headers[3]).toHaveClass("text-right");
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows.map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent))).toEqual([
+      ["Everyday", "Bank", "NZD", "1,250.50", "Open"],
+      ["Tokyo", "Brokerage", "JPY", "50,000", "Closed"],
+    ]);
+    expect(within(rows[0]).getAllByRole("cell")[3]).toHaveClass("text-right");
+    expect(within(rows[0]).getByText("Open")).toHaveAttribute("data-tone", "done");
+    expect(within(rows[1]).getByText("Closed")).toHaveAttribute("data-tone", "neutral");
+    expect(screen.queryByRole("cell", { name: "Held elsewhere" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Held elsewhere" })).toBeInTheDocument();
   });
 
   it.each([
