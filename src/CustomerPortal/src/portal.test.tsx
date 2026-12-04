@@ -30,6 +30,7 @@ const netWorth = {
       net: 140,
     },
   ],
+  folded: { currency: "NZD", total: 140, complete: true, currencies: [{ currency: "NZD", total: 140, status: "Folded", fx: null, value: 140 }] },
   breakdowns: {
     byCustomer: [{ customerId: me.id, name: "Someone else", currencies: [] }],
     byCustodyMode: [],
@@ -44,6 +45,7 @@ const netWorth = {
             net: 100,
           },
         ],
+        folded: { currency: "NZD", total: 100, complete: true, currencies: [{ currency: "NZD", total: 100, status: "Folded", fx: null, value: 100 }] },
       },
     ],
     topHoldings: [
@@ -53,6 +55,7 @@ const netWorth = {
         quantity: 2,
         marketValue: 40,
         currency: "NZD",
+        folded: { status: "Folded", fx: null, value: 40 },
       },
     ],
   },
@@ -704,6 +707,128 @@ describe("Customer Portal", () => {
 });
 
 // client-money-accounts C19, C20: "How to pay in" on a Custodial account.
+/**
+ * customer-portal-look, "Worked example": a firm whose reporting currency is NZD; USD into NZD at 1.6; no rate of JPY.
+ * A: on platform, Brokerage, NZD 1,000 cash and 5,000 FNZ. B: on platform, Brokerage, USD 200 cash and 800 VTI.
+ * C: held elsewhere, Bank, NZD 2,400. D: held elsewhere, Brokerage, JPY 50,000 of 7203.
+ */
+const workedExample = (() => {
+  const amounts = (currency: string, cash: number, holdings: number, liabilities = 0) => ({
+    currency,
+    assets: { cash, holdings, total: cash + holdings },
+    liabilities: { total: liabilities },
+    net: cash + holdings - liabilities,
+  });
+  type Line = {
+    currency: string;
+    total: number;
+    status: string;
+    fx: { rate: number; date: string; source: string } | null;
+    value: number | null;
+  };
+  const line = (currency: string, total: number): Line =>
+    currency === "NZD"
+      ? { currency, total, status: "Folded", fx: null, value: total }
+      : currency === "USD"
+        ? { currency, total, status: "Folded", fx: { rate: 1.6, date: "2026-12-04", source: "Frankfurter" }, value: total * 1.6 }
+        : { currency, total, status: "NoRate", fx: null, value: null };
+  const fold = (...lines: Line[]) => ({
+    currency: "NZD",
+    total: lines.reduce((sum, item) => sum + (item.value ?? 0), 0),
+    complete: lines.every((item) => item.status === "Folded"),
+    currencies: lines,
+  });
+  return {
+    amounts,
+    line,
+    fold,
+    netWorth: {
+      asOf: "2026-12-05T00:00:00.000Z",
+      currencies: [amounts("JPY", 0, 50000), amounts("NZD", 3400, 5000), amounts("USD", 200, 800)],
+      folded: fold(line("JPY", 50000), line("NZD", 8400), line("USD", 1000)),
+      breakdowns: {
+        byCustomer: [],
+        byCustodyMode: [
+          { custodyMode: "Custodial", currencies: [amounts("NZD", 1000, 5000), amounts("USD", 200, 800)], folded: fold(line("NZD", 6000), line("USD", 1000)) },
+          { custodyMode: "External", currencies: [amounts("JPY", 0, 50000), amounts("NZD", 2400, 0)], folded: fold(line("JPY", 50000), line("NZD", 2400)) },
+        ],
+        byAccountType: [
+          { type: "Bank", currencies: [amounts("NZD", 2400, 0)], folded: fold(line("NZD", 2400)) },
+          {
+            type: "Brokerage",
+            currencies: [amounts("JPY", 0, 50000), amounts("NZD", 1000, 5000), amounts("USD", 200, 800)],
+            folded: fold(line("JPY", 50000), line("NZD", 6000), line("USD", 1000)),
+          },
+        ],
+        topHoldings: [
+          { instrumentId: "fnz", symbol: "FNZ", quantity: 1000, marketValue: 5000, currency: "NZD", folded: { status: "Folded", fx: null, value: 5000 } },
+          { instrumentId: "vti", symbol: "VTI", quantity: 3, marketValue: 800, currency: "USD", folded: { status: "Folded", fx: { rate: 1.6, date: "2026-12-04", source: "Frankfurter" }, value: 1280 } },
+          { instrumentId: "7203", symbol: "7203", quantity: 20, marketValue: 50000, currency: "JPY", folded: { status: "NoRate", fx: null, value: null } },
+        ],
+      },
+    },
+  };
+})();
+
+describe("Customer Portal Dashboard (customer-portal-look C76–C82)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("location", {
+      origin: "http://localhost:3000",
+      pathname: "/",
+      search: "",
+      href: "http://localhost:3000/",
+      assign: vi.fn(),
+    });
+  });
+
+  async function netWorthCard(netWorthBody: unknown = workedExample.netWorth) {
+    renderAt("/dashboard", me, [], "External", { netWorth: netWorthBody });
+    return (await screen.findByText("Your net worth")).closest<HTMLElement>("[data-slot=card]")!;
+  }
+
+  it("C76: opens on the net worth card with the total in the reporting currency, the note on rates and what is not counted", async () => {
+    const card = await netWorthCard();
+
+    expect(within(card).getByText("10,000.00 NZD")).toHaveClass("font-heading");
+    expect(within(card).getByText("In NZD, at today's exchange rates.")).toBeInTheDocument();
+    expect(within(card).getByText("Not counted: JPY (no exchange rate)")).toHaveClass("text-status-attention-foreground");
+    const heading = screen.getByRole("heading", { level: 1, name: "Dashboard" });
+    expect(heading.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const firstSection = screen.getAllByRole("heading", { level: 2 })[0];
+    expect(card.compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText(/^Total in NZD/)).not.toBeInTheDocument();
+  });
+
+  it("C76: says why each currency is not counted", async () => {
+    const { netWorth: worked, fold, line } = workedExample;
+    const card = await netWorthCard({
+      ...worked,
+      folded: fold(line("JPY", 50000), line("NZD", 8400), { ...line("USD", 1000), status: "StaleRate", value: null }),
+    });
+
+    expect(within(card).getByText("8,400.00 NZD")).toBeInTheDocument();
+    expect(
+      within(card).getByText("Not counted: JPY (no exchange rate), USD (exchange rate too old)"),
+    ).toBeInTheDocument();
+  });
+
+  it("C76: shows 0.00 NZD and No balances. with no Open account", async () => {
+    const card = await netWorthCard({
+      asOf: "2026-12-05T00:00:00.000Z",
+      currencies: [],
+      folded: { currency: "NZD", total: 0, complete: true, currencies: [] },
+      breakdowns: { byCustomer: [], byCustodyMode: [], byAccountType: [], topHoldings: [] },
+    });
+
+    expect(within(card).getByText("0.00 NZD")).toBeInTheDocument();
+    expect(within(card).getByText("No balances.")).toBeInTheDocument();
+    expect(within(card).queryByText(/today's exchange rates/)).not.toBeInTheDocument();
+    expect(within(card).queryByText("Held on platform")).not.toBeInTheDocument();
+  });
+});
+
 describe("Customer Portal deposit instructions", () => {
   const reference = "K7M3Q9PXB";
   const custodialUsd = { type: "Brokerage", currency: "USD", depositReference: reference };
@@ -1630,19 +1755,6 @@ describe("Customer Portal valuation history (C45–C47)", () => {
     days: [day("2026-03-08", 0, 0), day("2026-03-09", 12975.43, 1), day("2026-03-10", 12960.43, 1), day("2026-03-11", 12982.93, 1, false)],
   };
 
-  function folded(complete: boolean) {
-    return {
-      currency: "NZD",
-      total: complete ? 9885.6 : 8500,
-      complete,
-      currencies: [
-        ...(complete ? [] : [{ currency: "GBP", total: 50, status: "NoRate", fx: null, value: null }]),
-        { currency: "NZD", total: 8500, status: "Folded", fx: null, value: 8500 },
-        { currency: "USD", total: 800, status: "Folded", fx: { rate: 1.732, date: "2026-03-13", source: "Frankfurter" }, value: 1385.6 },
-      ],
-    };
-  }
-
   function seriesUrls(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
     return urls(fetchMock).filter((url) => url.includes("/net-worth/funds-under-management"));
   }
@@ -1683,29 +1795,6 @@ describe("Customer Portal valuation history (C45–C47)", () => {
     expect(await screen.findByRole("heading", { name: "Held on platform and elsewhere" })).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText(/^In NZD, at each day/)).not.toBeInTheDocument());
     expect(screen.queryByRole("heading", { name: "Held on platform over time" })).not.toBeInTheDocument();
-  });
-
-  it("shows the total in the reporting currency under the per-currency totals and what it leaves out (C46)", async () => {
-    renderAt("/dashboard", me, [], "External", { netWorth: { ...netWorth, folded: folded(false) }, series });
-
-    expect(await screen.findByText("Total in NZD: 8,500 at today's exchange rates")).toBeInTheDocument();
-    expect(screen.getByText("Not counted: GBP (no exchange rate)")).toBeInTheDocument();
-    const totals = screen.getByRole("table", { name: "Per currency" });
-    const line = screen.getByText(/^Total in NZD/);
-    expect(totals.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("hides the total when the only currency is the reporting currency (C46)", async () => {
-    renderAt("/dashboard", me, [], "External", {
-      netWorth: {
-        ...netWorth,
-        folded: { currency: "NZD", total: 140, complete: true, currencies: [{ currency: "NZD", total: 140, status: "Folded", fx: null, value: 140 }] },
-      },
-      series,
-    });
-
-    expect(await screen.findByRole("table", { name: "Per currency" })).toBeInTheDocument();
-    expect(screen.queryByText(/^Total in NZD/)).not.toBeInTheDocument();
   });
 
   const valuations = {
