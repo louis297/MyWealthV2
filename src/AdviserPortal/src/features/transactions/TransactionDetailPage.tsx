@@ -82,7 +82,6 @@ export function TransactionDetailPage() {
       {data ? (
         <Card>
           <CardContent className="flex flex-col items-start gap-3">
-            <p className="font-mono text-xs break-all">{data.id}</p>
             <Badge variant="secondary">{transactionTypeLabel(data)}</Badge>
             {data.source ? <p className="text-muted-foreground text-sm">{`Source: ${sourceLabel(data.source.kind)}`}</p> : null}
             <BookedAtLine item={data} />
@@ -219,6 +218,7 @@ export function TransactionDetailPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Account</TableHead>
+                    <TableHead>Customer</TableHead>
                     <TableHead>Role</TableHead>
                     <TableHead numeric>Amount</TableHead>
                     <TableHead>Currency</TableHead>
@@ -229,7 +229,12 @@ export function TransactionDetailPage() {
                     <TableRow key={`${leg.accountId}-${leg.role}-${index}`}>
                       <TableCell>
                         <Link to={`/accounts/${leg.accountId}`} className={recordLinkClass}>
-                          {leg.accountId}
+                          {leg.accountName}
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <Link to={`/customers/${leg.customerId}`} className={recordLinkClass}>
+                          {leg.customerName}
                         </Link>
                       </TableCell>
                       <TableCell>{leg.role}</TableCell>
@@ -266,6 +271,8 @@ export function TransactionDetailPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Account</TableHead>
+                    <TableHead>Customer</TableHead>
+                    <TableHead>Instrument</TableHead>
                     <TableHead numeric>Quantity</TableHead>
                     <TableHead numeric>Cost</TableHead>
                     <TableHead>Currency</TableHead>
@@ -276,8 +283,17 @@ export function TransactionDetailPage() {
                     <TableRow key={`${leg.accountId}-${leg.instrumentId}-${index}`}>
                       <TableCell>
                         <Link to={`/accounts/${leg.accountId}`} className={recordLinkClass}>
-                          {leg.accountId}
+                          {leg.accountName}
                         </Link>
+                      </TableCell>
+                      <TableCell>
+                        <Link to={`/customers/${leg.customerId}`} className={recordLinkClass}>
+                          {leg.customerName}
+                        </Link>
+                      </TableCell>
+                      <TableCell>
+                        <p>{leg.symbol}</p>
+                        <p className="text-muted-foreground text-xs">{leg.instrumentName}</p>
                       </TableCell>
                       <TableCell numeric>{leg.quantity}</TableCell>
                       <TableCell numeric>
@@ -303,6 +319,10 @@ export function TransactionDetailPage() {
                 </TableBody>
               </Table>
             ) : null}
+            {/* names-not-ids Decision 1: the record's own id, on its own page, labelled. */}
+            <DetailGrid>
+              <DetailItem label="Id">{data.id}</DetailItem>
+            </DetailGrid>
           </CardContent>
         </Card>
       ) : null}

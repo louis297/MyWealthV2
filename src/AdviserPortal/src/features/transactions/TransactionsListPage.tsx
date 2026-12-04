@@ -45,17 +45,24 @@ function TaxedCash({ cash, places }: { cash: TransactionCash[]; places: (code: s
   );
 }
 
-/** adviser-portal-page-pass PP6: the quantity as sent, the cost in the format of its currency. */
+/**
+ * names-not-ids B4: the symbol, then the quantity as sent and the cost in the format of its currency
+ * (adviser-portal-page-pass PP6).
+ */
 function securityText(security: TransactionSecurity[], places: (code: string) => number | undefined) {
-  return security.map((leg) => `${leg.quantity} ${formatMoney(leg.cost, leg.costCurrency, places(leg.costCurrency))}`).join(", ");
+  return security
+    .map((leg) => `${leg.symbol} ${leg.quantity} ${formatMoney(leg.cost, leg.costCurrency, places(leg.costCurrency))}`)
+    .join(", ");
 }
 
-/** Distinct leg accounts and customers, in leg order. */
+/** Distinct leg accounts and customers with their names, in leg order (names-not-ids B4). */
 function legOwners(item: Transaction) {
   const legs = [...item.cash, ...item.security];
+  const distinct = (pairs: { id: string; name: string }[]) =>
+    [...new Map(pairs.map((pair) => [pair.id, pair])).values()];
   return {
-    accountIds: [...new Set(legs.map((leg) => leg.accountId))],
-    customerIds: [...new Set(legs.map((leg) => leg.customerId))],
+    accounts: distinct(legs.map((leg) => ({ id: leg.accountId, name: leg.accountName }))),
+    customers: distinct(legs.map((leg) => ({ id: leg.customerId, name: leg.customerName }))),
   };
 }
 
@@ -136,18 +143,18 @@ export function TransactionsListPage() {
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col">
-                          {owners.accountIds.map((accountId) => (
-                            <Link key={accountId} to={`/accounts/${accountId}`} className={recordLinkClass}>
-                              {accountId}
+                          {owners.accounts.map((account) => (
+                            <Link key={account.id} to={`/accounts/${account.id}`} className={recordLinkClass}>
+                              {account.name}
                             </Link>
                           ))}
                         </div>
                       </TableCell>
                       <TableCell>
                         <div className="flex flex-col">
-                          {owners.customerIds.map((customerId) => (
-                            <Link key={customerId} to={`/customers/${customerId}`} className={recordLinkClass}>
-                              {customerId}
+                          {owners.customers.map((customer) => (
+                            <Link key={customer.id} to={`/customers/${customer.id}`} className={recordLinkClass}>
+                              {customer.name}
                             </Link>
                           ))}
                         </div>
