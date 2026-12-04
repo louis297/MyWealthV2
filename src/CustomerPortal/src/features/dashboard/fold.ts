@@ -1,4 +1,4 @@
-import type { FoldedTotal, FoldLine } from "@/features/dashboard/dashboardApi";
+import type { FoldedTotal, FoldLine, NetWorth } from "@/features/dashboard/dashboardApi";
 import { formatMoney } from "@/shared/format/money";
 
 /** customer-portal-look: why a currency is not converted, in the Customer's words (C46). */
@@ -21,6 +21,11 @@ export function entryAmounts(folded: FoldedTotal): string | null {
     return null;
   }
   return lines.map((line) => unbrokenMoney(line.total, line.currency)).join(" · ");
+}
+
+/** customer-portal-look C82: every currency of the read is the reporting currency, so nothing is converted. */
+export function onlyReportingCurrency(netWorth: NetWorth) {
+  return netWorth.currencies.every((row) => row.currency === netWorth.folded.currency);
 }
 
 /** Whether the entry has a value: at least one of its lines is converted. */

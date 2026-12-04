@@ -2,12 +2,13 @@ import { Muted, Section } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { FoldLine, NetWorth } from "@/features/dashboard/dashboardApi";
-import { notConvertedReason } from "@/features/dashboard/fold";
+import { notConvertedReason, onlyReportingCurrency } from "@/features/dashboard/fold";
 import { formatAmount } from "@/shared/format/money";
 
 /**
  * customer-portal-look C79: the totals per currency, ranked by their value in the reporting currency, the largest
- * first, then by code; the currencies that are not converted last, by code. The card above holds the total.
+ * first, then by code; the currencies that are not converted last, by code. The card above holds the total. With the
+ * reporting currency only, nothing is converted and there is no "In NZD" column (C82).
  */
 export function ByCurrency({ netWorth }: { netWorth: NetWorth }) {
   const reporting = netWorth.folded.currency;
@@ -24,6 +25,7 @@ export function ByCurrency({ netWorth }: { netWorth: NetWorth }) {
     return a.currency.localeCompare(b.currency);
   });
   const liabilities = rows.some((row) => row.liabilities.total !== 0);
+  const converted = !onlyReportingCurrency(netWorth);
 
   return (
     <Section title="By currency">
@@ -38,7 +40,7 @@ export function ByCurrency({ netWorth }: { netWorth: NetWorth }) {
                   <TableHead numeric>Holdings</TableHead>
                   {liabilities ? <TableHead numeric>Liabilities</TableHead> : null}
                   <TableHead numeric>Net</TableHead>
-                  <TableHead numeric>{`In ${reporting}`}</TableHead>
+                  {converted ? <TableHead numeric>{`In ${reporting}`}</TableHead> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -51,13 +53,15 @@ export function ByCurrency({ netWorth }: { netWorth: NetWorth }) {
                       <TableCell numeric>{formatAmount(row.assets.holdings, row.currency)}</TableCell>
                       {liabilities ? <TableCell numeric>{formatAmount(row.liabilities.total, row.currency)}</TableCell> : null}
                       <TableCell numeric>{formatAmount(row.net, row.currency)}</TableCell>
-                      <TableCell numeric>
-                        {folded(line) ? formatAmount(line!.value!, reporting) : (
-                          <span className="text-status-attention-foreground">
-                            {`Not converted (${notConvertedReason(line?.status ?? "NoRate")})`}
-                          </span>
-                        )}
-                      </TableCell>
+                      {converted ? (
+                        <TableCell numeric>
+                          {folded(line) ? formatAmount(line!.value!, reporting) : (
+                            <span className="text-status-attention-foreground">
+                              {`Not converted (${notConvertedReason(line?.status ?? "NoRate")})`}
+                            </span>
+                          )}
+                        </TableCell>
+                      ) : null}
                     </TableRow>
                   );
                 })}

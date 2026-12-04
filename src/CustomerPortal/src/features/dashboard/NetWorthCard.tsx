@@ -3,7 +3,7 @@ import { KeyFigure, KeyFigureNote } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { custodyLabel, externalNote } from "@/features/accounts/custodyLabel";
 import type { FoldedTotal, NetWorth } from "@/features/dashboard/dashboardApi";
-import { entryAmounts, isConverted, notConvertedReason, notCounting, unbrokenMoney } from "@/features/dashboard/fold";
+import { entryAmounts, isConverted, notConvertedReason, notCounting, onlyReportingCurrency, unbrokenMoney } from "@/features/dashboard/fold";
 import { PartsBar } from "@/shared/components/PartsBar";
 import { formatMoney } from "@/shared/format/money";
 import { formatShare, shareFraction } from "@/shared/format/share";
@@ -23,7 +23,7 @@ export function NetWorthCard({ netWorth }: { netWorth: NetWorth }) {
   const folded = netWorth.folded;
   const reporting = folded.currency;
   const empty = netWorth.currencies.length === 0;
-  const onlyReporting = netWorth.currencies.every((row) => row.currency === reporting);
+  const onlyReporting = onlyReportingCurrency(netWorth);
   const left = folded.currencies.filter((line) => line.status !== "Folded");
   const lines = modes.flatMap(({ mode, mark }) => {
     const entry = netWorth.breakdowns.byCustodyMode.find((item) => item.custodyMode === mode);

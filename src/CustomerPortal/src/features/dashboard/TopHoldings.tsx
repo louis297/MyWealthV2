@@ -2,7 +2,7 @@ import { Muted, Section } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import type { NetWorth } from "@/features/dashboard/dashboardApi";
-import { notConvertedReason } from "@/features/dashboard/fold";
+import { notConvertedReason, onlyReportingCurrency } from "@/features/dashboard/fold";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 
 /**
@@ -12,6 +12,8 @@ import { formatAmount, formatMoney } from "@/shared/format/money";
 export function TopHoldings({ netWorth }: { netWorth: NetWorth }) {
   const reporting = netWorth.folded.currency;
   const holdings = netWorth.breakdowns.topHoldings;
+  // C82: with the reporting currency only, the column would repeat Market value.
+  const converted = !onlyReportingCurrency(netWorth);
 
   return (
     <Section title="Top holdings">
@@ -23,7 +25,7 @@ export function TopHoldings({ netWorth }: { netWorth: NetWorth }) {
                 <TableRow>
                   <TableHead>Holding</TableHead>
                   <TableHead numeric>Market value</TableHead>
-                  <TableHead numeric>{`In ${reporting}`}</TableHead>
+                  {converted ? <TableHead numeric>{`In ${reporting}`}</TableHead> : null}
                 </TableRow>
               </TableHeader>
               <TableBody>
@@ -31,15 +33,17 @@ export function TopHoldings({ netWorth }: { netWorth: NetWorth }) {
                   <TableRow key={holding.instrumentId}>
                     <TableCell>{holding.symbol}</TableCell>
                     <TableCell numeric>{formatMoney(holding.marketValue, holding.currency)}</TableCell>
-                    <TableCell numeric>
-                      {holding.folded.status === "Folded" && holding.folded.value !== null ? (
-                        formatAmount(holding.folded.value, reporting)
-                      ) : (
-                        <span className="text-status-attention-foreground">
-                          {`Not converted (${notConvertedReason(holding.folded.status)})`}
-                        </span>
-                      )}
-                    </TableCell>
+                    {converted ? (
+                      <TableCell numeric>
+                        {holding.folded.status === "Folded" && holding.folded.value !== null ? (
+                          formatAmount(holding.folded.value, reporting)
+                        ) : (
+                          <span className="text-status-attention-foreground">
+                            {`Not converted (${notConvertedReason(holding.folded.status)})`}
+                          </span>
+                        )}
+                      </TableCell>
+                    ) : null}
                   </TableRow>
                 ))}
               </TableBody>
