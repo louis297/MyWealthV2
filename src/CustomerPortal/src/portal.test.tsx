@@ -1408,6 +1408,37 @@ describe("Customer Portal bank accounts and withdrawals (withdrawals C22–C25)"
     expect(screen.getByText("Open")).toHaveAttribute("data-tone", "done");
   });
 
+  it("C85: aligns the quantity of a holding, the amount of a withdrawal and the amount of an activity row right", async () => {
+    const recent = new Date(Date.now() - 5 * 86400000).toISOString();
+    renderAt("/accounts/account-1", me, [
+      { id: "tx-1", type: "TransferIn", bookedAt: recent, memo: null, cash: [{ accountId: "account-1", amount: 1250.5, currency: "USD" }] },
+    ], "Custodial", {
+      account: custodialUsd,
+      holdings: [{ id: "h-1", symbol: "ACME.SIM", name: "Acme", quantity: 1000, reservedQuantity: 0, unsettledQuantity: 0 }],
+      withdrawals: [withdrawal("Requested", recent, "w-1")],
+    });
+
+    const numericOf = async (title: string) => {
+      const section = (await screen.findByRole("heading", { name: title })).closest("section")!;
+      const table = await within(section).findByRole("table");
+      const headers = within(table).getAllByRole("columnheader");
+      const cells = within(within(table).getAllByRole("row")[1]).getAllByRole("cell");
+      return {
+        headers: headers.map((cell) => [cell.textContent, cell.classList.contains("text-right")]),
+        cells: cells.map((cell) => cell.classList.contains("text-right")),
+      };
+    };
+    expect(await numericOf("Holdings")).toEqual({ headers: [["Symbol", false], ["Quantity", true]], cells: [false, true] });
+    expect(await numericOf("Withdrawals")).toEqual({
+      headers: [["Requested", false], ["Amount", true], ["To", false], ["Status", false]],
+      cells: [false, true, false, false],
+    });
+    expect(await numericOf("Activity")).toEqual({
+      headers: [["Type", false], ["Booked at", false], ["Amount", true]],
+      cells: [false, false, true],
+    });
+  });
+
   it("lists open withdrawals and those of the last 90 days, with no action (C24)", async () => {
     const recent = new Date(Date.now() - 5 * 86400000).toISOString();
     const old = new Date(Date.now() - 120 * 86400000).toISOString();
@@ -2639,6 +2670,9 @@ describe("Customer Portal advisory fees (customer-portal-advisory-fees C61–C67
       "Part of the account's value",
       "Rate a year",
     ]);
+    // C85: the rate is numeric; the band, which mixes figures with words, is not.
+    expect(within(table).getAllByRole("columnheader")[0]).not.toHaveClass("text-right");
+    expect(within(table).getAllByRole("columnheader")[1]).toHaveClass("text-right");
     expect(within(table).getAllByRole("row").slice(1).map((row) => row.textContent)).toEqual([
       "Up to 500,000.00 NZD1%",
       "From 500,000.00 to 1,000,000.00 NZD0.75%",
@@ -2797,6 +2831,9 @@ describe("Customer Portal advisory fees (customer-portal-advisory-fees C61–C67
       "Paid",
       "Still owed",
     ]);
+    // C85: every column of figures is numeric, the period is not.
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.classList.contains("text-right")))
+      .toEqual([false, true, true, true, true, true]);
     const april = within(within(table).getByText("2027-04-01 to 2027-04-30").closest("tr") as HTMLElement);
     expect(april.getByText("800,000.00 NZD")).toBeInTheDocument();
     expect(april.getByText("595.89 NZD")).toBeInTheDocument();

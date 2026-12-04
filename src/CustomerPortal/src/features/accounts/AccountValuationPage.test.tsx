@@ -293,6 +293,11 @@ describe("Customer Portal Value on a day", () => {
         .getAllByRole("columnheader")
         .map((header) => header.textContent);
       expect(headers).toEqual(["Holding", "Quantity", "Price", "Value (USD)", "Cost", "Average cost", "Gain or loss"]);
+      // C85: every column but Holding is numeric, in its header and in its cells.
+      const numeric = (cells: HTMLElement[]) => cells.map((cell) => cell.classList.contains("text-right"));
+      const table = screen.getByRole("table", { name: "Holdings" });
+      expect(numeric(within(table).getAllByRole("columnheader"))).toEqual([false, true, true, true, true, true, true]);
+      expect(numeric(within(rows()[0]).getAllByRole("cell"))).toEqual([false, true, true, true, true, true, true]);
       expect(cells(rows()[0])).toEqual(["PPPPPP Holdings", "260", "8 USD", "2,080.00 USD", "1,768.00 USD", "6.8 USD", "312.00 USD"]);
     });
 
