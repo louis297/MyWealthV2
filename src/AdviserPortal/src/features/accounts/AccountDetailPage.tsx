@@ -24,7 +24,6 @@ import { isCustodial } from "@/features/accounts/custodyRules";
 import { withdrawalStatusLabel } from "@/features/withdrawals/withdrawalLabels";
 import { useGetWithdrawalQuery } from "@/features/withdrawals/withdrawalsApi";
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
-import { useGetInstrumentsQuery } from "@/features/instruments/instrumentsApi";
 import {
   type RebalanceProposal,
   useAssignPortfolioMutation,
@@ -385,7 +384,6 @@ export function AccountHoldingsTab() {
   const targetPortfolio = useGetPortfolioQuery(assignment.data?.portfolioId ?? "", {
     skip: assignment.data?.status !== "Active",
   });
-  const catalog = useGetInstrumentsQuery(undefined, { skip: assignment.data?.status !== "Active" });
   const currencies = useGetCurrenciesQuery();
 
   if (!holdings.data) {
@@ -435,7 +433,6 @@ export function AccountHoldingsTab() {
     </Link>
   ) : null;
   const weights = new Map((targetPortfolio.data?.lines ?? []).map((line) => [line.instrumentId, line.targetWeight]));
-  const catalogById = new Map((catalog.data?.items ?? []).map((item) => [item.id, item]));
   const held = new Set(items.map((item) => item.instrumentId));
   const placesOf = (code: string) => currencies.data?.find((currency) => currency.code === code)?.decimalPlaces;
   const holdingRows = [
@@ -452,20 +449,18 @@ export function AccountHoldingsTab() {
     })),
     ...(targetPortfolio.data?.lines ?? [])
       .filter((line) => !held.has(line.instrumentId))
-      .map((line) => {
-        const instrument = catalogById.get(line.instrumentId);
-        return {
-          key: line.instrumentId,
-          symbol: instrument?.symbol ?? "—",
-          name: instrument?.name ?? "—",
-          quantity: "—",
-          reserved: 0,
-          unsettled: 0,
-          cost: "—",
-          costCurrency: "—",
-          target: String(line.targetWeight),
-        };
-      }),
+      // names-not-ids S2: a line names its instrument, a disabled one too.
+      .map((line) => ({
+        key: line.instrumentId,
+        symbol: line.symbol,
+        name: line.name,
+        quantity: "—",
+        reserved: 0,
+        unsettled: 0,
+        cost: "—",
+        costCurrency: "—",
+        target: String(line.targetWeight),
+      })),
   ];
 
   return (

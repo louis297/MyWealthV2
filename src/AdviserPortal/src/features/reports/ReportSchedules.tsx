@@ -72,10 +72,6 @@ export function ReportSchedules({
     return !filterId || item.reportId === filterId;
   });
 
-  function reportName(id: string) {
-    return reports.find((item) => item.id === id)?.name ?? id;
-  }
-
   function openForm(form: OpenForm) {
     setSaved(false);
     setOpen(form);
@@ -136,7 +132,7 @@ export function ReportSchedules({
                   const status = reportScheduleStatus(item.isActive);
                   return (
                     <TableRow key={item.id}>
-                      <TableCell>{reportName(item.reportId)}</TableCell>
+                      <TableCell>{item.reportName}</TableCell>
                       {forColumn ? (
                         <TableCell>{reportFor(reports.find((report) => report.id === item.reportId)?.scope ?? scope)}</TableCell>
                       ) : null}
@@ -287,7 +283,7 @@ function ScheduleForm({
       <p className="text-sm text-muted-foreground">Times are sent as chosen. The server interprets the schedule in UTC.</p>
       <Messages messages={messages} />
       {editing ? (
-        <p className="text-sm font-medium">{report?.name ?? editing.reportId}</p>
+        <p className="text-sm font-medium">{editing.reportName}</p>
       ) : (
         <SelectField
           id={fieldId("form-report")}

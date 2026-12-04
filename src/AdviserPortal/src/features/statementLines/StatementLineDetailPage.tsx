@@ -81,7 +81,10 @@ export function StatementLineDetailPage() {
   const credit = line.direction === "Credit";
   // D50: a receipt to be returned is reopened only while the bank was not asked yet.
   const returnAttempted = (line.returnPayment?.attempts ?? 0) > 0;
-  const accountName = account.data?.name ?? accountId ?? "";
+  // names-not-ids Decision 2: nothing while the name is read, the kind of the record when the read failed, and in a
+  // sentence "the account".
+  const accountName = account.data?.name;
+  const accountLink = account.isError ? "Account" : accountName;
 
   function failed(problem: unknown) {
     if (problemStatus(problem) === 409) {
@@ -215,7 +218,7 @@ export function StatementLineDetailPage() {
           {adjustSentence}{" "}
           {accountId ? (
             <Link to={`/accounts/${accountId}`} className={recordLinkClass}>
-              {accountName}
+              {accountName ?? "the account"}
             </Link>
           ) : null}
         </p>
@@ -231,12 +234,12 @@ export function StatementLineDetailPage() {
                 {line.match.accountId ? (
                   <DetailItem label="Account">
                     <Link to={`/accounts/${line.match.accountId}`} className={recordLinkClass}>
-                      {accountName}
+                      {accountLink}
                     </Link>
                   </DetailItem>
                 ) : null}
                 {line.match.customerId ? (
-                  <DetailItem label="Customer">{customer.data?.name ?? line.match.customerId}</DetailItem>
+                  <DetailItem label="Customer">{customer.isError ? "Customer" : customer.data?.name}</DetailItem>
                 ) : null}
                 {line.match.transactionId ? (
                   <DetailItem label="Transaction">
@@ -272,7 +275,7 @@ export function StatementLineDetailPage() {
           warning={dialog === "unmatch"
             ? line.match?.method === "Migration"
               ? "This takes the receipt out of the migration batch and puts it back in suspense."
-              : `This posts a reversal of the deposit on ${accountName}.`
+              : `This posts a reversal of the deposit on ${accountName ?? "the account"}.`
             : undefined}
           busy={noting}
           onConfirm={(note) => void onNote(dialog, note)}

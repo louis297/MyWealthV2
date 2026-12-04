@@ -83,7 +83,8 @@ export function AdjustmentDetailPage() {
             </DetailItem>
             <DetailItem label="Account">
               <Link to={`/accounts/${item.accountId}`} className={recordLinkClass}>
-                {account.data?.name ?? item.accountId}
+                {/* names-not-ids Decision 2 */}
+                {account.isError ? "Account" : account.data?.name}
               </Link>
             </DetailItem>
             <DetailItem label="Reason">{adjustmentReasonLabel(item.reason)}</DetailItem>

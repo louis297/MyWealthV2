@@ -386,6 +386,7 @@ describe("The reports of the firm in the tabs of /reports (D52, adviser-portal-p
   const bookSchedule = {
     id: "51515151-5151-5151-5151-515151515151",
     reportId: balancesReport.id,
+    reportName: balancesReport.name,
     parameters: { adviserId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa", includeClosedAccounts: false },
     cron: "0 9 * * *",
     isActive: true,
@@ -394,6 +395,7 @@ describe("The reports of the firm in the tabs of /reports (D52, adviser-portal-p
   const firmSchedule = {
     id: "52525252-5252-5252-5252-525252525252",
     reportId: bankReport.id,
+    reportName: bankReport.name,
     parameters: { clientMoneyAccountId: usdId },
     cron: "0 7 * * *",
     isActive: true,

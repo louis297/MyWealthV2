@@ -4,7 +4,6 @@ import { ConflictNotice, DetailGrid, DetailItem, Messages, Muted, Page, PageHead
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { useGetInstrumentsQuery } from "@/features/instruments/instrumentsApi";
 import { problemCode, staleRowVersion } from "@/shared/api/problem";
 import {
   portfolioStatusTone,
@@ -48,7 +47,6 @@ export function PortfolioDetailPage() {
   const { id } = useParams();
   const portfolio = useGetPortfolioQuery(id ?? "", { skip: !id });
   const assigned = useGetAssignedAccountsQuery(id ?? "", { skip: !id });
-  const instruments = useGetInstrumentsQuery();
   const [disablePortfolio] = useDisablePortfolioMutation();
   const [rebalancePortfolio] = useRebalancePortfolioMutation();
   const [messages, setMessages] = useState<string[]>([]);
@@ -132,7 +130,6 @@ export function PortfolioDetailPage() {
   }
 
   const data = portfolio.data;
-  const symbols = new Map((instruments.data?.items ?? []).map((item) => [item.id, item.symbol]));
 
   return (
     <Page>
@@ -178,7 +175,7 @@ export function PortfolioDetailPage() {
               <TableBody>
                 {data.lines.map((line) => (
                   <TableRow key={line.instrumentId}>
-                    <TableCell>{symbols.get(line.instrumentId) ?? line.instrumentId}</TableCell>
+                    <TableCell>{line.symbol}</TableCell>
                     <TableCell numeric>{String(line.targetWeight)}</TableCell>
                   </TableRow>
                 ))}
