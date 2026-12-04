@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatAmount, formatMoney } from "@/shared/format/money";
+import { formatMoney, formatNumber } from "@/shared/format/money";
 
 /** One day of a chart: its total and, for an incomplete day, the reason. */
 export type ChartPoint = { date: string; value: number; incomplete?: string | null };
@@ -48,10 +48,10 @@ export function ValueChart({
         <line x1={padLeft} y1={padTop} x2={padLeft} y2={height - padBottom} className="stroke-border" />
         <line x1={padLeft} y1={height - padBottom} x2={width - padRight} y2={height - padBottom} className="stroke-border" />
         <text x={padLeft - 6} y={padTop + 4} textAnchor="end" className="fill-muted-foreground text-[10px]">
-          {formatAmount(high, 0)}
+          {formatNumber(high, 0)}
         </text>
         <text x={padLeft - 6} y={height - padBottom} textAnchor="end" className="fill-muted-foreground text-[10px]">
-          {formatAmount(low, 0)}
+          {formatNumber(low, 0)}
         </text>
         <text x={padLeft} y={height - 8} className="fill-muted-foreground text-[10px]">
           {points[0]?.date}

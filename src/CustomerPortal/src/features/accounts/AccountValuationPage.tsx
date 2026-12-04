@@ -13,7 +13,7 @@ import {
 } from "@/features/accounts/accountsApi";
 import { custodyLabel, externalNote } from "@/features/accounts/custodyLabel";
 import { dayEndText, dayRefusal, pageDay, readsStored } from "@/features/accounts/valuationDay";
-import { formatAmount, formatMoney } from "@/shared/format/money";
+import { formatMoney, formatNumber } from "@/shared/format/money";
 import { addDays, lastFinalDay, utcDate } from "@/shared/time/days";
 import { cn } from "cn";
 
@@ -120,7 +120,7 @@ function Line({ item, day, currency }: { item: ValuationHolding; day: string; cu
         <p>{item.symbol}</p>
         <Under>{item.name}</Under>
       </TableCell>
-      <TableCell>{formatAmount(item.quantity)}</TableCell>
+      <TableCell>{formatNumber(item.quantity)}</TableCell>
       <TableCell>
         {item.price ? (
           <>
