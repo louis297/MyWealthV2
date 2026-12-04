@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-10
-last_updated: 2026-11-26
+last_updated: 2026-12-04
 related:
   - posting.md
   - holdings.md
@@ -198,7 +198,9 @@ Replaces the item shape in [posting.md](posting.md) §8.1, [buy-sell.md](buy-sel
   "cash": [
     {
       "accountId": "<account publicId>",
+      "accountName": "Joint brokerage",
       "customerId": "<customer publicId>",
+      "customerName": "Ned North",
       "amount": -1250.00,
       "currency": "NZD"
     }
@@ -206,8 +208,12 @@ Replaces the item shape in [posting.md](posting.md) §8.1, [buy-sell.md](buy-sel
   "security": [
     {
       "accountId": "<account publicId>",
+      "accountName": "Joint brokerage",
       "customerId": "<customer publicId>",
+      "customerName": "Ned North",
       "instrumentId": "<instrument publicId>",
+      "symbol": "BBB",
+      "instrumentName": "BBB Holdings",
       "quantity": 50,
       "cost": 750.00,
       "costCurrency": "USD"
@@ -219,6 +225,7 @@ Replaces the item shape in [posting.md](posting.md) §8.1, [buy-sell.md](buy-sel
 - Top-level `accountId` and `customerId` are removed.
 - `cash` is always an array (was an optional object). Security-only types return `cash: []`. Cash-only types return `security: []`.
 - Both arrays contain only legs the caller can see (R7).
+- Each leg carries the names beside the ids: `accountName` and `customerName`, and on a security leg `symbol` and `instrumentName` ([names-not-ids](../fixes/names-not-ids.md) S1). They are the names as stored at the read, so an Account renamed after the posting shows its new name. None is `null` or empty. A leg left out by R7 sends no name.
 - The Reverse-button rule is unchanged: hide when `reversedByTransactionId` is not null or `type` is `Reversal`.
 
 ### 8.2 Errors
@@ -231,7 +238,7 @@ Unchanged. A leg account outside the caller's scope → 404, not 403.
 
 Shape change only. No new page.
 
-- Adviser Portal: transactions list, transaction detail, account activity read `accountId` / `customerId` and amounts from the legs. Amount shown for an account row = the cash leg on that account.
+- Adviser Portal: transactions list, transaction detail, account activity read `accountId` / `customerId` and amounts from the legs. Amount shown for an account row = the cash leg on that account. The pages write the names of the legs (`accountName`, `customerName`, `symbol`), not the ids ([names-not-ids](../fixes/names-not-ids.md)).
 - Customer Portal: account activity (`GET /transactions?accountId=`) reads the same shape.
 - Create forms are unchanged.
 
@@ -302,3 +309,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-17 | [custody-modes.md](custody-modes.md) | R2: one custody mode per Transaction. R21: server `bookedAt` on Custodial accounts |
 | 2026-11-24 | [in-kind-transfers.md](in-kind-transfers.md) | §12: what "in-kind transfer" still leaves open |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
+| 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | §8.1: `accountName`, `customerName`, `symbol` and `instrumentName` on the legs (S1). §9: the pages read the names from the legs |

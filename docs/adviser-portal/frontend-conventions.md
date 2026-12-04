@@ -47,6 +47,8 @@ Feature code lives under `features/<name>/` (`session`, then `profile`, `custome
 - The browser holds the BFF session cookie only. Access and refresh tokens must not live in Redux, `sessionStorage`, or `localStorage`.
 - After `me`, if `tenantCode` is set, load `GET /api/tenants/by-code/{tenantCode}` into the store for the shell Name. Do not expect `tenantName` on `/users/me`. SystemAdmin has no tenantCode; do not call that route.
 - Resource ids in the UI are PublicId values only.
+- No PublicId as the text of a page: not as the text of a link, of a cell, of a field or of a sentence. An id stays in an address, in a key and in the body of a request. One exception: the detail page of a record may show the record's own id, labelled "Id". No list shows an id ([names-not-ids](../fixes/names-not-ids.md) Decision 1).
+- A name that is not known: while its read is in flight the page writes nothing in its place; when the read failed, or the name is not on the item, it writes the kind of the record in words ("Account", "Customer", "Instrument", "Report"), as a link where the name would have been one. `name ?? id` is not written in feature code. A list does not read a name per row: the read sends it beside the id (Decision 2, 3).
 - Do not put a password field on this app that **issues tokens**. Create-person and profile-change password fields are allowed.
 
 ## API

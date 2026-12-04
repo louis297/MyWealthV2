@@ -74,7 +74,7 @@ Session remains the BFF cookie. All API calls go through `/api`. The BFF proxies
 | --- | --- | --- |
 | `/portfolios` | TenantAdmin, Adviser | List of portfolios. Create button. |
 | `/portfolios/new` | TenantAdmin, Adviser | Create form. |
-| `/portfolios/:id` | TenantAdmin, Adviser | The page of a portfolio, which is read ([adviser-portal-page-structure.md](adviser-portal-page-structure.md) PS31): the base currency, the status, the target lines as a table (Instrument, Weight). Assigned accounts with last rebalance status. Bulk rebalance. Edit and Disable in the heading. |
+| `/portfolios/:id` | TenantAdmin, Adviser | The page of a portfolio, which is read ([adviser-portal-page-structure.md](adviser-portal-page-structure.md) PS31): the base currency, the status, the target lines as a table (Instrument, Weight), the Instrument cell being the `symbol` of the line ([names-not-ids](../fixes/names-not-ids.md) S2; the page does not read `GET /instruments` for it). Assigned accounts with last rebalance status. Bulk rebalance. Edit and Disable in the heading. |
 | `/portfolios/:id/edit` | TenantAdmin, Adviser | The form of the name and the target lines. It returns to `/portfolios/:id`. |
 | Account detail (existing) | TenantAdmin, Adviser | Assign / Unassign / Manual rebalance. Current assignment summary. Trade lock indicator. |
 
@@ -181,7 +181,7 @@ None. Decisions recorded below.
 - **Account rebalance**: an assigned account shows Rebalance. It calls `POST /accounts/{id}/rebalance` so a later cash transfer can be invested. A `Failed` rebalance is retried with the same button.
 - **Confirmation before weight change**: a simple confirmation dialog. Copy: "This will propose a rebalance for every account assigned to this portfolio. Nothing is traded until each proposal is confirmed. Continue?" After a 202 the page says "Proposals queued." Confirm proceeds; Cancel aborts.
 - **202 job progress**: manual page refresh only. Same pattern as report generation. No polling or progress bar in this cut.
-- **Current vs target on account detail**: show both. Prefer a side-by-side table (Current | Target) on the account holdings section when an Active assignment exists. Stack vertically on narrow screens.
+- **Current vs target on account detail**: show both. Prefer a side-by-side table (Current | Target) on the account holdings section when an Active assignment exists. Stack vertically on narrow screens. A target line the account does not hold reads its symbol and name from the line (`symbol`, `name`), so a disabled instrument is named ([names-not-ids](../fixes/names-not-ids.md)).
 - **BFF allow-list**: `/portfolios` and `/rebalances` ([bff-adviser-portal.md](../features/bff-adviser-portal.md) §8.3).
 - **Empty states and validation wording**: see the short list below. Use these exact strings for the first version.
 
@@ -214,3 +214,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-26 | — | The amendments became the sections above. No behaviour changed |
 | 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | Page pass: the status of a portfolio is a status badge with its tone |
 | 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Routes, P3, P5, P7, P12, Page structure: the portfolio page is read, with its form at `/portfolios/:id/edit`; the Portfolio block of the account page is on the tab Settings |
+| 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | Routes: the Instrument cell of `/portfolios/:id` is the line's symbol. Layout, current vs target: a target line not held is named from the line |

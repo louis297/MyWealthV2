@@ -59,7 +59,7 @@ Minimal API, TypedResults, endpoints dispatch MediatR only. Paths are kebab-case
 
 | Topic | Convention |
 | --- | --- |
-| Resource id | Paths and JSON use `PublicId` only. Internal `int` keys never appear in routes or JSON. Create response `{ id }` is the PublicId |
+| Resource id | Paths and JSON use `PublicId` only. Internal `int` keys never appear in routes or JSON. Create response `{ id }` is the PublicId. A read that lists rows of several owners sends the name beside the id (`customerName` beside `customerId`), as stored at the read, so a page shows the name without one call per row ([fixes/names-not-ids.md](fixes/names-not-ids.md) Decision 3) |
 | Currency | Three-letter upper-case ISO code, not an enum |
 | Instants | A request instant (`DateTimeOffset`, for example `bookedAt`) carries `Z` or an offset; the server converts it to UTC. No offset → 400 (§4). Every response instant is UTC with `Z`: `yyyy-MM-ddTHH:mm:ssZ`, with fraction digits only when not zero. Date-only values (`rateAsOfDate`, report `from` / `to`) are `yyyy-MM-dd` and carry no zone. See [fixes/utc-instants.md](fixes/utc-instants.md) |
 | Login key | Non-SystemAdmin must send tenantCode on the **hosted login** page, not in a resource-API body |
@@ -1005,3 +1005,4 @@ One row per change. The text of each change is in git (`git log -p -- docs/api-d
 | 2026-12-03 | Fold of the net-worth breakdowns (§6, §7.18): `folded` on each entry of `byCustomer`, `byAccountType` and `byCustodyMode` and on each item of `topHoldings` of the two net-worth reads; `topHoldings` ranked by its value in the reporting currency and cut to 10 ([features/net-worth-breakdown-fold.md](features/net-worth-breakdown-fold.md)). No route, parameter, permission or problem code |
 | 2026-12-03 | Accounts list filters (§6, §7.6): `customerName` on the account item of `GET /accounts` and `GET /accounts/{id}`; the `status` filter (`Open` / `Closed`, 400 `errors.Status`); `search` also matches the Customer's name; the complete order of the list ([features/accounts-list-filters.md](features/accounts-list-filters.md)) |
 | 2026-12-04 | Runs and schedules of one Customer (§7.8): an optional `customerId` on `GET /reports/executions` and `GET /reports/schedules` (reports R18, with [adviser-portal/adviser-portal-page-structure.md](adviser-portal/adviser-portal-page-structure.md)) |
+| 2026-12-04 | Names beside the ids (§2, §7.7, §7.8, portfolios): `accountName`, `customerName`, `symbol` and `instrumentName` on the legs of the Transaction item; `symbol` and `name` on a portfolio line; `reportName` on a report execution and a report schedule ([fixes/names-not-ids.md](fixes/names-not-ids.md)). No route, parameter, permission or problem code |

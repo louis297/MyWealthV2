@@ -366,6 +366,7 @@ Manual request omits `cron` / `isActive`. A schedule create or update requires b
 {
   "id": "uuid",
   "reportId": "uuid",
+  "reportName": "Customer Transactions Report",
   "parameters": { },
   "cron": "0 9 1 * *",
   "isActive": true,
@@ -373,7 +374,7 @@ Manual request omits `cron` / `isActive`. A schedule create or update requires b
 }
 ```
 
-`parameters` is the stored snapshot object. Active and disabled schedules are both listed. There is no DELETE. Optional `customerId` keeps the schedules whose `parameters.customerId` is that Customer, inside what the caller can see; an id the caller cannot see gives an empty list, and a value that is not a GUID is 400 (R18).
+`parameters` is the stored snapshot object. `reportName` is the `Name` of the report as stored at the read, whether or not the report is still active or granted to the tenant ([names-not-ids](../fixes/names-not-ids.md) S3); the same holds for `reportName` on an execution. Active and disabled schedules are both listed. There is no DELETE. Optional `customerId` keeps the schedules whose `parameters.customerId` is that Customer, inside what the caller can see; an id the caller cannot see gives an empty list, and a value that is not a GUID is 400 (R18).
 
 `GET /reports/executions` returns `{ items, page, pageSize, totalCount }`. `page` defaults to 1. `pageSize` defaults to 20 and the maximum is 100. A `page` or `pageSize` outside 1..100 is 400. Optional `scope` is `Customer` or `Book`, the same rule as `GET /reports`. Optional `reportId` filters to one report after the caller scope filter; `totalCount` counts the filtered set. Optional `customerId` keeps the executions whose snapshot `customerId` is that Customer, after the caller scope filter and before paging; an id the caller cannot see gives an empty list, and a value that is not a GUID is 400 (R18). Sort is `created` descending, then id descending. A page past the end returns an empty `items` array and the same `totalCount`. Revoking a grant leaves the execution rows on this list.
 
@@ -383,6 +384,7 @@ Each item is:
 {
   "id": "uuid",
   "reportId": "uuid",
+  "reportName": "Customer Transactions Report",
   "status": "Queued",
   "triggerKind": "Manual",
   "created": "2026-10-16T08:30:00Z",
@@ -578,3 +580,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [income-summary.md](income-summary.md) | Intro, §6, §6.1, §7.1, §9.2c, §10, §12: a fifth report `customer-income-summary`, scope `Customer`, manual only, script `0063`, five demo grants; the tax year form serves two reports |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | §9.1: a `Fee` Transaction in the Customer Transactions Report |
 | 2026-12-04 | [../adviser-portal/adviser-portal-page-structure.md](../adviser-portal/adviser-portal-page-structure.md) | R18, §8, §8.1, §10: an optional `customerId` on `GET /reports/executions` and `GET /reports/schedules`. §10: the Reports page and the reports of a Customer in three views, by that file |
+| 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | §8.1: `reportName` on a schedule and on an execution |

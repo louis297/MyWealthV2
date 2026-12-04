@@ -1,6 +1,6 @@
 ---
 title: Fix - Names in place of PublicIds on the Adviser Portal pages
-status: review
+status: accepted
 language: en
 created: 2026-12-04
 updated: 2026-12-04
@@ -23,7 +23,7 @@ related:
 
 # Fix: Names in place of PublicIds on the Adviser Portal pages
 
-Status: review (2026-12-04). Not a build contract until it is accepted.
+Status: accepted (2026-12-04). Build contract. Not landed.
 
 Some pages of the Adviser Portal write a PublicId where the reader needs a name. The Transactions list is the plainest case: its Account and Customer columns are two columns of GUIDs. This fix gives the portal one rule about ids on a page, adds a name beside the id on three reads of `webapi`, and changes the pages that break the rule.
 
@@ -39,7 +39,7 @@ No script, no new route, no new policy, no new BFF prefix. The three server chan
 | --- | --- | --- | --- |
 | P1 | `/transactions` | The Account column and the Customer column write the PublicId of each leg account and of its Customer, as the text of the link | A leg of the transaction item carries `accountId` and `customerId` and no name ([leg-accounts](../features/leg-accounts.md) §8.1). The row of `/transactions` in [adviser-portal-dashboard](../adviser-portal/adviser-portal-dashboard.md) says the columns "list every visible leg account and its Customer" and does not say how |
 | P2 | `/transactions/:id` | The tables "Cash legs" and "Security legs" write the PublicId of the Account in the column Account. The Customer is not shown | The same item |
-| P3 | `/transactions`, `/transactions/:id` | The instrument of a security leg is not shown. The Security column of the list reads `50 USD 750.00`; the table "Security legs" has Account, Quantity, Cost and Currency. The page of a `Buy` entered by hand does not say what was bought | A security leg carries `instrumentId` and no symbol. No id is on the screen here, but the cause is the same as P1 |
+| P3 | `/transactions`, `/transactions/:id` | The instrument of a security leg is not shown. The Security column of the list reads `50 750.00 USD`; the table "Security legs" has Account, Quantity, Cost and Currency. The page of a `Buy` entered by hand does not say what was bought | A security leg carries `instrumentId` and no symbol. No id is on the screen here, but the cause is the same as P1 |
 | P4 | `/transactions` | The filters "Account" and "Customer" are text fields that take a PublicId. No page links to `/transactions?accountId=` or `?customerId=`, so the one way to filter is to copy an id out of the address of another page. A chosen filter shows the GUID in the field | Listed in [adviser-portal-page-structure](../adviser-portal/adviser-portal-page-structure.md) "Found while reading" as the work of a cut of its own |
 
 ### An id where the record has no name
@@ -90,7 +90,7 @@ Each field is on a read only. A write answers `{ id }` as today, and the page re
 
 | Page | Change |
 | --- | --- |
-| `/transactions`, columns | **Account**: one link per distinct visible leg account, in leg order as today, with `accountName` as its text. **Customer**: one link per distinct Customer, with `customerName`. **Security**: each leg reads `<symbol> <quantity> <cost>`, for example `BBB 50 USD 750.00`; the quantity and the cost are written as today (page pass PP6) |
+| `/transactions`, columns | **Account**: one link per distinct visible leg account, in leg order as today, with `accountName` as its text. **Customer**: one link per distinct Customer, with `customerName`. **Security**: each leg reads `<symbol> <quantity> <cost>`, for example `BBB 50 750.00 USD`; the quantity and the cost are written as today (page pass PP6), the cost as an amount then its currency |
 | `/transactions/:id`, the two tables | "Cash legs": the Account column links `accountName`; a new column **Customer** after it links `customerName` to `/customers/:id`. "Security legs": the same two columns, then a new column **Instrument** with the symbol and, under it in the muted small text, the instrument's name. The other columns stay |
 | `/transactions/:id`, the id | Stays, by the exception of Decision 1. It moves to the end of the card as an item "Id" |
 | `/transactions`, the filters | See "The filters of the Transactions list" |
@@ -105,11 +105,11 @@ Each field is on a read only. A write answers `{ id }` as today, and the page re
 
 The two filters keep their labels, their widths (`long`) and their place in the address: `accountId` and `customerId` are still PublicIds there, so a kept link works as before.
 
-- **Customer.** A field with a `listbox` under it, the form of the Instrument field of Place order ([adviser-portal-place-order](../adviser-portal/adviser-portal-place-order.md) PO3). 300 ms after the last key, with text that is not empty, the page calls `GET /users/customers?search=<text>&pageSize=10` and lists the Customers by name, the disabled ones too: a disabled Customer has Transactions. The delay and the read are those of the Customer search of the internal transfer form, which lists the enabled ones only. A press on a row sets `customerId` in the address and writes the name in the field. A TenantAdmin finds every Customer of the firm, an Adviser those of their book, by the scope of the read.
+- **Customer.** A field with a `listbox` under it, drawn as the Instrument field of Place order ([adviser-portal-place-order](../adviser-portal/adviser-portal-place-order.md) PO3). That field filters a list the page already holds; this one reads the server. 300 ms after the last key, with text that is not empty, the page calls `GET /users/customers?search=<text>&pageSize=10` and lists the Customers by name, the disabled ones too: a disabled Customer has Transactions. The delay and the read are those of the Customer search of the internal transfer form, which lists the enabled ones only. A press on a row sets `customerId` in the address and writes the name in the field. A TenantAdmin finds every Customer of the firm, an Adviser those of their book, by the scope of the read.
 - **Account.** The same form, with `GET /accounts?search=<text>&pageSize=10` ([accounts-list-filters](../features/accounts-list-filters.md) R5), of every status, and with `customerId=` when a Customer is chosen. A row shows the account's name, the Customer's name and the currency. A press sets `accountId`.
 - **Clearing.** Emptying a field removes its parameter. The page goes back to page 1, as today.
 - **A page opened with an id in its address.** The field shows the name, read by `GET /accounts/{id}` or `GET /users/customers/{id}`. While that read is in flight the field is empty. A 404 shows "Not found" in place of the table, as today.
-- **No id in a field.** A GUID typed or pasted into a field is text to search by, as any other. The Account search finds an account by its id (R5); the Customer search does not.
+- **No id in a field.** A GUID typed or pasted into a field is text to search by, as any other. The Account search finds an account by its id (R5), and the Customer search a Customer by theirs (`GetCustomers`).
 
 ### Where each rule lives
 
@@ -128,7 +128,7 @@ The two filters keep their labels, their widths (`long`) and their place in the 
 - The Customer Portal pages. The item of S1 reaches them with the new fields. The same search found no id written as text in the Customer Portal, and no page of it changes.
 - The Back Office. See "Found while reading".
 - The parameters of a run or a schedule in words. A run of the Adviser Balances Report does not say which Adviser, and one of the Bank Reconciliation Report does not say which client money account. No id is shown; the cell is empty.
-- A search by the Customer's email or id in the Account filter, and a search by id in the Customer filter.
+- A search by the Customer's email or id in the Account filter.
 - A test that reads the source of the feature code for an id written as text, in the way "No colour in feature code" is checked. An id reaches the page through too many forms for a pattern to find them.
 
 ## Behaviours
@@ -163,7 +163,7 @@ Functional, in the Reports partition:
 Portal tests, `TransactionsListPage.test.tsx` and `TransactionDetailPage.test.tsx`:
 
 - A row with two leg accounts of two Customers: two links in each column, by name, to `/accounts/:id` and `/customers/:id`. No cell of the table holds a GUID.
-- A `Buy`: the Security cell reads `BBB 50 USD 750.00`.
+- A `Buy`: the Security cell reads `BBB 50 750.00 USD`.
 - The transaction page of the same `Buy`: the Account, Customer and Instrument cells of both tables; the item "Id" is the last of the card.
 
 ### B5. The filters of the Transactions list (P4)

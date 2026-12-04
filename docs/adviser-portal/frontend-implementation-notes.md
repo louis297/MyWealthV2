@@ -4,7 +4,7 @@ status: review
 phase: 1
 language: en
 created: 2026-09-14
-updated: 2026-12-03
+updated: 2026-12-04
 related:
   - README.md
   - adviser-portal.md
@@ -365,7 +365,7 @@ Repository must build after each commit. Do not mix IdentityHost or `tenants.rea
 | 13.10 | Create password: two boxes, no echo after 201 |
 | 13.11 | Prev / next pager; pageSize fixed at 20 |
 | 13.13 | Confirm disable; do not confirm enable |
-| 13.14 | PublicId on detail only |
+| 13.14 | PublicId on detail only: the record's own id, labelled "Id", on its own page; no other id is written as text ([frontend-conventions](frontend-conventions.md), "Session"; [names-not-ids](../fixes/names-not-ids.md) Decision 1) |
 | 13.15 | `created` as `yyyy-mm-dd` |
 | 13.16 | No toast library; 204 has no “Saved” toast |
 | 13.17 | Stay on a 404 URL with “Not found” |
