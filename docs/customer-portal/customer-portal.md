@@ -4,7 +4,7 @@ status: accepted
 phase: 3
 language: en
 created: 2026-11-02
-updated: 2026-12-03
+updated: 2026-12-05
 related:
   - README.md
   - ../adviser-portal/frontend-conventions.md
@@ -44,6 +44,8 @@ related:
   - ../features/advisory-fee-accrual.md
   - ../features/advisory-fee-collection.md
   - ../features/advisory-fee-at-closure.md
+  - customer-portal-look.md
+  - ../features/net-worth-breakdown-fold.md
 ---
 
 # Customer Portal
@@ -78,12 +80,13 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 
 - Role-filtered shell. Default home = `/dashboard`.
 - Profile: `PUT /users/me`, `PUT /users/me/password`.
-- Dashboard: own current net worth (per-currency totals, byAccountType, topHoldings). Reuse `GET /users/customers/{id}/net-worth` or `GET /net-worth` (self).
+- Dashboard: own current net worth: a net worth card with the total in the reporting currency and its two parts, held on platform and held elsewhere; By currency, Top holdings and By account type, each with a value in the reporting currency. Reuse `GET /users/customers/{id}/net-worth` or `GET /net-worth` (self). See [Look](#look).
 - Accounts: list of own accounts (`GET /accounts`). Detail (`GET /accounts/{id}`) shows cash balance, holdings (`GET /accounts/{id}/holdings`), and activity (`GET /transactions?accountId=`).
 - Advisory fee on the page of an account held on the platform: the fee owed in the cash figures, the rates now and later, the fee so far, the charges, the activity row of a fee and the fee an account closure took. See [Advisory fees](#advisory-fees).
 - Value on a day: the cash, each holding with its price, value, cost, average cost and gain or loss, and the total of one day of an own account. See [Value on a day](#value-on-a-day).
 - Reports: list Customer-scoped reports granted to the tenant and active (`GET /reports?scope=Customer`). Generate now (`POST /reports/request` with `customerId` = self). History of own executions (`GET /reports/executions?scope=Customer`). Download PDF when status is `Succeeded`. Poll until terminal. No SignalR.
 - After `/users/me`, the shell may show the person’s name. Firm name is optional (Customer has no `tenants.read` in this slice).
+- The look of the portal: theme tokens, the heading face, the measures of the shared components, the tone of each status and the form of an amount. See [Look](#look).
 
 **Out**
 
@@ -107,7 +110,7 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 | --- | --- | --- |
 | `/bff/login` | BFF, not React | Challenge. `returnUrl` is an in-app path. |
 | `/` | Customer | Redirect `/dashboard`. |
-| `/dashboard` | Customer | Own net worth. Widgets: per-currency totals, byAccountType, topHoldings in the order sent, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11). |
+| `/dashboard` | Customer | Own net worth: the net worth card with its two parts, the chart of C45, By currency and Top holdings side by side, and By account type ([customer-portal-look](customer-portal-look.md), "The Dashboard"). Top holdings in the order sent, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11). |
 | `/accounts` | Customer | List of own accounts. |
 | `/accounts/:id` | Customer | Read-only detail: cash balance, holdings, activity, and on an account held on the platform the advisory fee ([Advisory fees](#advisory-fees)). Activity shows the amount of the cash leg on this account (the sum of its `Principal` and `Fee` legs when a trade has a fee, [features/trade-fees.md](../features/trade-fees.md) R22). An `InternalTransfer` is labelled "Transfer"; no counterparty is shown ([internal-transfers](../features/internal-transfers.md) §9). An `FxConversion` is labelled "Currency exchange" on each of the Customer's two Accounts, with that Account's leg and the rate line ([fx-conversions](../features/fx-conversions.md) §9). |
 | `/accounts/:id/valuation` | Customer | Read only: the value of one day of an own account. Query `date` (`yyyy-MM-dd`). See [Value on a day](#value-on-a-day). |
@@ -204,9 +207,9 @@ Requires the BFF and the backend prerequisites above. Do not re-test Adviser Por
 | Id | Given | When | Then |
 | --- | --- | --- | --- |
 | C1 | Customer, no session | Open `/dashboard` | Authorize → hosted login → BFF callback → land on `/dashboard`. No React password page. |
-| C2 | Same session as C1 | Shell | Nav: Dashboard, Accounts, Reports, Profile. Name from `/users/me`. |
+| C2 | Same session as C1 | Shell | Nav: Dashboard, Accounts, Reports, Profile, with no group label (C73). Name from `/users/me`. |
 | C3 | TenantAdmin / Adviser / SystemAdmin + correct password | Hosted login for this client | No authorization code. Portal never stores that session. |
-| C4 | Customer | Dashboard | Per-currency net worth and the self breakdowns. Closed accounts excluded. The top holdings are listed in the order sent: the largest value in the reporting currency first, the holdings that are not converted last, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11). |
+| C4 | Customer | Dashboard | Per-currency net worth and the self breakdowns, as the tables By currency, Top holdings and By account type of C79–C81. Closed accounts excluded. The top holdings are listed in the order sent: the largest value in the reporting currency first, the holdings that are not converted last, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11), with that value in the column "In NZD" (C80). |
 | C5 | Customer | Accounts list | Only own accounts. Click through to detail shows cash, holdings, activity. |
 | C6 | Customer | Open another customer’s account id | “Not found” on that URL. Not 403. |
 | C7 | Customer | Reports page | Only Customer-scoped granted + active reports. Generate sets `customerId` to self. History shows only own executions. Download when Succeeded. |
@@ -224,12 +227,12 @@ Field rules: [account-custody-mode](../features/account-custody-mode.md).
 
 The account item from `GET /accounts` and `GET /accounts/{id}` gains `custodyMode` (`External` / `Custodial`). The Customer already receives it with `accounts.read`; no backend grant changes.
 
-- `/accounts` and `/accounts/:id`: show "Custody" next to "Type".
+- `/accounts/:id`: show "Custody" next to "Type". `/accounts` shows it in the title of each group (C16); its table has no Custody column (C83).
 - The text is a label, not the enum name: `External` → "Held elsewhere", `Custodial` → "Held on platform". A value the portal does not know is shown as received.
 
 | Id | Given | When | Then |
 | --- | --- | --- | --- |
-| C13 | Customer with an External account | Accounts list and account page | "Custody" shows "Held elsewhere" next to the account type. |
+| C13 | Customer with an External account | Accounts list and account page | The account page: "Custody" shows "Held elsewhere" next to the account type. The accounts list: the account is in the group "Held elsewhere" (C16), with no Custody column (C83). |
 
 ---
 
@@ -248,9 +251,9 @@ The note, used word for word wherever it appears (the same sentence is in the Cu
 
 | Id | Given | When | Then |
 | --- | --- | --- | --- |
-| C14 | Customer with a Custodial and an External account | Dashboard | Below the per-currency totals and above "By account type", a section "Held on platform and elsewhere" with a "Held on platform" row and a "Held elsewhere" row, each listing `assets.total` per currency from `byCustodyMode`. The note is under the "Held elsewhere" row. |
-| C15 | Customer with accounts of one custody mode only | Dashboard | Only that row is shown; the note only with "Held elsewhere". No accounts → the section shows "No balances." |
-| C16 | Customer | Accounts list | Two groups, "Held on platform" first, then "Held elsewhere", from the two filtered requests. A group with no accounts is not shown; both empty → "No accounts.". The note is under the "Held elsewhere" heading. The table columns are unchanged (C13). |
+| C14 | Customer with a Custodial and an External account | Dashboard | The net worth card has a "Held on platform" line and a "Held elsewhere" line, each with the value of its entry of `byCustodyMode` in the reporting currency, its share and its amounts per currency (C77). The note is under the amounts of the "Held elsewhere" line. There is no section "Held on platform and elsewhere". |
+| C15 | Customer with accounts of one custody mode only | Dashboard | Only that line of the card is shown, with no parts bar; the note only with "Held elsewhere". No accounts → the card shows "0.00 NZD" and "No balances.", with no line (C76, C77). |
+| C16 | Customer | Accounts list | Two groups, "Held on platform" first, then "Held elsewhere", from the two filtered requests. A group with no accounts is not shown; both empty → "No accounts.". The note is under the "Held elsewhere" heading. The table columns are Name, Type, Currency, Cash balance and Status (C83). |
 | C17 | Customer | Account page | An External account shows the note under the "Custody" field. A Custodial account shows no note. |
 
 ---
@@ -295,9 +298,9 @@ Field rules: [withdrawals](../features/withdrawals.md). New calls: `GET /nominat
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
-| C22 | Customer with nominated bank accounts | Profile page | A "Bank accounts" section lists Pending and Verified rows: Bank, Account name, Account number, Currency, and "Verified" or "Being checked". No add or remove control. "To change your bank accounts, contact your adviser." |
-| C23 | Customer with a Custodial account | Account page | Under the cash balance: "Available to withdraw" with `availableCash`, and when `reservedCash` is not 0, "Withdrawals in progress" with it. Since C33 the row shows `withdrawableCash`; an advisory fee owed is a row of its own with a line under "Available to withdraw" (C61). |
-| C24 | Customer with withdrawals on a Custodial account | Account page | A "Withdrawals" section lists open withdrawals and those of the last 90 days: Requested, Amount, To (****8900), Status ("Waiting for approval", "Approved", "Sent to bank", "Paid", "Rejected", "Cancelled", "Bank refused", "Returned by bank"). No action. No memo or note. |
+| C22 | Customer with nominated bank accounts | Profile page | A "Bank accounts" section lists Pending and Verified rows: Bank, Account name, Account number, Currency, and "Verified" or "Being checked", a status badge with its tone (C84). No add or remove control. "To change your bank accounts, contact your adviser." |
+| C23 | Customer with a Custodial account | Account page | Under the cash balance: "Available to withdraw" with `availableCash`, each amount by `formatMoney` (C86), and when `reservedCash` is not 0, "Withdrawals in progress" with it. Since C33 the row shows `withdrawableCash`; an advisory fee owed is a row of its own with a line under "Available to withdraw" (C61). |
+| C24 | Customer with withdrawals on a Custodial account | Account page | A "Withdrawals" section lists open withdrawals and those of the last 90 days: Requested, Amount, To (****8900), Status ("Waiting for approval", "Approved", "Sent to bank", "Paid", "Rejected", "Cancelled", "Bank refused", "Returned by bank"), a status badge with its tone (C84). The Amount is numeric (C85). No action. No memo or note. |
 | C25 | Customer with a payout on a Custodial account | Account page activity | The row is labelled "Withdrawal" instead of the `TransferOut` label and shows "Value date <date>" under it. Its Reversal stays "Reversal". A `TransferOut` without `payment` keeps today's label. |
 
 ---
@@ -341,8 +344,8 @@ Field rules: [orders](../features/orders.md). The Customer Portal reads the Cust
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
-| C32 | A Customer with an open order | Account page | An "Orders" block from `GET /orders?accountId=` lists open orders and those that ended in the last 30 days: "Buy 10 ACME.SIM", the status label of D71 in the Customer's words (Placed and Working "With the broker", PartlyFilled "Partly filled (4 of 10)", Filled "Done", Cancelled "Cancelled", Rejected "Not accepted", Expired "Expired") and the placed date. No action. |
-| C33 | A Custodial account with unsettled or reserved cash | Account page cash block | "Cash", "Reserved" (when not 0), "Advisory fee owed" (when above 0; C61), "From sales, not settled yet" (when not 0) and "Available to withdraw" from `withdrawableCash`. |
+| C32 | A Customer with an open order | Account page | An "Orders" block from `GET /orders?accountId=` lists open orders and those that ended in the last 30 days: "Buy 10 ACME.SIM", the status label of D71 in the Customer's words (Placed and Working "With the broker", PartlyFilled "Partly filled (4 of 10)", Filled "Done", Cancelled "Cancelled", Rejected "Not accepted", Expired "Expired"), a status badge with its tone (C84), and the placed date. No action. |
+| C33 | A Custodial account with unsettled or reserved cash | Account page cash block | "Cash", "Reserved" (when not 0), "Advisory fee owed" (when above 0; C61), "From sales, not settled yet" (when not 0) and "Available to withdraw" from `withdrawableCash`, each amount by `formatMoney` (C86). |
 | C34 | A Customer with a fill | Account page activity | The row is labelled "Bought 4 ACME.SIM at 100.12" or "Sold …", with the trade date, "Settles 25 Nov" or "Settled", and the contract note. A trade that is not a fill keeps today's row. |
 | C35 | A holding with a reserved quantity | Holdings | "<n> reserved for a sell order" under the quantity. |
 
@@ -384,7 +387,7 @@ Field rules: [in-kind-transfers](../features/in-kind-transfers.md). The Customer
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
-| C39 | A Customer with an in-kind transfer | Account page | A "Transfers" block from `GET /in-kind-transfers?accountId=` lists open transfers and those that ended in the last 30 days: "100 ACME.SIM from Harbour Brokers" or "… to Harbour Brokers", the status in the Customer's words (Requested "Being checked", Approved and Sent "On its way", Completed "Done", Rejected "Not accepted", Cancelled "Cancelled", Failed and SetAside "Not completed") and the requested date. No action. |
+| C39 | A Customer with an in-kind transfer | Account page | A "Transfers" block from `GET /in-kind-transfers?accountId=` lists open transfers and those that ended in the last 30 days: "100 ACME.SIM from Harbour Brokers" or "… to Harbour Brokers", the status in the Customer's words (Requested "Being checked", Approved and Sent "On its way", Completed "Done", Rejected "Not accepted", Cancelled "Cancelled", Failed and SetAside "Not completed"), a status badge with its tone (C84), and the requested date. No action. |
 | C40 | A Customer with a Transaction that has `inKindTransfer` | Account page activity | A `StockIn` row is labelled "Shares transferred in" and a `StockOut` row "Shares transferred out", each with "100 ACME.SIM, Harbour Brokers" under it. A Transaction without `inKindTransfer` keeps today's labels. |
 | C41 | A holding with a reserved or unsettled quantity | Holdings | "<n> reserved" under the quantity now also covers a transfer out ("reserved for a sale or a transfer"); "<n> not settled yet" when the unsettled quantity is above 0. |
 
@@ -406,8 +409,8 @@ Field rules: [valuation-history](../features/valuation-history.md). No new BFF p
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
-| C45 | Customer with a Custodial account | Dashboard | Under "Held on platform and elsewhere" (C14), a chart "Held on platform over time" from `GET /net-worth/funds-under-management` (self scope), 90 days, with the choice of 1 year. Above it: "In <reportingCurrency>, at each day's exchange rate. The latest two days are added once their prices are final." An incomplete day's point says "Some holdings could not be valued on this day." No Custodial account in the range → the chart is not shown. External accounts are not in it, and the "Held elsewhere" note (C14) is not repeated. |
-| C46 | Customer | Dashboard | Under the per-currency totals, "Total in <folded.currency>: <folded.total> at today's exchange rates", as D108, with "Not counted: <currency>" when a line is not folded. With one currency only, which is the reporting currency, the line is not shown. |
+| C45 | Customer with a Custodial account | Dashboard | Under the net worth card (C76), in a card of its own (C78), a chart "Held on platform over time" from `GET /net-worth/funds-under-management` (self scope), 90 days, with the choice of 1 year. Above it: "In <reportingCurrency>, at each day's exchange rate. The latest two days are added once their prices are final." An incomplete day's point says "Some holdings could not be valued on this day." No Custodial account in the range → the chart is not shown. External accounts are not in it, and the "Held elsewhere" note (C14) is not repeated. |
+| C46 | Customer | Dashboard | `folded.total` is the key figure "Your net worth" of the net worth card, with "In <folded.currency>, at today's exchange rates." under it and "Not counted: <currency> (<reason>)" when a line is not folded (C76). With one currency only, which is the reporting currency, the note about exchange rates is not shown (C82). There is no line "Total in …". |
 | C47 | Customer with a Custodial account | Account page | The chart of D109, with the Customer's words for an incomplete day ("Some holdings could not be valued on this day.") and "Not valued yet. The first value appears two days after the account was opened." An External account: C59. Each date of the "Show figures" table links to that day (C53). |
 
 ---
@@ -449,8 +452,8 @@ Route: `/accounts/:id/valuation`, Customer, read only: the value of one day of a
 | --- | --- | --- | --- |
 | C53 | A Customer | Account page | A link "Value on a day" at the Holdings heading, on a Custodial and an External account, Open or Closed, opens `/accounts/:id/valuation`. In the "Show figures" table of the chart (C47) each date links to that day. |
 | C54 | A Customer | `/accounts/:id/valuation` | The day picker, the day line and the checks of VD2 and VD3, and the choice of the read of VD4 and VD5 as SD4 of [adviser-portal-closed-day-valuations](../adviser-portal/adviser-portal-closed-day-valuations.md) changed it: a stored day of an account of either custody mode shows its stored valuation, every other day the valuation read. There is no read line and no link to the other read (VD6, VD7). An External account shows the "Held elsewhere" note of C14, word for word. A day after the last final day shows "The prices of the last two days can still change." Another Customer's account id shows "Not found". |
-| C55 | A Customer | The page, the figures | "Cash", "Holdings" and "Total" in the account's currency, and a table: Holding (symbol and name), Quantity (`quantity` alone), Price and Value as VD9, Cost, Average cost, and "Gain or loss" (`unrealisedGain`; a loss has a minus sign). A line that is not `Valued` shows "Could not be valued on this day." whatever its status. With `complete` `false` the page says "Some holdings could not be valued on this day. The total leaves them out." With no line: "No holdings on this day." |
-| C56 | A Customer | The page, the cost | A line with `costStatus` `WalkFault` or `NotRecorded` shows "Not available" under Cost, and the page says once "The cost of some holdings is not available for this day. Contact your adviser." Under a table with at least one line: "Cost and gain or loss are in the currency each holding is priced in. A gain or loss is the value less the cost on this day; nothing has been sold." Amounts are shown as sent, grouped, as on the chart of C47. |
+| C55 | A Customer | The page, the figures | "Cash", "Holdings" and "Total" in the account's currency, and a table: Holding (symbol and name), Quantity (`quantity` alone), Price and Value as VD9, Cost, Average cost, and "Gain or loss" (`unrealisedGain`; a loss has a minus sign). The amounts of money by `formatMoney` with the minor unit of their currency (C86); the columns of figures are numeric (C85). A line that is not `Valued` shows "Could not be valued on this day." whatever its status. With `complete` `false` the page says "Some holdings could not be valued on this day. The total leaves them out." With no line: "No holdings on this day." |
+| C56 | A Customer | The page, the cost | A line with `costStatus` `WalkFault` or `NotRecorded` shows "Not available" under Cost, and the page says once "The cost of some holdings is not available for this day. Contact your adviser." Under a table with at least one line: "Cost and gain or loss are in the currency each holding is priced in. A gain or loss is the value less the cost on this day; nothing has been sold." Cost and gain or loss take the minor unit of the holding's currency, with more decimals kept up to 4 (C86); a price and an average cost are shown as sent, grouped. |
 
 ### Stored days of an account held elsewhere
 
@@ -481,6 +484,10 @@ Page scope, field bindings and the Adviser's words: [adviser-portal-outside-date
 
 Page scope, field bindings, the Customer's words and the acceptance (C61–C67): [customer-portal-advisory-fees](customer-portal-advisory-fees.md). Field rules: [advisory-fee-accrual](../features/advisory-fee-accrual.md), [advisory-fee-collection](../features/advisory-fee-collection.md) and [advisory-fee-at-closure](../features/advisory-fee-at-closure.md). Three reads are added, all under the existing `/accounts` prefix: the rates of an account, its charges and one closure. No BFF prefix is added. It changes C23, C33 and C26 in place. The rows are not repeated here.
 
+### Look
+
+The look of the portal, the Dashboard and the pass over the other pages, and the acceptance (C68–C87): [customer-portal-look](customer-portal-look.md) (interface roadmap UI9). It owns the theme tokens, the heading face, the measures of the shared components, the tone of each status and the form of an amount. No call is added and the BFF does not change. It changes C2, C4, C13–C16, C22–C24, C32, C33, C39, C45, C46, C55 and C56 in place. The rows are not repeated here.
+
 ## Tests
 
 Portal tests assert routes, role visibility (Customer only), and API-client shapes. Do not re-prove backend isolation or the BFF protocol here.
@@ -494,7 +501,6 @@ Portal tests assert routes, role visibility (Customer only), and API-client shap
 - Firm name in the shell (`tenants.read` for Customer).
 - Instrument detail pages.
 - A parameter schema for dynamic forms (the Reports page hard-codes two forms, the tax year form serving two reports).
-- The value of a top holding in the reporting currency, which ranks the list (C4), is sent and not shown ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) §9).
 
 ---
 
@@ -531,3 +537,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-01 | [adviser-portal-closed-tax-year](../adviser-portal/adviser-portal-closed-tax-year.md) | Reports page (field bindings): `taxYear`. API calls used by the portal: the tax year read. C50, C52: the mark and the line. Closed tax year (C60). Still open: the bullet of the mark goes |
 | 2026-12-02 | [customer-portal-advisory-fees](customer-portal-advisory-fees.md) | Current slice, Routes: the advisory fee on the account page. API calls used by the portal: the three reads. C23, C33: the fee owed (C61). C26: the fee of a closure (C66). Advisory fees (C61–C67) |
 | 2026-12-03 | [net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) | Routes, `/dashboard`, and C4: the top holdings in the order sent, at most 10. Still open: the value of a top holding is not shown |
+| 2026-12-05 | [customer-portal-look](customer-portal-look.md) | Current slice and Routes, `/dashboard`: the net worth card and the tables. C2: no group label. C4: the tables of C79–C81. C13, C16: the columns of the accounts list. C14, C15: the two lines of the card. C22, C24, C32, C39: status badges with their tone. C23, C33, C55, C56: the amounts by `formatMoney`. C45: the chart under the card. C46: the key figure. Look (C68–C87). Still open: the value of a top holding is shown |

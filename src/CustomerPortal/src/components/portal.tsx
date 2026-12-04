@@ -6,8 +6,9 @@ import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { cn } from "cn";
 
+/** customer-portal-look C71: at most 1,152 px wide, 28 px between its parts, starting at the left edge. */
 export function Page({ children, className }: { children: ReactNode; className?: string }) {
-  return <div className={cn("mx-auto flex w-full max-w-6xl flex-col gap-6", className)}>{children}</div>;
+  return <div className={cn("flex w-full max-w-6xl flex-col gap-7", className)}>{children}</div>;
 }
 
 export function PageHeading({
@@ -22,7 +23,7 @@ export function PageHeading({
   return (
     <div className="flex flex-wrap items-start justify-between gap-3">
       <div className="space-y-1">
-        <h1 className="text-lg font-semibold tracking-tight">{title}</h1>
+        <h1 className="font-heading text-[1.75rem] leading-tight font-normal text-primary sm:text-4xl">{title}</h1>
         {description ? <p className="text-sm text-muted-foreground">{description}</p> : null}
       </div>
       {actions ? <div className="flex flex-wrap items-center gap-2">{actions}</div> : null}
@@ -42,11 +43,33 @@ export function Section({
   return (
     <section className="flex flex-col gap-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-base font-medium">{title}</h2>
+        <h2 className="font-heading text-[1.375rem] leading-tight font-normal text-primary">{title}</h2>
         {actions}
       </div>
       {children}
     </section>
+  );
+}
+
+/** customer-portal-look C71: a label, a value in the heading face, and its notes. */
+export function KeyFigure({ label, value, children }: { label: string; value: ReactNode; children?: ReactNode }) {
+  return (
+    <div className="flex flex-col gap-1.5">
+      <p className="text-[0.8125rem] text-muted-foreground">{label}</p>
+      <p className="font-heading text-[2rem] leading-tight font-normal whitespace-nowrap text-primary lining-nums tabular-nums sm:text-[2.75rem]">
+        {value}
+      </p>
+      {children}
+    </div>
+  );
+}
+
+/** A note of a key figure. A warning has the `attention` text colour. */
+export function KeyFigureNote({ warning, children }: { warning?: boolean; children: ReactNode }) {
+  return (
+    <p className={cn("text-[0.8125rem]", warning ? "text-status-attention-foreground" : "text-muted-foreground")}>
+      {children}
+    </p>
   );
 }
 
@@ -84,10 +107,28 @@ export function ConflictNotice() {
   );
 }
 
-const quietStatuses = new Set(["closed", "disabled", "inactive", "failed"]);
+/** customer-portal-look, "Status tones": what a status asks of the Customer. */
+export type StatusTone = "neutral" | "progress" | "attention" | "done" | "failed";
 
-export function StatusBadge({ status }: { status: string }) {
-  return <Badge variant={quietStatuses.has(status.toLowerCase()) ? "outline" : "secondary"}>{status}</Badge>;
+const toneClass: Record<StatusTone, string> = {
+  neutral: "bg-status-neutral text-status-neutral-foreground",
+  progress: "bg-status-progress text-status-progress-foreground",
+  attention: "bg-status-attention text-status-attention-foreground",
+  done: "bg-status-done text-status-done-foreground",
+  failed: "bg-status-failed text-status-failed-foreground",
+};
+
+/** The words that mean the same on every page. Any other word is neutral until its page passes a tone. */
+const toneOfWord: Record<string, StatusTone> = { open: "done", active: "done", failed: "failed" };
+
+/** customer-portal-look C72: the word, always shown, on the fill and in the text colour of its tone. */
+export function StatusBadge({ status, tone }: { status: string; tone?: StatusTone }) {
+  const shown = tone ?? toneOfWord[status.toLowerCase()] ?? "neutral";
+  return (
+    <Badge variant={null} data-tone={shown} className={toneClass[shown]}>
+      {status}
+    </Badge>
+  );
 }
 
 export function DetailGrid({ children }: { children: ReactNode }) {

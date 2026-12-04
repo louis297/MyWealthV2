@@ -1,24 +1,6 @@
+import { minorDigits } from "@/shared/format/money";
+
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
-
-/** The minor unit of a currency from the browser (`Intl`); the portal cannot read the currencies (C29). */
-export function minorDigits(currency: string) {
-  try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().minimumFractionDigits ?? 2;
-  } catch {
-    return 2;
-  }
-}
-
-/** "1,000,000.00": the number of an amount with the currency's minor unit, up to 4 decimals. */
-export function formatMinorNumber(amount: number, currency: string) {
-  const digits = minorDigits(currency);
-  return new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: Math.max(digits, 4) }).format(amount);
-}
-
-/** "1,000,000.00 NZD". */
-export function formatMinor(amount: number, currency: string) {
-  return `${formatMinorNumber(amount, currency)} ${currency}`;
-}
 
 /**
  * customer-portal-advisory-fees C63: an amount of up to 8 decimals rounded half away from zero to the currency's

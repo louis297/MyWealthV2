@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-12-03
+last_updated: 2026-12-05
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -398,8 +398,8 @@ Both portals draw the charts as plain SVG with no chart library (§11 point 9): 
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
-| C45 | Customer with a Custodial account | Dashboard | Under "Held on platform and elsewhere" (C14), a chart "Held on platform over time" from `GET /net-worth/funds-under-management` (self scope), 90 days, with the choice of 1 year. Above it: "In <reportingCurrency>, at each day's exchange rate. The latest two days are added once their prices are final." An incomplete day's point says "Some holdings could not be valued on this day." No Custodial account in the range → the chart is not shown. External accounts are not in it, and the "Held elsewhere" note (C14) is not repeated. |
-| C46 | Customer | Dashboard | Under the per-currency totals, "Total in <folded.currency>: <folded.total> at today's exchange rates", as D108, with "Not counted: <currency>" when a line is not folded. With one currency only, which is the reporting currency, the line is not shown. |
+| C45 | Customer with a Custodial account | Dashboard | Under the net worth card, in a card of its own (C78 of [customer-portal-look](../customer-portal/customer-portal-look.md)), a chart "Held on platform over time" from `GET /net-worth/funds-under-management` (self scope), 90 days, with the choice of 1 year. Above it: "In <reportingCurrency>, at each day's exchange rate. The latest two days are added once their prices are final." An incomplete day's point says "Some holdings could not be valued on this day." No Custodial account in the range → the chart is not shown. External accounts are not in it, and the "Held elsewhere" note (C14) is not repeated. |
+| C46 | Customer | Dashboard | `folded.total` is the key figure "Your net worth" of the net worth card, with "In <folded.currency>, at today's exchange rates." under it and "Not counted: <currency> (<reason>)" when a line is not folded (C76 of [customer-portal-look](../customer-portal/customer-portal-look.md)). With one currency only, which is the reporting currency, the note about exchange rates is not shown. |
 | C47 | Customer with a Custodial account | Account page | The chart of D109, with the Customer's words for an incomplete day ("Some holdings could not be valued on this day.") and "Not valued yet. The first value appears two days after the account was opened." An External account with a `valuedThrough` gets the chart too (C59 of [customer-portal.md](../customer-portal/customer-portal.md), by [adviser-portal-closed-day-valuations](../adviser-portal/adviser-portal-closed-day-valuations.md)). |
 
 ### 9.1 Seeds and hosting
@@ -497,3 +497,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | §1, R4, R17 and point 1: External accounts have stored days for closed days; the series and the report do not read them yet. "Still open" |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R10: the rate of a closed day is the newest row that is not late. R17: an External account of a past date reads a closed day the same way |
 | 2026-12-03 | [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) | R14: the same fold on each breakdown entry and each top holding, with the rows of one read. R15: the breakdowns point there. §2 Out, point 6 and "Still open": the fold of the breakdowns is closed |
+| 2026-12-05 | [customer-portal-look.md](../customer-portal/customer-portal-look.md) | §9, C45 and C46: the chart is under the net worth card, and the folded total is its key figure |

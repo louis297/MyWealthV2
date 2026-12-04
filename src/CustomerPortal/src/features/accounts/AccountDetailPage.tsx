@@ -1,7 +1,7 @@
 import { Link, useParams } from "react-router";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { AdvisoryFeeSection } from "@/features/accounts/AdvisoryFeeSection";
-import { DetailGrid, DetailItem, Muted, Page, PageHeading, Section, StatusBadge } from "@/components/portal";
+import { DetailGrid, DetailItem, Muted, Page, PageHeading, Section, StatusBadge, type StatusTone } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -18,6 +18,7 @@ import {
   useGetHoldingsQuery,
 } from "@/features/accounts/accountsApi";
 import { custodyLabel, externalNote } from "@/features/accounts/custodyLabel";
+import { formatMoney, minorDigits } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 import { bookedOnOutsideDate } from "@/features/accounts/outsideDate";
 
@@ -105,6 +106,22 @@ function transferStatusLabel(status: string) {
   }
 }
 
+/** customer-portal-look C84: what the status of a transfer asks of the Customer. */
+function transferStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Requested":
+    case "Approved":
+    case "Sent":
+      return "progress";
+    case "Completed":
+      return "done";
+    case "Cancelled":
+      return "neutral";
+    default:
+      return "failed";
+  }
+}
+
 const openTransferStatuses = new Set(["Requested", "Approved", "Sent"]);
 
 /** C24: the status words a Customer reads. */
@@ -120,6 +137,24 @@ function withdrawalStatusLabel(status: string) {
       return "Returned by bank";
     default:
       return status;
+  }
+}
+
+/** customer-portal-look C84: what the status of a withdrawal asks of the Customer. Waiting for the firm is progress. */
+function withdrawalStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Requested":
+    case "Approved":
+    case "Sent":
+      return "progress";
+    case "Paid":
+      return "done";
+    case "Rejected":
+    case "Failed":
+    case "Returned":
+      return "failed";
+    default:
+      return "neutral";
   }
 }
 
@@ -146,6 +181,22 @@ function orderStatusLabel(order: CustomerOrder) {
   }
 }
 
+/** customer-portal-look C84: what the status of an order asks of the Customer. */
+function orderStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Placed":
+    case "Working":
+    case "PartlyFilled":
+      return "progress";
+    case "Filled":
+      return "done";
+    case "Rejected":
+      return "failed";
+    default:
+      return "neutral";
+  }
+}
+
 const months = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
 
 /** "25 Nov" from a `yyyy-MM-dd` date. */
@@ -154,31 +205,12 @@ function shortDay(date: string) {
   return month >= 1 && month <= 12 && day ? `${day} ${months[month - 1]}` : date;
 }
 
-/** C26: an amount with the currency's minor unit, as "300.00 USD". */
-function formatPayout(amount: number, currency: string) {
-  let digits = 2;
-  try {
-    digits = new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().minimumFractionDigits ?? 2;
-  } catch {
-    // An unknown code keeps two decimals.
-  }
-  return `${new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: 4 }).format(amount)} ${currency}`;
-}
-
 /** C29: an amount rounded down to the currency's minor unit, as "4.52 USD". */
 function formatDown(amount: number, currency: string) {
   const digits = minorDigits(currency);
   const factor = 10 ** digits;
   const down = Math.floor(amount * factor + 1e-9) / factor;
   return `${new Intl.NumberFormat("en-US", { minimumFractionDigits: digits, maximumFractionDigits: digits }).format(down)} ${currency}`;
-}
-
-function minorDigits(currency: string) {
-  try {
-    return new Intl.NumberFormat("en-US", { style: "currency", currency }).resolvedOptions().minimumFractionDigits ?? 2;
-  } catch {
-    return 2;
-  }
 }
 
 /**
@@ -191,10 +223,10 @@ function InterestLines({ row }: { row: Activity }) {
   const gross = row.interest?.grossAmount ?? row.cash.find((leg) => leg.role === "Principal")?.amount ?? 0;
   return (
     <>
-      <p className="text-muted-foreground text-xs">{`Gross ${formatPayout(gross, currency)}`}</p>
+      <p className="text-muted-foreground text-xs">{`Gross ${formatMoney(gross, currency)}`}</p>
       {taxes.map((tax) => (
         <p key={tax.kind} className="text-muted-foreground text-xs">
-          {`Tax withheld (${taxLabel(tax.kind)} ${tax.ratePercent} %) ${formatPayout(tax.amount, currency)}`}
+          {`Tax withheld (${taxLabel(tax.kind)} ${tax.ratePercent} %) ${formatMoney(tax.amount, currency)}`}
         </p>
       ))}
     </>
@@ -223,14 +255,14 @@ function DividendLines({ row }: { row: Activity }) {
   const taxes = row.cash.filter((leg) => leg.role === "Tax" && leg.tax);
   return (
     <>
-      {principal ? <p className="text-muted-foreground text-xs">{`Gross ${formatPayout(principal.amount, currency)}`}</p> : null}
+      {principal ? <p className="text-muted-foreground text-xs">{`Gross ${formatMoney(principal.amount, currency)}`}</p> : null}
       {taxes.map((leg) => (
         <p key={leg.tax!.kind} className="text-muted-foreground text-xs">
-          {`${taxLabel(leg.tax!.kind)} ${leg.tax!.ratePercent} % ${formatPayout(leg.tax!.amount, currency)}`}
+          {`${taxLabel(leg.tax!.kind)} ${leg.tax!.ratePercent} % ${formatMoney(leg.tax!.amount, currency)}`}
         </p>
       ))}
       {dividend.imputationCredit > 0 ? (
-        <p className="text-muted-foreground text-xs">{`Imputation credit ${formatPayout(dividend.imputationCredit, dividend.currency)}`}</p>
+        <p className="text-muted-foreground text-xs">{`Imputation credit ${formatMoney(dividend.imputationCredit, dividend.currency)}`}</p>
       ) : null}
     </>
   );
@@ -317,7 +349,7 @@ export function AccountDetailPage() {
   const closure = account.data.closure;
   const closureWithdrawal = (withdrawals.data?.items ?? []).find((item) => item.id === closure?.withdrawalId);
   const closingNote = closure?.status === "InProgress"
-    ? `This account is being closed. ${formatPayout(closure.payoutAmount, account.data.currency)} is being paid to your bank account${
+    ? `This account is being closed. ${formatMoney(closure.payoutAmount, account.data.currency)} is being paid to your bank account${
       closureWithdrawal ? ` ${closureWithdrawal.nominatedBankAccount.accountNumber}` : ""}.`
     : null;
   const closedOn = account.data.status === "Closed" && closure?.status === "Completed" && closure.completedAt
@@ -330,18 +362,18 @@ export function AccountDetailPage() {
       {closingNote ? <p className="text-sm">{closingNote}</p> : null}
       {closingNote && (closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
         <p className="text-sm">
-          {`An advisory fee of ${formatPayout(closureFee.data?.advisoryFeeCollected ?? 0, account.data.currency)} was taken first.`}
+          {`An advisory fee of ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, account.data.currency)} was taken first.`}
         </p>
       ) : null}
       {closedOn ? <p className="text-sm text-muted-foreground">{closedOn}</p> : null}
       {closedOn && (closureFee.data?.advisoryFeeCollected ?? 0) > 0 ? (
         <p className="text-sm text-muted-foreground">
-          {`An advisory fee of ${formatPayout(closureFee.data?.advisoryFeeCollected ?? 0, account.data.currency)} was taken before the account was closed.`}
+          {`An advisory fee of ${formatMoney(closureFee.data?.advisoryFeeCollected ?? 0, account.data.currency)} was taken before the account was closed.`}
         </p>
       ) : null}
       {closedOn && (closureFee.data?.advisoryFeeWaived ?? 0) > 0 ? (
         <p className="text-sm text-muted-foreground">
-          {`${formatPayout(closureFee.data?.advisoryFeeWaived ?? 0, account.data.currency)} of advisory fee was waived by your adviser's firm.`}
+          {`${formatMoney(closureFee.data?.advisoryFeeWaived ?? 0, account.data.currency)} of advisory fee was waived by your adviser's firm.`}
         </p>
       ) : null}
       <Card>
@@ -359,27 +391,27 @@ export function AccountDetailPage() {
             </DetailItem>
             {cash.data ? (
               <DetailItem label={custodial ? "Cash" : "Cash balance"}>
-                {cash.data.cashBalance} {cash.data.currency}
+                {formatMoney(cash.data.cashBalance, cash.data.currency)}
               </DetailItem>
             ) : null}
             {custodial && cash.data && (cash.data.reservedCash ?? 0) !== 0 ? (
               // C33: withdrawals in progress and open buy orders.
               <DetailItem label="Reserved">
-                {cash.data.reservedCash} {cash.data.currency}
+                {formatMoney(cash.data.reservedCash ?? 0, cash.data.currency)}
               </DetailItem>
             ) : null}
             {custodial && cash.data && (cash.data.unpaidAdvisoryFee ?? 0) > 0 ? (
               // customer-portal-advisory-fees C61: the advisory fee the Customer owes.
-              <DetailItem label="Advisory fee owed">{formatPayout(cash.data.unpaidAdvisoryFee ?? 0, cash.data.currency)}</DetailItem>
+              <DetailItem label="Advisory fee owed">{formatMoney(cash.data.unpaidAdvisoryFee ?? 0, cash.data.currency)}</DetailItem>
             ) : null}
             {custodial && cash.data && (cash.data.unsettledCash ?? 0) !== 0 ? (
               <DetailItem label="From sales, not settled yet">
-                {cash.data.unsettledCash} {cash.data.currency}
+                {formatMoney(cash.data.unsettledCash ?? 0, cash.data.currency)}
               </DetailItem>
             ) : null}
             {custodial && cash.data ? (
               <DetailItem label="Available to withdraw">
-                {cash.data.withdrawableCash ?? cash.data.availableCash ?? cash.data.cashBalance} {cash.data.currency}
+                {formatMoney(cash.data.withdrawableCash ?? cash.data.availableCash ?? cash.data.cashBalance, cash.data.currency)}
                 {(cash.data.unpaidAdvisoryFee ?? 0) > 0 ? (
                   // C61: why less can be withdrawn than the cash.
                   <>
@@ -459,14 +491,14 @@ export function AccountDetailPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Symbol</TableHead>
-                    <TableHead>Quantity</TableHead>
+                    <TableHead numeric>Quantity</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
                   {holdingsItems.map((holding) => (
                     <TableRow key={holding.id}>
                       <TableCell>{holding.symbol}</TableCell>
-                      <TableCell>
+                      <TableCell numeric>
                         {holding.quantity}
                         {(holding.reservedQuantity ?? 0) > 0 ? (
                           <p className="text-muted-foreground text-xs">{`${holding.reservedQuantity} reserved for a sale or a transfer`}</p>
@@ -504,7 +536,9 @@ export function AccountDetailPage() {
                         {/* C37: an order of a rebalance says so, with no link and no action. */}
                         {item.rebalanceId ? <p className="text-muted-foreground text-xs">Rebalance</p> : null}
                       </TableCell>
-                      <TableCell>{orderStatusLabel(item)}</TableCell>
+                      <TableCell>
+                        <StatusBadge status={orderStatusLabel(item)} tone={orderStatusTone(item.status)} />
+                      </TableCell>
                       <TableCell>{formatInstant(item.placedAt).slice(0, 10)}</TableCell>
                     </TableRow>
                   ))}
@@ -532,7 +566,9 @@ export function AccountDetailPage() {
                       <TableCell>
                         {`${item.quantity} ${item.instrument.symbol} ${item.direction === "In" ? "from" : "to"} ${item.counterparty.name}`}
                       </TableCell>
-                      <TableCell>{transferStatusLabel(item.status)}</TableCell>
+                      <TableCell>
+                        <StatusBadge status={transferStatusLabel(item.status)} tone={transferStatusTone(item.status)} />
+                      </TableCell>
                       <TableCell>{formatInstant(item.requestedAt).slice(0, 10)}</TableCell>
                     </TableRow>
                   ))}
@@ -550,7 +586,7 @@ export function AccountDetailPage() {
                 <TableHeader>
                   <TableRow>
                     <TableHead>Requested</TableHead>
-                    <TableHead>Amount</TableHead>
+                    <TableHead numeric>Amount</TableHead>
                     <TableHead>To</TableHead>
                     <TableHead>Status</TableHead>
                   </TableRow>
@@ -559,9 +595,11 @@ export function AccountDetailPage() {
                   {shownWithdrawals.map((item) => (
                     <TableRow key={item.id}>
                       <TableCell>{formatInstant(item.requestedAt)}</TableCell>
-                      <TableCell>{`${item.amount} ${item.currency}`}</TableCell>
+                      <TableCell numeric>{formatMoney(item.amount, item.currency)}</TableCell>
                       <TableCell>{item.nominatedBankAccount.accountNumber}</TableCell>
-                      <TableCell>{withdrawalStatusLabel(item.status)}</TableCell>
+                      <TableCell>
+                        <StatusBadge status={withdrawalStatusLabel(item.status)} tone={withdrawalStatusTone(item.status)} />
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
@@ -580,7 +618,7 @@ export function AccountDetailPage() {
                   <TableRow>
                     <TableHead>Type</TableHead>
                     <TableHead>Booked at</TableHead>
-                    <TableHead>Amount</TableHead>
+                    <TableHead numeric>Amount</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -624,7 +662,7 @@ export function AccountDetailPage() {
                             {Math.abs((row.cash ?? []).filter((leg) => leg.accountId === id)
                               .reduce((sum, leg) => sum + Math.round(leg.amount * 10000), 0) / 10000) < row.advisoryFee.chargeAmount ? (
                               <p className="text-muted-foreground text-xs">
-                                {`Part of a fee of ${formatPayout(row.advisoryFee.chargeAmount, row.cash[0]?.currency ?? account.data?.currency ?? "")}.`}
+                                {`Part of a fee of ${formatMoney(row.advisoryFee.chargeAmount, row.cash[0]?.currency ?? account.data?.currency ?? "")}.`}
                               </p>
                             ) : null}
                           </>
@@ -662,15 +700,15 @@ export function AccountDetailPage() {
                         {/* C57: a row booked on its outside date shows that date alone. */}
                         {bookedOnOutsideDate(row) ?? formatInstant(row.bookedAt)}
                       </TableCell>
-                      <TableCell>
+                      <TableCell numeric>
                         {row.interest || row.dividend || isTaxedHandInterest(row)
-                          ? formatPayout(
+                          ? formatMoney(
                             (row.cash ?? []).filter((leg) => leg.accountId === id)
                               .reduce((sum, leg) => sum + Math.round(leg.amount * 10000), 0) / 10000,
                             row.cash[0]?.currency ?? "")
                           : (row.cash ?? [])
                             .filter((leg) => leg.accountId === id)
-                            .map((leg) => `${leg.amount} ${leg.currency}`)
+                            .map((leg) => formatMoney(leg.amount, leg.currency))
                             .join(", ")}
                         {row.interest || isTaxedHandInterest(row) ? <InterestLines row={row} /> : null}
                         {row.dividend ? <DividendLines row={row} /> : null}

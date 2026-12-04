@@ -30,6 +30,7 @@ const netWorth = {
       net: 140,
     },
   ],
+  folded: { currency: "NZD", total: 140, complete: true, currencies: [{ currency: "NZD", total: 140, status: "Folded", fx: null, value: 140 }] },
   breakdowns: {
     byCustomer: [{ customerId: me.id, name: "Someone else", currencies: [] }],
     byCustodyMode: [],
@@ -44,6 +45,7 @@ const netWorth = {
             net: 100,
           },
         ],
+        folded: { currency: "NZD", total: 100, complete: true, currencies: [{ currency: "NZD", total: 100, status: "Folded", fx: null, value: 100 }] },
       },
     ],
     topHoldings: [
@@ -53,6 +55,7 @@ const netWorth = {
         quantity: 2,
         marketValue: 40,
         currency: "NZD",
+        folded: { status: "Folded", fx: null, value: 40 },
       },
     ],
   },
@@ -93,6 +96,8 @@ function renderAt(
     series?: unknown;
     valuations?: unknown;
     requestReport?: () => Response;
+    executions?: unknown[];
+    execution?: unknown;
     taxYear?: () => Response | Promise<Response>;
     advisorySchedule?: unknown;
     advisoryCharges?: (params: URLSearchParams) => unknown;
@@ -208,7 +213,11 @@ function renderAt(
       return options.requestReport?.() ?? json({ id: "execution-1" }, 202);
     }
     if (url.includes("/reports/executions?")) {
-      return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      const items = options.executions ?? [];
+      return json({ items, page: 1, pageSize: 20, totalCount: items.length });
+    }
+    if (url.includes("/reports/executions/")) {
+      return options.execution ? json(options.execution) : new Response("", { status: 404 });
     }
     return new Response("", { status: 404 });
   });
@@ -280,19 +289,56 @@ describe("Customer Portal", () => {
     expect(meCall?.headers.get("Authorization")).toBeNull();
   });
 
+  it("C73: lists the four items in a nav named Main with no group label, marks the current item, and shows no role badge", async () => {
+    renderAt("/accounts");
+
+    expect(await screen.findByRole("heading", { name: "Accounts" })).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Dashboard",
+      "Accounts",
+      "Reports",
+      "Profile",
+    ]);
+    expect(screen.queryByText("Navigate")).not.toBeInTheDocument();
+    const current = within(nav).getByRole("link", { name: "Accounts" });
+    expect(current).toHaveAttribute("data-active");
+    expect(current).toHaveClass("data-active:bg-sidebar-primary", "data-active:text-sidebar-primary-foreground");
+    expect(within(nav).getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("data-active");
+    expect(screen.getByText("Cee Customer")).toBeInTheDocument();
+    expect(screen.queryByText("customer")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(screen.getByText("Customer Portal")).toHaveClass("font-heading");
+  });
+
   it("sends a non-customer to forbidden only after the role is known", async () => {
     renderAt("/dashboard", { ...me, role: "tenantAdmin", name: "Tess" });
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
     expect(await screen.findByRole("heading", { name: "Forbidden" })).toBeInTheDocument();
   });
 
-  it("shows the custody label next to the type on the accounts list", async () => {
-    renderAt("/accounts");
+  it("C83: lists the accounts with Name, Type, Currency, Cash balance and Status, and no Custody column", async () => {
+    renderAt("/accounts", me, [], "External", {
+      accounts: [
+        { id: "account-1", name: "Everyday", type: "Bank", custodyMode: "External", currency: "NZD", cashBalance: 1250.5, status: "Open" },
+        { id: "account-2", name: "Tokyo", type: "Brokerage", custodyMode: "External", currency: "JPY", cashBalance: 50000, status: "Closed" },
+      ],
+    });
 
     expect(await screen.findByRole("link", { name: "Everyday" })).toBeInTheDocument();
-    expect(screen.getByRole("columnheader", { name: "Custody" })).toBeInTheDocument();
-    expect(screen.getByRole("cell", { name: "Held elsewhere" })).toBeInTheDocument();
-    expect(screen.queryByText("External")).not.toBeInTheDocument();
+    const headers = screen.getAllByRole("columnheader");
+    expect(headers.map((header) => header.textContent)).toEqual(["Name", "Type", "Currency", "Cash balance", "Status"]);
+    expect(headers[3]).toHaveClass("text-right");
+    const rows = screen.getAllByRole("row").slice(1);
+    expect(rows.map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent))).toEqual([
+      ["Everyday", "Bank", "NZD", "1,250.50", "Open"],
+      ["Tokyo", "Brokerage", "JPY", "50,000", "Closed"],
+    ]);
+    expect(within(rows[0]).getAllByRole("cell")[3]).toHaveClass("text-right");
+    expect(within(rows[0]).getByText("Open")).toHaveAttribute("data-tone", "done");
+    expect(within(rows[1]).getByText("Closed")).toHaveAttribute("data-tone", "neutral");
+    expect(screen.queryByRole("cell", { name: "Held elsewhere" })).not.toBeInTheDocument();
+    expect(screen.getByRole("heading", { name: "Held elsewhere" })).toBeInTheDocument();
   });
 
   it.each([
@@ -308,62 +354,6 @@ describe("Customer Portal", () => {
   });
 
   const note = "Held elsewhere: recorded by your adviser from outside statements. The platform has not checked these figures.";
-
-  function currency(code: string, cash: number, holdings: number) {
-    return {
-      currency: code,
-      assets: { cash, holdings, total: cash + holdings },
-      liabilities: { total: 0 },
-      net: cash + holdings,
-    };
-  }
-
-  function withCustodyModes(byCustodyMode: unknown[]) {
-    return { ...netWorth, breakdowns: { ...netWorth.breakdowns, byCustodyMode } };
-  }
-
-  it("shows held on platform and held elsewhere on the dashboard with the note under held elsewhere", async () => {
-    renderAt("/dashboard", me, [], "External", {
-      netWorth: withCustodyModes([
-        { custodyMode: "Custodial", currencies: [currency("NZD", 1000, 5000)] },
-        { custodyMode: "External", currencies: [currency("NZD", 2500, 0), currency("USD", 0, 800)] },
-      ]),
-    });
-
-    const heading = await screen.findByRole("heading", { name: "Held on platform and elsewhere" });
-    const section = heading.closest("section")!;
-    const rows = within(section).getAllByRole("row").slice(1);
-    expect(rows.map((row) => within(row).getAllByRole("cell")[0].firstChild?.textContent)).toEqual([
-      "Held on platform",
-      "Held elsewhere",
-    ]);
-    expect(within(rows[0]).getByText("NZD 6000")).toBeInTheDocument();
-    expect(within(rows[0]).queryByText(note)).not.toBeInTheDocument();
-    expect(within(rows[1]).getByText("NZD 2500, USD 800")).toBeInTheDocument();
-    expect(within(rows[1]).getByText(note)).toBeInTheDocument();
-
-    const byType = screen.getByRole("heading", { name: "By account type" });
-    expect(heading.compareDocumentPosition(byType) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("shows only the custody modes the customer has on the dashboard", async () => {
-    renderAt("/dashboard", me, [], "External", {
-      netWorth: withCustodyModes([{ custodyMode: "Custodial", currencies: [currency("NZD", 70, 0)] }]),
-    });
-
-    const section = (await screen.findByRole("heading", { name: "Held on platform and elsewhere" })).closest("section")!;
-    expect(within(section).getByText("Held on platform")).toBeInTheDocument();
-    expect(within(section).queryByText("Held elsewhere")).not.toBeInTheDocument();
-    expect(screen.queryByText(note)).not.toBeInTheDocument();
-  });
-
-  it("shows no balances in the custody section when there is no entry", async () => {
-    renderAt("/dashboard", me, [], "External", { netWorth: withCustodyModes([]) });
-
-    const section = (await screen.findByRole("heading", { name: "Held on platform and elsewhere" })).closest("section")!;
-    expect(within(section).getByText("No balances.")).toBeInTheDocument();
-    expect(within(section).queryByRole("row")).not.toBeInTheDocument();
-  });
 
   it("lists accounts in two groups from two filtered requests with the note under held elsewhere", async () => {
     const { fetchMock } = renderAt("/accounts", me, [], "External", {
@@ -443,7 +433,7 @@ describe("Customer Portal", () => {
     const row = await screen.findByRole("row", { name: /Transfer/ });
     expect(row).toHaveTextContent("Transfer");
     expect(row).not.toHaveTextContent("InternalTransfer");
-    expect(row).toHaveTextContent("500 NZD");
+    expect(row).toHaveTextContent("500.00 NZD");
     expect(row).toHaveTextContent("2026-11-10 09:00");
     expect(screen.getByRole("columnheader", { name: "Amount" })).toBeInTheDocument();
   });
@@ -505,10 +495,10 @@ describe("Customer Portal", () => {
 
     const row = await screen.findByRole("row", { name: /^Adjustment/ });
     expect(row).toHaveTextContent("Buy of 18 November was filled at 25.40");
-    expect(row).toHaveTextContent("-0.6 NZD");
+    expect(row).toHaveTextContent("-0.60 NZD");
     expect(row).not.toHaveTextContent("Entry error");
     expect(row).not.toHaveTextContent("EntryError");
-    expect(screen.getByRole("row", { name: /^Reversal/ })).toHaveTextContent("0.6 NZD");
+    expect(screen.getByRole("row", { name: /^Reversal/ })).toHaveTextContent("0.60 NZD");
   });
 
   it("labels a bank deposit as Deposit with its value date and no payer details, and keeps Reversal and TransferIn (C21)", async () => {
@@ -548,11 +538,11 @@ describe("Customer Portal", () => {
 
     const row = await screen.findByRole("row", { name: /^Deposit/ });
     expect(row).toHaveTextContent("Value date 2026-11-19");
-    expect(row).toHaveTextContent("500 NZD");
+    expect(row).toHaveTextContent("500.00 NZD");
     expect(row).not.toHaveTextContent("J SMITH");
     expect(row).not.toHaveTextContent("****4200");
     expect(screen.getByRole("row", { name: /^Reversal/ })).not.toHaveTextContent("Deposit");
-    expect(screen.getByRole("row", { name: /^TransferIn/ })).toHaveTextContent("20 NZD");
+    expect(screen.getByRole("row", { name: /^TransferIn/ })).toHaveTextContent("20.00 NZD");
   });
 
   it("generates a customer report with the caller's id and no schedule controls", async () => {
@@ -670,6 +660,31 @@ describe("Customer Portal", () => {
     expect(screen.queryByText("Report is not available.")).not.toBeInTheDocument();
   });
 
+  it("C84: shows the status of each run in History as a badge with its tone", async () => {
+    const run = (id: string, status: string) => ({ id, reportId, status, created: "2026-12-01T00:00:00Z" });
+    renderAt("/reports", me, [], "External", {
+      executions: [run("e-1", "Queued"), run("e-2", "Running"), run("e-3", "Succeeded"), run("e-4", "Failed")],
+    });
+
+    const section = (await screen.findByRole("heading", { name: "History" })).closest("section")!;
+    expect(await within(section).findByText("Queued")).toHaveAttribute("data-tone", "progress");
+    expect(within(section).getByText("Running")).toHaveAttribute("data-tone", "progress");
+    expect(within(section).getByText("Succeeded")).toHaveAttribute("data-tone", "done");
+    expect(within(section).getByText("Failed")).toHaveAttribute("data-tone", "failed");
+  });
+
+  it("C84: shows a run that failed under the form as a badge of tone failed", async () => {
+    renderAt("/reports", me, [], "External", {
+      execution: { id: "execution-1", reportId, status: "Failed", created: "2026-12-01T00:00:00Z" },
+    });
+    await chooseOption("Report", "Customer Transactions");
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-03-31" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Generate" }).closest("form")!);
+
+    expect(await screen.findByText("Failed")).toHaveAttribute("data-tone", "failed");
+  });
+
   it("starts login again after a password change", async () => {
     renderAt("/profile");
     fireEvent.change(await screen.findByLabelText("Current password"), { target: { value: "Password1!" } });
@@ -682,6 +697,330 @@ describe("Customer Portal", () => {
 });
 
 // client-money-accounts C19, C20: "How to pay in" on a Custodial account.
+/**
+ * customer-portal-look, "Worked example": a firm whose reporting currency is NZD; USD into NZD at 1.6; no rate of JPY.
+ * A: on platform, Brokerage, NZD 1,000 cash and 5,000 FNZ. B: on platform, Brokerage, USD 200 cash and 800 VTI.
+ * C: held elsewhere, Bank, NZD 2,400. D: held elsewhere, Brokerage, JPY 50,000 of 7203.
+ */
+const workedExample = (() => {
+  const amounts = (currency: string, cash: number, holdings: number, liabilities = 0) => ({
+    currency,
+    assets: { cash, holdings, total: cash + holdings },
+    liabilities: { total: liabilities },
+    net: cash + holdings - liabilities,
+  });
+  type Line = {
+    currency: string;
+    total: number;
+    status: string;
+    fx: { rate: number; date: string; source: string } | null;
+    value: number | null;
+  };
+  const line = (currency: string, total: number): Line =>
+    currency === "NZD"
+      ? { currency, total, status: "Folded", fx: null, value: total }
+      : currency === "USD"
+        ? { currency, total, status: "Folded", fx: { rate: 1.6, date: "2026-12-04", source: "Frankfurter" }, value: total * 1.6 }
+        : { currency, total, status: "NoRate", fx: null, value: null };
+  const fold = (...lines: Line[]) => ({
+    currency: "NZD",
+    total: lines.reduce((sum, item) => sum + (item.value ?? 0), 0),
+    complete: lines.every((item) => item.status === "Folded"),
+    currencies: lines,
+  });
+  return {
+    amounts,
+    line,
+    fold,
+    netWorth: {
+      asOf: "2026-12-05T00:00:00.000Z",
+      currencies: [amounts("JPY", 0, 50000), amounts("NZD", 3400, 5000), amounts("USD", 200, 800)],
+      folded: fold(line("JPY", 50000), line("NZD", 8400), line("USD", 1000)),
+      breakdowns: {
+        byCustomer: [],
+        byCustodyMode: [
+          { custodyMode: "Custodial", currencies: [amounts("NZD", 1000, 5000), amounts("USD", 200, 800)], folded: fold(line("NZD", 6000), line("USD", 1000)) },
+          { custodyMode: "External", currencies: [amounts("JPY", 0, 50000), amounts("NZD", 2400, 0)], folded: fold(line("JPY", 50000), line("NZD", 2400)) },
+        ],
+        byAccountType: [
+          { type: "Bank", currencies: [amounts("NZD", 2400, 0)], folded: fold(line("NZD", 2400)) },
+          {
+            type: "Brokerage",
+            currencies: [amounts("JPY", 0, 50000), amounts("NZD", 1000, 5000), amounts("USD", 200, 800)],
+            folded: fold(line("JPY", 50000), line("NZD", 6000), line("USD", 1000)),
+          },
+        ],
+        topHoldings: [
+          { instrumentId: "fnz", symbol: "FNZ", quantity: 1000, marketValue: 5000, currency: "NZD", folded: { status: "Folded", fx: null, value: 5000 } },
+          { instrumentId: "vti", symbol: "VTI", quantity: 3, marketValue: 800, currency: "USD", folded: { status: "Folded", fx: { rate: 1.6, date: "2026-12-04", source: "Frankfurter" }, value: 1280 } },
+          { instrumentId: "7203", symbol: "7203", quantity: 20, marketValue: 50000, currency: "JPY", folded: { status: "NoRate", fx: null, value: null } },
+        ],
+      },
+    },
+  };
+})();
+
+describe("Customer Portal Dashboard (customer-portal-look C76–C82)", () => {
+  const note = "Held elsewhere: recorded by your adviser from outside statements. The platform has not checked these figures.";
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("location", {
+      origin: "http://localhost:3000",
+      pathname: "/",
+      search: "",
+      href: "http://localhost:3000/",
+      assign: vi.fn(),
+    });
+  });
+
+  async function netWorthCard(netWorthBody: unknown = workedExample.netWorth) {
+    renderAt("/dashboard", me, [], "External", { netWorth: netWorthBody });
+    return (await screen.findByText("Your net worth")).closest<HTMLElement>("[data-slot=card]")!;
+  }
+
+  it("C76: opens on the net worth card with the total in the reporting currency, the note on rates and what is not counted", async () => {
+    const card = await netWorthCard();
+
+    expect(within(card).getByText("10,000.00 NZD")).toHaveClass("font-heading");
+    expect(within(card).getByText("In NZD, at today's exchange rates.")).toBeInTheDocument();
+    expect(within(card).getByText("Not counted: JPY (no exchange rate)")).toHaveClass("text-status-attention-foreground");
+    const heading = screen.getByRole("heading", { level: 1, name: "Dashboard" });
+    expect(heading.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    const firstSection = screen.getAllByRole("heading", { level: 2 })[0];
+    expect(card.compareDocumentPosition(firstSection) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(screen.queryByText(/^Total in NZD/)).not.toBeInTheDocument();
+  });
+
+  it("C76: says why each currency is not counted", async () => {
+    const { netWorth: worked, fold, line } = workedExample;
+    const card = await netWorthCard({
+      ...worked,
+      folded: fold(line("JPY", 50000), line("NZD", 8400), { ...line("USD", 1000), status: "StaleRate", value: null }),
+    });
+
+    expect(within(card).getByText("8,400.00 NZD")).toBeInTheDocument();
+    expect(
+      within(card).getByText("Not counted: JPY (no exchange rate), USD (exchange rate too old)"),
+    ).toBeInTheDocument();
+  });
+
+  it("C76: shows 0.00 NZD and No balances. with no Open account", async () => {
+    const card = await netWorthCard({
+      asOf: "2026-12-05T00:00:00.000Z",
+      currencies: [],
+      folded: { currency: "NZD", total: 0, complete: true, currencies: [] },
+      breakdowns: { byCustomer: [], byCustodyMode: [], byAccountType: [], topHoldings: [] },
+    });
+
+    expect(within(card).getByText("0.00 NZD")).toBeInTheDocument();
+    expect(within(card).getByText("No balances.")).toBeInTheDocument();
+    expect(within(card).queryByText(/today's exchange rates/)).not.toBeInTheDocument();
+    expect(within(card).queryByText("Held on platform")).not.toBeInTheDocument();
+  });
+
+  function parts(card: HTMLElement) {
+    return [...card.querySelectorAll<HTMLElement>("[data-slot=net-worth-part]")];
+  }
+
+  it("C77: shows held on platform and held elsewhere on the card, each with its value, share and amounts, and a parts bar", async () => {
+    const card = await netWorthCard();
+
+    const [platform, elsewhere] = parts(card);
+    expect(parts(card)).toHaveLength(2);
+    expect(within(platform).getByText("Held on platform")).toBeInTheDocument();
+    expect(within(platform).getByText("6,000.00 NZD · 1,000.00 USD")).toBeInTheDocument();
+    expect(within(platform).getByText("7,600.00 NZD")).toBeInTheDocument();
+    expect(within(platform).getByText("76.0%")).toBeInTheDocument();
+    expect(within(platform).queryByText(note)).not.toBeInTheDocument();
+    expect(within(platform).queryByText(/^Not counting/)).not.toBeInTheDocument();
+
+    expect(within(elsewhere).getByText("Held elsewhere")).toBeInTheDocument();
+    expect(within(elsewhere).getByText("50,000 JPY · 2,400.00 NZD")).toBeInTheDocument();
+    expect(within(elsewhere).getByText(note)).toBeInTheDocument();
+    expect(within(elsewhere).getByText("2,400.00 NZD")).toBeInTheDocument();
+    expect(within(elsewhere).getByText("24.0%")).toBeInTheDocument();
+    expect(within(elsewhere).getByText("Not counting JPY")).toHaveClass("text-status-attention-foreground");
+
+    const bar = card.querySelector("[data-slot=parts-bar]")!;
+    expect([...bar.querySelectorAll<HTMLElement>("[data-slot=parts-bar-part]")].map((part) => part.style.width)).toEqual(["76%", "24%"]);
+    expect(screen.queryByRole("heading", { name: "Held on platform and elsewhere" })).not.toBeInTheDocument();
+  });
+
+  it("C77: shows the one custody mode the Customer has, with no bar and no note", async () => {
+    const { netWorth: worked, amounts, fold, line } = workedExample;
+    const card = await netWorthCard({
+      ...worked,
+      currencies: [amounts("NZD", 1000, 5000)],
+      folded: fold(line("NZD", 6000)),
+      breakdowns: {
+        ...worked.breakdowns,
+        byCustodyMode: [{ custodyMode: "Custodial", currencies: [amounts("NZD", 1000, 5000)], folded: fold(line("NZD", 6000)) }],
+      },
+    });
+
+    expect(parts(card)).toHaveLength(1);
+    expect(within(parts(card)[0]).getByText("Held on platform")).toBeInTheDocument();
+    expect(within(parts(card)[0]).getByText("100.0%")).toBeInTheDocument();
+    expect(within(card).queryByText("Held elsewhere")).not.toBeInTheDocument();
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    expect(card.querySelector("[data-slot=parts-bar]")).toBeNull();
+  });
+
+  it("C77: says Not converted, with no share, for an entry with nothing converted, and draws no bar", async () => {
+    const { netWorth: worked, amounts, fold, line } = workedExample;
+    const card = await netWorthCard({
+      ...worked,
+      breakdowns: {
+        ...worked.breakdowns,
+        byCustodyMode: [
+          worked.breakdowns.byCustodyMode[0],
+          { custodyMode: "External", currencies: [amounts("JPY", 0, 50000)], folded: fold(line("JPY", 50000)) },
+        ],
+      },
+    });
+
+    const elsewhere = parts(card)[1];
+    expect(within(elsewhere).getByText("Not converted")).toHaveClass("text-status-attention-foreground");
+    expect(within(elsewhere).queryByText(/%$/)).not.toBeInTheDocument();
+    expect(within(elsewhere).getByText("50,000 JPY")).toBeInTheDocument();
+    expect(card.querySelector("[data-slot=parts-bar]")).toBeNull();
+  });
+
+  function tableOf(title: string) {
+    const section = screen.getByRole("heading", { name: title }).closest("section")!;
+    const headers = within(section).getAllByRole("columnheader");
+    const rows = within(section).getAllByRole("row").slice(1);
+    return {
+      section,
+      headers,
+      names: headers.map((header) => header.textContent),
+      rows,
+      cells: rows.map((row) => within(row).getAllByRole("cell").map((cell) => cell.textContent)),
+    };
+  }
+
+  it("C79: lists By currency ranked by the value in the reporting currency, with the ones not converted last", async () => {
+    await netWorthCard();
+
+    const table = tableOf("By currency");
+    expect(table.names).toEqual(["Currency", "Cash", "Holdings", "Net", "In NZD"]);
+    expect(table.cells).toEqual([
+      ["NZD", "3,400.00", "5,000.00", "8,400.00", "8,400.00"],
+      ["USD", "200.00", "800.00", "1,000.00", "1,600.00"],
+      ["JPY", "0", "50,000", "50,000", "Not converted (no exchange rate)"],
+    ]);
+    for (const header of table.headers.slice(1)) {
+      expect(header).toHaveClass("text-right");
+    }
+    expect(within(table.rows[0]).getAllByRole("cell")[4]).toHaveClass("text-right");
+    expect(within(table.rows[2]).getByText("Not converted (no exchange rate)")).toHaveClass("text-status-attention-foreground");
+    expect(screen.queryByRole("table", { name: "Per currency" })).not.toBeInTheDocument();
+  });
+
+  it("C79: says when the rate of a currency is too old, and shows Liabilities only when a row has one", async () => {
+    const { netWorth: worked, amounts, fold, line } = workedExample;
+    await netWorthCard({
+      ...worked,
+      currencies: [amounts("JPY", 0, 50000), amounts("NZD", 3400, 5000, 100), amounts("USD", 200, 800)],
+      folded: fold(line("JPY", 50000), line("NZD", 8300), { ...line("USD", 1000), status: "StaleRate", value: null }),
+    });
+
+    const table = tableOf("By currency");
+    expect(table.names).toEqual(["Currency", "Cash", "Holdings", "Liabilities", "Net", "In NZD"]);
+    expect(table.cells).toEqual([
+      ["NZD", "3,400.00", "5,000.00", "100.00", "8,300.00", "8,300.00"],
+      ["JPY", "0", "50,000", "0", "50,000", "Not converted (no exchange rate)"],
+      ["USD", "200.00", "800.00", "0.00", "1,000.00", "Not converted (exchange rate too old)"],
+    ]);
+  });
+
+  it("C80: lists Top holdings in the order sent, with the market value and the value in the reporting currency", async () => {
+    const { netWorth: worked } = workedExample;
+    const [fnz, vti, toyota] = worked.breakdowns.topHoldings;
+    await netWorthCard({
+      ...worked,
+      breakdowns: {
+        ...worked.breakdowns,
+        topHoldings: [vti, fnz, { ...toyota, folded: { status: "StaleRate", fx: null, value: null } }],
+      },
+    });
+
+    const table = tableOf("Top holdings");
+    expect(table.names).toEqual(["Holding", "Market value", "In NZD"]);
+    expect(table.cells).toEqual([
+      ["VTI", "800.00 USD", "1,280.00"],
+      ["FNZ", "5,000.00 NZD", "5,000.00"],
+      ["7203", "50,000 JPY", "Not converted (exchange rate too old)"],
+    ]);
+    expect(table.headers[1]).toHaveClass("text-right");
+    expect(table.headers[2]).toHaveClass("text-right");
+    expect(within(table.rows[2]).getByText("Not converted (exchange rate too old)")).toHaveClass("text-status-attention-foreground");
+  });
+
+  it("C81: lists By account type ranked by its value, with the amounts under the type and what is not counted", async () => {
+    const { netWorth: worked, amounts, fold, line } = workedExample;
+    await netWorthCard({
+      ...worked,
+      breakdowns: {
+        ...worked.breakdowns,
+        byAccountType: [
+          { type: "Abroad", currencies: [amounts("JPY", 10, 0)], folded: fold(line("JPY", 10)) },
+          ...worked.breakdowns.byAccountType,
+        ],
+      },
+    });
+
+    const table = tableOf("By account type");
+    expect(table.names).toEqual(["Type", "In NZD"]);
+    const [brokerage, bank, abroad] = table.rows;
+    expect(within(brokerage).getByText("Brokerage")).toBeInTheDocument();
+    expect(within(brokerage).getByText("50,000 JPY · 6,000.00 NZD · 1,000.00 USD")).toBeInTheDocument();
+    expect(within(brokerage).getByText("7,600.00")).toBeInTheDocument();
+    expect(within(brokerage).getByText("Not counting JPY")).toHaveClass("text-status-attention-foreground");
+    expect(within(brokerage).getAllByRole("cell")[1]).toHaveClass("text-right");
+    expect(within(bank).getByText("Bank")).toBeInTheDocument();
+    expect(within(bank).getByText("2,400.00")).toBeInTheDocument();
+    expect(within(bank).queryByText(/NZD/)).not.toBeInTheDocument();
+    expect(within(abroad).getByText("Abroad")).toBeInTheDocument();
+    expect(within(abroad).getByText("10 JPY")).toBeInTheDocument();
+    expect(within(abroad).getByText("Not converted")).toHaveClass("text-status-attention-foreground");
+  });
+
+  it("C82: shows no note on rates, no In NZD column and no amounts under an entry when the only currency is the reporting currency", async () => {
+    const { amounts, fold, line } = workedExample;
+    const card = await netWorthCard({
+      asOf: "2026-12-05T00:00:00.000Z",
+      currencies: [amounts("NZD", 3400, 5000)],
+      folded: fold(line("NZD", 8400)),
+      breakdowns: {
+        byCustomer: [],
+        byCustodyMode: [
+          { custodyMode: "Custodial", currencies: [amounts("NZD", 1000, 5000)], folded: fold(line("NZD", 6000)) },
+          { custodyMode: "External", currencies: [amounts("NZD", 2400, 0)], folded: fold(line("NZD", 2400)) },
+        ],
+        byAccountType: [{ type: "Brokerage", currencies: [amounts("NZD", 1000, 5000)], folded: fold(line("NZD", 6000)) }],
+        topHoldings: [
+          { instrumentId: "fnz", symbol: "FNZ", quantity: 1000, marketValue: 5000, currency: "NZD", folded: { status: "Folded", fx: null, value: 5000 } },
+        ],
+      },
+    });
+
+    expect(within(card).getByText("8,400.00 NZD")).toBeInTheDocument();
+    expect(within(card).queryByText(/exchange rates/)).not.toBeInTheDocument();
+    const [platform, elsewhere] = parts(card);
+    expect(within(platform).getAllByText(/NZD/).map((item) => item.textContent?.replace(/\s/g, " "))).toEqual(["6,000.00 NZD"]);
+    expect(within(platform).getByText("71.4%")).toBeInTheDocument();
+    expect(within(elsewhere).getByText("28.6%")).toBeInTheDocument();
+    expect(card.querySelector("[data-slot=parts-bar]")).not.toBeNull();
+    expect(tableOf("By currency").names).toEqual(["Currency", "Cash", "Holdings", "Net"]);
+    expect(tableOf("Top holdings").names).toEqual(["Holding", "Market value"]);
+    expect(tableOf("By account type").names).toEqual(["Type", "In NZD"]);
+    expect(within(tableOf("By account type").rows[0]).queryByText(/NZD/)).not.toBeInTheDocument();
+  });
+});
+
 describe("Customer Portal deposit instructions", () => {
   const reference = "K7M3Q9PXB";
   const custodialUsd = { type: "Brokerage", currency: "USD", depositReference: reference };
@@ -820,8 +1159,8 @@ describe("Customer Portal bank accounts and withdrawals (withdrawals C22–C25)"
 
     const section = (await screen.findByRole("heading", { name: "Bank accounts" })).closest("section")!;
     expect(await within(section).findByText("06-0123-0456789-00")).toBeInTheDocument();
-    expect(within(section).getByText("Verified")).toBeInTheDocument();
-    expect(within(section).getByText("Being checked")).toBeInTheDocument();
+    expect(within(section).getByText("Verified")).toHaveAttribute("data-tone", "done");
+    expect(within(section).getByText("Being checked")).toHaveAttribute("data-tone", "progress");
     expect(within(section).queryByText("222")).not.toBeInTheDocument();
     expect(within(section).getByText("To change your bank accounts, contact your adviser.")).toBeInTheDocument();
     expect(within(section).queryByRole("button")).not.toBeInTheDocument();
@@ -834,9 +1173,9 @@ describe("Customer Portal bank accounts and withdrawals (withdrawals C22–C25)"
     });
 
     expect(await screen.findByText("Available to withdraw")).toBeInTheDocument();
-    expect(screen.getByText("700 USD")).toBeInTheDocument();
+    expect(screen.getByText("700.00 USD")).toBeInTheDocument();
     expect(screen.getByText("Reserved")).toBeInTheDocument();
-    expect(screen.getByText("300 USD")).toBeInTheDocument();
+    expect(screen.getByText("300.00 USD")).toBeInTheDocument();
     expect(screen.getByText("Cash")).toBeInTheDocument();
     expect(screen.queryByText("From sales, not settled yet")).not.toBeInTheDocument();
   });
@@ -848,10 +1187,10 @@ describe("Customer Portal bank accounts and withdrawals (withdrawals C22–C25)"
     });
 
     expect(await screen.findByText("From sales, not settled yet")).toBeInTheDocument();
-    expect(screen.getByText("2000 USD")).toBeInTheDocument();
-    expect(screen.getByText("1055.25 USD")).toBeInTheDocument();
-    expect(screen.getByText("3144.75 USD")).toBeInTheDocument();
-    expect(screen.queryByText("5144.75 USD")).not.toBeInTheDocument();
+    expect(screen.getByText("2,000.00 USD")).toBeInTheDocument();
+    expect(screen.getByText("1,055.25 USD")).toBeInTheDocument();
+    expect(screen.getByText("3,144.75 USD")).toBeInTheDocument();
+    expect(screen.queryByText("5,144.75 USD")).not.toBeInTheDocument();
   });
 
   it("lists open orders and those that ended in the last 30 days, in the Customer's words, with no action (C32)", async () => {
@@ -891,6 +1230,9 @@ describe("Customer Portal bank accounts and withdrawals (withdrawals C22–C25)"
       ["Buy 10 ACME.SIM", "Cancelled"],
       ["Buy 10 ACME.SIM", "Expired"],
     ]);
+    // C84: each status is a badge with its tone.
+    expect(within(table).getAllByRole("row").slice(1).map((row) => row.querySelector("[data-tone]")?.getAttribute("data-tone")))
+      .toEqual(["progress", "progress", "done", "failed", "neutral", "neutral"]);
     expect(within(table).queryByText(/OLD\.SIM/)).not.toBeInTheDocument();
     expect(within(table).queryByRole("button")).not.toBeInTheDocument();
     expect(within(table).queryByRole("link")).not.toBeInTheDocument();
@@ -1039,6 +1381,67 @@ describe("Customer Portal bank accounts and withdrawals (withdrawals C22–C25)"
     expect(screen.queryByText("Reserved")).not.toBeInTheDocument();
   });
 
+  it("C84: shows each status of a withdrawal and the status of the account as a badge with its tone", async () => {
+    const recent = new Date(Date.now() - 5 * 86400000).toISOString();
+    const statuses = ["Requested", "Approved", "Sent", "Paid", "Rejected", "Cancelled", "Failed", "Returned"];
+    renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: custodialUsd,
+      withdrawals: statuses.map((status) => withdrawal(status, recent, `w-${status}`)),
+    });
+
+    const section = (await screen.findByRole("heading", { name: "Withdrawals" })).closest("section")!;
+    await within(section).findByText("Waiting for approval");
+    const tones = within(section).getAllByRole("row").slice(1).map((row) => {
+      const badge = row.querySelector("[data-tone]");
+      return [badge?.textContent, badge?.getAttribute("data-tone")];
+    });
+    expect(tones).toEqual([
+      ["Waiting for approval", "progress"],
+      ["Approved", "progress"],
+      ["Sent to bank", "progress"],
+      ["Paid", "done"],
+      ["Rejected", "failed"],
+      ["Cancelled", "neutral"],
+      ["Bank refused", "failed"],
+      ["Returned by bank", "failed"],
+    ]);
+    expect(screen.getByText("Open")).toHaveAttribute("data-tone", "done");
+  });
+
+  it("C85: aligns the quantity of a holding, the amount of a withdrawal and the amount of an activity row right", async () => {
+    const recent = new Date(Date.now() - 5 * 86400000).toISOString();
+    renderAt("/accounts/account-1", me, [
+      { id: "tx-1", type: "TransferIn", bookedAt: recent, memo: null, cash: [{ accountId: "account-1", amount: 1250.5, currency: "USD" }] },
+    ], "Custodial", {
+      account: custodialUsd,
+      holdings: [{ id: "h-1", symbol: "ACME.SIM", name: "Acme", quantity: 1000, reservedQuantity: 0, unsettledQuantity: 0 }],
+      withdrawals: [withdrawal("Requested", recent, "w-1")],
+    });
+
+    const numericOf = async (title: string) => {
+      const section = (await screen.findByRole("heading", { name: title })).closest("section")!;
+      const table = await within(section).findByRole("table");
+      const headers = within(table).getAllByRole("columnheader");
+      const cells = within(within(table).getAllByRole("row")[1]).getAllByRole("cell");
+      return {
+        headers: headers.map((cell) => [cell.textContent, cell.classList.contains("text-right")]),
+        cells: cells.map((cell) => cell.classList.contains("text-right")),
+      };
+    };
+    expect(await numericOf("Holdings")).toEqual({ headers: [["Symbol", false], ["Quantity", true]], cells: [false, true] });
+    expect(await numericOf("Withdrawals")).toEqual({
+      headers: [["Requested", false], ["Amount", true], ["To", false], ["Status", false]],
+      cells: [false, true, false, false],
+    });
+    expect(await numericOf("Activity")).toEqual({
+      headers: [["Type", false], ["Booked at", false], ["Amount", true]],
+      cells: [false, false, true],
+    });
+    // C86: an amount of money by formatMoney, with the minor unit of its currency.
+    expect(screen.getByRole("cell", { name: "300.00 USD" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "1,250.50 USD" })).toBeInTheDocument();
+  });
+
   it("lists open withdrawals and those of the last 90 days, with no action (C24)", async () => {
     const recent = new Date(Date.now() - 5 * 86400000).toISOString();
     const old = new Date(Date.now() - 120 * 86400000).toISOString();
@@ -1086,9 +1489,9 @@ describe("Customer Portal bank accounts and withdrawals (withdrawals C22–C25)"
 
     const row = await screen.findByRole("row", { name: /^Withdrawal/ });
     expect(row).toHaveTextContent("Value date 2026-11-20");
-    expect(row).toHaveTextContent("-300 USD");
+    expect(row).toHaveTextContent("-300.00 USD");
     expect(screen.getByRole("row", { name: /^Reversal/ })).not.toHaveTextContent("Withdrawal");
-    expect(screen.getByRole("row", { name: /^TransferOut/ })).toHaveTextContent("-20 USD");
+    expect(screen.getByRole("row", { name: /^TransferOut/ })).toHaveTextContent("-20.00 USD");
   });
 });
 
@@ -1299,7 +1702,7 @@ describe("Customer Portal interest (interest-run C28–C30)", () => {
     expect(row).toHaveTextContent("Gross 12.33 USD");
     expect(row).toHaveTextContent("Tax withheld (RWT 17.5 %) 2.16 USD");
     expect(row).toHaveTextContent("10.17 USD");
-    const hand = screen.getAllByRole("row").find((item) => item.textContent?.includes("5 USD"));
+    const hand = screen.getAllByRole("row").find((item) => item.textContent?.includes("5.00 USD"));
     expect(hand).toBeDefined();
     expect(hand).not.toHaveTextContent("Tax withheld");
   });
@@ -1502,6 +1905,32 @@ describe("Customer Portal in-kind transfers (in-kind-transfers C39–C41)", () =
     };
   }
 
+  it("C84: shows each status of a transfer as a badge with its tone", async () => {
+    const recent = new Date(Date.now() - 5 * 86400000).toISOString();
+    const statuses = ["Requested", "Approved", "Sent", "Completed", "Rejected", "Cancelled", "Failed", "SetAside"];
+    renderAt("/accounts/account-1", me, [], "Custodial", {
+      account: custodialUsd,
+      transfers: statuses.map((status) => transfer(`t-${status}`, status, "In", recent)),
+    });
+
+    const section = (await screen.findByRole("heading", { name: "Transfers" })).closest("section")!;
+    await within(section).findByText("Being checked");
+    const tones = within(section).getAllByRole("row").slice(1).map((row) => {
+      const badge = row.querySelector("[data-tone]");
+      return [badge?.textContent, badge?.getAttribute("data-tone")];
+    });
+    expect(tones).toEqual([
+      ["Being checked", "progress"],
+      ["On its way", "progress"],
+      ["On its way", "progress"],
+      ["Done", "done"],
+      ["Not accepted", "failed"],
+      ["Cancelled", "neutral"],
+      ["Not completed", "failed"],
+      ["Not completed", "failed"],
+    ]);
+  });
+
   it("lists open transfers and those that ended in the last 30 days, in the Customer's words, with no action (C39)", async () => {
     const recent = new Date(Date.now() - 5 * 86400000).toISOString();
     const old = new Date(Date.now() - 60 * 86400000).toISOString();
@@ -1608,24 +2037,11 @@ describe("Customer Portal valuation history (C45–C47)", () => {
     days: [day("2026-03-08", 0, 0), day("2026-03-09", 12975.43, 1), day("2026-03-10", 12960.43, 1), day("2026-03-11", 12982.93, 1, false)],
   };
 
-  function folded(complete: boolean) {
-    return {
-      currency: "NZD",
-      total: complete ? 9885.6 : 8500,
-      complete,
-      currencies: [
-        ...(complete ? [] : [{ currency: "GBP", total: 50, status: "NoRate", fx: null, value: null }]),
-        { currency: "NZD", total: 8500, status: "Folded", fx: null, value: 8500 },
-        { currency: "USD", total: 800, status: "Folded", fx: { rate: 1.732, date: "2026-03-13", source: "Frankfurter" }, value: 1385.6 },
-      ],
-    };
-  }
-
   function seriesUrls(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
     return urls(fetchMock).filter((url) => url.includes("/net-worth/funds-under-management"));
   }
 
-  it("charts what the platform holds over 90 days, or a year when chosen, under the custody section (C45)", async () => {
+  it("charts what the platform holds over 90 days, or a year when chosen, in a card under the net worth card (C45, C78)", async () => {
     const { fetchMock } = renderAt("/dashboard", me, [], "External", { series });
 
     const section = (await screen.findByRole("heading", { name: "Held on platform over time" })).closest("section")!;
@@ -1640,11 +2056,14 @@ describe("Customer Portal valuation history (C45–C47)", () => {
       "2026-03-11: 12,982.93 NZD. Some holdings could not be valued on this day.",
     ]);
     expect(points[2]).toHaveAttribute("fill", "none");
-    const custody = screen.getByRole("heading", { name: "Held on platform and elsewhere" });
+    const card = screen.getByText("Your net worth").closest("[data-slot=card]")!;
     const byType = screen.getByRole("heading", { name: "By account type" });
     const chart = screen.getByRole("heading", { name: "Held on platform over time" });
-    expect(custody.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(chart.compareDocumentPosition(byType) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(section.closest("[data-slot=card]")).not.toBeNull();
+    expect(within(section).getByRole("columnheader", { name: "Total" })).toHaveClass("text-right");
+    expect(within(section).getAllByRole("cell", { name: /NZD$/ })[0]).toHaveClass("text-right");
     expect(screen.queryByRole("button", { name: "30 days" })).not.toBeInTheDocument();
 
     fireEvent.click(within(section).getByRole("button", { name: "1 year" }));
@@ -1658,32 +2077,9 @@ describe("Customer Portal valuation history (C45–C47)", () => {
       series: { ...series, days: series.days.map((item) => ({ ...item, accounts: 0, currencies: [], total: 0, complete: true })) },
     });
 
-    expect(await screen.findByRole("heading", { name: "Held on platform and elsewhere" })).toBeInTheDocument();
+    expect(await screen.findByText("Your net worth")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText(/^In NZD, at each day/)).not.toBeInTheDocument());
     expect(screen.queryByRole("heading", { name: "Held on platform over time" })).not.toBeInTheDocument();
-  });
-
-  it("shows the total in the reporting currency under the per-currency totals and what it leaves out (C46)", async () => {
-    renderAt("/dashboard", me, [], "External", { netWorth: { ...netWorth, folded: folded(false) }, series });
-
-    expect(await screen.findByText("Total in NZD: 8,500 at today's exchange rates")).toBeInTheDocument();
-    expect(screen.getByText("Not counted: GBP (no exchange rate)")).toBeInTheDocument();
-    const totals = screen.getByRole("table", { name: "Per currency" });
-    const line = screen.getByText(/^Total in NZD/);
-    expect(totals.compareDocumentPosition(line) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("hides the total when the only currency is the reporting currency (C46)", async () => {
-    renderAt("/dashboard", me, [], "External", {
-      netWorth: {
-        ...netWorth,
-        folded: { currency: "NZD", total: 140, complete: true, currencies: [{ currency: "NZD", total: 140, status: "Folded", fx: null, value: 140 }] },
-      },
-      series,
-    });
-
-    expect(await screen.findByRole("table", { name: "Per currency" })).toBeInTheDocument();
-    expect(screen.queryByText(/^Total in NZD/)).not.toBeInTheDocument();
   });
 
   const valuations = {
@@ -2277,6 +2673,9 @@ describe("Customer Portal advisory fees (customer-portal-advisory-fees C61–C67
       "Part of the account's value",
       "Rate a year",
     ]);
+    // C85: the rate is numeric; the band, which mixes figures with words, is not.
+    expect(within(table).getAllByRole("columnheader")[0]).not.toHaveClass("text-right");
+    expect(within(table).getAllByRole("columnheader")[1]).toHaveClass("text-right");
     expect(within(table).getAllByRole("row").slice(1).map((row) => row.textContent)).toEqual([
       "Up to 500,000.00 NZD1%",
       "From 500,000.00 to 1,000,000.00 NZD0.75%",
@@ -2435,6 +2834,9 @@ describe("Customer Portal advisory fees (customer-portal-advisory-fees C61–C67
       "Paid",
       "Still owed",
     ]);
+    // C85: every column of figures is numeric, the period is not.
+    expect(within(table).getAllByRole("columnheader").map((cell) => cell.classList.contains("text-right")))
+      .toEqual([false, true, true, true, true, true]);
     const april = within(within(table).getByText("2027-04-01 to 2027-04-30").closest("tr") as HTMLElement);
     expect(april.getByText("800,000.00 NZD")).toBeInTheDocument();
     expect(april.getByText("595.89 NZD")).toBeInTheDocument();
@@ -2516,7 +2918,7 @@ describe("Customer Portal advisory fees (customer-portal-advisory-fees C61–C67
       { account: custodialNzd },
     );
 
-    const part = within((await screen.findByText("-400 NZD")).closest("tr") as HTMLElement);
+    const part = within((await screen.findByText("-400.00 NZD")).closest("tr") as HTMLElement);
     expect(part.getByText("Advisory fee")).toBeInTheDocument();
     expect(part.getByText("For 2027-04-01 to 2027-04-30")).toBeInTheDocument();
     expect(part.getByText("Part of a fee of 595.89 NZD.")).toBeInTheDocument();
@@ -2526,7 +2928,7 @@ describe("Customer Portal advisory fees (customer-portal-advisory-fees C61–C67
     expect(whole.getByText("Advisory fee")).toBeInTheDocument();
     expect(whole.getByText("For 2027-05-01 to 2027-05-31")).toBeInTheDocument();
     expect(whole.queryByText(/Part of a fee/)).not.toBeInTheDocument();
-    const other = within(screen.getByText("-10 NZD").closest("tr") as HTMLElement);
+    const other = within(screen.getByText("-10.00 NZD").closest("tr") as HTMLElement);
     expect(other.getByText("Fee")).toBeInTheDocument();
     expect(other.queryByText(/^For /)).not.toBeInTheDocument();
   });

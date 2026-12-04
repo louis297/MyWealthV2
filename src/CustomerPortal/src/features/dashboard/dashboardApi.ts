@@ -32,21 +32,31 @@ export type FundsDay = {
 
 export type FundsUnderManagement = { reportingCurrency: string; from: string; to: string; days: FundsDay[] };
 
+/** The fold of a top holding's market value (net-worth-breakdown-fold R8); `value` is in the reporting currency. */
+export type HoldingFold = {
+  status: FoldLine["status"];
+  fx: { rate: number; date: string; source: string } | null;
+  value: number | null;
+};
+
 export type NetWorth = {
   asOf: string;
   currencies: NetWorthCurrency[];
-  folded?: FoldedTotal;
+  folded: FoldedTotal;
   breakdowns: {
     byCustomer: { customerId: string; name: string; currencies: NetWorthCurrency[] }[];
-    byAccountType: { type: string; currencies: NetWorthCurrency[] }[];
+    /** Each entry has the fold of its own amounts (net-worth-breakdown-fold R4). */
+    byAccountType: { type: string; currencies: NetWorthCurrency[]; folded: FoldedTotal }[];
     /** One entry per custody mode with an Open account, Custodial first (custody-mode-grouping R4). */
-    byCustodyMode: { custodyMode: string; currencies: NetWorthCurrency[] }[];
+    byCustodyMode: { custodyMode: string; currencies: NetWorthCurrency[]; folded: FoldedTotal }[];
+    /** The largest value in the reporting currency first, the holdings not converted last, at most 10 (R10, R11). */
     topHoldings: {
       instrumentId: string;
       symbol: string;
       quantity: number;
       marketValue: number;
       currency: string;
+      folded: HoldingFold;
     }[];
   };
 };

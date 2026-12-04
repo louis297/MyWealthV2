@@ -3,7 +3,7 @@ title: Frontend conventions
 status: review
 language: en
 created: 2026-09-12
-updated: 2026-12-04
+updated: 2026-12-05
 related:
   - README.md
   - adviser-portal.md
@@ -66,6 +66,8 @@ Feature code lives under `features/<name>/` (`session`, then `profile`, `custome
 Tailwind utilities only. No second CSS-in-JS stack.
 
 Colours, type sizes and the measures of the shared components are the [visual language](adviser-portal-visual-language.md) (accepted). Feature code names a theme token, never a colour: no Tailwind palette colour (`text-amber-600`) and no colour literal (`#…`, `rgb(…)`) outside `src/components/ui` and `src/index.css` ("No colour in feature code"). A status is a `StatusBadge` with a status tone; a column of amounts or quantities is a numeric cell.
+
+This section is the Adviser Portal's. The Customer Portal has the same stack and the same rule of no colour in feature code, and its own tokens, measures and tones: [customer-portal-look.md](../customer-portal/customer-portal-look.md).
 
 Feature code names no fixed width ([adviser-portal-control-widths.md](adviser-portal-control-widths.md), accepted): a field has its control width through `width` of `TextField`, `SelectField` or `Field`, fields side by side are a `FieldRow`, the actions of a form are a `FormActions`, and a `Button` carries no width class.
 

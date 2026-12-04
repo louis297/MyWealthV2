@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatAmount, formatMoney } from "@/shared/format/money";
+import { formatMoney, formatNumber } from "@/shared/format/money";
 
 /** One day of a chart: its total and, for an incomplete day, the reason. */
 export type ChartPoint = { date: string; value: number; incomplete?: string | null };
@@ -21,20 +21,18 @@ const padBottom = 28;
 export function ValueChart({
   title,
   currency,
-  decimalPlaces,
   points,
   dateHref,
 }: {
   title: string;
   currency: string;
-  decimalPlaces?: number;
   points: ChartPoint[];
   /** C53: the dates of the figures table as links, on the account chart. */
   dateHref?: (date: string) => string;
 }) {
   const [active, setActive] = useState<string | null>(null);
   const label = (point: ChartPoint) =>
-    `${point.date}: ${formatMoney(point.value, currency, decimalPlaces)}${point.incomplete ? `. ${point.incomplete}` : ""}`;
+    `${point.date}: ${formatMoney(point.value, currency)}${point.incomplete ? `. ${point.incomplete}` : ""}`;
   const values = points.map((point) => point.value);
   const low = Math.floor(Math.min(...values, 0));
   const high = Math.max(Math.ceil(Math.max(...values)), low + 1);
@@ -48,10 +46,10 @@ export function ValueChart({
         <line x1={padLeft} y1={padTop} x2={padLeft} y2={height - padBottom} className="stroke-border" />
         <line x1={padLeft} y1={height - padBottom} x2={width - padRight} y2={height - padBottom} className="stroke-border" />
         <text x={padLeft - 6} y={padTop + 4} textAnchor="end" className="fill-muted-foreground text-[10px]">
-          {formatAmount(high, 0)}
+          {formatNumber(high)}
         </text>
         <text x={padLeft - 6} y={height - padBottom} textAnchor="end" className="fill-muted-foreground text-[10px]">
-          {formatAmount(low, 0)}
+          {formatNumber(low)}
         </text>
         <text x={padLeft} y={height - 8} className="fill-muted-foreground text-[10px]">
           {points[0]?.date}
@@ -94,7 +92,7 @@ export function ValueChart({
           <TableHeader>
             <TableRow>
               <TableHead>Date</TableHead>
-              <TableHead>Total</TableHead>
+              <TableHead numeric>Total</TableHead>
               <TableHead>Note</TableHead>
             </TableRow>
           </TableHeader>
@@ -110,7 +108,7 @@ export function ValueChart({
                     point.date
                   )}
                 </TableCell>
-                <TableCell>{formatMoney(point.value, currency, decimalPlaces)}</TableCell>
+                <TableCell numeric>{formatMoney(point.value, currency)}</TableCell>
                 <TableCell>{point.incomplete ?? ""}</TableCell>
               </TableRow>
             ))}

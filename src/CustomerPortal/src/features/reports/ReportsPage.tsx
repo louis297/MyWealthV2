@@ -1,6 +1,6 @@
 import { type FormEvent, useEffect, useRef, useState } from "react";
 import { useAppSelector } from "@/app/hooks";
-import { CheckField, Messages, Muted, Page, PageHeading, Section, SelectField, TextField } from "@/components/portal";
+import { CheckField, Messages, Muted, Page, PageHeading, Section, SelectField, StatusBadge, type StatusTone, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { SelectItem } from "@/components/ui/select";
 import {
@@ -23,6 +23,21 @@ function problemMessages(error: unknown): string[] {
   }
   const data = (error as { data?: { errors?: Record<string, string[]> } }).data;
   return data?.errors ? Object.values(data.errors).flat() : [];
+}
+
+/** customer-portal-look C84: what the status of a report run asks of the Customer. */
+function runTone(status: string): StatusTone {
+  switch (status) {
+    case "Queued":
+    case "Running":
+      return "progress";
+    case "Succeeded":
+      return "done";
+    case "Failed":
+      return "failed";
+    default:
+      return "neutral";
+  }
 }
 
 export function ReportsPage() {
@@ -209,7 +224,11 @@ export function ReportsPage() {
       {polled.data?.status === "Succeeded" && queuedId ? (
         <Button type="button" onClick={() => void onDownload(queuedId)}>Download</Button>
       ) : null}
-      {polled.data?.status === "Failed" ? <p>Failed</p> : null}
+      {polled.data?.status === "Failed" ? (
+        <div>
+          <StatusBadge status="Failed" tone="failed" />
+        </div>
+      ) : null}
       <Section title="History">
         <SelectField
           id="history-report"
@@ -229,7 +248,7 @@ export function ReportsPage() {
         <ul className="flex flex-col gap-2">
           {history.data?.items.map((item) => (
             <li key={item.id} className="flex items-center gap-2 text-sm">
-              {item.status}
+              <StatusBadge status={item.status} tone={runTone(item.status)} />
               {item.status === "Succeeded" ? (
                 <Button type="button" size="sm" variant="outline" onClick={() => void onDownload(item.id)}>
                   Download

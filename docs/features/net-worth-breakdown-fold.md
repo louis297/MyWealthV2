@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-12-03
-last_updated: 2026-12-03
+last_updated: 2026-12-05
 related:
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - net-worth.md
@@ -146,7 +146,7 @@ Each figure is right by the rule of the fold: its own amount times the rate, rou
 - Net worth of a past day, and "vs yesterday" (net-worth, Out)
 - A live price or a live rate; a rate entered by a caller; the inverse pair; a cross rate
 - A reporting currency per Customer, or chosen by the reader (valuation-history, Out)
-- Portal pages. The Adviser Portal Dashboard that shows these fields is roadmap UI5; the Customer Portal Dashboard is not planned (§9)
+- Portal pages. The Adviser Portal Dashboard that shows these fields is roadmap UI5; the Customer Portal Dashboard is roadmap UI9 (§9)
 - Seed changes (§9.1)
 
 ---
@@ -367,7 +367,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 None in this slice. Neither BFF changes: `/net-worth` and `/users` are on both allow-lists.
 
 - **Adviser Portal.** The Dashboard shows `topHoldings` in the order sent, so its "Top holdings" table changes its order and has at most 10 rows when this slice lands (R14). D3 of [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) is reworded for it (§12). The net worth card in two parts, one value per Customer and the value and share of a holding are roadmap item UI5, the portal spec [adviser-portal-dashboard-net-worth-parts](../adviser-portal/adviser-portal-dashboard-net-worth-parts.md), which reads these fields. The customer page (`/customers/:id`) shows no breakdown (D5) and does not change.
-- **Customer Portal.** Its Dashboard shows `topHoldings` in the order sent too, with the same change. Until a portal spec adds the value, a Customer sees a list ranked by a value the page does not show (§11, "Found while writing"). The roadmap plans no Customer Portal page for these fields (UI5, "Also decide"; UI9).
+- **Customer Portal.** Its Dashboard shows `topHoldings` in the order sent too, with the same change. The portal spec [customer-portal-look](../customer-portal/customer-portal-look.md) (roadmap UI9, accepted 2026-12-05) reads these fields: the net worth card in two parts from `byCustodyMode`, a value per account type, and the value of a top holding in a column "In NZD", so the page shows the value that ranks the list (C80).
 
 ### 9.1 Seeds and hosting
 
@@ -428,7 +428,7 @@ Accepted 2026-12-03 as recommended. Each point states the choice, written into t
 
 ### Found while writing
 
-- **Both portals show `topHoldings` in the order sent.** The order and the cut reach the Adviser Portal Dashboard and the Customer Portal Dashboard when this slice lands, before any page shows the value that ranks them. For the Adviser Portal that gap ends with UI5. For the Customer Portal no item is planned: its table has Symbol and Market value only, so 800.00 USD above 1,200.00 NZD has no explanation on the page.
+- **Both portals show `topHoldings` in the order sent.** The order and the cut reach the Adviser Portal Dashboard and the Customer Portal Dashboard when this slice lands, before any page shows the value that ranks them. For the Adviser Portal that gap ends with UI5. For the Customer Portal it ends with UI9 ([customer-portal-look](../customer-portal/customer-portal-look.md), C80): until then its table has Symbol and Market value only, so 800.00 USD above 1,200.00 NZD has no explanation on the page.
 - **The limit can hide every holding that is not folded.** They come after the folded ones (Q10), so a scope with 10 folded holdings lists none of them, and nothing in `topHoldings` then says that a currency is not converted. The top-level `folded` says it, and the Dashboard shows it in the net worth card and in "By currency" (work first).
 - **A holding with no price and a value of 0 is listed above a holding that is not folded**, whatever that one is worth. It follows from Q10.
 - **An amount of 0 in a currency with no rate makes an entry incomplete.** An Open account with no money in a currency that has no row gives a `NoRate` line with a total of 0. The top-level `folded` does this today; with this slice it also marks the entries that have the account.
@@ -440,7 +440,7 @@ Accepted 2026-12-03 as recommended. Each point states the choice, written into t
 Still open, not this slice:
 
 - The pages: the net worth card in two parts, By customer and Top holdings on the Adviser Portal Dashboard (roadmap UI5): accepted as [adviser-portal-dashboard-net-worth-parts](../adviser-portal/adviser-portal-dashboard-net-worth-parts.md) (2026-12-03)
-- The value of a holding on the Customer Portal Dashboard, or another order there
+- The value of a holding on the Customer Portal Dashboard (roadmap UI9): accepted as [customer-portal-look](../customer-portal/customer-portal-look.md) (2026-12-05)
 - A paged read of net worth per Customer for a firm with very many Customers
 - A count or a total of the holdings left out of `topHoldings`, and a parameter for the limit
 - Funds under management that leaves a liability out, once an account type has one (point 2)

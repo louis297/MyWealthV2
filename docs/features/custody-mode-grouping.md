@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-18
-last_updated: 2026-12-03
+last_updated: 2026-12-05
 related:
   - account-custody-mode.md
   - custody-modes.md
@@ -244,8 +244,8 @@ Page contracts: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-d
 
 **Customer Portal**
 
-- `/dashboard`: below the per-currency totals and above "By account type", a section "Held on platform and elsewhere" with two rows, "Held on platform" (`Custodial` entry) and "Held elsewhere" (`External` entry), each listing `assets.total` per currency. A missing entry is not shown; when both are missing the section shows "No balances." The "Held elsewhere" row has the note of R15 under it.
-- `/accounts`: two groups, headed "Held on platform" and then "Held elsewhere". Each group is its own request, `GET /accounts?custodyMode=Custodial&page=1&pageSize=100` and `GET /accounts?custodyMode=External&page=1&pageSize=100`. A group with no accounts is not shown; when both are empty the page shows "No accounts." Under the "Held elsewhere" heading, the note of R15. The table columns stay as they are, Custody included (C13).
+- `/dashboard`: the net worth card has two lines, "Held on platform" (`Custodial` entry) and "Held elsewhere" (`External` entry), each with the entry's value in the reporting currency, its share and its amounts per currency (C14, C15, by [customer-portal-look](../customer-portal/customer-portal-look.md) C77). A missing entry has no line; with no Open account the card shows "No balances." The "Held elsewhere" line has the note of R15 under its amounts. Until 2026-12-05 this was a section "Held on platform and elsewhere" with `assets.total` per currency.
+- `/accounts`: two groups, headed "Held on platform" and then "Held elsewhere". Each group is its own request, `GET /accounts?custodyMode=Custodial&page=1&pageSize=100` and `GET /accounts?custodyMode=External&page=1&pageSize=100`. A group with no accounts is not shown; when both are empty the page shows "No accounts." Under the "Held elsewhere" heading, the note of R15. The table has no Custody column: the title of the group says it (C83 of [customer-portal-look](../customer-portal/customer-portal-look.md)).
 - `/accounts/:id` of an External account: the note of R15 under the "Custody" field. A Custodial account shows no note.
 - `/reports`: no change. The downloaded PDF has the Custody column and the note (R14, R15).
 
@@ -306,3 +306,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | §2 Out: the base of the advisory fee is each account's stored valuation (note) |
 | 2026-12-03 | [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) | R3, R4, R8, R9 and §8.1: the entries also carry `folded`; funds under management and External assets of now are folded. §2 Out, §11 "Values" and "Still open": the fold of funds under management is closed |
+| 2026-12-05 | [customer-portal-look.md](../customer-portal/customer-portal-look.md) | §9, Customer Portal: the Dashboard rows are the two lines of the net worth card (C14, C15); the accounts list has no Custody column |
