@@ -232,11 +232,11 @@ public sealed class TransactionCashDto
 {
     public required Guid AccountId { get; init; }
 
-    public string AccountName { get; init; } = "";
+    public required string AccountName { get; init; }
 
     public required Guid CustomerId { get; init; }
 
-    public string CustomerName { get; init; } = "";
+    public required string CustomerName { get; init; }
 
     /// <summary><c>Principal</c>, <c>Fee</c> (trade-fees §8.1) or <c>Tax</c> (interest-run R34).</summary>
     public required string Role { get; init; }
@@ -289,17 +289,17 @@ public sealed class TransactionSecurityDto
 {
     public required Guid AccountId { get; init; }
 
-    public string AccountName { get; init; } = "";
+    public required string AccountName { get; init; }
 
     public required Guid CustomerId { get; init; }
 
-    public string CustomerName { get; init; } = "";
+    public required string CustomerName { get; init; }
 
     public required Guid InstrumentId { get; init; }
 
-    public string Symbol { get; init; } = "";
+    public required string Symbol { get; init; }
 
-    public string InstrumentName { get; init; } = "";
+    public required string InstrumentName { get; init; }
 
     public required decimal Quantity { get; init; }
 
