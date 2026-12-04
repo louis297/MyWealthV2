@@ -1,4 +1,4 @@
-import { Muted, Section } from "@/components/portal";
+import { Muted, Section, StatusBadge } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetMyBankAccountsQuery } from "@/features/profile/bankAccountsApi";
@@ -30,7 +30,13 @@ export function BankAccountsSection() {
                     <TableCell>{row.accountName}</TableCell>
                     <TableCell>{row.accountNumber}</TableCell>
                     <TableCell>{row.currency}</TableCell>
-                    <TableCell>{row.status === "Verified" ? "Verified" : "Being checked"}</TableCell>
+                    <TableCell>
+                      {row.status === "Verified" ? (
+                        <StatusBadge status="Verified" tone="done" />
+                      ) : (
+                        <StatusBadge status="Being checked" tone="progress" />
+                      )}
+                    </TableCell>
                   </TableRow>
                 ))}
               </TableBody>

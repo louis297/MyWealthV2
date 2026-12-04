@@ -1,7 +1,7 @@
 import { Link, useParams } from "react-router";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { AdvisoryFeeSection } from "@/features/accounts/AdvisoryFeeSection";
-import { DetailGrid, DetailItem, Muted, Page, PageHeading, Section, StatusBadge } from "@/components/portal";
+import { DetailGrid, DetailItem, Muted, Page, PageHeading, Section, StatusBadge, type StatusTone } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -106,6 +106,22 @@ function transferStatusLabel(status: string) {
   }
 }
 
+/** customer-portal-look C84: what the status of a transfer asks of the Customer. */
+function transferStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Requested":
+    case "Approved":
+    case "Sent":
+      return "progress";
+    case "Completed":
+      return "done";
+    case "Cancelled":
+      return "neutral";
+    default:
+      return "failed";
+  }
+}
+
 const openTransferStatuses = new Set(["Requested", "Approved", "Sent"]);
 
 /** C24: the status words a Customer reads. */
@@ -121,6 +137,24 @@ function withdrawalStatusLabel(status: string) {
       return "Returned by bank";
     default:
       return status;
+  }
+}
+
+/** customer-portal-look C84: what the status of a withdrawal asks of the Customer. Waiting for the firm is progress. */
+function withdrawalStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Requested":
+    case "Approved":
+    case "Sent":
+      return "progress";
+    case "Paid":
+      return "done";
+    case "Rejected":
+    case "Failed":
+    case "Returned":
+      return "failed";
+    default:
+      return "neutral";
   }
 }
 
@@ -144,6 +178,22 @@ function orderStatusLabel(order: CustomerOrder) {
       return "Not accepted";
     default:
       return order.status;
+  }
+}
+
+/** customer-portal-look C84: what the status of an order asks of the Customer. */
+function orderStatusTone(status: string): StatusTone {
+  switch (status) {
+    case "Placed":
+    case "Working":
+    case "PartlyFilled":
+      return "progress";
+    case "Filled":
+      return "done";
+    case "Rejected":
+      return "failed";
+    default:
+      return "neutral";
   }
 }
 
@@ -497,7 +547,9 @@ export function AccountDetailPage() {
                         {/* C37: an order of a rebalance says so, with no link and no action. */}
                         {item.rebalanceId ? <p className="text-muted-foreground text-xs">Rebalance</p> : null}
                       </TableCell>
-                      <TableCell>{orderStatusLabel(item)}</TableCell>
+                      <TableCell>
+                        <StatusBadge status={orderStatusLabel(item)} tone={orderStatusTone(item.status)} />
+                      </TableCell>
                       <TableCell>{formatInstant(item.placedAt).slice(0, 10)}</TableCell>
                     </TableRow>
                   ))}
@@ -525,7 +577,9 @@ export function AccountDetailPage() {
                       <TableCell>
                         {`${item.quantity} ${item.instrument.symbol} ${item.direction === "In" ? "from" : "to"} ${item.counterparty.name}`}
                       </TableCell>
-                      <TableCell>{transferStatusLabel(item.status)}</TableCell>
+                      <TableCell>
+                        <StatusBadge status={transferStatusLabel(item.status)} tone={transferStatusTone(item.status)} />
+                      </TableCell>
                       <TableCell>{formatInstant(item.requestedAt).slice(0, 10)}</TableCell>
                     </TableRow>
                   ))}
@@ -554,7 +608,9 @@ export function AccountDetailPage() {
                       <TableCell>{formatInstant(item.requestedAt)}</TableCell>
                       <TableCell>{`${item.amount} ${item.currency}`}</TableCell>
                       <TableCell>{item.nominatedBankAccount.accountNumber}</TableCell>
-                      <TableCell>{withdrawalStatusLabel(item.status)}</TableCell>
+                      <TableCell>
+                        <StatusBadge status={withdrawalStatusLabel(item.status)} tone={withdrawalStatusTone(item.status)} />
+                      </TableCell>
                     </TableRow>
                   ))}
                 </TableBody>
