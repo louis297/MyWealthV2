@@ -6,6 +6,10 @@ public sealed class PortfolioLineDto
 {
     public required Guid InstrumentId { get; init; }
 
+    public string Symbol { get; init; } = "";
+
+    public string Name { get; init; } = "";
+
     public required decimal TargetWeight { get; init; }
 
     public required int SortOrder { get; init; }
