@@ -730,3 +730,4 @@ One behaviour per cycle: a failing test, then the change. Each cut is landed alo
 ### Cuts landed
 
 - Cut 1, the language (C68–C75), 2026-12-05. Looked at in a browser at 1,440 px and 600 px in both themes, with the calls answered from fixtures; no token was changed.
+- Cut 2, the Dashboard (C76–C82), 2026-12-05. Looked at in a browser in the same way. One change came of it: "Not converted (…)" wraps in its cell, so that the column "In NZD" of By currency stays inside its card beside Top holdings.
