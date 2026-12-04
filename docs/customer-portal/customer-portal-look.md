@@ -729,4 +729,4 @@ One behaviour per cycle: a failing test, then the change. Each cut is landed alo
 
 ### Cuts landed
 
-None yet.
+- Cut 1, the language (C68–C75), 2026-12-05. Looked at in a browser at 1,440 px and 600 px in both themes, with the calls answered from fixtures; no token was changed.
