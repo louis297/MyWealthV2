@@ -1724,8 +1724,11 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
     });
   }
 
+  /** The rows of the table Activity, in the order served: the table shows no id to find a row by. */
   function row(id: string) {
-    return within(screen.getByRole("link", { name: id }).closest("tr") as HTMLElement);
+    const order = [manualId, rebalanceId, seedId, reversedId, reversalId];
+    const rows = within(screen.getByRole("table", { name: "Activity" })).getAllByRole("row").slice(1);
+    return within(rows[order.indexOf(id)]);
   }
 
   it("offers Reverse on Manual rows only, never on a Rebalance, Seed, reversed or Reversal row (D27, rebalances R28)", async () => {
@@ -1755,6 +1758,34 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
 
     expect(await screen.findByText(sentence)).toBeInTheDocument();
     expect(reversed).toEqual([`http://localhost:3000/api/transactions/${manualId}/reverse`]);
+  });
+
+  it("links each Transaction by its type and has no column Transaction (names-not-ids B6)", async () => {
+    serve();
+
+    await openAccountTab("Activity");
+    const table = await screen.findByRole("table", { name: "Activity" });
+    expect(within(table).queryByRole("columnheader", { name: "Transaction" })).not.toBeInTheDocument();
+    expect(row(manualId).getByRole("link", { name: "TransferIn" })).toHaveAttribute("href", `/transactions/${manualId}`);
+    expect(row(rebalanceId).getByRole("link", { name: "Buy" })).toHaveAttribute("href", `/transactions/${rebalanceId}`);
+    expect(row(reversalId).getByRole("link", { name: "Reversal" })).toHaveAttribute("href", `/transactions/${reversalId}`);
+    for (const cell of within(table).getAllByRole("cell")) {
+      expect(cell.textContent).not.toMatch(/[0-9a-f]{8}-[0-9a-f]{4}-/i);
+    }
+  });
+
+  it("says Reversed. with a link to the reversal after a reverse, and writes no id (names-not-ids B6)", async () => {
+    const newReversalId = "76666666-6666-6666-6666-666666666666";
+    serve(() => json({ id: newReversalId }, 201));
+
+    await openAccountTab("Activity");
+    await screen.findByRole("table", { name: "Activity" });
+    fireEvent.click(row(manualId).getByRole("button", { name: "Reverse" }));
+
+    expect(await screen.findByText("Reversed.")).toBeInTheDocument();
+    expect(screen.getByRole("link", { name: "View the reversal" })).toHaveAttribute("href", `/transactions/${newReversalId}`);
+    expect(row(manualId).queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
+    expect(screen.queryByText(newReversalId)).not.toBeInTheDocument();
   });
   describe("Adjust action (D28)", () => {
     function serveAccount(served: object) {
