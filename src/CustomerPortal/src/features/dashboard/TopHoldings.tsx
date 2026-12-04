@@ -38,7 +38,7 @@ export function TopHoldings({ netWorth }: { netWorth: NetWorth }) {
                         {holding.folded.status === "Folded" && holding.folded.value !== null ? (
                           formatAmount(holding.folded.value, reporting)
                         ) : (
-                          <span className="text-status-attention-foreground">
+                          <span className="inline-block text-status-attention-foreground whitespace-normal">
                             {`Not converted (${notConvertedReason(holding.folded.status)})`}
                           </span>
                         )}

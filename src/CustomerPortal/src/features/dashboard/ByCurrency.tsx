@@ -56,7 +56,7 @@ export function ByCurrency({ netWorth }: { netWorth: NetWorth }) {
                       {converted ? (
                         <TableCell numeric>
                           {folded(line) ? formatAmount(line!.value!, reporting) : (
-                            <span className="text-status-attention-foreground">
+                            <span className="inline-block text-status-attention-foreground whitespace-normal">
                               {`Not converted (${notConvertedReason(line?.status ?? "NoRate")})`}
                             </span>
                           )}
