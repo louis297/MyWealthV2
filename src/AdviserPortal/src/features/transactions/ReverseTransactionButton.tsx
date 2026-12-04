@@ -1,5 +1,6 @@
 import { useState } from "react";
-import { Messages } from "@/components/portal";
+import { Link } from "react-router";
+import { Messages, recordLinkClass } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { kindLabel, ratioText } from "@/features/corporateActions/corporateActionText";
 import { isBookedInClosedPeriod } from "@/features/periodClose/closedPeriod";
@@ -138,12 +139,23 @@ export function ReverseTransactionButton({ id }: { id: string }) {
     }
   }
 
+  // names-not-ids Decision 6: the Reversal is linked by what it is, not by its id.
+  if (reversedId) {
+    return (
+      <span className="inline-flex flex-wrap items-center gap-2">
+        <span>Reversed.</span>
+        <Link to={`/transactions/${reversedId}`} className={recordLinkClass}>
+          View the reversal
+        </Link>
+      </span>
+    );
+  }
+
   return (
     <span className="inline-flex flex-wrap items-center gap-2">
       <Button type="button" variant="outline" size="sm" onClick={() => void onReverse()}>
         Reverse
       </Button>
-      {reversedId ? <span>{reversedId}</span> : null}
       <Messages messages={messages} />
     </span>
   );

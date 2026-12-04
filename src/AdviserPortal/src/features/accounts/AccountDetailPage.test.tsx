@@ -380,7 +380,7 @@ describe("AccountDetailPage", () => {
     expect(await screen.findByText("150")).toBeInTheDocument();
     expect(screen.queryByText("100")).not.toBeInTheDocument();
     await openAccountTab("Activity");
-    expect(await screen.findByRole("link", { name: createdId })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "Buy" })).toHaveAttribute(
       "href",
       `/transactions/${createdId}`,
     );
@@ -676,7 +676,7 @@ describe("AccountDetailPage", () => {
     expect(await screen.findByText("1,330.50 NZD")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
     await openAccountTab("Activity");
-    expect(await screen.findByRole("link", { name: createdId })).toHaveAttribute(
+    expect(await screen.findByRole("link", { name: "TransferIn" })).toHaveAttribute(
       "href",
       `/transactions/${createdId}`,
     );
@@ -1874,7 +1874,7 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
 
       await openAccountTab("Activity");
       const table = await screen.findByRole("table", { name: "Activity" });
-      expect(within(table).getByRole("link", { name: adjustmentId })).toBeInTheDocument();
+      expect(within(table).getByRole("link", { name: "Adjustment" })).toHaveAttribute("href", `/transactions/${adjustmentId}`);
       expect(within(table).queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
     });
 
@@ -1883,7 +1883,7 @@ describe("AccountDetailPage activity Reverse (adviser-portal-dashboard D27)", ()
 
       await openAccountTab("Activity");
       const table = await screen.findByRole("table", { name: "Activity" });
-      expect(within(table).getByRole("link", { name: adjustmentId })).toBeInTheDocument();
+      expect(within(table).getByRole("link", { name: "Adjustment" })).toHaveAttribute("href", `/transactions/${adjustmentId}`);
       expect(within(table).queryByRole("button", { name: "Reverse" })).not.toBeInTheDocument();
     });
   });
@@ -2288,7 +2288,7 @@ describe("AccountDetailPage activity Booked at (adviser-portal-outside-date OD1â
 
   async function bookedAtCells() {
     const table = await screen.findByRole("table", { name: "Activity" });
-    return within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[2]);
+    return within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell")[1]);
   }
 
   it("shows the outside date with UTC and the end of that day in local time, in the order of the server (OD1, OD3)", async () => {
@@ -2314,7 +2314,7 @@ describe("AccountDetailPage activity Booked at (adviser-portal-outside-date OD1â
     await openAccountTab("Activity");
     const cells = await bookedAtCells();
     expect(cells.map((cell) => cell.textContent)).toEqual(["2026-12-08 12:59", "2026-12-08 12:59"]);
-    const row = within(screen.getByRole("link", { name: handEntryAtDayEnd.id }).closest("tr") as HTMLElement);
+    const row = within(within(screen.getByRole("table", { name: "Activity" })).getAllByRole("row")[2]);
     expect(row.getByRole("button", { name: "Reverse" })).toBeInTheDocument();
   });
 });

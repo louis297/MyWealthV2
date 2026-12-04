@@ -559,7 +559,6 @@ export function AccountActivityTab() {
           <Table aria-label="Activity">
             <TableHeader>
               <TableRow>
-                <TableHead>Transaction</TableHead>
                 <TableHead>Type</TableHead>
                 <TableHead>Booked at</TableHead>
                 <TableHead numeric>Amount</TableHead>
@@ -572,11 +571,11 @@ export function AccountActivityTab() {
               {transactions.data?.items.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell>
-                    <Link to={`/transactions/${item.id}`} className="font-medium underline-offset-4 hover:underline">
-                      {item.id}
+                    {/* names-not-ids Decision 6: a Transaction is linked by its type. */}
+                    <Link to={`/transactions/${item.id}`} className={recordLinkClass}>
+                      {item.corporateAction || item.advisoryFee ? transactionTypeLabel(item) : item.type}
                     </Link>
                   </TableCell>
-                  <TableCell>{item.corporateAction || item.advisoryFee ? transactionTypeLabel(item) : item.type}</TableCell>
                   <TableCell>
                     <BookedAtCell item={item} />
                   </TableCell>
