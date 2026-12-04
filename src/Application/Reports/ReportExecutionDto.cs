@@ -9,7 +9,8 @@ public sealed class ReportExecutionDto
 
     public required Guid ReportId { get; init; }
 
-    public string ReportName { get; init; } = "";
+    /// <summary>names-not-ids S3: the name of the report as stored at the read, active or granted or not.</summary>
+    public required string ReportName { get; init; }
 
     public required string Status { get; init; }
 
