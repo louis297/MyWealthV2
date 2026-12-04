@@ -10,3 +10,11 @@ export function formatNumber(value: number, decimalPlaces?: number): string {
     maximumFractionDigits: 10,
   }).format(value);
 }
+
+export function minorDigits(_currency: string): number {
+  return 0;
+}
+
+export function formatAmount(value: number, _currency: string): string {
+  return formatNumber(value);
+}

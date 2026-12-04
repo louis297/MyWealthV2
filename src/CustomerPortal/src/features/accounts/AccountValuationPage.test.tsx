@@ -278,12 +278,12 @@ describe("Customer Portal Value on a day", () => {
     const priced =
       "Cost and gain or loss are in the currency each holding is priced in. A gain or loss is the value less the cost on this day; nothing has been sold.";
 
-    it("shows Cash, Holdings and Total in the account's currency, as sent, grouped", async () => {
+    it("shows Cash, Holdings and Total in the account's currency, with its minor unit (C86)", async () => {
       await renderDay([line()]);
 
-      expect(total("Cash")).toBe("500 USD");
-      expect(total("Holdings")).toBe("2,080 USD");
-      expect(total("Total")).toBe("2,580 USD");
+      expect(total("Cash")).toBe("500.00 USD");
+      expect(total("Holdings")).toBe("2,080.00 USD");
+      expect(total("Total")).toBe("2,580.00 USD");
     });
 
     it("has the seven columns in the Customer's words, and the line of L1", async () => {
@@ -293,7 +293,7 @@ describe("Customer Portal Value on a day", () => {
         .getAllByRole("columnheader")
         .map((header) => header.textContent);
       expect(headers).toEqual(["Holding", "Quantity", "Price", "Value (USD)", "Cost", "Average cost", "Gain or loss"]);
-      expect(cells(rows()[0])).toEqual(["PPPPPP Holdings", "260", "8 USD", "2,080 USD", "1,768 USD", "6.8 USD", "312 USD"]);
+      expect(cells(rows()[0])).toEqual(["PPPPPP Holdings", "260", "8 USD", "2,080.00 USD", "1,768.00 USD", "6.8 USD", "312.00 USD"]);
     });
 
     it("shows the market value and the rate under a converted value, and the date of an older price", async () => {
@@ -325,7 +325,7 @@ describe("Customer Portal Value on a day", () => {
 
       expect(cells(rows()[0]).slice(2, 4)).toEqual([
         "22 USDas of 2026-08-04",
-        "5,610 NZD3,300 USD1 USD = 1.7 NZD (as of 2026-08-05)",
+        "5,610.00 NZD3,300.00 USD1 USD = 1.7 NZD (as of 2026-08-05)",
       ]);
     });
 
@@ -350,7 +350,7 @@ describe("Customer Portal Value on a day", () => {
     it("shows a loss with a minus sign", async () => {
       await renderDay([line({ unrealisedGain: -120 })]);
 
-      expect(cells(rows()[0])[6]).toBe("-120 USD");
+      expect(cells(rows()[0])[6]).toBe("-120.00 USD");
     });
 
     it("says there are no holdings, with no table and no note", async () => {
