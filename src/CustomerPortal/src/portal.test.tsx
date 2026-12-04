@@ -334,62 +334,6 @@ describe("Customer Portal", () => {
 
   const note = "Held elsewhere: recorded by your adviser from outside statements. The platform has not checked these figures.";
 
-  function currency(code: string, cash: number, holdings: number) {
-    return {
-      currency: code,
-      assets: { cash, holdings, total: cash + holdings },
-      liabilities: { total: 0 },
-      net: cash + holdings,
-    };
-  }
-
-  function withCustodyModes(byCustodyMode: unknown[]) {
-    return { ...netWorth, breakdowns: { ...netWorth.breakdowns, byCustodyMode } };
-  }
-
-  it("shows held on platform and held elsewhere on the dashboard with the note under held elsewhere", async () => {
-    renderAt("/dashboard", me, [], "External", {
-      netWorth: withCustodyModes([
-        { custodyMode: "Custodial", currencies: [currency("NZD", 1000, 5000)] },
-        { custodyMode: "External", currencies: [currency("NZD", 2500, 0), currency("USD", 0, 800)] },
-      ]),
-    });
-
-    const heading = await screen.findByRole("heading", { name: "Held on platform and elsewhere" });
-    const section = heading.closest("section")!;
-    const rows = within(section).getAllByRole("row").slice(1);
-    expect(rows.map((row) => within(row).getAllByRole("cell")[0].firstChild?.textContent)).toEqual([
-      "Held on platform",
-      "Held elsewhere",
-    ]);
-    expect(within(rows[0]).getByText("NZD 6000")).toBeInTheDocument();
-    expect(within(rows[0]).queryByText(note)).not.toBeInTheDocument();
-    expect(within(rows[1]).getByText("NZD 2500, USD 800")).toBeInTheDocument();
-    expect(within(rows[1]).getByText(note)).toBeInTheDocument();
-
-    const byType = screen.getByRole("heading", { name: "By account type" });
-    expect(heading.compareDocumentPosition(byType) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-  });
-
-  it("shows only the custody modes the customer has on the dashboard", async () => {
-    renderAt("/dashboard", me, [], "External", {
-      netWorth: withCustodyModes([{ custodyMode: "Custodial", currencies: [currency("NZD", 70, 0)] }]),
-    });
-
-    const section = (await screen.findByRole("heading", { name: "Held on platform and elsewhere" })).closest("section")!;
-    expect(within(section).getByText("Held on platform")).toBeInTheDocument();
-    expect(within(section).queryByText("Held elsewhere")).not.toBeInTheDocument();
-    expect(screen.queryByText(note)).not.toBeInTheDocument();
-  });
-
-  it("shows no balances in the custody section when there is no entry", async () => {
-    renderAt("/dashboard", me, [], "External", { netWorth: withCustodyModes([]) });
-
-    const section = (await screen.findByRole("heading", { name: "Held on platform and elsewhere" })).closest("section")!;
-    expect(within(section).getByText("No balances.")).toBeInTheDocument();
-    expect(within(section).queryByRole("row")).not.toBeInTheDocument();
-  });
-
   it("lists accounts in two groups from two filtered requests with the note under held elsewhere", async () => {
     const { fetchMock } = renderAt("/accounts", me, [], "External", {
       accounts: [
@@ -771,6 +715,8 @@ const workedExample = (() => {
 })();
 
 describe("Customer Portal Dashboard (customer-portal-look C76–C82)", () => {
+  const note = "Held elsewhere: recorded by your adviser from outside statements. The platform has not checked these figures.";
+
   beforeEach(() => {
     sessionStorage.clear();
     vi.stubGlobal("fetch", vi.fn());
@@ -826,6 +772,74 @@ describe("Customer Portal Dashboard (customer-portal-look C76–C82)", () => {
     expect(within(card).getByText("No balances.")).toBeInTheDocument();
     expect(within(card).queryByText(/today's exchange rates/)).not.toBeInTheDocument();
     expect(within(card).queryByText("Held on platform")).not.toBeInTheDocument();
+  });
+
+  function parts(card: HTMLElement) {
+    return [...card.querySelectorAll<HTMLElement>("[data-slot=net-worth-part]")];
+  }
+
+  it("C77: shows held on platform and held elsewhere on the card, each with its value, share and amounts, and a parts bar", async () => {
+    const card = await netWorthCard();
+
+    const [platform, elsewhere] = parts(card);
+    expect(parts(card)).toHaveLength(2);
+    expect(within(platform).getByText("Held on platform")).toBeInTheDocument();
+    expect(within(platform).getByText("6,000.00 NZD · 1,000.00 USD")).toBeInTheDocument();
+    expect(within(platform).getByText("7,600.00 NZD")).toBeInTheDocument();
+    expect(within(platform).getByText("76.0%")).toBeInTheDocument();
+    expect(within(platform).queryByText(note)).not.toBeInTheDocument();
+    expect(within(platform).queryByText(/^Not counting/)).not.toBeInTheDocument();
+
+    expect(within(elsewhere).getByText("Held elsewhere")).toBeInTheDocument();
+    expect(within(elsewhere).getByText("50,000 JPY · 2,400.00 NZD")).toBeInTheDocument();
+    expect(within(elsewhere).getByText(note)).toBeInTheDocument();
+    expect(within(elsewhere).getByText("2,400.00 NZD")).toBeInTheDocument();
+    expect(within(elsewhere).getByText("24.0%")).toBeInTheDocument();
+    expect(within(elsewhere).getByText("Not counting JPY")).toHaveClass("text-status-attention-foreground");
+
+    const bar = card.querySelector("[data-slot=parts-bar]")!;
+    expect([...bar.querySelectorAll<HTMLElement>("[data-slot=parts-bar-part]")].map((part) => part.style.width)).toEqual(["76%", "24%"]);
+    expect(screen.queryByRole("heading", { name: "Held on platform and elsewhere" })).not.toBeInTheDocument();
+  });
+
+  it("C77: shows the one custody mode the Customer has, with no bar and no note", async () => {
+    const { netWorth: worked, amounts, fold, line } = workedExample;
+    const card = await netWorthCard({
+      ...worked,
+      currencies: [amounts("NZD", 1000, 5000)],
+      folded: fold(line("NZD", 6000)),
+      breakdowns: {
+        ...worked.breakdowns,
+        byCustodyMode: [{ custodyMode: "Custodial", currencies: [amounts("NZD", 1000, 5000)], folded: fold(line("NZD", 6000)) }],
+      },
+    });
+
+    expect(parts(card)).toHaveLength(1);
+    expect(within(parts(card)[0]).getByText("Held on platform")).toBeInTheDocument();
+    expect(within(parts(card)[0]).getByText("100.0%")).toBeInTheDocument();
+    expect(within(card).queryByText("Held elsewhere")).not.toBeInTheDocument();
+    expect(screen.queryByText(note)).not.toBeInTheDocument();
+    expect(card.querySelector("[data-slot=parts-bar]")).toBeNull();
+  });
+
+  it("C77: says Not converted, with no share, for an entry with nothing converted, and draws no bar", async () => {
+    const { netWorth: worked, amounts, fold, line } = workedExample;
+    const card = await netWorthCard({
+      ...worked,
+      breakdowns: {
+        ...worked.breakdowns,
+        byCustodyMode: [
+          worked.breakdowns.byCustodyMode[0],
+          { custodyMode: "External", currencies: [amounts("JPY", 0, 50000)], folded: fold(line("JPY", 50000)) },
+        ],
+      },
+    });
+
+    const elsewhere = parts(card)[1];
+    expect(within(elsewhere).getByText("Not converted")).toHaveClass("text-status-attention-foreground");
+    expect(within(elsewhere).queryByText(/%$/)).not.toBeInTheDocument();
+    expect(within(elsewhere).getByText("50,000 JPY")).toBeInTheDocument();
+    expect(card.querySelector("[data-slot=parts-bar]")).toBeNull();
   });
 });
 
@@ -1759,7 +1773,7 @@ describe("Customer Portal valuation history (C45–C47)", () => {
     return urls(fetchMock).filter((url) => url.includes("/net-worth/funds-under-management"));
   }
 
-  it("charts what the platform holds over 90 days, or a year when chosen, under the custody section (C45)", async () => {
+  it("charts what the platform holds over 90 days, or a year when chosen, in a card under the net worth card (C45, C78)", async () => {
     const { fetchMock } = renderAt("/dashboard", me, [], "External", { series });
 
     const section = (await screen.findByRole("heading", { name: "Held on platform over time" })).closest("section")!;
@@ -1774,11 +1788,14 @@ describe("Customer Portal valuation history (C45–C47)", () => {
       "2026-03-11: 12,982.93 NZD. Some holdings could not be valued on this day.",
     ]);
     expect(points[2]).toHaveAttribute("fill", "none");
-    const custody = screen.getByRole("heading", { name: "Held on platform and elsewhere" });
+    const card = screen.getByText("Your net worth").closest("[data-slot=card]")!;
     const byType = screen.getByRole("heading", { name: "By account type" });
     const chart = screen.getByRole("heading", { name: "Held on platform over time" });
-    expect(custody.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(card.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
     expect(chart.compareDocumentPosition(byType) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(section.closest("[data-slot=card]")).not.toBeNull();
+    expect(within(section).getByRole("columnheader", { name: "Total" })).toHaveClass("text-right");
+    expect(within(section).getAllByRole("cell", { name: /NZD$/ })[0]).toHaveClass("text-right");
     expect(screen.queryByRole("button", { name: "30 days" })).not.toBeInTheDocument();
 
     fireEvent.click(within(section).getByRole("button", { name: "1 year" }));
@@ -1792,7 +1809,7 @@ describe("Customer Portal valuation history (C45–C47)", () => {
       series: { ...series, days: series.days.map((item) => ({ ...item, accounts: 0, currencies: [], total: 0, complete: true })) },
     });
 
-    expect(await screen.findByRole("heading", { name: "Held on platform and elsewhere" })).toBeInTheDocument();
+    expect(await screen.findByText("Your net worth")).toBeInTheDocument();
     await waitFor(() => expect(screen.queryByText(/^In NZD, at each day/)).not.toBeInTheDocument());
     expect(screen.queryByRole("heading", { name: "Held on platform over time" })).not.toBeInTheDocument();
   });
