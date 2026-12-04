@@ -280,6 +280,28 @@ describe("Customer Portal", () => {
     expect(meCall?.headers.get("Authorization")).toBeNull();
   });
 
+  it("C73: lists the four items in a nav named Main with no group label, marks the current item, and shows no role badge", async () => {
+    renderAt("/accounts");
+
+    expect(await screen.findByRole("heading", { name: "Accounts" })).toBeInTheDocument();
+    const nav = screen.getByRole("navigation", { name: "Main" });
+    expect(within(nav).getAllByRole("link").map((link) => link.textContent)).toEqual([
+      "Dashboard",
+      "Accounts",
+      "Reports",
+      "Profile",
+    ]);
+    expect(screen.queryByText("Navigate")).not.toBeInTheDocument();
+    const current = within(nav).getByRole("link", { name: "Accounts" });
+    expect(current).toHaveAttribute("data-active");
+    expect(current).toHaveClass("data-active:bg-sidebar-primary", "data-active:text-sidebar-primary-foreground");
+    expect(within(nav).getByRole("link", { name: "Dashboard" })).not.toHaveAttribute("data-active");
+    expect(screen.getByText("Cee Customer")).toBeInTheDocument();
+    expect(screen.queryByText("customer")).not.toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Sign out" })).toBeInTheDocument();
+    expect(screen.getByText("Customer Portal")).toHaveClass("font-heading");
+  });
+
   it("sends a non-customer to forbidden only after the role is known", async () => {
     renderAt("/dashboard", { ...me, role: "tenantAdmin", name: "Tess" });
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
