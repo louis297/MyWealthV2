@@ -92,7 +92,7 @@ export function ValueChart({
           <TableHeader>
             <TableRow>
               <TableHead>Date</TableHead>
-              <TableHead>Total</TableHead>
+              <TableHead numeric>Total</TableHead>
               <TableHead>Note</TableHead>
             </TableRow>
           </TableHeader>
@@ -108,7 +108,7 @@ export function ValueChart({
                     point.date
                   )}
                 </TableCell>
-                <TableCell>{formatMoney(point.value, currency)}</TableCell>
+                <TableCell numeric>{formatMoney(point.value, currency)}</TableCell>
                 <TableCell>{point.incomplete ?? ""}</TableCell>
               </TableRow>
             ))}
