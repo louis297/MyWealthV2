@@ -194,6 +194,16 @@ describe("AdjustmentDetailPage (adjustment-review D104)", () => {
     };
   }
 
+
+  it("writes Account, not the account's id, when the account is not read (names-not-ids B7)", async () => {
+    const answer = serve(adjustment());
+    renderFees(me, routes, `/adjustments/${requestId}`, (request) =>
+      new URL(request.url).pathname === `/api/accounts/${accountId}` ? new Response("", { status: 404 }) : answer(request));
+
+    expect(await screen.findByRole("link", { name: "Account" })).toHaveAttribute("href", `/accounts/${accountId}`);
+    expect(screen.queryByText(accountId)).not.toBeInTheDocument();
+  });
+
   it("shows every field, the memo the customer sees, and lets another TenantAdmin approve with the rowVersion", async () => {
     const { requests } = renderFees(me, routes, `/adjustments/${requestId}`, serve(adjustment()));
 

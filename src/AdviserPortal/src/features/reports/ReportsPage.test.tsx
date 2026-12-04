@@ -1017,6 +1017,28 @@ describe("ReportsPage history as a table (adviser-portal-page-structure PS22)", 
     ]);
   });
 
+  it("names the report of a run from the run, also a report the catalog no longer lists (names-not-ids B7)", async () => {
+    const retired = {
+      ...failed,
+      id: "e3e3e3e3-e3e3-e3e3-e3e3-e3e3e3e3e3e3",
+      reportId: "f0f0f0f0-f0f0-f0f0-f0f0-f0f0f0f0f0f0",
+      reportName: "Retired Report",
+    };
+    renderReports(
+      user({ role: "adviser", name: "Sam Reed" }),
+      (url, method) =>
+        url.includes("/reports/executions") && method === "GET"
+          ? json({ items: [retired], page: 1, pageSize: 20, totalCount: 1 })
+          : serve(url, method),
+      "/reports/history",
+    );
+
+    const table = await screen.findByRole("table", { name: "History" });
+    const row = within(within(table).getAllByRole("row")[1]);
+    expect(row.getAllByRole("cell")[0]).toHaveTextContent("Retired Report");
+    expect(within(table).queryByText(retired.reportId)).not.toBeInTheDocument();
+  });
+
   it("filters the runs by a select Report in a filter bar", async () => {
     renderReports(user({ role: "adviser", name: "Sam Reed" }), serve, "/reports/history");
 

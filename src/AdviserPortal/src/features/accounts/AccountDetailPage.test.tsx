@@ -1602,12 +1602,12 @@ describe("AccountDetailPage", () => {
       if (url.includes("/instruments") && method === "GET") {
         return json({
           items: [
+            // names-not-ids B7: FPH is disabled and not in the catalog read; the line names it.
             { id: holding.instrumentId, symbol: "DEMO", name: "Demo Fund", quoteCurrency: "NZD", isActive: true, tenantId: account.tenantId, rowVersion: "AAAA" },
-            { id: otherId, symbol: "FPH", name: "Fisher", quoteCurrency: "NZD", isActive: true, tenantId: account.tenantId, rowVersion: "AAAA" },
           ],
           page: 1,
           pageSize: 100,
-          totalCount: 2,
+          totalCount: 1,
         });
       }
       if (url.endsWith(`/portfolios/${portfolioId}`) && method === "GET") {
@@ -1623,8 +1623,8 @@ describe("AccountDetailPage", () => {
           minimumTrade: 100,
           cashResidualPercent: 1,
           lines: [
-            { instrumentId: holding.instrumentId, targetWeight: 60, sortOrder: 0 },
-            { instrumentId: otherId, targetWeight: 40, sortOrder: 1 },
+            { instrumentId: holding.instrumentId, symbol: "DEMO", name: "Demo Fund", targetWeight: 60, sortOrder: 0 },
+            { instrumentId: otherId, symbol: "FPH", name: "Fisher & Paykel Healthcare", targetWeight: 40, sortOrder: 1 },
           ],
         });
       }
@@ -1646,6 +1646,7 @@ describe("AccountDetailPage", () => {
     expect(demo).toHaveTextContent("100");
     expect(demo).toHaveTextContent("60");
     const fisher = within(table).getByText("FPH").closest("tr");
+    expect(fisher).toHaveTextContent("Fisher & Paykel Healthcare");
     expect(fisher).toHaveTextContent("—");
     expect(fisher).toHaveTextContent("40");
     // adviser-portal-page-pass PP4: the target weight is a percentage.
