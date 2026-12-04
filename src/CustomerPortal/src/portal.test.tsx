@@ -433,7 +433,7 @@ describe("Customer Portal", () => {
     const row = await screen.findByRole("row", { name: /Transfer/ });
     expect(row).toHaveTextContent("Transfer");
     expect(row).not.toHaveTextContent("InternalTransfer");
-    expect(row).toHaveTextContent("500 NZD");
+    expect(row).toHaveTextContent("500.00 NZD");
     expect(row).toHaveTextContent("2026-11-10 09:00");
     expect(screen.getByRole("columnheader", { name: "Amount" })).toBeInTheDocument();
   });
@@ -495,10 +495,10 @@ describe("Customer Portal", () => {
 
     const row = await screen.findByRole("row", { name: /^Adjustment/ });
     expect(row).toHaveTextContent("Buy of 18 November was filled at 25.40");
-    expect(row).toHaveTextContent("-0.6 NZD");
+    expect(row).toHaveTextContent("-0.60 NZD");
     expect(row).not.toHaveTextContent("Entry error");
     expect(row).not.toHaveTextContent("EntryError");
-    expect(screen.getByRole("row", { name: /^Reversal/ })).toHaveTextContent("0.6 NZD");
+    expect(screen.getByRole("row", { name: /^Reversal/ })).toHaveTextContent("0.60 NZD");
   });
 
   it("labels a bank deposit as Deposit with its value date and no payer details, and keeps Reversal and TransferIn (C21)", async () => {
@@ -538,11 +538,11 @@ describe("Customer Portal", () => {
 
     const row = await screen.findByRole("row", { name: /^Deposit/ });
     expect(row).toHaveTextContent("Value date 2026-11-19");
-    expect(row).toHaveTextContent("500 NZD");
+    expect(row).toHaveTextContent("500.00 NZD");
     expect(row).not.toHaveTextContent("J SMITH");
     expect(row).not.toHaveTextContent("****4200");
     expect(screen.getByRole("row", { name: /^Reversal/ })).not.toHaveTextContent("Deposit");
-    expect(screen.getByRole("row", { name: /^TransferIn/ })).toHaveTextContent("20 NZD");
+    expect(screen.getByRole("row", { name: /^TransferIn/ })).toHaveTextContent("20.00 NZD");
   });
 
   it("generates a customer report with the caller's id and no schedule controls", async () => {
@@ -1173,9 +1173,9 @@ describe("Customer Portal bank accounts and withdrawals (withdrawals C22–C25)"
     });
 
     expect(await screen.findByText("Available to withdraw")).toBeInTheDocument();
-    expect(screen.getByText("700 USD")).toBeInTheDocument();
+    expect(screen.getByText("700.00 USD")).toBeInTheDocument();
     expect(screen.getByText("Reserved")).toBeInTheDocument();
-    expect(screen.getByText("300 USD")).toBeInTheDocument();
+    expect(screen.getByText("300.00 USD")).toBeInTheDocument();
     expect(screen.getByText("Cash")).toBeInTheDocument();
     expect(screen.queryByText("From sales, not settled yet")).not.toBeInTheDocument();
   });
@@ -1187,10 +1187,10 @@ describe("Customer Portal bank accounts and withdrawals (withdrawals C22–C25)"
     });
 
     expect(await screen.findByText("From sales, not settled yet")).toBeInTheDocument();
-    expect(screen.getByText("2000 USD")).toBeInTheDocument();
-    expect(screen.getByText("1055.25 USD")).toBeInTheDocument();
-    expect(screen.getByText("3144.75 USD")).toBeInTheDocument();
-    expect(screen.queryByText("5144.75 USD")).not.toBeInTheDocument();
+    expect(screen.getByText("2,000.00 USD")).toBeInTheDocument();
+    expect(screen.getByText("1,055.25 USD")).toBeInTheDocument();
+    expect(screen.getByText("3,144.75 USD")).toBeInTheDocument();
+    expect(screen.queryByText("5,144.75 USD")).not.toBeInTheDocument();
   });
 
   it("lists open orders and those that ended in the last 30 days, in the Customer's words, with no action (C32)", async () => {
@@ -1437,6 +1437,9 @@ describe("Customer Portal bank accounts and withdrawals (withdrawals C22–C25)"
       headers: [["Type", false], ["Booked at", false], ["Amount", true]],
       cells: [false, false, true],
     });
+    // C86: an amount of money by formatMoney, with the minor unit of its currency.
+    expect(screen.getByRole("cell", { name: "300.00 USD" })).toBeInTheDocument();
+    expect(screen.getByRole("cell", { name: "1,250.50 USD" })).toBeInTheDocument();
   });
 
   it("lists open withdrawals and those of the last 90 days, with no action (C24)", async () => {
@@ -1486,9 +1489,9 @@ describe("Customer Portal bank accounts and withdrawals (withdrawals C22–C25)"
 
     const row = await screen.findByRole("row", { name: /^Withdrawal/ });
     expect(row).toHaveTextContent("Value date 2026-11-20");
-    expect(row).toHaveTextContent("-300 USD");
+    expect(row).toHaveTextContent("-300.00 USD");
     expect(screen.getByRole("row", { name: /^Reversal/ })).not.toHaveTextContent("Withdrawal");
-    expect(screen.getByRole("row", { name: /^TransferOut/ })).toHaveTextContent("-20 USD");
+    expect(screen.getByRole("row", { name: /^TransferOut/ })).toHaveTextContent("-20.00 USD");
   });
 });
 
@@ -1699,7 +1702,7 @@ describe("Customer Portal interest (interest-run C28–C30)", () => {
     expect(row).toHaveTextContent("Gross 12.33 USD");
     expect(row).toHaveTextContent("Tax withheld (RWT 17.5 %) 2.16 USD");
     expect(row).toHaveTextContent("10.17 USD");
-    const hand = screen.getAllByRole("row").find((item) => item.textContent?.includes("5 USD"));
+    const hand = screen.getAllByRole("row").find((item) => item.textContent?.includes("5.00 USD"));
     expect(hand).toBeDefined();
     expect(hand).not.toHaveTextContent("Tax withheld");
   });
@@ -2915,7 +2918,7 @@ describe("Customer Portal advisory fees (customer-portal-advisory-fees C61–C67
       { account: custodialNzd },
     );
 
-    const part = within((await screen.findByText("-400 NZD")).closest("tr") as HTMLElement);
+    const part = within((await screen.findByText("-400.00 NZD")).closest("tr") as HTMLElement);
     expect(part.getByText("Advisory fee")).toBeInTheDocument();
     expect(part.getByText("For 2027-04-01 to 2027-04-30")).toBeInTheDocument();
     expect(part.getByText("Part of a fee of 595.89 NZD.")).toBeInTheDocument();
@@ -2925,7 +2928,7 @@ describe("Customer Portal advisory fees (customer-portal-advisory-fees C61–C67
     expect(whole.getByText("Advisory fee")).toBeInTheDocument();
     expect(whole.getByText("For 2027-05-01 to 2027-05-31")).toBeInTheDocument();
     expect(whole.queryByText(/Part of a fee/)).not.toBeInTheDocument();
-    const other = within(screen.getByText("-10 NZD").closest("tr") as HTMLElement);
+    const other = within(screen.getByText("-10.00 NZD").closest("tr") as HTMLElement);
     expect(other.getByText("Fee")).toBeInTheDocument();
     expect(other.queryByText(/^For /)).not.toBeInTheDocument();
   });
