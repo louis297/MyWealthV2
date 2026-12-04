@@ -889,6 +889,58 @@ describe("Customer Portal Dashboard (customer-portal-look C76–C82)", () => {
       ["USD", "200.00", "800.00", "0.00", "1,000.00", "Not converted (exchange rate too old)"],
     ]);
   });
+
+  it("C80: lists Top holdings in the order sent, with the market value and the value in the reporting currency", async () => {
+    const { netWorth: worked } = workedExample;
+    const [fnz, vti, toyota] = worked.breakdowns.topHoldings;
+    await netWorthCard({
+      ...worked,
+      breakdowns: {
+        ...worked.breakdowns,
+        topHoldings: [vti, fnz, { ...toyota, folded: { status: "StaleRate", fx: null, value: null } }],
+      },
+    });
+
+    const table = tableOf("Top holdings");
+    expect(table.names).toEqual(["Holding", "Market value", "In NZD"]);
+    expect(table.cells).toEqual([
+      ["VTI", "800.00 USD", "1,280.00"],
+      ["FNZ", "5,000.00 NZD", "5,000.00"],
+      ["7203", "50,000 JPY", "Not converted (exchange rate too old)"],
+    ]);
+    expect(table.headers[1]).toHaveClass("text-right");
+    expect(table.headers[2]).toHaveClass("text-right");
+    expect(within(table.rows[2]).getByText("Not converted (exchange rate too old)")).toHaveClass("text-status-attention-foreground");
+  });
+
+  it("C81: lists By account type ranked by its value, with the amounts under the type and what is not counted", async () => {
+    const { netWorth: worked, amounts, fold, line } = workedExample;
+    await netWorthCard({
+      ...worked,
+      breakdowns: {
+        ...worked.breakdowns,
+        byAccountType: [
+          { type: "Abroad", currencies: [amounts("JPY", 10, 0)], folded: fold(line("JPY", 10)) },
+          ...worked.breakdowns.byAccountType,
+        ],
+      },
+    });
+
+    const table = tableOf("By account type");
+    expect(table.names).toEqual(["Type", "In NZD"]);
+    const [brokerage, bank, abroad] = table.rows;
+    expect(within(brokerage).getByText("Brokerage")).toBeInTheDocument();
+    expect(within(brokerage).getByText("50,000 JPY · 6,000.00 NZD · 1,000.00 USD")).toBeInTheDocument();
+    expect(within(brokerage).getByText("7,600.00")).toBeInTheDocument();
+    expect(within(brokerage).getByText("Not counting JPY")).toHaveClass("text-status-attention-foreground");
+    expect(within(brokerage).getAllByRole("cell")[1]).toHaveClass("text-right");
+    expect(within(bank).getByText("Bank")).toBeInTheDocument();
+    expect(within(bank).getByText("2,400.00")).toBeInTheDocument();
+    expect(within(bank).queryByText(/NZD/)).not.toBeInTheDocument();
+    expect(within(abroad).getByText("Abroad")).toBeInTheDocument();
+    expect(within(abroad).getByText("10 JPY")).toBeInTheDocument();
+    expect(within(abroad).getByText("Not converted")).toHaveClass("text-status-attention-foreground");
+  });
 });
 
 describe("Customer Portal deposit instructions", () => {
