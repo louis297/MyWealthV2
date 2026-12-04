@@ -9,6 +9,8 @@ public sealed class ReportExecutionDto
 
     public required Guid ReportId { get; init; }
 
+    public string ReportName { get; init; } = "";
+
     public required string Status { get; init; }
 
     public required string TriggerKind { get; init; }

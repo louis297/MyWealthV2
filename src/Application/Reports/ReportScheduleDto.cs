@@ -8,6 +8,8 @@ public sealed class ReportScheduleDto
 
     public required Guid ReportId { get; init; }
 
+    public string ReportName { get; init; } = "";
+
     public required JsonElement Parameters { get; init; }
 
     public required string Cron { get; init; }
