@@ -6,14 +6,18 @@ public sealed class PortfolioLineDto
 {
     public required Guid InstrumentId { get; init; }
 
-    public string Symbol { get; init; } = "";
+    public required string Symbol { get; init; }
 
-    public string Name { get; init; } = "";
+    public required string Name { get; init; }
 
     public required decimal TargetWeight { get; init; }
 
     public required int SortOrder { get; init; }
 }
+
+/// <summary>names-not-ids S2: the PublicId, the symbol and the name of the Instrument of a portfolio line, as stored
+/// at the read.</summary>
+public sealed record PortfolioLineInstrument(Guid PublicId, string Symbol, string Name);
 
 public sealed class PortfolioDto
 {
@@ -42,7 +46,7 @@ public sealed class PortfolioDto
     public static PortfolioDto From(
         Portfolio portfolio,
         Tenant tenant,
-        IReadOnlyDictionary<int, Guid> instrumentPublicIds) => new()
+        IReadOnlyDictionary<int, PortfolioLineInstrument> instruments) => new()
     {
         Id = portfolio.PublicId,
         TenantId = tenant.PublicId,
@@ -58,7 +62,9 @@ public sealed class PortfolioDto
             .OrderBy(line => line.SortOrder)
             .Select(line => new PortfolioLineDto
             {
-                InstrumentId = instrumentPublicIds[line.InstrumentId],
+                InstrumentId = instruments[line.InstrumentId].PublicId,
+                Symbol = instruments[line.InstrumentId].Symbol,
+                Name = instruments[line.InstrumentId].Name,
                 TargetWeight = line.TargetWeight,
                 SortOrder = line.SortOrder
             })

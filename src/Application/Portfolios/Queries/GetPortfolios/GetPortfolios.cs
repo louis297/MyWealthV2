@@ -58,14 +58,14 @@ public class GetPortfoliosQueryHandler(IApplicationDbContext db, ICurrentUser cu
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);
         var tenantRow = await db.Tenants.SingleAsync(row => row.Id == tenantId, cancellationToken);
-        var instrumentIds = await GetPortfolioByIdQueryHandler.InstrumentPublicIdsAsync(
+        var instruments = await GetPortfolioByIdQueryHandler.LineInstrumentsAsync(
             db,
             portfolios.SelectMany(portfolio => portfolio.Lines.Select(line => line.InstrumentId)),
             cancellationToken);
 
         return new PagedList<PortfolioDto>
         {
-            Items = portfolios.Select(portfolio => PortfolioDto.From(portfolio, tenantRow, instrumentIds)).ToList(),
+            Items = portfolios.Select(portfolio => PortfolioDto.From(portfolio, tenantRow, instruments)).ToList(),
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = totalCount
