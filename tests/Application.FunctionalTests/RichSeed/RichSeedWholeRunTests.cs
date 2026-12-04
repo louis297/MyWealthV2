@@ -66,7 +66,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedRunsChecks.Run_ClosesThePeriod_WithTheNoteRichSeed_AsTheDemoTenantAdmin();
         await RichSeedRunsChecks.Run_StoresEveryPastDayOfEachRichCustodialAccount();
         await RichSeedRunsChecks.Run_StoresTheClosedDaysOfTheRichExternalAccounts();
-        await RichSeedRunsChecks.Run_StartsEachRunOnce_AsTheDevelopmentSystemAdmin();
+        await RichSeedRunsChecks.Run_StartsEachRunOnce_AsTheSystemAdmin(DevelopmentIdentitySeeder.SystemAdminEmail);
 
         await RichSeedRequestsChecks.Run_LeavesBankAccountChecksInEachStatus();
         await RichSeedRequestsChecks.Run_LeavesWithdrawalsInEachStatus_RequestedByAnAdviser_DecidedByTheTenantAdmin();

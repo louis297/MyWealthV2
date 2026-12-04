@@ -66,11 +66,13 @@ internal static class RichSeedRunsChecks
             .ShouldBeGreaterThan(0);
     }
 
-    internal static async Task Run_StartsEachRunOnce_AsTheDevelopmentSystemAdmin()
+    /// <summary>Rich-seed-outside-development R10: in Development the Development SystemAdmin, on the VPS the bootstrap one.</summary>
+    internal static async Task Run_StartsEachRunOnce_AsTheSystemAdmin(string systemAdminEmail)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        var systemAdmin = await db.DomainUsers.AsNoTracking().SingleAsync(person => person.Email == DevelopmentIdentitySeeder.SystemAdminEmail);
+        var systemAdmin = await db.DomainUsers.AsNoTracking()
+            .SingleAsync(person => person.Role == UserRole.SystemAdmin && person.Email == systemAdminEmail);
         (await db.ValuationRuns.AsNoTracking().Where(run => run.Trigger == ValuationRunTrigger.Manual).Select(run => run.RanByUserId).ToListAsync())
             .ShouldBe([systemAdmin.Id]);
         (await db.InterestRuns.AsNoTracking().Where(run => run.RanByUserId != null).Select(run => run.RanByUserId).ToListAsync())
