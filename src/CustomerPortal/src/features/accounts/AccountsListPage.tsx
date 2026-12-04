@@ -4,6 +4,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { type Account, useGetAccountsQuery } from "@/features/accounts/accountsApi";
 import { custodyLabel, externalNote } from "@/features/accounts/custodyLabel";
+import { formatAmount } from "@/shared/format/money";
 
 // Accounts held on the platform first, then those held elsewhere (customer-portal C16).
 export function AccountsListPage() {
@@ -36,6 +37,7 @@ export function AccountsListPage() {
   );
 }
 
+/** customer-portal-look C83: the title of the group names the custody mode of its rows, so there is no Custody column. */
 function AccountsTable({ accounts }: { accounts: Account[] }) {
   return (
     <Card className="gap-0 py-0">
@@ -45,8 +47,8 @@ function AccountsTable({ accounts }: { accounts: Account[] }) {
             <TableRow>
               <TableHead>Name</TableHead>
               <TableHead>Type</TableHead>
-              <TableHead>Custody</TableHead>
               <TableHead>Currency</TableHead>
+              <TableHead numeric>Cash balance</TableHead>
               <TableHead>Status</TableHead>
             </TableRow>
           </TableHeader>
@@ -57,8 +59,8 @@ function AccountsTable({ accounts }: { accounts: Account[] }) {
                   <Link to={`/accounts/${account.id}`} className={recordLinkClass}>{account.name}</Link>
                 </TableCell>
                 <TableCell>{account.type}</TableCell>
-                <TableCell>{custodyLabel(account.custodyMode)}</TableCell>
                 <TableCell>{account.currency}</TableCell>
+                <TableCell numeric>{formatAmount(account.cashBalance, account.currency)}</TableCell>
                 <TableCell>
                   <StatusBadge status={account.status} />
                 </TableCell>
