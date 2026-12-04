@@ -50,6 +50,14 @@ export function Section({
   );
 }
 
+export function KeyFigure(_props: { label: string; value: ReactNode; children?: ReactNode }) {
+  return null;
+}
+
+export function KeyFigureNote(_props: { warning?: boolean; children: ReactNode }) {
+  return null;
+}
+
 export function Muted({ children }: { children: ReactNode }) {
   return <p className="text-sm text-muted-foreground">{children}</p>;
 }
