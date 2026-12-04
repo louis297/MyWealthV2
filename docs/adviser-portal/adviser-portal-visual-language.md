@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-12-03
-updated: 2026-12-04
+updated: 2026-12-05
 related:
   - README.md
   - frontend-conventions.md
@@ -53,7 +53,7 @@ Decided by the roadmap, and written as rules here: the dark theme stays, with a 
 - The typeface. Inter stays, one face for every text.
 - The icons, and a logo.
 - A second series in a chart (`--chart-3` to `--chart-5` keep their values; nothing uses them). `--chart-2` has a value since [adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md): the second part of a parts bar.
-- The Customer Portal (roadmap UI9) and the Back Office.
+- The Back Office. The Customer Portal has a look of its own, with its own tokens and measures and the five status tones of this file read for a Customer: [customer-portal-look](../customer-portal/customer-portal-look.md) (roadmap UI9).
 - A print style, and a high-contrast theme.
 - Any server change.
 
@@ -308,7 +308,6 @@ Accepted 2026-12-03 as recommended. Each point states the choice, written into t
 
 - The outline of a control (`--input`) has a contrast below 3:1 on a card in the light set, as drawn and as today.
 - `--chart-3` to `--chart-5`, when a chart gets a second series.
-- The tokens of the Customer Portal (roadmap UI9).
 - A print style.
 
 ---
@@ -338,6 +337,7 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-03 | [adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md) | Tokens: `--chart-2`. VL1: its values. Type and measures: the parts bar. Still open: `--chart-3` to `--chart-5` |
 | 2026-12-03 | [adviser-portal-accounts-list](adviser-portal-accounts-list.md) | Tokens, `--primary-subtle`: the Custodial tag is `CustodyTag` |
 | 2026-12-03 | [adviser-portal-place-order](adviser-portal-place-order.md) | Type and measures: the segmented field. Tokens, `--primary-subtle`: the chosen row of the instrument list and the chosen segment |
+| 2026-12-05 | [customer-portal-look](../customer-portal/customer-portal-look.md) | Current slice, Out, and Still open: the Customer Portal has its tokens there |
 | 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | The introduction, Current slice and Where the rules apply: the page pass has a file. Status tones: the tone of every other status is in its "Tones". Still open: the tone of every status is decided there |
 | 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Type and measures: the page tabs as a shared component |
 | 2026-12-04 | [adviser-portal-control-widths](adviser-portal-control-widths.md) | Current slice, Out: the width of a control has a file. Type and measures: the width of a control, the width of a button and a page with a cap. Where the rules apply: the widths. VL4 |

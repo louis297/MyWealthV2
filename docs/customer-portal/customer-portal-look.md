@@ -1,10 +1,10 @@
 ---
 title: Customer Portal — Look
-status: review
+status: accepted
 phase: 3
 language: en
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 related:
   - README.md
   - customer-portal.md
@@ -34,7 +34,7 @@ The design review of 2026-12-03 drew two directions. Direction A became the Advi
 
 This spec needs **no server change**: no route, field, permission, problem code or BFF prefix. The Dashboard reads fields that the net-worth read already sends to a Customer ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R12) and that no page of this portal shows today. So it is a portal spec and not a Feature Spec (roadmap §1).
 
-**Status is `review`** (2026-12-04). It is not a build contract. "Points to confirm" lists what this file decides beyond the roadmap, each with a recommendation. "Changes to other docs" is the plan of what changes when it is accepted. Nothing has changed yet but the roadmap and the indexes, which name this file as in `review`.
+**Status is `accepted`** (2026-12-05). It is the build contract of UI9, in three cuts; none has landed. Every point of "Points confirmed" was decided by the owner on 2026-12-05, each as recommended. The other docs were changed in place when it was accepted ("Changes to other docs").
 
 Decided by the roadmap, and written as rules here: the Customer Portal takes direction B for its Dashboard, with the tones and the amount format of UI1 (Q14); each portal keeps its own tree of components, and this cut copies tokens and rules, not code (roadmap §6); every figure of the mockups is illustrative (K8).
 
@@ -647,9 +647,9 @@ B was drawn for the Adviser Portal, in a light set only. What this file does not
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the choice written into the sections above, why it is recommended, and the alternative.
+Confirmed by the owner on 2026-12-05, every one as recommended. Each point states the choice written into the sections above, why, and the alternative that was not taken.
 
 1. **One spec for the language, the Dashboard and the pass, in three cuts.** Recommended: the portal has six pages and about thirty status words, where the Adviser Portal had eighty pages and ninety; the roadmap counts one spec for UI9. Alternative: a visual language spec, a Dashboard spec and a pass spec, as UI1, UI3 and UI8.
 2. **Direction B for the whole portal through the tokens, not for the Dashboard alone.** Recommended: a token reaches every page, and a Dashboard in one look beside four pages in another is two portals. Roadmap Q14 names the Dashboard; this reads it as the one page that is redrawn. Alternative: restyle the Dashboard only, with classes of its own.
@@ -686,16 +686,47 @@ Each point states the choice written into the sections above, why it is recommen
 
 ## Changes to other docs
 
-The plan. Each doc is changed in place when this file is accepted. Until then the roadmap and the three indexes ([README.md](README.md), [../README.md](../README.md), [../adviser-portal/README.md](../adviser-portal/README.md)) name this file as in `review`, and nothing else has changed.
+Made when this file was accepted (2026-12-05). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
-| [customer-portal.md](customer-portal.md) | "Current slice" and the `/dashboard` route row: the net worth card and the tables as here. C2: no group label. C4: the tables of the Dashboard as C79–C81. C13 and C16: the columns of the accounts list (C83). C14 and C15: the two rows are the two lines of the card (C77). C45: the chart is under the card (C78). C46: the line is the key figure (C76). C22, C24, C32, C39: the status is a status badge with its tone (C84). C23, C33, C55, C56: the amounts by `formatMoney` (C86). A section "Look" that points here for C68–C87. "Still open": the value of a top holding is shown. Front matter. History row |
+| [customer-portal.md](customer-portal.md) | "Current slice" and the `/dashboard` route row: the net worth card and the tables as here. C2: no group label. C4: the tables of the Dashboard as C79–C81. C13 and C16: the columns of the accounts list (C83); "Account custody mode" says where the custody mode is shown. C14 and C15: the two rows are the two lines of the card (C77). C45: the chart is under the card (C78). C46: the line is the key figure (C76). C22, C24, C32, C39: the status is a status badge with its tone (C84). C23, C33, C55, C56: the amounts by `formatMoney` (C86). A section "Look" that points here for C68–C87. "Still open": the value of a top holding is shown. Front matter. History row |
 | [README.md](README.md) | The row of this file: accepted. The last paragraph: the look of this portal is this file, and the Adviser Portal's conventions are not its style rules |
 | [../adviser-portal/adviser-portal-visual-language.md](../adviser-portal/adviser-portal-visual-language.md) | "Current slice", Out, and "Still open": the Customer Portal has its tokens here. History row |
 | [../adviser-portal/frontend-conventions.md](../adviser-portal/frontend-conventions.md) | "Style": the paragraph is the Adviser Portal's; the Customer Portal's rules are this file |
-| [../features/net-worth-breakdown-fold.md](../features/net-worth-breakdown-fold.md) | §9 and "Found while writing": the Customer Portal Dashboard shows the value that ranks the top holdings |
-| [../features/custody-mode-grouping.md](../features/custody-mode-grouping.md), [../features/valuation-history.md](../features/valuation-history.md) | Their UI sections: C14, C15 and C46 as changed |
+| [../features/net-worth-breakdown-fold.md](../features/net-worth-breakdown-fold.md) | §2 Out, §9, "Found while writing" and "Still open": the Customer Portal Dashboard shows the value that ranks the top holdings |
+| [../features/custody-mode-grouping.md](../features/custody-mode-grouping.md), [../features/valuation-history.md](../features/valuation-history.md) | Their UI sections: C14, C15, C45 and C46 as changed, and the accounts list without Custody. History rows |
 | [../glossary.md](../glossary.md) | Visual language, Status tone, Numeric cell and Share of net worth: each row names the Customer Portal and this file. For a status tone, the reader is the Customer here |
-| [../roadmaps/adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI9, §1, §8 step 9 and §9: this file, in `review` now, accepted then |
-| [../README.md](../README.md), [../adviser-portal/README.md](../adviser-portal/README.md) | The roadmap row: UI9 is this file |
+| [../roadmaps/adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI9, §1, §8 step 9 and §9: this file, accepted |
+| [../README.md](../README.md), [../adviser-portal/README.md](../adviser-portal/README.md) | The roadmap row: UI9 is this file, accepted, not landed |
+
+---
+
+## Suggested commits
+
+One behaviour per cycle: a failing test, then the change. Each cut is landed alone: the Customer Portal suite, its pages looked at in a browser at 1,440 px and 600 px in both themes, and a line under "Cuts landed".
+
+1. Cut 1, the language:
+   1. The tokens of both sets, the status tones in `@theme`, the heading face, and the contrast test (C68, C69, C75).
+   2. The source test for a colour in feature code (C74).
+   3. `StatusBadge` with its tone (C72).
+   4. The shared components: the numeric cell and the measures, `KeyFigure`, `PartsBar`, the heading face on the titles (C70, C71).
+   5. The shell: no group label, no role badge, the light nav (C73).
+2. Cut 2, the Dashboard:
+   1. `formatMoney` with the minor unit, and the share (Amounts).
+   2. The net worth card (C76).
+   3. The two parts (C77).
+   4. The chart under the card (C78).
+   5. By currency (C79).
+   6. Top holdings and By account type (C80, C81).
+   7. One currency, the reporting currency (C82).
+3. Cut 3, the pass:
+   1. The accounts list: Cash balance in place of Custody (C83).
+   2. The tone of every status (C84).
+   3. The numeric columns (C85).
+   4. Every amount of money by `formatMoney` (C86).
+4. After cut 3: the full suite, and this file loses this section.
+
+### Cuts landed
+
+None yet.
