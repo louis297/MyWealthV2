@@ -2085,10 +2085,10 @@ describe("AccountDetailPage value over time (D109)", () => {
       .filter((url) => url.includes("/valuations"));
   }
 
-  function serve(item: unknown) {
+  function serve(item: unknown, days: unknown = valuations) {
     return (url: string, method: string) => {
       if (url.includes(`/accounts/${accountId}/valuations`) && method === "GET") {
-        return json(valuations);
+        return json(days);
       }
       if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
         return json({ items: [] });
@@ -2118,6 +2118,29 @@ describe("AccountDetailPage value over time (D109)", () => {
       "2026-03-11: 34,750.72 NZD. Some holdings were not valued on this day.",
     ]);
     expect(markerKind(section, "2026-03-11")).toBe("incomplete");
+  });
+
+  it("shows the value of the last day and the change since the first in a card, with the legend of an incomplete day (chart look CH8, CH9, CH12)", async () => {
+    const complete = { ...valuations, items: valuations.items.map((item) => ({ ...item, complete: true, unvaluedCount: 0 })) };
+    renderDetail(serve({ ...custodialAccount, valuedThrough: "2026-03-11" }, complete));
+
+    const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
+    const card = (await within(section).findByRole("slider")).closest("[data-slot=card]")!;
+    expect(card).not.toBeNull();
+    expect(within(card as HTMLElement).getByText("Value on 2026-03-11")).toBeInTheDocument();
+    expect(within(card as HTMLElement).getByText("34,750.72 NZD")).toBeInTheDocument();
+    expect(card.querySelector("[data-slot=change-line]")).toHaveTextContent("▼ -8,179.37 NZD since 2026-03-10");
+    expect(card.querySelector("[data-slot=chart-legend]")).toBeNull();
+  });
+
+  it("says that no change is shown when the last day is incomplete, and names an incomplete day in the legend (chart look CH9, CH12)", async () => {
+    renderDetail(serve({ ...custodialAccount, valuedThrough: "2026-03-11" }));
+
+    const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
+    await within(section).findByRole("slider");
+    expect(within(section).getByText("34,750.72 NZD")).toBeInTheDocument();
+    expect(section.querySelector("[data-slot=change-line]")).toHaveTextContent("No change shown: 2026-03-11 is incomplete.");
+    expect(section.querySelector("[data-slot=chart-legend]")).toHaveTextContent("Some holdings were not valued on this day");
   });
 
   it("links each date of the figures table to the value of that day (valuation of a day VD14)", async () => {

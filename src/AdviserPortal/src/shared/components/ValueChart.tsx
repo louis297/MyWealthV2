@@ -38,6 +38,8 @@ export function ValueChart({
   currency: string;
   decimalPlaces?: number;
   points: ChartPoint[];
+  header?: "keyFigure" | "change";
+  legend?: string;
   /** adviser-portal-valuation-of-a-day VD14: the dates of the figures table as links, on the account chart. */
   dateHref?: (date: string) => string;
 }) {

@@ -1,4 +1,4 @@
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type ChartPoint, ValueChart } from "@/shared/components/ValueChart";
 import { dayNumber } from "@/shared/chart/ticks";
@@ -351,5 +351,92 @@ describe("ValueChart, reading a day (CH6, CH7)", () => {
     fireEvent.pointerMove(slider, { clientX: 1036, pointerType: "touch" });
     expect(slider).toHaveAttribute("aria-valuenow", "89");
     expect(part("tooltip")).not.toBeNull();
+  });
+});
+
+describe("ValueChart, the card, the header and the footer (CH8, CH9, CH11–CH13)", () => {
+  function framed(points: ChartPoint[], header: "keyFigure" | "change" = "keyFigure", legend = "Some holdings were not valued on this day") {
+    const { container } = render(
+      <ValueChart
+        title="Value over the last 90 days"
+        currency="NZD"
+        decimalPlaces={2}
+        points={points}
+        header={header}
+        legend={legend}
+      />,
+    );
+    const part = (slot: string) => container.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+    return { container, part };
+  }
+
+  it("is in a card, with the key figure of the last day and the change since the first above the plot", () => {
+    const { part } = framed(workedExample());
+
+    const card = part("card")!;
+    expect(card).not.toBeNull();
+    expect(within(card).getByRole("slider")).toBeInTheDocument();
+    expect(within(card).getByText("Value on 2026-12-03")).toBeInTheDocument();
+    expect(within(card).getByText("527,208.46 NZD")).toBeInTheDocument();
+    const change = part("change-line")!;
+    expect(change).toHaveTextContent("▲ +47,700.32 NZD since 2026-09-05");
+    expect(within(change).getByText("▲")).toHaveAttribute("aria-hidden", "true");
+    expect(within(change).getByText("+47,700.32 NZD")).toHaveClass("font-semibold", "text-foreground");
+    expect(change).not.toHaveTextContent("%");
+  });
+
+  it("has the change line and no key figure as the Dashboard chart", () => {
+    const { part } = framed(workedExample(), "change");
+
+    expect(part("change-line")).toHaveTextContent("▲ +47,700.32 NZD since 2026-09-05");
+    expect(screen.queryByText(/^Value on /)).not.toBeInTheDocument();
+  });
+
+  it.each([
+    [[120, 100], [], "▼ -20.00 NZD since 2026-12-02"],
+    [[100, 100], [], "No change since 2026-12-02"],
+    [[100, 80], ["2026-12-03"], "No change shown: 2026-12-03 is incomplete."],
+    [[80, 100], ["2026-12-02"], "No change shown: 2026-12-02 is incomplete."],
+    [[80, 70], ["2026-12-02", "2026-12-03"], "No change shown: 2026-12-02 and 2026-12-03 are incomplete."],
+  ])("writes the change line of %j with %j incomplete as %s", (values, incomplete, text) => {
+    const { part } = framed(series("2026-12-02", values, incomplete));
+
+    expect(part("change-line")).toHaveTextContent(new RegExp(`^${text.replace(/[.+]/g, "\\$&")}$`));
+  });
+
+  it("has no change line for one day, and keeps its key figure", () => {
+    const { part } = framed(series("2026-12-03", [25000]));
+
+    expect(part("change-line")).toBeNull();
+    expect(screen.getByText("Value on 2026-12-03")).toBeInTheDocument();
+  });
+
+  it("shows the legend of an incomplete day only when the chart has one", () => {
+    const { part } = framed(workedExample());
+    expect(part("chart-legend")).toHaveTextContent("Some holdings were not valued on this day");
+  });
+
+  it("shows no legend when every day is complete", () => {
+    const { part } = framed(series("2026-12-01", [100, 110, 120]));
+    expect(part("chart-legend")).toBeNull();
+  });
+
+  it("shows the figures table by an outline button that reads Hide figures while it is open", () => {
+    framed(series("2026-12-01", [100, 110, 120]));
+
+    const button = screen.getByRole("button", { name: "Show figures" });
+    expect(button).toHaveAttribute("data-variant", "outline");
+    expect(button).toHaveAttribute("aria-expanded", "false");
+    expect(screen.queryByRole("table")).not.toBeInTheDocument();
+
+    fireEvent.click(button);
+    expect(button).toHaveAttribute("aria-expanded", "true");
+    expect(button).toHaveAccessibleName("Hide figures");
+    const rows = within(screen.getByRole("table", { name: "Value over the last 90 days" })).getAllByRole("row");
+    expect(rows.slice(1).map((row) => row.textContent)).toEqual([
+      "2026-12-01100.00 NZD",
+      "2026-12-02110.00 NZD",
+      "2026-12-03120.00 NZD",
+    ]);
   });
 });
