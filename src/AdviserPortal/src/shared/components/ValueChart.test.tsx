@@ -609,3 +609,95 @@ describe("ValueChart, a chart of a performance read (adviser-portal-performance 
     ]);
   });
 });
+
+describe("ValueChart, flow marks (adviser-portal-performance RT5, RT9)", () => {
+  /** Four days; money in on the first, both on the second, money out on the last. */
+  function flowPoints(): ChartPoint[] {
+    const flows = [{ in: true, out: false }, { in: true, out: true }, undefined, { in: false, out: true }];
+    return series("2026-11-30", [100, 110, 105, 120]).map((point, index) => ({ ...point, flows: flows[index] }));
+  }
+
+  function flowChart(points: ChartPoint[]) {
+    const { container } = render(
+      <ValueChart title="Value and return, value" currency="NZD" decimalPlaces={2} points={points} />,
+    );
+    const all = (slot: string) => [...container.querySelectorAll<SVGElement | HTMLElement>(`[data-slot="${slot}"]`)];
+    return { container, all };
+  }
+
+  const corners = (mark: Element) =>
+    mark
+      .getAttribute("points")!
+      .split(" ")
+      .map((pair) => pair.split(",").map(Number));
+
+  it("puts a flow row under the axis line, so that the time axis is 34 px high", () => {
+    const { all } = flowChart(flowPoints());
+
+    expect(Number(all("axis-line")[0].getAttribute("y1"))).toBe(240 - 34);
+  });
+
+  it("has no flow row when no day has a flow mark", () => {
+    const { all } = flowChart(series("2026-11-30", [100, 110, 105, 120]));
+
+    expect(all("flow-mark")).toEqual([]);
+    expect(Number(all("axis-line")[0].getAttribute("y1"))).toBe(240 - 24);
+  });
+
+  it("draws a triangle in chart-ref, 8 px wide and 6 px high, point up for money in and down for money out, in the row", () => {
+    const { all } = flowChart(flowPoints());
+
+    const marks = all("flow-mark").map((mark) => [mark.getAttribute("data-date"), mark.getAttribute("data-direction")]);
+    expect(marks).toEqual([
+      ["2026-11-30", "in"],
+      ["2026-12-01", "in"],
+      ["2026-12-01", "out"],
+      ["2026-12-03", "out"],
+    ]);
+    const axisY = 240 - 34;
+    for (const mark of all("flow-mark")) {
+      expect(mark).toHaveClass("fill-chart-ref");
+      expect(mark.getAttribute("stroke")).toBeNull();
+      const points = corners(mark);
+      const xs = points.map(([x]) => x);
+      const ys = points.map(([, y]) => y);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(8);
+      expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(6);
+      // The row is 10 px high from 4 px under the axis line; the mark is centred in its height.
+      expect(Math.min(...ys)).toBeCloseTo(axisY + 4 + 2);
+      expect(Math.max(...ys)).toBeCloseTo(axisY + 4 + 8);
+    }
+    const up = corners(all("flow-mark")[0]);
+    expect(up[0][1]).toBeLessThan(up[1][1]);
+    const down = corners(all("flow-mark")[3]);
+    expect(down[0][1]).toBeGreaterThan(down[1][1]);
+  });
+
+  it("centres a mark on its day, and puts the two of a day side by side 1 px apart, money in first", () => {
+    const { container, all } = flowChart(flowPoints());
+
+    const centre = (mark: Element) => {
+      const xs = corners(mark).map(([value]) => value);
+      return (Math.max(...xs) + Math.min(...xs)) / 2;
+    };
+    expect(all("flow-mark")).toHaveLength(4);
+    const [first, inOfBoth, outOfBoth, last] = all("flow-mark");
+    expect(centre(first)).toBeCloseTo(Number(container.querySelector("[data-slot=axis-line]")!.getAttribute("x1")));
+    expect(centre(outOfBoth) - centre(inOfBoth)).toBeCloseTo(9);
+    expect(centre(last)).toBeCloseTo(Number(container.querySelector("[data-slot=axis-line]")!.getAttribute("x2")));
+  });
+
+  it("names each kind of flow mark the chart has in the legend", () => {
+    const { all } = flowChart(flowPoints());
+    expect(all("legend-item").map((item) => item.textContent)).toEqual(["Money in", "Money out"]);
+  });
+
+  it("names only money in when the chart has no mark of money out", () => {
+    const points = series("2026-11-30", [100, 110]).map((point, index) => ({
+      ...point,
+      flows: index === 0 ? { in: true, out: false } : undefined,
+    }));
+    const { all } = flowChart(points);
+    expect(all("legend-item").map((item) => item.textContent)).toEqual(["Money in"]);
+  });
+});

@@ -31,6 +31,8 @@ export type ChartPoint = {
   lines?: string[];
   /** The text of the day for a screen reader, in place of "<date>: <value>" and the reason. */
   valueText?: string;
+  /** adviser-portal-performance RT5: a flow mark of money in, of money out, or both, on the day. */
+  flows?: { in: boolean; out: boolean };
 };
 
 /** adviser-portal-chart-look "The header": a key figure only, with a note under it and an item at its right. */
