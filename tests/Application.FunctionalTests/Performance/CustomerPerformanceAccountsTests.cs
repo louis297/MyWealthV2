@@ -4,6 +4,7 @@ using MyWealthV2.Application.FunctionalTests.Valuations;
 using MyWealthV2.Application.Performance;
 using static MyWealthV2.Application.FunctionalTests.Performance.CustomerPerformanceDb;
 using static MyWealthV2.Application.FunctionalTests.Performance.PerformanceDb;
+using static MyWealthV2.Application.FunctionalTests.Valuations.ValuationHttp;
 
 namespace MyWealthV2.Application.FunctionalTests.Performance;
 
@@ -233,5 +234,37 @@ public class CustomerPerformanceAccountsTests : TestBase
 
         (inNzd.Currency, inNzd.Days[0].Total, inNzd.Return!.EndValue).ShouldBe(("NZD", 17.00m, 17.00m));
         (inUsd.Currency, inUsd.Days[0].Total, inUsd.Return!.EndValue).ShouldBe(("USD", 10.00m, 10.00m));
+    }
+
+    [Test]
+    public async Task TheAccounts_EachHaveTheirReturn_OverTheirDaysOfThePeriod_InTheOrderTheyWereCreated()
+    {
+        var (_, adviser, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+        var token = tokens.AccessToken;
+        var closedEarly = await OpenAsync(token, customer.PublicId, "NZD", "Closed early");
+        var open = await OpenAsync(token, customer.PublicId, "NZD", "Open");
+        var closedInside = await OpenAsync(token, customer.PublicId, "USD", "Closed inside");
+        var external = await AccountHttp.OpenAccountAsync(token, customer.PublicId, "Bank", "Bank", "NZD");
+        await PostAsync(token, Cash(closedEarly, "TransferIn", 10.00m, Iso(Jun(10), 10)));
+        await PostAsync(token, Cash(open, "TransferIn", 100.00m, Iso(Jun(15), 10)));
+        await PostAsync(token, Cash(closedInside, "TransferIn", 50.00m, Iso(Jun(16), 10)));
+        await PostAsync(token, Cash(external, "TransferIn", 999.00m, Iso(Jun(15), 10)));
+        await MakeCustodialAsync(closedEarly, Jun(10));
+        await MakeCustodialAsync(open, Jun(15));
+        await MakeCustodialAsync(closedInside, Jun(16));
+        await AddRatesAsync(Jun(10), Jun(20), 1.7000m);
+        await StoreDaysAsync(closedEarly, Jun(10), Jun(12), 10.00m);
+        await StoreDaysAsync(open, Jun(15), Jun(20), 100.00m);
+        await StoreAsync(closedInside, [new Day(Jun(16), 50.00m), new Day(Jun(17), 51.00m), new Day(Jun(18), 51.00m)]);
+        await StoreDaysAsync(external, Jun(15), Jun(20), 999.00m);
+        await CloseAsync(closedEarly, Jun(12), adviser.Id);
+        await CloseAsync(closedInside, Jun(18), adviser.Id);
+
+        var read = await ReadAsync(customer.PublicId, from: Jun(15));
+
+        read.Accounts.Select(entry => (entry.AccountId, entry.Currency, entry.Return.From, entry.Return.To, entry.Return.DayCount))
+            .ShouldBe([(open, "NZD", Jun(15), Jun(20), 6), (closedInside, "USD", Jun(16), Jun(18), 3)]);
+        read.Accounts[1].Return.TimeWeighted.Net.ReturnPercent.ShouldBe(2.0000m);
+        read.Days.Select(day => day.Accounts).ShouldBe([1, 2, 2, 2, 1, 1]);
     }
 }
