@@ -58,7 +58,12 @@ public static class LegEffects
     /// <see cref="LegEffect.Internal"/>; every other leg keeps its effect. For a Reversal, <paramref name="type"/> is the
     /// type of its original.
     /// </summary>
-    public static LegEffect ForCustomer(LegEffect effect, TransactionType type, bool otherLegOnCustomer) => effect;
+    public static LegEffect ForCustomer(LegEffect effect, TransactionType type, bool otherLegOnCustomer) =>
+        effect == LegEffect.Flow
+        && otherLegOnCustomer
+        && type is TransactionType.InternalTransfer or TransactionType.FxConversion
+            ? LegEffect.Internal
+            : effect;
 
     /// <summary>Whether a leg of <paramref name="effect"/> is an external flow in the net or the gross figures (R7, R10).</summary>
     public static bool IsExternal(LegEffect effect, bool gross) =>
