@@ -396,16 +396,23 @@ function ReturnCard({
         <p className="text-sm tabular-nums">{`${from} to ${to}, ${performance.dayCount} days`}</p>
         <Table>
           <TableHeader>
+            {/* The card is a third of the section from lg: the headers and the names wrap, so that both columns fit. */}
             <TableRow>
-              <TableHead />
-              <TableHead numeric>After advisory fees</TableHead>
-              <TableHead numeric>Before advisory fees</TableHead>
+              <TableHead className="whitespace-normal" />
+              <TableHead numeric className="whitespace-normal">
+                After advisory fees
+              </TableHead>
+              <TableHead numeric className="whitespace-normal">
+                Before advisory fees
+              </TableHead>
             </TableRow>
           </TableHeader>
           <TableBody>
             {rows.map(([label, net, gross], index) => (
               <TableRow key={`${label}-${index}`}>
-                <TableCell className={label === "a year" ? "pl-4 text-muted-foreground" : undefined}>{label}</TableCell>
+                <TableCell className={label === "a year" ? "pl-4 whitespace-normal text-muted-foreground" : "whitespace-normal"}>
+                  {label}
+                </TableCell>
                 <TableCell numeric>{figure(net ?? null)}</TableCell>
                 <TableCell numeric>{figure(gross ?? null)}</TableCell>
               </TableRow>
