@@ -2482,6 +2482,16 @@ describe("Customer Portal performance, the account page (customer-portal-perform
     expect(chart.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("lets the headers of the table of the returns wrap, so that both columns fit a narrow window (C91)", async () => {
+    // In a browser at 390 px the column Before advisory fees was cut off.
+    open();
+
+    const card = await yourReturn();
+    for (const header of [...within(within(card).getByRole("table")).getAllByRole("row")[0].children]) {
+      expect(header).toHaveClass("whitespace-normal");
+    }
+  });
+
   it("names no day of the value at the start when the period starts on the first day, and writes 1 day (C91)", async () => {
     const body = exampleAccountPerformance();
     body.from = "2026-04-01";
