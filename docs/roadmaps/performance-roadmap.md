@@ -56,7 +56,7 @@ How to use this document:
 - It is a `note`, not a build contract. Each item in §6 needs its own discussion and Feature Spec before any work starts. Do not create tables, routes or handlers from this file.
 - Names in this file are working names. They become glossary terms only when a spec adopts them.
 - The rules in §2 are a summary for planning, read on 2026-12-05 from the summaries in §11, not from the full text of the standards. Each spec reads its rules again from the primary source and cites it. This file settles no method as a rule.
-- The answers in §8 are **recommendations, not confirmed**. They are what the items in §6 assume. When they are confirmed in discussion, write the date here and in §8; the first spec that needs one writes it as a rule and may refine it.
+- The answers in §8 were **confirmed** in discussion on 2026-12-05, every one as recommended. They are what the items in §6 assume. The first spec that needs one writes it as a rule and may refine it.
 - The order in §9 is a recommendation. When an item gets a spec, or lands, update its row in §9.
 
 ---
@@ -151,7 +151,7 @@ The GIPS standards are written for a firm that presents the return of a group of
 | The line of a holding on a day | The quantity, the price row and the rate row used, the value | valuation-run R8 |
 | Money in | A deposit is a `TransferIn` from the bank feed. A migration batch posts an `Opening` | deposit-matching, migration-batches R22 |
 | Money out | A withdrawal and the payout of a closure are a `TransferOut` when the bank has paid; the remainder of a closure is a `CloseOut` | withdrawals, account-closure |
-| Between accounts | `InternalTransfer`: two cash legs, two Accounts of one custody mode, of one Customer or of two. `FxConversion`: two Accounts of one Customer in two currencies, at a stored rate | internal-transfers, fx-conversions |
+| Between accounts | `InternalTransfer`: two cash legs on two Accounts of one custody mode; between two Custodial accounts only when both are of one Customer. `FxConversion`: two Accounts of one Customer in two currencies, at a stored rate | internal-transfers, fx-conversions, custody-modes R5 |
 | Securities with no cash | `StockIn` / `StockOut` from an in-kind transfer, `OpeningHoldings` from a migration batch. A security leg with a quantity and a cost, and no price | in-kind-transfers R25, R37 |
 | Income | `Interest` and `Dividend`, each with `Tax` legs; a dividend may have a `Reinvestment` leg and a security leg | interest-run, dividends R38, R40 |
 | Fees | `Fee` leg on a `Buy` or `Sell` (a buy fee is in the cost). `Fee` Transaction of the advisory fee, one per charge and run, at the earliest two days after the month ends | trade-fees, advisory-fee-collection R9–R11 |
@@ -209,7 +209,7 @@ One Custodial account in NZD. The day factor is `(value + money out) / (value of
 - Time-weighted return, net: 1.01 × 1.01 × 0.989213 × 1.02 − 1 = **2.93 %**.
 - Time-weighted return, gross: 1.01 × 1.01 × 0.99 × 1.02 − 1 = **3.01 %**. The two differ by the fee over the value it was taken from.
 - The value rose from 100,000.00 to 133,882.20, by 33.88 %. Of the 33,882.20, the Customer paid in 30,000.00 net, and 3,882.20 is the gain. This is why the chart shows the change as an amount.
-- Money-weighted return, net: the rate at which 100,000.00 for four days and 50,000.00 for two days grow to 153,882.20, about **3.11 %** for the period. It is above the time-weighted return because the deposit was there for the better days.
+- Money-weighted return, net: the rate at which 100,000.00 for four days and 50,000.00 for three days grow to 153,882.20, about **2.83 %** for the period. The deposit counts from the start of day 2 (Q3). It is below the time-weighted return: the deposit was not there on day 1, and the three days it was there earned less per day than day 1 did.
 - Nothing is annualised: the period is under one year.
 
 ### 5.2 What each Transaction is to a return (working table)
@@ -294,9 +294,9 @@ For one account. PF1 writes this as a rule; the questions in the last column dec
 
 ## 8. Questions and recommendations
 
-Every answer is a **recommendation, not confirmed** (2026-12-05).
+Every answer is **decided** (2026-12-05), as recommended. The alternatives are kept for the record. The first spec that needs an answer writes it as a rule and may refine it.
 
-| # | Question | Recommendation | Alternative | First needed by |
+| # | Question | Answer | Alternative | First needed by |
 | --- | --- | --- | --- | --- |
 | Q1 | Which accounts have a return? | Custodial accounts only (M5). An External account answers that it has none | Also the closed days of an External account. This needs a rule for a period that is partly closed | PF1 |
 | Q2 | Is a return stored? | No. A read, each time (§1.3) | A daily run that stores a row per account and day, as the advisory fee accrual. It adds a table, a run, a marker and a rule for every later correction | PF1 |
