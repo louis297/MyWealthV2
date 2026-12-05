@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-10-12
-last_updated: 2026-12-04
+last_updated: 2026-12-05
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -479,6 +479,7 @@ Scope: `Customer`, manual only. Parameters `{ customerId, taxYear }`. It prints 
 - No Markdown-to-PDF path. No external template files in this phase.
 - Header on both reports: report name, tenant, generation time, and the parameters that define the run (customer or adviser, date range or `asOf`, include-closed flag).
 - Amounts formatted with the currency’s `DecimalPlaces`.
+- Charts: no report draws one in this phase. A report that does draws every chart with one builder, `ReportChart`, as SVG placed by the generator, by the rules of [../adviser-portal/adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md) ("Charts in a report PDF"). The measures of its charts are set by that report's own spec.
 
 ---
 
@@ -581,3 +582,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | §9.1: a `Fee` Transaction in the Customer Transactions Report |
 | 2026-12-04 | [../adviser-portal/adviser-portal-page-structure.md](../adviser-portal/adviser-portal-page-structure.md) | R18, §8, §8.1, §10: an optional `customerId` on `GET /reports/executions` and `GET /reports/schedules`. §10: the Reports page and the reports of a Customer in three views, by that file |
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | §8.1: `reportName` on a schedule and on an execution |
+| 2026-12-05 | [../adviser-portal/adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md) | §9.3: a report that draws a chart uses one builder, `ReportChart`, and the rules of the chart look; its own spec sets the measures |

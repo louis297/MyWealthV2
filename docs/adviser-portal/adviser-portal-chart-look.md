@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Chart look
-status: review
+status: accepted
 phase: 2
 language: en
 created: 2026-12-05
@@ -40,7 +40,7 @@ It also owns the look of a chart in a report PDF ("Charts in a report PDF"). No 
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. Every figure it shows is one the two reads already send. So it is a portal spec and not a Feature Spec (roadmap §1).
 
-**Status is `review`.** It is not a build contract until it is accepted. The direction was agreed with the owner on 2026-12-05 from a mockup in a browser: the axis fitted to the data, short dates on the time axis, the Dashboard chart in the same change, the Customer Portal left as it is, and a file of its own. A review of the file on the same day found what the mockup did not show: an incomplete day, a value that hardly moves, a chart of a few days, and a report section that set measures for code not written yet. Its changes are written in, and every point of "Points confirmed" was decided by the owner that day. The mockup was then drawn again from this file, with the worked example, the edge cases of "Tests", a window 390 px wide and a report page. It showed the rules as written, and one gap: a tooltip that fits on neither side of the guide line, at a narrow window or with a long reason of D107, crossed the edge of the card (point 18). That is written in too ("The mockups").
+**Status is `accepted`** (2026-12-05), with every point as recommended but point 9, which is its alternative. It is the build contract of UI12; it is not built yet. The direction was agreed with the owner on 2026-12-05 from a mockup in a browser: the axis fitted to the data, short dates on the time axis, the Dashboard chart in the same change, the Customer Portal left as it is, and a file of its own. A review of the file on the same day found what the mockup did not show: an incomplete day, a value that hardly moves, a chart of a few days, and a report section that set measures for code not written yet. Its changes are written in, and every point of "Points confirmed" was decided by the owner that day. The mockup was then drawn again from this file, with the worked example, the edge cases of "Tests", a window 390 px wide and a report page. It showed the rules as written, and one gap: a tooltip that fits on neither side of the guide line, at a narrow window or with a long reason of D107, crossed the edge of the card (point 18). That is written in too ("The mockups").
 
 ---
 
@@ -454,7 +454,7 @@ Confirmed by the owner on 2026-12-05. Points 1 to 8, 10 and 11 are as they were 
 
 ## Changes to other docs
 
-To be made when this file is accepted. Each doc is changed in place.
+Made when this file was accepted (2026-12-05). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
@@ -462,8 +462,8 @@ To be made when this file is accepted. Each doc is changed in place.
 | [adviser-portal-visual-language.md](adviser-portal-visual-language.md) | "Tokens": `--chart-axis` with its values; the use of `--primary` and `--chart-1` names this file. VL1: `--chart-3` to `--chart-5` are as before, as it says today. "Still open": the values of `--chart-3` and `--chart-ref` are chosen in this file and are added by the first chart that draws them. History row |
 | [valuation-history.md](../features/valuation-history.md) | §9: the Adviser Portal draws its charts as this file sets, with the line dashed through an incomplete day and a day read by the pointer or the arrow keys; the Customer Portal as before. D107 and D109 as above |
 | [reports.md](../features/reports.md) | §9.3: a report that draws a chart uses one builder, `ReportChart`, and the rules of this file; its own spec sets the measures |
-| [README.md](README.md) | The row of this file: accepted |
-| [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI12 and §8 step 12: accepted |
+| [README.md](README.md) | The row of this file: accepted, not landed |
+| [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI12 and §8 step 12: accepted, not landed |
 | [docs/README.md](../README.md) | The roadmap row: UI12 accepted |
 | [glossary.md](../glossary.md) | "Chart look": the contract is accepted |
 | [customer-portal-look.md](../customer-portal/customer-portal-look.md) | None |
