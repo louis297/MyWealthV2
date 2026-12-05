@@ -46,7 +46,7 @@ public sealed record ReturnDayResult(
 
 /// <summary>
 /// The performance of one account over a period of days (account-performance R13–R23): the two returns net and gross,
-/// the amounts, the days and the flows. Worked out by <see cref="Compute"/>, which reads no clock and no store.
+/// the amounts, the days, the flows and the months (performance-report R1–R3). Worked out by <see cref="Compute"/>, which reads no clock and no store.
 /// </summary>
 public sealed record AccountReturn(
     DateOnly From,
@@ -59,7 +59,8 @@ public sealed record AccountReturn(
     MoneyWeightedFigure MoneyWeightedNet,
     MoneyWeightedFigure MoneyWeightedGross,
     IReadOnlyList<ReturnDayResult> Days,
-    IReadOnlyList<ReturnFlow> Flows)
+    IReadOnlyList<ReturnFlow> Flows,
+    IReadOnlyList<ReturnMonth> Months)
 {
     /// <param name="openingValue">The total of the opening day, the day before the first of <paramref name="days"/>;
     /// 0 when the period starts at the account's first day (R4).</param>
@@ -118,7 +119,8 @@ public sealed record AccountReturn(
             MoneyWeighted(openingValue, days, legs, refused, gross: false),
             MoneyWeighted(openingValue, days, legs, refused, gross: true),
             walk.Days,
-            listed);
+            listed,
+            ReturnMonths.Of(walk.Days));
     }
 
     /// <summary>R3: the day a period starts. When the opening value is 0 and <paramref name="from"/> has no money in, the
