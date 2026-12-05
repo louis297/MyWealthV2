@@ -51,7 +51,11 @@ public interface ICustomerPerformance
 /// the Customer and the Tenant itself and does not depend on the tenant query filter, so that a <c>worker</c> job can
 /// call it.
 /// </summary>
-public class CustomerPerformance(IApplicationDbContext db, IFoldedDays foldedDays, IAccountFlows accountFlows) : ICustomerPerformance
+public class CustomerPerformance(
+    IApplicationDbContext db,
+    IFoldedDays foldedDays,
+    IAccountFlows accountFlows,
+    IAccountPerformance accountPerformance) : ICustomerPerformance
 {
     public const string ToAfterValuedThroughMessage = "A return can be read only up to the last day the Customer is valued for.";
     public const string ToBeforeFirstDayMessage = "A return can be read only from the first day the Customer is valued for.";
@@ -182,7 +186,31 @@ public class CustomerPerformance(IApplicationDbContext db, IFoldedDays foldedDay
             opening.Complete,
             days.Select(day => new ReturnDay(day.Date, day.Total, day.Complete)).ToList(),
             flows);
-        return new CustomerPerformanceRead(CustomerPerformanceStatus.Ok, currency, firstDay, valuedThrough, result, days, []);
+        // R18: the return of each account expected on a day of the period, in its own currency, over its days of it.
+        var entries = new List<CustomerAccountReturn>();
+        foreach (var (account, span) in accounts.Zip(spans))
+        {
+            if (span.Stored is not { } stored || !days.Any(day => span.Expected(day.Date)))
+            {
+                continue;
+            }
+
+            var accountThrough = account.ValuedThrough ?? stored.Last;
+            var entryFrom = start > stored.First ? start : stored.First;
+            var entryTo = end < accountThrough ? end : accountThrough;
+            if (entryFrom > entryTo)
+            {
+                continue;
+            }
+
+            var read = await accountPerformance.ForPeriodAsync(account, entryFrom, entryTo, cancellationToken);
+            if (read.Return is { } accountReturn)
+            {
+                entries.Add(new CustomerAccountReturn(account.PublicId, account.Currency.Trim(), accountReturn));
+            }
+        }
+
+        return new CustomerPerformanceRead(CustomerPerformanceStatus.Ok, currency, firstDay, valuedThrough, result, days, entries);
     }
 
     /// <summary>
