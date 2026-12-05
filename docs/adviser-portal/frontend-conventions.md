@@ -48,6 +48,7 @@ Feature code lives under `features/<name>/` (`session`, then `profile`, `custome
 - After `me`, if `tenantCode` is set, load `GET /api/tenants/by-code/{tenantCode}` into the store for the shell Name. Do not expect `tenantName` on `/users/me`. SystemAdmin has no tenantCode; do not call that route.
 - Resource ids in the UI are PublicId values only.
 - No PublicId as the text of a page: not as the text of a link, of a cell, of a field or of a sentence. An id stays in an address, in a key and in the body of a request. One exception: the detail page of a record may show the record's own id, labelled "Id". No list shows an id ([names-not-ids](../fixes/names-not-ids.md) Decision 1).
+- A shown id is followed by a button that copies it (`RecordId`): an icon with the accessible name "Copy id", which reads "Id copied" for two seconds after a copy that worked. A person quotes an id by pasting it, not by typing it. The detail pages of an account, a Customer, a Transaction and an Adviser show their id, and so does Profile.
 - A name that is not known: while its read is in flight the page writes nothing in its place; when the read failed, or the name is not on the item, it writes the kind of the record in words ("Account", "Customer", "Instrument", "Report"), as a link where the name would have been one. `name ?? id` is not written in feature code. A list does not read a name per row: the read sends it beside the id (Decision 2, 3).
 - Do not put a password field on this app that **issues tokens**. Create-person and profile-change password fields are allowed.
 
