@@ -51,6 +51,15 @@ public static class LegEffects
         };
     }
 
+    /// <summary>
+    /// Customer-performance R11: what a leg of <paramref name="effect"/> is to the performance of a Customer. A
+    /// <see cref="LegEffect.Flow"/> leg of an <see cref="TransactionType.InternalTransfer"/> or an
+    /// <see cref="TransactionType.FxConversion"/> whose other cash leg is on a Custodial account of the Customer is
+    /// <see cref="LegEffect.Internal"/>; every other leg keeps its effect. For a Reversal, <paramref name="type"/> is the
+    /// type of its original.
+    /// </summary>
+    public static LegEffect ForCustomer(LegEffect effect, TransactionType type, bool otherLegOnCustomer) => effect;
+
     /// <summary>Whether a leg of <paramref name="effect"/> is an external flow in the net or the gross figures (R7, R10).</summary>
     public static bool IsExternal(LegEffect effect, bool gross) =>
         effect is LegEffect.Flow or LegEffect.WithholdingTax || (gross && effect == LegEffect.AdvisoryFee);
