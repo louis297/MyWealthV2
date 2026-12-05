@@ -41,7 +41,26 @@ public interface ICustomerPerformance
     /// <summary>R2–R18 for <paramref name="customer"/>. A period the Customer refuses is a validation failure on
     /// <c>From</c> or <c>To</c>.</summary>
     Task<CustomerPerformanceRead> ForPeriodAsync(User customer, DateOnly? from, DateOnly? to, CancellationToken cancellationToken);
+
+    /// <summary>R2, R4, R5 for <paramref name="customer"/>: the status, the first day, the last valued day and the period
+    /// asked for, or its refusal, from the accounts and the bounds of their stored valuations. It reads no day
+    /// (performance-report R11).</summary>
+    Task<CustomerPeriod> PeriodAsync(User customer, DateOnly? from, DateOnly? to, CancellationToken cancellationToken);
 }
+
+/// <summary>The period of a Customer's performance before a day is read (customer-performance R2, R4, R5): with a
+/// status other than <c>Ok</c> every date is none; a refused period has its <see cref="Refusal"/> and no dates of its
+/// own.</summary>
+public sealed record CustomerPeriod(
+    CustomerPerformanceStatus Status,
+    DateOnly? FirstDay,
+    DateOnly? ValuedThrough,
+    DateOnly? From,
+    DateOnly? To,
+    CustomerPeriodRefusal? Refusal);
+
+/// <summary>A refused period: the field it is on, <c>From</c> or <c>To</c>, and the message of customer-performance R5.</summary>
+public sealed record CustomerPeriodRefusal(string Field, string Message);
 
 /// <summary>
 /// Customer-performance R2–R18: the Custodial accounts of the Customer and the days each is expected on; the first day
@@ -60,75 +79,25 @@ public class CustomerPerformance(
     public const string ToAfterValuedThroughMessage = "A return can be read only up to the last day the Customer is valued for.";
     public const string ToBeforeFirstDayMessage = "A return can be read only from the first day the Customer is valued for.";
 
+    public async Task<CustomerPeriod> PeriodAsync(User customer, DateOnly? from, DateOnly? to, CancellationToken cancellationToken) =>
+        (await SetUpAsync(customer, from, to, cancellationToken)).Period;
+
     public async Task<CustomerPerformanceRead> ForPeriodAsync(
         User customer, DateOnly? from, DateOnly? to, CancellationToken cancellationToken)
     {
-        ArgumentNullException.ThrowIfNull(customer);
-        var tenantId = customer.TenantId ?? throw new InvalidOperationException("A Customer belongs to a Tenant.");
-        var tenant = await db.Tenants.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == tenantId, cancellationToken);
-        var currency = tenant.ReportingCurrency.Trim();
-
-        // R2: the Custodial accounts of the Customer, whatever the status of the Account or of the Customer.
-        var scope = db.Accounts.IgnoreQueryFilters()
-            .Where(account => account.TenantId == tenantId
-                              && account.CustomerId == customer.Id
-                              && account.CustodyMode == CustodyMode.Custodial);
-        var accounts = await scope.AsNoTracking().OrderBy(account => account.Created).ThenBy(account => account.Id).ToListAsync(cancellationToken);
-        if (accounts.Count == 0)
+        var (period, tenant, currency, scope, accounts, spans) = await SetUpAsync(customer, from, to, cancellationToken);
+        if (period.Status != CustomerPerformanceStatus.Ok)
         {
-            return None(CustomerPerformanceStatus.NoCustodialAccount, currency);
+            return None(period.Status, currency);
         }
 
-        var ids = accounts.Select(account => account.Id).ToList();
-        var bounds = await db.StoredValuations.IgnoreQueryFilters().AsNoTracking()
-            .Where(row => row.TenantId == tenantId && ids.Contains(row.AccountId))
-            .GroupBy(row => row.AccountId)
-            .Select(group => new { AccountId = group.Key, First = group.Min(row => row.Date), Last = group.Max(row => row.Date) })
-            .ToDictionaryAsync(row => row.AccountId, row => (row.First, row.Last), cancellationToken);
-        if (bounds.Count == 0)
+        if (period.Refusal is { } refusal)
         {
-            return None(CustomerPerformanceStatus.NotValued, currency);
+            throw Refused(refusal.Field, refusal.Message);
         }
 
-        // R3: the days each account is expected on.
-        var closedIds = accounts.Where(account => account.Status == AccountStatus.Closed).Select(account => account.Id).ToList();
-        var closures = await ValuationDays.LastClosuresAsync(db, tenantId, closedIds, cancellationToken);
-        var spans = accounts
-            .Select(account => new Span(
-                ValuationDays.FirstDay(account.Created),
-                ValuationDays.LastDay(account.Status, closures.GetValueOrDefault(account.Id)),
-                bounds.TryGetValue(account.Id, out var stored) ? stored : null))
-            .ToList();
-
-        // R4: the first day, and the last day no expected account lacks a stored valuation of.
-        var firstDay = bounds.Values.Min(row => row.First);
-        if (ValuedThrough(spans, firstDay, bounds.Values.Max(row => row.Last)) is not { } valuedThrough)
-        {
-            return None(CustomerPerformanceStatus.NotValued, currency);
-        }
-
-        // R5: the period, as account-performance R3.
-        var end = to ?? valuedThrough;
-        if (end > valuedThrough)
-        {
-            throw Refused("To", ToAfterValuedThroughMessage);
-        }
-
-        if (end < firstDay)
-        {
-            throw Refused("To", ToBeforeFirstDayMessage);
-        }
-
-        var start = from is { } asked && asked > firstDay ? asked : firstDay;
-        if (start > end)
-        {
-            throw Refused("From", AccountPerformance.FromAfterToMessage);
-        }
-
-        if (end.DayNumber - start.DayNumber + 1 > AccountPerformance.MaxDays)
-        {
-            throw Refused("From", AccountPerformance.TooLongMessage);
-        }
+        var (firstDay, valuedThrough) = (period.FirstDay!.Value, period.ValuedThrough!.Value);
+        var (start, end) = (period.From!.Value, period.To!.Value);
 
         // R6–R8: the folded value of every day from the opening day to the end; none before the first day.
         var range = await foldedDays.ReadAsync(tenant, scope, start > firstDay ? start.AddDays(-1) : start, end, cancellationToken);
@@ -211,6 +180,93 @@ public class CustomerPerformance(
         }
 
         return new CustomerPerformanceRead(CustomerPerformanceStatus.Ok, currency, firstDay, valuedThrough, result, days, entries);
+    }
+
+    /// <summary>What the period and the read both need: the Tenant, the reporting currency, the Custodial accounts with
+    /// the days each is expected on, and the period of R2, R4 and R5.</summary>
+    private sealed record SetUp(
+        CustomerPeriod Period, Tenant Tenant, string Currency, IQueryable<Account> Scope, IReadOnlyList<Account> Accounts, IReadOnlyList<Span> Spans);
+
+    private async Task<SetUp> SetUpAsync(User customer, DateOnly? from, DateOnly? to, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(customer);
+        var tenantId = customer.TenantId ?? throw new InvalidOperationException("A Customer belongs to a Tenant.");
+        var tenant = await db.Tenants.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.Id == tenantId, cancellationToken);
+        var currency = tenant.ReportingCurrency.Trim();
+        SetUp Status(CustomerPerformanceStatus status, IQueryable<Account> scope, IReadOnlyList<Account> accounts) =>
+            new(new CustomerPeriod(status, null, null, null, null, null), tenant, currency, scope, accounts, []);
+
+        // R2: the Custodial accounts of the Customer, whatever the status of the Account or of the Customer.
+        var scope = db.Accounts.IgnoreQueryFilters()
+            .Where(account => account.TenantId == tenantId
+                              && account.CustomerId == customer.Id
+                              && account.CustodyMode == CustodyMode.Custodial);
+        var accounts = await scope.AsNoTracking().OrderBy(account => account.Created).ThenBy(account => account.Id).ToListAsync(cancellationToken);
+        if (accounts.Count == 0)
+        {
+            return Status(CustomerPerformanceStatus.NoCustodialAccount, scope, accounts);
+        }
+
+        var ids = accounts.Select(account => account.Id).ToList();
+        var bounds = await db.StoredValuations.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && ids.Contains(row.AccountId))
+            .GroupBy(row => row.AccountId)
+            .Select(group => new { AccountId = group.Key, First = group.Min(row => row.Date), Last = group.Max(row => row.Date) })
+            .ToDictionaryAsync(row => row.AccountId, row => (row.First, row.Last), cancellationToken);
+        if (bounds.Count == 0)
+        {
+            return Status(CustomerPerformanceStatus.NotValued, scope, accounts);
+        }
+
+        // R3: the days each account is expected on.
+        var closedIds = accounts.Where(account => account.Status == AccountStatus.Closed).Select(account => account.Id).ToList();
+        var closures = await ValuationDays.LastClosuresAsync(db, tenantId, closedIds, cancellationToken);
+        var spans = accounts
+            .Select(account => new Span(
+                ValuationDays.FirstDay(account.Created),
+                ValuationDays.LastDay(account.Status, closures.GetValueOrDefault(account.Id)),
+                bounds.TryGetValue(account.Id, out var stored) ? stored : null))
+            .ToList();
+
+        // R4: the first day, and the last day no expected account lacks a stored valuation of.
+        var firstDay = bounds.Values.Min(row => row.First);
+        if (ValuedThrough(spans, firstDay, bounds.Values.Max(row => row.Last)) is not { } valuedThrough)
+        {
+            return Status(CustomerPerformanceStatus.NotValued, scope, accounts);
+        }
+
+        return new SetUp(Period(firstDay, valuedThrough, from, to), tenant, currency, scope, accounts, spans);
+    }
+
+    /// <summary>R5: the period, as account-performance R3, or the first refusal that applies.</summary>
+    private static CustomerPeriod Period(DateOnly firstDay, DateOnly valuedThrough, DateOnly? from, DateOnly? to)
+    {
+        CustomerPeriod Refuse(string field, string message) =>
+            new(CustomerPerformanceStatus.Ok, firstDay, valuedThrough, null, null, new CustomerPeriodRefusal(field, message));
+
+        var end = to ?? valuedThrough;
+        if (end > valuedThrough)
+        {
+            return Refuse("To", ToAfterValuedThroughMessage);
+        }
+
+        if (end < firstDay)
+        {
+            return Refuse("To", ToBeforeFirstDayMessage);
+        }
+
+        var start = from is { } asked && asked > firstDay ? asked : firstDay;
+        if (start > end)
+        {
+            return Refuse("From", AccountPerformance.FromAfterToMessage);
+        }
+
+        if (end.DayNumber - start.DayNumber + 1 > AccountPerformance.MaxDays)
+        {
+            return Refuse("From", AccountPerformance.TooLongMessage);
+        }
+
+        return new CustomerPeriod(CustomerPerformanceStatus.Ok, firstDay, valuedThrough, start, end, null);
     }
 
     /// <summary>
