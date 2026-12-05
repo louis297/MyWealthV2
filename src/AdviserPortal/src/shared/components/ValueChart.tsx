@@ -19,6 +19,7 @@ import { useIsMobile } from "@/hooks/use-mobile";
 import { type ChangeParts, changeParts } from "@/shared/chart/change";
 import { defaultPlotWidth, layoutPlot, type Plot } from "@/shared/chart/plot";
 import { formatMoney } from "@/shared/format/money";
+import { formatReturn } from "@/shared/format/percent";
 
 /** One day of a chart: its total and, for an incomplete day, the reason. */
 export type ChartPoint = {
@@ -51,6 +52,7 @@ export function ValueChart({
   points,
   header,
   legend = "Incomplete day",
+  kind = "money",
   reference,
   series = "Value",
   dateHref,
@@ -73,8 +75,9 @@ export function ValueChart({
   dateHref?: (date: string) => string;
 }) {
   const money = (value: number) => formatMoney(value, currency, decimalPlaces);
+  const format = (value: number) => (kind === "return" ? formatReturn(value) : money(value));
   const label = (point: ChartPoint) =>
-    point.valueText ?? `${point.date}: ${money(point.value)}${point.incomplete ? `. ${point.incomplete}` : ""}`;
+    point.valueText ?? `${point.date}: ${format(point.value)}${point.incomplete ? `. ${point.incomplete}` : ""}`;
   // A key figure only has no change line, above the plot or in the tooltip (adviser-portal-performance RT3).
   const keyFigureOnly = typeof header === "object";
   const plotRef = useRef<HTMLDivElement>(null);
@@ -98,10 +101,12 @@ export function ValueChart({
       incomplete: Boolean(point.incomplete),
       reference: point.reference,
       flows: point.flows,
+      bridgedBefore: point.bridgedBefore,
     })),
     width,
     height,
     labelWidth,
+    kind,
   );
 
   const day = points[chosen];
@@ -354,9 +359,7 @@ export function ValueChart({
               aria-hidden="true"
               className="pointer-events-none absolute top-0 left-0 z-10 max-w-[260px] rounded-[6px] border border-border bg-popover px-2.5 py-2 text-popover-foreground shadow-md"
             >
-              <div className="text-sm font-semibold tabular-nums">
-                {formatMoney(day.value, currency, decimalPlaces)}
-              </div>
+              <div className="text-sm font-semibold tabular-nums">{format(day.value)}</div>
               <div className="text-xs text-muted-foreground">{day.date}</div>
               {plot.reference && reference && day.reference !== undefined && day.reference !== null ? (
                 <div className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
@@ -397,6 +400,19 @@ export function ValueChart({
                 swatch: <FlowSwatch direction={direction} />,
                 text: direction === "in" ? "Money in" : "Money out",
               })),
+            ...(points.some((point) => point.bridgedBefore)
+              ? [
+                  {
+                    key: "bridged",
+                    swatch: (
+                      <svg aria-hidden="true" width={22} height={10} className="shrink-0">
+                        <line x1={1} x2={21} y1={5} y2={5} strokeWidth={2} strokeDasharray="4 3" className="stroke-chart-1" />
+                      </svg>
+                    ),
+                    text: "Across days that could not be used",
+                  },
+                ]
+              : []),
             ...(points.some((point) => point.incomplete)
               ? [
                   {

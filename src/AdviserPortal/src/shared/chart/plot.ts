@@ -1,4 +1,12 @@
-import { dayNumber, labelCharWidth, moneyTickLabels, timeTicks, type TimeTick, valueAxis } from "@/shared/chart/ticks";
+import {
+  dayNumber,
+  labelCharWidth,
+  moneyTickLabels,
+  percentTickLabels,
+  timeTicks,
+  type TimeTick,
+  valueAxis,
+} from "@/shared/chart/ticks";
 
 // adviser-portal-chart-look "The parts of a chart" and "Marks": where each part of the plot of a line chart is drawn.
 // Pure, so that it needs no layout and a test can give it a width.
@@ -10,6 +18,8 @@ export type PlotDay = {
   incomplete: boolean;
   reference?: number | null;
   flows?: { in: boolean; out: boolean };
+  /** On a chart of a return: the stretch to this day crosses days with no return, and is dashed. */
+  bridgedBefore?: boolean;
 };
 
 /** adviser-portal-performance RT5: a flow mark, a triangle in the flow row under the axis line. */
@@ -71,18 +81,25 @@ const labelGap = 8;
  * `labelWidth` is the width of the longest label of the value axis as the browser draws it; without it the width is
  * reckoned at 7 px a character.
  */
-export function layoutPlot(days: PlotDay[], width: number, height: number, labelWidth?: number): Plot {
+export function layoutPlot(
+  days: PlotDay[],
+  width: number,
+  height: number,
+  labelWidth?: number,
+  kind: "money" | "return" = "money",
+): Plot {
   // adviser-portal-performance RT4: a reference line is drawn when every day has a value of it, and counts for the axis.
   const references =
     days.length > 1 && days.every((day) => day.reference !== undefined && day.reference !== null)
       ? days.map((day) => day.reference as number)
       : null;
   const values = [...days.map((day) => day.value), ...(references ?? [])];
-  const includesZero = Math.min(...values) < 0 && Math.max(...values) > 0;
+  // A chart of a return includes 0; a chart of money only when its values are on both sides of it.
+  const includesZero = kind === "return" || (Math.min(...values) < 0 && Math.max(...values) > 0);
   // With fewer than two complete days every day counts (chart look "Incomplete days"), and the reference line with them.
   const counted = days.filter((day) => !day.incomplete).length >= 2 ? days : days.map((day) => ({ value: day.value }));
   const axis = valueAxis([...counted, ...(references ?? []).map((value) => ({ value }))], includesZero);
-  const labels = moneyTickLabels(axis);
+  const labels = kind === "return" ? percentTickLabels(axis) : moneyTickLabels(axis);
   const left = (labelWidth ?? Math.max(...labels.map((label) => label.length)) * labelCharWidth) + labelGap;
   const right = width - rightRoom;
   const hasFlowRow = days.some((day) => day.flows?.in || day.flows?.out);
@@ -104,7 +121,7 @@ export function layoutPlot(days: PlotDay[], width: number, height: number, label
 
   const stretches: Stretch[] = [];
   for (let index = 0; index + 1 < days.length; index++) {
-    const dashed = days[index].incomplete || days[index + 1].incomplete;
+    const dashed = days[index].incomplete || days[index + 1].incomplete || Boolean(days[index + 1].bridgedBefore);
     const previous = stretches[stretches.length - 1];
     const point = `${x(days[index + 1].date).toFixed(2)},${raw(days[index + 1].value).toFixed(2)}`;
     if (previous && previous.dashed === dashed) {
