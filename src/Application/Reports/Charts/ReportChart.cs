@@ -28,6 +28,13 @@ public static class ReportChart
     public const double MarkerRadius = 2.5;
     public const double MarkerRing = 1.25;
     public const double LegendGap = 4;
+    public const double BarMaxWidth = 16;
+    public const double BarShare = 0.6;
+    public const double BarRadius = 2.5;
+    public const double BarValueGap = 2.5;
+    public const double BoxPadWidth = 3;
+    public const double BoxPadHeight = 1.5;
+    public const double BoxInset = 1;
 
     // The light values of chart look "Colours", and the ground.
     public const string SeriesColour = "#0B5F7A";
@@ -153,8 +160,162 @@ public static class ReportChart
         return Write(root);
     }
 
-    /// <summary>A bar chart of returns.</summary>
-    public static string Bars(BarChart chart) => "<svg xmlns=\"http://www.w3.org/2000/svg\"/>";
+    /// <summary>
+    /// A bar chart of returns (R34): one slot per item, a bar from 0 to its value, its label under it, and its value at
+    /// its end on a box of the ground colour when every value fits its slot. The value axis includes 0 and takes one more
+    /// step on a side where a value would cross the top of the plot or the labels of the slots.
+    /// </summary>
+    public static string Bars(BarChart chart)
+    {
+        ArgumentNullException.ThrowIfNull(chart);
+        if (chart.Slots.Count == 0)
+        {
+            throw new ArgumentException("A bar chart has at least one slot.", nameof(chart));
+        }
+
+        var values = chart.Slots.Where(slot => slot.Value is not null).Select(slot => slot.Value!.Value).ToList();
+        var axis = ReportChartTicks.ValueAxis(values.Select(value => new AxisPoint(value)).ToList(), includesZero: true);
+        var bottom = chart.Height - TimeAxisHeight - (chart.Legend is null ? 0 : LegendHeight);
+        var texts = chart.Slots.Select(slot => slot.Value is { } value ? ReturnText(value) : null).ToList();
+
+        // The value axis takes one more step while a value written at the end of a bar would leave the plot. The
+        // width of the axis follows its labels, and the slots its width.
+        Plot plot;
+        bool writeValues;
+        double slotWidth;
+        while (true)
+        {
+            var labels = ReportChartTicks.PercentLabels(axis);
+            var left = labels.Max(label => label.Length) * CharWidth + ValueAxisPadding;
+            plot = new Plot(left, chart.Width - RoomRight, RoomAbove, bottom, axis);
+            slotWidth = plot.Width / chart.Slots.Count;
+            var widest = texts.Where(text => text is not null).Select(text => text!.Length * CharWidth).DefaultIfEmpty(0).Max();
+            writeValues = values.Count > 0 && widest + 2 <= slotWidth;
+            if (!writeValues || axis.Step == 0m)
+            {
+                break;
+            }
+
+            var reach = BarValueGap + CapHeight;
+            var (up, down) = (false, false);
+            foreach (var value in values)
+            {
+                var end = plot.Y(value);
+                up |= value > 0m && end - reach < plot.Top;
+                down |= value < 0m && end + reach > plot.Bottom;
+            }
+
+            if (!up && !down)
+            {
+                break;
+            }
+
+            axis = ReportChartTicks.Spanning(
+                axis.Ticks[0] - (down ? axis.Step : 0m), axis.Ticks[^1] + (up ? axis.Step : 0m), axis.Step);
+        }
+
+        var root = Root(chart.Width, chart.Height);
+        var tickLabels = ReportChartTicks.PercentLabels(axis);
+        var axisLines = new List<XElement>();
+        for (var i = 0; i < axis.Ticks.Count; i++)
+        {
+            var tick = axis.Ticks[i];
+            var y = plot.Y(tick);
+            var isAxis = i == 0 || tick == 0m;
+            var line = HorizontalLine(isAxis ? "axis" : "grid", plot.Left, plot.Right, y, isAxis ? AxisColour : GridColour);
+            if (isAxis)
+            {
+                axisLines.Add(line);
+            }
+            else
+            {
+                root.Add(line);
+            }
+
+            root.Add(Text("value-label", plot.Left - ValueAxisPadding, y + CapHeight / 2, tickLabels[i], "end"));
+        }
+
+        var zero = plot.Y(0m);
+        var barWidth = Math.Min(BarMaxWidth, slotWidth * BarShare);
+        var boxes = new List<XElement>();
+        var bars = new List<XElement>();
+        var written = new List<XElement>();
+        for (var i = 0; i < chart.Slots.Count; i++)
+        {
+            if (chart.Slots[i].Value is not { } value)
+            {
+                continue;
+            }
+
+            var centre = plot.Left + slotWidth * (i + 0.5);
+            var end = plot.Y(value);
+            bars.Add(new XElement(Svg + "path",
+                new XAttribute("class", "bar"),
+                new XAttribute("d", BarPath(centre - barWidth / 2, barWidth, zero, end)),
+                new XAttribute("fill", SeriesColour)));
+            if (!writeValues)
+            {
+                continue;
+            }
+
+            var text = texts[i]!;
+            var rising = value >= 0m;
+            var baseline = rising ? end - BarValueGap : end + BarValueGap + CapHeight;
+            var boxWidth = text.Length * CharWidth + BoxPadWidth;
+            var boxHeight = TextSize + BoxPadHeight;
+            var boxY = rising ? end - BoxInset - boxHeight : end + BoxInset;
+            boxes.Add(new XElement(Svg + "rect",
+                new XAttribute("class", "value-box"),
+                new XAttribute("x", Number(centre - boxWidth / 2)),
+                new XAttribute("y", Number(boxY)),
+                new XAttribute("width", Number(boxWidth)),
+                new XAttribute("height", Number(boxHeight)),
+                new XAttribute("fill", GroundColour)));
+            written.Add(Text("bar-value", centre, baseline, text, "middle", TextColour));
+        }
+
+        // The boxes cut the grid lines; the bars and the axis line are drawn over them, and the text over all.
+        root.Add(boxes, bars, axisLines);
+
+        var labelY = plot.Bottom + TickMark + 1.5 + CapHeight;
+        double? drawnRight = null;
+        for (var i = 0; i < chart.Slots.Count; i++)
+        {
+            var label = chart.Slots[i].Label;
+            var centre = plot.Left + slotWidth * (i + 0.5);
+            var half = label.Length * CharWidth / 2;
+            if ((drawnRight is { } right && centre - half - right < LeastLabelGap) || centre + half > chart.Width)
+            {
+                continue;
+            }
+
+            root.Add(Text("slot-label", centre, labelY, label, "middle"));
+            drawnRight = centre + half;
+        }
+
+        root.Add(written);
+        if (chart.Legend is { } legend)
+        {
+            var top = plot.Bottom + TimeAxisHeight + LegendGap;
+            root.Add(new XElement(Svg + "g",
+                new XAttribute("class", "legend"),
+                Text("legend-text", plot.Left, top + TextSize / 2 + CapHeight / 2, legend, "start")));
+        }
+
+        return Write(root);
+    }
+
+    /// <summary>A bar from 0 to its end, with a radius at the end away from 0 and square at 0.</summary>
+    private static string BarPath(double left, double width, double zero, double end)
+    {
+        var radius = Math.Min(BarRadius, Math.Min(width / 2, Math.Abs(zero - end)));
+        var rising = end <= zero;
+        var inner = rising ? end + radius : end - radius;
+        var sweep = rising ? 1 : 0;
+        var right = left + width;
+        return $"M {Number(left)} {Number(zero)} V {Number(inner)} A {Number(radius)} {Number(radius)} 0 0 {sweep} {Number(left + radius)} {Number(end)} " +
+               $"H {Number(right - radius)} A {Number(radius)} {Number(radius)} 0 0 {sweep} {Number(right)} {Number(inner)} V {Number(zero)} Z";
+    }
 
     /// <summary>An amount written in full, as the tables of a report write it: grouped by thousands, with the decimals of its currency.</summary>
     public static string AmountText(decimal value, int decimals) =>
