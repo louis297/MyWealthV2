@@ -36,7 +36,7 @@ Since PF1 a return of an account can be read, and since PF3 a Customer can be gi
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. Both reads return the days and the flows of the period (account-performance R26, customer-performance R21). So it is a portal spec and not a Feature Spec (roadmap PF4, "Why last").
 
-**Status is `accepted`** (2026-12-06). It is the build contract of this cut. The eighteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. No mockup was drawn for it: the marks and the measures it adds to a chart are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-06). It is the build contract of this cut, and landed on 2026-12-06 ("Tests", "Landed"). The eighteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. No mockup was drawn for it: the marks and the measures it adds to a chart were looked at in a browser before the cut landed ("Tests", "Found while building").
 
 Backend prerequisites (landed):
 
@@ -453,34 +453,29 @@ The Customer of customer-performance §1.1: a Tenant with the reporting currency
 
 ## Tests
 
-The portal tests of `src/AdviserPortal` will be the executable form of these rows. Suggested places:
+The portal tests of `src/AdviserPortal` are the executable form of these rows:
 
 | Rows | Where |
 | --- | --- |
-| RT1 (the dates) | A unit test of the period helper, with `D` = `2026-12-03` and with a `D` of 29 February |
-| RT4, RT5, RT7–RT9 | `src/shared/components/ValueChart.test.tsx` and the tests of `src/shared/chart`: the reference line as steps and its part in the axis, the flow row and its marks, a chart of a return with a dashed stretch across a day with no value, the tooltip lines and the `aria-valuetext` of each view |
-| RT1–RT3, RT6, RT10–RT13, RT18 | "AccountDetailPage" tests, with the body of account-performance §8.1 as the fixture: the worked example, the period with `OpeningIncomplete`, an account not valued yet, an External account |
-| RT14–RT17 | "CustomerDetailPage" tests, with the body of customer-performance §8.1 as the fixture, and the route cases in `app/router.test.tsx` |
+| RT1 (the dates) | `src/features/performance/periods.test.ts`, with `D` = `2026-12-03` and `D` = `2024-02-29` |
+| RT3, RT4, RT5, RT7–RT9 | `src/shared/components/ValueChart.test.tsx`: the key figure only, the reference line as steps and its part in the axis, the flow row and its marks, a chart of a return with a dashed stretch across the days with no index, the tooltip lines and the legend. `src/shared/format/percent.test.ts`: a return with two decimals and the return to date of an index |
+| RT1–RT13, RT18 | "AccountDetailPage value and return" in `src/features/accounts/AccountDetailPage.test.tsx`, with account-performance §1.1 and §8.1 as the fixture (`src/test/performance.ts`, every one of the 33 days): the worked example, the period with `OpeningIncomplete`, the sentence of each status, an account not valued yet, an External account. `AccountPageTabs.test.tsx` reads the section on the tab Overview (PS5, PS11) |
+| RT14–RT17, RT20 | "the tab Performance" in `src/features/customers/CustomerDetailPage.test.tsx`, with customer-performance §1.1 and §8.1 as the fixture (every one of the 21 days), and the route cases in `src/app/router.test.tsx` |
 | RT19 | `src/theme.test.ts` and `src/noColour.test.ts` |
 
 The time zone of the tests is `Pacific/Auckland`. Every date of this cut is a UTC date and is shown as it is.
 
 Do not re-prove here what the server decides: a return, a factor or an index, which leg is a flow, the value of a flow, the period an answer uses, the fold, or tenant isolation.
 
-Not asserted by a test: the place of a mark as it is seen, and a colour as it is seen. The section is looked at in a browser before the cut lands, at a wide, a middle and a narrow window, in both themes, with the calls answered from fixtures: the two worked examples; each of the four periods of an account with a year of days and a deposit in most months; a period with no flow; a period with no return; a day with money in and money out; a flow mark on the first and on the last day of the chart; and the view Return with a return below 0. The flow marks are looked at beside the tick marks and the labels of the time axis.
+Not asserted by a test: the place of a mark as it is seen, and a colour as it is seen. The section was looked at in a browser before the cut landed, at a wide, a middle and a narrow window, in both themes, with the calls answered from fixtures: the two worked examples; each of the four periods of an account with a year of days and a deposit in most months; a period with no flow; a period with no return; a day with money in and money out; a flow mark on the first and on the last day of the chart; and the view Return with a return below 0. The flow marks are looked at beside the tick marks and the labels of the time axis.
 
-### Suggested cuts
+### Landed
 
-Each a failing-tests commit and then its code. Each depends only on those before it.
+Landed on 2026-12-06 in six cuts, each a failing-tests commit and then its code, as this file suggested: the token `--chart-ref` (RT19); the reference line, the key figure only and the tooltip lines (RT3, RT4, RT8); the flow row and the flow marks (RT5, RT9); the chart of a return (RT7, RT9); the period helper, the Return card and the section on the account page, with the view switch (RT1, RT2, RT6, RT10–RT13, RT18); the tab Performance (RT14–RT17, RT20). The view switch landed with the section and not with the chart of a return: it is a part of the section, and the chart takes only the kind of its values. One fault found in a browser was fixed after a failing test ("Found while building").
 
-| Cut | What | Rows |
-| --- | --- | --- |
-| 1 | The token `--chart-ref` | RT19 |
-| 2 | The chart: the reference line and its part in the axis, the header with a key figure only, the tooltip lines | RT3, RT4, RT8 |
-| 3 | The chart: the flow row and the flow marks, the legend | RT5, RT9 |
-| 4 | The chart of a return, and the view switch | RT6, RT7 |
-| 5 | The period helper, the Return card and the section on the account page | RT1, RT2, RT10–RT13, RT18 |
-| 6 | The tab Performance of the customer page | RT14–RT17, RT20 |
+Where the code is: the reads in `src/features/performance/performanceApi.ts`, the four periods in `periods.ts`, the section, the chart card, the figures table and the Return card in `ValueAndReturn.tsx`, the account's section in `AccountPerformanceSection.tsx`, all under `src/features/performance/`; the tab in `src/features/customers/CustomerPerformanceTab.tsx`; the reference line, the flow marks and the chart of a return in `src/shared/chart/plot.ts` and `src/shared/components/ValueChart.tsx`; a return on a page in `src/shared/format/percent.ts`.
+
+The section was looked at in a browser at 1,440, 900 and 390 px in both themes, with the calls answered from fixtures and not by the backend: the two worked examples, with the pointer on 20 April and on 29 June and the view Return on 2 May; the four periods of a made-up account with a year of days, a deposit in most months, a withdrawal every quarter and a day with both; the view Return of its last 90 days, below 0; a period with no return; and the flow marks on the first and on the last day, beside the tick marks and the labels of the time axis.
 
 ---
 
@@ -547,6 +542,19 @@ Accepted 2026-12-06 as recommended. Each point states the choice, written into t
 - **The unpaid advisory fee makes the two columns equal** (account-performance, "Found while writing"). The card says that a fee counts when it is collected.
 - **The answer of a Customer carries the fold of every day** (`currencies`). The page reads the statuses of an incomplete day from it and shows no rate. The report lists the rates.
 - **Nothing on the page says that a return is no promise.** The report says so to the Customer (performance-report R20, statement 2), and the Customer Portal says so on its pages. An Adviser's page does not.
+
+### Found while building
+
+Built and looked at in a browser on 2026-12-06, before the cut landed.
+
+1. **The column "Before advisory fees" of the Return card was cut off** at 1,440 px, where the card is a third of the section, and at 390 px. The headers and the names of the rows of the returns table now wrap (a test of RT10 holds it).
+2. **The view switch has a label for a screen reader only.** `SegmentedField` shows its label above the segments; the switch is named "View" and the label is hidden (`hideLabel`), as the two segments say what they choose.
+3. **The figures table scrolls sideways in the chart card** at 1,440 px and below: eight columns do not fit two thirds of the section. It is left so, as the other wide tables of the portal are.
+4. **A day of `days` with no `value`** (a day with no stored valuation) has no point on the chart. It keeps its row in the figures table, with "Not available".
+5. **The Customer's incomplete day** is written by the function of D107 (`incompleteReason`), which now takes any day with the fields of the fold. The words did not change.
+6. **The names of the accounts are read in pages of 100**, the first page first and then the others at once. While a page is missing, Each account shows the currency of each entry, and "Not counted" is not shown.
+7. **The message of a 400** is the first message under `errors` of the answer (`From` or `To`), shown under the period buttons; the cards are not shown.
+8. **The tests of the tabs of an account** (PS5, PS11) now find the section by its title and its read by `/performance`.
 
 ---
 

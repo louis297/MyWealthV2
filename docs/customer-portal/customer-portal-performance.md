@@ -30,7 +30,7 @@ A Customer can ask for a PDF of their returns since the Performance Report (C88)
 
 This cut needs **no server change**: no route, field, permission or BFF prefix. Both reads are under `/accounts` and `/users`, which the BFF already proxies ([bff-customer-portal.md](../features/bff-customer-portal.md) R20), and a Customer may read their own account and themselves (account-performance R1, customer-performance R1). It stays read only.
 
-**Status is `accepted`** (2026-12-06). It is the build contract of this cut. The twelve points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
+**Status is `accepted`** (2026-12-06). It is the build contract of this cut, and landed on 2026-12-06 ("Tests", "Landed"). The twelve points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
 
 Backend prerequisites (landed):
 
@@ -263,17 +263,15 @@ Portal tests assert the section of an account held on the platform with the body
 
 Do not re-prove here what the server decides: a return, which payment is money in or out, the period an answer uses, the fold, what a Customer may read, or tenant isolation.
 
-The two pages are looked at in a browser before the cut lands, at a wide and a narrow window, in both themes, with the calls answered from fixtures: the two worked examples, a period of a year, and a period with no return.
+The two pages were looked at in a browser before the cut landed, at a wide and a narrow window, in both themes, with the calls answered from fixtures: the two worked examples, a period of a year, and a period with no return.
 
-### Suggested cuts
+### Landed
 
-Each a failing-tests commit and then its code.
+Landed on 2026-12-06 in three cuts, each a failing-tests commit and then its code, as this file suggested: the period helper and the money in and out of a day (C89, C90, C92); the section and "Your return" on the page of an account (C89, C91, C94, C95, C97, C98); the card of the Dashboard (C92, C93, C96, C98). One fault found in a browser was fixed after a failing test ("Found while building").
 
-| Cut | What | Rows |
-| --- | --- | --- |
-| 1 | The period helper, and the money in and out of a day in the chart | C90 |
-| 2 | The section and "Your return" on the page of an account | C89, C91, C94, C95, C97 |
-| 3 | The card of the Dashboard | C92, C93, C96, C98 |
+Where the tests are: `src/shared/components/ValueChart.test.tsx` (the text of a day and the columns of the figures table), `src/features/performance/periods.test.ts`, `src/shared/format/percent.test.ts`, and the blocks "Customer Portal performance, the account page" and "Customer Portal performance, the Dashboard" of `src/portal.test.tsx`, with account-performance §1.1 and customer-performance §1.1 as the fixtures (`src/test/performance.ts`, every day of each). Where the code is: the reads in `src/features/performance/performanceApi.ts`, the periods in `periods.ts`, the buttons, the chart and "Your return" in `ValueAndReturn.tsx`, the section of an account in `AccountPerformanceSection.tsx`; the card in `src/features/dashboard/HeldOnPlatformChart.tsx`.
+
+The pages were looked at at 1,440 and 390 px in both themes, with the calls answered from fixtures and not by the backend: the two worked examples, a made-up account with a year of days, and the period of account-performance §8.1 that starts after an incomplete day.
 
 ---
 
@@ -296,6 +294,7 @@ Each a failing-tests commit and then its code.
 | Notes, the Dashboard, with an account held elsewhere | Your return counts the accounts held on the platform only. |
 | A payment of the day could not be valued, in the text of a day | Money in or out: not available |
 | Under the chart of an account held elsewhere | No return is shown for an account held elsewhere. |
+| The read of an account failed | The value and the return could not be read. |
 | An account not valued yet | Not valued yet. The first value appears two days after the account was opened. |
 
 ---
@@ -326,6 +325,17 @@ Accepted 2026-12-06 as recommended. Each point states the choice, written into t
 - **The return covers less than the net worth card above it.** The card counts the accounts held elsewhere, and the return does not (customer-performance, "Found while writing"). The note of C93 says so.
 - **An advisory fee that is owed and not yet collected is in neither column** (account-performance R12). The note says that a fee counts when it is collected.
 - **For an account younger than the period, every button gives the same answer.** The period under the key figure is that of the answer.
+
+### Found while building
+
+Built and looked at in a browser on 2026-12-06, before the cut landed.
+
+1. **The column "Before advisory fees" of "Your return" was cut off** at 390 px. The headers of the table of the returns now wrap (a test of C91 holds it). At that width the name of a return and its sentence wrap into a narrow column; nothing is cut.
+2. **The buttons of the Dashboard are never seen disabled.** The card is not shown until its first read has answered (C96), and by then the other periods have their `from`. They are still disabled in the code until the answer has come (C92).
+3. **A failed read on the page of an account** shows "The value and the return could not be read.", the sentence of the Adviser Portal. This file names no sentence for it.
+4. **The figures table of a chart of a performance read writes every amount with no code**, Total included, as "Dates, amounts and words" says. The chart of an account held elsewhere keeps its Total with the code.
+5. **The portal no longer has the funds under management read** in its code: its endpoint, its types and the answer of it in the tests went with the card.
+6. **The chart of a year draws 365 markers**, which run into a thick line, as "Found while writing" expected. It is left with the form of the chart (point 2).
 
 ---
 
