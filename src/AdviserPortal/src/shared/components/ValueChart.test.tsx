@@ -98,6 +98,22 @@ describe("ValueChart, the measures of the plot (CH1)", () => {
 });
 
 describe("ValueChart, the axes and the grid (CH2–CH4)", () => {
+  it("makes the value axis as wide as its longest label as drawn, plus 8 px", () => {
+    // jsdom lays out no text: each label is given the width a browser gave "540K" in Inter at 12 px.
+    Object.defineProperty(window.SVGElement.prototype, "getComputedTextLength", {
+      configurable: true,
+      value: function (this: SVGTextElement) {
+        return this.textContent === "540K" ? 31.4 : 29;
+      },
+    });
+    try {
+      const { all } = chart(workedExample());
+      expect(all("axis-line")[0]).toHaveAttribute("x1", "40");
+    } finally {
+      delete (window.SVGElement.prototype as unknown as Record<string, unknown>).getComputedTextLength;
+    }
+  });
+
   it("labels the value axis fitted to the complete days, with a grid line at each tick and the axis line at the lowest", () => {
     measureAt(1048);
     const { svg, all } = chart(workedExample());
