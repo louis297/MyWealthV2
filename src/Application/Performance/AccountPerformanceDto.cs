@@ -1,0 +1,74 @@
+namespace MyWealthV2.Application.Performance;
+
+/// <summary>Account-performance R25: the performance of one Account over a period. With a <see cref="Status"/> other
+/// than <c>Ok</c>, every field after it is null and <see cref="Flows"/> and <see cref="Days"/> are empty.</summary>
+public sealed record AccountPerformanceDto(
+    Guid AccountId,
+    string Currency,
+    string Status,
+    DateOnly? From,
+    DateOnly? To,
+    int? DayCount,
+    DateOnly? FirstDay,
+    DateOnly? ValuedThrough,
+    decimal? StartValue,
+    decimal? EndValue,
+    PerformanceAmountsDto? Amounts,
+    TimeWeightedReturnDto? TimeWeighted,
+    MoneyWeightedReturnDto? MoneyWeighted,
+    IReadOnlyList<PerformanceFlowDto> Flows,
+    IReadOnlyList<PerformanceDayDto> Days);
+
+/// <summary>R23: the amounts of the period as positive sums, in the Account's currency.</summary>
+public sealed record PerformanceAmountsDto(
+    decimal? MoneyIn,
+    decimal? MoneyOut,
+    decimal WithholdingTax,
+    decimal AdvisoryFees,
+    decimal TradeFees,
+    decimal Income,
+    decimal ForeignTax,
+    decimal? Gain,
+    decimal? GainBeforeAdvisoryFees);
+
+/// <summary>R13–R18: the time-weighted return, net and gross, with one status.</summary>
+public sealed record TimeWeightedReturnDto(
+    string Status,
+    bool Approximate,
+    int BridgedDays,
+    int NoCapitalDays,
+    decimal? UnlinkedGain,
+    ReturnFigureDto Net,
+    ReturnFigureDto Gross);
+
+public sealed record ReturnFigureDto(decimal? ReturnPercent, decimal? AnnualisedPercent);
+
+/// <summary>R19–R21: the money-weighted return, net and gross, each with its own status.</summary>
+public sealed record MoneyWeightedReturnDto(MoneyWeightedFigureDto Net, MoneyWeightedFigureDto Gross);
+
+public sealed record MoneyWeightedFigureDto(string Status, decimal? ReturnPercent, decimal? AnnualisedPercent);
+
+/// <summary>R26: a leg that is an external flow in the net or the gross figures.</summary>
+public sealed record PerformanceFlowDto(
+    DateOnly Date,
+    Guid TransactionId,
+    string Type,
+    string Effect,
+    decimal? Amount,
+    Guid? InstrumentId,
+    decimal? Quantity,
+    string? ValuedFrom);
+
+/// <summary>R26: one day of the period.</summary>
+public sealed record PerformanceDayDto(
+    DateOnly Date,
+    decimal? Value,
+    bool Complete,
+    decimal? MoneyIn,
+    decimal? MoneyOut,
+    decimal AdvisoryFee,
+    string Status,
+    decimal? Factor,
+    decimal? GrossFactor,
+    decimal? Index,
+    decimal? GrossIndex);
