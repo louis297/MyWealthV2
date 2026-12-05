@@ -171,7 +171,7 @@ public class ReportChartLineTests
         var svg = Svg(chart);
 
         svg.Of("text", "end-value").Select(text => text.Value).ShouldBe(["+2.47%"]);
-        svg.Of("text", "value-label").Select(label => label.Value).ShouldBe(["0.0%", "+0.5%", "+1.0%", "+1.5%", "+2.0%", "+2.5%"]);
+        svg.Of("text", "value-label").Select(label => label.Value).ShouldBe(["0%", "+1%", "+2%", "+3%"]);
     }
 
     [Test]
