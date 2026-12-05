@@ -274,7 +274,7 @@ public class CustomerPerformanceReportTests
 
         Tables(Section(content, 5)).Single().Rows[3][5].ShouldBe("not available");
         const string why = "No return is given: a payment in or out could not be valued. Section 5 shows it as not available.";
-        Texts(Section(content, 1)).ShouldBe([why]);
+        Texts(Section(content, 1)).ShouldBe([why, $"No return is charted: {why}"]);
         Texts(Section(content, 8)).ShouldContain(why);
         content.Status.ShouldBe(PerformanceReportStatus.Incomplete);
     }
@@ -428,7 +428,7 @@ public class CustomerPerformanceReportTests
         Charts(summary).Select(chart => chart.Title).ShouldBe(["Value"]);
         Texts(Section(content, 8)).ShouldBe(
         [
-            "Days that could not be used", "2026-06-29 (1 day): the exchange rate for USD was too old (row of 2026-06-24).", "Why a figure is missing", why
+            "Days that could not be used", "2026-06-29: the exchange rate for USD was too old (row of 2026-06-24).", "Why a figure is missing", why
         ]);
         Tables(Section(content, 3)).Single().Rows.Single()[9].ShouldBe("Approximate. No day of this month could be used.");
     }
