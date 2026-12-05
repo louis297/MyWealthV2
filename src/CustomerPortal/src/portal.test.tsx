@@ -95,7 +95,6 @@ function renderAt(
     holdings?: unknown[];
     nominated?: unknown[];
     taxProfile?: unknown;
-    series?: unknown;
     valuations?: unknown;
     requestReport?: () => Response;
     executions?: unknown[];
@@ -146,9 +145,6 @@ function renderAt(
     }
     if (url.includes("/accounts/account-1/closures/")) {
       return options.closureItem ? json(options.closureItem) : new Response("", { status: 404 });
-    }
-    if (url.includes("/net-worth/funds-under-management")) {
-      return options.series ? json(options.series) : new Response("", { status: 404 });
     }
     if (url.includes("/accounts/account-1/performance")) {
       return options.accountPerformance?.(url.split("/performance")[1]) ?? new Response("", { status: 404 });
