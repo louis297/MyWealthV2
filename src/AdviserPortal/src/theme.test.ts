@@ -101,6 +101,12 @@ describe("theme tokens", () => {
     expect(sets.dark.get("--chart-2")).toBe("#56657A");
   });
 
+  it("gives the axis line of a chart a value in each set, named in @theme (VL1, chart look CH10)", () => {
+    expect(sets.light.get("--chart-axis")).toBe("#A9B1BC");
+    expect(sets.dark.get("--chart-axis")).toBe("#4A5870");
+    expect(theme.get("--color-chart-axis")).toBe("var(--chart-axis)");
+  });
+
   it("keeps the third to fifth chart colours (VL1)", () => {
     for (const tokens of Object.values(sets)) {
       expect(tokens.get("--chart-3")).toBe("oklch(0.439 0 0)");

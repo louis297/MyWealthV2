@@ -52,7 +52,7 @@ Decided by the roadmap, and written as rules here: the dark theme stays, with a 
 - The words of any page. No label, sentence or message changes.
 - The typeface. Inter stays, one face for every text.
 - The icons, and a logo.
-- A second series in a chart (`--chart-3` to `--chart-5` keep their values; nothing uses them). `--chart-2` has a value since [adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md): the second part of a parts bar.
+- The look of a chart, and a second series in it: [adviser-portal-chart-look.md](adviser-portal-chart-look.md) (roadmap UI12) sets both. `--chart-3` to `--chart-5` keep their values here, and nothing uses them. `--chart-2` has a value since [adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md): the second part of a parts bar.
 - The Back Office. The Customer Portal has a look of its own, with its own tokens and measures and the five status tones of this file read for a Customer: [customer-portal-look](../customer-portal/customer-portal-look.md) (roadmap UI9).
 - A print style, and a high-contrast theme.
 - Any server change.
@@ -85,7 +85,7 @@ The theme toggle keeps its three choices: Light, Dark, System.
 | `--foreground` | `#111827` | `#E6E9EE` | Text |
 | `--card`, `--popover` | `#FFFFFF` | `#131C2E` | Cards, tables, menus, dialogs |
 | `--card-foreground`, `--popover-foreground` | `#111827` | `#E6E9EE` | Text on them |
-| `--primary` | `#0B5F7A` | `#5CC0DE` | The main button, a link, the chosen option, the chart line |
+| `--primary` | `#0B5F7A` | `#5CC0DE` | The main button, a link, the chosen option. A chart draws its line in `--chart-1` ([adviser-portal-chart-look.md](adviser-portal-chart-look.md)) |
 | `--primary-foreground` | `#FFFFFF` | `#06222C` | Text on the primary colour |
 | `--secondary`, `--muted`, `--accent` | `#EEF0F2` | `#1E2838` | A quiet button, a quiet fill, a hovered item |
 | `--secondary-foreground` | `#374151` | `#D5DAE1` | Text on a quiet button |
@@ -95,8 +95,9 @@ The theme toggle keeps its three choices: Light, Dark, System.
 | `--border` | `#E3E6EA` | `#263042` | The outline of a card, the rule between rows |
 | `--input` | `#D5D9DF` | `#334155` | The outline of a control |
 | `--ring` | `#0B5F7A` | `#5CC0DE` | The focus ring |
-| `--chart-1` | `#0B5F7A` | `#5CC0DE` | The line of a chart |
+| `--chart-1` | `#0B5F7A` | `#5CC0DE` | The line, the marker and the bar of the first series of a chart ([adviser-portal-chart-look.md](adviser-portal-chart-look.md)) |
 | `--chart-2` | `#B8C4CC` | `#56657A` | The second part of a parts bar, External assets on the net worth card ([adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md)). It differs from `--primary` in lightness in both sets. It is not a text colour |
+| `--chart-axis` | `#A9B1BC` | `#4A5870` | The axis line of a chart, and 0 on a chart that includes 0, a step stronger than a grid line in `--border` ([adviser-portal-chart-look.md](adviser-portal-chart-look.md)). It is not a text colour |
 | `--radius` | `0.5rem` | `0.5rem` | A card is 8 px (`lg`), a control 6.4 px (`md`), a badge 4.8 px (`sm`) |
 | `--sidebar` | `#111827` | `#111827` | The nav ground. The nav is dark in both sets |
 | `--sidebar-foreground` | `#C9CED6` | `#C9CED6` | Nav text |
@@ -236,7 +237,7 @@ Until the page pass reaches a page, a column of numbers aligned left on it is no
 
 | ID | Behaviour |
 | --- | --- |
-| VL1 | `index.css` gives every token of "Tokens" its value in `:root` and in `.dark`, as hex. Each new token is named in `@theme`. `--chart-2` has the values of "Tokens"; `--chart-3` to `--chart-5` are as before. |
+| VL1 | `index.css` gives every token of "Tokens" its value in `:root` and in `.dark`, as hex. Each new token is named in `@theme`. `--chart-2` and `--chart-axis` have the values of "Tokens"; `--chart-3` to `--chart-5` are as before. |
 | VL2 | The theme toggle offers Light, Dark and System, as before, and the choice is kept as before. The nav has the same ground in both sets. |
 | VL3 | `TableHead` and `TableCell` take `numeric`. With it the cell is aligned right, has tabular figures and does not wrap. Without it the cell is aligned left, as before. The table text, the header and the cell padding are those of "Type and measures". |
 | VL4 | `Card`, `Badge`, `Page` and `Section` have the measures of "Type and measures". A control, the page title and `Muted` are as before, but for the width of a control and of a button, which are the rows `CW` of [adviser-portal-control-widths.md](adviser-portal-control-widths.md). |
@@ -307,7 +308,7 @@ Accepted 2026-12-03 as recommended. Each point states the choice, written into t
 ## Still open
 
 - The outline of a control (`--input`) has a contrast below 3:1 on a card in the light set, as drawn and as today.
-- `--chart-3` to `--chart-5`, when a chart gets a second series.
+- `--chart-3` to `--chart-5`, when a chart gets a second series. The values of `--chart-3` and of a reference line, `--chart-ref`, are chosen in [adviser-portal-chart-look.md](adviser-portal-chart-look.md) ("Colours"); the first chart that draws one adds its token.
 - A print style.
 
 ---
@@ -341,3 +342,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | The introduction, Current slice and Where the rules apply: the page pass has a file. Status tones: the tone of every other status is in its "Tones". Still open: the tone of every status is decided there |
 | 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Type and measures: the page tabs as a shared component |
 | 2026-12-04 | [adviser-portal-control-widths](adviser-portal-control-widths.md) | Current slice, Out: the width of a control has a file. Type and measures: the width of a control, the width of a button and a page with a cap. Where the rules apply: the widths. VL4 |
+| 2026-12-05 | [adviser-portal-chart-look](adviser-portal-chart-look.md) | Current slice, Out: the look of a chart has a file. Tokens: `--chart-axis`; `--primary` and `--chart-1` name that file. VL1: the values of `--chart-axis`. Still open: the values of `--chart-3` and `--chart-ref` are chosen there |

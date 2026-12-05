@@ -9,6 +9,7 @@ import { ShellLayout } from "@/layouts/ShellLayout";
 import { api } from "@/shared/api/api";
 import { adviser, feeUser, json, renderFees, requestsTo, type Handler } from "@/test/fees";
 
+import { dayTexts, markerKind } from "@/test/chart";
 const netWorth = {
   asOf: "2026-10-12T16:00:00.000Z",
   currencies: [
@@ -504,17 +505,21 @@ describe("DashboardPage valuation history", () => {
     expect(
       await within(chart).findByText("In NZD, at each day's exchange rate. Up to 2026-03-11; a day is added once its prices are final."),
     ).toBeInTheDocument();
-    const points = within(chart).getAllByRole("button", { name: /^2026-03-/ });
-    expect(points.map((point) => point.getAttribute("aria-label"))).toEqual([
+    const slider = within(chart).getByRole("slider", { name: "Funds under management over time" });
+    expect(dayTexts(slider)).toEqual([
       "2026-03-09: 56,067.91 NZD",
       "2026-03-10: 55,890.52 NZD",
       "2026-03-11: 34,750.72 NZD. Incomplete: 1 accounts not fully valued, 1 accounts not valued yet, USD not converted (no exchange rate)",
     ]);
-    expect(points.map((point) => point.getAttribute("data-incomplete"))).toEqual(["false", "false", "true"]);
-    expect(points[2]).toHaveAttribute("fill", "none");
+    expect(["2026-03-09", "2026-03-10", "2026-03-11"].map((date) => markerKind(chart, date))).toEqual([
+      null,
+      null,
+      "incomplete",
+    ]);
 
-    fireEvent.focus(points[2]);
-    expect(within(chart).getByRole("status")).toHaveTextContent(
+    fireEvent.keyDown(slider, { key: "End" });
+    expect(slider).toHaveAttribute(
+      "aria-valuetext",
       "2026-03-11: 34,750.72 NZD. Incomplete: 1 accounts not fully valued, 1 accounts not valued yet, USD not converted (no exchange rate)",
     );
 
@@ -530,11 +535,32 @@ describe("DashboardPage valuation history", () => {
     expect(within(figures).queryAllByRole("link")).toEqual([]);
   });
 
+  it("shows the change since the first day the line starts on, and no key figure (D107, chart look CH9, CH14)", async () => {
+    const complete = { ...series, days: series.days.map((day) => ({ ...day, complete: true, incompleteAccounts: 0, missingAccounts: 0, currencies: day.currencies.filter((line) => line.status === "Folded") })) };
+    renderDashboard(netWorth, { series: complete });
+
+    const chart = (await screen.findByRole("heading", { name: "Funds under management over time" })).closest("section")!;
+    const card = (await within(chart).findByRole("slider")).closest("[data-slot=card]")!;
+    expect(card).not.toBeNull();
+    expect(card.querySelector("[data-slot=change-line]")).toHaveTextContent("▼ -21,317.19 NZD since 2026-03-09");
+    expect(within(chart).queryByText(/^Value on /)).not.toBeInTheDocument();
+    expect(card.querySelector("[data-slot=chart-legend]")).toBeNull();
+  });
+
+  it("shows no change when the last day is incomplete, with the legend Incomplete day (D107, chart look CH9, CH12)", async () => {
+    renderDashboard(netWorth, { series });
+
+    const chart = (await screen.findByRole("heading", { name: "Funds under management over time" })).closest("section")!;
+    await within(chart).findByRole("slider");
+    expect(chart.querySelector("[data-slot=change-line]")).toHaveTextContent("No change shown: 2026-03-11 is incomplete.");
+    expect(chart.querySelector("[data-slot=chart-legend]")).toHaveTextContent(/^Incomplete day$/);
+  });
+
   it("says so when the range has no funds under management (D107)", async () => {
     renderDashboard(netWorth, { series: { ...series, days: series.days.map((day) => ({ ...day, currencies: [], total: 0, accounts: 0, complete: true, incompleteAccounts: 0, missingAccounts: 0 })) } });
 
     expect(await screen.findByText("No funds under management in this period.")).toBeInTheDocument();
-    expect(screen.queryByRole("button", { name: /^2026-03-/ })).not.toBeInTheDocument();
+    expect(screen.queryByRole("slider", { name: "Funds under management over time" })).not.toBeInTheDocument();
   });
 
   it("names an old exchange rate on an incomplete day (D107)", async () => {
@@ -554,8 +580,8 @@ describe("DashboardPage valuation history", () => {
     };
     renderDashboard(netWorth, { series: stale });
 
-    const point = await screen.findByRole("button", { name: /^2026-03-11/ });
-    expect(point).toHaveAttribute("aria-label", "2026-03-11: 0.00 NZD. Incomplete: AUD not converted (exchange rate too old)");
+    const slider = await screen.findByRole("slider", { name: "Funds under management over time" });
+    expect(dayTexts(slider)).toEqual(["2026-03-11: 0.00 NZD. Incomplete: AUD not converted (exchange rate too old)"]);
   });
 });
 

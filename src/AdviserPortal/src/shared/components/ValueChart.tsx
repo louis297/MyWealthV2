@@ -1,122 +1,502 @@
-import { useState } from "react";
+import {
+  type KeyboardEvent,
+  type PointerEvent,
+  type RefObject,
+  useEffect,
+  useId,
+  useLayoutEffect,
+  useRef,
+  useState,
+} from "react";
+import { ChevronDownIcon } from "lucide-react";
 import { Link } from "react-router";
+import { KeyFigure } from "@/components/portal";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatAmount, formatMoney } from "@/shared/format/money";
+import { useIsMobile } from "@/hooks/use-mobile";
+import { type ChangeParts, changeParts } from "@/shared/chart/change";
+import { defaultPlotWidth, layoutPlot, type Plot } from "@/shared/chart/plot";
+import { formatMoney } from "@/shared/format/money";
 
 /** One day of a chart: its total and, for an incomplete day, the reason. */
-export type ChartPoint = { date: string; value: number; incomplete?: string | null };
-
-const width = 640;
-const height = 200;
-const padLeft = 72;
-const padRight = 16;
-const padTop = 12;
-const padBottom = 28;
+export type ChartPoint = {
+  date: string;
+  value: number;
+  incomplete?: string | null;
+};
 
 /**
- * A line of daily totals as plain SVG (valuation-history §9): a vertical axis in the currency's major units, the dates
- * on the horizontal axis, a hollow marker on an incomplete day, the date and total of a point on hover or focus, and
- * every figure in a table under the chart.
+ * A line of daily totals as plain SVG, in the chart look (adviser-portal-chart-look): a card with its header, a plot
+ * read one day at a time through a slider, a legend of an incomplete day, and every figure in a table under it.
  */
 export function ValueChart({
   title,
   currency,
   decimalPlaces,
   points,
+  header,
+  legend = "Incomplete day",
   dateHref,
 }: {
   title: string;
   currency: string;
   decimalPlaces?: number;
   points: ChartPoint[];
+  /** The key figure and the change line (D109), or the change line only (D107). */
+  header?: "keyFigure" | "change";
+  /** The words of the legend of an incomplete day. */
+  legend?: string;
   /** adviser-portal-valuation-of-a-day VD14: the dates of the figures table as links, on the account chart. */
   dateHref?: (date: string) => string;
 }) {
-  const [active, setActive] = useState<string | null>(null);
   const label = (point: ChartPoint) =>
     `${point.date}: ${formatMoney(point.value, currency, decimalPlaces)}${point.incomplete ? `. ${point.incomplete}` : ""}`;
-  const values = points.map((point) => point.value);
-  const low = Math.floor(Math.min(...values, 0));
-  const high = Math.max(Math.ceil(Math.max(...values)), low + 1);
-  const x = (index: number) =>
-    points.length === 1 ? padLeft + (width - padLeft - padRight) / 2 : padLeft + (index * (width - padLeft - padRight)) / (points.length - 1);
-  const y = (value: number) => padTop + ((high - value) * (height - padTop - padBottom)) / (high - low);
+  const plotRef = useRef<HTMLDivElement>(null);
+  const tooltipRef = useRef<HTMLDivElement>(null);
+  const [choice, setChoice] = useState<number | null>(null);
+  const [shown, setShown] = useState(false);
+  const [open, setOpen] = useState(false);
+  // Focus that follows a pointer going down keeps the day it chose; focus from the keyboard chooses the last day.
+  const pointing = useRef(false);
+  const last = points.length - 1;
+  const chosen = Math.min(choice ?? last, last);
+  const width = useMeasuredWidth(plotRef);
+  const height = useIsMobile() ? 200 : 240;
+  const clipId = useId();
+  const svgRef = useRef<SVGSVGElement>(null);
+  const labelWidth = useLabelWidth(svgRef);
+  const plot = layoutPlot(
+    points.map((point) => ({
+      date: point.date,
+      value: point.value,
+      incomplete: Boolean(point.incomplete),
+    })),
+    width,
+    height,
+    labelWidth,
+  );
+
+  const day = points[chosen];
+  const first = points[0];
+
+  function choose(index: number) {
+    setChoice(Math.max(0, Math.min(last, index)));
+    setShown(true);
+  }
+
+  function nearest(event: PointerEvent<HTMLDivElement>) {
+    const offset = event.clientX - event.currentTarget.getBoundingClientRect().left;
+    let best = 0;
+    points.forEach((point, index) => {
+      if (Math.abs(plot.x(point.date) - offset) < Math.abs(plot.x(points[best].date) - offset)) {
+        best = index;
+      }
+    });
+    return best;
+  }
+
+  function onKeyDown(event: KeyboardEvent<HTMLDivElement>) {
+    if (event.key === "Escape") {
+      setShown(false);
+      return;
+    }
+    const moves: Record<string, number> = { ArrowLeft: chosen - 1, ArrowRight: chosen + 1, Home: 0, End: last };
+    if (event.key in moves) {
+      event.preventDefault();
+      choose(moves[event.key]);
+    }
+  }
+
+  // A tap outside the plot hides the chosen day (CH6).
+  useEffect(() => {
+    if (!shown) {
+      return;
+    }
+    const hide = (event: globalThis.PointerEvent) => {
+      if (!plotRef.current?.contains(event.target as Node)) {
+        setShown(false);
+      }
+    };
+    document.addEventListener("pointerdown", hide);
+    return () => document.removeEventListener("pointerdown", hide);
+  }, [shown]);
+
+  useLayoutEffect(() => {
+    if (shown && tooltipRef.current) {
+      placeTooltip(tooltipRef.current, plot, plot.x(day.date), plot.y(day.value));
+    }
+  });
 
   return (
-    <figure className="flex flex-col gap-2">
-      <svg role="img" aria-label={title} viewBox={`0 0 ${width} ${height}`} className="h-auto w-full text-primary">
-        <line x1={padLeft} y1={padTop} x2={padLeft} y2={height - padBottom} className="stroke-border" />
-        <line x1={padLeft} y1={height - padBottom} x2={width - padRight} y2={height - padBottom} className="stroke-border" />
-        <text x={padLeft - 6} y={padTop + 4} textAnchor="end" className="fill-muted-foreground text-[10px]">
-          {formatAmount(high, 0)}
-        </text>
-        <text x={padLeft - 6} y={height - padBottom} textAnchor="end" className="fill-muted-foreground text-[10px]">
-          {formatAmount(low, 0)}
-        </text>
-        <text x={padLeft} y={height - 8} className="fill-muted-foreground text-[10px]">
-          {points[0]?.date}
-        </text>
-        <text x={width - padRight} y={height - 8} textAnchor="end" className="fill-muted-foreground text-[10px]">
-          {points[points.length - 1]?.date}
-        </text>
-        <polyline
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={2}
-          points={points.map((point, index) => `${x(index)},${y(point.value)}`).join(" ")}
-        />
-        {points.map((point, index) => (
-          <circle
-            key={point.date}
-            role="button"
-            tabIndex={0}
-            aria-label={label(point)}
-            data-incomplete={point.incomplete ? "true" : "false"}
-            cx={x(index)}
-            cy={y(point.value)}
-            r={point.incomplete ? 4 : 3}
-            fill={point.incomplete ? "none" : "currentColor"}
-            stroke="currentColor"
-            strokeWidth={point.incomplete ? 2 : 1}
-            onMouseEnter={() => setActive(label(point))}
-            onMouseLeave={() => setActive(null)}
-            onFocus={() => setActive(label(point))}
-            onBlur={() => setActive(null)}
-          />
-        ))}
-      </svg>
-      <p role="status" className="min-h-5 text-sm text-muted-foreground">
-        {active}
-      </p>
-      <details>
-        <summary className="cursor-pointer text-sm">Show figures</summary>
-        <Table aria-label={title}>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Date</TableHead>
-              <TableHead>Total</TableHead>
-              <TableHead>Note</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {points.map((point) => (
-              <TableRow key={point.date}>
-                <TableCell>
-                  {dateHref ? (
-                    <Link to={dateHref(point.date)} className="underline underline-offset-4">
-                      {point.date}
-                    </Link>
-                  ) : (
-                    point.date
-                  )}
-                </TableCell>
-                <TableCell>{formatMoney(point.value, currency, decimalPlaces)}</TableCell>
-                <TableCell>{point.incomplete ?? ""}</TableCell>
-              </TableRow>
+    <Card>
+      {header === "keyFigure" ? (
+        <CardContent>
+          <KeyFigure
+            label={`Value on ${points[last].date}`}
+            value={formatMoney(points[last].value, currency, decimalPlaces)}
+          >
+            <ChangeLine points={points} currency={currency} decimalPlaces={decimalPlaces} />
+          </KeyFigure>
+        </CardContent>
+      ) : header === "change" && points.length > 1 ? (
+        <CardContent>
+          <ChangeLine points={points} currency={currency} decimalPlaces={decimalPlaces} />
+        </CardContent>
+      ) : null}
+      <CardContent>
+        <div
+          ref={plotRef}
+          role="slider"
+          tabIndex={0}
+          aria-label={title}
+          aria-valuemin={0}
+          aria-valuemax={last}
+          aria-valuenow={chosen}
+          aria-valuetext={label(day)}
+          // The SVG is out of the flow, so that its drawn width never sets the least width of the page.
+          style={{ height }}
+          className="relative w-full touch-pan-y rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          onFocus={() => {
+            if (!pointing.current) {
+              choose(last);
+            }
+            pointing.current = false;
+          }}
+          onBlur={() => setShown(false)}
+          onKeyDown={onKeyDown}
+          onPointerDown={(event) => {
+            pointing.current = true;
+            choose(nearest(event));
+          }}
+          onPointerUp={() => {
+            pointing.current = false;
+          }}
+          onPointerMove={(event) => choose(nearest(event))}
+          onPointerLeave={(event) => {
+            if (event.pointerType === "mouse") {
+              setShown(false);
+            }
+          }}
+        >
+          <svg
+            ref={svgRef}
+            aria-hidden="true"
+            width={width}
+            height={height}
+            viewBox={`0 0 ${width} ${height}`}
+            className="absolute inset-0"
+          >
+            <g data-slot="plot-text" fontSize={12} className="fill-muted-foreground tabular-nums">
+              {plot.valueLabels.map((tick) => (
+                <text key={tick.label} data-slot="value-label" x={plot.left - 8} y={tick.y + 4} textAnchor="end">
+                  {tick.label}
+                </text>
+              ))}
+              {plot.timeTicks.map((tick) => (
+                <text key={tick.date} data-slot="time-label" x={tick.x} y={height - 6} textAnchor={tick.anchor}>
+                  {tick.label}
+                </text>
+              ))}
+            </g>
+            {plot.gridLines.map((y) => (
+              <line
+                key={y}
+                data-slot="grid-line"
+                x1={plot.left}
+                x2={plot.right}
+                y1={y}
+                y2={y}
+                className="stroke-border"
+                shapeRendering="crispEdges"
+              />
             ))}
-          </TableBody>
-        </Table>
-      </details>
-    </figure>
+            {plot.axisLines.map((y) => (
+              <line
+                key={y}
+                data-slot="axis-line"
+                x1={plot.left}
+                x2={plot.right}
+                y1={y}
+                y2={y}
+                className="stroke-chart-axis"
+                shapeRendering="crispEdges"
+              />
+            ))}
+            {plot.timeTicks.map((tick) => (
+              <line
+                key={tick.date}
+                data-slot="time-mark"
+                x1={tick.x}
+                x2={tick.x}
+                y1={plot.bottom}
+                y2={plot.bottom + 4}
+                className="stroke-chart-axis"
+                shapeRendering="crispEdges"
+              />
+            ))}
+            <clipPath id={clipId}>
+              <rect x={0} y={plot.top} width={width} height={plot.bottom - plot.top} />
+            </clipPath>
+            <g clipPath={`url(#${clipId})`}>
+              {plot.stretches.map((stretch) => (
+                <path
+                  key={stretch.from}
+                  data-slot="stretch"
+                  data-from={stretch.from}
+                  data-to={stretch.to}
+                  data-dashed={stretch.dashed ? "true" : "false"}
+                  d={stretch.path}
+                  fill="none"
+                  className="stroke-chart-1"
+                  strokeWidth={2}
+                  strokeLinejoin="round"
+                  strokeLinecap={stretch.dashed ? "butt" : "round"}
+                  strokeDasharray={stretch.dashed ? "4 3" : undefined}
+                />
+              ))}
+            </g>
+            {plot.markers.map((marker) => (
+              <circle
+                key={marker.date}
+                data-slot="marker"
+                data-date={marker.date}
+                data-kind={marker.kind}
+                cx={marker.cx}
+                cy={marker.cy}
+                r={4}
+                strokeWidth={2}
+                className={marker.kind === "incomplete" ? "fill-card stroke-chart-1" : "fill-chart-1 stroke-card"}
+              />
+            ))}
+            {shown ? (
+              <>
+                <line
+                  data-slot="guide"
+                  x1={plot.x(day.date)}
+                  x2={plot.x(day.date)}
+                  y1={plot.top}
+                  y2={plot.bottom}
+                  className="stroke-muted-foreground"
+                  strokeOpacity={0.5}
+                  shapeRendering="crispEdges"
+                />
+                <circle
+                  data-slot="chosen"
+                  data-kind={day.incomplete ? "incomplete" : "complete"}
+                  cx={plot.x(day.date)}
+                  cy={plot.y(day.value)}
+                  r={5}
+                  strokeWidth={2}
+                  className={day.incomplete ? "fill-card stroke-chart-1" : "fill-chart-1 stroke-card"}
+                />
+              </>
+            ) : null}
+          </svg>
+          {shown ? (
+            <div
+              ref={tooltipRef}
+              data-slot="tooltip"
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-0 z-10 max-w-[260px] rounded-[6px] border border-border bg-popover px-2.5 py-2 text-popover-foreground shadow-md"
+            >
+              <div className="text-sm font-semibold tabular-nums">
+                {formatMoney(day.value, currency, decimalPlaces)}
+              </div>
+              <div className="text-xs text-muted-foreground">{day.date}</div>
+              {day.incomplete ? (
+                <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                  <HollowMarker className="mt-[3px] shrink-0" />
+                  <span>{day.incomplete}</span>
+                </div>
+              ) : first.incomplete ? null : (
+                <TooltipChange parts={changeParts(day.value, first.value, first.date, currency, decimalPlaces)} />
+              )}
+            </div>
+          ) : null}
+        </div>
+      </CardContent>
+      <CardContent className="flex flex-wrap items-center justify-between gap-3">
+        {points.some((point) => point.incomplete) ? (
+          <span data-slot="chart-legend" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <svg aria-hidden="true" width={22} height={10} className="shrink-0">
+              <line x1={1} x2={21} y1={5} y2={5} strokeWidth={2} strokeDasharray="4 3" className="stroke-chart-1" />
+              <circle cx={11} cy={5} r={3.5} strokeWidth={2} className="fill-card stroke-chart-1" />
+            </svg>
+            {legend}
+          </span>
+        ) : (
+          <span />
+        )}
+        <Button type="button" variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Hide figures" : "Show figures"}
+          <ChevronDownIcon data-icon="inline-end" aria-hidden="true" className={open ? "rotate-180" : undefined} />
+        </Button>
+      </CardContent>
+      {open ? (
+        <CardContent>
+          <Table aria-label={title}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Total</TableHead>
+                <TableHead>Note</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {points.map((point) => (
+                <TableRow key={point.date}>
+                  <TableCell>
+                    {dateHref ? (
+                      <Link to={dateHref(point.date)} className="underline underline-offset-4">
+                        {point.date}
+                      </Link>
+                    ) : (
+                      point.date
+                    )}
+                  </TableCell>
+                  <TableCell>{formatMoney(point.value, currency, decimalPlaces)}</TableCell>
+                  <TableCell>{point.incomplete ?? ""}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      ) : null}
+    </Card>
+  );
+}
+
+/** The width of an element's content as it is laid out, or 640 px when it is not known (CH1). */
+function useMeasuredWidth(ref: RefObject<HTMLElement | null>): number {
+  const [width, setWidth] = useState<number | null>(null);
+  useLayoutEffect(() => {
+    const element = ref.current;
+    if (!element || typeof ResizeObserver === "undefined") {
+      return;
+    }
+    const observer = new ResizeObserver((entries) => {
+      const measured = Math.round(entries[0]?.contentRect.width ?? 0);
+      if (measured > 0) {
+        setWidth(measured);
+      }
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [ref]);
+  return width ?? defaultPlotWidth;
+}
+
+/** The hollow marker of an incomplete day, beside its words. */
+function HollowMarker({ className }: { className?: string }) {
+  return (
+    <svg aria-hidden="true" width={10} height={10} className={className}>
+      <circle cx={5} cy={5} r={3.5} strokeWidth={2} className="fill-card stroke-chart-1" />
+    </svg>
+  );
+}
+
+/**
+ * adviser-portal-chart-look "The place of the tooltip": inside the area of the marks; across, to the right of the
+ * guide line, else to its left, else against the side with more room; top to bottom, in the half of the plot that the
+ * marker is not in.
+ */
+function placeTooltip(tooltip: HTMLElement, plot: Plot, x: number, y: number) {
+  const width = tooltip.offsetWidth;
+  const height = tooltip.offsetHeight;
+  const gap = 12;
+  const left =
+    x + gap + width <= plot.right
+      ? x + gap
+      : x - gap - width >= plot.left
+        ? x - gap - width
+        : x - plot.left > plot.right - x
+          ? plot.left
+          : plot.right - width;
+  const top = y > (plot.top + plot.bottom) / 2 ? plot.top : plot.bottom - height;
+  tooltip.style.left = `${Math.max(plot.left, left)}px`;
+  tooltip.style.top = `${top}px`;
+}
+
+/**
+ * adviser-portal-chart-look "The header": the last value less the first, after its triangle, or why no change is
+ * shown. A chart of one day has none.
+ */
+function ChangeLine({
+  points,
+  currency,
+  decimalPlaces,
+}: {
+  points: ChartPoint[];
+  currency: string;
+  decimalPlaces?: number;
+}) {
+  if (points.length < 2) {
+    return null;
+  }
+  const first = points[0];
+  const last = points[points.length - 1];
+  const incomplete = [first, last].filter((point) => point.incomplete).map((point) => point.date);
+  if (incomplete.length > 0) {
+    return (
+      <p data-slot="change-line" className="text-[13px] text-muted-foreground tabular-nums">
+        {incomplete.length === 2
+          ? `No change shown: ${incomplete[0]} and ${incomplete[1]} are incomplete.`
+          : `No change shown: ${incomplete[0]} is incomplete.`}
+      </p>
+    );
+  }
+  const parts: ChangeParts = changeParts(last.value, first.value, first.date, currency, decimalPlaces);
+  return (
+    <p data-slot="change-line" className="text-[13px] text-muted-foreground tabular-nums">
+      {parts.triangle ? <span aria-hidden="true">{parts.triangle} </span> : null}
+      {parts.amount ? <span className="font-semibold text-foreground">{parts.amount}</span> : null}
+      {parts.amount ? " " : null}
+      {parts.since}
+    </p>
+  );
+}
+
+/**
+ * The width of the longest label of the value axis as the browser draws it, measured after each render and again once
+ * the fonts are loaded; undefined where text is not laid out (CH1, "The parts of a chart").
+ */
+function useLabelWidth(ref: RefObject<SVGSVGElement | null>): number | undefined {
+  const [width, setWidth] = useState<number | undefined>(undefined);
+  const [, setFontsLoaded] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void document.fonts?.ready.then(() => {
+      if (live) {
+        setFontsLoaded(true);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  // No dependencies: the labels change with the data, and a measure equal to the last one sets nothing.
+  useLayoutEffect(() => {
+    const labels = [...(ref.current?.querySelectorAll<SVGTextElement>("[data-slot=value-label]") ?? [])];
+    if (labels.length === 0 || typeof labels[0].getComputedTextLength !== "function") {
+      return;
+    }
+    const measured = Math.ceil(Math.max(...labels.map((label) => label.getComputedTextLength())));
+    if (measured > 0 && measured !== width) {
+      setWidth(measured);
+    }
+  });
+  return width;
+}
+
+/** The change in the tooltip, as the change line writes it, wrapped only between the amount and the date (CH6). */
+function TooltipChange({ parts }: { parts: ChangeParts }) {
+  const amount = [parts.triangle, parts.amount].filter(Boolean).join(" ");
+  return (
+    <div className="text-xs text-muted-foreground tabular-nums">
+      {amount ? <span className="whitespace-nowrap">{amount}</span> : null}
+      {amount ? " " : null}
+      <span className="whitespace-nowrap">{parts.since}</span>
+    </div>
   );
 }

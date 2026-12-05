@@ -53,7 +53,7 @@ How to use this document:
 
 ## 1. Assessment: one spec or several
 
-**Several: two Feature Specs and nine portal specs** (UI1, UI2, UI3, UI5, the page of UI6, UI7, UI8, UI10 and UI11, the last two added on 2026-12-04), and one more for UI9, in `customer-portal/`, accepted and landed on 2026-12-05. UI11 has a server part and no Feature Spec: one optional parameter, a rule added to [reports](../features/reports.md) in place. The plan first counted one Feature Spec; the server part of UI6 became a second, small one when its spec was written (2026-12-03). It planned no spec for the page pass; UI8 got one when the pass was looked at (2026-12-03), because the tone of each status is a decision that the visual language leaves open. Reasons:
+**Several: two Feature Specs and ten portal specs** (UI1, UI2, UI3, UI5, the page of UI6, UI7, UI8, UI10, UI11 and UI12, UI10 and UI11 added on 2026-12-04 and UI12 on 2026-12-05), and one more for UI9, in `customer-portal/`, accepted and landed on 2026-12-05. UI11 has a server part and no Feature Spec: one optional parameter, a rule added to [reports](../features/reports.md) in place. The plan first counted one Feature Spec; the server part of UI6 became a second, small one when its spec was written (2026-12-03). It planned no spec for the page pass; UI8 got one when the pass was looked at (2026-12-03), because the tone of each status is a decision that the visual language leaves open. Reasons:
 
 1. **Two kinds of doc own the work.** A portal spec does not invent a route or a field ([README](../README.md), "What each kind of doc owns"). The fold of the breakdowns (UI4) changes a response of `webapi`, so it is a Feature Spec with isolation tests. So is the server part of the accounts list (UI6): a field, a filter and what the search matches. Everything else is page work.
 2. **The dependency is uneven.** Most of the redesign needs no server change (§2 shows that the value of each currency in the reporting currency is already sent). Three figures of the Dashboard do. One spec would hold the page work back until the server part is accepted.
@@ -244,6 +244,16 @@ Added 2026-12-04, after UI10 landed, from a review of every page for pages that 
 - **Depends on:** UI1 for the look of a tab, UI2 for the current nav item, UI10 for the widths of the forms that move.
 - **Spec:** [adviser-portal-page-structure.md](../adviser-portal/adviser-portal-page-structure.md), accepted and landed 2026-12-04, with every point as recommended, in five cuts, the server part of reports R18 in the third. It holds ten findings (PF1 to PF10), read from the source of 81 page components and not drawn in a browser. It sets: page tabs, each a route, drawn by one shared component, with the header of the subject above them, at most six and one level; the account page as Overview, Holdings, Activity, Valuation, Advisory fee and Settings, with each action on the tab of what it changes; the customer page as Accounts, Tax details, Bank accounts and Reports; Reports as three views in one form in both places, a list of reports with "Run" in place of a select, Schedules and History as tables, "New schedule" as a button, the run just queued shown under the form, and the firm reports in the tabs with a column "For"; Advisory fee runs, Interest runs, the ledger replay records and the history of each reconciliation as tabs; a portfolio page that is read, with its form at `/edit`; and a title and grouped types on New transaction. Five cuts. Its eleven points were confirmed by the owner on 2026-12-04, each as recommended, with two asked by the owner: the server part as a change of reports in place, and "secondary navigation" as a term. Its "Pages left as they are" lists the pages it does not change.
 
+### UI12. Chart look
+
+Added 2026-12-05, from a look at the account chart in a browser.
+
+- **What:** how a chart looks and is read. The one chart component of the portal draws its axis from 0, so an account that moves by 10% shows a flat line at the top of the chart; a filled marker on each of 90 days; two ticks on each axis and no grid; text that grows and shrinks with the width; and a figure that is read by landing the pointer on a marker 6 px wide, or by 90 tab stops. The owner also asked that the performance report draw its charts in the same look.
+- **Changes:** the chart component, its ticks and one token; D107 and D109 of the Dashboard contract, in place; the rules for a chart in a report PDF, for the first report that draws one.
+- **Server change:** none. A report's chart is built when that report is.
+- **Depends on:** UI1 for the tokens and the key figure, UI3 for the place of the Dashboard chart, UI11 for the tab Overview of the account page.
+- **Spec:** [adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md), accepted and landed 2026-12-05, with every point as recommended but point 9, which is its alternative. Agreed with the owner from a mockup: the value axis fitted to the data, short dates on the time axis, the Dashboard chart in the same cut, the Customer Portal left as it is, and a file of its own. A review of the file the same day added what the mockup did not show, and the owner confirmed every point: an incomplete day drawn as a dashed line that sets neither the axis nor the change, a least span of the value axis, a time axis that never has fewer than two ticks, the plot as a slider to a screen reader, one token in place of three, and a report section of rules without measures. A second mockup, drawn from the reviewed file, agreed with it and added a tooltip that stays inside the plot, at most 260 px wide, and the triangle of the change in the tooltip.
+
 ---
 
 ## 6. What this plan leaves out
@@ -318,12 +328,15 @@ Each step depends only on earlier steps. UI4 can be written and landed at any ti
 | 9 | UI9 Customer Portal look | Portal, in `customer-portal/` | The value of a top holding on the Customer Portal Dashboard (Customer Portal contract, "Still open"; net-worth-breakdown-fold, "Found while writing") | [customer-portal-look](../customer-portal/customer-portal-look.md) | accepted and landed 2026-12-05 |
 | 10 | UI10 control widths | Portal | The form measures of T1 | [adviser-portal-control-widths](../adviser-portal/adviser-portal-control-widths.md) | accepted and landed 2026-12-04 |
 | 11 | UI11 page structure | Portal, with one rule added to reports in place (R18) | — | [adviser-portal-page-structure](../adviser-portal/adviser-portal-page-structure.md) | accepted and landed 2026-12-04 |
+| 12 | UI12 chart look | Portal; it also sets the look of a chart in a report PDF | — | [adviser-portal-chart-look](../adviser-portal/adviser-portal-chart-look.md) | accepted and landed 2026-12-05 |
 
 UI7 was placed before UI6 because it needs no server change. UI6 was written and landed first (2026-12-03), and UI7 follows it; neither depends on the other.
 
 UI10 was added on 2026-12-04. It does not wait for UI9: step 10 is its number, not its place in the order.
 
 UI11 was added on 2026-12-04, from a review of the pages. It does not wait for UI9 either. Its one server change is a rule of reports, written in the spec.
+
+UI12 was added on 2026-12-05, from a look at the account chart in a browser. It needs no server change.
 
 ---
 

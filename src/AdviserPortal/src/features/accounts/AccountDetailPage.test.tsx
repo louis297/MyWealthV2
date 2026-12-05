@@ -11,6 +11,7 @@ import { bookedAtExamples, handEntryAtDayEnd, reversalOfDepositOnOutsideDate } f
 import { numericColumns, numericOnly } from "@/test/numeric";
 import { fieldRows } from "@/test/fieldWidths";
 import { accountPageRoute, openAccountTab } from "@/test/accountPage";
+import { dayTexts, markerKind } from "@/test/chart";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const customerId = "cccccccccccccccc-cccc-cccc-cccc-cccccccccccc";
@@ -2084,10 +2085,10 @@ describe("AccountDetailPage value over time (D109)", () => {
       .filter((url) => url.includes("/valuations"));
   }
 
-  function serve(item: unknown) {
+  function serve(item: unknown, days: unknown = valuations) {
     return (url: string, method: string) => {
       if (url.includes(`/accounts/${accountId}/valuations`) && method === "GET") {
-        return json(valuations);
+        return json(days);
       }
       if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
         return json({ items: [] });
@@ -2111,19 +2112,42 @@ describe("AccountDetailPage value over time (D109)", () => {
         `http://localhost:3000/api/accounts/${accountId}/valuations?from=2025-12-12&to=2026-03-11&pageSize=100`,
       ]),
     );
-    const points = await within(section).findAllByRole("button", { name: /^2026-03-1/ });
-    expect(points.map((point) => point.getAttribute("aria-label"))).toEqual([
+    const slider = await within(section).findByRole("slider");
+    expect(dayTexts(slider)).toEqual([
       "2026-03-10: 42,930.09 NZD",
       "2026-03-11: 34,750.72 NZD. Some holdings were not valued on this day.",
     ]);
-    expect(points[1]).toHaveAttribute("fill", "none");
+    expect(markerKind(section, "2026-03-11")).toBe("incomplete");
+  });
+
+  it("shows the value of the last day and the change since the first in a card, with the legend of an incomplete day (chart look CH8, CH9, CH12)", async () => {
+    const complete = { ...valuations, items: valuations.items.map((item) => ({ ...item, complete: true, unvaluedCount: 0 })) };
+    renderDetail(serve({ ...custodialAccount, valuedThrough: "2026-03-11" }, complete));
+
+    const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
+    const card = (await within(section).findByRole("slider")).closest("[data-slot=card]")!;
+    expect(card).not.toBeNull();
+    expect(within(card as HTMLElement).getByText("Value on 2026-03-11")).toBeInTheDocument();
+    expect(within(card as HTMLElement).getByText("34,750.72 NZD")).toBeInTheDocument();
+    expect(card.querySelector("[data-slot=change-line]")).toHaveTextContent("▼ -8,179.37 NZD since 2026-03-10");
+    expect(card.querySelector("[data-slot=chart-legend]")).toBeNull();
+  });
+
+  it("says that no change is shown when the last day is incomplete, and names an incomplete day in the legend (chart look CH9, CH12)", async () => {
+    renderDetail(serve({ ...custodialAccount, valuedThrough: "2026-03-11" }));
+
+    const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
+    await within(section).findByRole("slider");
+    expect(within(section).getByText("34,750.72 NZD")).toBeInTheDocument();
+    expect(section.querySelector("[data-slot=change-line]")).toHaveTextContent("No change shown: 2026-03-11 is incomplete.");
+    expect(section.querySelector("[data-slot=chart-legend]")).toHaveTextContent("Some holdings were not valued on this day");
   });
 
   it("links each date of the figures table to the value of that day (valuation of a day VD14)", async () => {
     renderDetail(serve({ ...custodialAccount, valuedThrough: "2026-03-11" }));
 
     const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
-    await within(section).findAllByRole("button", { name: /^2026-03-1/ });
+    await within(section).findByRole("slider");
     fireEvent.click(within(section).getByText("Show figures"));
     const figures = within(section).getByRole("table", { name: "Value over the last 90 days" });
 
@@ -2173,8 +2197,8 @@ describe("AccountDetailPage value over time (D109)", () => {
       "href",
       `/accounts/${accountId}/valuation`,
     );
-    const points = await within(section).findAllByRole("button", { name: /^2026-03-1/ });
-    expect(points.map((point) => point.getAttribute("aria-label"))).toEqual([
+    const slider = await within(section).findByRole("slider");
+    expect(dayTexts(slider)).toEqual([
       "2026-03-10: 42,930.09 NZD",
       "2026-03-11: 34,750.72 NZD. Some holdings were not valued on this day.",
     ]);
@@ -2186,8 +2210,8 @@ describe("AccountDetailPage value over time (D109)", () => {
     const section = (await screen.findByRole("heading", { name: "Value over the 90 days to 2026-03-31" })).closest(
       "section",
     )!;
-    const points = await within(section).findAllByRole("button", { name: /^2026-03-1/ });
-    expect(points[1]).toHaveAttribute("fill", "none");
+    await within(section).findByRole("slider");
+    expect(markerKind(section, "2026-03-11")).toBe("incomplete");
     fireEvent.click(within(section).getByText("Show figures"));
     const figures = within(section).getByRole("table", { name: "Value over the 90 days to 2026-03-31" });
     expect(
@@ -2204,7 +2228,7 @@ describe("AccountDetailPage value over time (D109)", () => {
     renderDetail(serve({ ...custodialAccount, valuedThrough: "2026-03-11" }));
 
     const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
-    await within(section).findAllByRole("button", { name: /^2026-03-1/ });
+    await within(section).findByRole("slider");
     expect(section).not.toHaveTextContent(/Stored for days/);
   });
 });
