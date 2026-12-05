@@ -40,7 +40,7 @@ It also owns the look of a chart in a report PDF ("Charts in a report PDF"). No 
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. Every figure it shows is one the two reads already send. So it is a portal spec and not a Feature Spec (roadmap §1).
 
-**Status is `review`.** It is not a build contract until it is accepted. "Points to confirm" lists what this file decides. The direction was agreed with the owner on 2026-12-05 from a mockup in a browser: the axis fitted to the data, short dates on the time axis, the Dashboard chart in the same change, the Customer Portal left as it is, and a file of its own.
+**Status is `review`.** It is not a build contract until it is accepted. The direction was agreed with the owner on 2026-12-05 from a mockup in a browser: the axis fitted to the data, short dates on the time axis, the Dashboard chart in the same change, the Customer Portal left as it is, and a file of its own. A review of the file on the same day found what the mockup did not show: an incomplete day, a value that hardly moves, a chart of a few days, and a report section that set measures for code not written yet. Its changes are written in, and every point of "Points confirmed" was decided by the owner that day. The mockup has not been drawn again since ("Where this differs from the mockup").
 
 ---
 
@@ -50,9 +50,9 @@ This cut needs **no server change**: no route, field, permission, problem code o
 
 - The parts of a chart and their measures: the header, the plot, the axes, the grid, the footer with the legend and "Show figures".
 - The rules for the ticks of the value axis and of the time axis, with worked cases that both the portal and the report builder must give.
-- The marks: the line, the marker of an incomplete day, the end marker, a reference line, a bar.
+- The marks: the line, the marker of an incomplete day and the dashed line through it, the end marker, a reference line, a bar.
 - Reading one day: a vertical guide line that follows the pointer to the nearest day, a tooltip, the arrow keys, and the text a screen reader hears.
-- Three tokens: `--chart-axis`, `--chart-ref` and `--chart-3`, with their values in both sets.
+- One token, `--chart-axis`, with its value in both sets, and the values of two more, `--chart-3` and `--chart-ref`, for the first chart that draws a second series or a reference line.
 - The account chart (D109) and the Dashboard chart (D107) in this look.
 - The rules for a chart in a report PDF, for the first report that draws one.
 
@@ -62,7 +62,8 @@ This cut needs **no server change**: no route, field, permission, problem code o
 - A chart library. The charts stay plain SVG (valuation-history §11 point 9; roadmap §6).
 - A new chart on any page, and a new range choice on either chart. D107 keeps 30 days, 90 days and 1 year; D109 keeps 90 days.
 - A return on a page of the portal. The change shown in the header is an amount, not a return (point 4).
-- The performance report itself, its figures and its pages. Only the look of its charts is set here.
+- The performance report itself, its figures and its pages. Only the look of its charts is set here, as rules and not as measures (point 13).
+- The deposits and withdrawals of the period, marked on a chart of the portal. The reads of the two charts do not send them ("Still open").
 - A service, or a route, that draws a chart as an image (point 10).
 - A print style for the portal (visual language, "Still open").
 - Any server change.
@@ -94,7 +95,7 @@ A chart sits in a card (`Card`), under the title of its section. Top to bottom:
 | Part | Content | Rows |
 | --- | --- | --- |
 | Header | The key figure and the change line, where the chart has them ("The header") | CH8, CH9 |
-| Plot | The grid and the value axis at the left, the marks, the time axis under them | CH1–CH7 |
+| Plot | The grid and the value axis at the left, the marks, the time axis under them | CH1–CH7, CH15 |
 | Footer | At the left the legend, when the chart has one; at the right the button "Show figures" | CH12, CH13 |
 | Figures | The table of every figure, under the footer, shown by the button | CH13 |
 
@@ -115,15 +116,15 @@ The axis is **fitted to the data**: it spans from the lowest to the highest valu
 
 The rule, the same in the portal and in the report builder:
 
-1. `lo` is the lowest value and `hi` the highest. A chart that includes 0 takes `lo = min(lo, 0)` and `hi = max(hi, 0)`.
-2. When `lo` equals `hi` (every value is the same), the axis is widened by a twentieth of the value on each side: `lo − |lo| / 20` and `hi + |hi| / 20`. When every value is 0, the axis has one tick, 0, at the middle of the plot, and the line runs along it.
+1. `lo` is the lowest value and `hi` the highest: of the complete days when the chart has two or more of them, and of every day when it has fewer ("Incomplete days", point 12). A chart that includes 0 takes `lo = min(lo, 0)` and `hi = max(hi, 0)`.
+2. **Least span** (point 16). `m` is the larger of `|lo|` and `|hi|`. When `hi − lo` is less than `m / 50`, the axis is widened to that span around its middle: from the `lo` and `hi` of rule 1, `lo` becomes `(lo + hi) / 2 − m / 100` and `hi` becomes `(lo + hi) / 2 + m / 100`. So a movement of less than 2% of the value does not fill the plot, and a value that never moves has an axis. When every value is 0, the axis has one tick, 0, at the middle of the plot, and the line runs along it.
 3. The step is the first of 1, 2, 2.5, 5 and 10, times a power of 10, that is at least `(hi − lo) / 4`.
-4. The lowest tick is `lo` rounded down to a whole step, the highest `hi` rounded up to a whole step, and there is a tick at each step between them. That gives three to six ticks.
+4. The lowest tick is `lo` rounded down to a whole step, the highest `hi` rounded up to a whole step, and there is a tick at each step between them. That gives four to six ticks.
 5. Each tick has a grid line across the plot. The lowest tick, and 0 on a chart that includes 0, has the axis line instead.
 
 The labels:
 
-- **Money.** The label has no currency code: the header or the section names the currency. When the largest tick, as an absolute value, is 1,000,000 or more, the label is in millions with "M"; when it is 10,000 or more, in thousands with "K"; below that, the amount grouped by thousands. Each label has as many decimals as the step needs in that unit, so that no two labels read the same (a step of 500,000 in millions is 0.5: one decimal). A negative label has a minus sign, as `formatAmount` writes it.
+- **Money.** The label has no currency code: the header or the section names the currency. When the largest tick, as an absolute value, is 1,000,000 or more, the label is in millions with "M"; when it is 10,000 or more, in thousands with "K"; below that, the amount grouped by thousands. Each label has as many decimals as the step needs in that unit, so that no two labels read the same (a step of 500,000 in millions is 0.5: one decimal). A unit is used only when the step needs two decimals or fewer in it. Otherwise the label takes the next smaller unit: thousands, grouped, in place of millions ("1,025K"), and the grouped amount in place of thousands. A negative label has a minus sign, as `formatAmount` writes it.
 - **A return or a share**, in percent: the value with as many decimals as the step needs, "%", and "+" before a value above 0. 0 has no sign.
 
 Worked cases. The portal and the builder each have a test that gives these labels:
@@ -131,10 +132,14 @@ Worked cases. The portal and the builder each have a test that gives these label
 | Values | Includes 0 | Step | Labels |
 | --- | --- | --- | --- |
 | 462,127.52 to 528,935.85 | No | 20,000 | 460K, 480K, 500K, 520K, 540K |
+| 462,127.52 to 528,935.85 on the complete days, and 371,902.10 on an incomplete day | No | 20,000 | 460K, 480K, 500K, 520K, 540K: the incomplete day is not counted (rule 1). Counted, it would give 350K to 550K in steps of 50K |
 | 34,750.72 to 56,067.91 | No | 10,000 | 30K, 40K, 50K, 60K |
 | 1,180,500 to 2,463,000 | No | 500,000 | 1.0M, 1.5M, 2.0M, 2.5M |
+| 39,300,000 to 40,200,000 | No | 250,000 | 39.25M, 39.50M, 39.75M, 40.00M, 40.25M |
+| 1,000,000 to 1,090,000 | No | 25,000 | 1,000K, 1,025K, 1,050K, 1,075K, 1,100K: the step needs three decimals in millions |
 | 812.40 to 1,033.90 | No | 100 | 800, 900, 1,000, 1,100 |
-| 500,000 every day | No | 20,000 | 460K, 480K, 500K, 520K, 540K |
+| 500,000 every day | No | 2,500 | 495.0K, 497.5K, 500.0K, 502.5K, 505.0K: widened to 495,000 and 505,000 (rule 2) |
+| 99,800 to 100,300 | No | 1,000 | 99K, 100K, 101K, 102K: widened to 99,047 and 101,053 (rule 2) |
 | 0 every day | No | — | 0 |
 | −1,200 to 3,400 | Yes, the values cross 0 | 2,000 | -2,000, 0, 2,000, 4,000 |
 | −3.4% to +4.9% | Yes | 2.5 | -5.0%, -2.5%, 0.0%, +2.5%, +5.0% |
@@ -149,14 +154,32 @@ The ticks depend on the span from the first day to the last:
 
 | Span | A tick on | Example label |
 | --- | --- | --- |
-| 45 days or fewer | Each Monday | "6 Oct" |
+| 45 days or fewer | Each Monday | "5 Oct" |
 | 46 to 200 days | The 1st of each month | "1 Oct" |
 | More than 200 days | 1 January, 1 April, 1 July and 1 October | "1 Apr" |
 
-- A label is the day and the short month name in English ("1 Oct"), not the ISO date (point 2). The first tick of the axis, and a tick on 1 January, also carry the year ("1 Oct 2026"), so that the year can always be read.
+Then, in this order (point 17):
+
+1. **Edges.** A tick whose label would cross the left or the right edge of the SVG is not drawn.
+2. **Room.** When the labels of two ticks next to each other would be less than 8 px apart, every second tick is dropped, the second, the fourth and so on, and the rule is applied again to the ticks that are left.
+3. **Never fewer than two.** When fewer than two ticks are left, the ticks are the first day and the last day of the chart instead. The label of the first day starts at its tick and the label of the last day ends at its tick, so that both stay inside the plot. A chart of one day has one tick, that day, with its label centred.
+
+- A label is the day and the short month name in English ("1 Oct"), not the ISO date (point 2). The first tick that is drawn, and a tick on 1 January, also carry the year ("1 Oct 2026"), so that the year can always be read.
+- The width of a label is reckoned as 7 px a character, the year counted. The rules above then need no layout, and a test can give them a width.
 - A tick has a mark 4 px long under the axis line. It has no grid line: the grid is horizontal only.
-- A tick whose label would cross the left or the right edge of the SVG is not drawn.
 - The ISO date stays everywhere else: in the tooltip, in the change line, in the figures table and in the sentences of D107 and D109.
+
+Worked cases, for a plot that is the given width from its first day to its last, with 36 px at its left and 12 px at its right:
+
+| First day to last day | Plot width | Labels |
+| --- | --- | --- |
+| 2026-09-05 to 2026-12-03, 89 days | 1,000 px | "1 Oct 2026", "1 Nov", "1 Dec" |
+| 2025-12-04 to 2026-12-03, 364 days | 1,000 px | "1 Jan 2026", "1 Apr", "1 Jul", "1 Oct" |
+| 2026-11-04 to 2026-12-03, 29 days | 1,000 px | "9 Nov 2026", "16 Nov", "23 Nov", "30 Nov" |
+| 2026-10-20 to 2026-12-03, 44 days | 240 px | "26 Oct 2026", "9 Nov", "23 Nov": six Mondays, 38 px apart, and every second one is dropped (rule 2) |
+| 2026-10-15 to 2026-11-30, 46 days | 1,000 px | "15 Oct 2026" and "30 Nov", at the two ends: the span holds one 1st of a month (rule 3) |
+| 2026-12-01 to 2026-12-03, 2 days | 1,000 px | "1 Dec 2026" and "3 Dec", at the two ends: the span holds no Monday (rule 3) |
+| 2026-12-03 only | 1,000 px | "3 Dec 2026" |
 
 ---
 
@@ -164,9 +187,9 @@ The ticks depend on the span from the first day to the last:
 
 | Mark | Rule |
 | --- | --- |
-| Line | 2 px, round joins and ends, in `chart-1`. No area under it: an area on an axis that does not start at 0 would show a size that is not there (point 1) |
+| Line | 2 px, round joins and ends, in `chart-1`, through every day of the series. No area under it: an area on an axis that does not start at 0 would show a size that is not there (point 1) |
 | A day | No marker (F2). The line is the mark |
-| Incomplete day | A hollow marker: a circle of radius 4 px, a 2 px ring of the series colour, filled with `card` |
+| Incomplete day | A hollow marker: a circle of radius 4 px, a 2 px ring of the series colour, filled with `card`. The line to it and from it is dashed ("Incomplete days") |
 | Last day | A filled marker of radius 4 px in the series colour, with a 2 px ring of `card`. When the last day is incomplete, its marker is hollow, as any incomplete day |
 | One day only | The marker of that day at the middle of the plot, and no line |
 | Reference line | 1.5 px in `chart-ref`. A series the reader compares with, not a figure of its own, such as the opening value plus the net contributions. A reference series of amounts that change on a few days only (a contribution) is drawn as steps |
@@ -176,6 +199,15 @@ The ticks depend on the span from the first day to the last:
 | Axis line | 1 px in `chart-axis` |
 
 No mark has an outline, and text never has the colour of a series: a label, a value and the legend are in `foreground` or `muted-foreground`, and the mark beside a word gives the series.
+
+### Incomplete days
+
+The total of an incomplete day leaves out the parts that were not valued ([valuation-history](../features/valuation-history.md) R7). So it is lower than the day was worth: a holding of a fifth of the account with no price for one day draws a fall of a fifth that did not happen, and on the Dashboard an account not valued yet takes its whole value out of the day. The mockup did not show this. Its incomplete days were made up, on the line. An incomplete day is therefore drawn as a figure that is not whole, and it sets neither the axis nor the change (point 12):
+
+- **Dashed line.** A stretch of the line that starts or ends on an incomplete day is dashed: 4 px drawn and 3 px not, with flat ends. The line still passes through the stored total of the day. That total is a figure of the day, it is in the tooltip and in the figures table, and over a long run of incomplete days it still shows how the valued holdings moved.
+- **Marker.** An incomplete day has the hollow marker. In a run of three or more incomplete days one after another, only the first and the last day of the run have it, and the dashed line shows the days between them. A chart whose every day is incomplete (the Development seed from 2026-04-05, valuation-history §9) is then a dashed line with a marker at each end, not a row of beads (F2).
+- **Axis.** The value axis is fitted to the complete days when the chart has two or more ("The value axis", rule 1), so one incomplete day does not press the other 89 into a part of the plot. The line is cut at the lowest and at the highest tick. An incomplete day whose value is outside them has its marker on that edge of the plot, and its value is read in the tooltip and in the table.
+- **Header.** The change line compares complete days only ("The header").
 
 ---
 
@@ -193,43 +225,50 @@ Above the plot, in the card. A chart has one of three headers, set by its row:
 
 The change is not a return. It holds every deposit, withdrawal and transfer of the period, and the line says nothing more than the two values say (point 4).
 
+**An incomplete first or last day.** A difference from or to an incomplete day is not a change of the value: one of its two figures leaves a part out. When the first or the last day of the chart is incomplete, the change line has no amount and no triangle. It reads "No change shown: <date> is incomplete.", with the date of the day that is incomplete, or "No change shown: <first date> and <last date> are incomplete." when both are, in `muted-foreground`. The key figure still shows the stored value of the last day, and this line under it says that the day is incomplete (point 12).
+
+A chart of one day has no change line.
+
 ---
 
 ## Reading a day
 
 The whole plot is the target (F5). A reader does not aim at a mark.
 
-- **Pointer.** Moving the pointer over the plot chooses the day nearest to it along the time axis. A vertical guide line of 1 px in `muted-foreground` at half strength is drawn on that day across the plot, and a marker of radius 5 px, filled in the series colour with a 2 px ring of `card`, on the line at that day. A tooltip shows the day. Leaving the plot hides all three.
-- **Touch.** A tap on the plot chooses the nearest day, as the pointer does. A tap outside hides it.
-- **Keyboard.** The plot is one tab stop (`tabIndex` 0), with the name of the chart. When it gets focus it chooses the last day. Left and Right move one day, Home and End to the first and the last. Escape and leaving the plot hide the day. The focus ring is the portal's ring.
-- **Tooltip.** A box with the `popover` ground, a 1 px `border`, a radius of 6 px and the shadow of a menu, 8 px by 10 px inside. Its lines: the value, written by `formatMoney`, 14 px and weight 600; the date as ISO, 12 px in `muted-foreground`; the change since the first day, as the change line writes it, 12 px in `muted-foreground`; and on an incomplete day the hollow marker and the reason of the row (D107 or D109), 12 px in `muted-foreground`. With a second series or a reference line, a line per series follows the first, each with a short line in its colour, its name and its value. The tooltip sits to the right of the guide line, 12 px from it, or to its left when it would cross the right edge of the plot, and stays inside the plot from top to bottom. It is hidden from a screen reader.
-- **Screen reader.** The text of the chosen day is in a region with `role="status"` beside the plot, visually hidden: "<date>: <value>", and for an incomplete day ". <reason>". It is the text the readout under the chart has today, so a reader hears what they heard before.
-- The SVG keeps `role="img"` and the name of the chart. The marks inside it are hidden from a screen reader: the figures table is the text form of the chart.
+- **Pointer.** Moving the pointer over the plot chooses the day nearest to it along the time axis. A vertical guide line of 1 px in `muted-foreground` at half strength is drawn on that day across the plot, and a marker of radius 5 px, filled in the series colour with a 2 px ring of `card`, on the line at that day. On an incomplete day that marker is hollow, and it is on the edge of the plot when the value is outside the axis ("Incomplete days"). A tooltip shows the day. Leaving the plot hides all three, and so does Escape.
+- **Touch.** A tap on the plot chooses the nearest day, as the pointer does, and a drag along the plot moves the chosen day with the finger. The plot has `touch-action: pan-y`, so a drag up or down still scrolls the page. A tap outside hides the day.
+- **Keyboard.** The plot is one tab stop. The element that holds the SVG has `role="slider"`, `tabIndex` 0 and the name of the chart, with `aria-valuemin` 0, `aria-valuemax` the number of days less one, `aria-valuenow` the place of the chosen day in the series and `aria-valuetext` the text of that day (below). When it gets focus it chooses the last day. Left and Right move one day, Home and End to the first and the last. Escape and leaving the plot hide the guide line, the marker and the tooltip; the chosen day stays the value of the slider. The focus ring is the portal's ring.
+- **Why a slider** (point 14). A screen reader in its browse mode keeps the arrow keys for itself, and passes them to the page only on an element whose role takes them. A focusable element with no such role would look right and could not be moved by the reader it was made for. A slider takes Left, Right, Home and End, says its `aria-valuetext` each time the value changes, and on a touch screen reader is moved by a swipe up or down.
+- **Tooltip.** A box with the `popover` ground, a 1 px `border`, a radius of 6 px and the shadow of a menu, 8 px by 10 px inside. Its lines: the value, written by `formatMoney`, 14 px and weight 600; the date as ISO, 12 px in `muted-foreground`; the change since the first day, as the change line writes it, 12 px in `muted-foreground`; and on an incomplete day the hollow marker and the reason of the row (D107 or D109), 12 px in `muted-foreground`. The change is left out on an incomplete day, and on every day when the first day is incomplete. With a second series or a reference line, a line per series follows the first, each with a short line in its colour, its name and its value. The tooltip is hidden from a screen reader.
+- **The place of the tooltip** (point 15). It sits to the right of the guide line, 12 px from it, or to its left when it would cross the right edge of the plot. Top to bottom it is in the half of the plot that the marker of the chosen day is not in: against the top of the plot when the marker is in the lower half, and against the bottom when it is in the upper half. The line beside a day is near that day's marker, so the tooltip does not cover the days next to the one it reads.
+- **Screen reader.** The text of the chosen day is the `aria-valuetext` of the slider: "<date>: <value>", and for an incomplete day ". <reason>". It is the text the readout under the chart has today, so a reader hears what they heard before. It is said when the keys move the day. It is not said when the pointer moves over the plot while the focus is elsewhere. There is no region with `role="status"`: it would say the text a second time, and once for every move of the pointer.
+- The SVG is inside the slider and is hidden from a screen reader, marks and all (`aria-hidden`). The slider has the name of the chart, and the figures table is the text form of the chart.
 
 ---
 
 ## The footer
 
-- **Legend**, at the left, in 12 px and `muted-foreground`. A chart of one series has no swatch for it: the title names it. A chart with an incomplete day shows the hollow marker and the words of its row ("Some holdings were not valued on this day" on the account chart, "Incomplete day" on the Dashboard chart, whose reason differs from day to day and is in the tooltip). A chart with no incomplete day shows no legend. A chart with a second series or a reference line shows a short line in each colour with its name, always.
+- **Legend**, at the left, in 12 px and `muted-foreground`. A chart of one series has no swatch for it: the title names it. A chart with an incomplete day shows a short dashed line with the hollow marker on it, and the words of its row ("Some holdings were not valued on this day" on the account chart, "Incomplete day" on the Dashboard chart, whose reason differs from day to day and is in the tooltip). A chart with no incomplete day shows no legend. A chart with a second series or a reference line shows a short line in each colour with its name, always.
 - **"Show figures"**, at the right: a `Button`, variant `outline`, size `sm`, with a chevron, and `aria-expanded`. Pressed, it shows the figures table under the footer and reads "Hide figures" (F7). The table is as today: Date, Total and Note, oldest day first, each date a link on the account chart (VD14).
 
 ---
 
 ## Colours
 
-Feature code names a token, never a colour (visual language, "No colour in feature code"). Three tokens get a value in this cut, in both sets; `--chart-4` and `--chart-5` stay as they are.
+Feature code names a token, never a colour (visual language, "No colour in feature code"). One token is added to `index.css` in this cut, in both sets: `--chart-axis`. Two more have their values chosen here and are not added yet: `--chart-3` and `--chart-ref`. No chart of the portal draws a second series or a reference line. The first one that does adds its token with the value below, and a report chart takes the light value from this table (point 9). Until then `--chart-3` to `--chart-5` stay in `index.css` as they are.
 
-| Token | Light | Dark | Use |
-| --- | --- | --- | --- |
-| `--chart-1` | `#0B5F7A` | `#5CC0DE` | Unchanged: the line, the marker and the bar of the first series |
-| `--chart-3` | `#C2691B` | `#CC8434` | The line of a second series |
-| `--chart-ref` | `#7B8594` | `#7C879A` | A reference line |
-| `--chart-axis` | `#C9CED5` | `#3A465A` | The axis line, and 0 on a chart that includes 0 |
+| Token | Light | Dark | Use | In `index.css` |
+| --- | --- | --- | --- | --- |
+| `--chart-1` | `#0B5F7A` | `#5CC0DE` | The line, the marker and the bar of the first series | Unchanged |
+| `--chart-axis` | `#A9B1BC` | `#4A5870` | The axis line, and 0 on a chart that includes 0 | Added in this cut |
+| `--chart-3` | `#C2691B` | `#CC8434` | The line of a second series | With the first portal chart that draws one |
+| `--chart-ref` | `#7B8594` | `#7C879A` | A reference line | With the first portal chart that draws one |
 
 How they were chosen, with a palette validator (colour distance in OKLab, ×100), on `card`:
 
+- `chart-axis` has a contrast of 2.16:1 on `card` in the light set and 2.37:1 in the dark set. `border`, the colour of a grid line, has 1.25:1 and 1.28:1. The mockup drew the axis line in `#C9CED5` (1.58:1) and `#3A465A` (1.79:1), and it could not be told from a grid line in either set. The two values here were reckoned from their contrast and have not been looked at; they are looked at in a browser before the cut lands, with the rest of the chart.
 - `chart-3` against `chart-1`: a distance of 18.0 in the light set and 20.5 in the dark set under the worst simulated colour blindness, and 27.4 and 24.1 with normal sight. The floor is 8. Each has a contrast of at least 3:1 on `card` in its set.
-- `chart-ref` has a contrast of 3.73:1 on `card` in the light set and 4.69:1 in the dark set. It is a grey on purpose: a reference line is quieter than a series.
+- `chart-ref` has a contrast of 3.73:1 on `card` in the light set and 4.69:1 in the dark set. It is a grey on purpose: a reference line is quieter than a series, and stronger than the axis line.
 - `--chart-2` (`#B8C4CC`, `#56657A`) is not used for a line: its contrast on `card` is 1.78:1 in the light set. It stays the second part of a parts bar.
 - `chart-1` is outside the validator's range for a series in both sets: in the light set it reads as nearly grey (chroma 0.084, below a floor of 0.1), and in the dark set it is lighter than the band (L 0.76, above 0.70). It is the primary colour of the portal and stays as it is; `chart-3` beside it is told apart by hue and lightness, by the distances above.
 
@@ -260,16 +299,17 @@ In the first row of `/dashboard`, as work first placed it (WF5).
 
 ## Charts in a report PDF
 
-A report draws its charts on the server, inside its generator, with QuestPDF (reports §9.3). It follows the rules above, with these differences. The first report to draw a chart builds what this section describes; no code is written for it in this cut.
+A report draws its charts on the server, inside its generator, with QuestPDF (reports §9.3). This section says what such a chart keeps of the rules above and where it must differ. It sets no measure. The widths and heights, the line weights and the text sizes in points, the room for the end labels, and the place and the signature of the builder are set by the spec of the first report that draws a chart, the performance report, where they can be looked at on a page (point 13). No code is written for it in this cut.
 
-- **The builder.** One class of `src/Application/Reports/Charts`, `ReportChart`, takes the series, the kind of value axis (money or percent), whether it includes 0, and a width in points, and returns an SVG document as a string. The generator places it with QuestPDF's `Svg`. It reads no clock, no store and no font file. Every report that draws a chart calls it; a generator draws no chart of its own.
+- **One builder.** One class, `ReportChart`, draws every chart of every report and returns an SVG document as a string. The generator places it with QuestPDF's `Svg`. The builder reads no clock, no store and no font file. A generator draws no chart of its own.
 - **SVG, not a picture.** A chart is a vector in the PDF: it stays sharp when printed or zoomed, and it is smaller than a picture of it (point 10).
-- **One set of colours.** The light set of "Colours", and `#FFFFFF` for the ground. A PDF has no dark set.
-- **Points, not pixels.** The chart is as wide as the content of the page, or half of it with a gap of 16 pt for two charts side by side. A plot is 160 pt high, or 120 pt for a half-width chart. The line is 1.5 pt, a reference line 1 pt, a grid line 0.5 pt, the axis line 0.75 pt, a marker of radius 3 pt, a bar at most 18 pt wide. The tick text is 7 pt in `#5B6472`, in the text font of the report.
-- **No reading a day.** A PDF has no pointer. So every series has an end label: at the right of the plot, beside its last value, the value in the axis format in `#111827` and weight 600, and under it the name of the series. The plot leaves 64 pt at its right for them. When two end labels would overlap, neither is drawn, and the legend names the series.
-- **Legend.** Under the plot, always for two series or more, and for the hollow marker when a day is incomplete, in 7 pt.
-- **Figures.** Every figure of a chart is in a table of the report. Each report's spec says where.
+- **One set of colours.** The light values of "Colours", and `#FFFFFF` for the ground. A PDF has no dark set.
 - **Same ticks.** The rules of "Ticks" hold, with the same worked cases as a unit test of the builder, so that the portal and the PDF label one series alike.
+- **Same marks.** The line, the dashed line and the hollow marker of an incomplete day, the reference line and the bar are as "Marks" has them, at the weights of the report's spec.
+- **End labels in place of reading a day.** A PDF has no pointer. So a series has an end label at the right of the plot, beside its last value: the value in the axis format, and under it the name of the series, the same name the legend would give it. A chart of one series has the value only: its title names the series. When two end labels would overlap, they are moved apart, up and down, each as little as is needed and in the order of their values. Neither is left out: the last values are the figures that a reader of a page cannot get from the chart in another way, and a value that ends near its reference line is the common case.
+- **Legend.** Under the plot, for what no end label names: the hollow marker when a day is incomplete, and a series that has no end label. A series named by its end label is not named again.
+- **Bars.** The value written at the end of a bar stays inside the plot. When it would cross the labels of the time axis or the top of the plot, the value axis takes one more step on that side.
+- **Figures.** Every figure of a chart is in a table of the report. Each report's spec says where.
 
 Which charts the performance report draws is its spec's choice. The mockup of 2026-12-05 drew three, as an example of this look: the value with the opening value plus the net contributions as a reference line; the cumulative time-weighted return, with 0 included; and the return of each month as bars.
 
@@ -277,18 +317,20 @@ Which charts the performance report draws is its spec's choice. The mockup of 20
 
 ## Worked example
 
-An account in NZD, valued through 2026-12-03. Its chart shows the 90 days from 2026-09-05. The lowest value is 462,127.52 NZD on 2026-09-24, the highest 528,935.85 NZD on 2026-11-27. The value of 2026-09-05 is 479,508.14 NZD and that of 2026-12-03 527,208.46 NZD. Days 2026-10-23, 2026-10-24 and 2026-11-21 are incomplete.
+An account in NZD, valued through 2026-12-03. Its chart shows the 90 days from 2026-09-05, in a plot 1,000 px wide. The lowest value of a complete day is 462,127.52 NZD on 2026-09-24, the highest 528,935.85 NZD on 2026-11-27. The value of 2026-09-05 is 479,508.14 NZD and that of 2026-12-03 527,208.46 NZD; both days are complete. Three days are incomplete: 2026-10-23 and 2026-10-24, with stored totals of 521,480.11 and 519,950.37 NZD, and 2026-11-21, with 371,902.10 NZD, when a large holding had no price.
 
 | Part | Shows |
 | --- | --- |
 | Key figure | "Value on 2026-12-03", "527,208.46 NZD" |
 | Change line | "▲ +47,700.32 NZD since 2026-09-05" |
-| Value axis | 460K, 480K, 500K, 520K, 540K, with a grid line at each and the axis line at 460K |
+| Value axis | 460K, 480K, 500K, 520K, 540K, with a grid line at each and the axis line at 460K. 2026-11-21 is not counted |
 | Time axis | "1 Oct 2026", "1 Nov", "1 Dec". The span is 89 days, so a tick is on the 1st of each month; the first carries the year |
-| Marks | The line; hollow markers on the three incomplete days; a filled marker on 2026-12-03 |
-| Legend | The hollow marker and "Some holdings were not valued on this day" |
-| Pointer on 2026-10-27 | The guide line and the marker on that day; the tooltip "515,284.29 NZD", "2026-10-27", "+35,776.15 NZD since 2026-09-05" |
-| Focus, then Left twice | The status region reads "2026-12-01: 525,305.33 NZD" |
+| Marks | The line, dashed from 2026-10-22 to 2026-10-25 and from 2026-11-20 to 2026-11-22, and cut at 460K between those two days. Hollow markers on 2026-10-23 and 2026-10-24 at their totals, and one for 2026-11-21 on the axis line. A filled marker on 2026-12-03 |
+| Legend | A dashed line with the hollow marker and "Some holdings were not valued on this day" |
+| Pointer on 2026-10-27 | The guide line and the marker on that day; the tooltip "515,284.29 NZD", "2026-10-27", "+35,776.15 NZD since 2026-09-05", against the bottom of the plot: the marker is in the upper half |
+| Pointer on 2026-11-21 | The guide line, and the hollow marker on the axis line; the tooltip "371,902.10 NZD", "2026-11-21", the hollow marker and "Some holdings were not valued on this day.", with no change, against the top of the plot |
+| Focus, then Left twice | The `aria-valuetext` of the slider is "2026-12-01: 525,305.33 NZD" |
+| The same chart on a day when 2026-12-03 is incomplete | The key figure as stored; under it "No change shown: 2026-12-03 is incomplete."; a hollow marker on the last day, and the line dashed to it |
 
 ---
 
@@ -297,19 +339,20 @@ An account in NZD, valued through 2026-12-03. Its chart shows the 90 days from 2
 | ID | Behaviour |
 | --- | --- |
 | CH1 | The SVG of a chart is drawn at the measured width of its card's content, one unit to one pixel, 240 px high (200 px below 768 px), and at 640 px wide when no width is known. Its text is 12 px at every width. |
-| CH2 | The value axis follows "The value axis": the ticks and labels of each worked case, from the lowest to the highest value widened to whole steps, not from 0 for a chart of money above 0. One tick, 0, when every value is 0. |
+| CH2 | The value axis follows "The value axis": the ticks and labels of each worked case, from the lowest to the highest value widened to whole steps, not from 0 for a chart of money above 0. The lowest and the highest value are those of the complete days when the chart has two or more. A span of less than a fiftieth of the value is widened to it. A label is in millions or thousands only when the step needs two decimals or fewer in that unit. One tick, 0, when every value is 0. |
 | CH3 | Each tick of the value axis has a grid line in `border` across the plot; the lowest tick has the axis line in `chart-axis`. |
-| CH4 | The time axis follows "The time axis": each Monday for a span of 45 days or fewer, the 1st of each month up to 200 days, the first day of each quarter above that; labels "1 Oct", with the year on the first tick and on 1 January; no tick whose label would cross an edge. A day is placed by its date. |
-| CH5 | The line is 2 px in `chart-1`, with no area under it. A complete day has no marker. An incomplete day has a hollow marker of radius 4 px. The last day has a filled marker, or a hollow one when it is incomplete. One day only is a marker and no line. |
-| CH6 | With the pointer over the plot the nearest day is chosen: the guide line and the marker are drawn on it and the tooltip shows its value, its date, the change since the first day and, on an incomplete day, the reason. Leaving the plot hides them. A tap does what the pointer does. |
-| CH7 | The plot is one tab stop. Focus chooses the last day; Left, Right, Home and End move the chosen day; Escape hides it. The text of the chosen day, "<date>: <value>" and ". <reason>" on an incomplete day, is in a visually hidden region with `role="status"`. No mark of the SVG is focusable, and none is read by a screen reader. |
+| CH4 | The time axis follows "The time axis" and gives the labels of each worked case: each Monday for a span of 45 days or fewer, the 1st of each month up to 200 days, the first day of each quarter above that; labels "1 Oct", with the year on the first tick drawn and on 1 January; no tick whose label would cross an edge; every second tick dropped while two labels are less than 8 px apart; the first and the last day as the ticks when fewer than two are left. A day is placed by its date. |
+| CH5 | The line is 2 px in `chart-1`, with no area under it. A complete day has no marker. The last day has a filled marker, or a hollow one when it is incomplete. One day only is a marker and no line. |
+| CH6 | With the pointer over the plot the nearest day is chosen: the guide line and the marker are drawn on it and the tooltip shows its value, its date, the change since the first day and, on an incomplete day, the reason in place of the change. The tooltip shows no change when the first day is incomplete. Leaving the plot or Escape hides them. A tap does what the pointer does, a drag along the plot moves the chosen day, and the plot has `touch-action: pan-y`. |
+| CH7 | The plot is one tab stop with `role="slider"` and the name of the chart. Focus chooses the last day; Left, Right, Home and End move the chosen day; Escape hides the guide line and the tooltip. `aria-valuetext` is the text of the chosen day, "<date>: <value>" and ". <reason>" on an incomplete day, and `aria-valuenow` its place in the series. There is no region with `role="status"`. The SVG is hidden from a screen reader, and no mark of it is focusable. |
 | CH8 | The account chart has the key figure "Value on <last date>" with the value of the last day, written by `formatMoney`, and the change line under it. |
-| CH9 | The change line is the last value less the first, written by `formatMoney` with its sign, then "since <first date>", after "▲" above 0 or "▼" below it, the triangle hidden from a screen reader. A change of 0 reads "No change since <first date>". It has no percentage and no status colour. The Dashboard chart has the change line and no key figure. |
-| CH10 | `index.css` gives `--chart-3`, `--chart-ref` and `--chart-axis` the values of "Colours" in `:root` and in `.dark`, and names each in `@theme`. `--chart-1` and `--chart-2` are unchanged. No file of "No colour in feature code" names a colour for a chart. |
+| CH9 | The change line is the last value less the first, written by `formatMoney` with its sign, then "since <first date>", after "▲" above 0 or "▼" below it, the triangle hidden from a screen reader. A change of 0 reads "No change since <first date>". When the first or the last day is incomplete it has no amount and reads "No change shown: <date> is incomplete.", or "<first date> and <last date> are incomplete." when both are. A chart of one day has no change line. It has no percentage and no status colour. The Dashboard chart has the change line and no key figure. |
+| CH10 | `index.css` gives `--chart-axis` the values of "Colours" in `:root` and in `.dark`, and names it in `@theme`. `--chart-1` to `--chart-5` are unchanged. No file of "No colour in feature code" names a colour for a chart. |
 | CH11 | A chart is in a card, under its section title. The sentences of D107 and D109 above it, and "Not valued yet. …", "No funds under management in this period." and "Loading…" in its place, are as today. |
-| CH12 | A chart with an incomplete day shows a legend with the hollow marker and the words of its row; a chart with none shows no legend. |
+| CH12 | A chart with an incomplete day shows a legend with a dashed line, the hollow marker and the words of its row; a chart with none shows no legend. |
 | CH13 | "Show figures" is an outline button with `aria-expanded`. Pressed, it shows the figures table, as today, and reads "Hide figures". On the account chart each date of the table is a link to "Value on a day" (VD14). |
 | CH14 | The range choice of the Dashboard chart, its calls, its first day with an account, and the reasons of an incomplete day are as D107 has them. The calls of the account chart are as D109 has them. No route, call or BFF prefix changes. |
+| CH15 | A stretch of the line that starts or ends on an incomplete day is dashed. An incomplete day has a hollow marker of radius 4 px; in a run of three or more incomplete days only the first and the last have one. The line is cut at the lowest and at the highest tick, and the marker of an incomplete day whose value is outside them is on that edge of the plot. |
 
 ---
 
@@ -319,24 +362,24 @@ The portal tests of `src/AdviserPortal` will be the executable form of these rul
 
 | Rows | Where |
 | --- | --- |
-| CH2, CH4 | `src/shared/chart/ticks.test.ts` (new): the worked cases of "The value axis", and a case for each span of "The time axis", with the year and the edge rule |
-| CH1, CH3, CH5–CH7, CH12, CH13 | `src/shared/components/ValueChart.test.tsx` (new): the width, the grid, the markers by day, one day, the pointer and the keyboard, the status text, the legend, the button |
-| CH8, CH9, CH11, CH13 | "AccountDetailPage" tests of D109, with the worked example as the fixture |
-| CH9, CH11, CH14 | "DashboardPage" tests of D107. Today's test finds each day as a `button` named by its text and focuses it; it finds the plot, presses End and Left, and reads the status region instead. The text it asserts does not change |
-| CH10 | `src/theme.test.ts` reads the values of the three tokens; `src/noColour.test.ts` as it is |
+| CH2, CH4 | `src/shared/chart/ticks.test.ts` (new): the worked cases of "The value axis" and of "The time axis" |
+| CH1, CH3, CH5–CH7, CH12, CH13, CH15 | `src/shared/components/ValueChart.test.tsx` (new): the width, the grid, the markers by day, one day, the dashed stretches and the runs of incomplete days, a marker on the edge, the pointer and the keyboard, the slider and its text, the legend, the button |
+| CH8, CH9, CH11, CH13 | "AccountDetailPage" tests of D109, with the worked example as the fixture, and its last row for an incomplete last day |
+| CH9, CH11, CH14 | "DashboardPage" tests of D107. Today's test finds each day as a `button` named by its text and focuses it; it finds the slider, presses End and Left, and reads its `aria-valuetext` instead. The text it asserts does not change |
+| CH10 | `src/theme.test.ts` reads the values of the token, and still finds `--chart-3` to `--chart-5` as they were; `src/noColour.test.ts` as it is |
 
-The worked cases of "The value axis" are also the first unit test of `ReportChart`, in `tests/Application.UnitTests/Reports/Charts`, when the first report that draws a chart builds it.
+The worked cases of "Ticks" are also the first unit test of `ReportChart`, when the first report that draws a chart builds it.
 
-Not asserted by a test: the measured width, the place of the tooltip and a colour value as it is seen. The test environment has no layout. The two charts are looked at in a browser before the cut lands, at a wide, a middle and a narrow window, in both themes, with a series of 30 days, 90 days and 1 year, with an incomplete day first, last and in the middle, and with one day only.
+Not asserted by a test: the measured width, the place of the tooltip and a colour value as it is seen. The test environment has no layout. The two charts are looked at in a browser before the cut lands, at a wide, a middle and a narrow window, in both themes, with a series of 30 days, 90 days and 1 year, of three days and of one day only; with an incomplete day first, last and in the middle, one far below the other days, and every day incomplete; and with a value that does not move. The axis line is looked at beside a grid line in both themes ("Colours").
 
 ### Suggested commits
 
 Each a red commit, then a green commit.
 
 1. The ticks of the value axis and of the time axis (CH2, CH4), as functions in `src/shared/chart/ticks.ts`.
-2. The three tokens (CH10).
-3. The plot: width, axes, grid and marks (CH1, CH3, CH5).
-4. Reading a day: pointer, touch, keyboard and the status region (CH6, CH7).
+2. The token `--chart-axis` (CH10).
+3. The plot: width, axes, grid and marks, with the incomplete days (CH1, CH3, CH5, CH15).
+4. Reading a day: pointer, touch, keyboard and the slider (CH6, CH7).
 5. The header, the footer and the card (CH8, CH9, CH11–CH13), with the account chart.
 6. The Dashboard chart (CH9, CH14).
 
@@ -344,7 +387,7 @@ Each a red commit, then a green commit.
 
 ## Where this differs from the mockup
 
-The mockup of 2026-12-05 was a page of plain HTML with the portal's tokens and a series of fixtures, not the portal.
+The mockup of 2026-12-05 was a page of plain HTML with the portal's tokens and a series of fixtures, not the portal. It was drawn before the review of that day and has not been drawn again, so its pictures show the left column below.
 
 | Mockup | This file |
 | --- | --- |
@@ -352,34 +395,49 @@ The mockup of 2026-12-05 was a page of plain HTML with the portal's tokens and a
 | The first tick of the time axis without the year | The first tick carries the year |
 | The legend of the hollow marker always shown | Only when the chart has an incomplete day |
 | The chart of the Dashboard not drawn | The change line only, no key figure (point 5) |
+| The incomplete days on a solid line, with totals made up to sit on it | A stored total that leaves parts out, a dashed stretch, the axis fitted to the complete days and a marker on the edge when the total is outside it (point 12) |
+| The tooltip beside the guide line at the height of the marker, over the days that follow | In the half of the plot the marker is not in (point 15) |
+| The axis line in `#C9CED5` and `#3A465A`, not told from a grid line | `#A9B1BC` and `#4A5870` ("Colours") |
 | A report page with returns of 4.49% and 4.09% | The figures were made up for the look. The performance report's spec sets its figures |
+| The report's reference line named "Contributed" at its end and "Opening value plus net contributions" in the legend | One name in both places |
+| The report's legend naming the two series that have end labels | The legend names only what no end label names |
+| The report's chart of half the width with no end label | The value of the last day as its end label |
+| The value of a bar below 0 close to the labels of the time axis | The axis takes one more step when the value would cross them |
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the choice, written into the sections above, and the alternative that was not taken. Points 1, 2, 3 and the file of its own were agreed on 2026-12-05.
+Confirmed by the owner on 2026-12-05. Points 1 to 8, 10 and 11 are as they were recommended. Point 9 is its alternative. Points 12 to 17 came from the review of the file on that day and are confirmed as recommended. The alternative of each is kept so that it is not proposed again.
 
-1. **The value axis is fitted to the data, and has no area under the line.** Recommended: an account that moves by 10% must look as if it moved; an axis from 0 shows a flat line at the top (F1). An area on such an axis would show a size that is not there, so there is none. A return chart and a bar chart include 0, where 0 means something. Alternative: an axis from 0 with an area, which shows the size of the account and hides its movement.
-2. **The time axis has short dates, "1 Oct", with the year on the first tick.** Recommended: an ISO date is 10 characters, and only two fit at a narrow window; the ticks are only for finding a place, and the exact date is in the tooltip and the table. Alternative: ISO dates, at the first and last day only, as today.
-3. **The Dashboard chart changes in the same cut; the Customer Portal does not.** Recommended: both portal charts are one component, and two looks of it would mean two components. The Customer Portal's look was accepted on 2026-12-05 with the chart "keeping its form"; its owner decides. Alternative: the account chart only, with a second component.
-4. **The header shows the change as an amount, not a percentage.** Recommended: the value of an account moves with deposits, withdrawals and transfers as well as with the market. A percentage of it reads as a return, and the performance report will show a time-weighted return that differs from it. Alternative: the amount and the percentage, as the mockup drew.
-5. **The Dashboard chart has no key figure.** Recommended: the net worth card beside it shows funds under management of now at today's rates; the chart's last day is the last final day at that day's rate. Two different figures of one thing side by side ask which is right, and the roadmap decided that the card repeats no figure of the chart (Q11). Alternative: "Funds under management on <date>" as a key figure on the chart too.
-6. **A day is read through the whole plot, with one tab stop and the arrow keys.** Recommended: a mark 6 px wide is hard to hit, and 90 tab stops are 90 key presses to leave the chart. The status region keeps the text a screen reader hears today. Alternative: keep a focusable marker per day, drawn only on focus.
-7. **The chart is in a card, and "Show figures" is a button.** Recommended: every other part of the Overview tab is in a card, and the disclosure triangle is the one control of its kind in the portal. Alternative: the chart on the page ground, as today.
-8. **The SVG is drawn at its measured width.** Recommended: it is the only way for the text to be 12 px at every width (F4). Alternative: a fixed `viewBox` with text sizes set per breakpoint.
-9. **Three tokens: `--chart-3`, `--chart-ref` and `--chart-axis`, in this cut.** Recommended: the portal draws none of `chart-3` and `chart-ref` yet, but the report builder needs their light values from its first chart, and one table of values is the truth for both. The axis needs a line a step stronger than `border`. Alternatives: the values in this file only, added to `index.css` by the first portal chart that draws them; or `--chart-2` for a second series, which has too little contrast for a line.
-10. **A report draws its chart as SVG with one builder in the generator; there is no chart service and no picture.** Recommended: QuestPDF places an SVG as a vector, sharp when printed and small; a builder in `Application` adds no host, no call and no way for a report job to fail. A service that returns a PNG would lose, in the portal, the hover, the keyboard, the dark set and the sharpness on a fine screen, and in the PDF, the sharpness when printed. The worked cases keep the TypeScript and the C# in step. A PNG can be made from the SVG later, if a report is ever sent where SVG is not read. Alternative: one chart service that returns a picture to both.
-11. **The acceptance ids are `CH`, in this file; D107 and D109 point here.** Recommended: as the other cuts of the roadmap. Alternative: new `D` rows in the Dashboard contract.
+1. **The value axis is fitted to the data, and has no area under the line.** An account that moves by 10% must look as if it moved; an axis from 0 shows a flat line at the top (F1). An area on such an axis would show a size that is not there, so there is none. A return chart and a bar chart include 0, where 0 means something. Alternative: an axis from 0 with an area, which shows the size of the account and hides its movement.
+2. **The time axis has short dates, "1 Oct", with the year on the first tick.** An ISO date is 10 characters, and only two fit at a narrow window; the ticks are only for finding a place, and the exact date is in the tooltip and the table. Alternative: ISO dates, at the first and last day only, as today.
+3. **The Dashboard chart changes in the same cut; the Customer Portal does not.** Both portal charts are one component, and two looks of it would mean two components. The Customer Portal's look was accepted on 2026-12-05 with the chart "keeping its form"; its owner decides. Alternative: the account chart only, with a second component.
+4. **The header shows the change as an amount, not a percentage.** The value of an account moves with deposits, withdrawals and transfers as well as with the market. A percentage of it reads as a return, and the performance report will show a time-weighted return that differs from it. Alternative: the amount and the percentage, as the mockup drew.
+5. **The Dashboard chart has no key figure.** The net worth card beside it shows funds under management of now at today's rates; the chart's last day is the last final day at that day's rate. Two different figures of one thing side by side ask which is right, and the roadmap decided that the card repeats no figure of the chart (Q11). Alternative: "Funds under management on <date>" as a key figure on the chart too.
+6. **A day is read through the whole plot, with one tab stop and the arrow keys.** A mark 6 px wide is hard to hit, and 90 tab stops are 90 key presses to leave the chart. The text a screen reader hears stays the text of today (point 14). Alternative: keep a focusable marker per day, drawn only on focus.
+7. **The chart is in a card, and "Show figures" is a button.** Every other part of the Overview tab is in a card, and the disclosure triangle is the one control of its kind in the portal. Alternative: the chart on the page ground, as today.
+8. **The SVG is drawn at its measured width.** It is the only way for the text to be 12 px at every width (F4). Alternative: a fixed `viewBox` with text sizes set per breakpoint.
+9. **One token in this cut, `--chart-axis`; the values of `--chart-3` and `--chart-ref` are set here and added to `index.css` by the first portal chart that draws them.** The portal draws neither yet, and a token that nothing uses is a value the theme test pins for no reader. The report builder is C# and cannot read `index.css`: for it the table of "Colours" is the truth either way. The axis needs a line a step stronger than `border`. Not taken: all three tokens in `index.css` in this cut, which the first text of this file recommended; and `--chart-2` for a second series, which has too little contrast for a line.
+10. **A report draws its chart as SVG with one builder in the generator; there is no chart service and no picture.** QuestPDF places an SVG as a vector, sharp when printed and small; a builder in `Application` adds no host, no call and no way for a report job to fail. A service that returns a PNG would lose, in the portal, the hover, the keyboard, the dark set and the sharpness on a fine screen, and in the PDF, the sharpness when printed. The worked cases keep the TypeScript and the C# in step. A PNG can be made from the SVG later, if a report is ever sent where SVG is not read. Alternative: one chart service that returns a picture to both.
+11. **The acceptance ids are `CH`, in this file; D107 and D109 point here.** As the other cuts of the roadmap. Alternative: new `D` rows in the Dashboard contract.
+12. **An incomplete day is drawn as a figure that is not whole: a dashed line through it, the axis fitted to the complete days, and no change from it or to it.** Its total leaves out what was not valued (valuation-history R7), so it draws a fall that did not happen, stretches a fitted axis until the real movement is flat again (F1), and makes the change line and the key figure wrong when it is the first or the last day. Alternatives: the mockup's way, a solid line through the stored total with the axis fitted to every day; and a line that joins the complete days only, which hides how the valued holdings moved over a long run and leaves the Development seed, where every day is incomplete, with no line at all.
+13. **The report section sets rules and no measures.** No report draws a chart in this cut. Measures in points, the room for the end labels and the folder of the builder would become a build contract for code that is not written, on the strength of one mockup page, and the mockup already differed from them. They belong to the spec of the performance report. The rules stay here, so that the two looks agree: one builder, SVG, the light set, the same ticks and marks, end labels that are moved apart and never dropped, and a legend that repeats no end label. Alternative: the measures here, as the first text of this file had them.
+14. **To a screen reader the plot is a slider.** It is the role that receives the arrow keys in a screen reader's browse mode, it says its text when the value changes, and it needs no live region. Alternatives: a focusable element around an SVG with `role="img"` and a region with `role="status"`, as the first text had it, whose arrow keys a screen reader does not pass on and whose region speaks on every move of the pointer; and `role="application"`, which takes every key from the reader and says nothing of its own.
+15. **The tooltip stays, in the half of the plot away from the chosen marker.** The owner agreed a tooltip from the mockup, and it is where a reader of a chart looks for the figure. At the height of the marker it covered some 20 days of the line beside the day being read. Alternatives: the mockup's place; and no tooltip, with the key figure of the header showing the chosen day, which covers nothing but changes the header under the reader and has no place on the Dashboard chart, which has no key figure (point 5).
+16. **The value axis spans at least a fiftieth of the value.** With no least span, 10 NZD of interest on 500,000 NZD fills the plot and the labels read "500.0025K", while a value that does not move at all got an axis of a tenth of the value: two charts of nearly the same account that look nothing alike. One rule now covers both. Alternatives: no least span; and a tenth for every chart, which would flatten a real movement of 1%.
+17. **The time axis drops ticks that do not fit, and never has fewer than two for a chart of two days or more.** A chart of three days with no Monday had no tick, a span of 46 days had one, and six Mondays at a narrow window ran into each other. Alternative: the table of spans alone, with the edge rule.
 
 ---
 
 ## Still open
 
 - The charts of the Customer Portal (C45, C47). Its owner may adopt this file in place of "The chart keeps its form" of [customer-portal-look](../customer-portal/customer-portal-look.md).
-- Which charts the performance report draws, and where its tables of figures go.
+- Which charts the performance report draws, where its tables of figures go, and the measures of its charts (point 13).
 - `--chart-4` and `--chart-5`, when a chart has a third series. "Marks" allows two series and a reference line.
 - A refetch of the Dashboard chart on a new range shows "Loading…" in place of the chart. Keeping the last chart at half strength until the new one comes is not set here.
+- The deposits, withdrawals and transfers of the period on the account chart. A deposit is the largest step of many account charts; nothing on the chart says what it is, and the change line counts it (point 4). `GET /accounts/{id}/valuations` does not send them, so marking them needs a second read or a new field, and a Feature Spec if it is a field. A report can draw them as a reference line.
+- The mockup, drawn again with incomplete days as they are stored, before this file is accepted or as the first look in a browser of the cut.
 
 ---
 
@@ -389,10 +447,10 @@ To be made when this file is accepted. Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
-| [adviser-portal-dashboard.md](adviser-portal-dashboard.md) | "Valuation history": the charts are drawn as [adviser-portal-chart-look](adviser-portal-chart-look.md) sets; "Hovering or focusing a point" becomes reading a day by the pointer or the arrow keys. D107: the change line, no key figure (CH9, CH14). D109: the key figure and the change line (CH8, CH9). History row |
-| [adviser-portal-visual-language.md](adviser-portal-visual-language.md) | "Tokens": `--chart-3`, `--chart-ref` and `--chart-axis` with their values; the use of `--primary` and `--chart-1` names this file. VL1: `--chart-4` and `--chart-5` are as before. "Still open": `--chart-4` and `--chart-5` only. History row |
-| [valuation-history.md](../features/valuation-history.md) | §9: the Adviser Portal draws its charts as this file sets; the Customer Portal as before. D107 and D109 as above |
-| [reports.md](../features/reports.md) | §9.3: a report that draws a chart uses `ReportChart` and the rules of this file |
+| [adviser-portal-dashboard.md](adviser-portal-dashboard.md) | "Valuation history": the charts are drawn as [adviser-portal-chart-look](adviser-portal-chart-look.md) sets; "Hovering or focusing a point" becomes reading a day by the pointer or the arrow keys, and an incomplete day is a hollow marker on a dashed line. D107: the change line, no key figure (CH9, CH14). D109: the key figure and the change line (CH8, CH9). History row |
+| [adviser-portal-visual-language.md](adviser-portal-visual-language.md) | "Tokens": `--chart-axis` with its values; the use of `--primary` and `--chart-1` names this file. VL1: `--chart-3` to `--chart-5` are as before, as it says today. "Still open": the values of `--chart-3` and `--chart-ref` are chosen in this file and are added by the first chart that draws them. History row |
+| [valuation-history.md](../features/valuation-history.md) | §9: the Adviser Portal draws its charts as this file sets, with the line dashed through an incomplete day and a day read by the pointer or the arrow keys; the Customer Portal as before. D107 and D109 as above |
+| [reports.md](../features/reports.md) | §9.3: a report that draws a chart uses one builder, `ReportChart`, and the rules of this file; its own spec sets the measures |
 | [README.md](README.md) | The row of this file: accepted |
 | [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI12 and §8 step 12: accepted |
 | [docs/README.md](../README.md) | The roadmap row: UI12 accepted |

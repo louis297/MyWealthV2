@@ -249,10 +249,10 @@ Added 2026-12-04, after UI10 landed, from a review of every page for pages that 
 Added 2026-12-05, from a look at the account chart in a browser.
 
 - **What:** how a chart looks and is read. The one chart component of the portal draws its axis from 0, so an account that moves by 10% shows a flat line at the top of the chart; a filled marker on each of 90 days; two ticks on each axis and no grid; text that grows and shrinks with the width; and a figure that is read by landing the pointer on a marker 6 px wide, or by 90 tab stops. The owner also asked that the performance report draw its charts in the same look.
-- **Changes:** the chart component, its ticks and three tokens; D107 and D109 of the Dashboard contract, in place; the rules for a chart in a report PDF, for the first report that draws one.
+- **Changes:** the chart component, its ticks and one token; D107 and D109 of the Dashboard contract, in place; the rules for a chart in a report PDF, for the first report that draws one.
 - **Server change:** none. A report's chart is built when that report is.
 - **Depends on:** UI1 for the tokens and the key figure, UI3 for the place of the Dashboard chart, UI11 for the tab Overview of the account page.
-- **Spec:** [adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md), in `review` (2026-12-05). Agreed with the owner from a mockup: the value axis fitted to the data, short dates on the time axis, the Dashboard chart in the same cut, the Customer Portal left as it is, and a file of its own.
+- **Spec:** [adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md), in `review` (2026-12-05). Agreed with the owner from a mockup: the value axis fitted to the data, short dates on the time axis, the Dashboard chart in the same cut, the Customer Portal left as it is, and a file of its own. A review of the file the same day added what the mockup did not show, and the owner confirmed every point: an incomplete day drawn as a dashed line that sets neither the axis nor the change, a least span of the value axis, a time axis that never has fewer than two ticks, the plot as a slider to a screen reader, one token in place of three, and a report section of rules without measures.
 
 ---
 
