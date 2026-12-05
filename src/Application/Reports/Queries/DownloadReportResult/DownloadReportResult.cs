@@ -1,10 +1,8 @@
-using System.Text.Json;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
-using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.Reports.Queries.DownloadReportResult;
 
@@ -58,34 +56,29 @@ public class DownloadReportResultHandler(
         return new ReportPdf(pdf);
     }
 
+    /// <summary>
+    /// The Customer of a Customer report is the <c>customerId</c> of its snapshot, whatever the other parameters of the
+    /// report (performance-report R7), as the reads of an execution find it.
+    /// </summary>
     private async Task EnsureCustomerScopeAsync(
         string parametersJson,
         int tenantId,
         UserRole role,
         CancellationToken cancellationToken)
     {
-        CustomerTransactionsBinding binding;
-        try
-        {
-            using var parameters = JsonDocument.Parse(parametersJson);
-            binding = CustomerTransactionsBinder.Bind(parameters.RootElement);
-        }
-        catch (JsonException)
-        {
-            throw new NotFoundException("ReportExecution", "parameters");
-        }
-        catch (ValidationException)
+        if (!ReportExecutionVisibility.TryReadParameters(parametersJson, out var parameters)
+            || !ReportExecutionVisibility.TryReadCustomerId(parameters, out var customerId))
         {
             throw new NotFoundException("ReportExecution", "parameters");
         }
 
         var customer = await db.Users.AsNoTracking()
                            .SingleOrDefaultAsync(
-                               row => row.PublicId == binding.CustomerId
+                               row => row.PublicId == customerId
                                       && row.TenantId == tenantId
                                       && row.Role == UserRole.Customer,
                                cancellationToken)
-                       ?? throw new NotFoundException("Customer", binding.CustomerId);
+                       ?? throw new NotFoundException("Customer", customerId);
 
         CustomerReportScope.Ensure(customer, role, currentUser);
     }
