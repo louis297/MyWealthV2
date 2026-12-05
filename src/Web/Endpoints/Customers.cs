@@ -2,6 +2,8 @@ using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.NetWorth;
 using MyWealthV2.Application.NetWorth.Queries.GetCustomerNetWorth;
+using MyWealthV2.Application.Performance;
+using MyWealthV2.Application.Performance.Queries.GetCustomerPerformance;
 using MyWealthV2.Application.TaxYears;
 using MyWealthV2.Application.TaxYears.Queries.GetCustomerTaxYear;
 using MyWealthV2.Application.Users;
@@ -33,6 +35,7 @@ public class Customers : IEndpointGroup
         groupBuilder.MapGet(GetCustomer, "{id}").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapGet(GetCustomerNetWorth, "{id}/net-worth").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetCustomerTaxYear, "{id}/tax-years/{taxYear}").RequireAuthorization(Policies.AccountsRead);
+        groupBuilder.MapGet(GetCustomerPerformance, "{id}/performance").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapPost(CreateCustomer).RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPut(UpdateCustomer, "{id}").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(DisableCustomer, "{id}/disable").RequireAuthorization(ManageOrOwn);
@@ -76,6 +79,11 @@ public class Customers : IEndpointGroup
         var item = await sender.Send(new GetCustomerTaxYearQuery(id, taxYear));
         return TypedResults.Ok(item);
     }
+
+    [EndpointSummary("Get the performance of a customer")]
+    [EndpointDescription("Returns the time-weighted and the money-weighted return of all Custodial accounts of one Customer over a period of days, net and gross of the advisory fee, in the Tenant's reporting currency, with the return of each account, the flows and the days.")]
+    public static async Task<Ok<CustomerPerformanceDto>> GetCustomerPerformance(ISender sender, Guid id, string? from = null, string? to = null) =>
+        TypedResults.Ok(await sender.Send(new GetCustomerPerformanceQuery(id, from, to)));
 
     [EndpointSummary("Create a customer")]
     [EndpointDescription("Creates a Customer with a password in the current tenant. TenantAdmin or assigned Adviser.")]

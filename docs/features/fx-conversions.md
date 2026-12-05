@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-10
-last_updated: 2026-12-02
+last_updated: 2026-12-05
 related:
   - internal-transfers.md
   - leg-accounts.md
@@ -112,7 +112,7 @@ A TenantAdmin or Adviser converts cash from an Open Account in one currency to a
 | R22 | **Item `fx`.** The transaction item has an optional `fx` object `{ baseCurrency, quoteCurrency, rate, rateAsOfDate }` when the Transaction has an FX detail row; otherwise `fx` is `null`. `RateSource` is not on the wire. |
 | R23 | **List `type` filter.** `type=FxConversion` works with the existing filter (internal-transfers R15). |
 | R24 | **Portfolios.** A conversion is cash-only, so it is allowed on an Account with an Active portfolio assignment, on either side. It does not enqueue or trigger a rebalance (portfolios R19: a later rebalance invests the cash). Amend portfolios R18 so that its list of allowed cash types names `InternalTransfer` and `FxConversion`. |
-| R25 | **Net worth.** Cash per Account from the leg `SUM`. The sell currency total goes down and the buy currency total goes up; no fold (net-worth R6). |
+| R25 | **Net worth.** Cash per Account from the leg `SUM`. The sell currency total goes down and the buy currency total goes up; no fold (net-worth R6). To the return of a Customer a conversion between two of their Custodial accounts is an internal movement and no flow, and what it gained or lost against the rate of the day is part of the return; to the return of each of the two accounts it is a flow ([customer-performance.md](customer-performance.md) R11; [account-performance.md](account-performance.md) R7). |
 | R26 | **Customer Transactions report.** One row per leg account of the Customer (leg-accounts R20). Columns are unchanged in this slice. |
 | R27 | Immutability (posting R10), `bookedAt` rules, memo / reference (posting R23), and close (`CloseOut` stays off-books): unchanged. |
 
@@ -348,3 +348,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-29 | [backdated-entries.md](backdated-entries.md) | R15: between two External accounts the from Account is checked from the entry's own step on |
 | 2026-11-30 | [period-close.md](period-close.md) | R3, R20: a `bookedAt` in the closed period is refused between two External Accounts, on create and on the quote |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R15, R20: the from side and the quote count the unpaid advisory fee; the to side never |
+| 2026-12-05 | [customer-performance.md](customer-performance.md) | R25: to the return of a Customer a conversion between two of their Custodial accounts is an internal movement (note) |

@@ -9,6 +9,7 @@ last_updated: 2026-12-05
 related:
   - ../roadmaps/performance-roadmap.md
   - ../future-plans.md
+  - customer-performance.md
   - account-valuation.md
   - valuation-run.md
   - valuation-history.md
@@ -180,7 +181,7 @@ What the example shows:
 
 **Out**
 
-- The return of a Customer across accounts and currencies, and money moved between a Customer's own accounts: roadmap PF2
+- The return of a Customer across accounts and currencies, and money moved between a Customer's own accounts: [customer-performance.md](customer-performance.md) (roadmap PF2)
 - The performance report, its charts, the return of each month and `ReportChart`: roadmap PF3
 - Any portal page, and the flows marked on the account chart: roadmap PF4
 - External accounts, also their stored closed days (R2)
@@ -226,7 +227,7 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R7 | **Effect of a leg** (roadmap Q4). Every cash leg and every security leg on the Account has one effect, the first row of the table below that applies. Only `Flow` and `WithholdingTax` are **external flows**: money or securities that came in or went out by a decision from outside the investments. A flow in is positive, a flow out negative. |
+| R7 | **Effect of a leg** (roadmap Q4). Every cash leg and every security leg on the Account has one effect, the first row of the table below that applies. Only `Flow` and `WithholdingTax` are **external flows**: money or securities that came in or went out by a decision from outside the investments. A flow in is positive, a flow out negative. To the return of a Customer, a `Flow` leg of a transfer or a conversion between two of the Customer's Custodial accounts is an internal movement and no flow ([customer-performance.md](customer-performance.md) R11); to the account it stays a flow. |
 | R8 | **A Reversal** (roadmap M3). The type of a Reversal is the type of its original (`OriginalTransactionId`). Its legs have the roles, the details and the opposite signs of the original's, so each has the same effect with the opposite sign, on the Reversal's own day. `ReversedByTransactionId` is not read: a flow and its Reversal both count, each on its day (account-valuation R5). |
 | R9 | **The value of a security flow** (roadmap Q5). In the Account's currency, with the sign of the leg's quantity `q`. When the stored valuation of the leg's day has a line for the Instrument: `Round(line value × |q| / line ledger quantity, dp, AwayFromZero)`, `dp` the decimal places of the Account's currency. This is the quantity at the price and the rate the stored valuation used, on the basis it used (account-valuation R18). When it has no line, because the account held none of the Instrument at the end of that day: the value of a holding of `|q|` of the Instrument on that day by the rules of a valuation (account-valuation R9–R16, `ValueAccount`), read when the performance is read. A line that is not `Valued`, or a holding the valuation rules cannot value: the flow has **no value**. The cost on the leg is never used. |
 | R10 | **Net and gross** (roadmap Q6, Q7). The **net** figures treat an `AdvisoryFee` leg as no flow: the stored valuation is after every fee collected, so the net return is too. The **gross** figures treat it as an external flow at its signed amount, on the day it was collected. Both are after trade fees: a trade fee is a cost of buying or selling and is in neither as a flow (GIPS 2.A.13; the glossary of the standard defines gross-of-fees as "the return on investments reduced by any transaction costs" and net-of-fees as that "reduced by investment management fees"). A waived fee and a fee not collected yet are in no figure. |
@@ -299,12 +300,12 @@ Policies: none added. `accounts.read` reads the route.
 
 | Type | Kind | Change |
 | --- | --- | --- |
-| `LegEffect` | Enum (new, `src/Domain/Performance`) | `None = 0`, `Flow = 1`, `WithholdingTax = 2`, `AdvisoryFee = 3`, `TradeFee = 4`, `Income = 5`, `ForeignTax = 6` |
-| `LegEffects` | Static rule (new) | `OfCash(type, role, taxKind, feeKind, adjustmentReason)` and `OfSecurity(type, adjustmentReason, quantity)`: the table of R7. `type` is the original's for a Reversal (R8). The one place that says what a leg is to a return |
+| `LegEffect` | Enum (new, `src/Domain/Performance`) | `None = 0`, `Flow = 1`, `WithholdingTax = 2`, `AdvisoryFee = 3`, `TradeFee = 4`, `Income = 5`, `ForeignTax = 6`, `Internal = 7`. `Internal` is only in the read of a Customer ([customer-performance.md](customer-performance.md) R11); the read of an account never has it |
+| `LegEffects` | Static rule (new) | `OfCash(type, role, taxKind, feeKind, adjustmentReason)` and `OfSecurity(type, adjustmentReason, quantity)`: the table of R7. `type` is the original's for a Reversal (R8). The one place that says what a leg is to a return. `ForCustomer(effect, type, otherLegOnCustomer)` says what it is to a Customer ([customer-performance.md](customer-performance.md) R11) |
 | `ReturnDay` | Value (new) | A day, the stored total and `Complete` (R5) |
-| `ReturnFlow` | Value (new) | A day, the effect, the signed amount or none (R9), and what the answer lists of its leg (R26) |
+| `ReturnFlow` | Value (new) | A day, the effect, the signed amount or none (R9), and what the answer lists of its leg (R26). For the read of a Customer also the Account, its currency and the amount in it ([customer-performance.md](customer-performance.md) R21) |
 | `ReturnStatus`, `ReturnDayStatus` | Enums (new) | `Ok = 0`, `OpeningIncomplete = 1`, `ClosingIncomplete = 2`, `FlowNotValued = 3`, `NoCapital = 4`, `NoSolution = 5`; `Daily = 0`, `Bridged = 1`, `Incomplete = 2`, `NoCapital = 3` |
-| `AccountReturn` | Value (new) | The result: the period, the amounts, the two returns net and gross, the days. `Compute(openingValue, openingComplete, days, flows)` holds R13–R18, R22 and R23 and calls `MoneyWeightedRate`. It reads no clock and no store |
+| `AccountReturn` | Value (new) | The result: the period, the amounts, the two returns net and gross, the days. `Compute(openingValue, openingComplete, days, flows)` holds R13–R18, R22 and R23 and calls `MoneyWeightedRate`. It reads no clock and no store. The same function works out the return of a Customer on folded inputs ([customer-performance.md](customer-performance.md) R14); there a sum of the amounts that holds a leg with no value is none, which for an account only a security flow can cause |
 | `MoneyWeightedRate` | Static (new) | `Solve(openingValue, flows, closingValue, dayCount)` → the daily factor or none (R19, R20) |
 | `LedgerDay`, `StoredValuation`, `Transaction`, `Account` | Existing | No change |
 
@@ -347,7 +348,7 @@ The read for one Account is: the stored valuations from the opening day to `to` 
 | Kind | Name | Change |
 | --- | --- | --- |
 | Service | `AccountFlows` (new) | `ReadAsync(account, from, to, fromFirstDay)` → the `ReturnFlow`s and the information legs of the period: one read of the legs (§6), `LegEffects` for each, and the value of each security flow by R9, from the stored line or from `ValueAccount.ForPositionAsync` for a position of that one quantity. It names the Account and its Tenant itself and does not depend on the tenant query filter, so that a `worker` job can call it (roadmap PF3) |
-| Service | `AccountPerformance` (new) | `ForPeriodAsync(account, from, to)`: R2–R4 (the status, the first day, the period, the opening value), the stored valuations, `AccountFlows`, then `AccountReturn.Compute`. The one place the performance of an account is worked out; roadmap PF2 and PF3 call it |
+| Service | `AccountPerformance` (new) | `ForPeriodAsync(account, from, to)`: R2–R4 (the status, the first day, the period, the opening value), the stored valuations, `AccountFlows`, then `AccountReturn.Compute`. The one place the performance of an account is worked out. `CustomerPerformance` calls it for each account of a Customer ([customer-performance.md](customer-performance.md) R18), and roadmap PF3 calls it |
 | Query | `GetAccountPerformance` (new) | R1, R24–R26: finds the Account as `GetAccountValuation` does, checks `from` and `to`, calls `AccountPerformance`, maps the item |
 
 Where each rule lives:
@@ -573,7 +574,7 @@ Each point was confirmed as recommended on 2026-12-05. The alternatives are kept
 
 Still open, not this slice:
 
-- The return of a Customer, the fold, and transfers between a Customer's own accounts (roadmap PF2)
+- The return of a Customer, the fold, and transfers between a Customer's own accounts: closed by [customer-performance.md](customer-performance.md) (accepted 2026-12-05)
 - The report, the return of each month, and what the report says about R12 (roadmap PF3)
 - The pages, and the flows on the account chart (roadmap PF4)
 - External accounts for their closed days (roadmap §7)
@@ -604,3 +605,13 @@ The slice landed in eight behaviours, each a failing-tests commit and then its c
 | Access (R1) | `ValuationAccounts.FindAsync`, unchanged | `GetAccountPerformanceAccessTests` |
 
 The access tests passed on their first run, because the read already found the Account by `ValuationAccounts.FindAsync`; with an unscoped lookup in its place, the three 404 tests failed.
+
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/account-performance.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-05 | [customer-performance.md](customer-performance.md) | R7: a transfer or a conversion between two Custodial accounts of a Customer is an internal movement to the Customer (note). §5: `LegEffect.Internal`, `LegEffects.ForCustomer`, `ReturnFlow`, and `AccountReturn.Compute` on folded inputs. §7: `CustomerPerformance` calls `AccountPerformance`. §2 Out and "Still open": the return of a Customer points there |

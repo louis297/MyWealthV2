@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-10
-last_updated: 2026-12-02
+last_updated: 2026-12-05
 related:
   - leg-accounts.md
   - posting.md
@@ -100,7 +100,7 @@ A TenantAdmin or Adviser moves cash from one Open Account to another Open Accoun
 | R16 | **Portfolios.** A transfer is cash-only, so it is allowed on an Account with an Active portfolio assignment (portfolios R18 locks security changes only; adviser-portal-portfolios P9). It does not enqueue or trigger a rebalance. The Adviser rebalances manually (portfolios R19). |
 | R17 | **Close.** Unchanged. A transfer that empties an Account does not close it. `CloseOut` stays an off-books movement (posting R17). |
 | R18 | **Customer Transactions report.** One row per leg account of the Customer (leg-accounts R20). A transfer between two Accounts of the same Customer shows two rows: the negative leg and the positive leg. |
-| R19 | **Net worth.** Cash per Account from the leg `SUM`. A transfer between two Accounts of one Customer leaves that Customer's per-currency total unchanged. |
+| R19 | **Net worth.** Cash per Account from the leg `SUM`. A transfer between two Accounts of one Customer leaves that Customer's per-currency total unchanged. To the return of a Customer a transfer between two of their Custodial accounts is an internal movement and no flow; to the return of each of the two accounts it is a flow ([customer-performance.md](customer-performance.md) R11; [account-performance.md](account-performance.md) R7). |
 | R20 | Immutability (posting R10) and `bookedAt` rules: unchanged. |
 
 ---
@@ -296,3 +296,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-29 | [backdated-entries.md](backdated-entries.md) | R10: between two External accounts the from Account is checked from the entry's own step on |
 | 2026-11-30 | [period-close.md](period-close.md) | R3: a `bookedAt` in the closed period is refused between two External Accounts |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R10: the from side counts the unpaid advisory fee; the to side never |
+| 2026-12-05 | [customer-performance.md](customer-performance.md) | R19: to the return of a Customer a transfer between two of their Custodial accounts is an internal movement (note) |

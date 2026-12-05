@@ -5,7 +5,7 @@ phase: 1
 language: en
 owner: ""
 created: 2026-09-14
-last_updated: 2026-11-28
+last_updated: 2026-12-05
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -185,7 +185,7 @@ Authorization: every verb is `customers.manage` **or** `customers.manage-own`. T
 | POST | `/users/customers/{id}/disable` | same | 204 | 400 / 401 / 403 / 404 / 409 |
 | POST | `/users/customers/{id}/enable` | same | 204 | 400 / 401 / 403 / 404 / 409 |
 
-Two reads under `/users/customers/{id}` take `accounts.read` instead, with the scope of the Customer's accounts, a Customer reading themselves too: `GET /users/customers/{id}/net-worth` ([net-worth.md](net-worth.md) R3) and `GET /users/customers/{customerId}/tax-years/{taxYear}` ([tax-year-events.md](tax-year-events.md) R1).
+Three reads under `/users/customers/{id}` take `accounts.read` instead, with the scope of the Customer's accounts, a Customer reading themselves too: `GET /users/customers/{id}/net-worth` ([net-worth.md](net-worth.md) R3), `GET /users/customers/{customerId}/tax-years/{taxYear}` ([tax-year-events.md](tax-year-events.md) R1) and `GET /users/customers/{id}/performance` ([customer-performance.md](customer-performance.md) R1).
 
 ### 8.1 Item
 
@@ -370,3 +370,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-27 | [external-income.md](external-income.md) | The tax profile decides withholding on Custodial accounts only |
 | 2026-11-28 | [tax-year-events.md](tax-year-events.md) | §8: the tax year read under `/users/customers/{customerId}` |
+| 2026-12-05 | [customer-performance.md](customer-performance.md) | §8: the performance read under `/users/customers/{id}` |

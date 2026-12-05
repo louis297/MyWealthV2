@@ -31,6 +31,25 @@ public static class FxFold
         return new FoldedTotal(reportingCurrency, lines, total, lines.All(line => line.Status == FoldLineStatus.Folded));
     }
 
+    /// <summary>
+    /// Customer-performance R12, R13: <paramref name="amount"/>, in the currency of <paramref name="line"/>, at the rate of
+    /// that line: the amount itself on a line of the reporting currency, <c>Round(amount × rate)</c> to
+    /// <paramref name="decimalPlaces"/> away from zero on another folded line, and none on a line that is not
+    /// <see cref="FoldLineStatus.Folded"/> or for no amount.
+    /// </summary>
+    public static decimal? ValueOf(decimal? amount, FoldLine line, int decimalPlaces)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        if (amount is not { } value || line.Status != FoldLineStatus.Folded)
+        {
+            return null;
+        }
+
+        return line.Fx is { } rate
+            ? decimal.Round(value * rate.Rate, decimalPlaces, MidpointRounding.AwayFromZero)
+            : value;
+    }
+
     private static FoldLine Line(
         string currency,
         decimal total,

@@ -16,15 +16,17 @@ public sealed record TimeWeightedReturn(
     ReturnFigure Net,
     ReturnFigure Gross);
 
-/// <summary>The amounts of the period as positive sums (R23). An amount that needs a value that is not there is none.</summary>
+/// <summary>The amounts of the period as positive sums (R23). An amount that needs a value that is not there is none:
+/// for an account only a security flow can lack one, for a Customer any leg in a currency not folded on its day
+/// (customer-performance R17).</summary>
 public sealed record ReturnAmounts(
     decimal? MoneyIn,
     decimal? MoneyOut,
-    decimal WithholdingTax,
-    decimal AdvisoryFees,
-    decimal TradeFees,
-    decimal Income,
-    decimal ForeignTax,
+    decimal? WithholdingTax,
+    decimal? AdvisoryFees,
+    decimal? TradeFees,
+    decimal? Income,
+    decimal? ForeignTax,
     decimal? Gain,
     decimal? GainBeforeAdvisoryFees);
 
@@ -35,7 +37,7 @@ public sealed record ReturnDayResult(
     bool Complete,
     decimal? MoneyIn,
     decimal? MoneyOut,
-    decimal AdvisoryFee,
+    decimal? AdvisoryFee,
     ReturnDayStatus Status,
     decimal? Factor,
     decimal? GrossFactor,
@@ -97,9 +99,10 @@ public sealed record AccountReturn(
         var startValue = openingComplete ? openingValue : (decimal?)null;
         var endValue = days[^1].Complete ? days[^1].Total : null;
 
-        // R26: the legs that are external flows in the net or the gross figures, in the order they were booked.
+        // R26: the legs that are external flows in the net or the gross figures, in the order they were booked; for a
+        // Customer also the internal movements (customer-performance R21). An account has none.
         var listed = legs
-            .Where(flow => LegEffects.IsExternal(flow.Effect, gross: true))
+            .Where(flow => LegEffects.IsExternal(flow.Effect, gross: true) || flow.Effect == LegEffect.Internal)
             .OrderBy(flow => flow.BookedAt)
             .ThenBy(flow => flow.TransactionId)
             .ToList();
@@ -129,7 +132,8 @@ public sealed record AccountReturn(
         }
 
         var funded = flows
-            .Where(flow => flow.Date >= from && flow.Date <= to && LegEffects.IsExternal(flow.Effect, gross: false) && (flow.Amount ?? flow.Quantity) > 0m)
+            .Where(flow => flow.Date >= from && flow.Date <= to && LegEffects.IsExternal(flow.Effect, gross: false)
+                           && (flow.Amount ?? flow.AccountAmount ?? flow.Quantity) > 0m)
             .Select(flow => (DateOnly?)flow.Date)
             .Min();
         return funded ?? from;
@@ -169,7 +173,7 @@ public sealed record AccountReturn(
             var dayFlows = byDay[day.Date].ToList();
             var moneyIn = Sum(dayFlows, gross: false, inflow: true);
             var moneyOut = Sum(dayFlows, gross: false, inflow: false);
-            var advisoryFee = -dayFlows.Where(flow => flow.Effect == LegEffect.AdvisoryFee).Sum(flow => flow.Amount ?? 0m);
+            var advisoryFee = -Signed(dayFlows, LegEffect.AdvisoryFee);
 
             if (!day.Complete || day.Total is null)
             {
@@ -259,13 +263,16 @@ public sealed record AccountReturn(
     /// <summary>
     /// R23: the amounts as positive sums. Money in and out are the external flows of the net figures by sign, so a flow
     /// and its Reversal are both counted; every other sum is signed, so a reversed leg lowers it. Money in and out
-    /// need every flow valued, and the gain needs both ends too.
+    /// need every flow valued, and the gain needs both ends too. A sum that holds a leg with no value is none
+    /// (customer-performance R17).
     /// </summary>
     private static ReturnAmounts AmountsOf(IReadOnlyList<ReturnFlow> legs, decimal? startValue, decimal? endValue)
     {
         var moneyIn = Sum(legs, gross: false, inflow: true);
         var moneyOut = Sum(legs, gross: false, inflow: false);
-        var withholdingTax = -legs.Where(flow => flow.Effect == LegEffect.WithholdingTax && flow.Amount < 0m).Sum(flow => flow.Amount!.Value);
+        decimal? withholdingTax = legs.Any(flow => flow.Effect == LegEffect.WithholdingTax && flow.Amount is null)
+            ? null
+            : -legs.Where(flow => flow.Effect == LegEffect.WithholdingTax && flow.Amount < 0m).Sum(flow => flow.Amount!.Value);
         var advisoryFees = -Signed(legs, LegEffect.AdvisoryFee);
         var gain = endValue - startValue - moneyIn + moneyOut;
         return new ReturnAmounts(
@@ -280,8 +287,23 @@ public sealed record AccountReturn(
             gain + advisoryFees);
     }
 
-    private static decimal Signed(IEnumerable<ReturnFlow> legs, LegEffect effect) =>
-        legs.Where(flow => flow.Effect == effect).Sum(flow => flow.Amount ?? 0m);
+    /// <summary>The signed sum of the legs of <paramref name="effect"/>; none when one of them has no value
+    /// (customer-performance R17).</summary>
+    private static decimal? Signed(IEnumerable<ReturnFlow> legs, LegEffect effect)
+    {
+        var sum = 0m;
+        foreach (var flow in legs.Where(flow => flow.Effect == effect))
+        {
+            if (flow.Amount is not { } amount)
+            {
+                return null;
+            }
+
+            sum += amount;
+        }
+
+        return sum;
+    }
 
     private static decimal PercentOf(double growth) =>
         decimal.Round((decimal)((growth - 1d) * 100d), PercentDecimalPlaces, MidpointRounding.AwayFromZero);

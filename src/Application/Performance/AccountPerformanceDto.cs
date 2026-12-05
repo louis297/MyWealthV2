@@ -23,11 +23,11 @@ public sealed record AccountPerformanceDto(
 public sealed record PerformanceAmountsDto(
     decimal? MoneyIn,
     decimal? MoneyOut,
-    decimal WithholdingTax,
-    decimal AdvisoryFees,
-    decimal TradeFees,
-    decimal Income,
-    decimal ForeignTax,
+    decimal? WithholdingTax,
+    decimal? AdvisoryFees,
+    decimal? TradeFees,
+    decimal? Income,
+    decimal? ForeignTax,
     decimal? Gain,
     decimal? GainBeforeAdvisoryFees);
 
@@ -66,7 +66,7 @@ public sealed record PerformanceDayDto(
     bool Complete,
     decimal? MoneyIn,
     decimal? MoneyOut,
-    decimal AdvisoryFee,
+    decimal? AdvisoryFee,
     string Status,
     decimal? Factor,
     decimal? GrossFactor,

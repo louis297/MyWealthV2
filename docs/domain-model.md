@@ -696,7 +696,7 @@ The FX fold of a day ([features/valuation-history.md](features/valuation-history
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `FxFold` | Static | `Compute(totals, reportingCurrency, decimalPlaces, rates, day)` → `FoldedTotal`: each currency's total times the `StoredRate` of the directed pair into the reporting currency, rounded to the reporting currency's places (`AwayFromZero`). The reporting currency needs no rate. Reads no clock and no store |
+| `FxFold` | Static | `Compute(totals, reportingCurrency, decimalPlaces, rates, day)` → `FoldedTotal`: each currency's total times the `StoredRate` of the directed pair into the reporting currency, rounded to the reporting currency's places (`AwayFromZero`). The reporting currency needs no rate. Reads no clock and no store. `ValueOf(amount, line, decimalPlaces)`: an amount in the currency of a fold line at the rate of that line, the amount itself for the reporting currency, none for a line that is not `Folded` ([features/customer-performance.md](features/customer-performance.md) R12, R13) |
 | `FoldLine` | Value | Currency, total, `FoldLineStatus`, the rate row or none, value or none |
 | `FoldedTotal` | Value | Reporting currency, lines sorted by currency, `Total`, `Complete` |
 | `FoldLineStatus` | Enum | `Folded`, `NoRate`, `StaleRate` |
@@ -834,18 +834,18 @@ Invariants: an accrual row has at most one charge, of its own Account; a charge'
 
 ### 8.30 Performance of an account (accepted — account-performance slice)
 
-Types in `src/Domain/Performance`. Functions with no I/O; nothing is stored and no domain event is raised ([features/account-performance.md](features/account-performance.md)).
+Types in `src/Domain/Performance`. Functions with no I/O; nothing is stored and no domain event is raised ([features/account-performance.md](features/account-performance.md)). The performance of a Customer uses the same types on folded inputs: the value of each day is the FX fold of §8.22, and each leg has its value in the reporting currency ([features/customer-performance.md](features/customer-performance.md)).
 
 | Type | Kind | Notes |
 | --- | --- | --- |
-| `LegEffect` | Enum | `None`, `Flow`, `WithholdingTax`, `AdvisoryFee`, `TradeFee`, `Income`, `ForeignTax`: what a cash leg or a security leg is to a return. `Flow` and `WithholdingTax` are external flows; `AdvisoryFee` is one for the gross figures only |
-| `LegEffects` | Static | `OfCash(type, role, taxKind, feeKind, adjustmentReason)`, `OfSecurity(type, adjustmentReason, quantity)`. The type of a Reversal is its original's. The one place that says what a leg is to a return |
-| `ReturnDay`, `ReturnFlow` | Values | A day with the stored total and whether it is complete; a leg with its day, its effect and its signed amount, or none when a security flow has no value |
+| `LegEffect` | Enum | `None`, `Flow`, `WithholdingTax`, `AdvisoryFee`, `TradeFee`, `Income`, `ForeignTax`, `Internal`: what a cash leg or a security leg is to a return. `Flow` and `WithholdingTax` are external flows; `AdvisoryFee` is one for the gross figures only. `Internal` is a `Flow` leg of a transfer or a conversion between two Custodial accounts of one Customer: no flow to the Customer, and never in the read of an account |
+| `LegEffects` | Static | `OfCash(type, role, taxKind, feeKind, adjustmentReason)`, `OfSecurity(type, adjustmentReason, quantity)`. The type of a Reversal is its original's. The one place that says what a leg is to a return. `ForCustomer(effect, type, otherLegOnCustomer)` turns a `Flow` leg of an `InternalTransfer` or `FxConversion` into `Internal` when its other cash leg is on a Custodial account of the same Customer |
+| `ReturnDay`, `ReturnFlow` | Values | A day with the stored total and whether it is complete; a leg with its day, its effect and its signed amount, or none when a security flow has no value. For a Customer the amount is the value in the reporting currency, none also when the currency of the leg is not folded on its day, and the leg carries its Account, its currency and the amount in it |
 | `AccountReturn` | Value | `Compute(openingValue, openingComplete, days, flows)`: the sub-periods between complete days, the factor of each (Modified Dietz, money in from the start of its day and money out from the end), the index, the time-weighted return, the money-weighted return, the annualised figures above 365 days and the amounts, net and gross |
 | `MoneyWeightedRate` | Static | `Solve(openingValue, flows, closingValue, dayCount)`: the daily factor at which the opening value and the flows grow to the closing value, by halving between fixed bounds, or none |
 | `ReturnStatus`, `ReturnDayStatus` | Enums | `Ok`, `OpeningIncomplete`, `ClosingIncomplete`, `FlowNotValued`, `NoCapital`, `NoSolution`; `Daily`, `Bridged`, `Incomplete`, `NoCapital` |
 
-Invariants: a day has a factor if and only if it is complete and closes a sub-period with capital above 0; a figure exists only with status `Ok`, and none is made from an incomplete total or from a flow with no value; with no external flow and no incomplete day the two returns are equal; a factor and an index have 10 decimals, a return 4 decimals of a percent.
+Invariants: a day has a factor if and only if it is complete and closes a sub-period with capital above 0; a figure exists only with status `Ok`, and none is made from an incomplete total or from a flow with no value; with no external flow and no incomplete day the two returns are equal; a factor and an index have 10 decimals, a return 4 decimals of a percent; an `Internal` leg is in no factor, no money-weighted equation and no amount; a sum of the amounts that holds a leg with no value is none.
 
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
@@ -952,3 +952,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-02 | Advisory fee charge, `BillingPeriod`, the accrual's charge and the run's counts (§8.29); `TransactionType.Fee`, `FeeKind.Advisory`, source kind `AdvisoryFeeRun`, `AvailableCash` with the unpaid advisory fee, reconciliation kind `AdvisoryFees` ([features/advisory-fee-collection.md](features/advisory-fee-collection.md)) |
 | 2026-12-02 | The advisory fee step of an account closure: `AdvisoryFeeRunTrigger.AccountClosure` and `AdvisoryFeeRun.AccountId` (§8.29); `AccountClosure.AdvisoryFeeCollected` and `AdvisoryFeeWaived` (§8.13) ([features/advisory-fee-at-closure.md](features/advisory-fee-at-closure.md)) |
 | 2026-12-05 | Performance of an account (§8.30): `LegEffects`, `AccountReturn`, `MoneyWeightedRate` and their values ([features/account-performance.md](features/account-performance.md)) |
+| 2026-12-05 | Performance of a Customer (§8.30, §8.22): `LegEffect.Internal`, `LegEffects.ForCustomer`, `FxFold.ValueOf`; `AccountReturn.Compute` on folded inputs ([features/customer-performance.md](features/customer-performance.md)) |
