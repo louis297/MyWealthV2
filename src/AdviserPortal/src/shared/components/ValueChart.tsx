@@ -64,6 +64,8 @@ export function ValueChart({
   const width = useMeasuredWidth(plotRef);
   const height = useIsMobile() ? 200 : 240;
   const clipId = useId();
+  const svgRef = useRef<SVGSVGElement>(null);
+  const labelWidth = useLabelWidth(svgRef);
   const plot = layoutPlot(
     points.map((point) => ({
       date: point.date,
@@ -72,6 +74,7 @@ export function ValueChart({
     })),
     width,
     height,
+    labelWidth,
   );
 
   const day = points[chosen];
@@ -174,7 +177,14 @@ export function ValueChart({
             }
           }}
         >
-          <svg aria-hidden="true" width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block">
+          <svg
+            ref={svgRef}
+            aria-hidden="true"
+            width={width}
+            height={height}
+            viewBox={`0 0 ${width} ${height}`}
+            className="block"
+          >
             <g data-slot="plot-text" fontSize={12} className="fill-muted-foreground tabular-nums">
               {plot.valueLabels.map((tick) => (
                 <text key={tick.label} data-slot="value-label" x={plot.left - 8} y={tick.y + 4} textAnchor="end">
@@ -445,4 +455,36 @@ function ChangeLine({
       {parts.since}
     </p>
   );
+}
+
+/**
+ * The width of the longest label of the value axis as the browser draws it, measured after each render and again once
+ * the fonts are loaded; undefined where text is not laid out (CH1, "The parts of a chart").
+ */
+function useLabelWidth(ref: RefObject<SVGSVGElement | null>): number | undefined {
+  const [width, setWidth] = useState<number | undefined>(undefined);
+  const [, setFontsLoaded] = useState(false);
+  useEffect(() => {
+    let live = true;
+    void document.fonts?.ready.then(() => {
+      if (live) {
+        setFontsLoaded(true);
+      }
+    });
+    return () => {
+      live = false;
+    };
+  }, []);
+  // No dependencies: the labels change with the data, and a measure equal to the last one sets nothing.
+  useLayoutEffect(() => {
+    const labels = [...(ref.current?.querySelectorAll<SVGTextElement>("[data-slot=value-label]") ?? [])];
+    if (labels.length === 0 || typeof labels[0].getComputedTextLength !== "function") {
+      return;
+    }
+    const measured = Math.ceil(Math.max(...labels.map((label) => label.getComputedTextLength())));
+    if (measured > 0 && measured !== width) {
+      setWidth(measured);
+    }
+  });
+  return width;
 }

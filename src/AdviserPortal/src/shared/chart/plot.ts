@@ -48,12 +48,16 @@ const rightRoom = 12;
 const timeAxisHeight = 24;
 const labelGap = 8;
 
-export function layoutPlot(days: PlotDay[], width: number, height: number): Plot {
+/**
+ * `labelWidth` is the width of the longest label of the value axis as the browser draws it; without it the width is
+ * reckoned at 7 px a character.
+ */
+export function layoutPlot(days: PlotDay[], width: number, height: number, labelWidth?: number): Plot {
   const values = days.map((day) => day.value);
   const includesZero = Math.min(...values) < 0 && Math.max(...values) > 0;
   const axis = valueAxis(days, includesZero);
   const labels = moneyTickLabels(axis);
-  const left = Math.max(...labels.map((label) => label.length)) * labelCharWidth + labelGap;
+  const left = (labelWidth ?? Math.max(...labels.map((label) => label.length)) * labelCharWidth) + labelGap;
   const right = width - rightRoom;
   const bottom = height - timeAxisHeight;
   const low = axis.ticks[0];
