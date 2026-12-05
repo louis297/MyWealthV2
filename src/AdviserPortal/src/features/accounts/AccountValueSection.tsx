@@ -46,6 +46,8 @@ export function AccountValueSection({ account, decimalPlaces }: { account: Accou
           currency={account.currency}
           decimalPlaces={decimalPlaces}
           points={points}
+          header="keyFigure"
+          legend="Some holdings were not valued on this day"
           dateHref={(date) => `/accounts/${account.id}/valuation?date=${date}`}
         />
       ) : null}

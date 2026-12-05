@@ -425,7 +425,9 @@ describe("ValueChart, the card, the header and the footer (CH8, CH9, CH11–CH13
     framed(series("2026-12-01", [100, 110, 120]));
 
     const button = screen.getByRole("button", { name: "Show figures" });
-    expect(button).toHaveAttribute("data-variant", "outline");
+    expect(button).toHaveAttribute("data-size", "sm");
+    expect(button).toHaveClass("border-border");
+    expect(button).not.toHaveClass("bg-primary");
     expect(button).toHaveAttribute("aria-expanded", "false");
     expect(screen.queryByRole("table")).not.toBeInTheDocument();
 

@@ -8,10 +8,14 @@ import {
   useRef,
   useState,
 } from "react";
+import { ChevronDownIcon } from "lucide-react";
 import { Link } from "react-router";
+import { KeyFigure } from "@/components/portal";
+import { Button } from "@/components/ui/button";
+import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { changeParts, changeText } from "@/shared/chart/change";
+import { type ChangeParts, changeParts, changeText } from "@/shared/chart/change";
 import { defaultPlotWidth, layoutPlot, type Plot } from "@/shared/chart/plot";
 import { formatMoney } from "@/shared/format/money";
 
@@ -23,22 +27,25 @@ export type ChartPoint = {
 };
 
 /**
- * A line of daily totals as plain SVG (valuation-history §9): a vertical axis in the currency's major units, the dates
- * on the horizontal axis, a hollow marker on an incomplete day, the date and total of a point on hover or focus, and
- * every figure in a table under the chart.
+ * A line of daily totals as plain SVG, in the chart look (adviser-portal-chart-look): a card with its header, a plot
+ * read one day at a time through a slider, a legend of an incomplete day, and every figure in a table under it.
  */
 export function ValueChart({
   title,
   currency,
   decimalPlaces,
   points,
+  header,
+  legend = "Incomplete day",
   dateHref,
 }: {
   title: string;
   currency: string;
   decimalPlaces?: number;
   points: ChartPoint[];
+  /** The key figure and the change line (D109), or the change line only (D107). */
   header?: "keyFigure" | "change";
+  /** The words of the legend of an incomplete day. */
   legend?: string;
   /** adviser-portal-valuation-of-a-day VD14: the dates of the figures table as links, on the account chart. */
   dateHref?: (date: string) => string;
@@ -49,6 +56,7 @@ export function ValueChart({
   const tooltipRef = useRef<HTMLDivElement>(null);
   const [choice, setChoice] = useState<number | null>(null);
   const [shown, setShown] = useState(false);
+  const [open, setOpen] = useState(false);
   // Focus that follows a pointer going down keeps the day it chose; focus from the keyboard chooses the last day.
   const pointing = useRef(false);
   const last = points.length - 1;
@@ -118,198 +126,234 @@ export function ValueChart({
   });
 
   return (
-    <figure className="flex flex-col gap-2">
-      <div
-        ref={plotRef}
-        role="slider"
-        tabIndex={0}
-        aria-label={title}
-        aria-valuemin={0}
-        aria-valuemax={last}
-        aria-valuenow={chosen}
-        aria-valuetext={label(day)}
-        className="relative w-full touch-pan-y rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
-        onFocus={() => {
-          if (!pointing.current) {
-            choose(last);
-          }
-          pointing.current = false;
-        }}
-        onBlur={() => setShown(false)}
-        onKeyDown={onKeyDown}
-        onPointerDown={(event) => {
-          pointing.current = true;
-          choose(nearest(event));
-        }}
-        onPointerUp={() => {
-          pointing.current = false;
-        }}
-        onPointerMove={(event) => choose(nearest(event))}
-        onPointerLeave={(event) => {
-          if (event.pointerType === "mouse") {
-            setShown(false);
-          }
-        }}
-      >
-        <svg aria-hidden="true" width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block">
-          <g data-slot="plot-text" fontSize={12} className="fill-muted-foreground tabular-nums">
-            {plot.valueLabels.map((tick) => (
-              <text key={tick.label} data-slot="value-label" x={plot.left - 8} y={tick.y + 4} textAnchor="end">
-                {tick.label}
-              </text>
-            ))}
-            {plot.timeTicks.map((tick) => (
-              <text key={tick.date} data-slot="time-label" x={tick.x} y={height - 6} textAnchor={tick.anchor}>
-                {tick.label}
-              </text>
-            ))}
-          </g>
-          {plot.gridLines.map((y) => (
-            <line
-              key={y}
-              data-slot="grid-line"
-              x1={plot.left}
-              x2={plot.right}
-              y1={y}
-              y2={y}
-              className="stroke-border"
-              shapeRendering="crispEdges"
-            />
-          ))}
-          {plot.axisLines.map((y) => (
-            <line
-              key={y}
-              data-slot="axis-line"
-              x1={plot.left}
-              x2={plot.right}
-              y1={y}
-              y2={y}
-              className="stroke-chart-axis"
-              shapeRendering="crispEdges"
-            />
-          ))}
-          {plot.timeTicks.map((tick) => (
-            <line
-              key={tick.date}
-              data-slot="time-mark"
-              x1={tick.x}
-              x2={tick.x}
-              y1={plot.bottom}
-              y2={plot.bottom + 4}
-              className="stroke-chart-axis"
-              shapeRendering="crispEdges"
-            />
-          ))}
-          <clipPath id={clipId}>
-            <rect x={0} y={plot.top} width={width} height={plot.bottom - plot.top} />
-          </clipPath>
-          <g clipPath={`url(#${clipId})`}>
-            {plot.stretches.map((stretch) => (
-              <path
-                key={stretch.from}
-                data-slot="stretch"
-                data-from={stretch.from}
-                data-to={stretch.to}
-                data-dashed={stretch.dashed ? "true" : "false"}
-                d={stretch.path}
-                fill="none"
-                className="stroke-chart-1"
-                strokeWidth={2}
-                strokeLinejoin="round"
-                strokeLinecap={stretch.dashed ? "butt" : "round"}
-                strokeDasharray={stretch.dashed ? "4 3" : undefined}
-              />
-            ))}
-          </g>
-          {plot.markers.map((marker) => (
-            <circle
-              key={marker.date}
-              data-slot="marker"
-              data-date={marker.date}
-              data-kind={marker.kind}
-              cx={marker.cx}
-              cy={marker.cy}
-              r={4}
-              strokeWidth={2}
-              className={marker.kind === "incomplete" ? "fill-card stroke-chart-1" : "fill-chart-1 stroke-card"}
-            />
-          ))}
-          {shown ? (
-            <>
+    <Card>
+      {header === "keyFigure" ? (
+        <CardContent>
+          <KeyFigure
+            label={`Value on ${points[last].date}`}
+            value={formatMoney(points[last].value, currency, decimalPlaces)}
+          >
+            <ChangeLine points={points} currency={currency} decimalPlaces={decimalPlaces} />
+          </KeyFigure>
+        </CardContent>
+      ) : header === "change" && points.length > 1 ? (
+        <CardContent>
+          <ChangeLine points={points} currency={currency} decimalPlaces={decimalPlaces} />
+        </CardContent>
+      ) : null}
+      <CardContent>
+        <div
+          ref={plotRef}
+          role="slider"
+          tabIndex={0}
+          aria-label={title}
+          aria-valuemin={0}
+          aria-valuemax={last}
+          aria-valuenow={chosen}
+          aria-valuetext={label(day)}
+          className="relative w-full touch-pan-y rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
+          onFocus={() => {
+            if (!pointing.current) {
+              choose(last);
+            }
+            pointing.current = false;
+          }}
+          onBlur={() => setShown(false)}
+          onKeyDown={onKeyDown}
+          onPointerDown={(event) => {
+            pointing.current = true;
+            choose(nearest(event));
+          }}
+          onPointerUp={() => {
+            pointing.current = false;
+          }}
+          onPointerMove={(event) => choose(nearest(event))}
+          onPointerLeave={(event) => {
+            if (event.pointerType === "mouse") {
+              setShown(false);
+            }
+          }}
+        >
+          <svg aria-hidden="true" width={width} height={height} viewBox={`0 0 ${width} ${height}`} className="block">
+            <g data-slot="plot-text" fontSize={12} className="fill-muted-foreground tabular-nums">
+              {plot.valueLabels.map((tick) => (
+                <text key={tick.label} data-slot="value-label" x={plot.left - 8} y={tick.y + 4} textAnchor="end">
+                  {tick.label}
+                </text>
+              ))}
+              {plot.timeTicks.map((tick) => (
+                <text key={tick.date} data-slot="time-label" x={tick.x} y={height - 6} textAnchor={tick.anchor}>
+                  {tick.label}
+                </text>
+              ))}
+            </g>
+            {plot.gridLines.map((y) => (
               <line
-                data-slot="guide"
-                x1={plot.x(day.date)}
-                x2={plot.x(day.date)}
-                y1={plot.top}
-                y2={plot.bottom}
-                className="stroke-muted-foreground"
-                strokeOpacity={0.5}
+                key={y}
+                data-slot="grid-line"
+                x1={plot.left}
+                x2={plot.right}
+                y1={y}
+                y2={y}
+                className="stroke-border"
                 shapeRendering="crispEdges"
               />
-              <circle
-                data-slot="chosen"
-                data-kind={day.incomplete ? "incomplete" : "complete"}
-                cx={plot.x(day.date)}
-                cy={plot.y(day.value)}
-                r={5}
-                strokeWidth={2}
-                className={day.incomplete ? "fill-card stroke-chart-1" : "fill-chart-1 stroke-card"}
-              />
-            </>
-          ) : null}
-        </svg>
-        {shown ? (
-          <div
-            ref={tooltipRef}
-            data-slot="tooltip"
-            aria-hidden="true"
-            className="pointer-events-none absolute top-0 left-0 z-10 max-w-[260px] rounded-[6px] border border-border bg-popover px-2.5 py-2 text-popover-foreground shadow-md"
-          >
-            <div className="text-sm font-semibold tabular-nums">{formatMoney(day.value, currency, decimalPlaces)}</div>
-            <div className="text-xs text-muted-foreground">{day.date}</div>
-            {day.incomplete ? (
-              <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
-                <HollowMarker className="mt-[3px] shrink-0" />
-                <span>{day.incomplete}</span>
-              </div>
-            ) : first.incomplete ? null : (
-              <div className="text-xs text-muted-foreground tabular-nums">
-                {changeText(changeParts(day.value, first.value, first.date, currency, decimalPlaces))}
-              </div>
-            )}
-          </div>
-        ) : null}
-      </div>
-      <details>
-        <summary className="cursor-pointer text-sm">Show figures</summary>
-        <Table aria-label={title}>
-          <TableHeader>
-            <TableRow>
-              <TableHead>Date</TableHead>
-              <TableHead>Total</TableHead>
-              <TableHead>Note</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {points.map((point) => (
-              <TableRow key={point.date}>
-                <TableCell>
-                  {dateHref ? (
-                    <Link to={dateHref(point.date)} className="underline underline-offset-4">
-                      {point.date}
-                    </Link>
-                  ) : (
-                    point.date
-                  )}
-                </TableCell>
-                <TableCell>{formatMoney(point.value, currency, decimalPlaces)}</TableCell>
-                <TableCell>{point.incomplete ?? ""}</TableCell>
-              </TableRow>
             ))}
-          </TableBody>
-        </Table>
-      </details>
-    </figure>
+            {plot.axisLines.map((y) => (
+              <line
+                key={y}
+                data-slot="axis-line"
+                x1={plot.left}
+                x2={plot.right}
+                y1={y}
+                y2={y}
+                className="stroke-chart-axis"
+                shapeRendering="crispEdges"
+              />
+            ))}
+            {plot.timeTicks.map((tick) => (
+              <line
+                key={tick.date}
+                data-slot="time-mark"
+                x1={tick.x}
+                x2={tick.x}
+                y1={plot.bottom}
+                y2={plot.bottom + 4}
+                className="stroke-chart-axis"
+                shapeRendering="crispEdges"
+              />
+            ))}
+            <clipPath id={clipId}>
+              <rect x={0} y={plot.top} width={width} height={plot.bottom - plot.top} />
+            </clipPath>
+            <g clipPath={`url(#${clipId})`}>
+              {plot.stretches.map((stretch) => (
+                <path
+                  key={stretch.from}
+                  data-slot="stretch"
+                  data-from={stretch.from}
+                  data-to={stretch.to}
+                  data-dashed={stretch.dashed ? "true" : "false"}
+                  d={stretch.path}
+                  fill="none"
+                  className="stroke-chart-1"
+                  strokeWidth={2}
+                  strokeLinejoin="round"
+                  strokeLinecap={stretch.dashed ? "butt" : "round"}
+                  strokeDasharray={stretch.dashed ? "4 3" : undefined}
+                />
+              ))}
+            </g>
+            {plot.markers.map((marker) => (
+              <circle
+                key={marker.date}
+                data-slot="marker"
+                data-date={marker.date}
+                data-kind={marker.kind}
+                cx={marker.cx}
+                cy={marker.cy}
+                r={4}
+                strokeWidth={2}
+                className={marker.kind === "incomplete" ? "fill-card stroke-chart-1" : "fill-chart-1 stroke-card"}
+              />
+            ))}
+            {shown ? (
+              <>
+                <line
+                  data-slot="guide"
+                  x1={plot.x(day.date)}
+                  x2={plot.x(day.date)}
+                  y1={plot.top}
+                  y2={plot.bottom}
+                  className="stroke-muted-foreground"
+                  strokeOpacity={0.5}
+                  shapeRendering="crispEdges"
+                />
+                <circle
+                  data-slot="chosen"
+                  data-kind={day.incomplete ? "incomplete" : "complete"}
+                  cx={plot.x(day.date)}
+                  cy={plot.y(day.value)}
+                  r={5}
+                  strokeWidth={2}
+                  className={day.incomplete ? "fill-card stroke-chart-1" : "fill-chart-1 stroke-card"}
+                />
+              </>
+            ) : null}
+          </svg>
+          {shown ? (
+            <div
+              ref={tooltipRef}
+              data-slot="tooltip"
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 left-0 z-10 max-w-[260px] rounded-[6px] border border-border bg-popover px-2.5 py-2 text-popover-foreground shadow-md"
+            >
+              <div className="text-sm font-semibold tabular-nums">
+                {formatMoney(day.value, currency, decimalPlaces)}
+              </div>
+              <div className="text-xs text-muted-foreground">{day.date}</div>
+              {day.incomplete ? (
+                <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
+                  <HollowMarker className="mt-[3px] shrink-0" />
+                  <span>{day.incomplete}</span>
+                </div>
+              ) : first.incomplete ? null : (
+                <div className="text-xs text-muted-foreground tabular-nums">
+                  {changeText(changeParts(day.value, first.value, first.date, currency, decimalPlaces))}
+                </div>
+              )}
+            </div>
+          ) : null}
+        </div>
+      </CardContent>
+      <CardContent className="flex flex-wrap items-center justify-between gap-3">
+        {points.some((point) => point.incomplete) ? (
+          <span data-slot="chart-legend" className="flex items-center gap-1.5 text-xs text-muted-foreground">
+            <svg aria-hidden="true" width={22} height={10} className="shrink-0">
+              <line x1={1} x2={21} y1={5} y2={5} strokeWidth={2} strokeDasharray="4 3" className="stroke-chart-1" />
+              <circle cx={11} cy={5} r={3.5} strokeWidth={2} className="fill-card stroke-chart-1" />
+            </svg>
+            {legend}
+          </span>
+        ) : (
+          <span />
+        )}
+        <Button type="button" variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
+          {open ? "Hide figures" : "Show figures"}
+          <ChevronDownIcon data-icon="inline-end" aria-hidden="true" className={open ? "rotate-180" : undefined} />
+        </Button>
+      </CardContent>
+      {open ? (
+        <CardContent>
+          <Table aria-label={title}>
+            <TableHeader>
+              <TableRow>
+                <TableHead>Date</TableHead>
+                <TableHead>Total</TableHead>
+                <TableHead>Note</TableHead>
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {points.map((point) => (
+                <TableRow key={point.date}>
+                  <TableCell>
+                    {dateHref ? (
+                      <Link to={dateHref(point.date)} className="underline underline-offset-4">
+                        {point.date}
+                      </Link>
+                    ) : (
+                      point.date
+                    )}
+                  </TableCell>
+                  <TableCell>{formatMoney(point.value, currency, decimalPlaces)}</TableCell>
+                  <TableCell>{point.incomplete ?? ""}</TableCell>
+                </TableRow>
+              ))}
+            </TableBody>
+          </Table>
+        </CardContent>
+      ) : null}
+    </Card>
   );
 }
 
@@ -362,4 +406,43 @@ function placeTooltip(tooltip: HTMLElement, plot: Plot, x: number, y: number) {
   const top = y > (plot.top + plot.bottom) / 2 ? plot.top : plot.bottom - height;
   tooltip.style.left = `${Math.max(plot.left, left)}px`;
   tooltip.style.top = `${top}px`;
+}
+
+/**
+ * adviser-portal-chart-look "The header": the last value less the first, after its triangle, or why no change is
+ * shown. A chart of one day has none.
+ */
+function ChangeLine({
+  points,
+  currency,
+  decimalPlaces,
+}: {
+  points: ChartPoint[];
+  currency: string;
+  decimalPlaces?: number;
+}) {
+  if (points.length < 2) {
+    return null;
+  }
+  const first = points[0];
+  const last = points[points.length - 1];
+  const incomplete = [first, last].filter((point) => point.incomplete).map((point) => point.date);
+  if (incomplete.length > 0) {
+    return (
+      <p data-slot="change-line" className="text-[13px] text-muted-foreground tabular-nums">
+        {incomplete.length === 2
+          ? `No change shown: ${incomplete[0]} and ${incomplete[1]} are incomplete.`
+          : `No change shown: ${incomplete[0]} is incomplete.`}
+      </p>
+    );
+  }
+  const parts: ChangeParts = changeParts(last.value, first.value, first.date, currency, decimalPlaces);
+  return (
+    <p data-slot="change-line" className="text-[13px] text-muted-foreground tabular-nums">
+      {parts.triangle ? <span aria-hidden="true">{parts.triangle} </span> : null}
+      {parts.amount ? <span className="font-semibold text-foreground">{parts.amount}</span> : null}
+      {parts.amount ? " " : null}
+      {parts.since}
+    </p>
+  );
 }
