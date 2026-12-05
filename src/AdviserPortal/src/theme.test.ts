@@ -107,6 +107,12 @@ describe("theme tokens", () => {
     expect(theme.get("--color-chart-axis")).toBe("var(--chart-axis)");
   });
 
+  it("gives the reference line and the flow mark of a chart a value in each set, named in @theme (adviser-portal-performance RT19)", () => {
+    expect(sets.light.get("--chart-ref")).toBe("#7B8594");
+    expect(sets.dark.get("--chart-ref")).toBe("#7C879A");
+    expect(theme.get("--color-chart-ref")).toBe("var(--chart-ref)");
+  });
+
   it("keeps the third to fifth chart colours (VL1)", () => {
     for (const tokens of Object.values(sets)) {
       expect(tokens.get("--chart-3")).toBe("oklch(0.439 0 0)");

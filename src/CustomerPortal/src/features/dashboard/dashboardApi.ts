@@ -19,19 +19,6 @@ export type FoldLine = {
 /** The per-currency net of now in the Tenant's reporting currency (valuation-history R14). */
 export type FoldedTotal = { currency: string; total: number; complete: boolean; currencies: FoldLine[] };
 
-/** One day of the series of what the platform holds for the Customer (valuation-history R12). */
-export type FundsDay = {
-  date: string;
-  currencies: FoldLine[];
-  total: number;
-  complete: boolean;
-  accounts: number;
-  incompleteAccounts: number;
-  missingAccounts: number;
-};
-
-export type FundsUnderManagement = { reportingCurrency: string; from: string; to: string; days: FundsDay[] };
-
 /** The fold of a top holding's market value (net-worth-breakdown-fold R8); `value` is in the reporting currency. */
 export type HoldingFold = {
   status: FoldLine["status"];
@@ -63,11 +50,6 @@ export type NetWorth = {
 
 export const dashboardApi = api.injectEndpoints({
   endpoints: (builder) => ({
-    /** C45: the self scope, `from` only; `to` is the last final day. */
-    getFundsUnderManagement: builder.query<FundsUnderManagement, string>({
-      query: (from) => `/net-worth/funds-under-management?from=${from}`,
-      providesTags: ["NetWorth"],
-    }),
     getCustomerNetWorth: builder.query<NetWorth, string>({
       query: (id) => `/users/customers/${id}/net-worth`,
       providesTags: ["NetWorth"],
@@ -75,4 +57,4 @@ export const dashboardApi = api.injectEndpoints({
   }),
 });
 
-export const { useGetCustomerNetWorthQuery, useGetFundsUnderManagementQuery } = dashboardApi;
+export const { useGetCustomerNetWorthQuery } = dashboardApi;

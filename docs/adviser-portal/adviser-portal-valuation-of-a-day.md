@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-11-30
-updated: 2026-12-04
+updated: 2026-12-06
 related:
   - README.md
   - frontend-conventions.md
@@ -267,7 +267,7 @@ The page of a day shows the account name as a link back to `/accounts/:id`, with
 | VD11 | A line whose `quantity` differs from `ledgerQuantity` shows `quantity` with the ledger quantity and the sentence under it. A line whose two quantities are equal shows one figure. |
 | VD12 | `costStatus` `Known` shows the cost and the average cost, and the unrealised gain when it is set: a `StalePrice` line shows its cost and average cost with "—" for the gain, and a loss has a minus sign. `WalkFault` shows "Not known" and two "—", with the note that names the symbols. `NotRecorded` shows "Not stored" and two "—", with the note and its link. A cost that is not known does not change the totals or the sentence of VD8. |
 | VD13 | Under a table with at least one line the page says that cost, average cost and unrealised gain are in the quote currency, are not converted into the Account's currency and have no total. The page shows no sum of cost or of gain. |
-| VD14 | In the "Show figures" table of the chart of D109 each date links to `/accounts/:id/valuation?date=<date>`. |
+| VD14 | In the "Show figures" table of the chart of D109 each date links to `/accounts/:id/valuation?date=<date>`: in the section "Value and return" of a Custodial account ([adviser-portal-performance.md](adviser-portal-performance.md) RT9) and in the chart of an External account. |
 | VD15 | The valuation read is asked again when the page opens and when the day changes. Every call goes through the BFF `/api` prefix. |
 
 ---
@@ -369,3 +369,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Section |
 | --- | --- | --- |
 | 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | VD1, VD2: "Value on a day" is the tab Valuation of the account page, under the header of the account |
+| 2026-12-06 | [adviser-portal-performance](adviser-portal-performance.md) | VD14: the figures table of the section "Value and return" links its dates too |

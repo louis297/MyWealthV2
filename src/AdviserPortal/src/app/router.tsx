@@ -20,6 +20,7 @@ import {
   CustomerReportsTab,
   CustomerTaxTab,
 } from "@/features/customers/CustomerDetailPage";
+import { CustomerPerformanceTab } from "@/features/customers/CustomerPerformanceTab";
 import { CustomersListPage } from "@/features/customers/CustomersListPage";
 import { EditCustomerPage } from "@/features/customers/EditCustomerPage";
 import { DashboardPage } from "@/features/dashboard/DashboardPage";
@@ -378,6 +379,7 @@ export const appRoutes: RouteObject[] = [
                 element: <CustomerDetailPage />,
                 children: [
                   { index: true, element: <CustomerAccountsTab /> },
+                  { path: "performance", element: <CustomerPerformanceTab /> },
                   { path: "tax", element: <CustomerTaxTab /> },
                   { path: "bank-accounts", element: <CustomerBankAccountsTab /> },
                   { path: "reports", element: <CustomerReportsTab /> },

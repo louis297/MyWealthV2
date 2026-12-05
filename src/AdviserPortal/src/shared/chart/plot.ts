@@ -1,10 +1,29 @@
-import { dayNumber, labelCharWidth, moneyTickLabels, timeTicks, type TimeTick, valueAxis } from "@/shared/chart/ticks";
+import {
+  dayNumber,
+  labelCharWidth,
+  moneyTickLabels,
+  percentTickLabels,
+  timeTicks,
+  type TimeTick,
+  valueAxis,
+} from "@/shared/chart/ticks";
 
 // adviser-portal-chart-look "The parts of a chart" and "Marks": where each part of the plot of a line chart is drawn.
 // Pure, so that it needs no layout and a test can give it a width.
 
-/** A day of a line chart, and whether it is incomplete. */
-export type PlotDay = { date: string; value: number; incomplete: boolean };
+/** A day of a line chart, whether it is incomplete, and the value of its reference line. */
+export type PlotDay = {
+  date: string;
+  value: number;
+  incomplete: boolean;
+  reference?: number | null;
+  flows?: { in: boolean; out: boolean };
+  /** On a chart of a return: the stretch to this day crosses days with no return, and is dashed. */
+  bridgedBefore?: boolean;
+};
+
+/** adviser-portal-performance RT5: a flow mark, a triangle in the flow row under the axis line. */
+export type FlowMark = { date: string; direction: "in" | "out"; points: string };
 
 /** A stretch of the line between two days, dashed when it starts or ends on an incomplete day. */
 export type Stretch = {
@@ -36,6 +55,10 @@ export type Plot = {
   axisLines: number[];
   timeTicks: TimeTick[];
   stretches: Stretch[];
+  /** The flow marks, in the order of their days, money in first on a day with both. */
+  flowMarks: FlowMark[];
+  /** The path of the reference line as steps, or null when a day has no reference value or the chart has one day. */
+  reference: string | null;
   markers: Marker[];
   x: (date: string) => number;
   /** The y of a value, kept inside the plot: a value outside the axis is on that edge. */
@@ -46,20 +69,41 @@ export const defaultPlotWidth = 640;
 const top = 8;
 const rightRoom = 12;
 const timeAxisHeight = 24;
+/** The time axis of a chart with a flow row: the row is 10 px high, from 4 px under the axis line. */
+const timeAxisWithFlowRow = 34;
+const flowRowGap = 4;
+const flowMarkWidth = 8;
+const flowMarkHeight = 6;
+const flowRowHeight = 10;
 const labelGap = 8;
 
 /**
  * `labelWidth` is the width of the longest label of the value axis as the browser draws it; without it the width is
  * reckoned at 7 px a character.
  */
-export function layoutPlot(days: PlotDay[], width: number, height: number, labelWidth?: number): Plot {
-  const values = days.map((day) => day.value);
-  const includesZero = Math.min(...values) < 0 && Math.max(...values) > 0;
-  const axis = valueAxis(days, includesZero);
-  const labels = moneyTickLabels(axis);
+export function layoutPlot(
+  days: PlotDay[],
+  width: number,
+  height: number,
+  labelWidth?: number,
+  kind: "money" | "return" = "money",
+): Plot {
+  // adviser-portal-performance RT4: a reference line is drawn when every day has a value of it, and counts for the axis.
+  const references =
+    days.length > 1 && days.every((day) => day.reference !== undefined && day.reference !== null)
+      ? days.map((day) => day.reference as number)
+      : null;
+  const values = [...days.map((day) => day.value), ...(references ?? [])];
+  // A chart of a return includes 0; a chart of money only when its values are on both sides of it.
+  const includesZero = kind === "return" || (Math.min(...values) < 0 && Math.max(...values) > 0);
+  // With fewer than two complete days every day counts (chart look "Incomplete days"), and the reference line with them.
+  const counted = days.filter((day) => !day.incomplete).length >= 2 ? days : days.map((day) => ({ value: day.value }));
+  const axis = valueAxis([...counted, ...(references ?? []).map((value) => ({ value }))], includesZero);
+  const labels = kind === "return" ? percentTickLabels(axis) : moneyTickLabels(axis);
   const left = (labelWidth ?? Math.max(...labels.map((label) => label.length)) * labelCharWidth) + labelGap;
   const right = width - rightRoom;
-  const bottom = height - timeAxisHeight;
+  const hasFlowRow = days.some((day) => day.flows?.in || day.flows?.out);
+  const bottom = height - (hasFlowRow ? timeAxisWithFlowRow : timeAxisHeight);
   const low = axis.ticks[0];
   const high = axis.ticks[axis.ticks.length - 1];
 
@@ -77,7 +121,7 @@ export function layoutPlot(days: PlotDay[], width: number, height: number, label
 
   const stretches: Stretch[] = [];
   for (let index = 0; index + 1 < days.length; index++) {
-    const dashed = days[index].incomplete || days[index + 1].incomplete;
+    const dashed = days[index].incomplete || days[index + 1].incomplete || Boolean(days[index + 1].bridgedBefore);
     const previous = stretches[stretches.length - 1];
     const point = `${x(days[index + 1].date).toFixed(2)},${raw(days[index + 1].value).toFixed(2)}`;
     if (previous && previous.dashed === dashed) {
@@ -92,6 +136,35 @@ export function layoutPlot(days: PlotDay[], width: number, height: number, label
       });
     }
   }
+
+  // A reference series of amounts that change on a few days is drawn as steps: it changes on the day itself.
+  const reference = references
+    ? references.reduce(
+        (path, value, index) =>
+          index === 0
+            ? `M${x(days[0].date).toFixed(2)},${raw(value).toFixed(2)}`
+            : `${path} H${x(days[index].date).toFixed(2)} V${raw(value).toFixed(2)}`,
+        "",
+      )
+    : null;
+
+  const rowTop = bottom + flowRowGap + (flowRowHeight - flowMarkHeight) / 2;
+  const rowBottom = rowTop + flowMarkHeight;
+  const triangle = (cx: number, direction: FlowMark["direction"]) => {
+    const [apex, base] = direction === "in" ? [rowTop, rowBottom] : [rowBottom, rowTop];
+    const half = flowMarkWidth / 2;
+    return `${cx.toFixed(2)},${apex} ${(cx - half).toFixed(2)},${base} ${(cx + half).toFixed(2)},${base}`;
+  };
+  const flowMarks: FlowMark[] = days.flatMap((day) => {
+    const directions = (["in", "out"] as const).filter((direction) => day.flows?.[direction]);
+    // Two marks of one day side by side, 1 px apart, money in first.
+    const offset = directions.length === 2 ? (flowMarkWidth + 1) / 2 : 0;
+    return directions.map((direction, index) => ({
+      date: day.date,
+      direction,
+      points: triangle(x(day.date) + (index === 0 ? -offset : offset), direction),
+    }));
+  });
 
   const marker = (day: PlotDay, kind: Marker["kind"]): Marker => ({
     date: day.date,
@@ -132,6 +205,8 @@ export function layoutPlot(days: PlotDay[], width: number, height: number, label
     axisLines,
     timeTicks: timeTicks(days[0].date, days[last].date, x, width),
     stretches,
+    flowMarks,
+    reference,
     markers,
     x,
     y,

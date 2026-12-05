@@ -46,6 +46,9 @@ related:
   - ../features/advisory-fee-collection.md
   - ../features/advisory-fee-at-closure.md
   - customer-portal-look.md
+  - customer-portal-performance.md
+  - ../features/account-performance.md
+  - ../features/customer-performance.md
   - ../features/net-worth-breakdown-fold.md
 ---
 
@@ -81,8 +84,8 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 
 - Role-filtered shell. Default home = `/dashboard`.
 - Profile: `PUT /users/me`, `PUT /users/me/password`.
-- Dashboard: own current net worth: a net worth card with the total in the reporting currency and its two parts, held on platform and held elsewhere; By currency, Top holdings and By account type, each with a value in the reporting currency. Reuse `GET /users/customers/{id}/net-worth` or `GET /net-worth` (self). See [Look](#look).
-- Accounts: list of own accounts (`GET /accounts`). Detail (`GET /accounts/{id}`) shows cash balance, holdings (`GET /accounts/{id}/holdings`), and activity (`GET /transactions?accountId=`).
+- Dashboard: own current net worth: a net worth card with the total in the reporting currency and its two parts, held on platform and held elsewhere; By currency, Top holdings and By account type, each with a value in the reporting currency. Reuse `GET /users/customers/{id}/net-worth` or `GET /net-worth` (self). See [Look](#look). Under the net worth card, the value of the accounts held on the platform over a period, with the return of that period. See [Performance pages](#performance-pages).
+- Accounts: list of own accounts (`GET /accounts`). Detail (`GET /accounts/{id}`) shows cash balance, holdings (`GET /accounts/{id}/holdings`), and activity (`GET /transactions?accountId=`). An account held on the platform also shows its value over a period, with the return of that period. See [Performance pages](#performance-pages).
 - Advisory fee on the page of an account held on the platform: the fee owed in the cash figures, the rates now and later, the fee so far, the charges, the activity row of a fee and the fee an account closure took. See [Advisory fees](#advisory-fees).
 - Value on a day: the cash, each holding with its price, value, cost, average cost and gain or loss, and the total of one day of an own account. See [Value on a day](#value-on-a-day).
 - Reports: list Customer-scoped reports granted to the tenant and active (`GET /reports?scope=Customer`). Generate now (`POST /reports/request` with `customerId` = self). History of own executions (`GET /reports/executions?scope=Customer`). Download PDF when status is `Succeeded`. Poll until terminal. No SignalR.
@@ -99,7 +102,7 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 - Book-scoped reports.
 - Report schedules (create / edit / disable).
 - Catalog or tenant-grant management.
-- Historical comparison, live vendor prices. The charts and the folded total are [Valuation history](#valuation-history).
+- Historical comparison, live vendor prices. The charts and the folded total are [Valuation history](#valuation-history), and the returns [Performance pages](#performance-pages).
 - SystemAdmin screens.
 - Shared BFF with the Adviser Portal.
 
@@ -111,9 +114,9 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 | --- | --- | --- |
 | `/bff/login` | BFF, not React | Challenge. `returnUrl` is an in-app path. |
 | `/` | Customer | Redirect `/dashboard`. |
-| `/dashboard` | Customer | Own net worth: the net worth card with its two parts, the chart of C45, By currency and Top holdings side by side, and By account type ([customer-portal-look](customer-portal-look.md), "The Dashboard"). Top holdings in the order sent, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11). |
+| `/dashboard` | Customer | Own net worth: the net worth card with its two parts, the chart of C45 with "Your return" under it ([customer-portal-performance](customer-portal-performance.md) C92, C93), By currency and Top holdings side by side, and By account type ([customer-portal-look](customer-portal-look.md), "The Dashboard"). Top holdings in the order sent, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11). |
 | `/accounts` | Customer | List of own accounts. |
-| `/accounts/:id` | Customer | Read-only detail: cash balance, holdings, activity, and on an account held on the platform the advisory fee ([Advisory fees](#advisory-fees)). Activity shows the amount of the cash leg on this account (the sum of its `Principal` and `Fee` legs when a trade has a fee, [features/trade-fees.md](../features/trade-fees.md) R22). An `InternalTransfer` is labelled "Transfer"; no counterparty is shown ([internal-transfers](../features/internal-transfers.md) §9). An `FxConversion` is labelled "Currency exchange" on each of the Customer's two Accounts, with that Account's leg and the rate line ([fx-conversions](../features/fx-conversions.md) §9). |
+| `/accounts/:id` | Customer | Read-only detail: cash balance, holdings, activity, and on an account held on the platform the advisory fee ([Advisory fees](#advisory-fees)) and the section "Value and return" ([Performance pages](#performance-pages)). Activity shows the amount of the cash leg on this account (the sum of its `Principal` and `Fee` legs when a trade has a fee, [features/trade-fees.md](../features/trade-fees.md) R22). An `InternalTransfer` is labelled "Transfer"; no counterparty is shown ([internal-transfers](../features/internal-transfers.md) §9). An `FxConversion` is labelled "Currency exchange" on each of the Customer's two Accounts, with that Account's leg and the rate line ([fx-conversions](../features/fx-conversions.md) §9). |
 | `/accounts/:id/valuation` | Customer | Read only: the value of one day of an own account. Query `date` (`yyyy-MM-dd`). See [Value on a day](#value-on-a-day). |
 | `/reports` | Customer | Customer-scoped reports: list, generate, history, download. |
 | `/profile` | Customer | Name + password. |
@@ -158,6 +161,7 @@ All routes are under `/api`. Policy and self-scope are enforced by the backend.
 | `PUT /users/me` | Profile name | |
 | `PUT /users/me/password` | Profile password | Then clear session and re-authorize. |
 | `GET /net-worth` or `GET /users/customers/{id}/net-worth` | Dashboard | Self only. Prefer the customer route with the id from `/users/me`. |
+| `GET /users/customers/{id}/performance?from=` | Dashboard, the card "Held on platform over time" | Self only, `id` from `/users/me`. The chart and "Your return" (C92, C93). No `to`; no `from` for "Since the first day". |
 | `GET /accounts` | Accounts list | Own accounts. Optional `enabledOnly`, `type`, `search`. |
 | `GET /accounts/{id}` | Account detail | Own account or 404. |
 | `GET /accounts/{id}/holdings` | Account detail | Own account or 404. |
@@ -166,6 +170,8 @@ All routes are under `/api`. Policy and self-scope are enforced by the backend.
 | `GET /accounts/{id}/advisory-fee-schedule` | Account detail, an Open account held on the platform that is not being closed | Own account or 404. The rates now and later (C62). |
 | `GET /accounts/{id}/advisory-fee-charges?page=&pageSize=12` | Account detail, an account held on the platform whose `advisoryFeeAccruedThrough` is set | Own account or 404. The charges (C64). |
 | `GET /accounts/{id}/closures/{closureId}` | Account detail, an account whose item has a `closure` that is `InProgress` or `Completed` | Own account or 404. The advisory fee a closure took and waived (C66). |
+| `GET /accounts/{id}/performance?from=` | Account detail, an account held on the platform whose `valuedThrough` is set | Own account or 404. The chart and "Your return" (C89–C91). No `to`; no `from` for "Since the first day". |
+| `GET /accounts/{id}/valuations?from=&to=&pageSize=100` | Account detail, an account held elsewhere whose `valuedThrough` is set | Own account or 404. The chart of C59. |
 | `GET /accounts/{id}/valuations/{date}` | Value on a day | The stored valuation of a stored day of an account of either custody mode. Own account or 404; a day not stored → 404. |
 | `GET /accounts/{id}/valuation?date=` | Value on a day | Every other day, and a stored day that answers 404. Own account or 404. |
 | `GET /users/customers/{id}/tax-years/{taxYear}` | Reports page, the tax year form | Self only; the latest tax year of the form, read once. The close date for C60. |
@@ -414,13 +420,13 @@ Field rules: [dividends](../features/dividends.md). No new BFF prefix: `dividend
 
 ### Valuation history
 
-Field rules: [valuation-history](../features/valuation-history.md). No new BFF prefix: `GET /net-worth/funds-under-management` (self scope) and `GET /accounts/{id}/valuations` are under the existing `/net-worth` and `/accounts` prefixes, and `folded` comes with the net-worth read. The charts are plain SVG with no chart library, with a hollow marker on an incomplete day, the date and total on hover or focus, and a "Show figures" table under each chart.
+Field rules: [valuation-history](../features/valuation-history.md). No new BFF prefix: `GET /accounts/{id}/valuations` is under the existing `/accounts` prefix, and `folded` comes with the net-worth read. Since [customer-portal-performance](customer-portal-performance.md) the two charts of a Custodial account are drawn from the performance reads, and the portal no longer calls `GET /net-worth/funds-under-management`; the valuations call draws the chart of an account held elsewhere (C59). The charts are plain SVG with no chart library, with a hollow marker on an incomplete day, the date and total on hover or focus, and a "Show figures" table under each chart.
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
-| C45 | Customer with a Custodial account | Dashboard | Under the net worth card (C76), in a card of its own (C78), a chart "Held on platform over time" from `GET /net-worth/funds-under-management` (self scope), 90 days, with the choice of 1 year. Above it: "In <reportingCurrency>, at each day's exchange rate. The latest two days are added once their prices are final." An incomplete day's point says "Some holdings could not be valued on this day." No Custodial account in the range → the chart is not shown. External accounts are not in it, and the "Held elsewhere" note (C14) is not repeated. |
+| C45 | Customer with a Custodial account | Dashboard | Under the net worth card (C76), in a card of its own (C78), a chart "Held on platform over time" from the `days` of `GET /users/customers/{id}/performance` (self), with a choice of four periods, "90 days", "This year", "1 year" and "Since the first day", opened on "Since the first day" ([customer-portal-performance](customer-portal-performance.md) C92). Above it: "In <reportingCurrency>, at each day's exchange rate. The latest two days are added once their prices are final." An incomplete day's point says "Some holdings could not be valued on this day." The text of a day names its money in and out (C90). Under the chart, in the card, "Your return" (C93). No account held on the platform, or none valued yet → the card is not shown (C96). External accounts are not in it, and the "Held elsewhere" note (C14) is not repeated. |
 | C46 | Customer | Dashboard | `folded.total` is the key figure "Your net worth" of the net worth card, with "In <folded.currency>, at today's exchange rates." under it and "Not counted: <currency> (<reason>)" when a line is not folded (C76). With one currency only, which is the reporting currency, the note about exchange rates is not shown (C82). There is no line "Total in …". |
-| C47 | Customer with a Custodial account | Account page | The chart of D109, with the Customer's words for an incomplete day ("Some holdings could not be valued on this day.") and "Not valued yet. The first value appears two days after the account was opened." An External account: C59. Each date of the "Show figures" table links to that day (C53). |
+| C47 | Customer with a Custodial account | Account page | The section "Value and return" of [customer-portal-performance](customer-portal-performance.md) (C89–C91): a choice of four periods, opened on "90 days"; the chart of the value of each day from `GET /accounts/{id}/performance`, in the form this portal's chart has, with the Customer's words for an incomplete day ("Some holdings could not be valued on this day.") and the money in and out of a day in its text; and the card "Your return". With `valuedThrough` `null`: "Not valued yet. The first value appears two days after the account was opened." An External account: C59. Each date of the "Show figures" table links to that day (C53). |
 
 ---
 
@@ -470,7 +476,7 @@ Page scope, field bindings and the Adviser's words: [adviser-portal-closed-day-v
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
-| C59 | A Customer with an External account whose `valuedThrough` is set | Account page | The chart of C47 for this account, titled "Value over the 90 days to 2026-03-31" with the day of `valuedThrough`, from the same call, with the Customer's words for an incomplete day. Under the title: "Shown up to 2026-03-31. Later days are added when your adviser's firm closes its records for them."; a Closed account shows the first sentence only. Each date of the "Show figures" table links to that day (C53). The "Held elsewhere" note is not repeated: it is under the "Custody" field (C17). An External account whose `valuedThrough` is `null` shows no chart and no sentence, as before. |
+| C59 | A Customer with an External account whose `valuedThrough` is set | Account page | The chart of C47 for this account, titled "Value over the 90 days to 2026-03-31" with the day of `valuedThrough`, from the same call, with the Customer's words for an incomplete day. Under the title: "Shown up to 2026-03-31. Later days are added when your adviser's firm closes its records for them."; a Closed account shows the first sentence only. After it: "No return is shown for an account held elsewhere." (C97). It is drawn from `GET /accounts/{id}/valuations`, 90 days up to `valuedThrough`, as the chart of C47 was before the performance pages. Each date of the "Show figures" table links to that day (C53). The "Held elsewhere" note is not repeated: it is under the "Custody" field (C17). An External account whose `valuedThrough` is `null` shows no chart and no sentence, as before. |
 
 ### Closed tax year
 
@@ -501,6 +507,10 @@ Field rules: [performance-report](../features/performance-report.md) R9–R11, R
 ### Advisory fees
 
 Page scope, field bindings, the Customer's words and the acceptance (C61–C67): [customer-portal-advisory-fees](customer-portal-advisory-fees.md). Field rules: [advisory-fee-accrual](../features/advisory-fee-accrual.md), [advisory-fee-collection](../features/advisory-fee-collection.md) and [advisory-fee-at-closure](../features/advisory-fee-at-closure.md). Three reads are added, all under the existing `/accounts` prefix: the rates of an account, its charges and one closure. No BFF prefix is added. It changes C23, C33 and C26 in place. The rows are not repeated here.
+
+### Performance pages
+
+Page scope, field bindings, the Customer's words and the acceptance (C89–C98): [customer-portal-performance](customer-portal-performance.md) (performance roadmap PF4). Field rules: [account-performance](../features/account-performance.md) and [customer-performance](../features/customer-performance.md). Two reads are added, under the existing `/accounts` and `/users` prefixes: the performance of an own account and of the Customer themselves. No BFF prefix is added, and the portal no longer calls `GET /net-worth/funds-under-management`. It changes C45, C47 and C59 in place, and C78 of the look. The rows are not repeated here.
 
 ### Look
 
@@ -557,3 +567,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-03 | [net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) | Routes, `/dashboard`, and C4: the top holdings in the order sent, at most 10. Still open: the value of a top holding is not shown |
 | 2026-12-05 | [customer-portal-look](customer-portal-look.md) | Current slice and Routes, `/dashboard`: the net worth card and the tables. C2: no group label. C4: the tables of C79–C81. C13, C16: the columns of the accounts list. C14, C15: the two lines of the card. C22, C24, C32, C39: status badges with their tone. C23, C33, C55, C56: the amounts by `formatMoney`. C45: the chart under the card. C46: the key figure. Look (C68–C87). Still open: the value of a top holding is shown |
 | 2026-12-06 | [performance-report](../features/performance-report.md) | Reports page (field bindings): the period form. Performance Report (C88). Still open: three forms |
+| 2026-12-06 | [customer-portal-performance](customer-portal-performance.md) | Current slice, Routes: the return on the Dashboard and on the account page. API calls used by the portal: the two performance reads, and the valuations call of an account held elsewhere. Valuation history: the calls. C45: the performance read, four periods, "Your return". C47: the section "Value and return". C59: the sentence. Performance pages (C89–C98) |

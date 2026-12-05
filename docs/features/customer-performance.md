@@ -169,7 +169,7 @@ What the example shows:
 **Out**
 
 - The performance report, its charts and `ReportChart`: [performance-report.md](performance-report.md) (roadmap PF3), which also adds the return of each month and the contributed value of a day to this read (R20, R21)
-- Any portal page: roadmap PF4
+- Any portal page: roadmap PF4, [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) for the Adviser Portal and [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) for the Customer Portal
 - External accounts, also their stored closed days (R2)
 - The return of an Adviser's book or of the firm (roadmap §7)
 - A currency the caller names, a reporting currency per Customer, and a history of the reporting currency (R9)
@@ -534,7 +534,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are roadmap PF4.
+None in this slice. The pages are roadmap PF4. In the Adviser Portal the route is read by the tab Performance of the customer page ([adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) RT14–RT17, accepted 2026-12-06). In the Customer Portal it is read by the card "Held on platform over time" of the Dashboard, with "Your return", in place of the funds under management series ([customer-portal-performance.md](../customer-portal/customer-portal-performance.md) C92, C93, accepted 2026-12-06).
 
 `bff-adviser-portal` and `bff-customer-portal` already proxy the prefix `/users`, under which `GET /users/customers/{id}/net-worth` is read by both portals. The route can be reached through both by a signed-in user who may read the Customer. No BFF change.
 
@@ -608,7 +608,7 @@ Each point was confirmed as recommended on 2026-12-05. The alternatives are kept
 - **A Customer with one USD account at an NZD firm** has a Customer return in NZD that mostly follows the rate, beside the account's return in USD. Both are right, and a page must say which is which (valuation-history point 10 found the same for the chart).
 - **The Customer's return covers less than the Customer's net worth.** Net worth counts External accounts and the Customer's return does not, so a Customer who holds most of their money in External accounts sees a return of a part.
 - **A gap in the rate history costs more than a gap in prices.** One missing week of a pair makes every day from the fifth on incomplete for every Customer with an account in that currency, and a flow in that currency on such a day leaves each period that holds it without a return (R13). A row stored later for those days repairs it, for a day that is not closed (R23).
-- **The `days` of this read are a series of one Customer on a staff route**, which valuation-history lists as still open. A chart on the Adviser Portal customer page could read them; roadmap PF4 decides.
+- **The `days` of this read are a series of one Customer on a staff route**, which valuation-history lists as still open. A chart on the Adviser Portal customer page could read them; roadmap PF4 decides. It did: the tab Performance of the customer page draws them ([adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md)).
 - **The first day of an account is its creation day for the fold and its first stored day for its own return** (valuation-history R6; account-performance R3). The run stores from the creation day (valuation-run R3), so the two are the same day.
 - **A leg booked before the first day of its account** counts on that first day (account-performance R6). For the Customer it is in the period only when that day is. No flow of the platform books one.
 - **The advisory fee is charged per account, in the account's currency**, so the fee of a Customer is folded leg by leg at the rate of the collection day, not at the rates of the days it accrued on.
@@ -626,7 +626,7 @@ Each point was confirmed as recommended on 2026-12-05. The alternatives are kept
 Still open, not this slice:
 
 - The report, the return of each month, and what the report says about the currency and about what is not counted: closed by [performance-report.md](performance-report.md) (accepted 2026-12-06)
-- The pages, and how a Customer return in the reporting currency is named beside an account return in its own (roadmap PF4)
+- The pages, and how a Customer return in the reporting currency is named beside an account return in its own (roadmap PF4): closed by [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) (accepted 2026-12-06), with the sentence under the title of the tab and the Currency column of "Each account", and by [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) (accepted 2026-12-06), with the sentence of the Dashboard card and the line that names the currency of an account
 - External accounts for their closed days (roadmap §7)
 - A history of the reporting currency, and a return in a currency the caller names
 - The return of an account in the reporting currency, and what each account or currency added to the total (roadmap §7)
@@ -667,3 +667,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-06 | [performance-report.md](performance-report.md) | R20, R21, §8.1: `months`, and `contributed` on each day. R9: the record of what was reported is the PDF of that spec. §7: `CustomerPerformance.PeriodAsync`, and the report generator as a caller. §2 Out and "Still open": the report and the return of each month are that spec |
+| 2026-12-06 | [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md), [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) | §2 Out, §9, "Found while writing" and "Still open": the pages of the two portals that read the route |

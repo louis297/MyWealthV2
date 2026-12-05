@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-12-03
-updated: 2026-12-05
+updated: 2026-12-06
 related:
   - README.md
   - frontend-conventions.md
@@ -52,7 +52,7 @@ Decided by the roadmap, and written as rules here: the dark theme stays, with a 
 - The words of any page. No label, sentence or message changes.
 - The typeface. Inter stays, one face for every text.
 - The icons, and a logo.
-- The look of a chart, and a second series in it: [adviser-portal-chart-look.md](adviser-portal-chart-look.md) (roadmap UI12) sets both. `--chart-3` to `--chart-5` keep their values here, and nothing uses them. `--chart-2` has a value since [adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md): the second part of a parts bar.
+- The look of a chart, and a second series in it: [adviser-portal-chart-look.md](adviser-portal-chart-look.md) (roadmap UI12) sets both. `--chart-3` to `--chart-5` keep their values here, and nothing uses them. `--chart-ref`, the colour of a reference line and of a flow mark, is in `index.css` since [adviser-portal-performance.md](adviser-portal-performance.md) (RT19), with the values of the chart look. `--chart-2` has a value since [adviser-portal-dashboard-net-worth-parts](adviser-portal-dashboard-net-worth-parts.md): the second part of a parts bar.
 - The Back Office. The Customer Portal has a look of its own, with its own tokens and measures and the five status tones of this file read for a Customer: [customer-portal-look](../customer-portal/customer-portal-look.md) (roadmap UI9).
 - A print style, and a high-contrast theme.
 - Any server change.
@@ -308,7 +308,7 @@ Accepted 2026-12-03 as recommended. Each point states the choice, written into t
 ## Still open
 
 - The outline of a control (`--input`) has a contrast below 3:1 on a card in the light set, as drawn and as today.
-- `--chart-3` to `--chart-5`, when a chart gets a second series. The values of `--chart-3` and of a reference line, `--chart-ref`, are chosen in [adviser-portal-chart-look.md](adviser-portal-chart-look.md) ("Colours"); the first chart that draws one adds its token.
+- `--chart-3` to `--chart-5`, when a chart gets a second series. The value of `--chart-3` is chosen in [adviser-portal-chart-look.md](adviser-portal-chart-look.md) ("Colours"); the first chart that draws a second series adds it. `--chart-ref` was added by the performance pages.
 - A print style.
 
 ---
@@ -343,3 +343,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Type and measures: the page tabs as a shared component |
 | 2026-12-04 | [adviser-portal-control-widths](adviser-portal-control-widths.md) | Current slice, Out: the width of a control has a file. Type and measures: the width of a control, the width of a button and a page with a cap. Where the rules apply: the widths. VL4 |
 | 2026-12-05 | [adviser-portal-chart-look](adviser-portal-chart-look.md) | Current slice, Out: the look of a chart has a file. Tokens: `--chart-axis`; `--primary` and `--chart-1` name that file. VL1: the values of `--chart-axis`. Still open: the values of `--chart-3` and `--chart-ref` are chosen there |
+| 2026-12-06 | [adviser-portal-performance](adviser-portal-performance.md) | Tokens: `--chart-ref` is in `index.css`. Still open: `--chart-3` alone waits for a chart |

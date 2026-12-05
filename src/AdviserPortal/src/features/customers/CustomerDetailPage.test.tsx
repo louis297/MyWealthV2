@@ -10,6 +10,9 @@ import {
   CustomerReportsTab,
   CustomerTaxTab,
 } from "@/features/customers/CustomerDetailPage";
+import { CustomerPerformanceTab } from "@/features/customers/CustomerPerformanceTab";
+import { dayTexts } from "@/test/chart";
+import { exampleCustomerPerformance, exampleN1, exampleU1 } from "@/test/performance";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect } from "@/test/chooseOption";
@@ -155,6 +158,7 @@ function renderDetail(
         element: <CustomerDetailPage />,
         children: [
           { index: true, element: <CustomerAccountsTab /> },
+          { path: "performance", element: <CustomerPerformanceTab /> },
           { path: "tax", element: <CustomerTaxTab /> },
           { path: "bank-accounts", element: <CustomerBankAccountsTab /> },
           { path: "reports", element: <CustomerReportsTab /> },
@@ -194,6 +198,7 @@ describe("CustomerDetailPage", () => {
   describe("the header and the tabs (adviser-portal-page-structure PS16, PS17)", () => {
     const tabs = [
       ["Accounts", `/customers/${customerId}`],
+      ["Performance", `/customers/${customerId}/performance`],
       ["Tax details", `/customers/${customerId}/tax`],
       ["Bank accounts", `/customers/${customerId}/bank-accounts`],
       ["Reports", `/customers/${customerId}/reports`],
@@ -211,6 +216,9 @@ describe("CustomerDetailPage", () => {
       }
       if (url.includes(`/users/customers/${customerId}/tax-profile`)) {
         return json({ customerId, residency: "Resident", rate: 0.105, withholding: true, rowVersion: "AAAA" });
+      }
+      if (url.includes(`/users/customers/${customerId}/performance`)) {
+        return json(exampleCustomerPerformance(customerId));
       }
       if (url.includes("/nominated-bank-accounts")) {
         return json({ items: [], page: 1, pageSize: 100, totalCount: 0 });
@@ -237,7 +245,7 @@ describe("CustomerDetailPage", () => {
       });
     }
 
-    it("shows the name, the email and the status, Edit and Disable, Created and Id under them, and the four tabs", async () => {
+    it("shows the name, the email and the status, Edit and Disable, Created and Id under them, and the five tabs", async () => {
       renderDetail(user(), serve);
 
       expect(await screen.findByRole("heading", { level: 1, name: "Jordan Lee" })).toBeInTheDocument();
@@ -259,7 +267,7 @@ describe("CustomerDetailPage", () => {
       );
     });
 
-    it("gives an Adviser the four tabs", async () => {
+    it("gives an Adviser the five tabs", async () => {
       renderDetail(user({ role: "adviser", name: "Sam Reed", adviserId }), serve);
 
       const nav = await screen.findByRole("navigation", { name: "Customer pages" });
@@ -268,6 +276,7 @@ describe("CustomerDetailPage", () => {
 
     it.each([
       [`/customers/${customerId}`, "Accounts", "Accounts"],
+      [`/customers/${customerId}/performance`, "Performance", "Value and return"],
       [`/customers/${customerId}/tax`, "Tax details", "Tax details"],
       [`/customers/${customerId}/bank-accounts`, "Bank accounts", "Bank accounts"],
       [`/customers/${customerId}/reports`, "Reports", "Schedules"],
@@ -281,17 +290,18 @@ describe("CustomerDetailPage", () => {
         .getAllByRole("link")
         .filter((link) => link.getAttribute("aria-current") === "page");
       expect(current.map((link) => link.textContent)).toEqual([tab]);
-      const blocks = ["Accounts", "Tax details", "Bank accounts", "Schedules"];
+      const blocks = ["Accounts", "Value and return", "Tax details", "Bank accounts", "Schedules"];
       for (const other of blocks.filter((block) => block !== heading)) {
         expect(screen.queryByRole("heading", { name: other })).not.toBeInTheDocument();
       }
     });
 
     it.each([
-      [`/customers/${customerId}`, "/api/accounts", ["/tax-profile", "/nominated-bank-accounts", "/api/reports"]],
-      [`/customers/${customerId}/tax`, "/tax-profile", ["/api/accounts", "/nominated-bank-accounts", "/api/reports"]],
-      [`/customers/${customerId}/bank-accounts`, "/nominated-bank-accounts", ["/api/accounts", "/tax-profile", "/api/reports"]],
-      [`/customers/${customerId}/reports`, "/api/reports", ["/api/accounts", "/tax-profile", "/nominated-bank-accounts"]],
+      [`/customers/${customerId}`, "/api/accounts", ["/performance", "/tax-profile", "/nominated-bank-accounts", "/api/reports"]],
+      [`/customers/${customerId}/performance`, "/performance", ["/tax-profile", "/nominated-bank-accounts", "/api/reports"]],
+      [`/customers/${customerId}/tax`, "/tax-profile", ["/api/accounts", "/performance", "/nominated-bank-accounts", "/api/reports"]],
+      [`/customers/${customerId}/bank-accounts`, "/nominated-bank-accounts", ["/api/accounts", "/performance", "/tax-profile", "/api/reports"]],
+      [`/customers/${customerId}/reports`, "/api/reports", ["/api/accounts", "/performance", "/tax-profile", "/nominated-bank-accounts"]],
     ])("sends on %s the read of its tab, %s, and no read of another tab (PS5)", async (path, own, others) => {
       const { fetchMock } = renderDetail(user(), serve, path);
 
@@ -300,6 +310,307 @@ describe("CustomerDetailPage", () => {
       for (const other of others) {
         expect(paths(fetchMock).filter((sent) => sent.includes(other))).toEqual([]);
       }
+    });
+  });
+
+  describe("the tab Performance (adviser-portal-performance RT14–RT17)", () => {
+    const path = `/customers/${customerId}/performance`;
+    const base = `http://localhost:3000/api/users/customers/${customerId}/performance`;
+    const n1 = { ...account, id: exampleN1, name: "N1", custodyMode: "Custodial", currency: "NZD" };
+    const u1 = { ...account, id: exampleU1, name: "U1", custodyMode: "Custodial", currency: "USD" };
+    const oldBroker = { ...account, id: "e0e0e0e0-0000-4000-8000-000000000001", name: "Old broker", custodyMode: "External" };
+
+    type Answer = Response | Promise<Response>;
+
+    function serve({
+      performance = () => json(exampleCustomerPerformance(customerId)),
+      accounts = () => json({ items: [n1, u1, oldBroker], page: 1, pageSize: 100, totalCount: 3 }),
+    }: { performance?: (query: string) => Answer; accounts?: (url: string) => Answer } = {}) {
+      return (url: string, method: string): Answer => {
+        if (method !== "GET") {
+          return new Response("", { status: 404 });
+        }
+        if (url.includes(`/users/customers/${customerId}/performance`)) {
+          return performance(url.split("/performance")[1]);
+        }
+        if (url.endsWith(`/users/customers/${customerId}`)) {
+          return json(customer);
+        }
+        if (url.includes("/api/accounts")) {
+          return accounts(url);
+        }
+        if (url.includes("/currencies")) {
+          return json([
+            { code: "NZD", name: "New Zealand dollar", decimalPlaces: 2, isActive: true },
+            { code: "USD", name: "US dollar", decimalPlaces: 2, isActive: true },
+          ]);
+        }
+        return new Response("", { status: 404 });
+      };
+    }
+
+    function sentUrls(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>, part: string) {
+      return fetchMock.mock.calls
+        .map(([input]) => (input instanceof Request ? input.url : String(input)))
+        .filter((url) => url.includes(part));
+    }
+
+    async function section() {
+      return (await screen.findByRole("heading", { name: "Value and return" })).closest("section")!;
+    }
+
+    async function loaded() {
+      const found = await section();
+      await within(found).findByRole("slider");
+      return found;
+    }
+
+    function rowsOf(table: HTMLElement) {
+      return within(table)
+        .getAllByRole("row")
+        .map((row) => [...row.children].map((cell) => cell.textContent));
+    }
+
+    it("opens on Since the first day from a read with no parameter, then sends the from of each period from its valuedThrough (RT14)", async () => {
+      const { fetchMock } = renderDetail(user(), serve(), path);
+
+      const found = await loaded();
+      expect(within(found).getByRole("button", { name: "Since the first day" })).toHaveAttribute("aria-pressed", "true");
+      expect(sentUrls(fetchMock, "/performance")).toEqual([base]);
+      for (const name of ["90 days", "This year", "1 year"]) {
+        fireEvent.click(within(found).getByRole("button", { name }));
+        await waitFor(() => expect(within(found).getByRole("button", { name })).toHaveAttribute("aria-pressed", "true"));
+      }
+
+      await waitFor(() =>
+        expect(sentUrls(fetchMock, "/performance")).toEqual([
+          base,
+          `${base}?from=2026-04-07`,
+          `${base}?from=2026-01-01`,
+          `${base}?from=2025-07-06`,
+        ]),
+      );
+    });
+
+    it("disables the three other periods until the first answer has come (RT14)", async () => {
+      renderDetail(user(), serve({ performance: () => new Promise<Response>(() => {}) }), path);
+
+      const found = await section();
+      for (const name of ["90 days", "This year", "1 year"]) {
+        expect(within(found).getByRole("button", { name })).toBeDisabled();
+      }
+      expect(within(found).getByRole("button", { name: "Since the first day" })).toBeEnabled();
+    });
+
+    it("names the currency under the title, and the External accounts that are not counted (RT14)", async () => {
+      renderDetail(user(), serve(), path);
+
+      const found = await loaded();
+      expect(within(found).getByText("In NZD, at each day's exchange rate. Custodial accounts only.")).toBeInTheDocument();
+      expect(await within(found).findByText("Not counted: Old broker (External).")).toBeInTheDocument();
+    });
+
+    it("says nothing about External accounts for a Customer that has none (RT14)", async () => {
+      renderDetail(
+        user(),
+        serve({ accounts: () => json({ items: [n1, u1], page: 1, pageSize: 100, totalCount: 2 }) }),
+        path,
+      );
+
+      const found = await loaded();
+      await screen.findByRole("link", { name: "N1" });
+      expect(within(found).queryByText(/^Not counted/)).not.toBeInTheDocument();
+    });
+
+    it.each([
+      ["NoCustodialAccount", "This customer has no Custodial account. A return is worked out for Custodial accounts only."],
+      ["NotValued", "Not valued yet. The first value appears two days after an account was opened."],
+    ])("shows the sentence of %s and no button (RT14)", async (status, sentence) => {
+      const answer = { customerId, currency: "NZD", status, from: null, to: null, months: [], accounts: [], flows: [], days: [] };
+      renderDetail(user(), serve({ performance: () => json(answer) }), path);
+
+      const found = await section();
+      expect(await within(found).findByText(sentence)).toBeInTheDocument();
+      expect(within(found).queryByRole("button")).not.toBeInTheDocument();
+      expect(within(found).queryByText(/^In NZD/)).not.toBeInTheDocument();
+    });
+
+    it("draws the Customer's value with the flow marks of its external flows only, and its Return card with no line of an account's currency (RT14)", async () => {
+      renderDetail(user(), serve(), path);
+
+      const found = await loaded();
+      const chart = within(found).getByRole("slider").closest<HTMLElement>("[data-slot=card]")!;
+      expect(within(chart).getByText("Value on 2026-07-05")).toBeInTheDocument();
+      expect(within(chart).getByText("59,961.58 NZD")).toBeInTheDocument();
+      const marks = [...found.querySelectorAll("[data-slot=flow-mark]")].map((mark) => [
+        mark.getAttribute("data-date"),
+        mark.getAttribute("data-direction"),
+      ]);
+      expect(marks).toEqual([
+        ["2026-06-15", "in"],
+        ["2026-06-22", "in"],
+        ["2026-06-29", "out"],
+      ]);
+      const card = within(found).getByRole("heading", { name: "Return" }).closest<HTMLElement>("[data-slot=card]")!;
+      expect(within(card).getByText("2026-06-15 to 2026-07-05, 21 days")).toBeInTheDocument();
+      expect(rowsOf(within(card).getByRole("table")).slice(1)).toEqual([
+        ["Time-weighted return", "+2.47%", "+2.51%"],
+        ["Money-weighted return", "+2.47%", "+2.51%"],
+      ]);
+      expect(within(card).queryByText(/the currency of the account/)).not.toBeInTheDocument();
+    });
+
+    it("gives an incomplete day of the Customer the parts of D107, and figures whose dates are text (RT15)", async () => {
+      renderDetail(user(), serve(), path);
+
+      const found = await loaded();
+      const texts = dayTexts(within(found).getByRole("slider"));
+      expect(texts[14]).toBe(
+        "2026-06-29: 38,470.00 NZD. Money out 5,000.00 NZD. Incomplete: USD not converted (exchange rate too old)",
+      );
+      expect(texts[3]).toBe("2026-06-18: 60,029.20 NZD");
+      fireEvent.click(within(found).getByRole("button", { name: "Show figures" }));
+      const table = within(found).getByRole("table", { name: "Value and return" });
+      expect(within(table).queryAllByRole("link")).toEqual([]);
+    });
+
+    it("lists the return of each month with its notes, and the sentence under it (RT16)", async () => {
+      renderDetail(user(), serve(), path);
+
+      await loaded();
+      const months = (await screen.findByRole("heading", { name: "Each month" })).closest("section")!;
+      expect(rowsOf(within(months).getByRole("table"))).toEqual([
+        [
+          "Month",
+          "Value at the end",
+          "Money in",
+          "Money out",
+          "Advisory fees",
+          "After advisory fees",
+          "Before advisory fees",
+          "To date, after advisory fees",
+          "Note",
+        ],
+        ["June 2026", "Not available", "63,460.00", "5,000.00", "0.00", "+1.05%", "+1.05%", "+1.05%", "Up to 2026-06-28. Approximate."],
+        ["July 2026", "59,961.58", "0.00", "0.00", "25.11", "+1.41%", "+1.45%", "+2.47%", "Approximate."],
+      ]);
+      expect(
+        within(months).getByText(
+          "A return of a month is time-weighted. The returns of the months, linked, give the return of the period.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("says of a month with no day that could be used that none could (RT16)", async () => {
+      const body = exampleCustomerPerformance(customerId);
+      body.months[1] = {
+        ...body.months[1],
+        through: null,
+        approximate: false,
+        endValue: null,
+        net: { returnPercent: null, toDatePercent: null },
+        gross: { returnPercent: null, toDatePercent: null },
+      };
+      renderDetail(user(), serve({ performance: () => json(body) }), path);
+
+      await loaded();
+      const months = (await screen.findByRole("heading", { name: "Each month" })).closest("section")!;
+      expect(rowsOf(within(months).getByRole("table"))[2]).toEqual([
+        "July 2026",
+        "Not available",
+        "0.00",
+        "0.00",
+        "25.11",
+        "Not available",
+        "Not available",
+        "Not available",
+        "No day of this month could be used.",
+      ]);
+    });
+
+    it("lists the return of each account by its name, in its currency and over its own days, and the sentence under it (RT17)", async () => {
+      renderDetail(user(), serve(), path);
+
+      await loaded();
+      const accounts = (await screen.findByRole("heading", { name: "Each account" })).closest("section")!;
+      await within(accounts).findByRole("link", { name: "N1" });
+      expect(rowsOf(within(accounts).getByRole("table"))).toEqual([
+        [
+          "Account",
+          "Currency",
+          "Period",
+          "Value at the end",
+          "Time-weighted, after advisory fees",
+          "Time-weighted, before advisory fees",
+          "Money-weighted, after advisory fees",
+          "Money-weighted, before advisory fees",
+        ],
+        ["N1", "NZD", "2026-06-15 to 2026-07-05", "38,852.25", "+2.05%", "+2.10%", "+1.90%", "+1.94%"],
+        ["U1", "USD", "2026-06-18 to 2026-07-05", "12,145.76", "+2.39%", "+2.43%", "+2.50%", "+2.54%"],
+      ]);
+      expect(within(accounts).getByRole("link", { name: "U1" })).toHaveAttribute("href", `/accounts/${exampleU1}`);
+      expect(
+        within(accounts).getByText(
+          "Each account is in its own currency and over its own days. Money moved between the Customer's accounts is money out of one and money in to the other. The figures of the accounts do not add up to the total.",
+        ),
+      ).toBeInTheDocument();
+    });
+
+    it("writes a return of an account with no figure with the label of its status (RT17)", async () => {
+      const body = exampleCustomerPerformance(customerId);
+      const none = { returnPercent: null, annualisedPercent: null };
+      body.accounts[1] = {
+        ...body.accounts[1],
+        timeWeighted: { ...body.accounts[1].timeWeighted, status: "OpeningIncomplete", net: none, gross: none },
+        moneyWeighted: { net: { status: "NoSolution", ...none }, gross: { status: "NoSolution", ...none } },
+      };
+      renderDetail(user(), serve({ performance: () => json(body) }), path);
+
+      await loaded();
+      const accounts = (await screen.findByRole("heading", { name: "Each account" })).closest("section")!;
+      await within(accounts).findByRole("link", { name: "U1" });
+      expect(rowsOf(within(accounts).getByRole("table"))[2].slice(4)).toEqual([
+        "Not available (No value at the start)",
+        "Not available (No value at the start)",
+        "Not available (No rate fits)",
+        "Not available (No rate fits)",
+      ]);
+    });
+
+    it("shows the currency in place of the name while the accounts read has not answered, and no Not counted (RT17)", async () => {
+      renderDetail(user(), serve({ accounts: () => new Promise<Response>(() => {}) }), path);
+
+      const found = await loaded();
+      const accounts = (await screen.findByRole("heading", { name: "Each account" })).closest("section")!;
+      expect(rowsOf(within(accounts).getByRole("table")).slice(1).map((row) => row[0])).toEqual(["NZD", "USD"]);
+      expect(within(found).queryByText(/^Not counted/)).not.toBeInTheDocument();
+    });
+
+    it("reads the names of the accounts page by page, 100 to a page, with no status (RT17)", async () => {
+      const first = Array.from({ length: 100 }, (_, index) => ({
+        ...account,
+        id: `f0f0f0f0-0000-4000-8000-${String(index).padStart(12, "0")}`,
+        name: `Account ${index}`,
+        custodyMode: "Custodial",
+      }));
+      const { fetchMock } = renderDetail(
+        user(),
+        serve({
+          accounts: (url) =>
+            new URL(url).searchParams.get("page") === "2"
+              ? json({ items: [n1, u1, oldBroker], page: 2, pageSize: 100, totalCount: 103 })
+              : json({ items: first, page: 1, pageSize: 100, totalCount: 103 }),
+        }),
+        path,
+      );
+
+      const found = await loaded();
+      expect(await within(found).findByText("Not counted: Old broker (External).")).toBeInTheDocument();
+      const sent = sentUrls(fetchMock, "/api/accounts").map((url) => new URL(url).searchParams);
+      expect(sent.map((params) => [params.get("customerId"), params.get("page"), params.get("pageSize"), params.get("status")])).toEqual([
+        [customerId, "1", "100", null],
+        [customerId, "2", "100", null],
+      ]);
     });
   });
 

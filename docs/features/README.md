@@ -189,7 +189,7 @@ A fifth spec sits here, [net-worth-breakdown-fold](net-worth-breakdown-fold.md).
 
 ## Business domain — performance report (opened 2026-12-05)
 
-Step 5 of the roadmap in [future-plans.md](../future-plans.md) §1. Its own plan is [performance-roadmap.md](../roadmaps/performance-roadmap.md) (`note`): four items, PF1 to PF4. PF1 was opened and accepted on 2026-12-05. PF2 was opened and accepted on 2026-12-05. PF3 was opened on 2026-12-05, accepted on 2026-12-06 and landed on 2026-12-06. This table grows one row per item.
+Step 5 of the roadmap in [future-plans.md](../future-plans.md) §1. Its own plan is [performance-roadmap.md](../roadmaps/performance-roadmap.md) (`note`): four items, PF1 to PF4. PF1 was opened and accepted on 2026-12-05. PF2 was opened and accepted on 2026-12-05. PF3 was opened on 2026-12-05, accepted on 2026-12-06 and landed on 2026-12-06. PF4, the pages, was opened, accepted and landed on 2026-12-06 as two portal specs: [adviser-portal-performance](../adviser-portal/adviser-portal-performance.md) and [customer-portal-performance](../customer-portal/customer-portal-performance.md). They are page contracts and have no row here. This table grows one row per item that is a Feature Spec.
 
 | Spec | Status | Who | Ships | Why it stays its own slice |
 | --- | --- | --- | --- | --- |

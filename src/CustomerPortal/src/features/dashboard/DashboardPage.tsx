@@ -24,7 +24,10 @@ export function DashboardPage() {
     <Page>
       <PageHeading title="Dashboard" />
       <NetWorthCard netWorth={data} />
-      <HeldOnPlatformChart />
+      <HeldOnPlatformChart
+        customerId={id}
+        heldElsewhere={data.breakdowns.byCustodyMode.some((entry) => entry.custodyMode === "External")}
+      />
       <div className="grid gap-7 lg:grid-cols-2 [&>*]:min-w-0">
         <ByCurrency netWorth={data} />
         <TopHoldings netWorth={data} />

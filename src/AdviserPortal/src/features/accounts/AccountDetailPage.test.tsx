@@ -12,6 +12,7 @@ import { numericColumns, numericOnly } from "@/test/numeric";
 import { fieldRows } from "@/test/fieldWidths";
 import { accountPageRoute, openAccountTab } from "@/test/accountPage";
 import { dayTexts, markerKind } from "@/test/chart";
+import { exampleAccountPerformance, openingIncompletePerformance } from "@/test/performance";
 
 const accountId = "bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb";
 const customerId = "cccccccccccccccc-cccc-cccc-cccc-cccccccccccc";
@@ -97,6 +98,13 @@ function actionLinks() {
     .queryAllByRole("link")
     .map((link) => link.textContent ?? "")
     .filter((text) => actions.includes(text));
+}
+
+/** The URLs of every request sent. */
+function urlsOf(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
+  return fetchMock.mock.calls.map(([input]) =>
+    typeof input === "string" ? input : input instanceof Request ? input.url : String(input),
+  );
 }
 
 function renderDetail(
@@ -2080,9 +2088,7 @@ describe("AccountDetailPage value over time (D109)", () => {
   };
 
   function valuationUrls(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
-    return fetchMock.mock.calls
-      .map(([input]) => (typeof input === "string" ? input : input instanceof Request ? input.url : String(input)))
-      .filter((url) => url.includes("/valuations"));
+    return urlsOf(fetchMock).filter((url) => url.includes("/valuations"));
   }
 
   function serve(item: unknown, days: unknown = valuations) {
@@ -2103,10 +2109,10 @@ describe("AccountDetailPage value over time (D109)", () => {
     };
   }
 
-  it("charts the stored valuations of the 90 days up to the valued-through date, oldest first", async () => {
-    const { fetchMock } = renderDetail(serve({ ...custodialAccount, valuedThrough: "2026-03-11" }));
+  it("charts the stored valuations of the 90 days up to the valued-through date of an External account, oldest first", async () => {
+    const { fetchMock } = renderDetail(serve({ ...account, valuedThrough: "2026-03-11" }));
 
-    const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
+    const section = (await screen.findByRole("heading", { name: "Value over the 90 days to 2026-03-11" })).closest("section")!;
     await waitFor(() =>
       expect(valuationUrls(fetchMock)).toEqual([
         `http://localhost:3000/api/accounts/${accountId}/valuations?from=2025-12-12&to=2026-03-11&pageSize=100`,
@@ -2122,9 +2128,9 @@ describe("AccountDetailPage value over time (D109)", () => {
 
   it("shows the value of the last day and the change since the first in a card, with the legend of an incomplete day (chart look CH8, CH9, CH12)", async () => {
     const complete = { ...valuations, items: valuations.items.map((item) => ({ ...item, complete: true, unvaluedCount: 0 })) };
-    renderDetail(serve({ ...custodialAccount, valuedThrough: "2026-03-11" }, complete));
+    renderDetail(serve({ ...account, valuedThrough: "2026-03-11" }, complete));
 
-    const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
+    const section = (await screen.findByRole("heading", { name: "Value over the 90 days to 2026-03-11" })).closest("section")!;
     const card = (await within(section).findByRole("slider")).closest("[data-slot=card]")!;
     expect(card).not.toBeNull();
     expect(within(card as HTMLElement).getByText("Value on 2026-03-11")).toBeInTheDocument();
@@ -2134,9 +2140,9 @@ describe("AccountDetailPage value over time (D109)", () => {
   });
 
   it("says that no change is shown when the last day is incomplete, and names an incomplete day in the legend (chart look CH9, CH12)", async () => {
-    renderDetail(serve({ ...custodialAccount, valuedThrough: "2026-03-11" }));
+    renderDetail(serve({ ...account, valuedThrough: "2026-03-11" }));
 
-    const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
+    const section = (await screen.findByRole("heading", { name: "Value over the 90 days to 2026-03-11" })).closest("section")!;
     await within(section).findByRole("slider");
     expect(within(section).getByText("34,750.72 NZD")).toBeInTheDocument();
     expect(section.querySelector("[data-slot=change-line]")).toHaveTextContent("No change shown: 2026-03-11 is incomplete.");
@@ -2144,12 +2150,12 @@ describe("AccountDetailPage value over time (D109)", () => {
   });
 
   it("links each date of the figures table to the value of that day (valuation of a day VD14)", async () => {
-    renderDetail(serve({ ...custodialAccount, valuedThrough: "2026-03-11" }));
+    renderDetail(serve({ ...account, valuedThrough: "2026-03-11" }));
 
-    const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
+    const section = (await screen.findByRole("heading", { name: "Value over the 90 days to 2026-03-11" })).closest("section")!;
     await within(section).findByRole("slider");
     fireEvent.click(within(section).getByText("Show figures"));
-    const figures = within(section).getByRole("table", { name: "Value over the last 90 days" });
+    const figures = within(section).getByRole("table", { name: "Value over the 90 days to 2026-03-11" });
 
     expect(
       within(figures)
@@ -2159,15 +2165,6 @@ describe("AccountDetailPage value over time (D109)", () => {
       ["2026-03-10", `/accounts/${accountId}/valuation?date=2026-03-10`],
       ["2026-03-11", `/accounts/${accountId}/valuation?date=2026-03-11`],
     ]);
-  });
-
-  it("says when a Custodial account has no stored valuation yet", async () => {
-    const { fetchMock } = renderDetail(serve({ ...custodialAccount, valuedThrough: null }));
-
-    expect(
-      await screen.findByText("Not valued yet. The first value appears two days after the account was opened."),
-    ).toBeInTheDocument();
-    expect(valuationUrls(fetchMock)).toEqual([]);
   });
 
   it("shows no chart and sends no valuations request on an External account with no stored day (stored days SD3)", async () => {
@@ -2224,12 +2221,530 @@ describe("AccountDetailPage value over time (D109)", () => {
     ]);
   });
 
-  it("keeps the title of a Custodial account and adds no sentence under it (stored days SD3)", async () => {
-    renderDetail(serve({ ...custodialAccount, valuedThrough: "2026-03-11" }));
+  it("says under the sentence of an External account that it has no return, and sends no performance read (adviser-portal-performance RT18)", async () => {
+    const { fetchMock } = renderDetail(serve({ ...account, valuedThrough: "2026-03-31" }));
 
-    const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
+    const section = (await screen.findByRole("heading", { name: "Value over the 90 days to 2026-03-31" })).closest(
+      "section",
+    )!;
     await within(section).findByRole("slider");
-    expect(section).not.toHaveTextContent(/Stored for days/);
+    const sentences = [...section.querySelectorAll("p")].map((line) => line.textContent);
+    const stored = sentences.findIndex((line) => line?.startsWith("Stored for days"));
+    expect(sentences[stored + 1]).toBe("No return is shown: a return is worked out for Custodial accounts only.");
+    expect(urlsOf(fetchMock).filter((url) => url.includes("/performance"))).toEqual([]);
+  });
+
+  it("has no sentence about a return on an External account with no stored day (adviser-portal-performance RT18)", async () => {
+    renderDetail(serve({ ...account, valuedThrough: null }));
+
+    expect(await screen.findByRole("heading", { name: "Everyday spending" })).toBeInTheDocument();
+    expect(screen.queryByText(/No return is shown/)).not.toBeInTheDocument();
+  });
+});
+
+describe("AccountDetailPage value and return (adviser-portal-performance RT1–RT13)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("location", {
+      origin: "http://localhost:3000",
+      pathname: `/accounts/${accountId}`,
+      search: "",
+      href: `http://localhost:3000/accounts/${accountId}`,
+      assign: vi.fn(),
+    });
+  });
+
+  const reason = "Some holdings were not valued on this day.";
+  const valued = { ...custodialAccount, valuedThrough: "2026-05-05" };
+
+  /** Answers the account, its reads, and the performance read by `answer`, given the query string sent. */
+  function serve(item: unknown, answer: (query: string) => Response | Promise<Response> = () => json(exampleAccountPerformance())) {
+    return ((url: string, method: string) => {
+      if (url.includes(`/accounts/${accountId}/performance`) && method === "GET") {
+        return answer(url.split("/performance")[1]);
+      }
+      if (url.endsWith(`/accounts/${accountId}/holdings`) && method === "GET") {
+        return json({ items: [] });
+      }
+      if (url.includes("/transactions") && method === "GET") {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (url.endsWith(`/accounts/${accountId}`) && method === "GET") {
+        return json(item);
+      }
+      return new Response("", { status: 404 });
+    }) as (url: string, method: string) => Response;
+  }
+
+  function performanceUrls(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
+    return urlsOf(fetchMock).filter((url) => url.includes("/performance"));
+  }
+
+  async function section() {
+    return (await screen.findByRole("heading", { name: "Value and return" })).closest("section")!;
+  }
+
+  async function loaded() {
+    const found = await section();
+    await within(found).findByRole("slider");
+    return found;
+  }
+
+  const base = `http://localhost:3000/api/accounts/${accountId}/performance`;
+
+  it("shows the section with four periods, 90 days pressed, read from valuedThrough less 89 days, and no valuations read (RT1)", async () => {
+    const { fetchMock } = renderDetail(serve({ ...custodialAccount, valuedThrough: "2026-12-03" }));
+
+    const found = await loaded();
+    const buttons = ["90 days", "This year", "1 year", "Since the first day"].map((name) =>
+      within(found).getByRole("button", { name }),
+    );
+    expect(buttons.map((button) => button.getAttribute("aria-pressed"))).toEqual(["true", "false", "false", "false"]);
+    expect(performanceUrls(fetchMock)).toEqual([`${base}?from=2026-09-05`]);
+    expect(urlsOf(fetchMock).filter((url) => url.includes("/valuations"))).toEqual([]);
+    expect(screen.queryByRole("heading", { name: /^Value over/ })).not.toBeInTheDocument();
+  });
+
+  it("sends the from of each period and never a to (RT1)", async () => {
+    const { fetchMock } = renderDetail(serve({ ...custodialAccount, valuedThrough: "2026-12-03" }));
+
+    const found = await loaded();
+    for (const name of ["This year", "1 year", "Since the first day"]) {
+      fireEvent.click(within(found).getByRole("button", { name }));
+      await waitFor(() => expect(within(found).getByRole("button", { name })).toHaveAttribute("aria-pressed", "true"));
+    }
+
+    await waitFor(() =>
+      expect(performanceUrls(fetchMock)).toEqual([
+        `${base}?from=2026-09-05`,
+        `${base}?from=2026-01-01`,
+        `${base}?from=2025-12-04`,
+        base,
+      ]),
+    );
+    expect(performanceUrls(fetchMock).some((url) => url.includes("to="))).toBe(false);
+  });
+
+  it("says when a Custodial account is not valued yet, with no button and no read (RT2)", async () => {
+    const { fetchMock } = renderDetail(serve({ ...custodialAccount, valuedThrough: null }));
+
+    const found = await section();
+    expect(
+      within(found).getByText("Not valued yet. The first value appears two days after the account was opened."),
+    ).toBeInTheDocument();
+    expect(within(found).queryByRole("button")).not.toBeInTheDocument();
+    expect(performanceUrls(fetchMock)).toEqual([]);
+  });
+
+  it("shows Loading… in place of the two cards while a newly chosen period is read (RT2)", async () => {
+    renderDetail(
+      serve(valued, (query) =>
+        query.includes("2026-01-01") ? new Promise<Response>(() => {}) : json(exampleAccountPerformance()),
+      ),
+    );
+
+    const found = await loaded();
+    fireEvent.click(within(found).getByRole("button", { name: "This year" }));
+
+    expect(await within(found).findByText("Loading…")).toBeInTheDocument();
+    expect(within(found).queryByRole("slider")).not.toBeInTheDocument();
+    expect(within(found).queryByRole("heading", { name: "Return" })).not.toBeInTheDocument();
+  });
+
+  it("says when the read failed (RT2)", async () => {
+    renderDetail(serve(valued, () => new Response("", { status: 500 })));
+
+    const found = await section();
+    expect(await within(found).findByText("The value and the return could not be read.")).toBeInTheDocument();
+  });
+
+  it("shows the message of a 400 under the buttons (RT2)", async () => {
+    renderDetail(
+      serve(valued, (query) =>
+        query === ""
+          ? json(
+              {
+                title: "One or more validation errors occurred.",
+                status: 400,
+                errors: { From: ["A period covers at most 3,660 days."] },
+              },
+              400,
+            )
+          : json(exampleAccountPerformance()),
+      ),
+    );
+
+    const found = await loaded();
+    fireEvent.click(within(found).getByRole("button", { name: "Since the first day" }));
+
+    expect(await within(found).findByText("A period covers at most 3,660 days.")).toBeInTheDocument();
+    expect(within(found).getByRole("button", { name: "90 days" })).toBeInTheDocument();
+  });
+
+  it("has a key figure of the last day and no change line (RT3)", async () => {
+    renderDetail(serve(valued));
+
+    const found = await loaded();
+    const card = within(found).getByRole("slider").closest<HTMLElement>("[data-slot=card]")!;
+    expect(within(card).getByText("Value on 2026-05-05")).toBeInTheDocument();
+    expect(within(card).getByText("120,369.80 NZD")).toBeInTheDocument();
+    expect(card.querySelector("[data-slot=change-line]")).toBeNull();
+    expect(within(card).queryByText(/is incomplete\.$/)).not.toBeInTheDocument();
+  });
+
+  it("notes under the key figure that an incomplete last day is incomplete (RT3)", async () => {
+    const body = exampleAccountPerformance();
+    body.days[body.days.length - 1] = { ...body.days[body.days.length - 1], complete: false, status: "Incomplete" };
+    renderDetail(serve(valued, () => json(body)));
+
+    const found = await loaded();
+    expect(within(found).getByText("The value of 2026-05-05 is incomplete.")).toBeInTheDocument();
+  });
+
+  it("draws the value of each day, its incomplete days, the contributed value and its ticks (RT4)", async () => {
+    renderDetail(serve(valued));
+
+    const found = await loaded();
+    expect(markerKind(found, "2026-04-18")).toBe("incomplete");
+    expect(markerKind(found, "2026-04-20")).toBe("incomplete");
+    expect(markerKind(found, "2026-04-19")).toBeNull();
+    expect(found.querySelector("[data-slot=reference]")).not.toBeNull();
+    expect([...found.querySelectorAll("[data-slot=value-label]")].map((label) => label.textContent)).toEqual([
+      "100K",
+      "110K",
+      "120K",
+      "130K",
+    ]);
+  });
+
+  it("marks the days with an item of effect Flow, by the sign of its amount, and none for tax or an advisory fee (RT5)", async () => {
+    renderDetail(serve(valued));
+
+    const found = await loaded();
+    const marks = [...found.querySelectorAll("[data-slot=flow-mark]")].map((mark) => [
+      mark.getAttribute("data-date"),
+      mark.getAttribute("data-direction"),
+    ]);
+    expect(marks).toEqual([
+      ["2026-04-03", "in"],
+      ["2026-04-08", "in"],
+      ["2026-04-09", "out"],
+      ["2026-04-10", "in"],
+      ["2026-04-20", "out"],
+    ]);
+  });
+
+  it("marks a flow with no amount by the sign of its quantity (RT5)", async () => {
+    const body = exampleAccountPerformance();
+    body.flows = [{ ...body.flows[3], date: "2026-04-14", amount: null, quantity: -40 }];
+    renderDetail(serve(valued, () => json(body)));
+
+    const found = await loaded();
+    const marks = [...found.querySelectorAll("[data-slot=flow-mark]")].map((mark) => [
+      mark.getAttribute("data-date"),
+      mark.getAttribute("data-direction"),
+    ]);
+    expect(marks).toEqual([["2026-04-14", "out"]]);
+  });
+
+  it("switches between the views Value and Return, Value on open and after a change of the period (RT6)", async () => {
+    renderDetail(serve(valued));
+
+    const found = await loaded();
+    const view = within(found).getByRole("radiogroup", { name: "View" });
+    expect(within(view).getByRole("radio", { name: "Value" })).toHaveAttribute("aria-checked", "true");
+
+    fireEvent.click(within(view).getByRole("radio", { name: "Return" }));
+    expect(within(found).getByRole("slider", { name: "Value and return, return" })).toBeInTheDocument();
+
+    fireEvent.click(within(found).getByRole("button", { name: "1 year" }));
+    await waitFor(() =>
+      expect(within(found).getByRole("radio", { name: "Value" })).toHaveAttribute("aria-checked", "true"),
+    );
+    expect(await within(found).findByRole("slider", { name: "Value and return, value" })).toBeInTheDocument();
+  });
+
+  it("draws the return to date of each day with an index on the view Return, with its key figure (RT7)", async () => {
+    renderDetail(serve(valued));
+
+    const found = await loaded();
+    fireEvent.click(within(found).getByRole("radio", { name: "Return" }));
+
+    const card = within(found).getByRole("slider").closest<HTMLElement>("[data-slot=card]")!;
+    expect(within(card).getByText("Return since 2026-04-03, after advisory fees")).toBeInTheDocument();
+    expect(within(card).getByText("+4.39%")).toBeInTheDocument();
+    expect([...found.querySelectorAll("[data-slot=value-label]")].map((label) => label.textContent)).toEqual([
+      "0%",
+      "+2%",
+      "+4%",
+      "+6%",
+    ]);
+    expect(found.querySelectorAll("[data-slot=flow-mark]")).toHaveLength(0);
+    expect(found.querySelector("[data-slot=reference]")).toBeNull();
+    expect(within(found).getByRole("slider")).toHaveAttribute("aria-valuemax", "29");
+  });
+
+  it("reads a day of the view Value with the contributed value, its money and the reason (RT8)", async () => {
+    renderDetail(serve(valued));
+
+    const found = await loaded();
+    const texts = dayTexts(within(found).getByRole("slider", { name: "Value and return, value" }));
+    expect(texts[0]).toBe("2026-04-03: 100,000.00 NZD. Money in 100,000.00 NZD");
+    expect(texts[17]).toBe(`2026-04-20: 92,250.00 NZD. Money out 10,000.00 NZD. ${reason}`);
+    expect(texts[20]).toBe("2026-04-23: 117,890.00 NZD. Money out 132.00 NZD");
+    expect(texts[29]).toBe("2026-05-02: 119,866.80 NZD. Advisory fee 66.20 NZD");
+    expect(texts[30]).toBe("2026-05-03: 119,866.80 NZD");
+
+    const slider = within(found).getByRole("slider");
+    fireEvent.keyDown(slider, { key: "Home" });
+    for (let day = 0; day < 17; day++) {
+      fireEvent.keyDown(slider, { key: "ArrowRight" });
+    }
+    expect([...found.querySelector("[data-slot=tooltip]")!.children].map((line) => line.textContent)).toEqual([
+      "92,250.00 NZD",
+      "2026-04-20",
+      "Start value plus net money in 115,500.00 NZD",
+      "Money out 10,000.00 NZD",
+      reason,
+    ]);
+  });
+
+  it("reads the money of a day whose flow could not be valued as not available (RT8)", async () => {
+    const body = exampleAccountPerformance();
+    body.days[5] = { ...body.days[5], moneyIn: null };
+    renderDetail(serve(valued, () => json(body)));
+
+    const found = await loaded();
+    const texts = dayTexts(within(found).getByRole("slider"));
+    expect(texts[5]).toBe("2026-04-08: 105,450.00 NZD. Money in or out: not available");
+  });
+
+  it("reads a day of the view Return after and before advisory fees (RT8)", async () => {
+    renderDetail(serve(valued));
+
+    const found = await loaded();
+    fireEvent.click(within(found).getByRole("radio", { name: "Return" }));
+    const slider = within(found).getByRole("slider", { name: "Value and return, return" });
+    fireEvent.focus(slider);
+    for (let day = 0; day < 3; day++) {
+      fireEvent.keyDown(slider, { key: "ArrowLeft" });
+    }
+
+    expect(slider).toHaveAttribute("aria-valuetext", "2026-05-02: +3.96% after advisory fees, +4.02% before advisory fees");
+    expect([...found.querySelector("[data-slot=tooltip]")!.children].map((line) => line.textContent)).toEqual([
+      "+3.96%",
+      "2026-05-02",
+      "Before advisory fees +4.02%",
+    ]);
+  });
+
+  it("shows one figures table for both views, each date a link to its day (RT9)", async () => {
+    renderDetail(serve(valued));
+
+    const found = await loaded();
+    fireEvent.click(within(found).getByRole("button", { name: "Show figures" }));
+    const table = within(found).getByRole("table", { name: "Value and return" });
+    const rows = within(table).getAllByRole("row");
+    expect([...rows[0].children].map((cell) => cell.textContent)).toEqual([
+      "Date",
+      "Value",
+      "Start value plus net money in",
+      "Money in",
+      "Money out",
+      "Advisory fee",
+      "Return to date",
+      "Note",
+    ]);
+    const cells = (date: string) =>
+      [...rows.find((row) => row.textContent?.startsWith(date))!.children].map((cell) => cell.textContent);
+    expect(cells("2026-04-10")).toEqual(["2026-04-10", "126,550.00", "125,500.00", "25,500.00", "", "", "+1.04%", ""]);
+    expect(cells("2026-04-20")).toEqual(["2026-04-20", "92,250.00", "115,500.00", "", "10,000.00", "", "—", reason]);
+    expect(cells("2026-04-21")).toEqual(["2026-04-21", "117,478.00", "115,500.00", "", "", "", "+1.77%", "Across 4 days"]);
+    expect(cells("2026-05-02")).toEqual(["2026-05-02", "119,866.80", "115,368.00", "", "", "66.20", "+3.96%", ""]);
+    expect(within(table).getByRole("link", { name: "2026-04-10" })).toHaveAttribute(
+      "href",
+      `/accounts/${accountId}/valuation?date=2026-04-10`,
+    );
+    expect(numericColumns(table)).toEqual(
+      numericOnly(["Value", "Start value plus net money in", "Money in", "Money out", "Advisory fee", "Return to date"]),
+    );
+  });
+
+  it("names the value, the reference line, the flow marks and an incomplete day in the legend (RT9)", async () => {
+    renderDetail(serve(valued));
+
+    const found = await loaded();
+    expect([...found.querySelectorAll("[data-slot=legend-item]")].map((item) => item.textContent)).toEqual([
+      "Value",
+      "Start value plus net money in",
+      "Money in",
+      "Money out",
+      "Incomplete day",
+    ]);
+  });
+
+  /** The Return card: its heading's card. */
+  async function returnCard() {
+    const found = await loaded();
+    return within(found).getByRole("heading", { name: "Return" }).closest<HTMLElement>("[data-slot=card]")!;
+  }
+
+  it("shows the period and the four returns after and before advisory fees, with no row a year (RT10)", async () => {
+    renderDetail(serve(valued));
+
+    const card = await returnCard();
+    expect(within(card).getByText("2026-04-03 to 2026-05-05, 33 days")).toBeInTheDocument();
+    const rows = within(within(card).getByRole("table")).getAllByRole("row");
+    expect(rows.map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+      ["", "After advisory fees", "Before advisory fees"],
+      ["Time-weighted return", "+4.39%", "+4.45%"],
+      ["Money-weighted return", "+4.32%", "+4.38%"],
+    ]);
+  });
+
+  it("lets the headers and the names of the returns table wrap, so that both columns fit the card (RT10)", async () => {
+    // In a browser at 1,440 px the card is a third of the section, and the column Before advisory fees was cut off.
+    renderDetail(serve(valued));
+
+    const card = await returnCard();
+    const rows = within(within(card).getByRole("table")).getAllByRole("row");
+    for (const header of [...rows[0].children]) {
+      expect(header).toHaveClass("whitespace-normal");
+    }
+    for (const row of rows.slice(1)) {
+      expect(row.children[0]).toHaveClass("whitespace-normal");
+    }
+  });
+
+  it("adds the row a year under each return of a period above 365 days (RT10)", async () => {
+    const body = exampleAccountPerformance();
+    body.dayCount = 400;
+    body.timeWeighted!.net.annualisedPercent = 3.9876;
+    body.timeWeighted!.gross.annualisedPercent = 4.1;
+    body.moneyWeighted!.net.annualisedPercent = 3.5;
+    body.moneyWeighted!.gross.annualisedPercent = -0.405;
+    renderDetail(serve(valued, () => json(body)));
+
+    const card = await returnCard();
+    const rows = within(within(card).getByRole("table")).getAllByRole("row");
+    expect(rows.map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+      ["", "After advisory fees", "Before advisory fees"],
+      ["Time-weighted return", "+4.39%", "+4.45%"],
+      ["a year", "+3.99%", "+4.10%"],
+      ["Money-weighted return", "+4.32%", "+4.38%"],
+      ["a year", "+3.50%", "-0.41%"],
+    ]);
+  });
+
+  it("lists the amounts in two groups, then the notes with the currency of the account (RT11)", async () => {
+    renderDetail(serve(valued));
+
+    const card = await returnCard();
+    const amounts = [...card.querySelectorAll("[data-slot=amount]")].map((row) => [
+      row.querySelector("dt")!.textContent,
+      row.querySelector("dd")!.textContent,
+    ]);
+    expect(amounts).toEqual([
+      ["Value at the start (2026-04-02)", "0.00 NZD"],
+      ["Money in", "130,500.00 NZD"],
+      ["Money out", "15,132.00 NZD"],
+      ["Gain", "5,001.80 NZD"],
+      ["Value at the end (2026-05-05)", "120,369.80 NZD"],
+      ["Advisory fees", "66.20 NZD"],
+      ["Gain before advisory fees", "5,068.00 NZD"],
+    ]);
+    expect(card.querySelectorAll("[data-slot=amounts]")).toHaveLength(2);
+    expect(within(card).getByText("In NZD, the currency of the account.")).toBeInTheDocument();
+    expect(
+      within(card).getByText(
+        "After the costs of buying and selling, and before the Customer's own tax. Income counts when it is paid and an advisory fee when it is collected.",
+      ),
+    ).toBeInTheDocument();
+    expect(within(card).queryByText(/was earned on days on which nothing was invested/)).not.toBeInTheDocument();
+  });
+
+  it("names no day of the value at the start when the period starts on the first day, and says what was earned with nothing invested (RT11)", async () => {
+    const body = exampleAccountPerformance();
+    body.from = "2026-04-01";
+    body.timeWeighted!.unlinkedGain = 12.4;
+    renderDetail(serve(valued, () => json(body)));
+
+    const card = await returnCard();
+    expect(card.querySelector("[data-slot=amount] dt")).toHaveTextContent(/^Value at the start$/);
+    expect(
+      within(card).getByText("12.40 NZD was earned on days on which nothing was invested. It is in the gain and in no time-weighted return."),
+    ).toBeInTheDocument();
+  });
+
+  it("says that the return is approximate, with the days it bridged (RT12)", async () => {
+    renderDetail(serve(valued));
+
+    const card = await returnCard();
+    expect(
+      within(card).getByText(
+        "Approximate: 3 days could not be used as a value. The time-weighted return across them is worked out in one step.",
+      ),
+    ).toBeInTheDocument();
+  });
+
+  it("writes one bridged day as 1 day (RT12)", async () => {
+    const body = exampleAccountPerformance();
+    body.timeWeighted!.bridgedDays = 1;
+    renderDetail(serve(valued, () => json(body)));
+
+    const card = await returnCard();
+    expect(within(card).getByText(/^Approximate: 1 day could not be used as a value\./)).toBeInTheDocument();
+  });
+
+  it("shows a period with no return: Not available, the sentence of its status once, and the view Value with no reference line (RT12)", async () => {
+    renderDetail(serve(valued, () => json(openingIncompletePerformance())));
+
+    const found = await loaded();
+    const card = within(found).getByRole("heading", { name: "Return" }).closest<HTMLElement>("[data-slot=card]")!;
+    const rows = within(within(card).getByRole("table")).getAllByRole("row");
+    expect(rows.slice(1).map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+      ["Time-weighted return", "Not available", "Not available"],
+      ["Money-weighted return", "Not available", "Not available"],
+    ]);
+    expect(
+      within(card).getAllByText("No return is given: the value of 2026-04-20, the day before the period, is incomplete."),
+    ).toHaveLength(1);
+    expect(card.querySelector("[data-slot=amount]")).toHaveTextContent("Value at the start (2026-04-20)Not available");
+    expect(within(found).queryByRole("radiogroup", { name: "View" })).not.toBeInTheDocument();
+    expect(found.querySelector("[data-slot=reference]")).toBeNull();
+    expect(within(found).getByRole("slider", { name: "Value and return, value" })).toBeInTheDocument();
+  });
+
+  it.each([
+    ["ClosingIncomplete", "No return is given: the value of 2026-05-05, the last day of the period, is incomplete."],
+    ["FlowNotValued", "No return is given: a payment in or out could not be valued. The figures of the chart show its day as not available."],
+    ["NoCapital", "No return is given: nothing was invested in this period."],
+  ] as const)("gives the sentence of %s (RT12)", async (status, sentence) => {
+    const body = exampleAccountPerformance();
+    const none = { returnPercent: null, annualisedPercent: null };
+    body.timeWeighted = { ...body.timeWeighted!, status, net: none, gross: none };
+    body.moneyWeighted = { net: { status, ...none }, gross: { status, ...none } };
+    renderDetail(serve(valued, () => json(body)));
+
+    const card = await returnCard();
+    expect(within(card).getAllByText(sentence)).toHaveLength(1);
+  });
+
+  it("gives the sentence of a money-weighted return with no solution, and keeps the time-weighted figures (RT12)", async () => {
+    const body = exampleAccountPerformance();
+    const none = { status: "NoSolution" as const, returnPercent: null, annualisedPercent: null };
+    body.moneyWeighted = { net: none, gross: none };
+    renderDetail(serve(valued, () => json(body)));
+
+    const card = await returnCard();
+    expect(within(card).getAllByText("No money-weighted return is given: no rate fits the payments of this period.")).toHaveLength(1);
+    const rows = within(within(card).getByRole("table")).getAllByRole("row");
+    expect(rows.slice(1).map((row) => [...row.children].map((cell) => cell.textContent))).toEqual([
+      ["Time-weighted return", "+4.39%", "+4.45%"],
+      ["Money-weighted return", "Not available", "Not available"],
+    ]);
+    expect(within(await section()).getByRole("radiogroup", { name: "View" })).toBeInTheDocument();
   });
 });
 

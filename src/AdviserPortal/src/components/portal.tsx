@@ -405,12 +405,15 @@ export function SegmentedField({
   value,
   options,
   onChange,
+  hideLabel,
 }: {
   id: string;
   label: string;
   value: string;
   options: SegmentOption[];
   onChange: (value: string) => void;
+  /** The label names the group for a screen reader only, where the segments say what they choose. */
+  hideLabel?: boolean;
 }) {
   const labelId = `${id}-label`;
 
@@ -428,7 +431,9 @@ export function SegmentedField({
 
   return (
     <Field>
-      <FieldLabel id={labelId}>{label}</FieldLabel>
+      <FieldLabel id={labelId} className={hideLabel ? "sr-only" : undefined}>
+        {label}
+      </FieldLabel>
       <div
         id={id}
         role="radiogroup"

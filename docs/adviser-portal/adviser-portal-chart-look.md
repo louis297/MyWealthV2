@@ -13,6 +13,7 @@ related:
   - adviser-portal-page-structure.md
   - adviser-portal-closed-day-valuations.md
   - adviser-portal-valuation-of-a-day.md
+  - adviser-portal-performance.md
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - ../features/valuation-history.md
   - ../features/reports.md
@@ -62,9 +63,9 @@ This cut needs **no server change**: no route, field, permission, problem code o
 - The charts of the Customer Portal. They keep the form [customer-portal-look](../customer-portal/customer-portal-look.md) gave them ("The chart keeps its form", no grid). Its owner may adopt this file later ("Still open").
 - A chart library. The charts stay plain SVG (valuation-history §11 point 9; roadmap §6).
 - A new chart on any page, and a new range choice on either chart. D107 keeps 30 days, 90 days and 1 year; D109 keeps 90 days.
-- A return on a page of the portal. The change shown in the header is an amount, not a return (point 4).
+- A return on a page of the portal. The change shown in the header is an amount, not a return (point 4). The pages that show a return are [adviser-portal-performance.md](adviser-portal-performance.md), whose chart has no change line.
 - The performance report itself, its figures and its pages. Only the look of its charts is set here, as rules and not as measures (point 13).
-- The deposits and withdrawals of the period, marked on a chart of the portal. The reads of the two charts do not send them ("Still open").
+- The deposits and withdrawals of the period, marked on a chart of the portal. The reads of the two charts of this cut do not send them. The chart of a performance read marks them ("Marks", flow mark; [adviser-portal-performance.md](adviser-portal-performance.md) RT5).
 - A service, or a route, that draws a chart as an image (point 10).
 - A print style for the portal (visual language, "Still open").
 - Any server change.
@@ -105,7 +106,7 @@ Measures of the plot:
 - **It is as wide as the card's content.** The component measures that width and draws the SVG at it, one SVG unit to one CSS pixel. It is never stretched. With no width known (a test with no layout) it draws at 640 px. The SVG is out of the flow, in a box of the height of the plot, so that its drawn width never sets the least width of the page.
 - **It is 240 px high**, 200 px below the `md` breakpoint (768 px).
 - Its text is 12 px, in `muted-foreground`, with tabular figures, at every width (F4).
-- The value axis is at the left. It is as wide as its longest label as the browser draws it, plus 8 px; where no text is laid out (a test), a label is reckoned at 7 px a character. The time axis is under the plot, 24 px high. The plot leaves 8 px above its highest grid line and 12 px at its right, so that a marker on the last day is not cut.
+- The value axis is at the left. It is as wide as its longest label as the browser draws it, plus 8 px; where no text is laid out (a test), a label is reckoned at 7 px a character. The time axis is under the plot, 24 px high. On a chart with a flow row ("Marks") it is 34 px high: the row is 10 px high, starts 4 px under the axis line, under the tick marks, and the labels are under it. The plot leaves 8 px above its highest grid line and 12 px at its right, so that a marker on the last day is not cut.
 
 ---
 
@@ -195,6 +196,7 @@ Worked cases, for a plot that is the given width from its first day to its last,
 | One day only | The marker of that day at the middle of the plot, and no line |
 | Reference line | 1.5 px in `chart-ref`. A series the reader compares with, not a figure of its own, such as the opening value plus the net contributions. A reference series of amounts that change on a few days only (a contribution) is drawn as steps |
 | Second series | 2 px in `chart-3`. A chart has at most two series and one reference line |
+| Flow mark | On a chart that has the money in and out of its days: a triangle 8 px wide and 6 px high in `chart-ref`, with no outline, its point up for money in and down for money out; a day with both has the two side by side, 1 px apart, the one for money in first. It is in the **flow row** under the plot, between the axis line and the labels of the time axis, centred on its day, so that it covers no line, marker or label. A chart with no flow mark has no flow row. A mark is not a target and has no focus. Which days have one: [adviser-portal-performance.md](adviser-portal-performance.md) RT5 |
 | Bar | At most 24 px wide, and 60% of its slot when that is less. From 0 to its value, with a radius of 4 px at the end away from 0 and square at 0. In `chart-1` above 0 and below it: the side of the axis gives the sign. Its value is written at its end, outside the bar, in the text colour |
 | Grid line | 1 px in `border` |
 | Axis line | 1 px in `chart-axis` |
@@ -214,11 +216,12 @@ The total of an incomplete day leaves out the parts that were not valued ([valua
 
 ## The header
 
-Above the plot, in the card. A chart has one of three headers, set by its row:
+Above the plot, in the card. A chart has one of four headers, set by its row:
 
 | Header | Content | Charts |
 | --- | --- | --- |
-| Key figure and change line | `KeyFigure` with the label "Value on <last date>", the value of the last day written by `formatMoney`, and under it the change line | The account chart (D109) |
+| Key figure and change line | `KeyFigure` with the label "Value on <last date>", the value of the last day written by `formatMoney`, and under it the change line | The account chart of an External account (D109) |
+| Key figure only | The key figure of the view that is shown, and no change line: a card beside the chart lists the money in, the money out and the gain that the change is made of. When the last day is incomplete, a note under the key figure says so | The chart of a performance read: a Custodial account (D109) and a Customer ([adviser-portal-performance.md](adviser-portal-performance.md) RT3, RT7) |
 | Change line only | The change line | The Dashboard chart (D107), point 5 |
 | None | — | A chart in a report PDF: the report shows its key figures in its own header |
 
@@ -244,6 +247,7 @@ The whole plot is the target (F5). A reader does not aim at a mark.
 - **The place of the tooltip** (points 15 and 18). The tooltip stays inside the area of the marks: right of the value axis, left of the right edge of the plot. It never covers a label of either axis and never crosses the edge of the card.
   - Across, it sits to the right of the guide line, 12 px from it. When it would cross the right edge of the plot there, it sits to the left of the guide line, 12 px from it. When it would cross the value axis there too, it is against the side of the plot that has more room beside the guide line, and it may cover the guide line. It then still does not cover the marker, which is in the other half.
   - Top to bottom it is in the half of the plot that the marker of the chosen day is not in: against the top of the plot when the marker is in the lower half, and against the bottom when it is in the upper half. The line beside a day is mostly near that day's marker, so the tooltip does not cover the days next to the one it reads. An incomplete day on the edge of the plot is the exception: its neighbours are far from its marker, and the tooltip may cover them.
+- **A chart of a performance read** has other lines in its tooltip: the value and the date, then the reference line with its name and value, the money in, the money out and the advisory fee of the day when each is not 0, and the reason of an incomplete day. It has no line with the change, as its header has none. On a chart of a return the tooltip has the return to date after advisory fees, the date and the return before advisory fees, and the slider has only the days that have a return ([adviser-portal-performance.md](adviser-portal-performance.md), "Reading a day", RT8).
 - **Screen reader.** The text of the chosen day is the `aria-valuetext` of the slider: "<date>: <value>", and for an incomplete day ". <reason>". It is the text the readout under the chart has today, so a reader hears what they heard before. It is said when the keys move the day. It is not said when the pointer moves over the plot while the focus is elsewhere. There is no region with `role="status"`: it would say the text a second time, and once for every move of the pointer.
 - The SVG is inside the slider and is hidden from a screen reader, marks and all (`aria-hidden`). The slider has the name of the chart, and the figures table is the text form of the chart.
 
@@ -251,21 +255,21 @@ The whole plot is the target (F5). A reader does not aim at a mark.
 
 ## The footer
 
-- **Legend**, at the left, in 12 px and `muted-foreground`. A chart of one series has no swatch for it: the title names it. A chart with an incomplete day shows a short dashed line with the hollow marker on it, and the words of its row ("Some holdings were not valued on this day" on the account chart, "Incomplete day" on the Dashboard chart, whose reason differs from day to day and is in the tooltip). A chart with no incomplete day shows no legend. A chart with a second series or a reference line shows a short line in each colour with its name, always.
+- **Legend**, at the left, in 12 px and `muted-foreground`. A chart of one series has no swatch for it: the title names it. A chart with an incomplete day shows a short dashed line with the hollow marker on it, and the words of its row ("Some holdings were not valued on this day" on the account chart, "Incomplete day" on the Dashboard chart, whose reason differs from day to day and is in the tooltip). A chart with no incomplete day shows no legend. A chart with a second series or a reference line shows a short line in each colour with its name, always. A chart with flow marks shows the triangle of each kind it has, with "Money in" or "Money out". A chart of a return with a dashed stretch shows a short dashed line and "Across days that could not be used" (performance pages RT9).
 - **"Show figures"**, at the right: a `Button`, variant `outline`, size `sm`, with a chevron, and `aria-expanded`. Pressed, it shows the figures table under the footer and reads "Hide figures" (F7). The table is as today: Date, Total and Note, oldest day first, each date a link on the account chart (VD14).
 
 ---
 
 ## Colours
 
-Feature code names a token, never a colour (visual language, "No colour in feature code"). One token is added to `index.css` in this cut, in both sets: `--chart-axis`. Two more have their values chosen here and are not added yet: `--chart-3` and `--chart-ref`. No chart of the portal draws a second series or a reference line. The first one that does adds its token with the value below, and a report chart takes the light value from this table (point 9). Until then `--chart-3` to `--chart-5` stay in `index.css` as they are.
+Feature code names a token, never a colour (visual language, "No colour in feature code"). One token is added to `index.css` in this cut, in both sets: `--chart-axis`. Two more have their values chosen here: `--chart-3` and `--chart-ref`. The first portal chart that draws a second series or a reference line adds its token with the value below, and a report chart takes the light value from this table (point 9). `--chart-ref` is added by the chart of a performance read, which draws a reference line and flow marks in it ([adviser-portal-performance.md](adviser-portal-performance.md) RT19). No chart of the portal draws a second series, so `--chart-3` to `--chart-5` stay in `index.css` as they are.
 
 | Token | Light | Dark | Use | In `index.css` |
 | --- | --- | --- | --- | --- |
 | `--chart-1` | `#0B5F7A` | `#5CC0DE` | The line, the marker and the bar of the first series | Unchanged |
 | `--chart-axis` | `#A9B1BC` | `#4A5870` | The axis line, and 0 on a chart that includes 0 | Added in this cut |
 | `--chart-3` | `#C2691B` | `#CC8434` | The line of a second series | With the first portal chart that draws one |
-| `--chart-ref` | `#7B8594` | `#7C879A` | A reference line | With the first portal chart that draws one |
+| `--chart-ref` | `#7B8594` | `#7C879A` | A reference line, and a flow mark | Added with the performance pages (RT19) |
 
 How they were chosen, with a palette validator (colour distance in OKLab, ×100), on `card`:
 
@@ -279,9 +283,17 @@ How they were chosen, with a palette validator (colour distance in OKLab, ×100)
 
 ## The two charts of the portal
 
+The two charts this cut redrew, and a third that came after it.
+
+### The chart of a performance read
+
+The section "Value and return" of [adviser-portal-performance.md](adviser-portal-performance.md): on the tab Overview of a Custodial account, in place of the account chart below, and on the tab Performance of a Customer. It has two views of one plot, the value and the return to date; on the view of the value a reference line, the contributed value, and flow marks; a header with a key figure only; and a figures table with the money in and out of each day. Its bindings and its rows (RT1–RT20) are that file's. The rules of this file hold for it.
+
 ### The account chart (D109)
 
-On the tab Overview of `/accounts/:id` (PS11), under the section title of D109, which does not change ("Value over the last 90 days", or "Value over the 90 days to <valuedThrough>" for an External account, with its sentence above the card).
+Since the performance pages this is the chart of an External account that has a stored day. A Custodial account has the chart of a performance read.
+
+On the tab Overview of `/accounts/:id` (PS11), under the section title of D109 ("Value over the 90 days to <valuedThrough>", with its sentence above the card).
 
 - Header: the key figure "Value on <valuedThrough>" with the value of the last day, and the change line since the first day of the chart.
 - The reason of an incomplete day: "Some holdings were not valued on this day.", as today.
@@ -348,7 +360,7 @@ An account in NZD, valued through 2026-12-03. Its chart shows the 90 days from 2
 | CH5 | The line is 2 px in `chart-1`, with no area under it. A complete day has no marker. The last day has a filled marker, or a hollow one when it is incomplete. One day only is a marker and no line. |
 | CH6 | With the pointer over the plot the nearest day is chosen: the guide line and the marker are drawn on it and the tooltip shows its value, its date, the change since the first day and, on an incomplete day, the reason in place of the change. The tooltip shows no change when the first day is incomplete. It is at most 260 px wide, its lines wrap, and it stays inside the area of the marks. Leaving the plot or Escape hides them. A tap does what the pointer does, a drag along the plot moves the chosen day, and the plot has `touch-action: pan-y`. |
 | CH7 | The plot is one tab stop with `role="slider"` and the name of the chart. Focus chooses the last day; Left, Right, Home and End move the chosen day; Escape hides the guide line and the tooltip. `aria-valuetext` is the text of the chosen day, "<date>: <value>" and ". <reason>" on an incomplete day, and `aria-valuenow` its place in the series. There is no region with `role="status"`. The SVG is hidden from a screen reader, and no mark of it is focusable. |
-| CH8 | The account chart has the key figure "Value on <last date>" with the value of the last day, written by `formatMoney`, and the change line under it. |
+| CH8 | The account chart has the key figure "Value on <last date>" with the value of the last day, written by `formatMoney`, and the change line under it. Since the performance pages this is the chart of an External account; the chart of a Custodial account has the key figure and no change line (performance pages RT3). |
 | CH9 | The change line is the last value less the first, written by `formatMoney` with its sign, then "since <first date>", after "▲" above 0 or "▼" below it, the triangle hidden from a screen reader. A change of 0 reads "No change since <first date>". When the first or the last day is incomplete it has no amount and reads "No change shown: <date> is incomplete.", or "<first date> and <last date> are incomplete." when both are. A chart of one day has no change line. It has no percentage and no status colour. The Dashboard chart has the change line and no key figure. |
 | CH10 | `index.css` gives `--chart-axis` the values of "Colours" in `:root` and in `.dark`, and names it in `@theme`. `--chart-1` to `--chart-5` are unchanged. No file of "No colour in feature code" names a colour for a chart. |
 | CH11 | A chart is in a card, under its section title. The sentences of D107 and D109 above it, and "Not valued yet. …", "No funds under management in this period." and "Loading…" in its place, are as today. |
@@ -455,9 +467,9 @@ Confirmed by the owner on 2026-12-05. Points 1 to 8, 10 and 11 are as they were 
 
 - The charts of the Customer Portal (C45, C47). Its owner may adopt this file in place of "The chart keeps its form" of [customer-portal-look](../customer-portal/customer-portal-look.md).
 - Which charts the performance report draws, where its tables of figures go, and the measures of its charts (point 13): closed by [performance-report.md](../features/performance-report.md) (accepted 2026-12-06), R27 and R29–R36.
-- `--chart-4` and `--chart-5`, when a chart has a third series. "Marks" allows two series and a reference line.
+- `--chart-3`, when a portal chart draws a second series, and `--chart-4` and `--chart-5`, when a chart has a third. "Marks" allows two series and a reference line.
 - A refetch of the Dashboard chart on a new range shows "Loading…" in place of the chart. Keeping the last chart at half strength until the new one comes is not set here.
-- The deposits, withdrawals and transfers of the period on the account chart. A deposit is the largest step of many account charts; nothing on the chart says what it is, and the change line counts it (point 4). `GET /accounts/{id}/valuations` does not send them. `GET /accounts/{id}/performance` does, as `flows` and on each day ([account-performance](../features/account-performance.md) R26, accepted 2026-12-05), so marking them is a second read and page work: item PF4 of the [performance roadmap](../roadmaps/performance-roadmap.md). A report can draw them as a reference line.
+- The deposits, withdrawals and transfers of the period on the account chart: closed by [adviser-portal-performance.md](adviser-portal-performance.md) (accepted 2026-12-06). The chart of a Custodial account is drawn from `GET /accounts/{id}/performance`, with a flow mark on each such day and the contributed value as a reference line.
 
 ---
 
@@ -487,3 +499,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-12-05 | [account-performance.md](../features/account-performance.md) | "Still open": the flows of a period are sent by `GET /accounts/{id}/performance`; marking them on the chart is performance roadmap PF4 |
 | 2026-12-06 | [performance-report.md](../features/performance-report.md) | Intro and "Charts in a report PDF": the performance report is the first report that draws a chart, and its spec sets the measures, the builder's place and its three charts; the tick functions take the character width and the gap; a reference line counts for the value axis; an end label of money writes the amount in full; the value of a bar stands on a box of the ground colour and is written only when all fit. "Tests": the worked cases are the test of `ReportChartTicks`. "Still open": the row of the performance report is closed |
+| 2026-12-06 | [adviser-portal-performance.md](adviser-portal-performance.md) | "Out": the pages that show a return, and the flows marked on a chart. "The parts of a chart": the time axis with a flow row. "Marks": the flow mark. "The header": a fourth header, key figure only. "Reading a day": the lines of a chart of a performance read. "The footer": the legend of a flow mark and of a dashed stretch of a return. "Colours": `--chart-ref` is added. "The two charts of the portal": the chart of a performance read; the account chart is that of an External account. CH8. "Still open": the flows on the account chart are closed |
