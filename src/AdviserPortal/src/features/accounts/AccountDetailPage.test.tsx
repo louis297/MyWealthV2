@@ -2603,6 +2603,20 @@ describe("AccountDetailPage value and return (adviser-portal-performance RT1–R
     ]);
   });
 
+  it("lets the headers and the names of the returns table wrap, so that both columns fit the card (RT10)", async () => {
+    // In a browser at 1,440 px the card is a third of the section, and the column Before advisory fees was cut off.
+    renderDetail(serve(valued));
+
+    const card = await returnCard();
+    const rows = within(within(card).getByRole("table")).getAllByRole("row");
+    for (const header of [...rows[0].children]) {
+      expect(header).toHaveClass("whitespace-normal");
+    }
+    for (const row of rows.slice(1)) {
+      expect(row.children[0]).toHaveClass("whitespace-normal");
+    }
+  });
+
   it("adds the row a year under each return of a period above 365 days (RT10)", async () => {
     const body = exampleAccountPerformance();
     body.dayCount = 400;
