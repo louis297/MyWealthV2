@@ -1580,6 +1580,186 @@ describe("CustomerDetailPage Tax Year Income Summary (D115)", () => {
   }
 });
 
+describe("CustomerDetailPage Performance Report (D116)", () => {
+  const performanceReport = {
+    id: "2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66",
+    code: "customer-performance",
+    name: "Performance Report",
+    function: "The returns of one customer over a period of days.",
+    scope: "Customer",
+    allowedTriggers: ["manual"],
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  // Sunday 6 December 2026 in UTC: the last final day is Friday 4 December.
+  function atSixDecember() {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+  }
+
+  async function openPerformance(fetchImpl: (url: string, method: string) => Response | Promise<Response>) {
+    const rendered = renderReports(user(), (url, method) => {
+      if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
+        return json(customer);
+      }
+      if (url.includes("/api/accounts") && method === "GET") {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (url.includes("/api/reports") && method === "GET" && !url.includes("/executions") && !url.includes("/schedules")) {
+        return json([customerTransactions, performanceReport]);
+      }
+      return fetchImpl(url, method);
+    });
+    await runReport("Performance Report");
+    return rendered;
+  }
+
+  function queuing(url: string, method: string) {
+    if (url.includes("/reports/request") && method === "POST") {
+      return json({ id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee" }, 202);
+    }
+    if (url.includes("/reports/executions") && method === "GET") {
+      return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+    }
+    return new Response("", { status: 404 });
+  }
+
+  async function sentParameters(fetchMock: ReturnType<typeof vi.fn>) {
+    const request = fetchMock.mock.calls
+      .map(([input]) => input)
+      .find((input): input is Request => input instanceof Request && input.url.includes("/reports/request"));
+    return JSON.parse(await request!.clone().text());
+  }
+
+  function generateForm() {
+    return screen.getByRole("button", { name: "Generate now" }).closest("form") as HTMLElement;
+  }
+
+  it("selects Last 12 months, says its dates, sends them with the page's customer, and has no schedule form", async () => {
+    atSixDecember();
+    const { fetchMock } = await openPerformance(queuing);
+
+    expect(await screen.findByLabelText("Period")).toHaveTextContent("Last 12 months");
+    expect(within(generateForm()).getByText("2025-12-05 to the last valued day")).toBeInTheDocument();
+    expect(screen.queryByLabelText("Frequency")).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: "Create schedule" })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
+    expect(await sentParameters(fetchMock)).toEqual({
+      reportId: performanceReport.id,
+      parameters: { customerId, from: "2025-12-05" },
+    });
+  });
+
+  it.each([
+    ["This year so far", "2026-01-01 to the last valued day", { from: "2026-01-01" }],
+    ["Last month", "2026-11-01 to 2026-11-30", { from: "2026-11-01", to: "2026-11-30" }],
+    ["Last quarter", "2026-07-01 to 2026-09-30", { from: "2026-07-01", to: "2026-09-30" }],
+    ["Since the first day", "The first valued day to the last valued day", {}],
+  ])("sends the dates of %s", async (choice, line, dates) => {
+    atSixDecember();
+    const { fetchMock } = await openPerformance(queuing);
+
+    await chooseOption("Period", choice);
+    expect(within(generateForm()).getByText(line)).toBeInTheDocument();
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
+    expect(await sentParameters(fetchMock)).toEqual({
+      reportId: performanceReport.id,
+      parameters: { customerId, ...dates },
+    });
+  });
+
+  it("Choose dates shows From and To, both required, with no date after the last final day", async () => {
+    atSixDecember();
+    const { fetchMock } = await openPerformance(queuing);
+
+    await chooseOption("Period", "Choose dates");
+    const from = screen.getByLabelText("From");
+    const to = screen.getByLabelText("To");
+    for (const input of [from, to]) {
+      expect(input).toBeRequired();
+      expect(input).toHaveAttribute("max", "2026-12-04");
+    }
+    fireEvent.change(from, { target: { value: "2026-01-01" } });
+    fireEvent.change(to, { target: { value: "2026-03-31" } });
+    expect(within(generateForm()).getByText("2026-01-01 to 2026-03-31")).toBeInTheDocument();
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
+    expect(await sentParameters(fetchMock)).toEqual({
+      reportId: performanceReport.id,
+      parameters: { customerId, from: "2026-01-01", to: "2026-03-31" },
+    });
+  });
+
+  it("shows a 400 at the form with the server's message", async () => {
+    atSixDecember();
+    await openPerformance((url, method) => {
+      if (url.includes("/reports/request") && method === "POST") {
+        return json({ errors: { customerId: ["A performance report is made for a customer with an account held on the platform."] } }, 400);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    expect(await screen.findByLabelText("Period")).toBeInTheDocument();
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+
+    expect(
+      await within(generateForm()).findByText("A performance report is made for a customer with an account held on the platform."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
+  });
+
+  it("shows the period of each form of the snapshot in the History summary", async () => {
+    const run = (id: string, parameters: Record<string, unknown>) => ({
+      id,
+      reportId: performanceReport.id,
+      reportName: performanceReport.name,
+      status: "Succeeded",
+      triggerKind: "Manual",
+      created: "2026-12-06T10:00:00Z",
+      parameters: { customerId, ...parameters },
+    });
+    renderReports(user(), (url, method) => {
+      if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
+        return json(customer);
+      }
+      if (url.includes("/api/reports") && method === "GET" && !url.includes("/executions") && !url.includes("/schedules")) {
+        return json([performanceReport]);
+      }
+      if (url.includes("/reports/executions") && method === "GET") {
+        return json({
+          items: [
+            run("e1e1e1e1-e1e1-e1e1-e1e1-e1e1e1e1e1e1", { from: "2026-01-01", to: "2026-03-31" }),
+            run("e2e2e2e2-e2e2-e2e2-e2e2-e2e2e2e2e2e2", { from: "2025-12-05" }),
+            run("e3e3e3e3-e3e3-e3e3-e3e3-e3e3e3e3e3e3", {}),
+          ],
+          page: 1,
+          pageSize: 20,
+          totalCount: 3,
+        });
+      }
+      return new Response("", { status: 404 });
+    });
+
+    expect(await screen.findByText("2026-01-01 to 2026-03-31")).toBeInTheDocument();
+    expect(screen.getByText("From 2025-12-05")).toBeInTheDocument();
+    expect(screen.getByText("Since the first day")).toBeInTheDocument();
+  });
+});
+
 describe("CustomerDetailPage closed tax year in the tax year form (adviser-portal-closed-tax-year TY1-TY6)", () => {
   const fifReport = {
     id: "7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44",
