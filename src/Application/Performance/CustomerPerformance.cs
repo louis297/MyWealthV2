@@ -4,6 +4,7 @@ using MyWealthV2.Application.Valuations;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Performance;
+using MyWealthV2.Domain.Valuations;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.Performance;
@@ -50,7 +51,7 @@ public interface ICustomerPerformance
 /// the Customer and the Tenant itself and does not depend on the tenant query filter, so that a <c>worker</c> job can
 /// call it.
 /// </summary>
-public class CustomerPerformance(IApplicationDbContext db, IFoldedDays foldedDays) : ICustomerPerformance
+public class CustomerPerformance(IApplicationDbContext db, IFoldedDays foldedDays, IAccountFlows accountFlows) : ICustomerPerformance
 {
     public const string ToAfterValuedThroughMessage = "A return can be read only up to the last day the Customer is valued for.";
     public const string ToBeforeFirstDayMessage = "A return can be read only from the first day the Customer is valued for.";
@@ -131,14 +132,77 @@ public class CustomerPerformance(IApplicationDbContext db, IFoldedDays foldedDay
         (decimal Value, bool Complete) Opening(DateOnly day) =>
             day <= firstDay ? (0m, true) : (range[day.AddDays(-1)].Total, range[day.AddDays(-1)].Complete);
 
+        // R10–R13: the legs of each account on its days of the period, what each is to the Customer and its value.
+        var flows = new List<ReturnFlow>();
+        foreach (var (account, span) in accounts.Zip(spans))
+        {
+            if (span.Stored is not { } stored)
+            {
+                continue;
+            }
+
+            var sliceStart = start > stored.First ? start : stored.First;
+            var sliceEnd = end < stored.Last ? end : stored.Last;
+            if (sliceStart > sliceEnd)
+            {
+                continue;
+            }
+
+            var legs = await accountFlows.ReadAsync(account, sliceStart, sliceEnd, sliceStart == stored.First, cancellationToken);
+            var accountCurrency = account.Currency.Trim().ToUpperInvariant();
+            flows.AddRange(legs.Select(leg => leg with
+            {
+                AccountId = account.PublicId,
+                Currency = accountCurrency,
+                AccountAmount = leg.Amount,
+                Amount = FxFold.ValueOf(leg.Amount, range.LineOn(leg.Date, accountCurrency), range.DecimalPlaces)
+            }));
+        }
+
+        flows = Internal(flows)
+            .OrderBy(flow => flow.BookedAt)
+            .ThenBy(flow => flow.TransactionId)
+            .ToList();
+
         var opening = Opening(start);
+        if (opening.Complete)
+        {
+            // R5: a return is not measured over days on which nothing was invested.
+            var funded = AccountReturn.PeriodStart(opening.Value, start, end, flows);
+            if (funded != start)
+            {
+                start = funded;
+                opening = Opening(start);
+            }
+        }
+
         var days = range.Days.Where(day => day.Date >= start).ToList();
         var result = AccountReturn.Compute(
             opening.Value,
             opening.Complete,
             days.Select(day => new ReturnDay(day.Date, day.Total, day.Complete)).ToList(),
-            []);
+            flows);
         return new CustomerPerformanceRead(CustomerPerformanceStatus.Ok, currency, firstDay, valuedThrough, result, days, []);
+    }
+
+    /// <summary>
+    /// R11: a cash <see cref="LegEffect.Flow"/> leg of a transfer or a conversion whose other cash leg is on another
+    /// account of the Customer, among the legs read, is <see cref="LegEffect.Internal"/>. Both legs have it.
+    /// </summary>
+    private static IEnumerable<ReturnFlow> Internal(IReadOnlyList<ReturnFlow> flows)
+    {
+        var accountsByTransaction = flows
+            .Where(flow => flow.Effect == LegEffect.Flow && flow.InstrumentId is null)
+            .GroupBy(flow => flow.TransactionId)
+            .ToDictionary(group => group.Key, group => group.Select(flow => flow.AccountId).Distinct().Count());
+        return flows.Select(flow =>
+        {
+            var otherLegOnCustomer = flow.InstrumentId is null
+                                     && accountsByTransaction.TryGetValue(flow.TransactionId, out var accountCount)
+                                     && accountCount > 1;
+            var effect = LegEffects.ForCustomer(flow.Effect, flow.BasisType ?? flow.Type, otherLegOnCustomer);
+            return effect == flow.Effect ? flow : flow with { Effect = effect };
+        });
     }
 
     /// <summary>An account's expected days (R3) and the first and last day it has a stored valuation for, if any.</summary>

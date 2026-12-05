@@ -88,7 +88,7 @@ public class AccountFlows(
             var effect = LegEffects.OfCash(type, leg.Role, leg.TaxKind, leg.FeeKind, reason);
             if (effect != LegEffect.None)
             {
-                rows.Add((leg.TransactionId, 0, leg.Id, Flow(headers[leg.TransactionId], DayOf(leg.TransactionId), effect, leg.Amount)));
+                rows.Add((leg.TransactionId, 0, leg.Id, Flow(headers[leg.TransactionId], type, DayOf(leg.TransactionId), effect, leg.Amount)));
             }
         }
 
@@ -107,7 +107,7 @@ public class AccountFlows(
             {
                 var day = DayOf(leg.TransactionId);
                 var (amount, source) = await values.ValueAsync(day, leg.InstrumentId, leg.Quantity);
-                var flow = Flow(headers[leg.TransactionId], day, effect, amount) with
+                var flow = Flow(headers[leg.TransactionId], Basis(leg.TransactionId).Type, day, effect, amount) with
                 {
                     InstrumentId = instruments[leg.InstrumentId],
                     Quantity = leg.Quantity,
@@ -150,8 +150,8 @@ public class AccountFlows(
             .ToDictionaryAsync(row => row.Id, row => row.Header, cancellationToken);
     }
 
-    private static ReturnFlow Flow(Header header, DateOnly day, LegEffect effect, decimal? amount) =>
-        new(day, effect, amount) { BookedAt = header.BookedAt, TransactionId = header.PublicId, Type = header.Type };
+    private static ReturnFlow Flow(Header header, TransactionType basisType, DateOnly day, LegEffect effect, decimal? amount) =>
+        new(day, effect, amount) { BookedAt = header.BookedAt, TransactionId = header.PublicId, Type = header.Type, BasisType = basisType };
 
     /// <summary>R9: the value of a security flow in the Account's currency, with the sign of its quantity.</summary>
     private sealed class SecurityFlowValues(
