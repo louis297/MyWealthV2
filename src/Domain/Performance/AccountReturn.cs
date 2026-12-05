@@ -67,19 +67,161 @@ public sealed record AccountReturn(
     public static AccountReturn Compute(
         decimal openingValue, bool openingComplete, IReadOnlyList<ReturnDay> days, IReadOnlyList<ReturnFlow> flows)
     {
+        ArgumentNullException.ThrowIfNull(days);
+        ArgumentNullException.ThrowIfNull(flows);
+        if (days.Count == 0)
+        {
+            throw new DomainException("A period has at least one day.");
+        }
+
+        var from = days[0].Date;
+        var to = days[^1].Date;
+        var legs = flows.Where(flow => flow.Date >= from && flow.Date <= to).ToList();
+        var byDay = legs.ToLookup(flow => flow.Date);
+
+        var walk = WalkDays(openingValue, days, byDay);
         var none = new ReturnFigure(null, null);
+        var timeWeighted = walk.LinkedCount == 0
+            ? new TimeWeightedReturn(ReturnStatus.NoCapital, false, 0, 0, null, none, none)
+            : new TimeWeightedReturn(
+                ReturnStatus.Ok, false, 0, walk.NoCapitalDays, walk.UnlinkedGain,
+                new ReturnFigure(Percent(walk.NetIndex), null),
+                new ReturnFigure(Percent(walk.GrossIndex), null));
+
         return new AccountReturn(
-            days[0].Date,
-            days[^1].Date,
+            from,
+            to,
             days.Count,
             null,
             null,
             new ReturnAmounts(null, null, 0m, 0m, 0m, 0m, 0m, null, null),
-            new TimeWeightedReturn(ReturnStatus.Ok, false, 0, 0, null, none, none),
+            timeWeighted,
             new MoneyWeightedFigure(ReturnStatus.Ok, null, null),
             new MoneyWeightedFigure(ReturnStatus.Ok, null, null),
-            days.Select(day => new ReturnDayResult(day.Date, day.Total, day.Complete, null, null, 0m, ReturnDayStatus.Daily, null, null, null, null))
-                .ToList(),
-            []);
+            walk.Days,
+            legs);
     }
+
+    /// <summary>Decimal places of a factor and an index (R14, R16).</summary>
+    public const int FactorDecimalPlaces = 10;
+
+    /// <summary>Decimal places of a return in percent (R16).</summary>
+    public const int PercentDecimalPlaces = 4;
+
+    private sealed record Walk(
+        IReadOnlyList<ReturnDayResult> Days,
+        decimal NetIndex,
+        decimal GrossIndex,
+        int LinkedCount,
+        int NoCapitalDays,
+        decimal UnlinkedGain);
+
+    /// <summary>R13–R16: each usable day closes the sub-period that starts at the usable day before it, or at the
+    /// opening day; its factor is linked into the index of the net and of the gross figures.</summary>
+    private static Walk WalkDays(decimal openingValue, IReadOnlyList<ReturnDay> days, ILookup<DateOnly, ReturnFlow> byDay)
+    {
+        var results = new List<ReturnDayResult>(days.Count);
+        var start = days[0].Date.AddDays(-1);
+        var startValue = openingValue;
+        var (netIndex, grossIndex) = (1m, 1m);
+        var (linked, noCapitalDays, unlinkedGain) = (0, 0, 0m);
+
+        foreach (var day in days)
+        {
+            var dayFlows = byDay[day.Date].ToList();
+            var moneyIn = Sum(dayFlows, gross: false, inflow: true);
+            var moneyOut = Sum(dayFlows, gross: false, inflow: false);
+            var advisoryFee = -dayFlows.Where(flow => flow.Effect == LegEffect.AdvisoryFee).Sum(flow => flow.Amount ?? 0m);
+
+            var value = day.Total!.Value;
+            var n = day.Date.DayNumber - start.DayNumber;
+            var window = SubPeriodFlows(byDay, start, day.Date);
+            var net = Factor(startValue, value, window, start, n, gross: false);
+            var gross = Factor(startValue, value, window, start, n, gross: true);
+
+            ReturnDayStatus status;
+            if (net.Factor is { } factor)
+            {
+                netIndex = Round(netIndex * factor);
+                linked++;
+                status = n == 1 ? ReturnDayStatus.Daily : ReturnDayStatus.Bridged;
+            }
+            else
+            {
+                noCapitalDays++;
+                unlinkedGain += net.Gain;
+                status = ReturnDayStatus.NoCapital;
+            }
+
+            if (gross.Factor is { } grossFactor)
+            {
+                grossIndex = Round(grossIndex * grossFactor);
+            }
+
+            results.Add(new ReturnDayResult(
+                day.Date, day.Total, day.Complete, moneyIn, moneyOut, advisoryFee, status, net.Factor, gross.Factor, netIndex, grossIndex));
+            start = day.Date;
+            startValue = value;
+        }
+
+        return new Walk(results, netIndex, grossIndex, linked, noCapitalDays, unlinkedGain);
+    }
+
+    private static List<ReturnFlow> SubPeriodFlows(ILookup<DateOnly, ReturnFlow> byDay, DateOnly start, DateOnly end)
+    {
+        var window = new List<ReturnFlow>();
+        for (var day = start.AddDays(1); day <= end; day = day.AddDays(1))
+        {
+            window.AddRange(byDay[day]);
+        }
+
+        return window;
+    }
+
+    /// <summary>
+    /// R14, R15: <c>gain = V(b) − V(a) − ΣIn + ΣOut</c>, <c>capital = V(a) + Σ In(t) × (b − t + 1)/n − Σ Out(t) × (b − t)/n</c>,
+    /// <c>factor = Round(1 + gain / capital, 10)</c>; no factor when the capital is 0 or below. Money in counts from the
+    /// start of its day and money out from the end.
+    /// </summary>
+    private static (decimal? Factor, decimal Gain) Factor(
+        decimal startValue, decimal endValue, IReadOnlyList<ReturnFlow> window, DateOnly start, int n, bool gross)
+    {
+        var end = start.AddDays(n);
+        var gain = endValue - startValue;
+        var capital = startValue;
+        foreach (var flow in window.Where(flow => LegEffects.IsExternal(flow.Effect, gross)))
+        {
+            var amount = flow.Amount!.Value;
+            var left = end.DayNumber - flow.Date.DayNumber;
+            gain -= amount;
+            capital += amount > 0m ? amount * (left + 1) / n : amount * left / n;
+        }
+
+        return capital > 0m ? (Round(1m + gain / capital), gain) : (null, gain);
+    }
+
+    private static decimal? Sum(IEnumerable<ReturnFlow> flows, bool gross, bool inflow)
+    {
+        var sum = 0m;
+        foreach (var flow in flows.Where(flow => LegEffects.IsExternal(flow.Effect, gross)))
+        {
+            if (flow.Amount is not { } amount)
+            {
+                return null;
+            }
+
+            if (inflow ? amount > 0m : amount < 0m)
+            {
+                sum += Math.Abs(amount);
+            }
+        }
+
+        return sum;
+    }
+
+    private static decimal Round(decimal value) =>
+        decimal.Round(value, FactorDecimalPlaces, MidpointRounding.AwayFromZero);
+
+    private static decimal Percent(decimal index) =>
+        decimal.Round((index - 1m) * 100m, PercentDecimalPlaces, MidpointRounding.AwayFromZero);
 }

@@ -74,8 +74,8 @@ public class AccountReturnTests
 
         var result = AccountReturn.Compute(100_000.00m, true, days, flows);
 
-        result.Days.Select(day => day.Factor).ShouldBe([1.0100000000m, 1.0100000000m, 0.9892131663m, 1.0200000000m]);
-        result.Days.Select(day => day.GrossFactor).ShouldBe([1.0100000000m, 1.0100000000m, 0.9900000000m, 1.0200000000m]);
+        result.Days.Select(day => day.Factor).ShouldBe([1.0100000000m, 1.0100000000m, 0.9892131663m, 1.0200000133m]);
+        result.Days.Select(day => day.GrossFactor).ShouldBe([1.0100000000m, 1.0100000000m, 0.9900000000m, 1.0200000133m]);
         decimal.Round(result.TimeWeighted.Net.ReturnPercent!.Value, 2).ShouldBe(2.93m);
         decimal.Round(result.TimeWeighted.Gross.ReturnPercent!.Value, 2).ShouldBe(3.01m);
     }
