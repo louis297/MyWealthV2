@@ -1,5 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { fireEvent, render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -110,5 +110,30 @@ describe("AdviserDetailPage", () => {
     );
     expect(screen.queryByText(/code=disabled/i)).not.toBeInTheDocument();
     expect(screen.queryByText(/user is disabled/i)).not.toBeInTheDocument();
+  });
+
+  it("follows the Id with the button Copy id", async () => {
+    vi.mocked(fetch).mockImplementation(async (input) => {
+      const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
+      return url.endsWith(`/users/advisers/${adviserId}`)
+        ? new Response(JSON.stringify(adviser), { status: 200, headers: { "Content-Type": "application/json" } })
+        : new Response("", { status: 404 });
+    });
+    const store = configureStore({
+      reducer: { session: sessionSlice.reducer, [api.reducerPath]: api.reducer },
+      middleware: (getDefault) => getDefault().concat(api.middleware),
+    });
+    store.dispatch(setCurrentUser(user()));
+    const router = createMemoryRouter([{ path: "/advisers/:id", element: <AdviserDetailPage /> }], {
+      initialEntries: [`/advisers/${adviserId}`],
+    });
+    render(
+      <Provider store={store}>
+        <RouterProvider router={router} />
+      </Provider>,
+    );
+
+    const id = await screen.findByText(adviserId);
+    expect(within(id).getByRole("button", { name: "Copy id" })).toBeInTheDocument();
   });
 });

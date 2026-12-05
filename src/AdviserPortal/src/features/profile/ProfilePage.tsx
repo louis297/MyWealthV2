@@ -1,6 +1,6 @@
 import { type FormEvent, useState } from "react";
 import { useAppDispatch, useAppSelector } from "@/app/hooks";
-import { DetailGrid, DetailItem, FormActions, Muted, Page, PageHeading, StatusBadge, TextField } from "@/components/portal";
+import { DetailGrid, DetailItem, FormActions, Muted, Page, PageHeading, RecordId, StatusBadge, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { useUpdateMeMutation, useUpdateMePasswordMutation } from "@/features/profile/profileApi";
@@ -47,7 +47,9 @@ export function ProfilePage() {
               <StatusBadge status={profile.status} tone={personStatusTone(profile.status)} />
             </DetailItem>
             <DetailItem label="Tenant">{profile.tenantCode ?? "—"}</DetailItem>
-            <DetailItem label="Id">{profile.id}</DetailItem>
+            <DetailItem label="Id">
+              <RecordId id={profile.id} />
+            </DetailItem>
           </DetailGrid>
         </CardContent>
       </Card>

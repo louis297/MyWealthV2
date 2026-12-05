@@ -1,5 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { fireEvent, render, screen, waitFor } from "@testing-library/react";
+import { fireEvent, render, screen, waitFor, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -74,6 +74,13 @@ describe("ProfilePage", () => {
     expect(formActions(name)).toEqual([["Save name"]]);
     expect(formActions(password)).toEqual([["Change password"]]);
   });
+  it("follows the Id with the button Copy id", () => {
+    renderProfile(user());
+
+    const id = screen.getByText("11111111-1111-1111-1111-111111111111");
+    expect(within(id).getByRole("button", { name: "Copy id" })).toBeInTheDocument();
+  });
+
   it("shows read-only identity and PUTs a trimmed name with rowVersion", async () => {
     const fetchMock = vi.mocked(fetch);
     fetchMock.mockResolvedValueOnce(new Response(null, { status: 204 }));

@@ -7,7 +7,7 @@ import { DividendReinvestmentSection } from "@/features/accounts/DividendReinves
 import { Link, Navigate, Outlet, useNavigate, useOutletContext, useParams } from "react-router";
 import { AssignmentRebalanceLine } from "@/features/rebalances/AssignmentRebalanceLine";
 import { noChangeSentence } from "@/features/rebalances/rebalanceLabels";
-import { ConflictNotice, CustodyTag, DetailGrid, DetailItem, FieldRow, Messages, Muted, Page, PageHeading, PageTabs, recordLinkClass, Section, SelectField, StatusBadge } from "@/components/portal";
+import { ConflictNotice, CustodyTag, DetailGrid, DetailItem, FieldRow, Messages, Muted, Page, PageHeading, PageTabs, RecordId, recordLinkClass, Section, SelectField, StatusBadge } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -201,36 +201,43 @@ export function AccountDetailPage() {
 
   return (
     <Page>
-      <PageHeading
-        title={data.name}
-        description={
-          <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
-            <Link to={`/customers/${data.customerId}`} className={recordLinkClass}>
-              {data.customerName || "Customer"}
-            </Link>
-            <span>{data.type}</span>
-            <CustodyTag custodyMode={data.custodyMode} />
-            <span>{data.currency}</span>
-            <StatusBadge status={data.status} tone={accountStatusTone(data.status)} />
-          </span>
-        }
-        actions={
-          closing ? null : data.status === "Open" && isCustodial(data) ? (
-            // D53: a Custodial account is closed with an account closure.
-            <Link to={`${base}/close`} className={cn(buttonVariants({ variant: "destructive" }))}>
-              Close
-            </Link>
-          ) : data.status === "Open" ? (
-            <Button type="button" variant="destructive" onClick={() => void onLifecycle("close")}>
-              Close
-            </Button>
-          ) : (
-            <Button type="button" variant="outline" onClick={() => void onLifecycle("reopen")}>
-              Reopen
-            </Button>
-          )
-        }
-      />
+      {/* PS10: the header, then the account's own id (names-not-ids Decision 1). */}
+      <div className="flex flex-col gap-1">
+        <PageHeading
+          title={data.name}
+          description={
+            <span className="inline-flex flex-wrap items-center gap-x-2 gap-y-1">
+              <Link to={`/customers/${data.customerId}`} className={recordLinkClass}>
+                {data.customerName || "Customer"}
+              </Link>
+              <span>{data.type}</span>
+              <CustodyTag custodyMode={data.custodyMode} />
+              <span>{data.currency}</span>
+              <StatusBadge status={data.status} tone={accountStatusTone(data.status)} />
+            </span>
+          }
+          actions={
+            closing ? null : data.status === "Open" && isCustodial(data) ? (
+              // D53: a Custodial account is closed with an account closure.
+              <Link to={`${base}/close`} className={cn(buttonVariants({ variant: "destructive" }))}>
+                Close
+              </Link>
+            ) : data.status === "Open" ? (
+              <Button type="button" variant="destructive" onClick={() => void onLifecycle("close")}>
+                Close
+              </Button>
+            ) : (
+              <Button type="button" variant="outline" onClick={() => void onLifecycle("reopen")}>
+                Reopen
+              </Button>
+            )
+          }
+        />
+        <p className="text-xs text-muted-foreground">
+          {"Id "}
+          <RecordId id={data.id} />
+        </p>
+      </div>
       {closing && data.closure ? (
         <Card>
           <CardContent className="flex flex-col gap-2">

@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-12-04
-updated: 2026-12-04
+updated: 2026-12-05
 related:
   - README.md
   - adviser-portal.md
@@ -265,7 +265,7 @@ The nav is not changed by the secondary navigation: the item of the subject is c
 | ID | Rule |
 | --- | --- |
 | PS9 | The account page has the tabs **Overview**, **Holdings**, **Activity**, **Valuation**, **Advisory fee** and **Settings**, in this order. An External account has the first four: it has no advisory fee, and no setting of today applies to it. |
-| PS10 | **The header** holds the name of the account, a line with the Customer as a link to `/customers/:customerId`, the type, the custody tag, the currency and the status, and "Close" or "Reopen" as today. The notice of a closure (D53, D55, FA33) is under it, on every tab. |
+| PS10 | **The header** holds the name of the account, a line with the Customer as a link to `/customers/:customerId`, the type, the custody tag, the currency and the status, and "Close" or "Reopen" as today. Under that line, in the muted small text, the account's own id, labelled "Id", with the button that copies it ([frontend-conventions](frontend-conventions.md), "Session"). The notice of a closure (D53, D55, FA33) is under it, on every tab. |
 | PS11 | **Overview** holds the cash figures of the card of today (Cash to Interest accrued; the type, custody, currency and status moved to the header), the chart "Value over the last 90 days", and one section **In progress** with the tables of open orders, open transfers, open withdrawals and adjustments waiting for approval, each under its title, each only when it has a row, as today. When none has a row the section reads "Nothing in progress." |
 | PS12 | **Holdings** holds the table of holdings, with the Target column when the account follows a portfolio, and a line that says which portfolio it follows, with a link to the Settings tab. |
 | PS13 | **Activity** holds the table of Transactions with a pager: every Transaction of the account, 20 to a page, with Reverse as today. The Type cell links to the Transaction; there is no column "Transaction" ([names-not-ids](../fixes/names-not-ids.md) P5). |
@@ -520,3 +520,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | PS13: the Type cell links to the Transaction, no column "Transaction". "Found while reading": the filters of the Transactions list are closed |
+| 2026-12-05 | [frontend-conventions](frontend-conventions.md) | PS10: the header shows the account's own id, labelled "Id", with the button that copies it |

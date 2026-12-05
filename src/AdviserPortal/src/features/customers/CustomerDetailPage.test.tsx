@@ -250,6 +250,15 @@ describe("CustomerDetailPage", () => {
       expect(within(nav).getByRole("link", { name: "Accounts" })).toHaveAttribute("aria-current", "page");
     });
 
+    it("follows the Customer's id with the button Copy id", async () => {
+      renderDetail(user(), serve);
+
+      await screen.findByRole("heading", { level: 1, name: "Jordan Lee" });
+      expect(screen.getByRole("button", { name: "Copy id" }).closest("p")).toBe(
+        screen.getByText(`Created 2026-09-14 · Id ${customerId}`),
+      );
+    });
+
     it("gives an Adviser the four tabs", async () => {
       renderDetail(user({ role: "adviser", name: "Sam Reed", adviserId }), serve);
 

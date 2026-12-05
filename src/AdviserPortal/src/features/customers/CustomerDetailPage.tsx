@@ -7,6 +7,7 @@ import {
   Muted,
   Page,
   PageHeading,
+  RecordId,
   PageTabs,
   recordLinkClass,
   Section,
@@ -107,7 +108,10 @@ export function CustomerDetailPage() {
             </>
           }
         />
-        <p className="text-xs text-muted-foreground">{`Created ${data.created.slice(0, 10)} · Id ${data.id}`}</p>
+        <p className="text-xs text-muted-foreground">
+          {`Created ${data.created.slice(0, 10)} · Id `}
+          <RecordId id={data.id} />
+        </p>
       </div>
       {conflict ? <ConflictNotice /> : null}
       <PageTabs
