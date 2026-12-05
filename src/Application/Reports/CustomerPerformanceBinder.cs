@@ -16,6 +16,10 @@ public static class CustomerPerformanceBinder
 {
     public const string Code = "customer-performance";
 
+    public const string NoCustodialAccountMessage = "A performance report is made for a customer with an account held on the platform.";
+
+    public const string NotValuedMessage = "The accounts of this customer have not been valued yet.";
+
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow,
@@ -59,6 +63,25 @@ public static class CustomerPerformanceBinder
 
         var snapshot = JsonSerializer.Serialize(new Snapshot(input.CustomerId.Value, input.From, input.To), Options);
         return new CustomerPerformanceBinding(input.CustomerId.Value, input.From, input.To, snapshot);
+    }
+
+    /// <summary>
+    /// R11: the period checked against the Customer. A Customer with no Custodial account or not valued yet is refused at
+    /// <c>customerId</c>; a period the read refuses, at <c>from</c> or <c>to</c> with the message of the read.
+    /// </summary>
+    public static void EnsurePeriod(CustomerPeriod period)
+    {
+        ArgumentNullException.ThrowIfNull(period);
+        switch (period.Status)
+        {
+            case CustomerPerformanceStatus.NoCustodialAccount:
+                throw Failure("customerId", NoCustodialAccountMessage);
+            case CustomerPerformanceStatus.NotValued:
+                throw Failure("customerId", NotValuedMessage);
+        }
+
+        if (period.Refusal is { } refusal)
+            throw Failure(refusal.Field == "To" ? "to" : "from", refusal.Message);
     }
 
     private static ValidationException Invalid() => Failure("parameters", "parameters are not valid.");

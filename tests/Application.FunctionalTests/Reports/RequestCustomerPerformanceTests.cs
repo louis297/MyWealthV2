@@ -85,7 +85,7 @@ public class RequestCustomerPerformanceTests : TestBase
             .ShouldBeError("from", $"from must be on or before {Day(lastFinal)}, the last day whose prices are final.");
         (await ErrorsAsync(token, new { customerId, from = "2026-07-03", to = "2026-07-02" }))
             .ShouldBeError("from", "from must be on or before to.");
-        (await ErrorsAsync(token, new { customerId, from = "2016-06-04", to = "2026-06-11" }))
+        (await ErrorsAsync(token, new { customerId, from = "2016-06-03", to = "2026-06-11" }))
             .ShouldBeError("from", "A period covers at most 3,660 days.");
     }
 
