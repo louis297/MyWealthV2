@@ -64,6 +64,7 @@ const netWorth = {
 const reportId = "8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11";
 const fifReportId = "7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44";
 const incomeSummaryReportId = "4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55";
+const performanceReportId = "2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66";
 
 function callOf(input: RequestInfo | URL, init?: RequestInit) {
   const request = input instanceof Request ? input : null;
@@ -204,6 +205,7 @@ function renderAt(
         { id: "unknown-report", code: "mystery", name: "Mystery" },
         { id: fifReportId, code: "customer-fif", name: "FIF Report" },
         { id: incomeSummaryReportId, code: "customer-income-summary", name: "Tax Year Income Summary" },
+        { id: performanceReportId, code: "customer-performance", name: "Performance Report" },
       ]);
     }
     if (url.includes(`/users/customers/${me.id}/tax-years/`)) {
@@ -658,6 +660,99 @@ describe("Customer Portal", () => {
 
     expect(await screen.findByText("Tax year 2027 can be reported from 2 April 2027.")).toBeInTheDocument();
     expect(screen.queryByText("Report is not available.")).not.toBeInTheDocument();
+  });
+
+  // C88, performance-report R38: the period form of D116 with the Customer themselves. Sunday 6 December 2026 in
+  // UTC: the last final day is Friday 4 December.
+  it("C88: the Performance Report has the period form, Last 12 months selected, and sends the caller's id and its date", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+    const { fetchMock } = renderAt("/reports");
+    await chooseOption("Report", "Performance Report");
+
+    expect(screen.queryByText(/parameters not available/i)).not.toBeInTheDocument();
+    expect(screen.queryByRole("button", { name: /schedule/i })).not.toBeInTheDocument();
+    expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
+    expect(screen.getByLabelText("Period")).toHaveTextContent("Last 12 months");
+    expect(screen.getByText("2025-12-05 to the last valued day")).toBeInTheDocument();
+    fireEvent.submit(screen.getByRole("button", { name: "Generate" }).closest("form")!);
+
+    expect(await requestBody(fetchMock)).toEqual({
+      reportId: performanceReportId,
+      parameters: { customerId: me.id, from: "2025-12-05" },
+    });
+  });
+
+  it.each([
+    ["This year so far", "2026-01-01 to the last valued day", { from: "2026-01-01" }],
+    ["Last month", "2026-11-01 to 2026-11-30", { from: "2026-11-01", to: "2026-11-30" }],
+    ["Last quarter", "2026-07-01 to 2026-09-30", { from: "2026-07-01", to: "2026-09-30" }],
+    ["Since the first day", "The first valued day to the last valued day", {}],
+  ])("C88: %s sends its dates", async (choice, line, dates) => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+    const { fetchMock } = renderAt("/reports");
+    await chooseOption("Report", "Performance Report");
+    await chooseOption("Period", choice);
+
+    expect(screen.getByText(line)).toBeInTheDocument();
+    fireEvent.submit(screen.getByRole("button", { name: "Generate" }).closest("form")!);
+
+    expect(await requestBody(fetchMock)).toEqual({
+      reportId: performanceReportId,
+      parameters: { customerId: me.id, ...dates },
+    });
+  });
+
+  it("C88: Choose dates has From and To, both required, with no date after the last final day", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+    const { fetchMock } = renderAt("/reports");
+    await chooseOption("Report", "Performance Report");
+    await chooseOption("Period", "Choose dates");
+
+    for (const label of ["From", "To"]) {
+      expect(screen.getByLabelText(label)).toBeRequired();
+      expect(screen.getByLabelText(label)).toHaveAttribute("max", "2026-12-04");
+    }
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-01-01" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-03-31" } });
+    fireEvent.submit(screen.getByRole("button", { name: "Generate" }).closest("form")!);
+
+    expect(await requestBody(fetchMock)).toEqual({
+      reportId: performanceReportId,
+      parameters: { customerId: me.id, from: "2026-01-01", to: "2026-03-31" },
+    });
+  });
+
+  it("C88: a 400 is shown at the form with the server's message", async () => {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+    renderAt("/reports", me, [], "External", {
+      requestReport: () => json({ errors: { customerId: ["The accounts of this customer have not been valued yet."] } }, 400),
+    });
+    await chooseOption("Report", "Performance Report");
+    fireEvent.submit(screen.getByRole("button", { name: "Generate" }).closest("form")!);
+
+    expect(await screen.findByText("The accounts of this customer have not been valued yet.")).toBeInTheDocument();
+  });
+
+  it("C88: History shows the period of a Performance Report run", async () => {
+    const run = (id: string, parameters: Record<string, unknown>) => ({
+      id,
+      reportId: performanceReportId,
+      status: "Succeeded",
+      created: "2026-12-06T10:00:00Z",
+      parameters: { customerId: me.id, ...parameters },
+    });
+    renderAt("/reports", me, [], "External", {
+      executions: [run("e-1", { from: "2026-01-01", to: "2026-03-31" }), run("e-2", { from: "2025-12-05" }), run("e-3", {})],
+    });
+
+    const section = (await screen.findByRole("heading", { name: "History" })).closest("section")!;
+    expect(await within(section).findByText("2026-01-01 to 2026-03-31")).toBeInTheDocument();
+    expect(within(section).getByText("From 2025-12-05")).toBeInTheDocument();
+    expect(within(section).getByText("Since the first day")).toBeInTheDocument();
   });
 
   it("C84: shows the status of each run in History as a badge with its tone", async () => {
