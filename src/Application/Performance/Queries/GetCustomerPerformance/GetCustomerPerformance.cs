@@ -37,7 +37,7 @@ public class GetCustomerPerformanceQueryHandler(
         if (read.Return is not { } result)
         {
             return new CustomerPerformanceDto(
-                customer.PublicId, read.Currency, read.Status.ToString(), null, null, null, null, null, null, null, null, null, null, [], [], []);
+                customer.PublicId, read.Currency, read.Status.ToString(), null, null, null, null, null, null, null, null, null, null, [], [], [], []);
         }
 
         var days = result.Days.Zip(read.Days, (day, folded) => new CustomerPerformanceDayDto(
@@ -51,6 +51,7 @@ public class GetCustomerPerformanceQueryHandler(
                 day.MoneyIn,
                 day.MoneyOut,
                 day.AdvisoryFee,
+                null,
                 day.Status.ToString(),
                 day.Factor,
                 day.GrossFactor,
@@ -72,6 +73,7 @@ public class GetCustomerPerformanceQueryHandler(
             PerformanceDtos.Amounts(result.Amounts),
             PerformanceDtos.TimeWeighted(result.TimeWeighted),
             PerformanceDtos.MoneyWeighted(result),
+            [],
             read.Accounts.Select(entry => new CustomerAccountPerformanceDto(
                 entry.AccountId,
                 entry.Currency,

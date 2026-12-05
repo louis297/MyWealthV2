@@ -1,7 +1,7 @@
 namespace MyWealthV2.Application.Performance;
 
 /// <summary>Account-performance R25: the performance of one Account over a period. With a <see cref="Status"/> other
-/// than <c>Ok</c>, every field after it is null and <see cref="Flows"/> and <see cref="Days"/> are empty.</summary>
+/// than <c>Ok</c>, every field after it is null and <see cref="Months"/>, <see cref="Flows"/> and <see cref="Days"/> are empty.</summary>
 public sealed record AccountPerformanceDto(
     Guid AccountId,
     string Currency,
@@ -16,6 +16,7 @@ public sealed record AccountPerformanceDto(
     PerformanceAmountsDto? Amounts,
     TimeWeightedReturnDto? TimeWeighted,
     MoneyWeightedReturnDto? MoneyWeighted,
+    IReadOnlyList<ReturnMonthDto> Months,
     IReadOnlyList<PerformanceFlowDto> Flows,
     IReadOnlyList<PerformanceDayDto> Days);
 
@@ -48,6 +49,23 @@ public sealed record MoneyWeightedReturnDto(MoneyWeightedFigureDto Net, MoneyWei
 
 public sealed record MoneyWeightedFigureDto(string Status, decimal? ReturnPercent, decimal? AnnualisedPercent);
 
+/// <summary>Performance-report R1–R3: a calendar month of the period with its time-weighted return, net and gross.</summary>
+public sealed record ReturnMonthDto(
+    string Month,
+    DateOnly From,
+    DateOnly To,
+    int DayCount,
+    DateOnly? Through,
+    decimal? EndValue,
+    decimal? MoneyIn,
+    decimal? MoneyOut,
+    decimal? AdvisoryFees,
+    bool Approximate,
+    ReturnMonthFigureDto Net,
+    ReturnMonthFigureDto Gross);
+
+public sealed record ReturnMonthFigureDto(decimal? ReturnPercent, decimal? ToDatePercent);
+
 /// <summary>R26: a leg that is an external flow in the net or the gross figures.</summary>
 public sealed record PerformanceFlowDto(
     DateOnly Date,
@@ -59,7 +77,7 @@ public sealed record PerformanceFlowDto(
     decimal? Quantity,
     string? ValuedFrom);
 
-/// <summary>R26: one day of the period.</summary>
+/// <summary>R26: one day of the period, with its contributed value (performance-report R4).</summary>
 public sealed record PerformanceDayDto(
     DateOnly Date,
     decimal? Value,
@@ -67,6 +85,7 @@ public sealed record PerformanceDayDto(
     decimal? MoneyIn,
     decimal? MoneyOut,
     decimal? AdvisoryFee,
+    decimal? Contributed,
     string Status,
     decimal? Factor,
     decimal? GrossFactor,
