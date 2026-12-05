@@ -88,7 +88,8 @@ public sealed record AccountReturn(
             : !days[^1].Complete ? ReturnStatus.ClosingIncomplete
             : legs.Any(flow => LegEffects.IsExternal(flow.Effect, gross: true) && flow.Amount is null) ? ReturnStatus.FlowNotValued
             : null;
-        var walk = WalkDays(openingValue, days, byDay, link: refused is null);
+        var startValue = openingComplete ? openingValue : (decimal?)null;
+        var walk = WalkDays(openingValue, startValue, days, byDay, link: refused is null);
         var none = new ReturnFigure(null, null);
         var status = refused ?? (walk.LinkedCount == 0 ? ReturnStatus.NoCapital : ReturnStatus.Ok);
         var timeWeighted = status != ReturnStatus.Ok
@@ -98,7 +99,6 @@ public sealed record AccountReturn(
                 Figure(walk.NetIndex, days.Count),
                 Figure(walk.GrossIndex, days.Count));
 
-        var startValue = openingComplete ? openingValue : (decimal?)null;
         var endValue = days[^1].Complete ? days[^1].Total : null;
 
         // R26: the legs that are external flows in the net or the gross figures, in the order they were booked; for a
@@ -161,10 +161,13 @@ public sealed record AccountReturn(
     /// R13–R17: each usable day closes the sub-period that starts at the usable day before it, or at the opening day; its
     /// factor is linked into the index of the net and of the gross figures. An incomplete day closes nothing and its
     /// total is not read. With <paramref name="link"/> false (a status other than Ok) the days are walked for their
-    /// status only, with no factor and no index.
+    /// status only, with no factor and no index. Each day also has its contributed value (performance-report R4): the
+    /// value at the start plus the money in less the money out up to the day, none from the first day with no money.
     /// </summary>
-    private static Walk WalkDays(decimal openingValue, IReadOnlyList<ReturnDay> days, ILookup<DateOnly, ReturnFlow> byDay, bool link)
+    private static Walk WalkDays(
+        decimal openingValue, decimal? contributedStart, IReadOnlyList<ReturnDay> days, ILookup<DateOnly, ReturnFlow> byDay, bool link)
     {
+        var contributed = contributedStart;
         var results = new List<ReturnDayResult>(days.Count);
         var start = days[0].Date.AddDays(-1);
         var startValue = openingValue;
@@ -177,12 +180,13 @@ public sealed record AccountReturn(
             var moneyIn = Sum(dayFlows, gross: false, inflow: true);
             var moneyOut = Sum(dayFlows, gross: false, inflow: false);
             var advisoryFee = -Signed(dayFlows, LegEffect.AdvisoryFee);
+            contributed = contributed + moneyIn - moneyOut;
 
             if (!day.Complete || day.Total is null)
             {
                 bridgedDays++;
                 results.Add(new ReturnDayResult(
-                    day.Date, day.Total, day.Complete, moneyIn, moneyOut, advisoryFee, null, ReturnDayStatus.Incomplete, null, null, null, null));
+                    day.Date, day.Total, day.Complete, moneyIn, moneyOut, advisoryFee, contributed, ReturnDayStatus.Incomplete, null, null, null, null));
                 continue;
             }
 
@@ -217,7 +221,7 @@ public sealed record AccountReturn(
             }
 
             results.Add(new ReturnDayResult(
-                day.Date, day.Total, day.Complete, moneyIn, moneyOut, advisoryFee, null, status, netFactor, grossFactor,
+                day.Date, day.Total, day.Complete, moneyIn, moneyOut, advisoryFee, contributed, status, netFactor, grossFactor,
                 link ? netIndex : null, link ? grossIndex : null));
             start = day.Date;
             startValue = value;
