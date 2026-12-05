@@ -93,6 +93,7 @@ export function ValueChart({
       value: point.value,
       incomplete: Boolean(point.incomplete),
       reference: point.reference,
+      flows: point.flows,
     })),
     width,
     height,
@@ -264,6 +265,16 @@ export function ValueChart({
                 shapeRendering="crispEdges"
               />
             ))}
+            {plot.flowMarks.map((mark) => (
+              <polygon
+                key={`${mark.date}-${mark.direction}`}
+                data-slot="flow-mark"
+                data-date={mark.date}
+                data-direction={mark.direction}
+                points={mark.points}
+                className="fill-chart-ref"
+              />
+            ))}
             <clipPath id={clipId}>
               <rect x={0} y={plot.top} width={width} height={plot.bottom - plot.top} />
             </clipPath>
@@ -375,6 +386,13 @@ export function ValueChart({
                   { key: "reference", swatch: <LineSwatch className="stroke-chart-ref" />, text: reference },
                 ]
               : []),
+            ...(["in", "out"] as const)
+              .filter((direction) => points.some((point) => point.flows?.[direction]))
+              .map((direction) => ({
+                key: direction,
+                swatch: <FlowSwatch direction={direction} />,
+                text: direction === "in" ? "Money in" : "Money out",
+              })),
             ...(points.some((point) => point.incomplete)
               ? [
                   {
@@ -464,6 +482,15 @@ function Legend({ items }: { items: { key: string; swatch: ReactNode; text: stri
         </span>
       ))}
     </span>
+  );
+}
+
+/** The triangle of a flow mark, beside its words in the legend. */
+function FlowSwatch({ direction }: { direction: "in" | "out" }) {
+  return (
+    <svg aria-hidden="true" width={10} height={10} className="shrink-0 fill-chart-ref">
+      <polygon points={direction === "in" ? "5,2 1,8 9,8" : "5,8 1,2 9,2"} />
+    </svg>
   );
 }
 
