@@ -3,7 +3,7 @@ title: Historical valuation roadmap
 status: note
 language: en
 created: 2026-11-25
-updated: 2026-12-01
+updated: 2026-12-05
 related:
   - ../future-plans.md
   - ../function-plan.md
@@ -30,6 +30,7 @@ related:
   - ../features/valuation-run.md
   - ../features/closed-day-valuations.md
   - ../features/valuation-history.md
+  - ../features/account-performance.md
 ---
 
 # Historical valuation roadmap
@@ -166,9 +167,9 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 | Cost and unrealised gain on a past day, tax lots, cost in NZD | Cost and unrealised gain on a past day are closed by [cost-on-a-past-day.md](../features/cost-on-a-past-day.md) (ledger replay roadmap LR5, accepted 2026-11-30), in the quote currency. Tax lots and cost in NZD stay out: the cost in NZD the threshold test of step 6 needs is a read of its own ([fif-roadmap.md](fif-roadmap.md) §1.2, TR3, [tax-cost-threshold.md](../features/tax-cost-threshold.md)) |
 | Period close | Accepted as [period-close](../features/period-close.md) (LR6 of [ledger-replay-roadmap.md](ledger-replay-roadmap.md), 2026-11-30): a close date per Tenant, not later than the last final day, after which the position and the cost of a closed day of an External account no longer change. The valuation run stores the closed days of External accounts, and a reopening has a floor at the latest stored day of an External account: [closed-day-valuations](../features/closed-day-valuations.md), accepted (2026-11-30) |
 | Changing a stored valuation after a late or corrected price | Not planned. Step 4 decided what happens to a fee when its base would change: nothing. An advisory fee accrual is worked out once from the stored day and is never changed ([advisory-fee-accrual](../features/advisory-fee-accrual.md) R15, R16, accepted 2026-12-01). A late price or rate row is left out of the read of a closed day, so a stored closed day and its read stay equal: [closed-day-market-data](../features/closed-day-market-data.md), accepted (2026-12-01) |
-| Which movements are external flows, and gross or net of fees | Step 5 |
+| Which movements are external flows, and gross or net of fees | Step 5: [account-performance.md](../features/account-performance.md) R7 and R10 (accepted 2026-12-05) |
 | Which exchange rates Inland Revenue accepts for the FIF conversions, and the boundary of the tax year in New Zealand time | Step 6: [fif-roadmap.md](fif-roadmap.md) Q3 and Q4 (decided 2026-11-27). The rate of the day from `FxRates`, with no second rate set; the tax year is cut in New Zealand time, and H2 stays as it is for every other feature |
-| Income earned but not posted, as part of a value | Left out of the first version (Q8); revisit in step 5 |
+| Income earned but not posted, as part of a value | Left out of the first version (Q8). Step 5 looked at it again and left it out: a return follows the stored valuation ([account-performance.md](../features/account-performance.md) R12, accepted 2026-12-05) |
 | Real-time or intraday prices, a second price source, NZX and Tokyo prices | Unchanged. The known issue stays open; a holding in those markets is unpriced (H5) |
 | A valuation-only record for property and loans | future-plans §9, still open |
 | Multi-currency cash in one Account | future-plans §5 |
@@ -188,7 +189,7 @@ Every question is **decided** (2026-11-25), as recommended. The answer is what t
 | Q5 | When is a day final? | Two days after it: the run stores the day before yesterday (UTC), the latest day whose price and rate rows are final, after the price job of today has run ([valuation-run](../features/valuation-run.md) R4). What it stores is final. A price that arrives later changes nothing (§6) | V3 |
 | Q6 | Are External accounts stored? | No. Custodial accounts only (H7); an External account is valued on read through V2. Revisit with period close. The close date exists since [period-close](../features/period-close.md) (accepted 2026-11-30); answered again by [closed-day-valuations](../features/closed-day-valuations.md) (accepted 2026-11-30): an External account is stored for its closed days, and a reopening cannot move the close date back past a stored day | V3 |
 | Q7 | Into which currency is a value folded, and where? | A stored line keeps the quote currency value and the Account currency value with the rate used. A fold into the reporting currency is done on read, from the stored Account currency value and the rate of the same day. The read half: [valuation-history](../features/valuation-history.md) R9–R11, per currency per day, into the reporting currency as it is now | V3, V4 |
-| Q8 | Does income earned but not posted count (daily interest accruals not yet posted, a dividend between its ex-date and its payment)? | Not in the first version: a valuation is the ledger's cash and holdings. Record it as a known understatement | V2 |
+| Q8 | Does income earned but not posted count (daily interest accruals not yet posted, a dividend between its ex-date and its payment)? | Not in the first version: a valuation is the ledger's cash and holdings. Record it as a known understatement. Step 5 kept the answer (2026-12-05, account-performance R12) | V2 |
 | Q9 | One spec for prices and rates, or two? | One. The decisions are the same (floor date, back-fill rule, read route), and each half is small | V1 |
 | Q10 | Is V2 a spec of its own or part of V3? | Its own. It adds no script, and its rules should be accepted before the stored shape is fixed | V2 |
 

@@ -3,7 +3,7 @@ title: Advisory fee roadmap
 status: note
 language: en
 created: 2026-12-01
-updated: 2026-12-02
+updated: 2026-12-05
 related:
   - ../future-plans.md
   - valuation-roadmap.md
@@ -34,6 +34,7 @@ related:
   - ../adviser-portal/adviser-portal-advisory-fees.md
   - ../customer-portal/customer-portal-advisory-fees.md
   - ../backoffice/back-office-advisory-fees.md
+  - ../features/account-performance.md
 ---
 
 # Advisory fee roadmap
@@ -195,7 +196,7 @@ Schedule in NZD, marginal bands: 1.00 % up to 500,000; 0.75 % from 500,000 to 1,
 | A wrap-style platform administration fee deducted from Customer cash | future-plans §8; would reuse AF1–AF3 with another fee kind |
 | Advisory fees on External accounts, an invoice to the Customer | Not planned (P2) |
 | Whether an individual can deduct the advisory fee | A tax report question. Not part of FIF income ([fif-roadmap.md](fif-roadmap.md) §7). Revisit with an income tax summary |
-| Gross and net of fees in a return | Step 5 |
+| Gross and net of fees in a return | Step 5: [account-performance.md](../features/account-performance.md) R10 (accepted 2026-12-05). The net return is after each fee collected; the gross return counts it as money out on that day |
 | GST on the advisory fee: a Tenant setting for the taxable share of the fee (effective-dated), a GST amount on a charge and its Transaction, the taxable supply information a Customer is owed | An item of its own after AF2 (Q3; advisory-fee-collection R7, point 13). It should answer GST on trade fees (trade-fees §11) too |
 
 ---

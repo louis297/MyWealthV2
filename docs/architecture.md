@@ -3,7 +3,7 @@ title: Architecture
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-11-28
+updated: 2026-12-05
 related:
   - README.md
   - glossary.md
@@ -330,6 +330,8 @@ A valuation of a past day is a read of the ledger and the stored prices and rate
 
 The tax year of a Customer is also a read, worked out each time ([features/tax-year-events.md](features/tax-year-events.md)). The Application service `CustomerTaxLedger` sits beside the two valuation services: it loads the Customer's Transactions as facts, has the Domain functions `TaxLedger.Build` and `CustomerTaxYear.Compute` turn them into tax events and NZD figures, and values the opening, the closing and each arrival or departure through `ValueAccount.ForPositionAsync`. For the threshold test it also reads the rate rows of the cost walk, from the Customer's first event on, and the treatments of the earlier tax years; `TaxCostLedger.Walk` and `ThresholdTest.Compute` work out the cost and the test ([features/tax-cost-threshold.md](features/tax-cost-threshold.md)). It names the Customer and the Tenant itself and does not depend on the tenant query filter. No port, job or queue is added.
 
+The performance of an account is a read too, worked out each time ([features/account-performance.md](features/account-performance.md)). Two more Application services hold it: `AccountFlows` (the legs of a period with what each is to a return, and the value of each security flow) and `AccountPerformance` (the stored valuations, the flows and the Domain functions `AccountReturn.Compute` and `MoneyWeightedRate.Solve`). Both name the Account and its Tenant themselves, so that a later `worker` job can call them. No port, job or queue is added.
+
 The ledger check is a read as well ([features/ledger-check.md](features/ledger-check.md)). The Application service `LedgerChecks` reads the security legs, the `Holdings` rows and the cash legs of one Tenant in one `SNAPSHOT` transaction and has the Domain functions `HoldingCheck.Compute` and `CashWalk.Walk` walk them. It names the Tenant in every query and does not depend on the tenant query filter, because a SystemAdmin has no Tenant. It stores nothing. No port, job or queue is added.
 
 The ledger replay is the write that follows it ([features/ledger-replay.md](features/ledger-replay.md), [ADR 0022](adr/0022-derived-cost-restated-in-place.md)). The Application service `LedgerReplays` replays one holding inside a database transaction that already holds the Account lock: it reads the legs and the `Holdings` row, has the Domain function `HoldingRebuild.Plan` decide, and on `Rebuilt` restates each releasing leg through `Transaction.RestateReleasedCost`, writes the row through `HoldingProjection` and adds a `LedgerReplay` record. The command `RepairLedger` takes its candidates from `LedgerChecks` and runs one database transaction per Account, inside the request on `webapi`. Like the check, it names the Tenant in every query. No port, job or queue is added.
@@ -429,3 +431,4 @@ Locked conclusions follow function-plan §0 and these ADRs. The `docs/adr/` fold
 | 2026-11-29 | [features/ledger-check.md](features/ledger-check.md) accepted. §9: the Application service `LedgerChecks`. No port, job or queue. |
 | 2026-11-29 | [features/ledger-replay.md](features/ledger-replay.md) and [ADR 0022](adr/0022-derived-cost-restated-in-place.md) accepted. §9: the Application service `LedgerReplays` and the command `RepairLedger`. No port, job or queue. |
 | 2026-12-01 | [features/advisory-fee-accrual.md](features/advisory-fee-accrual.md) accepted. §10 gains the job `advisory-fee-run` on queue `advisory-fee` (13:30 UTC). A manual run (`POST /fees/advisory-runs`) runs on `webapi` in the request. No port or setting. |
+| 2026-12-05 | [features/account-performance.md](features/account-performance.md) accepted. §9: the Application services `AccountFlows` and `AccountPerformance`. No port, job or queue. |

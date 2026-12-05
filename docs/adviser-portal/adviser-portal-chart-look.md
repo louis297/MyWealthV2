@@ -456,7 +456,7 @@ Confirmed by the owner on 2026-12-05. Points 1 to 8, 10 and 11 are as they were 
 - Which charts the performance report draws, where its tables of figures go, and the measures of its charts (point 13).
 - `--chart-4` and `--chart-5`, when a chart has a third series. "Marks" allows two series and a reference line.
 - A refetch of the Dashboard chart on a new range shows "Loading…" in place of the chart. Keeping the last chart at half strength until the new one comes is not set here.
-- The deposits, withdrawals and transfers of the period on the account chart. A deposit is the largest step of many account charts; nothing on the chart says what it is, and the change line counts it (point 4). `GET /accounts/{id}/valuations` does not send them, so marking them needs a second read or a new field, and a Feature Spec if it is a field. A report can draw them as a reference line.
+- The deposits, withdrawals and transfers of the period on the account chart. A deposit is the largest step of many account charts; nothing on the chart says what it is, and the change line counts it (point 4). `GET /accounts/{id}/valuations` does not send them. `GET /accounts/{id}/performance` does, as `flows` and on each day ([account-performance](../features/account-performance.md) R26, accepted 2026-12-05), so marking them is a second read and page work: item PF4 of the [performance roadmap](../roadmaps/performance-roadmap.md). A report can draw them as a reference line.
 
 ---
 
@@ -475,3 +475,13 @@ Made when this file was accepted (2026-12-05). Each doc is changed in place.
 | [docs/README.md](../README.md) | The roadmap row: UI12 accepted |
 | [glossary.md](../glossary.md) | "Chart look": the contract is accepted |
 | [customer-portal-look.md](../customer-portal/customer-portal-look.md) | None |
+
+---
+
+## History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/adviser-portal/adviser-portal-chart-look.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-05 | [account-performance.md](../features/account-performance.md) | "Still open": the flows of a period are sent by `GET /accounts/{id}/performance`; marking them on the chart is performance roadmap PF4 |

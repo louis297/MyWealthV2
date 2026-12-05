@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-12-02
+last_updated: 2026-12-05
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -205,7 +205,7 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R25 | **The base of a fee.** A later step that needs the value of a Custodial account on a past day reads the stored valuation of that day, not the read of account-valuation. When the day is not stored yet, it waits; when the stored day is incomplete, it decides itself what to do (roadmap §6). The request of an account closure is a second reader: its advisory fee step accrues through the stored days only and charges no day after `valuedThrough` ([advisory-fee-at-closure.md](advisory-fee-at-closure.md) R3, R12; note). The first such reader is the advisory fee accrual ([advisory-fee-accrual.md](advisory-fee-accrual.md) R13, R15): it waits for a missing day and accrues an incomplete day on its total as stored, with a mark. |
+| R25 | **The base of a fee.** A later step that needs the value of a Custodial account on a past day reads the stored valuation of that day, not the read of account-valuation. When the day is not stored yet, it waits; when the stored day is incomplete, it decides itself what to do (roadmap §6). The request of an account closure is a second reader: its advisory fee step accrues through the stored days only and charges no day after `valuedThrough` ([advisory-fee-at-closure.md](advisory-fee-at-closure.md) R3, R12; note). The first such reader is the advisory fee accrual ([advisory-fee-accrual.md](advisory-fee-accrual.md) R13, R15): it waits for a missing day and accrues an incomplete day on its total as stored, with a mark. A third reader is the performance of an account ([account-performance.md](account-performance.md) R5, R17): it uses the total of a complete day only and runs across an incomplete day as one bridged sub-period. |
 | R26 | **Funds under management of a past day.** For a scope of Custodial accounts and a day `d`: per currency, the sum of `total` of the stored valuations of day `d` of the accounts of the scope, no FX fold; **complete** when every one of them is complete and every Custodial account of the scope expected on `d` has a stored valuation of `d`: an account is expected from its first day and, when Closed, through the day its closure completed ([valuation-history.md](valuation-history.md) R6, R7). It is a sum of the rows, not a second table (roadmap V3). `GET /net-worth/funds-under-management` reads it ([valuation-history.md](valuation-history.md)). It is not the same figure as `breakdowns.byCustodyMode` of net worth now, which counts a holding with no price as 0 (net-worth R7) and only Open accounts. |
 
 Policies: the two of R1 (new). Grants: as R1.
@@ -571,3 +571,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | R25: the accrual is the first reader; it waits for a missing day and takes an incomplete day as stored. §2 Out and "Still open": answered |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | §11: the inactive Instrument gap now costs advisory fee (note) |
 | 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | R25: a closure is a second reader of the stored days (note) |
+| 2026-12-05 | [account-performance.md](account-performance.md) | R25: the performance of an account is a third reader; it uses a complete day only (note) |

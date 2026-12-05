@@ -1,6 +1,6 @@
 ---
 title: Account performance
-status: review
+status: accepted
 phase: 3
 language: en
 owner: ""
@@ -51,7 +51,7 @@ The **performance** of an account is a read that gives, for one Custodial accoun
 
 New: route `GET /accounts/{id}/performance`; Domain functions `LegEffects`, `AccountReturn.Compute` and `MoneyWeightedRate.Solve` with their values, in `src/Domain/Performance`; Application services `AccountFlows` and `AccountPerformance` and the query `GetAccountPerformance`. No script, table, permission, problem code, domain event, `TransactionType`, port, job or setting. No portal page and no simulator change.
 
-**Status is `review` (2026-12-05).** It is not a build contract. The eighteen points of §11 are recommendations that wait for an answer.
+**Status is `accepted` (2026-12-05).** It is a build contract. The eighteen points of §11 were confirmed as recommended on 2026-12-05.
 
 ---
 
@@ -330,7 +330,7 @@ Invariants:
 
 Domain events: none. A return is not an entity and is not stored.
 
-[domain-model.md](../domain-model.md) gains a section "Performance of an account" that lists these types, when this spec is accepted.
+[domain-model.md](../domain-model.md) §8.30, "Performance of an account", lists these types.
 
 ---
 
@@ -527,9 +527,9 @@ No new ADR. [ADR 0020](../adr/0020-account-custody-mode.md) gives R2: only on a 
 | Route | `GET /accounts/{id}/performance?from=&to=` (`accounts.read`); every field for every caller; the days and the flows always returned |
 | Scripts, tables, permissions, problem codes, events, ports, jobs | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point is a recommendation that waits for an answer. The alternatives are listed with it.
+Each point was confirmed as recommended on 2026-12-05. The alternatives are kept for the record.
 
 1. **One formula for a day and for a bridge** (R14; roadmap Q3, Q11). Recommended: the factor of a sub-period is the Modified Dietz formula with money in weighted from the start of its day and money out from the end, and a sub-period of one day is its simplest case, `(value + out) / (value before + in)`. The handbook of the standard allows a combination of the two timings and gives these weights. One rule and one function for both roadmap answers. Alternative: two rules, a daily one and a bridge.
 2. **`Opening` and `CloseOut` are flows, and `InternalTransfer` and `FxConversion` are flows on each account** (R7; roadmap Q4). Recommended: the opening balance of a migration is money that arrived, and the remainder of a closure is money that left; without them the first and the last day of such an account show a return of its whole value. A transfer is money from outside this account, whoever owns the other one; roadmap PF2 leaves it out for a Customer. Alternative: none that gives a return on those days.
@@ -552,7 +552,7 @@ Each point is a recommendation that waits for an answer. The alternatives are li
 
 ### Found while writing, not changed here
 
-- **Roadmap Q5 and Q13 are refined** (points 4 and 9). Their rows in the roadmap are reworded when this spec is accepted.
+- **Roadmap Q5 and Q13 are refined** (points 4 and 9). Their rows in the roadmap were reworded when this spec was accepted.
 - **The unpaid advisory fee makes a net return too high for as long as it is unpaid**, and a waived fee never lowers it. R12 says so. An account that cannot pay its fee shows a net return equal to its gross return.
 - **An account that holds an NZX or Tokyo instrument has no return at all.** Every stored valuation of it is incomplete ([known issue](../known-issues/eodhd-nz-jp-coverage.md)), so every period is `OpeningIncomplete`. The known issue is the fix.
 - **A holding of an inactive Instrument goes stale** (account-valuation, "Found while writing"). Such an account loses its return from the fifth day on, for the same reason.
@@ -575,9 +575,9 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan while this spec is in review; the other docs change when it is accepted.
+Made when this spec was accepted (2026-12-05):
 
-[account-valuation.md](account-valuation.md) (R6 and "Still open": income earned but not posted stays out of a value, answered by R12 here; History), [valuation-run.md](valuation-run.md) (R25: a third reader of the stored rows, which uses a complete day only; History), [advisory-fee-collection.md](advisory-fee-collection.md) (R32: the performance read is a reader that tells the fee from other cash; History), [trade-fees.md](trade-fees.md) (a note: a trade fee is in the gross and the net return; History), [posting.md](posting.md) (a note that what each type is to a return is R7 here), [adjustments.md](adjustments.md) (R7: what a reason means for a return, note), [in-kind-transfers.md](in-kind-transfers.md) and [migration-batches.md](migration-batches.md) (a note: the Transaction is a flow at its market value, and the cost is not used), [accounts.md](accounts.md) (the read under the Account), [api-design.md](../api-design.md) (the resource catalog and the route table), [domain-model.md](../domain-model.md) (a section "Performance of an account"), [architecture.md](../architecture.md) (the two services), [glossary.md](../glossary.md) (new terms: Performance (of an Account), External flow, Time-weighted return, Money-weighted return, Net return and gross return, Sub-period, Bridged sub-period, Return index, Opening day), [performance-roadmap.md](../roadmaps/performance-roadmap.md) (PF1 and §9 step 1: accepted; Q5 and Q13 reworded; §5.1 points here), [valuation-roadmap.md](../roadmaps/valuation-roadmap.md) (§6: external flows and gross or net of fees are this spec; Q8: answered), [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) (§6: gross and net of fees in a return is this spec), [adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md) ("Still open": the flows of a period are sent by this route), [features/README.md](README.md), [../README.md](../README.md) and [future-plans.md](../future-plans.md) (the status).
+[account-valuation.md](account-valuation.md) (R6 and "Still open": income earned but not posted stays out of a value, answered by R12 here; History), [valuation-run.md](valuation-run.md) (R25: a third reader of the stored rows, which uses a complete day only; History), [advisory-fee-collection.md](advisory-fee-collection.md) (R32: the performance read is a reader that tells the fee from other cash; History), [trade-fees.md](trade-fees.md) (a note: a trade fee is in the gross and the net return; History), [posting.md](posting.md) (a note that what each type is to a return is R7 here), [adjustments.md](adjustments.md) (R7: what a reason means for a return, note), [in-kind-transfers.md](in-kind-transfers.md) and [migration-batches.md](migration-batches.md) (a note: the Transaction is a flow at its market value, and the cost is not used), [accounts.md](accounts.md) (the read under the Account), [api-design.md](../api-design.md) (the resource catalog and the route table), [domain-model.md](../domain-model.md) (§8.30, "Performance of an account"), [architecture.md](../architecture.md) (the two services), [glossary.md](../glossary.md) (new terms: Performance (of an Account), External flow, Time-weighted return, Money-weighted return, Net return and gross return, Sub-period, Bridged sub-period, Return index, Opening day), [performance-roadmap.md](../roadmaps/performance-roadmap.md) (PF1 and §9 step 1: accepted; Q5 and Q13 reworded; §5.1 points here), [valuation-roadmap.md](../roadmaps/valuation-roadmap.md) (§6: external flows and gross or net of fees are this spec; Q8: answered), [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) (§6: gross and net of fees in a return is this spec), [adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md) ("Still open": the flows of a period are sent by this route; History), the [known issue](../known-issues/eodhd-nz-jp-coverage.md) of NZX and Tokyo prices (such an account has no return), [features/README.md](README.md), [../README.md](../README.md) and [future-plans.md](../future-plans.md) (the status).
 
 ---
 
