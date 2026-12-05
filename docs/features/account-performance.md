@@ -51,7 +51,7 @@ The **performance** of an account is a read that gives, for one Custodial accoun
 
 New: route `GET /accounts/{id}/performance`; Domain functions `LegEffects`, `AccountReturn.Compute` and `MoneyWeightedRate.Solve` with their values, in `src/Domain/Performance`; Application services `AccountFlows` and `AccountPerformance` and the query `GetAccountPerformance`. No script, table, permission, problem code, domain event, `TransactionType`, port, job or setting. No portal page and no simulator change.
 
-**Status is `accepted` (2026-12-05).** It is a build contract. The eighteen points of §11 were confirmed as recommended on 2026-12-05.
+**Status is `accepted` (2026-12-05), landed 2026-12-05.** It is a build contract. The eighteen points of §11 were confirmed as recommended on 2026-12-05. Where the code and its tests are: §13.
 
 ---
 
@@ -562,6 +562,15 @@ Each point was confirmed as recommended on 2026-12-05. The alternatives are kept
 - **The trade fee of a buy is in the cost of the holding** (trade-fees) and in `tradeFees` here. The two do not add up to a figure; `tradeFees` is information.
 - **`GET /accounts/{id}/valuations` is paged at 100 days**, so a person who checks a long period by hand reads several pages. `days` of this route gives the same totals in one answer.
 
+### Found while building, not changed here
+
+- **A period with a status other than `Ok` still lists its days** (R25 asks for the figures to be `null`; it says nothing of `days`). Each day keeps its `value`, `complete`, `moneyIn`, `moneyOut`, `advisoryFee` and its `status` by the length of its sub-period (`Daily`, `Bridged`, `Incomplete`), with `factor`, `grossFactor`, `index` and `grossIndex` `null`. A day on which a flow has no value has `moneyIn` and `moneyOut` `null`.
+- **`valuedFrom` is `null` on a security flow with no value**, as on a cash flow: it names where an amount came from, and there is none (R26).
+- **A day with no stored valuation inside the period** cannot happen on a Custodial account (valuation-run R3 stores every day); the read takes such a day as incomplete, and an opening day with none as an incomplete opening day.
+- **The roadmap example of its §5.1 shows the factor of day 4 to six decimals** (1.020000). To ten it is 1.0200000133; the returns 2.93 % and 3.01 % stand.
+- **The functional tests write the advisory fee of §1.1 as the run writes it**: a charge row and the `Fee` Transaction of `Transaction.PostAdvisoryFee`. A hand `Fee` is refused on both custody modes (advisory-fee-collection R14), and a fee of exactly 66.20 from a real accrual would need a schedule made for it.
+- **The index of §6 is not needed.** The legs are read by `IX_TransactionCashLegs_AccountId` and `IX_TransactionSecurityLegs_AccountId_InstrumentId`, their Transactions by `IX_Transactions_TenantId_BookedAt`, and the stored days by `UQ_StoredValuations_AccountId_ValuationDate`. This was read from `database/schema/`; the read was not timed on the rich seed.
+
 Still open, not this slice:
 
 - The return of a Customer, the fold, and transfers between a Customer's own accounts (roadmap PF2)
@@ -581,15 +590,17 @@ Made when this spec was accepted (2026-12-05):
 
 ---
 
-## 13. Suggested commits
+## 13. Where it lives
 
-Removed when the slice lands. Each line is one behaviour: a red commit, then a green commit, plus a refactor commit when it changes files. The tree compiles after every commit.
+The slice landed in eight behaviours, each a failing-tests commit and then its code, in the order of the suggested commits it replaces.
 
-1. Domain: `LegEffects`, the table of R7 with a Reversal by its original's type (R7, R8, R10, R11)
-2. Domain: the factor of a sub-period, the index and the time-weighted return on complete days, net and gross; the roadmap example and §1.1 without its incomplete days (R13–R16)
-3. Domain: an incomplete day, the bridge, `approximate`, and the statuses of the time-weighted return (R17, R18)
-4. Domain: `MoneyWeightedRate.Solve` and the statuses of the money-weighted return (R19–R21)
-5. Domain: annualising and the amounts; `AccountReturn.Compute` gives §1.1 in full (R22, R23)
-6. Application: `AccountFlows`, the legs of a period with their effect, through the flows that write them (R6–R9)
-7. Application and HTTP: `AccountPerformance`, `GetAccountPerformance` and the route, §1.1 on the route with the period rules and the two statuses of an account (R2–R5, R24–R28)
-8. Access: the roles, the 404s and the two-tenant fixture (R1)
+| Part | Code | Tests |
+| --- | --- | --- |
+| What a leg is to a return (R7, R8, R10, R11) | `src/Domain/Performance/LegEffect.cs`, `LegEffects.cs` | `tests/Domain.UnitTests/Performance/LegEffectsTests.cs` |
+| The time-weighted return, the bridge and its statuses, annualising and the amounts (R3, R13–R18, R22, R23) | `src/Domain/Performance/AccountReturn.cs`, `ReturnInputs.cs`, `ReturnStatus.cs` | `AccountReturnTests`, `AccountReturnSubPeriodTests`, `AccountReturnStatusTests`, `AnnualisedReturnTests`, with the data of §1.1 in `PerformanceExample` |
+| The money-weighted rate (R19–R21) | `src/Domain/Performance/MoneyWeightedRate.cs` | `MoneyWeightedRateTests` |
+| The legs of a period and the value of a security flow (R6–R9) | `src/Application/Performance/AccountFlows.cs` | `tests/Application.FunctionalTests/Performance/AccountFlowsTests.cs` |
+| The account, the period and the read (R2–R5, R24–R28) | `src/Application/Performance/AccountPerformance.cs`, `AccountPerformanceDto.cs`, `Queries/GetAccountPerformance/`; the route in `src/Web/Endpoints/Accounts.cs` | `GetAccountPerformanceTests`, with §1.1 written by `PerformanceWorld` and `PerformanceDb` |
+| Access (R1) | `ValuationAccounts.FindAsync`, unchanged | `GetAccountPerformanceAccessTests` |
+
+The access tests passed on their first run, because the read already found the Account by `ValuationAccounts.FindAsync`; with an unscoped lookup in its place, the three 404 tests failed.
