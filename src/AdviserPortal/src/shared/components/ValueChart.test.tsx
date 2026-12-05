@@ -343,7 +343,10 @@ describe("ValueChart, reading a day (CH6, CH7)", () => {
     fireEvent.pointerLeave(slider, { pointerType: "mouse" });
     expect(part("tooltip")).toBeNull();
 
+    // A tap focuses the plot after the pointer goes down: the day tapped stays chosen.
     fireEvent.pointerDown(slider, { clientX: 36, pointerType: "touch" });
+    fireEvent.focus(slider);
+    fireEvent.pointerUp(slider, { clientX: 36, pointerType: "touch" });
     expect(slider).toHaveAttribute("aria-valuenow", "0");
     fireEvent.pointerMove(slider, { clientX: 1036, pointerType: "touch" });
     expect(slider).toHaveAttribute("aria-valuenow", "89");
