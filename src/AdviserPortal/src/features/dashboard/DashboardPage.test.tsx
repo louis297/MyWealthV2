@@ -535,6 +535,27 @@ describe("DashboardPage valuation history", () => {
     expect(within(figures).queryAllByRole("link")).toEqual([]);
   });
 
+  it("shows the change since the first day the line starts on, and no key figure (D107, chart look CH9, CH14)", async () => {
+    const complete = { ...series, days: series.days.map((day) => ({ ...day, complete: true, incompleteAccounts: 0, missingAccounts: 0, currencies: day.currencies.filter((line) => line.status === "Folded") })) };
+    renderDashboard(netWorth, { series: complete });
+
+    const chart = (await screen.findByRole("heading", { name: "Funds under management over time" })).closest("section")!;
+    const card = (await within(chart).findByRole("slider")).closest("[data-slot=card]")!;
+    expect(card).not.toBeNull();
+    expect(card.querySelector("[data-slot=change-line]")).toHaveTextContent("▼ -21,317.19 NZD since 2026-03-09");
+    expect(within(chart).queryByText(/^Value on /)).not.toBeInTheDocument();
+    expect(card.querySelector("[data-slot=chart-legend]")).toBeNull();
+  });
+
+  it("shows no change when the last day is incomplete, with the legend Incomplete day (D107, chart look CH9, CH12)", async () => {
+    renderDashboard(netWorth, { series });
+
+    const chart = (await screen.findByRole("heading", { name: "Funds under management over time" })).closest("section")!;
+    await within(chart).findByRole("slider");
+    expect(chart.querySelector("[data-slot=change-line]")).toHaveTextContent("No change shown: 2026-03-11 is incomplete.");
+    expect(chart.querySelector("[data-slot=chart-legend]")).toHaveTextContent(/^Incomplete day$/);
+  });
+
   it("says so when the range has no funds under management (D107)", async () => {
     renderDashboard(netWorth, { series: { ...series, days: series.days.map((day) => ({ ...day, currencies: [], total: 0, accounts: 0, complete: true, incompleteAccounts: 0, missingAccounts: 0 })) } });
 
