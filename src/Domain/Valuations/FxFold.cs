@@ -37,7 +37,18 @@ public static class FxFold
     /// <paramref name="decimalPlaces"/> away from zero on another folded line, and none on a line that is not
     /// <see cref="FoldLineStatus.Folded"/> or for no amount.
     /// </summary>
-    public static decimal? ValueOf(decimal? amount, FoldLine line, int decimalPlaces) => null;
+    public static decimal? ValueOf(decimal? amount, FoldLine line, int decimalPlaces)
+    {
+        ArgumentNullException.ThrowIfNull(line);
+        if (amount is not { } value || line.Status != FoldLineStatus.Folded)
+        {
+            return null;
+        }
+
+        return line.Fx is { } rate
+            ? decimal.Round(value * rate.Rate, decimalPlaces, MidpointRounding.AwayFromZero)
+            : value;
+    }
 
     private static FoldLine Line(
         string currency,
