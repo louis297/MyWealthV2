@@ -108,6 +108,10 @@ public sealed record AccountReturn(
             legs);
     }
 
+    /// <summary>R3: the day a period starts. When the opening value is 0 and <paramref name="from"/> has no money in, the
+    /// first day from <paramref name="from"/> to <paramref name="to"/> that has money in; with no such day, <paramref name="from"/>.</summary>
+    public static DateOnly PeriodStart(decimal openingValue, DateOnly from, DateOnly to, IReadOnlyList<ReturnFlow> flows) => from;
+
     /// <summary>Decimal places of a factor and an index (R14, R16).</summary>
     public const int FactorDecimalPlaces = 10;
 

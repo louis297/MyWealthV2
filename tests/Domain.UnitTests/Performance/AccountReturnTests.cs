@@ -162,4 +162,99 @@ public class AccountReturnTests
             timeWeighted.Net.ReturnPercent, timeWeighted.Gross.ReturnPercent)
             .ShouldBe((ReturnStatus.OpeningIncomplete, false, 0, 0, null, null, null));
     }
+
+    [Test]
+    public void WorkedExample_ThePeriodStartsOnTheFirstDayWithMoneyIn()
+    {
+        AccountReturn.PeriodStart(0m, Apr(1), May(5), Flows).ShouldBe(Apr(3));
+        AccountReturn.PeriodStart(0m, Apr(3), May(5), Flows).ShouldBe(Apr(3));
+        AccountReturn.PeriodStart(100_000.00m, Apr(6), May(5), Flows).ShouldBe(Apr(6));
+    }
+
+    [Test]
+    public void APeriodWithNoMoneyIn_KeepsItsFrom() =>
+        AccountReturn.PeriodStart(0m, Apr(1), Apr(2), Flows).ShouldBe(Apr(1));
+
+    [Test]
+    public void WorkedExample_TheAmountsOfTheWholePeriod()
+    {
+        var result = Compute(Apr(3), May(5));
+
+        (result.From, result.To, result.DayCount, result.StartValue, result.EndValue)
+            .ShouldBe((Apr(3), May(5), 33, 0.00m, 120_369.80m));
+        result.Amounts.ShouldBe(new ReturnAmounts(
+            130_500.00m, 15_132.00m, 132.00m, 66.20m, 150.00m, 400.00m, 0.00m, 5_001.80m, 5_068.00m));
+    }
+
+    [Test]
+    public void WorkedExample_TheFlowsListed_AreTheFlowsAndTheFees_InTheOrderTheyWereBooked()
+    {
+        var result = Compute(Apr(3), May(5));
+
+        result.Flows.Select(flow => (flow.TransactionId, flow.Effect, flow.Amount)).ShouldBe(
+        [
+            (T1, LegEffect.Flow, 100_000.00m), (T3, LegEffect.Flow, 5_000.00m), (T4, LegEffect.Flow, -5_000.00m),
+            (T5, LegEffect.Flow, 25_500.00m), (T6, LegEffect.Flow, -10_000.00m), (T7, LegEffect.WithholdingTax, -132.00m),
+            (T8, LegEffect.AdvisoryFee, -66.20m)
+        ]);
+    }
+
+    [Test]
+    public void WorkedExample_TheThreeDaysOfTheBody()
+    {
+        var result = Compute(Apr(3), May(5));
+
+        result.Days.Single(day => day.Date == Apr(20)).ShouldBe(new ReturnDayResult(
+            Apr(20), 92_250.00m, false, 0.00m, 10_000.00m, 0.00m, ReturnDayStatus.Incomplete, null, null, null, null));
+        result.Days.Single(day => day.Date == Apr(21)).ShouldBe(new ReturnDayResult(
+            Apr(21), 117_478.00m, true, 0.00m, 0.00m, 0.00m, ReturnDayStatus.Bridged, 0.9955074796m, 0.9955074796m, 1.0177252277m, 1.0177252277m));
+        result.Days.Single(day => day.Date == May(2)).ShouldBe(new ReturnDayResult(
+            May(2), 119_866.80m, true, 0.00m, 0.00m, 66.20m, ReturnDayStatus.Daily, 0.9994480251m, 1.0000000000m, 1.0395823786m, 1.0401565189m));
+    }
+
+    [Test]
+    public void WorkedExample_April21ToMay5_HasNoStartValue_AndNoGain()
+    {
+        var result = Compute(Apr(21), May(5));
+
+        (result.StartValue, result.EndValue, result.Amounts.Gain, result.Amounts.GainBeforeAdvisoryFees, result.Amounts.MoneyOut)
+            .ShouldBe((null, 120_369.80m, null, null, 132.00m));
+    }
+
+    [Test]
+    public void AReversedLeg_LowersTheSumItWasIn_ExceptAFlow()
+    {
+        DateOnly D(int day) => new(2026, 9, day);
+        IReadOnlyList<ReturnFlow> flows =
+        [
+            Leg(D(1), 9, LegEffect.Income, 400.00m, T1, TransactionType.Dividend),
+            Leg(D(1), 9, LegEffect.WithholdingTax, -132.00m, T1, TransactionType.Dividend),
+            Leg(D(1), 9, LegEffect.ForeignTax, -60.00m, T1, TransactionType.Dividend),
+            Leg(D(2), 9, LegEffect.Income, -400.00m, T2, TransactionType.Reversal),
+            Leg(D(2), 9, LegEffect.WithholdingTax, 132.00m, T2, TransactionType.Reversal),
+            Leg(D(2), 9, LegEffect.ForeignTax, 60.00m, T2, TransactionType.Reversal),
+            Leg(D(2), 10, LegEffect.TradeFee, -15.00m, T3, TransactionType.Sell),
+            Leg(D(2), 11, LegEffect.AdvisoryFee, -20.00m, T4, TransactionType.Fee)
+        ];
+
+        var result = AccountReturn.Compute(1_000.00m, true, [new ReturnDay(D(1), 1_208.00m, true), new ReturnDay(D(2), 1_000.00m, true)], flows);
+
+        result.Amounts.ShouldBe(new ReturnAmounts(132.00m, 132.00m, 132.00m, 20.00m, 15.00m, 0.00m, 0.00m, 0.00m, 20.00m));
+    }
+
+    [Test]
+    public void AFlowWithNoValue_LeavesNoMoneyInOrOut_AndNoGain()
+    {
+        DateOnly D(int day) => new(2026, 9, day);
+        IReadOnlyList<ReturnFlow> flows =
+        [
+            Leg(D(1), 9, LegEffect.Flow, null, T1, TransactionType.StockIn),
+            Leg(D(1), 10, LegEffect.TradeFee, -15.00m, T2, TransactionType.Buy)
+        ];
+
+        var result = AccountReturn.Compute(1_000.00m, true, [new ReturnDay(D(1), 1_208.00m, true)], flows);
+
+        (result.Amounts.MoneyIn, result.Amounts.MoneyOut, result.Amounts.Gain, result.Amounts.TradeFees, result.StartValue)
+            .ShouldBe((null, null, null, 15.00m, 1_000.00m));
+    }
 }
