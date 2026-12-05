@@ -7,6 +7,7 @@ import { appRoutes } from "@/app/router";
 import { sessionSlice } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
+import { exampleAccountPerformance, openingIncompletePerformance } from "@/test/performance";
 
 const me = {
   id: "cccccccc-cccc-cccc-cccc-cccccccccccc",
@@ -103,6 +104,9 @@ function renderAt(
     advisorySchedule?: unknown;
     advisoryCharges?: (params: URLSearchParams) => unknown;
     closureItem?: unknown;
+    /** customer-portal-performance: the answer of each performance read, given its query string. */
+    accountPerformance?: (query: string) => Response | Promise<Response>;
+    customerPerformance?: (query: string) => Response | Promise<Response>;
   } = {},
 ) {
   const accounts = options.accounts ?? [
@@ -145,6 +149,12 @@ function renderAt(
     }
     if (url.includes("/net-worth/funds-under-management")) {
       return options.series ? json(options.series) : new Response("", { status: 404 });
+    }
+    if (url.includes("/accounts/account-1/performance")) {
+      return options.accountPerformance?.(url.split("/performance")[1]) ?? new Response("", { status: 404 });
+    }
+    if (url.includes(`/users/customers/${person.id}/performance`)) {
+      return options.customerPerformance?.(url.split("/performance")[1]) ?? new Response("", { status: 404 });
     }
     if (url.includes("/accounts/account-1/valuations")) {
       return options.valuations ? json(options.valuations) : new Response("", { status: 404 });
@@ -2191,23 +2201,6 @@ describe("Customer Portal valuation history (C45–C47)", () => {
     return urls(fetchMock).filter((url) => url.includes("/valuations"));
   }
 
-  it("charts the value of a Custodial account over its last 90 stored days (C47)", async () => {
-    const { fetchMock } = renderAt("/accounts/account-1", me, [], "Custodial", {
-      account: { valuedThrough: "2026-03-11" },
-      valuations,
-    });
-
-    const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
-    const points = await within(section).findAllByRole("button", { name: /^2026-03-1/ });
-    expect(points.map((point) => point.getAttribute("aria-label"))).toEqual([
-      "2026-03-10: 42,930.09 NZD",
-      "2026-03-11: 34,750.72 NZD. Some holdings could not be valued on this day.",
-    ]);
-    expect(valuationUrls(fetchMock)).toEqual([
-      "http://localhost:3000/api/accounts/account-1/valuations?from=2025-12-12&to=2026-03-11&pageSize=100",
-    ]);
-  });
-
   it("says when a Custodial account is not valued yet (C47)", async () => {
     const { fetchMock } = renderAt("/accounts/account-1", me, [], "Custodial", { account: { valuedThrough: null }, valuations });
 
@@ -2268,6 +2261,254 @@ describe("Customer Portal valuation history (C45–C47)", () => {
     )!;
     expect(within(section).getByText("Shown up to 2026-03-31.")).toBeInTheDocument();
     expect(within(section).queryByText(/Later days are added/)).not.toBeInTheDocument();
+  });
+});
+
+describe("Customer Portal performance, the account page (customer-portal-performance C89–C91, C94, C95, C97, C98)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("location", {
+      origin: "http://localhost:3000",
+      pathname: "/",
+      search: "",
+      href: "http://localhost:3000/",
+      assign: vi.fn(),
+    });
+  });
+
+  const base = "http://localhost:3000/api/accounts/account-1/performance";
+  const reason = "Some holdings could not be valued on this day.";
+
+  function performanceUrls(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
+    return urls(fetchMock).filter((url) => url.includes("/performance"));
+  }
+
+  function open(answer: (query: string) => Response | Promise<Response> = () => json(exampleAccountPerformance()), valuedThrough = "2026-05-05") {
+    return renderAt("/accounts/account-1", me, [], "Custodial", { account: { valuedThrough }, accountPerformance: answer });
+  }
+
+  async function section() {
+    return (await screen.findByRole("heading", { name: "Value and return" })).closest("section")!;
+  }
+
+  async function loaded() {
+    const found = await section();
+    await within(found).findAllByRole("button", { name: /^2026-/ });
+    return found;
+  }
+
+  async function yourReturn() {
+    const found = await loaded();
+    return within(found).getByRole("heading", { name: "Your return" }).closest<HTMLElement>("[data-slot=card]")!;
+  }
+
+  function rowsOf(table: HTMLElement) {
+    return within(table)
+      .getAllByRole("row")
+      .map((row) => [...row.children].map((cell) => cell.textContent));
+  }
+
+  it("shows the section with four periods, 90 days pressed, read from valuedThrough less 89 days, and no valuations read (C89)", async () => {
+    const { fetchMock } = open(undefined, "2026-12-03");
+
+    const found = await loaded();
+    const pressed = ["90 days", "This year", "1 year", "Since the first day"].map((name) =>
+      within(found).getByRole("button", { name }).getAttribute("aria-pressed"),
+    );
+    expect(pressed).toEqual(["true", "false", "false", "false"]);
+    expect(performanceUrls(fetchMock)).toEqual([`${base}?from=2026-09-05`]);
+    expect(urls(fetchMock).filter((url) => url.includes("/valuations"))).toEqual([]);
+    expect(screen.queryByRole("heading", { name: /^Value over/ })).not.toBeInTheDocument();
+  });
+
+  it("sends the from of each period and never a to (C89)", async () => {
+    const { fetchMock } = open(undefined, "2026-12-03");
+
+    const found = await loaded();
+    for (const name of ["This year", "1 year", "Since the first day"]) {
+      fireEvent.click(within(found).getByRole("button", { name }));
+      await waitFor(() => expect(within(found).getByRole("button", { name })).toHaveAttribute("aria-pressed", "true"));
+    }
+
+    await waitFor(() =>
+      expect(performanceUrls(fetchMock)).toEqual([`${base}?from=2026-09-05`, `${base}?from=2026-01-01`, `${base}?from=2025-12-04`, base]),
+    );
+    expect(performanceUrls(fetchMock).some((url) => url.includes("to="))).toBe(false);
+  });
+
+  it("says when an account held on the platform is not valued yet, with no button and no read (C89)", async () => {
+    const { fetchMock } = renderAt("/accounts/account-1", me, [], "Custodial", { account: { valuedThrough: null } });
+
+    const found = await section();
+    expect(within(found).getByText("Not valued yet. The first value appears two days after the account was opened.")).toBeInTheDocument();
+    expect(within(found).queryByRole("button")).not.toBeInTheDocument();
+    expect(performanceUrls(fetchMock)).toEqual([]);
+  });
+
+  it("draws the chart in its form from the days, with the money in and out of a day in its text and its figures (C90)", async () => {
+    open();
+
+    const found = await loaded();
+    const days = within(found).getAllByRole("button", { name: /^2026-/ });
+    expect(days).toHaveLength(33);
+    expect(days[7]).toHaveAttribute("aria-label", "2026-04-10: 126,550.00 NZD. Money in 25,500.00 NZD");
+    expect(days[17]).toHaveAttribute("aria-label", `2026-04-20: 92,250.00 NZD. Money out 10,000.00 NZD. ${reason}`);
+    expect(days[29]).toHaveAttribute("aria-label", "2026-05-02: 119,866.80 NZD");
+    expect(days[17]).toHaveAttribute("fill", "none");
+    const table = within(found).getByRole("table", { name: "Value and return" });
+    expect(rowsOf(table)[0]).toEqual(["Date", "Total", "Money in", "Money out", "Note"]);
+    expect(rowsOf(table)[8]).toEqual(["2026-04-10", "126,550.00", "25,500.00", "", ""]);
+    expect(within(table).getByRole("link", { name: "2026-04-10" })).toHaveAttribute("href", "/accounts/account-1/valuation?date=2026-04-10");
+  });
+
+  it("shows Your return under the chart: the key figure, the two returns with their sentences, the amounts and the notes (C91)", async () => {
+    open();
+
+    const card = await yourReturn();
+    expect(within(card).getByText("Return after advisory fees")).toBeInTheDocument();
+    expect(card.querySelector("[data-slot=key-figure]")).toHaveTextContent("+4.39%");
+    expect(within(card).getByText("2026-04-03 to 2026-05-05, 33 days")).toBeInTheDocument();
+    expect(rowsOf(within(card).getByRole("table"))).toEqual([
+      ["", "After advisory fees", "Before advisory fees"],
+      ["Time-weighted returnThe return of the investments, whatever was paid in or taken out.", "+4.39%", "+4.45%"],
+      ["Money-weighted returnThe return your own money earned. It counts when each amount was paid in or taken out.", "+4.32%", "+4.38%"],
+    ]);
+    expect(
+      within(card).getByText("Approximate: 3 days could not be fully valued. The time-weighted return across them is worked out in one step."),
+    ).toBeInTheDocument();
+    const amounts = [...card.querySelectorAll("[data-slot=amount]")].map((row) => [
+      row.querySelector("dt")!.textContent,
+      row.querySelector("dd")!.textContent,
+    ]);
+    expect(amounts).toEqual([
+      ["Value at the start (2026-04-02)", "0.00 NZD"],
+      ["Money in", "130,500.00 NZD"],
+      ["Money out", "15,132.00 NZD"],
+      ["Gain", "5,001.80 NZD"],
+      ["Value at the end (2026-05-05)", "120,369.80 NZD"],
+      ["Advisory fees", "66.20 NZD"],
+    ]);
+    expect(card.querySelectorAll("[data-slot=amounts]")).toHaveLength(2);
+    for (const note of [
+      "Both returns are after the costs of buying and selling, and before your own tax. Income counts when it is paid and an advisory fee when it is collected.",
+      "Past returns are no guarantee of future returns.",
+      "In NZD, the currency of this account.",
+    ]) {
+      expect(within(card).getByText(note)).toBeInTheDocument();
+    }
+    const chart = within(await section()).getByRole("img", { name: "Value and return" });
+    expect(chart.compareDocumentPosition(card) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("names no day of the value at the start when the period starts on the first day, and writes 1 day (C91)", async () => {
+    const body = exampleAccountPerformance();
+    body.from = "2026-04-01";
+    body.timeWeighted!.bridgedDays = 1;
+    open(() => json(body));
+
+    const card = await yourReturn();
+    expect(card.querySelector("[data-slot=amount] dt")).toHaveTextContent(/^Value at the start$/);
+    expect(within(card).getByText(/^Approximate: 1 day could not be fully valued\./)).toBeInTheDocument();
+  });
+
+  it("adds the row a year under each return of a period above 365 days, and none at 365 or fewer (C94)", async () => {
+    const body = exampleAccountPerformance();
+    body.dayCount = 366;
+    body.timeWeighted!.net.annualisedPercent = 4.3821;
+    body.timeWeighted!.gross.annualisedPercent = 4.4397;
+    body.moneyWeighted!.net.annualisedPercent = 4.3083;
+    body.moneyWeighted!.gross.annualisedPercent = 4.3656;
+    open(() => json(body));
+
+    const card = await yourReturn();
+    expect(rowsOf(within(card).getByRole("table")).map((row) => row.slice(0, 1)[0]?.slice(0, 21))).toEqual([
+      "",
+      "Time-weighted return",
+      "a year",
+      "Money-weighted return",
+      "a year",
+    ]);
+    expect(rowsOf(within(card).getByRole("table"))[2]).toEqual(["a year", "+4.38%", "+4.44%"]);
+  });
+
+  it("shows a period with no return: Not available, the sentence of its status once and what to do, and the chart (C95)", async () => {
+    open(() => json(openingIncompletePerformance()));
+
+    const found = await loaded();
+    const card = within(found).getByRole("heading", { name: "Your return" }).closest<HTMLElement>("[data-slot=card]")!;
+    expect(card.querySelector("[data-slot=key-figure]")).toHaveTextContent("Not available");
+    expect(rowsOf(within(card).getByRole("table")).slice(1).map((row) => row.slice(1))).toEqual([
+      ["Not available", "Not available"],
+      ["Not available", "Not available"],
+    ]);
+    expect(
+      within(card).getAllByText("No return can be shown for this period: the value of 2026-04-20, the day before it starts, is not complete."),
+    ).toHaveLength(1);
+    expect(within(card).getAllByText("Another period may have one. If it does not, contact your adviser.")).toHaveLength(1);
+    expect(card.querySelector("[data-slot=amount]")).toHaveTextContent("Value at the start (2026-04-20)Not available");
+    expect(within(found).getAllByRole("button", { name: /^2026-/ })).toHaveLength(15);
+  });
+
+  it.each([
+    ["ClosingIncomplete", "No return can be shown for this period: the value of 2026-05-05, its last day, is not complete.", true],
+    ["FlowNotValued", "No return can be shown for this period: a payment in or out could not be valued.", true],
+    ["NoCapital", "No return can be shown for this period: nothing was invested in it.", false],
+  ] as const)("gives the sentence of %s (C95)", async (status, sentence, another) => {
+    const body = exampleAccountPerformance();
+    const none = { returnPercent: null, annualisedPercent: null };
+    body.timeWeighted = { ...body.timeWeighted!, status, net: none, gross: none };
+    body.moneyWeighted = { net: { status, ...none }, gross: { status, ...none } };
+    open(() => json(body));
+
+    const card = await yourReturn();
+    expect(within(card).getAllByText(sentence)).toHaveLength(1);
+    expect(within(card).queryAllByText(/^Another period may have one/)).toHaveLength(another ? 1 : 0);
+  });
+
+  it("gives the sentence of a money-weighted return with no solution, and keeps the time-weighted figures (C95)", async () => {
+    const body = exampleAccountPerformance();
+    const none = { status: "NoSolution" as const, returnPercent: null, annualisedPercent: null };
+    body.moneyWeighted = { net: none, gross: none };
+    open(() => json(body));
+
+    const card = await yourReturn();
+    expect(within(card).getAllByText("No money-weighted return can be shown for this period.")).toHaveLength(1);
+    expect(within(card).queryByText(/^Another period may have one/)).not.toBeInTheDocument();
+    expect(card.querySelector("[data-slot=key-figure]")).toHaveTextContent("+4.39%");
+  });
+
+  it("shows Loading… in place of the chart and of Your return while a newly chosen period is read (C98)", async () => {
+    open((query) => (query.includes("2026-01-01") ? new Promise<Response>(() => {}) : json(exampleAccountPerformance())));
+
+    const found = await loaded();
+    fireEvent.click(within(found).getByRole("button", { name: "This year" }));
+
+    expect(await within(found).findByText("Loading…")).toBeInTheDocument();
+    expect(within(found).queryByRole("img", { name: "Value and return" })).not.toBeInTheDocument();
+    expect(within(found).queryByRole("heading", { name: "Your return" })).not.toBeInTheDocument();
+  });
+
+  it("says after the sentence of an account held elsewhere that it has no return, and sends no performance read (C97)", async () => {
+    const { fetchMock } = renderAt("/accounts/account-1", me, [], "External", {
+      account: { valuedThrough: "2026-03-31" },
+      valuations: { items: [], page: 1, pageSize: 100, totalCount: 0 },
+    });
+
+    const found = (await screen.findByRole("heading", { name: "Value over the 90 days to 2026-03-31" })).closest("section")!;
+    const sentences = [...found.querySelectorAll("p")].map((line) => line.textContent);
+    expect(sentences.slice(0, 2)).toEqual([
+      "Shown up to 2026-03-31. Later days are added when your adviser's firm closes its records for them.",
+      "No return is shown for an account held elsewhere.",
+    ]);
+    expect(performanceUrls(fetchMock)).toEqual([]);
+  });
+
+  it("has no sentence about a return on an account held elsewhere with no stored day (C97)", async () => {
+    renderAt("/accounts/account-1", me, [], "External", { account: { valuedThrough: null } });
+
+    expect(await screen.findByRole("heading", { name: "Activity" })).toBeInTheDocument();
+    expect(screen.queryByText("No return is shown for an account held elsewhere.")).not.toBeInTheDocument();
   });
 });
 
@@ -2396,8 +2637,8 @@ describe("Customer Portal value on a day (C53)", () => {
     );
   });
 
-  it("links each date of the figures table of the chart to that day", async () => {
-    renderAt("/accounts/account-1", me, [], "Custodial", {
+  it("links each date of the figures table of the chart of an account held elsewhere to that day", async () => {
+    renderAt("/accounts/account-1", me, [], "External", {
       account: { valuedThrough: "2026-03-11" },
       valuations: {
         items: [
@@ -2410,10 +2651,10 @@ describe("Customer Portal value on a day (C53)", () => {
       },
     });
 
-    const section = (await screen.findByRole("heading", { name: "Value over the last 90 days" })).closest("section")!;
+    const section = (await screen.findByRole("heading", { name: "Value over the 90 days to 2026-03-11" })).closest("section")!;
     await within(section).findAllByRole("button", { name: /^2026-03-1/ });
     fireEvent.click(within(section).getByText("Show figures"));
-    const figures = within(section).getByRole("table", { name: "Value over the last 90 days" });
+    const figures = within(section).getByRole("table", { name: "Value over the 90 days to 2026-03-11" });
 
     expect(
       within(figures)
