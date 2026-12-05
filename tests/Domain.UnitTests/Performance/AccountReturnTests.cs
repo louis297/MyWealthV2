@@ -79,4 +79,87 @@ public class AccountReturnTests
         decimal.Round(result.TimeWeighted.Net.ReturnPercent!.Value, 2).ShouldBe(2.93m);
         decimal.Round(result.TimeWeighted.Gross.ReturnPercent!.Value, 2).ShouldBe(3.01m);
     }
+
+    [TestCase(18, null, null)]
+    [TestCase(19, null, null)]
+    [TestCase(20, null, null)]
+    [TestCase(21, "0.9955074796", "1.0177252277")]
+    [TestCase(22, "1.0031665503", "1.0209479058")]
+    [TestCase(23, "1.0014594824", "1.0224379613")]
+    [TestCase(24, "1.0044448214", "1.0269825154")]
+    [TestCase(25, "1.0000000000", "1.0269825154")]
+    [TestCase(26, "1.0000000000", "1.0269825154")]
+    [TestCase(27, "1.0048389549", "1.0319520375")]
+    [TestCase(28, "0.9983191441", "1.0302174748")]
+    [TestCase(29, "1.0048237602", "1.0351869969")]
+    [TestCase(30, "1.0016756032", "1.0369215595")]
+    [TestCase(31, "1.0031197725", "1.0401565189")]
+    [TestCase(32, "0.9994480251", "1.0395823786")]
+    [TestCase(33, "1.0000000000", "1.0395823786")]
+    [TestCase(34, "1.0044132320", "1.0441702968")]
+    [TestCase(35, "0.9997840456", "1.0439448036")]
+    public void WorkedExample_EachDayFrom18April_HasTheFactorAndIndexOfTheTable(int day, string? factor, string? index)
+    {
+        var result = Compute(Apr(3), May(5));
+
+        var row = result.Days.Single(item => item.Date == Apr(1).AddDays(day - 1));
+        (row.Factor, row.Index).ShouldBe((factor is null ? null : decimal.Parse(factor), index is null ? null : decimal.Parse(index)));
+    }
+
+    [Test]
+    public void WorkedExample_TheIncompleteDays_AreBridged()
+    {
+        var result = Compute(Apr(3), May(5));
+
+        result.Days.Where(day => day.Date >= Apr(17) && day.Date <= Apr(22)).Select(day => day.Status).ShouldBe(
+        [
+            ReturnDayStatus.Daily, ReturnDayStatus.Incomplete, ReturnDayStatus.Incomplete, ReturnDayStatus.Incomplete,
+            ReturnDayStatus.Bridged, ReturnDayStatus.Daily
+        ]);
+        var twentieth = result.Days.Single(day => day.Date == Apr(20));
+        (twentieth.Value, twentieth.Complete, twentieth.MoneyOut, twentieth.GrossFactor, twentieth.GrossIndex)
+            .ShouldBe((92_250.00m, false, 10_000.00m, null, null));
+    }
+
+    [Test]
+    public void WorkedExample_TheWholePeriod_IsApproximate_With3DaysBridged()
+    {
+        var result = Compute(Apr(3), May(5));
+
+        var timeWeighted = result.TimeWeighted;
+        (timeWeighted.Status, timeWeighted.Approximate, timeWeighted.BridgedDays, timeWeighted.NoCapitalDays, timeWeighted.UnlinkedGain)
+            .ShouldBe((ReturnStatus.Ok, true, 3, 0, 0.00m));
+        (timeWeighted.Net.ReturnPercent, timeWeighted.Gross.ReturnPercent).ShouldBe((4.3945m, 4.4521m));
+        result.Days[^1].GrossIndex.ShouldBe(1.0445213532m);
+    }
+
+    [Test]
+    public void WorkedExample_April6To30_IsApproximate()
+    {
+        var result = Compute(Apr(6), Apr(30));
+
+        (result.DayCount, result.TimeWeighted.Status, result.TimeWeighted.Approximate, result.TimeWeighted.BridgedDays)
+            .ShouldBe((25, ReturnStatus.Ok, true, 3));
+        (result.TimeWeighted.Net.ReturnPercent, result.TimeWeighted.Gross.ReturnPercent).ShouldBe((3.6922m, 3.6922m));
+    }
+
+    [Test]
+    public void WorkedExample_April1To19_EndsOnAnIncompleteDay()
+    {
+        var result = Compute(Apr(1), Apr(19));
+
+        (result.TimeWeighted.Status, result.TimeWeighted.Net.ReturnPercent, result.TimeWeighted.Gross.ReturnPercent)
+            .ShouldBe((ReturnStatus.ClosingIncomplete, null, null));
+    }
+
+    [Test]
+    public void WorkedExample_April21ToMay5_StartsAfterAnIncompleteDay()
+    {
+        var result = Compute(Apr(21), May(5));
+
+        var timeWeighted = result.TimeWeighted;
+        (timeWeighted.Status, timeWeighted.Approximate, timeWeighted.BridgedDays, timeWeighted.NoCapitalDays, timeWeighted.UnlinkedGain,
+            timeWeighted.Net.ReturnPercent, timeWeighted.Gross.ReturnPercent)
+            .ShouldBe((ReturnStatus.OpeningIncomplete, false, 0, 0, null, null, null));
+    }
 }
