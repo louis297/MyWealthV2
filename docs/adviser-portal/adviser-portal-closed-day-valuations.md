@@ -250,7 +250,7 @@ The action is shown only when the Tenant has a close date **and** there is no `S
 
 ## Customer Portal rows (PC3)
 
-The row of PC3 is C59, in the section "Stored days of an account held elsewhere" of [customer-portal.md](../customer-portal/customer-portal.md#stored-days-of-an-account-held-elsewhere), with C47 and C54 changed in place and the stored valuation of either custody mode in its calls. No call and no BFF prefix was added.
+The row of PC3 is C59, in the section "Stored days of an account held elsewhere" of [customer-portal.md](../customer-portal/customer-portal.md#stored-days-of-an-account-held-elsewhere), with C47 and C54 changed in place and the stored valuation of either custody mode in its calls. No call and no BFF prefix was added. Since [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) (accepted 2026-12-06) C59 has one more sentence, "No return is shown for an account held elsewhere." (C97), and the chart of C47 is the section "Value and return".
 
 ---
 
@@ -357,3 +357,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-06 | [adviser-portal-performance](adviser-portal-performance.md) | "The chart of an External account": the chart of a Custodial account is the section "Value and return" of that file; an External account has the sentence of RT18 |
+| 2026-12-06 | [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) | "Customer Portal rows (PC3)": C59 has the sentence of C97 |

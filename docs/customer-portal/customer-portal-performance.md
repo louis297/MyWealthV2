@@ -1,6 +1,6 @@
 ---
 title: Customer Portal — Performance pages
-status: review
+status: accepted
 phase: 3
 language: en
 created: 2026-12-06
@@ -30,7 +30,7 @@ A Customer can ask for a PDF of their returns since the Performance Report (C88)
 
 This cut needs **no server change**: no route, field, permission or BFF prefix. Both reads are under `/accounts` and `/users`, which the BFF already proxies ([bff-customer-portal.md](../features/bff-customer-portal.md) R20), and a Customer may read their own account and themselves (account-performance R1, customer-performance R1). It stays read only.
 
-**Status is `review`.** It is not a build contract. Each point of "Points to confirm" has a recommendation, and the sections above them are written as if every recommendation were taken. The changes of "Changes to other docs" are a plan, made when this file is accepted.
+**Status is `accepted`** (2026-12-06). It is the build contract of this cut. The twelve points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
 
 Backend prerequisites (landed):
 
@@ -300,9 +300,9 @@ Each a failing-tests commit and then its code.
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Accepted 2026-12-06 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
 1. **A file of its own in this folder, which owns the rows C89 to C98.** Recommended: roadmap PF4 asks for one portal spec for each portal, and the advisory fee pages were written so. [customer-portal.md](customer-portal.md) gets a section that points here, and C45, C47, C59 and C78 are changed in place. Alternative: the rows carried by the Adviser Portal file.
 2. **The chart keeps its form: nothing new is drawn on it.** Recommended: the Adviser Portal draws the contributed value as a reference line, a mark on the day of a deposit and a chart of the return, all in the chart look, which this portal has not taken. The look of this portal left the form of its chart open, with another idea for it (an area and grid lines, [customer-portal-look](customer-portal-look.md), "Still open"). Marks drawn on the chart of today would be drawn again when that is decided. What a Customer needs is here without them: the return, what was paid in and taken out, and the gain. The money in and out of a day is in its text and in the figures table. Alternative: take the chart look into this portal in this cut, with its component, its ticks and its marks in the colours of this portal. That is a look decision and the larger half of the work.
@@ -341,16 +341,17 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan. Each doc is changed in place when this file is accepted.
+Made when this file was accepted (2026-12-06). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
 | [customer-portal.md](customer-portal.md) | "Current slice" and Routes: the Dashboard and the account page show a return. "API calls used by the portal": the two performance reads; the funds under management call goes, and the valuations call is for an account held elsewhere. C45: the read, the four buttons and "Since the first day" (C92). C47: the section "Value and return" (C89, C90). C59: the sentence (C97). A section "Performance pages" that points here for C89–C98. Front matter. History row |
-| [customer-portal-look.md](customer-portal-look.md) | "The chart" and C78: the card has the four buttons and "Your return"; its read is the performance of the Customer. "The account page": the section and the columns Money in and Money out, `numeric`. "Still open": the chart drawn as in B names the marks of this cut that wait for it |
+| [customer-portal-look.md](customer-portal-look.md) | "The chart" and C78: the card has the four buttons and "Your return"; its read is the performance of the Customer. "The account page": the section and the columns Money in and Money out, `numeric`. "Still open": the chart drawn as in B names the marks of this cut that wait for it. A History section |
 | [README.md](README.md) | The row of this file: accepted |
-| [features/account-performance.md](../features/account-performance.md), [features/customer-performance.md](../features/customer-performance.md) | §9 and "Still open": the Customer Portal rows are this file |
+| [features/account-performance.md](../features/account-performance.md), [features/customer-performance.md](../features/customer-performance.md), [features/performance-report.md](../features/performance-report.md) | §9 and "Still open": the Customer Portal rows are this file |
 | [features/valuation-history.md](../features/valuation-history.md) | §9: C45 and C47 as changed; the Customer Portal no longer reads the series |
 | [features/bff-customer-portal.md](../features/bff-customer-portal.md) | R20: no prefix added; the rows of `/accounts` and `/users` name the two reads |
 | [adviser-portal-closed-day-valuations.md](../adviser-portal/adviser-portal-closed-day-valuations.md) | "Customer Portal rows (PC3)": C59 has the sentence of C97 |
 | [performance-roadmap.md](../roadmaps/performance-roadmap.md) | PF4 and §9 step 4: accepted, for this portal |
-| [docs/README.md](../README.md), [future-plans.md](../future-plans.md) | The roadmap row |
+| [glossary.md](../glossary.md) | "Performance (of an Account)", "Performance (of a Customer)": the pages of this portal |
+| [docs/README.md](../README.md), [future-plans.md](../future-plans.md), [features/README.md](../features/README.md) | The roadmap row and step 5: this file accepted |

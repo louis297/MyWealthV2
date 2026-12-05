@@ -4,7 +4,7 @@ status: accepted
 phase: 3
 language: en
 created: 2026-12-04
-updated: 2026-12-05
+updated: 2026-12-06
 related:
   - README.md
   - customer-portal.md
@@ -388,7 +388,9 @@ The page adds nothing up. The value of an entry is the one the server sent, and 
 
 ### The chart
 
-The chart "Held on platform over time" of C45 is row 2, in a card. Its title, its range choice of 90 days and 1 year, its sentence, its points, its "Show figures" table, its call and the rule that hides it do not change. The Total column of its figures table is `numeric`. Its line is drawn in `chart-1`.
+The chart "Held on platform over time" of C45 is row 2, in a card. Its title, its sentence, its points and its "Show figures" table are as C45 has them. The Total column of its figures table is `numeric`. Its line is drawn in `chart-1`.
+
+Since [customer-portal-performance](customer-portal-performance.md) (accepted 2026-12-06) the card is drawn from the performance of the Customer: it has four periods in place of 90 days and 1 year, opened on "Since the first day"; the figures table has the columns Money in and Money out, `numeric`; "Your return" is in the card, under the chart; and the card is not shown for a Customer with no account held on the platform or none valued yet (C92, C93, C96). The form of the chart does not change.
 
 ### By currency
 
@@ -510,7 +512,8 @@ The account item carries `cashBalance` today; no call is added. The note under t
 
 - The status is a status badge with its tone. The statuses of the Orders, Transfers and Withdrawals tables become status badges.
 - The cash figures (Cash or Cash balance, Reserved, From sales not settled yet, Available to withdraw) are written by `formatMoney`. Today they are the value as sent and the code ("5000 USD").
-- `numeric`: Quantity of Holdings, with the notes under it; Amount of Withdrawals; Amount of Activity, with the lines under it (Gross, the tax lines, the rate line); in the Advisory fee section, Rate a year of the rates table, and Days, Average value, Fee, Paid and Still owed of the charges; Total of the figures table of the chart.
+- The chart section is the section "Value and return" of [customer-portal-performance](customer-portal-performance.md) (C89–C91) on an account held on the platform; the amounts of "Your return" are written by `formatMoney`.
+- `numeric`: Quantity of Holdings, with the notes under it; Amount of Withdrawals; Amount of Activity, with the lines under it (Gross, the tax lines, the rate line); in the Advisory fee section, Rate a year of the rates table, and Days, Average value, Fee, Paid and Still owed of the charges; Total, Money in and Money out of the figures table of the chart.
 - An amount of a cash leg in Activity, and the Amount of a withdrawal, are written by `formatMoney`. A row with two legs keeps both, with ", " between them.
 - Not numeric: a date, "Booked at", the account number of "To", and a cell that mixes a figure with words ("Buy 10 ACME.SIM", "100 ACME.SIM from Harbour Brokers").
 
@@ -591,7 +594,7 @@ Rows of the page contract, in the form of [customer-portal.md](customer-portal.m
 | C75 | The portal | Each set | Every text colour of "Tokens" has a contrast of at least 4.5:1 on each ground it is used on: `foreground` and `muted-foreground` on `background`, `card` and `muted`; `primary` on `background` and `card`; `primary-foreground` on `primary`; `secondary-foreground` on `secondary`; `destructive` on `background` and `card`; each tone's text colour on its fill; `status-attention-foreground` on `background` and `card`; `sidebar-foreground` on `sidebar`; `sidebar-primary-foreground` on `sidebar-primary`; `sidebar-accent-foreground` on `sidebar-accent`. |
 | C76 | A Customer with Open accounts in more than one currency | Dashboard | The first part of the page is the net worth card: the key figure "Your net worth" with `folded.total` in the reporting currency, and "In NZD, at today's exchange rates." With `folded.complete` `false`, "Not counted: …" with the reason of each currency, in the `attention` text colour. With no Open account: "0.00 NZD" and "No balances." The line "Total in NZD: …" of C46 is not on the page. |
 | C77 | A Customer with a Custodial and an External account | Dashboard, the net worth card | A line "Held on platform" and a line "Held elsewhere", in this order, each with the `folded.total` of its entry of `byCustodyMode`, its share of the total and the amounts of the entry under its label; the note of C14 under the amounts of "Held elsewhere"; "Not counting …" under a value that leaves a currency out, and "Not converted" for an entry with nothing converted. A parts bar with a part for each line. With accounts of one custody mode only, that line alone and no bar. The section "Held on platform and elsewhere" is not on the page. |
-| C78 | A Customer with a Custodial account | Dashboard | The chart of C45 is under the net worth card, in a card, with its title, its range choice, its sentence and its figures table as before; the Total column of the figures table is `numeric`. With no Custodial account in the range it is not shown, as before. |
+| C78 | A Customer with a Custodial account | Dashboard | The chart of C45 is under the net worth card, in a card, with its title, its choice of the period, its sentence and its figures table; the Total column of the figures table is `numeric`, and so are Money in and Money out. Under the chart, in the card, is "Your return" ([customer-portal-performance](customer-portal-performance.md) C92, C93). With no account held on the platform, or none valued yet, the card is not shown (C96). |
 | C79 | A Customer | Dashboard, "By currency" | The columns Currency, Cash, Holdings, Net and "In NZD", and Liabilities only when a row has one; no Assets column. Each amount is numeric, with the decimal places of its currency and no code. The rows are ranked by their value in the reporting currency, the largest first; a row that is not converted is last and says "Not converted (no exchange rate)" or "Not converted (exchange rate too old)". No total row. |
 | C80 | A Customer | Dashboard, "Top holdings" | The columns Holding, Market value with its code, and "In NZD". The rows are in the order sent, at most 10 (C4). A holding that is not converted says so in the last column. |
 | C81 | A Customer | Dashboard, "By account type" | One row per type with the type, the amounts of the entry under it, and its `folded.total` under "In NZD"; "Not counting …" or "Not converted" by the rules of the card. The rows are ranked by that value, the largest first. |
@@ -697,7 +700,7 @@ Confirmed by the owner on 2026-12-05, every one as recommended. Each point state
 - The accounts of a Customer on the Dashboard, each with its value in the reporting currency. The account item has no such value.
 - What is in progress across the accounts (withdrawals, orders, transfers) on the Dashboard. It needs a read per account today.
 - The control widths of the Adviser Portal for the two forms of this portal.
-- The chart drawn as in B: an area under the line and horizontal grid lines.
+- The chart drawn as in B: an area under the line and horizontal grid lines. Three marks wait for the form of the chart: the contributed value as a line, a mark on the day of a payment, and a chart of the return, which the Adviser Portal draws ([customer-portal-performance](customer-portal-performance.md), point 2).
 - The firm's name in the nav header ([customer-portal.md](customer-portal.md), "Still open").
 - The outline of a control (`--input`) has a contrast below 3:1 on a card, as drawn and as in the Adviser Portal.
 - A print style.
@@ -719,3 +722,13 @@ Made when this file was accepted (2026-12-05). Each doc is changed in place.
 | [../glossary.md](../glossary.md) | Visual language, Status tone, Numeric cell and Share of net worth: each row names the Customer Portal and this file. For a status tone, the reader is the Customer here |
 | [../roadmaps/adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI9, §1, §8 step 9 and §9: this file, accepted |
 | [../README.md](../README.md), [../adviser-portal/README.md](../adviser-portal/README.md) | The roadmap row: UI9 is this file, accepted, not landed |
+
+---
+
+## History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/customer-portal/customer-portal-look.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-06 | [customer-portal-performance](customer-portal-performance.md) | "The chart" and C78: the card is drawn from the performance of the Customer, with four periods, Money in and Money out in its figures table and "Your return" under the chart. "The account page": the section "Value and return". "Still open": the marks that wait for the form of the chart |
