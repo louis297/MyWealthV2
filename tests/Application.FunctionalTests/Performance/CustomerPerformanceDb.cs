@@ -33,6 +33,57 @@ internal static class CustomerPerformanceDb
         return accountId;
     }
 
+    /// <summary>An External account of the Customer, on which a test books its ledger at the <c>bookedAt</c> it names,
+    /// before <see cref="MakeCustodialAsync"/>.</summary>
+    public static Task<Guid> OpenAsync(string token, Guid customerId, string currency, string name = "Managed") =>
+        AccountHttp.OpenAccountAsync(token, customerId, name, "Brokerage", currency);
+
+    /// <summary>Makes the account Custodial, opened at 01:00 UTC of <paramref name="created"/>.</summary>
+    public static Task MakeCustodialAsync(Guid accountId, DateOnly created) => ValuationRunDb.MakeCustodialAsync(accountId, At(created, 1));
+
+    /// <summary>An internal transfer between two accounts, booked at <paramref name="bookedAt"/>.</summary>
+    public static async Task<Guid> TransferAsync(string token, Guid fromAccountId, Guid toAccountId, decimal amount, DateTimeOffset bookedAt) =>
+        await Custody.CustodialHttp.ReadIdAsync(await Custody.CustodialHttp.PostAsync(token, new Dictionary<string, object?>
+        {
+            ["fromAccountId"] = fromAccountId,
+            ["toAccountId"] = toAccountId,
+            ["amount"] = amount,
+            ["bookedAt"] = bookedAt.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+            ["memo"] = null,
+            ["reference"] = null
+        }, "/transactions/transfer"));
+
+    /// <summary>An FX conversion between two accounts with both amounts, booked at <paramref name="bookedAt"/>.</summary>
+    public static async Task<Guid> ConvertAsync(
+        string token, Guid fromAccountId, Guid toAccountId, decimal sellAmount, decimal buyAmount, DateTimeOffset bookedAt) =>
+        await Custody.CustodialHttp.ReadIdAsync(await Custody.CustodialHttp.PostAsync(token, new Dictionary<string, object?>
+        {
+            ["fromAccountId"] = fromAccountId,
+            ["toAccountId"] = toAccountId,
+            ["sellAmount"] = sellAmount,
+            ["buyAmount"] = buyAmount,
+            ["bookedAt"] = bookedAt.ToString("yyyy-MM-ddTHH:mm:ssZ"),
+            ["memo"] = null,
+            ["reference"] = null
+        }, "/transactions/fx"));
+
+    /// <summary>The Reversal of a Transaction, moved to <paramref name="bookedAt"/>.</summary>
+    public static async Task<Guid> ReverseAsync(string token, Guid transactionId, DateTimeOffset bookedAt)
+    {
+        var id = await Custody.CustodialHttp.ReadIdAsync(await Custody.CustodialHttp.ReverseAsync(token, transactionId));
+        await ValuationHttp.SetBookedAtAsync(id, bookedAt);
+        return id;
+    }
+
+    /// <summary>A USD → NZD row for each day from <paramref name="first"/> to <paramref name="last"/>.</summary>
+    public static async Task AddRatesAsync(DateOnly first, DateOnly last, decimal rate)
+    {
+        for (var day = first; day <= last; day = day.AddDays(1))
+        {
+            await ValuationHttp.AddRateAsync("USD", "NZD", day, rate);
+        }
+    }
+
     /// <summary>Closes the account by a closure completed at 10:00 UTC of <paramref name="day"/>, written as rows.</summary>
     public static async Task CloseAsync(Guid accountId, DateOnly day, int requestedByUserId)
     {
