@@ -1,4 +1,4 @@
-import { render } from "@testing-library/react";
+import { fireEvent, render, screen } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type ChartPoint, ValueChart } from "@/shared/components/ValueChart";
 import { dayNumber } from "@/shared/chart/ticks";
@@ -222,5 +222,131 @@ describe("ValueChart, the marks (CH5, CH15)", () => {
     ]);
     const labels = [...svg.querySelectorAll("[data-slot=value-label]")].map((label) => label.textContent);
     expect(labels).toEqual(["84K", "85K", "86K", "87K", "88K"]);
+  });
+});
+
+describe("ValueChart, reading a day (CH6, CH7)", () => {
+  function readable(points: ChartPoint[]) {
+    const { container } = render(
+      <ValueChart title="Value over the last 90 days" currency="NZD" decimalPlaces={2} points={points} />,
+    );
+    const slider = screen.getByRole("slider", { name: "Value over the last 90 days" });
+    const part = (slot: string) => container.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+    return { container, slider, part };
+  }
+
+  it("is one tab stop, a slider named by the chart, over an SVG hidden from a screen reader", () => {
+    const { container, slider } = readable(workedExample());
+
+    expect(slider).toHaveAttribute("tabindex", "0");
+    expect(slider).toHaveAttribute("aria-valuemin", "0");
+    expect(slider).toHaveAttribute("aria-valuemax", "89");
+    expect(slider).toHaveClass("touch-pan-y");
+    expect(container.querySelector("svg")).toHaveAttribute("aria-hidden", "true");
+    expect(container.querySelectorAll("svg [tabindex], svg [role]")).toHaveLength(0);
+    expect(screen.queryByRole("status")).not.toBeInTheDocument();
+    expect(screen.queryAllByRole("button", { name: /^2026-/ })).toEqual([]);
+  });
+
+  it("chooses the last day on focus, with the guide line, the marker and the tooltip of that day", () => {
+    const { slider, part } = readable(workedExample());
+
+    fireEvent.focus(slider);
+
+    expect(slider).toHaveAttribute("aria-valuenow", "89");
+    expect(slider).toHaveAttribute("aria-valuetext", "2026-12-03: 527,208.46 NZD");
+    expect(part("guide")).toBeInTheDocument();
+    expect(part("chosen")).toHaveAttribute("data-kind", "complete");
+    const tooltip = part("tooltip")!;
+    expect(tooltip).toHaveAttribute("aria-hidden", "true");
+    expect([...tooltip.children].map((line) => line.textContent)).toEqual([
+      "527,208.46 NZD",
+      "2026-12-03",
+      "▲ +47,700.32 NZD since 2026-09-05",
+    ]);
+  });
+
+  it("moves the chosen day with Left, Right, Home and End", () => {
+    const { slider } = readable(workedExample());
+
+    fireEvent.focus(slider);
+    fireEvent.keyDown(slider, { key: "ArrowLeft" });
+    fireEvent.keyDown(slider, { key: "ArrowLeft" });
+    expect(slider).toHaveAttribute("aria-valuetext", "2026-12-01: 525,305.33 NZD");
+    expect(slider).toHaveAttribute("aria-valuenow", "87");
+
+    fireEvent.keyDown(slider, { key: "Home" });
+    expect(slider).toHaveAttribute("aria-valuetext", "2026-09-05: 479,508.14 NZD");
+    fireEvent.keyDown(slider, { key: "ArrowLeft" });
+    expect(slider).toHaveAttribute("aria-valuenow", "0");
+    fireEvent.keyDown(slider, { key: "ArrowRight" });
+    expect(slider).toHaveAttribute("aria-valuenow", "1");
+    fireEvent.keyDown(slider, { key: "End" });
+    expect(slider).toHaveAttribute("aria-valuenow", "89");
+  });
+
+  it("gives an incomplete day its reason in place of the change, with a hollow marker on the edge of the plot", () => {
+    measureAt(1048);
+    const { container, slider, part } = readable(workedExample());
+
+    fireEvent.focus(slider);
+    for (let day = 89; day > 77; day--) {
+      fireEvent.keyDown(slider, { key: "ArrowLeft" });
+    }
+
+    expect(slider).toHaveAttribute("aria-valuetext", "2026-11-21: 371,902.10 NZD. Some holdings were not valued on this day.");
+    expect([...part("tooltip")!.children].map((line) => line.textContent)).toEqual([
+      "371,902.10 NZD",
+      "2026-11-21",
+      "Some holdings were not valued on this day.",
+    ]);
+    const chosen = part("chosen")!;
+    expect(chosen).toHaveAttribute("data-kind", "incomplete");
+    const axisY = Number(container.querySelector("[data-slot=axis-line]")!.getAttribute("y1"));
+    expect(Number(chosen.getAttribute("cy"))).toBeCloseTo(axisY, 0);
+  });
+
+  it("shows no change in the tooltip when the first day is incomplete", () => {
+    const { slider, part } = readable(series("2026-11-30", [100, 110, 105, 120], ["2026-11-30"]));
+
+    fireEvent.focus(slider);
+
+    expect(part("tooltip")).not.toBeNull();
+    expect([...part("tooltip")!.children].map((line) => line.textContent)).toEqual(["120.00 NZD", "2026-12-03"]);
+  });
+
+  it("hides the guide line, the marker and the tooltip on Escape and on leaving, and keeps the chosen day", () => {
+    const { slider, part } = readable(workedExample());
+
+    fireEvent.focus(slider);
+    fireEvent.keyDown(slider, { key: "ArrowLeft" });
+    fireEvent.keyDown(slider, { key: "Escape" });
+    expect(part("guide")).toBeNull();
+    expect(part("chosen")).toBeNull();
+    expect(part("tooltip")).toBeNull();
+    expect(slider).toHaveAttribute("aria-valuenow", "88");
+
+    fireEvent.keyDown(slider, { key: "ArrowLeft" });
+    expect(part("tooltip")).not.toBeNull();
+    fireEvent.blur(slider);
+    expect(part("tooltip")).toBeNull();
+  });
+
+  it("chooses the day nearest the pointer, a tap or a drag, and hides it when the pointer leaves", () => {
+    measureAt(1048);
+    const { slider, part } = readable(workedExample());
+
+    // 2026-10-27 is day 52 of 89: 36 + 52 / 89 × 1,000 = 620.2 px.
+    fireEvent.pointerMove(slider, { clientX: 623, pointerType: "mouse" });
+    expect(slider).toHaveAttribute("aria-valuetext", "2026-10-27: 515,284.29 NZD");
+    expect(part("tooltip")!.children[2].textContent).toBe("▲ +35,776.15 NZD since 2026-09-05");
+    fireEvent.pointerLeave(slider, { pointerType: "mouse" });
+    expect(part("tooltip")).toBeNull();
+
+    fireEvent.pointerDown(slider, { clientX: 36, pointerType: "touch" });
+    expect(slider).toHaveAttribute("aria-valuenow", "0");
+    fireEvent.pointerMove(slider, { clientX: 1036, pointerType: "touch" });
+    expect(slider).toHaveAttribute("aria-valuenow", "89");
+    expect(part("tooltip")).not.toBeNull();
   });
 });

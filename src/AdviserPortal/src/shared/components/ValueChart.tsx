@@ -50,7 +50,7 @@ export function ValueChart({
 
   return (
     <figure className="flex flex-col gap-2">
-      <div ref={plotRef} className="relative w-full">
+      <div ref={plotRef} role="slider" tabIndex={0} aria-label={title} className="relative w-full">
         <svg
           role="img"
           aria-label={title}
