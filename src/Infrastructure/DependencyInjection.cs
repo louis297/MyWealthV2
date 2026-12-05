@@ -130,6 +130,7 @@ public static class DependencyInjection
         builder.Services.AddScoped<MyWealthV2.Application.Valuations.IFoldedDays, MyWealthV2.Application.Valuations.FoldedDays>();
         builder.Services.AddScoped<MyWealthV2.Application.Performance.IAccountFlows, MyWealthV2.Application.Performance.AccountFlows>();
         builder.Services.AddScoped<MyWealthV2.Application.Performance.IAccountPerformance, MyWealthV2.Application.Performance.AccountPerformance>();
+        builder.Services.AddScoped<MyWealthV2.Application.Performance.ICustomerPerformance, MyWealthV2.Application.Performance.CustomerPerformance>();
         builder.Services.AddScoped<MyWealthV2.Application.TaxYears.ICustomerTaxLedger, MyWealthV2.Application.TaxYears.CustomerTaxLedger>();
         builder.Services.AddScoped<MyWealthV2.Application.LedgerChecks.ILedgerChecks, MyWealthV2.Application.LedgerChecks.LedgerChecks>();
         builder.Services.AddScoped<MyWealthV2.Application.LedgerReplays.ILedgerReplays, MyWealthV2.Application.LedgerReplays.LedgerReplays>();

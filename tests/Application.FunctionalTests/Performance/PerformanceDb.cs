@@ -20,7 +20,8 @@ internal static class PerformanceDb
     /// <summary>One stored day: its total (as cash) and whether it is complete, with any lines.</summary>
     public sealed record Day(DateOnly Date, decimal Total, bool Complete = true, params Line[] Lines);
 
-    /// <summary>Stores each day by one valuation run and moves <c>ValuedThrough</c> to the last of them.</summary>
+    /// <summary>Stores each day by one valuation run and moves <c>ValuedThrough</c> of a Custodial account to the last of
+    /// them.</summary>
     public static async Task StoreAsync(Guid accountId, IReadOnlyList<Day> days)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
@@ -56,8 +57,9 @@ internal static class PerformanceDb
             }
         }
 
+        // An External account has stored closed days and no ValuedThrough.
         await db.Database.ExecuteSqlInterpolatedAsync(
-            $"UPDATE [Accounts] SET [ValuedThrough] = {last.ToDateTime(TimeOnly.MinValue)} WHERE [PublicId] = {accountId}");
+            $"UPDATE [Accounts] SET [ValuedThrough] = {last.ToDateTime(TimeOnly.MinValue)} WHERE [PublicId] = {accountId} AND [CustodyMode] = 1");
     }
 
     /// <summary>Stores every day from <paramref name="first"/> to <paramref name="last"/> with one total, complete.</summary>
