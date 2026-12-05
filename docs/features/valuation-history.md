@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -464,7 +464,7 @@ Each point was confirmed as recommended (2026-11-26) and is written into the rul
 
 - **valuation-run R26** counted every Custodial account of a scope whose first day is on or before the day, a Closed one after its closure too. Point 5 refines it, and R26 was reworded.
 - **The Adviser of a Customer can change, and the series follows the assignment now.** A book that grew by reassignment shows a rise in its past that no money caused. Fixing it needs a history of assignments, which no spec owns.
-- **The reporting currency can change** ([api-design.md](../api-design.md) §7.3, `PUT /tenants/{id}`), and every folded past figure changes with it. A later fee or performance report that folds should store the currency it used. Answered for the performance of a Customer: its answer names the currency it folded into, and the PDF of the report is the record ([customer-performance.md](customer-performance.md) R9).
+- **The reporting currency can change** ([api-design.md](../api-design.md) §7.3, `PUT /tenants/{id}`), and every folded past figure changes with it. A later fee or performance report that folds should store the currency it used. Answered for the performance of a Customer: its answer names the currency it folded into, and the PDF of the performance report is the record: it prints the currency and every rate row it used ([customer-performance.md](customer-performance.md) R9; [performance-report.md](performance-report.md) R15, R18, R25).
 - **The Adviser Balances PDF of now still counts a missing price as 0** (reports §9.2). With this spec the same report for a past date lists such a holding as not valued, so the two kinds of report treat it differently. Changing the report of now is a change to reports R14, not made here.
 - **Net worth now and the last point of the series disagree by design**: now counts Open accounts, External accounts and a missing price as 0, at today's prices; the series ends two days back and counts only stored Custodial figures. D107 and D108 sit on one page; their wording keeps them apart.
 
@@ -501,3 +501,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-05 | [customer-portal-look.md](../customer-portal/customer-portal-look.md) | §9, C45 and C46: the chart is under the net worth card, and the folded total is its key figure |
 | 2026-12-05 | [adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md) | §9: the Adviser Portal draws its charts in the chart look, with an incomplete day dashed and a day read through the whole plot; the Customer Portal as before. D107: the change line. D109: the key figure and the change line |
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | R6, R10: the performance of a Customer reads the expected accounts and the fold, and folds each leg with the row of its day. §5: `FxFold.ValueOf`. §7: the series reads `FoldedDays`. §2 Out, "Found while writing" and "Still open": the currency of a performance figure, and the series of one Customer |
+| 2026-12-06 | [performance-report.md](performance-report.md) | "Found while writing": the record of the currency a performance figure used is the PDF of that report, with the rates |

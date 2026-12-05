@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-10-12
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -23,6 +23,7 @@ related:
   - dividends.md
   - fif-report.md
   - income-summary.md
+  - performance-report.md
 ---
 
 # Reports
@@ -36,7 +37,7 @@ First phase ships two reports and both UI entry points:
 
 Both support manual trigger and editable recurring schedules in the first phase. Event plumbing is present; concrete events are not locked.
 
-Later slices add a third and a fourth report: the **Bank Reconciliation Report** (`Tenant` scope, [bank-reconciliation.md](bank-reconciliation.md)) and the **FIF Report** (`Customer` scope, manual only, [fif-report.md](fif-report.md)), the FIF figures of one Customer for one New Zealand tax year, surfaced on the Customer page and on the Customer Portal's Reports page. A fifth, the **Tax Year Income Summary** (`Customer` scope, manual only, [income-summary.md](income-summary.md)), lists the dividends and interest of one Customer for one tax year, in NZD, with the tax taken, through the same two entry points.
+Later slices add a third and a fourth report: the **Bank Reconciliation Report** (`Tenant` scope, [bank-reconciliation.md](bank-reconciliation.md)) and the **FIF Report** (`Customer` scope, manual only, [fif-report.md](fif-report.md)), the FIF figures of one Customer for one New Zealand tax year, surfaced on the Customer page and on the Customer Portal's Reports page. A fifth, the **Tax Year Income Summary** (`Customer` scope, manual only, [income-summary.md](income-summary.md)), lists the dividends and interest of one Customer for one tax year, in NZD, with the tax taken, through the same two entry points. A sixth, the **Performance Report** (`Customer` scope, manual only, [performance-report.md](performance-report.md)), prints the returns of one Customer over a period of days, with charts, through the same two entry points. It is the first report that draws a chart.
 
 **Status is `accepted`.** Implementation follows this file.
 
@@ -177,7 +178,7 @@ Script: `database/schema/0019_reports.sql`.
 
 Hangfire tables in schema `Hangfire`.
 
-Seed the two first-phase reports (by Code) in `0019_reports.sql`; `0045` adds `bank-reconciliation`, `0062` adds `customer-fif` and `0063` adds `customer-income-summary`. The demo tenant's grants are in §6.1. New tenants are **not** auto-granted.
+Seed the two first-phase reports (by Code) in `0019_reports.sql`; `0045` adds `bank-reconciliation`, `0062` adds `customer-fif`, `0063` adds `customer-income-summary` and `0073` adds `customer-performance`. The demo tenant's grants are in §6.1. New tenants are **not** auto-granted.
 
 ### 6.1 Scope and AllowedTriggers columns
 
@@ -185,8 +186,8 @@ These are ordinary `nvarchar` columns on `Reports`, not extra tables and not int
 
 - `Scope`: `"Customer"`, `"Book"` or `"Tenant"` (`CK_Reports_Scope`; `Tenant` from script `0045`). Selects which policy pair applies (`reports.customer.*`, `reports.book.*` or `reports.tenant.*`) and which parameter set the generator expects. A `Tenant` report runs across the whole Tenant.
 - `AllowedTriggers`: which of manual / scheduled / event this report accepts. Stored as a JSON array, for example `["manual","scheduled"]`. The pipeline rejects a trigger the report does not allow.
-- Seeded codes: `customer-transactions` (PublicId `8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11`, scope `Customer`), `adviser-balances` (PublicId `5a9d3c70-2e84-4b1f-8c36-7f1e0a9d5b22`, scope `Book`) `bank-reconciliation` (PublicId `3e7b9d14-6c2a-4f58-b0e1-9a4d2c7f8e33`, scope `Tenant`), `customer-fif` (PublicId `7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44`, scope `Customer`, script `0062`) and `customer-income-summary` (PublicId `4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55`, scope `Customer`, script `0063`). The first three allow `manual` and `scheduled`; `customer-fif` and `customer-income-summary` allow `manual` only ([fif-report.md](fif-report.md) R4, [income-summary.md](income-summary.md) R17).
-- Grants: `webapi --seed-demo` and `TestSeed` grant the five reports to the demo tenant; `--seed-demo` does it in any environment, does not grant a platform-inactive report, and is idempotent on `(TenantId, ReportId)` ([demo-tenant-seed.md](demo-tenant-seed.md)). Other tenants are not auto-granted.
+- Seeded codes: `customer-transactions` (PublicId `8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11`, scope `Customer`), `adviser-balances` (PublicId `5a9d3c70-2e84-4b1f-8c36-7f1e0a9d5b22`, scope `Book`) `bank-reconciliation` (PublicId `3e7b9d14-6c2a-4f58-b0e1-9a4d2c7f8e33`, scope `Tenant`), `customer-fif` (PublicId `7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44`, scope `Customer`, script `0062`), `customer-income-summary` (PublicId `4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55`, scope `Customer`, script `0063`) and `customer-performance` (PublicId `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`, scope `Customer`, script `0073`). The first three allow `manual` and `scheduled`; `customer-fif`, `customer-income-summary` and `customer-performance` allow `manual` only ([fif-report.md](fif-report.md) R4, [income-summary.md](income-summary.md) R17, [performance-report.md](performance-report.md) R8).
+- Grants: `webapi --seed-demo` and `TestSeed` grant the six reports to the demo tenant; `--seed-demo` does it in any environment, does not grant a platform-inactive report, and is idempotent on `(TenantId, ReportId)` ([demo-tenant-seed.md](demo-tenant-seed.md)). Other tenants are not auto-granted.
 
 No separate lookup table in this phase.
 
@@ -260,6 +261,7 @@ Manual request and schedule create both use:
 - Bank Reconciliation Report: `{ "clientMoneyAccountId": "uuid", "reconciliationId": "uuid" }` (`reconciliationId` optional; [bank-reconciliation.md](bank-reconciliation.md) R22–R25)
 - FIF Report: `{ "customerId": "uuid", "taxYear": 2026 }`, both required; `taxYear` a JSON whole number of a tax year that can be reported ([fif-report.md](fif-report.md) R6, R7). No `asOf`
 - Tax Year Income Summary: `{ "customerId": "uuid", "taxYear": 2026 }`, with the checks of the FIF Report ([income-summary.md](income-summary.md) R18). No `asOf`
+- Performance Report: `{ "customerId": "uuid", "from": "2026-01-01", "to": "2026-03-31" }`, `from` and `to` optional days; a period that cannot be read is refused at the request ([performance-report.md](performance-report.md) R9–R11). The snapshot keeps a date only when it was sent. No `asOf`
 
 Schedule create adds `cron` and `isActive` beside `parameters`, not inside it.
 
@@ -472,6 +474,10 @@ Scope: `Customer`, manual only. Parameters `{ customerId, taxYear }`. It prints 
 
 Scope: `Customer`, manual only. Parameters `{ customerId, taxYear }`. It prints the `interest` and `income` fields of the tax year read of one Customer for one tax year that has ended: the dividends in four groups by the FIF treatment of the Instrument, the interest per Account, the tax taken and the imputation credits, every payment and every rate used, in New Zealand time, A4 landscape, with a footer on every page. An `Overseas` Customer is not refused. Field rules, sections and words: [income-summary.md](income-summary.md) §4.
 
+### 9.2d Performance Report
+
+Scope: `Customer`, manual only. Parameters `{ customerId, from?, to? }`. It prints the performance of one Customer over a period of days as read once ([customer-performance.md](customer-performance.md)): the time-weighted and the money-weighted return of the Custodial accounts together, after and before the advisory fee, the amounts, the return of each month, the return of each account, every external flow, the fees, every exchange rate used and every day, with three charts on its first page, A4 landscape, with a footer on every page. A return that has no figure is printed as not available with its reason, and the execution still succeeds. Field rules, sections, words and the measures of the charts: [performance-report.md](performance-report.md) §4.
+
 ### 9.3 PDF
 
 - Format: PDF only.
@@ -479,7 +485,7 @@ Scope: `Customer`, manual only. Parameters `{ customerId, taxYear }`. It prints 
 - No Markdown-to-PDF path. No external template files in this phase.
 - Header on both reports: report name, tenant, generation time, and the parameters that define the run (customer or adviser, date range or `asOf`, include-closed flag).
 - Amounts formatted with the currency’s `DecimalPlaces`.
-- Charts: no report draws one in this phase. A report that does draws every chart with one builder, `ReportChart`, as SVG placed by the generator, by the rules of [../adviser-portal/adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md) ("Charts in a report PDF"). The measures of its charts are set by that report's own spec.
+- Charts: a report that draws a chart draws it with one builder, `ReportChart` (`src/Application/Reports/Charts`), as SVG placed by the generator, by the rules of [../adviser-portal/adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md) ("Charts in a report PDF"). The Performance Report is the first that does; the builder, the tick rules and the measures of a chart on a page are [performance-report.md](performance-report.md) R29–R36. A later report that draws a chart uses those measures.
 
 ---
 
@@ -495,7 +501,7 @@ The page contract is [../adviser-portal/adviser-portal-reports.md](../adviser-po
 - Reports: a list of the Customer-scoped granted active reports, each with "Run". "Run" shows the hard-coded parameter form of that report.
 - Schedules and History each read with `customerId`, the page's Customer (R18): the schedules and the executions of that Customer. A report filter adds `reportId` on History.
 - Implicit customerId = the page’s Customer.
-- Two hard-coded forms: Customer Transactions (from, to, include closed) and the tax year form (a tax year; [fif-report.md](fif-report.md) R27), which serves the FIF Report and the Tax Year Income Summary ([income-summary.md](income-summary.md) R34).
+- Three hard-coded forms: Customer Transactions (from, to, include closed); the tax year form (a tax year; [fif-report.md](fif-report.md) R27), which serves the FIF Report and the Tax Year Income Summary ([income-summary.md](income-summary.md) R34); and the period form of the Performance Report (a named period or two dates; [performance-report.md](performance-report.md) R37).
 - "New schedule" offers only the reports whose `allowedTriggers` includes `"scheduled"`.
 
 **Reports page (`/reports`)**
@@ -537,14 +543,14 @@ No new ADR beyond [0017](../adr/0017-background-worker.md).
 | Generator | Registry: ReportId → IReportGenerator. Hangfire entry point is fixed (`Execute(executionId)`) |
 | Policies | `reports.customer.read/create`, `reports.book.read/create`, `reports.tenant.read/create` |
 | Roles | Customer: `reports.customer.read` and `reports.customer.create` (request for self only, R5). TenantAdmin: all six. Adviser: the Customer and Book four. SystemAdmin: none; catalog list, grant, and revoke use `tenants.manage` |
-| First reports | Customer Transactions Report + Adviser Balances Report. Later: Bank Reconciliation Report ([bank-reconciliation.md](bank-reconciliation.md)), FIF Report ([fif-report.md](fif-report.md)), Tax Year Income Summary ([income-summary.md](income-summary.md)) |
-| PDF | QuestPDF. No MD→PDF. No template files |
+| First reports | Customer Transactions Report + Adviser Balances Report. Later: Bank Reconciliation Report ([bank-reconciliation.md](bank-reconciliation.md)), FIF Report ([fif-report.md](fif-report.md)), Tax Year Income Summary ([income-summary.md](income-summary.md)), Performance Report ([performance-report.md](performance-report.md)) |
+| PDF | QuestPDF. No MD→PDF. No template files. A chart is SVG from the one builder `ReportChart` |
 | Result storage | Aspire-mounted volume shared by worker and webapi. `ResultStorageKey` stores relative key including file name: `{tenantPublicId}/{executionPublicId}.pdf` |
 | Parameters | JSON, max 8 KB, known fields only |
 | asOf | Server-set on Adviser Balances when the execution is created. Not a client parameter |
 | Schedules | Multiple active schedules allowed. Disable only (no hard delete). Recurring job id = Schedule.PublicId |
 | Errors | Bad parameters 400. Unknown report / not granted / out of scope 404. Policy fail 403 |
-| Triggers in phase | Manual + scheduled for the first three; manual only for the FIF Report and the Tax Year Income Summary; event plumbing only |
+| Triggers in phase | Manual + scheduled for the first three; manual only for the FIF Report, the Tax Year Income Summary and the Performance Report; event plumbing only |
 | UI | Customer page section + Reports tab |
 
 Still open:
@@ -583,3 +589,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-04 | [../adviser-portal/adviser-portal-page-structure.md](../adviser-portal/adviser-portal-page-structure.md) | R18, §8, §8.1, §10: an optional `customerId` on `GET /reports/executions` and `GET /reports/schedules`. §10: the Reports page and the reports of a Customer in three views, by that file |
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | §8.1: `reportName` on a schedule and on an execution |
 | 2026-12-05 | [../adviser-portal/adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md) | §9.3: a report that draws a chart uses one builder, `ReportChart`, and the rules of the chart look; its own spec sets the measures |
+| 2026-12-06 | [performance-report.md](performance-report.md) | Intro, §6, §6.1, §7.1, §9.2d, §9.3, §10, §12: a sixth report `customer-performance`, scope `Customer`, manual only, script `0073`, six demo grants; the first report that draws a chart, with `ReportChart` and its measures; the period form |

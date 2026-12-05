@@ -3,7 +3,7 @@ title: Architecture
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-05
+updated: 2026-12-06
 related:
   - README.md
   - glossary.md
@@ -334,6 +334,8 @@ The performance of an account is a read too, worked out each time ([features/acc
 
 The performance of a Customer is the same calculation on one folded series ([features/customer-performance.md](features/customer-performance.md)). Two more Application services hold it: `FoldedDays` (`src/Application/Valuations`: for a set of Custodial accounts, the FX fold of the stored valuations of each day with the expected accounts and whether the day is complete; the funds under management series reads it too) and `CustomerPerformance` (the accounts of the Customer, the folded days, the legs of each account with what each is to the Customer and its value in the reporting currency, then `AccountReturn.Compute`, and `AccountPerformance` for each account). Both name the Tenant themselves and read no current user. No port, job or queue is added.
 
+The performance report prints that read ([features/performance-report.md](features/performance-report.md)). Its generator runs on `worker` like every report generator and calls `CustomerPerformance` once; the request on `webapi` calls only the period check, `CustomerPerformance.PeriodAsync`. A report draws a chart with one builder in `Application`, `ReportChart` with `ReportChartTicks` (`src/Application/Reports/Charts`): it returns SVG, which QuestPDF places in the PDF, and reads no clock, no store and no font file. There is no chart service and no picture ([adviser-portal/adviser-portal-chart-look.md](adviser-portal/adviser-portal-chart-look.md), point 10). No port, job, queue or package is added.
+
 The ledger check is a read as well ([features/ledger-check.md](features/ledger-check.md)). The Application service `LedgerChecks` reads the security legs, the `Holdings` rows and the cash legs of one Tenant in one `SNAPSHOT` transaction and has the Domain functions `HoldingCheck.Compute` and `CashWalk.Walk` walk them. It names the Tenant in every query and does not depend on the tenant query filter, because a SystemAdmin has no Tenant. It stores nothing. No port, job or queue is added.
 
 The ledger replay is the write that follows it ([features/ledger-replay.md](features/ledger-replay.md), [ADR 0022](adr/0022-derived-cost-restated-in-place.md)). The Application service `LedgerReplays` replays one holding inside a database transaction that already holds the Account lock: it reads the legs and the `Holdings` row, has the Domain function `HoldingRebuild.Plan` decide, and on `Rebuilt` restates each releasing leg through `Transaction.RestateReleasedCost`, writes the row through `HoldingProjection` and adds a `LedgerReplay` record. The command `RepairLedger` takes its candidates from `LedgerChecks` and runs one database transaction per Account, inside the request on `webapi`. Like the check, it names the Tenant in every query. No port, job or queue is added.
@@ -435,3 +437,4 @@ Locked conclusions follow function-plan §0 and these ADRs. The `docs/adr/` fold
 | 2026-12-01 | [features/advisory-fee-accrual.md](features/advisory-fee-accrual.md) accepted. §10 gains the job `advisory-fee-run` on queue `advisory-fee` (13:30 UTC). A manual run (`POST /fees/advisory-runs`) runs on `webapi` in the request. No port or setting. |
 | 2026-12-05 | [features/account-performance.md](features/account-performance.md) accepted. §9: the Application services `AccountFlows` and `AccountPerformance`. No port, job or queue. |
 | 2026-12-05 | [features/customer-performance.md](features/customer-performance.md) accepted. §9: the Application services `FoldedDays` and `CustomerPerformance`. No port, job or queue. |
+| 2026-12-06 | [features/performance-report.md](features/performance-report.md) accepted. §9: the report generator on `worker`, `CustomerPerformance.PeriodAsync` for the request, and the chart builder `ReportChart` in `Application`. No port, job or queue. |

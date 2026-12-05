@@ -1,11 +1,11 @@
 ---
 title: Performance report
-status: review
+status: accepted
 phase: 3
 language: en
 owner: ""
 created: 2026-12-05
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 related:
   - ../roadmaps/performance-roadmap.md
   - ../future-plans.md
@@ -42,7 +42,7 @@ It has three parts. The two performance reads gain the **return of each month** 
 
 New: fields `months` and, on each day, `contributed` on `GET /accounts/{id}/performance` and `GET /users/customers/{id}/performance`; Domain value `ReturnMonth` and function `ReturnMonths.Of`; catalog report `customer-performance` (script `0073_performance_report.sql`, one row); Application types `CustomerPerformanceBinder`, `CustomerPerformanceReport`, `CustomerPerformancePdf`, `CustomerPerformanceReportGenerator`, `ReportChart` and `ReportChartTicks`; a period check on `CustomerPerformance` that the request calls; a branch in `RequestReport`; the sixth grant of the demo seed and of `TestSeed`; a form in each portal. No route, table, permission, problem code, domain event, `TransactionType`, port, job or setting. No write to the ledger. No simulator change.
 
-**Status is `review` (2026-12-05).** It is not a build contract. The twenty-four points of §11 are recommendations that wait for an answer. The changes to other docs in §12 are a plan and are made when this spec is accepted.
+**Status is `accepted` (2026-12-06).** It is a build contract. The twenty-four points of §11 were confirmed as recommended on 2026-12-06 and are written into the rules. The changes to the docs listed in §12 were made when it was accepted. Regulations 210 and 211 were not read when it was accepted; that stays open (§11).
 
 The measures of §4.6 were looked at on a page before they were written (roadmap PF3, "Worked example"): a throwaway program drew the first page of §1.1, and the same page for a made-up year, with QuestPDF 2026.9.1, in both orientations. What it showed is in §11, "Found on the page". The program is not in the repository.
 
@@ -343,7 +343,7 @@ Invariants:
 
 Domain events: none. Nothing is an entity and nothing is stored.
 
-[domain-model.md](../domain-model.md) §8.30 gains these types when this spec is accepted.
+[domain-model.md](../domain-model.md) §8.30 lists these types.
 
 ---
 
@@ -357,7 +357,7 @@ Script: `database/schema/0073_performance_report.sql`. It inserts the row when n
 
 The generator reads what `CustomerPerformance` reads (customer-performance §6), once, and the names of R13. The request reads the Customer's Custodial accounts and the first and the last stored day of each (R11), by `UQ_StoredValuations_AccountId_ValuationDate`. Nothing new is stored.
 
-[database-design.md](../database-design.md) §9 and §14 list the script and the row when this spec is accepted. Do not add EF migrations.
+[database-design.md](../database-design.md) §9 and §14 list the script and the row. Do not add EF migrations.
 
 ---
 
@@ -536,9 +536,9 @@ No new ADR. The report follows [ADR 0017](../adr/0017-background-worker.md) as e
 | Builder | `ReportChart` and `ReportChartTicks` in `src/Application/Reports/Charts`; SVG placed by QuestPDF; the measures of R31 |
 | Tables, permissions, problem codes, events, ports, jobs, routes | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point is a recommendation that waits for an answer. The alternative of each is given so that it can be chosen.
+Each point was confirmed as recommended on 2026-12-06. The alternatives are kept for the record.
 
 1. **One spec for the report and `ReportChart`** (roadmap Q19). Recommended: the measures of a chart can only be judged on a page of a report, and the builder has no other reader. Alternative: two specs, the builder first.
 2. **The two reads gain `months` and `contributed`** (R1–R5; roadmap M9). Recommended: the report then prints the read and works out no figure, a page of PF4 reads the same months, and a person checks the PDF against the JSON. It follows income-summary, where the tax year read gained the fields its report prints. It changes two landed reads by two fields. Alternative: a Domain function the generator alone calls, with the reads as they are; the PDF then holds figures no route gives.
@@ -552,7 +552,7 @@ Each point is a recommendation that waits for an answer. The alternative of each
 10. **Three statuses: Complete, Approximate, Incomplete** (R16). Recommended: a reader must tell a figure that is approximate from one that is missing. Alternative: Complete and Incomplete only.
 11. **A4 landscape, with the three charts on the first page** (§4.5, R32–R34). Recommended: the other Customer reports are landscape, the tables of the accounts and of the days need the width, and the page held everything when it was looked at. Alternative: A4 portrait with three charts of the full width, which was looked at too and holds them, with narrower tables.
 12. **The three charts of the mockup, of the total, after advisory fees** (R32–R34; roadmap Q18). Recommended: the roadmap's answer. The gross line would lie on the net line: in §1.1 they end 0.04 of a percent apart. The figures before the fee are in the tables. Alternatives: the net and the gross return as two series; a chart per account.
-13. **An end label of money writes the amount in full** (R36). Recommended: the chart look says "in the axis format", which gives "60K" for 59,961.58, and the last value is the figure a reader takes from a chart on paper. This changes one sentence of the chart look. Alternative: the axis format, as written there.
+13. **An end label of money writes the amount in full** (R36). Recommended: the chart look says "in the axis format", which gives "60K" for 59,961.58, and the last value is the figure a reader takes from a chart on paper. This changed one sentence of the chart look. Alternative: the axis format, as it was written there.
 14. **The values of the bars are written only when all of them fit** (R34). Recommended: twelve months fit; ten years of months do not, and a chart with some values written reads as if the others were missing. Alternative: bars of a quarter or a year for a long period, which is a second rule for what a bar is.
 15. **The measures of R31, and the font named in the SVG** (R31). Recommended: they were looked at on a page at these values. The text is real text in the PDF, in the face of the report. Alternative: none was drawn.
 16. **The tick functions take the character width and the gap as arguments** (R30). Recommended: the worked cases of the chart look are in pixels, and one unit test then covers the portal's numbers and the report's. Alternative: a second table of worked cases in points in the chart look.
@@ -604,26 +604,26 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan while this spec is in review; the other docs change when it is accepted.
+Each doc was changed in place when this spec was accepted (2026-12-06).
 
 | Doc | Change |
 | --- | --- |
 | [account-performance.md](account-performance.md) | R25, R26 and §8.1: `months`, and `contributed` on each day (R1–R4 here). §5: `ReturnMonth`, `ReturnMonths`, what `AccountReturn` and `ReturnDayResult` gain. "Still open": the report and the return of each month are this spec. History row |
-| [customer-performance.md](customer-performance.md) | R20, R21 and §8.1: the two fields. R9 and R23: the record of what was reported is the PDF of this spec. §7: `CustomerPerformance.PeriodAsync`, and the report generator as a caller. §2 Out and "Still open": the report is this spec. A History section |
-| [reports.md](reports.md) | Intro and §2: a sixth report. §6 and §6.1: script `0073`, the seeded code and PublicId, triggers `manual` only, six demo grants. §7.1: the parameters `{ customerId, from?, to? }`. A new §9.2d "Performance Report" that points here. §9.3: a report draws a chart; the builder and the measures are here. §10: the period form. §12 "First reports" and "Triggers in phase". History row |
-| [adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md) | "Charts in a report PDF": the measures, the builder's place and the charts of the performance report are set here; an end label of money writes the amount in full (R36); the reference line counts for the value axis (R32); the value of a bar stands on a box of the ground colour (R34). "Tests": the worked cases are the test of `ReportChartTicks`, called with 7 and 8. "Still open": the row of the performance report is closed. History row |
+| [customer-performance.md](customer-performance.md) | R20, R21 and §8.1: the two fields. R9: the record of what was reported is the PDF of this spec. §7: `CustomerPerformance.PeriodAsync`, and the report generator as a caller. §2 Out and "Still open": the report is this spec. A History section |
+| [reports.md](reports.md) | Intro: a sixth report. §6 and §6.1: script `0073`, the seeded code and PublicId, triggers `manual` only, six demo grants. §7.1: the parameters `{ customerId, from?, to? }`. A new §9.2d "Performance Report" that points here. §9.3: a report draws a chart; the builder and the measures are here. §10: the period form. §12 "First reports" and "Triggers in phase". History row |
+| [adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md) | "Charts in a report PDF": the measures, the builder's place and the charts of the performance report are set here; an end label of money writes the amount in full (R36); the reference line counts for the value axis (R32); the value of a bar stands on a box of the ground colour and is written only when all fit (R34); the tick functions take the character width and the gap (R30). "Tests": the worked cases are the test of `ReportChartTicks`, called with 7 and 8. "Still open": the row of the performance report is closed. History row |
 | [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | Backend prerequisites: six seeded reports and the new PublicId. A new section "Performance Report" with D116: the period form of R37, no schedule form, the History summary, the 400 at the form, and its tests. History row |
 | [customer-portal.md](../customer-portal/customer-portal.md) | A new section "Performance Report" with C88: the form of D116 with `customerId` of the Customer. "Reports page (field bindings)": the period form. History row |
 | [demo-tenant-seed.md](demo-tenant-seed.md) | §1, R8, R12 and §10: six report grants, `customer-performance` among them. History row |
 | [deployment.md](../deployment.md) | §12: the demo seed writes six report grants |
-| [valuation-history.md](valuation-history.md), [valuation-run.md](valuation-run.md) | A note where each names the readers of the fold and of the stored rows: the report reads them through `CustomerPerformance` and adds no reader. History row |
+| [valuation-history.md](valuation-history.md) | "Found while writing": the record of the currency a performance figure used is the PDF of this report, which prints the currency and every rate it used (R15, R18, R25). History row. [valuation-run.md](valuation-run.md) does not change: the report reads the stored rows through `CustomerPerformance` and adds no reader |
 | [api-design.md](../api-design.md) | The two performance reads: the two fields. The reports catalog: `customer-performance`, its parameters and its 400 cases; manual only. Change log |
 | [domain-model.md](../domain-model.md) | §8.30: `ReturnMonth`, `ReturnMonths`, the two fields and the invariants of §5. §11: a sixth catalog row is data, not a type. Change log |
 | [database-design.md](../database-design.md) | §9: `0073_performance_report.sql`. §14: the catalog row, and six demo grants. Change log |
 | [architecture.md](../architecture.md) | `ReportChart` in `Application`, and the generator on `worker` |
 | [function-plan.md](../function-plan.md) | §6: the Performance Report beside the tax reports |
-| [glossary.md](../glossary.md) | New terms: Performance report, Return of a month, Standing index, Contributed value. "Chart look": the builder exists and its measures are in this spec. "Demo seed": six report grants. "Performance (of an Account)" and "Performance (of a Customer)": the months |
-| [performance-roadmap.md](../roadmaps/performance-roadmap.md) | PF3 and §9 step 3: accepted. §8: Q17 to Q19 written as rules here. §1.1 and §3: `ReportChart` exists |
+| [glossary.md](../glossary.md) | New terms: Performance report, Return of a month, Standing index, Contributed value, ReportChart. "Chart look": the builder exists and its measures are in this spec. "Demo seed": six report grants. "Performance (of an Account)" and "Performance (of a Customer)": the months |
+| [performance-roadmap.md](../roadmaps/performance-roadmap.md) | PF3 and §9 step 3: accepted. §8: Q17 to Q19 name the rules that write them |
 | [features/README.md](README.md), [../README.md](../README.md), [future-plans.md](../future-plans.md) §1 step 5 | The status. The root `README.md` when the slice lands |
 
 ---

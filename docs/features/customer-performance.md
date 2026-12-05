@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-12-05
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 related:
   - ../roadmaps/performance-roadmap.md
   - ../future-plans.md
@@ -168,7 +168,7 @@ What the example shows:
 
 **Out**
 
-- The performance report, its charts, the return of each month and `ReportChart`: roadmap PF3
+- The performance report, its charts and `ReportChart`: [performance-report.md](performance-report.md) (roadmap PF3), which also adds the return of each month and the contributed value of a day to this read (R20, R21)
 - Any portal page: roadmap PF4
 - External accounts, also their stored closed days (R2)
 - The return of an Adviser's book or of the firm (roadmap §7)
@@ -218,7 +218,7 @@ What the example shows:
 | R6 | **The fold of the day** (roadmap M1, Q15). The value of a day is the folded total of valuation-history R10 and R11 over the stored valuations of that day of the accounts expected on it: per currency, the sum of their `total`, not rounded again; each currency other than the reporting currency converted once, with the stored row of the directed pair into the reporting currency with the latest date on or before the day, not more than 4 days older than the day, rounded to the decimal places of the reporting currency. For a closed day of the Tenant the row is the newest that is not late for that day (closed-day-market-data R5, R7 c). The read values no account again and reads no price for a value. |
 | R7 | **Complete.** A day is **complete** by valuation-history R7: every account expected on it has a stored valuation of the day, each of them is complete, and every currency of the day is `Folded`. A day with no expected account has a value of 0 and is complete (valuation-history R8). The value of an incomplete day leaves the missing parts out and is never used as a value (account-performance R5); the answer shows it with `complete` `false` and the reason: `incompleteAccounts`, `missingAccounts` and the status of each currency line. |
 | R8 | **Opening and closing value.** The opening day is the day before `from`. The opening value is the value of that day (R6), complete or not by R7; when `from` is the first day of the Customer there is none, and the opening value is 0 and counts as complete. The closing value is the value of `to`. |
-| R9 | **The reporting currency** (roadmap Q15). Every figure of the Customer is in the Tenant's `ReportingCurrency` as it is when the read is made, for every day the read covers (valuation-history R9). The answer names it in `currency`. The platform keeps no history of the reporting currency: when it changes, every figure of every period changes on the next read, and the stored valuations do not. Nothing is stored here either; the record of what was reported is the PDF of roadmap PF3, which prints the currency. |
+| R9 | **The reporting currency** (roadmap Q15). Every figure of the Customer is in the Tenant's `ReportingCurrency` as it is when the read is made, for every day the read covers (valuation-history R9). The answer names it in `currency`. The platform keeps no history of the reporting currency: when it changes, every figure of every period changes on the next read, and the stored valuations do not. Nothing is stored here either; the record of what was reported is the PDF of the performance report, which prints the currency and every rate it used ([performance-report.md](performance-report.md) R15, R18, R25). |
 
 ### 4.4 The flows
 
@@ -254,8 +254,8 @@ What the example shows:
 | ID | Rule |
 | --- | --- |
 | R19 | **Route.** `GET /users/customers/{id}/performance?from=&to=` → 200 with the item of R20. Both parameters are optional (R5) and are the only ones. With neither, the answer covers the Customer from the first funded day to `valuedThrough`. |
-| R20 | **Item.** `{ customerId, currency, status, from, to, dayCount, firstDay, valuedThrough, startValue, endValue, amounts, timeWeighted, moneyWeighted, accounts, flows, days }`. `currency` is the reporting currency (R9). `amounts`, `timeWeighted` and `moneyWeighted` have the shape of account-performance R25. An entry of `accounts` is `{ accountId, currency, from, to, dayCount, startValue, endValue, amounts, timeWeighted, moneyWeighted }` (R18). With a `status` other than `Ok` (R2) every field after `status` is `null`, and `accounts`, `flows` and `days` are empty. |
-| R21 | **Flows and days.** `flows` lists every leg whose effect is `Flow`, `WithholdingTax`, `AdvisoryFee` or `Internal`, in the order of their Transactions' `bookedAt`: `{ date, transactionId, accountId, type, effect, currency, amount, value, instrumentId, quantity, valuedFrom }`. `currency` and `amount` are those of the Account (R10); `value` is in the reporting currency (R12), `null` for a leg with no value; the other fields are those of account-performance R26. `days` has one item per day from `from` to `to`, oldest first: `{ date, value, complete, accounts, incompleteAccounts, missingAccounts, currencies, moneyIn, moneyOut, advisoryFee, status, factor, grossFactor, index, grossIndex }`. `currencies` is the fold of the day, one line per currency as valuation-history R12: `{ currency, total, status, fx, value }`, so that the rate of a day is read where the day is. `moneyIn`, `moneyOut` and `advisoryFee` are sums of values, `null` when a leg they hold has none. The other fields are those of account-performance R26. There is no paging. |
+| R20 | **Item.** `{ customerId, currency, status, from, to, dayCount, firstDay, valuedThrough, startValue, endValue, amounts, timeWeighted, moneyWeighted, months, accounts, flows, days }`. `currency` is the reporting currency (R9). `amounts`, `timeWeighted` and `moneyWeighted` have the shape of account-performance R25. An entry of `accounts` is `{ accountId, currency, from, to, dayCount, startValue, endValue, amounts, timeWeighted, moneyWeighted }` (R18). `months` is the return of each month of the period, as account-performance R25, in the reporting currency ([performance-report.md](performance-report.md) R1–R3); an entry of `accounts` has none. With a `status` other than `Ok` (R2) every field after `status` is `null`, and `months`, `accounts`, `flows` and `days` are empty. |
+| R21 | **Flows and days.** `flows` lists every leg whose effect is `Flow`, `WithholdingTax`, `AdvisoryFee` or `Internal`, in the order of their Transactions' `bookedAt`: `{ date, transactionId, accountId, type, effect, currency, amount, value, instrumentId, quantity, valuedFrom }`. `currency` and `amount` are those of the Account (R10); `value` is in the reporting currency (R12), `null` for a leg with no value; the other fields are those of account-performance R26. `days` has one item per day from `from` to `to`, oldest first: `{ date, value, complete, accounts, incompleteAccounts, missingAccounts, currencies, moneyIn, moneyOut, advisoryFee, contributed, status, factor, grossFactor, index, grossIndex }`. `contributed` is the contributed value of account-performance R26, from the folded amounts ([performance-report.md](performance-report.md) R4). `currencies` is the fold of the day, one line per currency as valuation-history R12: `{ currency, total, status, fx, value }`, so that the rate of a day is read where the day is. `moneyIn`, `moneyOut` and `advisoryFee` are sums of values, `null` when a leg they hold has none. The other fields are those of account-performance R26. There is no paging. |
 | R22 | **A read only.** It writes nothing, takes no lock, raises no domain event and takes no `Idempotency-Key`. It reads `Accounts`, `AccountClosures`, `StoredValuations`, `StoredValuationLines`, `Transactions` with their legs and details, `FxRates` and the Tenant's reporting currency, and, for a security flow with no stored line, the stored prices and rates (account-performance R27). It calls no outside party. |
 | R23 | **When an answer can change.** The stored valuations and the Transactions of a stored day do not change (account-performance R28). Three inputs are read when the performance is read. The reporting currency: a change of it changes every figure (R9). The rate rows of the fold: a row stored later for a day that is not closed can change the value of that day and of its flows, or make an incomplete day complete; for a closed day it cannot (closed-day-market-data R5). And the price of a security flow with no stored line (account-performance R28). The Customer's `valuedThrough` moves forward with the daily run. |
 
@@ -317,7 +317,7 @@ The read for one Customer is: its Custodial accounts with `Created` and `Status`
 | --- | --- | --- |
 | Service | `FoldedDays` (new, `src/Application/Valuations`) | `ReadAsync(tenant, accounts, from, to)` → for each day the fold lines, the folded total, `accounts`, `incompleteAccounts`, `missingAccounts` and `complete`: valuation-history R5–R11 for a given set of Custodial accounts. It is the body of the handler of `GetFundsUnderManagement`, moved, with the rate rows read once per pair and the cut of a closed day. It names the Tenant itself and reads no current user, so that a `worker` job can call it |
 | Query | `GetFundsUnderManagement` (existing) | Finds its scope as before and calls `FoldedDays`. Its answer does not change |
-| Service | `CustomerPerformance` (new, `src/Application/Performance`) | `ForPeriodAsync(customer, from, to)`: R2–R18. The accounts and their days (`ValuationDays`); the first day, `valuedThrough` and the period; `FoldedDays` from the opening day; `AccountFlows` for each account, `LegEffects.ForCustomer` and `FxFold.ValueOf` for each leg; `AccountReturn.Compute`; and `AccountPerformance` for each account of R18. The one place the performance of a Customer is worked out; roadmap PF3 calls it. It names the Customer and the Tenant itself and does not depend on the tenant query filter |
+| Service | `CustomerPerformance` (new, `src/Application/Performance`) | `ForPeriodAsync(customer, from, to)`: R2–R18. The accounts and their days (`ValuationDays`); the first day, `valuedThrough` and the period; `FoldedDays` from the opening day; `AccountFlows` for each account, `LegEffects.ForCustomer` and `FxFold.ValueOf` for each leg; `AccountReturn.Compute`; and `AccountPerformance` for each account of R18. The one place the performance of a Customer is worked out; the generator of the performance report calls it on `worker`. Its first part is `PeriodAsync(customer, from, to)`: the status of R2, the first day, `valuedThrough` and the period of R5 or its refusal, from the accounts and the bounds of their stored valuations, which the request of that report calls alone ([performance-report.md](performance-report.md) R11, §7). It names the Customer and the Tenant itself and does not depend on the tenant query filter |
 | Service | `AccountFlows`, `AccountPerformance` (existing) | No change. `AccountPerformance.ForPeriodAsync` is called with days inside the account's own, so it refuses none |
 | Query | `GetCustomerPerformance` (new) | R1, R19–R21: finds the Customer as `GetCustomerNetWorth` does (`AccountScope.ReadableCustomerAsync`), checks the form of `from` and `to`, calls `CustomerPerformance`, maps the item |
 
@@ -343,7 +343,7 @@ Where each rule lives:
 
 ### 8.1 Bodies
 
-`GET /users/customers/{id}/performance` with no parameter (§1.1), `flows` in full and four of the 21 `days`:
+`GET /users/customers/{id}/performance` with no parameter (§1.1), `months` and `flows` in full and four of the 21 `days`:
 
 ```json
 {
@@ -381,6 +381,20 @@ Where each rule lives:
     "net": { "status": "Ok", "returnPercent": 2.4664, "annualisedPercent": null },
     "gross": { "status": "Ok", "returnPercent": 2.5078, "annualisedPercent": null }
   },
+  "months": [
+    {
+      "month": "2026-06", "from": "2026-06-15", "to": "2026-06-30", "dayCount": 16, "through": "2026-06-28",
+      "endValue": null, "moneyIn": 63460.00, "moneyOut": 5000.00, "advisoryFees": 0.00, "approximate": true,
+      "net": { "returnPercent": 1.0493, "toDatePercent": 1.0493 },
+      "gross": { "returnPercent": 1.0493, "toDatePercent": 1.0493 }
+    },
+    {
+      "month": "2026-07", "from": "2026-07-01", "to": "2026-07-05", "dayCount": 5, "through": "2026-07-05",
+      "endValue": 59961.58, "moneyIn": 0.00, "moneyOut": 0.00, "advisoryFees": 25.11, "approximate": true,
+      "net": { "returnPercent": 1.4063, "toDatePercent": 2.4703 },
+      "gross": { "returnPercent": 1.4491, "toDatePercent": 2.5136 }
+    }
+  ],
   "accounts": [
     {
       "accountId": "<N1>",
@@ -435,7 +449,7 @@ Where each rule lives:
         { "currency": "NZD", "total": 43070.00, "status": "Folded", "fx": null, "value": 43070.00 },
         { "currency": "USD", "total": 9860.00, "status": "Folded", "fx": { "rate": 1.72, "date": "2026-06-18", "source": "Frankfurter" }, "value": 16959.20 }
       ],
-      "moneyIn": 0.00, "moneyOut": 0.00, "advisoryFee": 0.00, "status": "Daily",
+      "moneyIn": 0.00, "moneyOut": 0.00, "advisoryFee": 0.00, "contributed": 60000.00, "status": "Daily",
       "factor": 0.9976599634, "grossFactor": 0.9976599634, "index": 1.0004866666, "grossIndex": 1.0004866666
     },
     {
@@ -444,7 +458,7 @@ Where each rule lives:
         { "currency": "NZD", "total": 38470.00, "status": "Folded", "fx": null, "value": 38470.00 },
         { "currency": "USD", "total": 12050.00, "status": "StaleRate", "fx": { "rate": 1.732, "date": "2026-06-24", "source": "Frankfurter" }, "value": null }
       ],
-      "moneyIn": 0.00, "moneyOut": 5000.00, "advisoryFee": 0.00, "status": "Incomplete",
+      "moneyIn": 0.00, "moneyOut": 5000.00, "advisoryFee": 0.00, "contributed": 58460.00, "status": "Incomplete",
       "factor": null, "grossFactor": null, "index": null, "grossIndex": null
     },
     {
@@ -453,7 +467,7 @@ Where each rule lives:
         { "currency": "NZD", "total": 38770.00, "status": "Folded", "fx": null, "value": 38770.00 },
         { "currency": "USD", "total": 12100.00, "status": "Folded", "fx": { "rate": 1.74, "date": "2026-07-01", "source": "Frankfurter" }, "value": 21054.00 }
       ],
-      "moneyIn": 0.00, "moneyOut": 0.00, "advisoryFee": 0.00, "status": "Bridged",
+      "moneyIn": 0.00, "moneyOut": 0.00, "advisoryFee": 0.00, "contributed": 58460.00, "status": "Bridged",
       "factor": 1.0117362768, "grossFactor": 1.0117362768, "index": 1.0223519744, "grossIndex": 1.0223519744
     },
     {
@@ -462,7 +476,7 @@ Where each rule lives:
         { "currency": "NZD", "total": 38552.25, "status": "Folded", "fx": null, "value": 38552.25 },
         { "currency": "USD", "total": 12045.76, "status": "Folded", "fx": { "rate": 1.735, "date": "2026-07-02", "source": "Frankfurter" }, "value": 20899.39 }
       ],
-      "moneyIn": 0.00, "moneyOut": 0.00, "advisoryFee": 25.11, "status": "Daily",
+      "moneyIn": 0.00, "moneyOut": 0.00, "advisoryFee": 25.11, "contributed": 58460.00, "status": "Daily",
       "factor": 0.9937757422, "grossFactor": 0.9941954734, "index": 1.0159885921, "grossIndex": 1.0164177052
     }
   ]
@@ -495,7 +509,7 @@ The two entries of `accounts` of that answer have their figures: each account ha
 A Customer with External accounts only:
 
 ```json
-{ "customerId": "<customer publicId>", "currency": "NZD", "status": "NoCustodialAccount", "from": null, "to": null, "accounts": [], "flows": [], "days": [] }
+{ "customerId": "<customer publicId>", "currency": "NZD", "status": "NoCustodialAccount", "from": null, "to": null, "months": [], "accounts": [], "flows": [], "days": [] }
 ```
 
 A date is a date with no zone ([api-design.md](../api-design.md) §2). The decimals are those of account-performance §8.1: a return has 4 decimal places of a percent, a factor and an index 10. A `value`, a day's `value` and a folded amount have the decimal places of the reporting currency; `fx.rate` has up to 8 and no trailing zeros (valuation-history §8.1).
@@ -611,7 +625,7 @@ Each point was confirmed as recommended on 2026-12-05. The alternatives are kept
 
 Still open, not this slice:
 
-- The report, the return of each month, and what the report says about the currency and about what is not counted (roadmap PF3)
+- The report, the return of each month, and what the report says about the currency and about what is not counted: closed by [performance-report.md](performance-report.md) (accepted 2026-12-06)
 - The pages, and how a Customer return in the reporting currency is named beside an account return in its own (roadmap PF4)
 - External accounts for their closed days (roadmap §7)
 - A history of the reporting currency, and a return in a currency the caller names
@@ -643,3 +657,13 @@ The slice landed in eight behaviours, each a failing-tests commit and then its c
 | Access (R1) | `AccountScope.ReadableCustomerAsync`, unchanged | `GetCustomerPerformanceAccessTests` |
 
 The access tests passed on their first run, because the read already finds the Customer by `AccountScope.ReadableCustomerAsync`; with an unscoped lookup in its place, the three 404 tests failed.
+
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/customer-performance.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-06 | [performance-report.md](performance-report.md) | R20, R21, §8.1: `months`, and `contributed` on each day. R9: the record of what was reported is the PDF of that spec. §7: `CustomerPerformance.PeriodAsync`, and the report generator as a caller. §2 Out and "Still open": the report and the return of each month are that spec |
