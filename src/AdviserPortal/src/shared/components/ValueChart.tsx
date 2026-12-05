@@ -31,6 +31,8 @@ export type ChartPoint = {
   lines?: string[];
   /** The text of the day for a screen reader, in place of "<date>: <value>" and the reason. */
   valueText?: string;
+  /** adviser-portal-performance RT7: on a chart of a return, the stretch to this day crosses days with no return. */
+  bridgedBefore?: boolean;
   /** adviser-portal-performance RT5: a flow mark of money in, of money out, or both, on the day. */
   flows?: { in: boolean; out: boolean };
 };
@@ -59,6 +61,8 @@ export function ValueChart({
   points: ChartPoint[];
   /** The key figure and the change line (D109), or the change line only (D107). */
   header?: "keyFigure" | "change" | KeyFigureHeader;
+  /** A chart of money, or of a return in percent whose axis includes 0 (adviser-portal-performance RT7). */
+  kind?: "money" | "return";
   /** The name of the reference line (RT4), in the legend and in the tooltip. */
   reference?: string;
   /** The name of the series in the legend, beside a reference line. */

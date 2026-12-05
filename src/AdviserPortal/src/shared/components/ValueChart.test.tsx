@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type ChartPoint, ValueChart } from "@/shared/components/ValueChart";
 import { dayNumber } from "@/shared/chart/ticks";
+import { formatReturn, returnToDate } from "@/shared/format/percent";
 import { exampleDays } from "@/test/performance";
 
 // adviser-portal-chart-look: the plot of a chart (CH1, CH3, CH5, CH15).
@@ -699,5 +700,94 @@ describe("ValueChart, flow marks (adviser-portal-performance RT5, RT9)", () => {
     }));
     const { all } = flowChart(points);
     expect(all("legend-item").map((item) => item.textContent)).toEqual(["Money in"]);
+  });
+});
+
+describe("ValueChart, a chart of a return (adviser-portal-performance RT7, RT9)", () => {
+  /** The view Return of account-performance §1.1: each day that has an index; a day after days with none is bridged. */
+  function returnPoints(): ChartPoint[] {
+    const days = exampleDays();
+    return days.flatMap((day, index) =>
+      day.index === null
+        ? []
+        : [
+            {
+              date: day.date,
+              value: returnToDate(day.index),
+              bridgedBefore: index > 0 && days[index - 1].index === null,
+              lines: [`Before advisory fees ${formatReturn(returnToDate(day.grossIndex!))}`],
+              valueText: `${day.date}: ${formatReturn(returnToDate(day.index))} after advisory fees`,
+            },
+          ],
+    );
+  }
+
+  function returnChart(points: ChartPoint[]) {
+    const { container } = render(
+      <ValueChart
+        title="Value and return, return"
+        currency="NZD"
+        decimalPlaces={2}
+        points={points}
+        kind="return"
+        header={{ label: "Return since 2026-04-03, after advisory fees", value: "+4.39%" }}
+      />,
+    );
+    const all = (slot: string) => [...container.querySelectorAll<HTMLElement>(`[data-slot="${slot}"]`)];
+    const slider = screen.getByRole("slider", { name: "Value and return, return" });
+    return { container, all, slider };
+  }
+
+  it("has a value axis of a return that includes 0, labelled in percent with a sign", () => {
+    const { all } = returnChart(returnPoints());
+
+    expect(all("value-label").map((label) => label.textContent)).toEqual(["0%", "+2%", "+4%", "+6%"]);
+    expect(all("axis-line")).toHaveLength(1);
+  });
+
+  it("includes 0 in the axis of a return that is above 0 on every day", () => {
+    const points = series("2026-12-01", [1.2, 1.5, 1.9]);
+    const { all } = returnChart(points);
+
+    expect(all("value-label")[0].textContent).toBe("0.0%");
+  });
+
+  it("dashes the stretch across days with no index, with no hollow marker, and fills the marker of the last day", () => {
+    const { all } = returnChart(returnPoints());
+
+    const dashed = all("stretch")
+      .filter((stretch) => stretch.getAttribute("data-dashed") === "true")
+      .map((stretch) => [stretch.getAttribute("data-from"), stretch.getAttribute("data-to")]);
+    expect(dashed).toEqual([["2026-04-17", "2026-04-21"]]);
+    expect(all("marker").map((marker) => [marker.getAttribute("data-date"), marker.getAttribute("data-kind")])).toEqual([
+      ["2026-05-05", "last"],
+    ]);
+  });
+
+  it("reads only the days that have a return, each as a return with the line before advisory fees", () => {
+    const { slider, all } = returnChart(returnPoints());
+
+    expect(slider).toHaveAttribute("aria-valuemax", "29");
+    fireEvent.focus(slider);
+    for (let day = 0; day < 3; day++) {
+      fireEvent.keyDown(slider, { key: "ArrowLeft" });
+    }
+
+    expect(slider).toHaveAttribute("aria-valuetext", "2026-05-02: +3.96% after advisory fees");
+    expect([...all("tooltip")[0].children].map((line) => line.textContent)).toEqual([
+      "+3.96%",
+      "2026-05-02",
+      "Before advisory fees +4.02%",
+    ]);
+  });
+
+  it("names a dashed stretch in the legend, and only when the chart has one", () => {
+    const { all } = returnChart(returnPoints());
+    expect(all("legend-item").map((item) => item.textContent)).toEqual(["Across days that could not be used"]);
+  });
+
+  it("has no legend when no stretch is dashed", () => {
+    const { all } = returnChart(series("2026-12-01", [0.5, 1.5, 1.2]));
+    expect(all("legend-item")).toEqual([]);
   });
 });
