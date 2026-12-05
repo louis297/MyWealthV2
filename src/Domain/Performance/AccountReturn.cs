@@ -79,12 +79,18 @@ public sealed record AccountReturn(
         var legs = flows.Where(flow => flow.Date >= from && flow.Date <= to).ToList();
         var byDay = legs.ToLookup(flow => flow.Date);
 
-        var walk = WalkDays(openingValue, days, byDay);
+        // R18: the first that applies. Only Ok has a figure; net and gross share the status.
+        ReturnStatus? refused = !openingComplete ? ReturnStatus.OpeningIncomplete
+            : !days[^1].Complete ? ReturnStatus.ClosingIncomplete
+            : legs.Any(flow => LegEffects.IsExternal(flow.Effect, gross: true) && flow.Amount is null) ? ReturnStatus.FlowNotValued
+            : null;
+        var walk = WalkDays(openingValue, days, byDay, link: refused is null);
         var none = new ReturnFigure(null, null);
-        var timeWeighted = walk.LinkedCount == 0
-            ? new TimeWeightedReturn(ReturnStatus.NoCapital, false, 0, 0, null, none, none)
+        var status = refused ?? (walk.LinkedCount == 0 ? ReturnStatus.NoCapital : ReturnStatus.Ok);
+        var timeWeighted = status != ReturnStatus.Ok
+            ? new TimeWeightedReturn(status, false, 0, 0, null, none, none)
             : new TimeWeightedReturn(
-                ReturnStatus.Ok, false, 0, walk.NoCapitalDays, walk.UnlinkedGain,
+                ReturnStatus.Ok, walk.BridgedDays > 0, walk.BridgedDays, walk.NoCapitalDays, walk.UnlinkedGain,
                 new ReturnFigure(Percent(walk.NetIndex), null),
                 new ReturnFigure(Percent(walk.GrossIndex), null));
 
@@ -113,18 +119,23 @@ public sealed record AccountReturn(
         decimal NetIndex,
         decimal GrossIndex,
         int LinkedCount,
+        int BridgedDays,
         int NoCapitalDays,
         decimal UnlinkedGain);
 
-    /// <summary>R13–R16: each usable day closes the sub-period that starts at the usable day before it, or at the
-    /// opening day; its factor is linked into the index of the net and of the gross figures.</summary>
-    private static Walk WalkDays(decimal openingValue, IReadOnlyList<ReturnDay> days, ILookup<DateOnly, ReturnFlow> byDay)
+    /// <summary>
+    /// R13–R17: each usable day closes the sub-period that starts at the usable day before it, or at the opening day; its
+    /// factor is linked into the index of the net and of the gross figures. An incomplete day closes nothing and its
+    /// total is not read. With <paramref name="link"/> false (a status other than Ok) the days are walked for their
+    /// status only, with no factor and no index.
+    /// </summary>
+    private static Walk WalkDays(decimal openingValue, IReadOnlyList<ReturnDay> days, ILookup<DateOnly, ReturnFlow> byDay, bool link)
     {
         var results = new List<ReturnDayResult>(days.Count);
         var start = days[0].Date.AddDays(-1);
         var startValue = openingValue;
         var (netIndex, grossIndex) = (1m, 1m);
-        var (linked, noCapitalDays, unlinkedGain) = (0, 0, 0m);
+        var (linked, bridgedDays, noCapitalDays, unlinkedGain) = (0, 0, 0, 0m);
 
         foreach (var day in days)
         {
@@ -133,38 +144,52 @@ public sealed record AccountReturn(
             var moneyOut = Sum(dayFlows, gross: false, inflow: false);
             var advisoryFee = -dayFlows.Where(flow => flow.Effect == LegEffect.AdvisoryFee).Sum(flow => flow.Amount ?? 0m);
 
-            var value = day.Total!.Value;
+            if (!day.Complete || day.Total is null)
+            {
+                bridgedDays++;
+                results.Add(new ReturnDayResult(
+                    day.Date, day.Total, day.Complete, moneyIn, moneyOut, advisoryFee, ReturnDayStatus.Incomplete, null, null, null, null));
+                continue;
+            }
+
+            var value = day.Total.Value;
             var n = day.Date.DayNumber - start.DayNumber;
-            var window = SubPeriodFlows(byDay, start, day.Date);
-            var net = Factor(startValue, value, window, start, n, gross: false);
-            var gross = Factor(startValue, value, window, start, n, gross: true);
+            var status = n == 1 ? ReturnDayStatus.Daily : ReturnDayStatus.Bridged;
+            decimal? netFactor = null;
+            decimal? grossFactor = null;
+            if (link)
+            {
+                var window = SubPeriodFlows(byDay, start, day.Date);
+                var net = Factor(startValue, value, window, start, n, gross: false);
+                var gross = Factor(startValue, value, window, start, n, gross: true);
+                (netFactor, grossFactor) = (net.Factor, gross.Factor);
+                if (net.Factor is { } factor)
+                {
+                    netIndex = Round(netIndex * factor);
+                    linked++;
+                }
+                else
+                {
+                    // R15: nothing was invested, so the gain has nothing to be a return on.
+                    noCapitalDays++;
+                    unlinkedGain += net.Gain;
+                    status = ReturnDayStatus.NoCapital;
+                }
 
-            ReturnDayStatus status;
-            if (net.Factor is { } factor)
-            {
-                netIndex = Round(netIndex * factor);
-                linked++;
-                status = n == 1 ? ReturnDayStatus.Daily : ReturnDayStatus.Bridged;
-            }
-            else
-            {
-                noCapitalDays++;
-                unlinkedGain += net.Gain;
-                status = ReturnDayStatus.NoCapital;
-            }
-
-            if (gross.Factor is { } grossFactor)
-            {
-                grossIndex = Round(grossIndex * grossFactor);
+                if (gross.Factor is { } factorGross)
+                {
+                    grossIndex = Round(grossIndex * factorGross);
+                }
             }
 
             results.Add(new ReturnDayResult(
-                day.Date, day.Total, day.Complete, moneyIn, moneyOut, advisoryFee, status, net.Factor, gross.Factor, netIndex, grossIndex));
+                day.Date, day.Total, day.Complete, moneyIn, moneyOut, advisoryFee, status, netFactor, grossFactor,
+                link ? netIndex : null, link ? grossIndex : null));
             start = day.Date;
             startValue = value;
         }
 
-        return new Walk(results, netIndex, grossIndex, linked, noCapitalDays, unlinkedGain);
+        return new Walk(results, netIndex, grossIndex, linked, bridgedDays, noCapitalDays, unlinkedGain);
     }
 
     private static List<ReturnFlow> SubPeriodFlows(ILookup<DateOnly, ReturnFlow> byDay, DateOnly start, DateOnly end)
