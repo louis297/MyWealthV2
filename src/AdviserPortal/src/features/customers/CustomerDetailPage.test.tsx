@@ -418,7 +418,7 @@ describe("CustomerDetailPage", () => {
       );
 
       const found = await loaded();
-      await within(found).findByRole("link", { name: "N1" });
+      await screen.findByRole("link", { name: "N1" });
       expect(within(found).queryByText(/^Not counted/)).not.toBeInTheDocument();
     });
 
@@ -439,8 +439,9 @@ describe("CustomerDetailPage", () => {
       renderDetail(user(), serve(), path);
 
       const found = await loaded();
-      expect(within(found).getByText("Value on 2026-07-05")).toBeInTheDocument();
-      expect(within(found).getByText("59,961.58 NZD")).toBeInTheDocument();
+      const chart = within(found).getByRole("slider").closest<HTMLElement>("[data-slot=card]")!;
+      expect(within(chart).getByText("Value on 2026-07-05")).toBeInTheDocument();
+      expect(within(chart).getByText("59,961.58 NZD")).toBeInTheDocument();
       const marks = [...found.querySelectorAll("[data-slot=flow-mark]")].map((mark) => [
         mark.getAttribute("data-date"),
         mark.getAttribute("data-direction"),
