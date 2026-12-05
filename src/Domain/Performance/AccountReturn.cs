@@ -30,7 +30,7 @@ public sealed record ReturnAmounts(
     decimal? Gain,
     decimal? GainBeforeAdvisoryFees);
 
-/// <summary>One day of the period as the answer lists it (R26).</summary>
+/// <summary>One day of the period as the answer lists it (R26), with its contributed value (performance-report R4).</summary>
 public sealed record ReturnDayResult(
     DateOnly Date,
     decimal? Value,
@@ -38,6 +38,7 @@ public sealed record ReturnDayResult(
     decimal? MoneyIn,
     decimal? MoneyOut,
     decimal? AdvisoryFee,
+    decimal? Contributed,
     ReturnDayStatus Status,
     decimal? Factor,
     decimal? GrossFactor,
@@ -181,7 +182,7 @@ public sealed record AccountReturn(
             {
                 bridgedDays++;
                 results.Add(new ReturnDayResult(
-                    day.Date, day.Total, day.Complete, moneyIn, moneyOut, advisoryFee, ReturnDayStatus.Incomplete, null, null, null, null));
+                    day.Date, day.Total, day.Complete, moneyIn, moneyOut, advisoryFee, null, ReturnDayStatus.Incomplete, null, null, null, null));
                 continue;
             }
 
@@ -216,7 +217,7 @@ public sealed record AccountReturn(
             }
 
             results.Add(new ReturnDayResult(
-                day.Date, day.Total, day.Complete, moneyIn, moneyOut, advisoryFee, status, netFactor, grossFactor,
+                day.Date, day.Total, day.Complete, moneyIn, moneyOut, advisoryFee, null, status, netFactor, grossFactor,
                 link ? netIndex : null, link ? grossIndex : null));
             start = day.Date;
             startValue = value;

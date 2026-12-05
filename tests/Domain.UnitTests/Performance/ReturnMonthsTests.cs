@@ -192,5 +192,5 @@ public class ReturnMonthsTests
     }
 
     private static ReturnDayResult Day(DateOnly date, ReturnDayStatus status, decimal? index, decimal? grossIndex, bool complete = true) =>
-        new(date, 100.00m, complete, 0.00m, 0.00m, 0.00m, status, null, null, index, grossIndex);
+        new(date, 100.00m, complete, 0.00m, 0.00m, 0.00m, 0.00m, status, null, null, index, grossIndex);
 }

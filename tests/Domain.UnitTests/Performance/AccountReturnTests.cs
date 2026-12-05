@@ -205,11 +205,11 @@ public class AccountReturnTests
         var result = Compute(Apr(3), May(5));
 
         result.Days.Single(day => day.Date == Apr(20)).ShouldBe(new ReturnDayResult(
-            Apr(20), 92_250.00m, false, 0.00m, 10_000.00m, 0.00m, ReturnDayStatus.Incomplete, null, null, null, null));
+            Apr(20), 92_250.00m, false, 0.00m, 10_000.00m, 0.00m, 115_500.00m, ReturnDayStatus.Incomplete, null, null, null, null));
         result.Days.Single(day => day.Date == Apr(21)).ShouldBe(new ReturnDayResult(
-            Apr(21), 117_478.00m, true, 0.00m, 0.00m, 0.00m, ReturnDayStatus.Bridged, 0.9955074796m, 0.9955074796m, 1.0177252277m, 1.0177252277m));
+            Apr(21), 117_478.00m, true, 0.00m, 0.00m, 0.00m, 115_500.00m, ReturnDayStatus.Bridged, 0.9955074796m, 0.9955074796m, 1.0177252277m, 1.0177252277m));
         result.Days.Single(day => day.Date == May(2)).ShouldBe(new ReturnDayResult(
-            May(2), 119_866.80m, true, 0.00m, 0.00m, 66.20m, ReturnDayStatus.Daily, 0.9994480251m, 1.0000000000m, 1.0395823786m, 1.0401565189m));
+            May(2), 119_866.80m, true, 0.00m, 0.00m, 66.20m, 115_368.00m, ReturnDayStatus.Daily, 0.9994480251m, 1.0000000000m, 1.0395823786m, 1.0401565189m));
     }
 
     [Test]
