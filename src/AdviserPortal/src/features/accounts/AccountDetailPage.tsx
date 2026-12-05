@@ -7,7 +7,7 @@ import { DividendReinvestmentSection } from "@/features/accounts/DividendReinves
 import { Link, Navigate, Outlet, useNavigate, useOutletContext, useParams } from "react-router";
 import { AssignmentRebalanceLine } from "@/features/rebalances/AssignmentRebalanceLine";
 import { noChangeSentence } from "@/features/rebalances/rebalanceLabels";
-import { ConflictNotice, CustodyTag, DetailGrid, DetailItem, FieldRow, Messages, Muted, Page, PageHeading, PageTabs, recordLinkClass, Section, SelectField, StatusBadge } from "@/components/portal";
+import { ConflictNotice, CustodyTag, DetailGrid, DetailItem, FieldRow, Messages, Muted, Page, PageHeading, PageTabs, RecordId, recordLinkClass, Section, SelectField, StatusBadge } from "@/components/portal";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { SelectItem } from "@/components/ui/select";
@@ -233,7 +233,10 @@ export function AccountDetailPage() {
             )
           }
         />
-        <p className="text-xs text-muted-foreground">{`Id ${data.id}`}</p>
+        <p className="text-xs text-muted-foreground">
+          {"Id "}
+          <RecordId id={data.id} />
+        </p>
       </div>
       {closing && data.closure ? (
         <Card>

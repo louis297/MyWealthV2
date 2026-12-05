@@ -1,6 +1,6 @@
 import { Link, useParams } from "react-router";
 import { shortDay } from "@/features/orders/orderLabels";
-import { DetailGrid, DetailItem, Muted, Page, PageHeading, recordLinkClass, Section } from "@/components/portal";
+import { DetailGrid, DetailItem, Muted, Page, PageHeading, RecordId, recordLinkClass, Section } from "@/components/portal";
 import { Badge } from "@/components/ui/badge";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -321,7 +321,9 @@ export function TransactionDetailPage() {
             ) : null}
             {/* names-not-ids Decision 1: the record's own id, on its own page, labelled. */}
             <DetailGrid>
-              <DetailItem label="Id">{data.id}</DetailItem>
+              <DetailItem label="Id">
+                <RecordId id={data.id} />
+              </DetailItem>
             </DetailGrid>
           </CardContent>
         </Card>

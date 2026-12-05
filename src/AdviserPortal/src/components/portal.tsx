@@ -1,6 +1,8 @@
-import { Children, cloneElement, isValidElement, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { Children, cloneElement, isValidElement, useEffect, useState, type ComponentProps, type KeyboardEvent, type ReactNode } from "react";
+import { CheckIcon, CopyIcon } from "lucide-react";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Badge } from "@/components/ui/badge";
+import { Button } from "@/components/ui/button";
 import { Field, FieldLabel, type ControlWidth } from "@/components/ui/field";
 import { Input } from "@/components/ui/input";
 import { Select, SelectContent, SelectGroup, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
@@ -197,9 +199,45 @@ export function DetailItem({ label, children }: { label: string; children: React
   );
 }
 
-/** frontend-conventions "Session": a shown id, followed by a button that copies it. */
+/**
+ * frontend-conventions "Session": a shown id, followed by a button that copies it. The button has no text, so the
+ * line reads as the id alone; it reads "Id copied" for two seconds after a copy that worked.
+ */
 export function RecordId({ id }: { id: string }) {
-  return <>{id}</>;
+  const [copied, setCopied] = useState(false);
+
+  useEffect(() => {
+    if (!copied) {
+      return;
+    }
+    const timer = setTimeout(() => setCopied(false), 2000);
+    return () => clearTimeout(timer);
+  }, [copied]);
+
+  async function copy() {
+    try {
+      await navigator.clipboard.writeText(id);
+      setCopied(true);
+    } catch {
+      // No clipboard, or the browser refused: the button stays "Copy id".
+    }
+  }
+
+  return (
+    <>
+      {id}
+      <Button
+        type="button"
+        variant="ghost"
+        size="icon-xs"
+        className="ml-1 align-middle"
+        aria-label={copied ? "Id copied" : "Copy id"}
+        onClick={() => void copy()}
+      >
+        {copied ? <CheckIcon aria-hidden /> : <CopyIcon aria-hidden />}
+      </Button>
+    </>
+  );
 }
 
 /**

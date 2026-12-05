@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { Link, useParams } from "react-router";
-import { ConflictNotice, DetailGrid, DetailItem, Muted, Page, PageHeading, StatusBadge } from "@/components/portal";
+import { ConflictNotice, DetailGrid, DetailItem, Muted, Page, PageHeading, RecordId, StatusBadge } from "@/components/portal";
 import { Alert, AlertDescription } from "@/components/ui/alert";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
@@ -116,7 +116,9 @@ export function AdviserDetailPage() {
               <StatusBadge status={data.status} tone={personStatusTone(data.status)} />
             </DetailItem>
             <DetailItem label="Created">{data.created.slice(0, 10)}</DetailItem>
-            <DetailItem label="Id">{data.id}</DetailItem>
+            <DetailItem label="Id">
+              <RecordId id={data.id} />
+            </DetailItem>
           </DetailGrid>
         </CardContent>
       </Card>
