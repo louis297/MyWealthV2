@@ -15,7 +15,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useIsMobile } from "@/hooks/use-mobile";
-import { type ChangeParts, changeParts, changeText } from "@/shared/chart/change";
+import { type ChangeParts, changeParts } from "@/shared/chart/change";
 import { defaultPlotWidth, layoutPlot, type Plot } from "@/shared/chart/plot";
 import { formatMoney } from "@/shared/format/money";
 
@@ -308,9 +308,7 @@ export function ValueChart({
                   <span>{day.incomplete}</span>
                 </div>
               ) : first.incomplete ? null : (
-                <div className="text-xs text-muted-foreground tabular-nums">
-                  {changeText(changeParts(day.value, first.value, first.date, currency, decimalPlaces))}
-                </div>
+                <TooltipChange parts={changeParts(day.value, first.value, first.date, currency, decimalPlaces)} />
               )}
             </div>
           ) : null}
@@ -487,4 +485,16 @@ function useLabelWidth(ref: RefObject<SVGSVGElement | null>): number | undefined
     }
   });
   return width;
+}
+
+/** The change in the tooltip, as the change line writes it, wrapped only between the amount and the date (CH6). */
+function TooltipChange({ parts }: { parts: ChangeParts }) {
+  const amount = [parts.triangle, parts.amount].filter(Boolean).join(" ");
+  return (
+    <div className="text-xs text-muted-foreground tabular-nums">
+      {amount ? <span className="whitespace-nowrap">{amount}</span> : null}
+      {amount ? " " : null}
+      <span className="whitespace-nowrap">{parts.since}</span>
+    </div>
+  );
 }

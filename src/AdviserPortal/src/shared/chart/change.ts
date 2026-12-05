@@ -24,8 +24,3 @@ export function changeParts(
     since: `since ${firstDate}`,
   };
 }
-
-/** The change as one line of text: "▲ +47,700.32 NZD since 2026-09-05". */
-export function changeText(parts: ChangeParts): string {
-  return [parts.triangle, parts.amount, parts.since].filter(Boolean).join(" ");
-}
