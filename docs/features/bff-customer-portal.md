@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-11-02
-last_updated: 2026-11-27
+last_updated: 2026-12-05
 related:
   - ../function-plan.md
   - ../architecture.md
@@ -217,6 +217,7 @@ Cross-tenant or wrong-collection resource ids remain **404** from `webapi`, pass
 | `/api/transactions` | `/transactions` |
 | `/api/net-worth` | `/net-worth` |
 | `/api/users/customers/{id}/net-worth` | `/users/customers/{id}/net-worth` |
+| `/api/users/customers/{id}/performance` | `/users/customers/{id}/performance` ([customer-performance.md](customer-performance.md); under the existing prefix, and no page reads it yet) |
 | `/api/net-worth/funds-under-management` | `/net-worth/funds-under-management` (self scope, [valuation-history.md](valuation-history.md); under the existing prefix) |
 | `/api/accounts/{id}/valuations` | `/accounts/{id}/valuations` ([valuation-run.md](valuation-run.md); the account page chart of [valuation-history.md](valuation-history.md)) |
 | `/api/reports` | `/reports` |
@@ -318,3 +319,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | [valuation-history.md](valuation-history.md) | Route table: the series and the stored valuations, under the existing `/net-worth` and `/accounts` prefixes. R20 does not change |
 | 2026-11-27 | — | R17: a return URL with a control character or a character outside ASCII is rejected |
 | 2026-12-02 | [customer-portal-advisory-fees.md](../customer-portal/customer-portal-advisory-fees.md) | R20: the advisory fee reads and the closure item under `/accounts`; no prefix added |
+| 2026-12-05 | [customer-performance.md](customer-performance.md) | Route table: the performance of the Customer, under the existing `/users` prefix. R20 does not change |

@@ -1,6 +1,6 @@
 ---
 title: Customer performance
-status: review
+status: accepted
 phase: 3
 language: en
 owner: ""
@@ -41,7 +41,7 @@ The **performance of a Customer** is a read that gives, for all Custodial accoun
 
 New: route `GET /users/customers/{id}/performance`; `LegEffect` value `Internal` with the Domain rule `LegEffects.ForCustomer`, and `FxFold.ValueOf`; Application services `FoldedDays` and `CustomerPerformance` and the query `GetCustomerPerformance`. No script, table, permission, problem code, domain event, `TransactionType`, port, job or setting. No portal page, no BFF change and no simulator change.
 
-**Status is `review` (2026-12-05).** It is not a build contract. The fifteen points of §11 are recommendations that wait for an answer.
+**Status is `accepted` (2026-12-05).** It is a build contract. The fifteen points of §11 were confirmed as recommended on 2026-12-05.
 
 ---
 
@@ -299,7 +299,7 @@ Invariants:
 
 Domain events: none. A return is not an entity and is not stored.
 
-[domain-model.md](../domain-model.md) §8.30 gains these changes when this spec is accepted.
+[domain-model.md](../domain-model.md) §8.30 lists these types for an account and for a Customer, and §8.22 `FxFold.ValueOf`.
 
 ---
 
@@ -567,9 +567,9 @@ No new ADR. [ADR 0020](../adr/0020-account-custody-mode.md) gives R2, as it give
 | Route | `GET /users/customers/{id}/performance?from=&to=` (`accounts.read`); every field for every caller; the accounts, the flows and the days always returned |
 | Scripts, tables, permissions, problem codes, events, ports, jobs | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point is a recommendation that waits for an answer. The alternatives are listed for the record.
+Each point was confirmed as recommended on 2026-12-05. The alternatives are kept for the record.
 
 1. **The route sits under `/users/customers/{id}`** (R1, R19; roadmap PF2 "Also decide"). Recommended: both BFFs already proxy `/users`, the Customer's net worth and tax year are read there with the same scope, and the Customer is named in the path for every caller. Alternative: `GET /net-worth/performance?customerId=`, with the self scope for a Customer; a return is not net worth, and it leaves External accounts out.
 2. **The accounts are the Custodial accounts of any status, each on the days it is expected** (R2, R3; roadmap PF2 "Also decide"). Recommended: the rule of the funds under management series (valuation-history R4, R6), so a Closed account is in the total through the day it was closed and the two reads agree on the value of a day. Alternative: Open accounts only, which drops the past of a closed account from the Customer's return.
@@ -612,9 +612,9 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan while this spec is in review; the other docs change when it is accepted.
+Made when this spec was accepted (2026-12-05):
 
-[account-performance.md](account-performance.md) (R7: a note that a transfer and a conversion are `Internal` to a Customer, R11 here; §5: `LegEffect.Internal`, `LegEffects.ForCustomer`, the sums of `ReturnAmounts` that may be none; §7: `AccountPerformance` is called for the accounts of a Customer; "Still open": PF2 points here; a History section), [valuation-history.md](valuation-history.md) (R6, R7, R10: a second reader of the expected accounts and of the fold; §5: `FxFold.ValueOf`; §7: the series reads `FoldedDays`; "Found while writing": the currency a performance figure used is answered by R9 here; "Still open": the series of one Customer on a staff route is the `days` of this read; History), [valuation-run.md](valuation-run.md) (R25: a fourth reader of the stored rows; History), [internal-transfers.md](internal-transfers.md) and [fx-conversions.md](fx-conversions.md) (a note: to the return of a Customer the Transaction is an internal movement and no flow; History), [net-worth.md](net-worth.md) (R3: a third read under the Customer with the same scope), [customers.md](customers.md) (the third read under `/users/customers/{id}` that takes `accounts.read`), [bff-adviser-portal.md](bff-adviser-portal.md) and [bff-customer-portal.md](bff-customer-portal.md) (the route tables: the read is under the existing `/users` prefix; the allow-lists do not change), [api-design.md](../api-design.md) (the resource catalog, the route table and the change log), [domain-model.md](../domain-model.md) (§8.30: the performance of a Customer), [architecture.md](../architecture.md) (the two services), [glossary.md](../glossary.md) (new terms: Performance (of a Customer), Internal movement, Valued through (of a Customer); "FX fold" gains the value of a leg; "External flow" says what it is to a Customer), [performance-roadmap.md](../roadmaps/performance-roadmap.md) (PF2 and §9 step 2: accepted), [features/README.md](README.md), [../README.md](../README.md) and [future-plans.md](../future-plans.md) (the status).
+[account-performance.md](account-performance.md) (R7: a note that a transfer and a conversion are `Internal` to a Customer, R11 here; §2 Out and "Still open": the return of a Customer points here; §5: `LegEffect.Internal`, `LegEffects.ForCustomer`, what `ReturnFlow` gains, the sums of `ReturnAmounts` that may be none; §7: `AccountPerformance` is called for the accounts of a Customer; a History section), [valuation-history.md](valuation-history.md) (R6, R10: a second reader of the expected accounts and of the fold; §5: `FxFold.ValueOf`; §7: the series reads `FoldedDays`; "Found while writing": the currency a performance figure used is answered by R9 here; §2 Out and "Still open": the series of one Customer on a staff route is the `days` of this read; History), [valuation-run.md](valuation-run.md) (R25: a fourth reader of the stored rows; R26: a second reader of the sum of a day; History), [internal-transfers.md](internal-transfers.md) and [fx-conversions.md](fx-conversions.md) (a note: to the return of a Customer the Transaction is an internal movement and no flow; History), [net-worth.md](net-worth.md) (R3: a third read under the Customer with the same scope), [customers.md](customers.md) (the third read under `/users/customers/{id}` that takes `accounts.read`), [bff-adviser-portal.md](bff-adviser-portal.md) and [bff-customer-portal.md](bff-customer-portal.md) (the route tables: the read is under the existing `/users` prefix; the allow-lists do not change), [api-design.md](../api-design.md) (the resource catalog, the route table and the change log), [domain-model.md](../domain-model.md) (§8.30: the performance of a Customer; §8.22: `FxFold.ValueOf`), [architecture.md](../architecture.md) (the two services), [glossary.md](../glossary.md) (new terms: Performance (of a Customer), Internal movement, Valued through (of a Customer); "FX fold" gains the value of a leg; "External flow" says what it is to a Customer), [performance-roadmap.md](../roadmaps/performance-roadmap.md) (PF2 and §9 step 2: accepted), [features/README.md](README.md), [../README.md](../README.md) and [future-plans.md](../future-plans.md) (the status).
 
 ---
 
