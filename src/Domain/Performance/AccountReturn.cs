@@ -102,8 +102,8 @@ public sealed record AccountReturn(
             null,
             new ReturnAmounts(null, null, 0m, 0m, 0m, 0m, 0m, null, null),
             timeWeighted,
-            new MoneyWeightedFigure(ReturnStatus.Ok, null, null),
-            new MoneyWeightedFigure(ReturnStatus.Ok, null, null),
+            MoneyWeighted(openingValue, days, legs, refused, gross: false),
+            MoneyWeighted(openingValue, days, legs, refused, gross: true),
             walk.Days,
             legs);
     }
@@ -191,6 +191,34 @@ public sealed record AccountReturn(
 
         return new Walk(results, netIndex, grossIndex, linked, bridgedDays, noCapitalDays, unlinkedGain);
     }
+
+    /// <summary>R19–R21: the internal rate of return with daily flows; never approximate.</summary>
+    private static MoneyWeightedFigure MoneyWeighted(
+        decimal openingValue, IReadOnlyList<ReturnDay> days, IReadOnlyList<ReturnFlow> legs, ReturnStatus? refused, bool gross)
+    {
+        if (refused is { } status)
+        {
+            return new MoneyWeightedFigure(status, null, null);
+        }
+
+        var from = days[0].Date;
+        var flows = legs
+            .Where(flow => LegEffects.IsExternal(flow.Effect, gross))
+            .Select(flow => (Day: flow.Date.DayNumber - from.DayNumber + 1, Amount: flow.Amount!.Value))
+            .ToList();
+        if (openingValue == 0m && !flows.Any(flow => flow.Amount > 0m))
+        {
+            return new MoneyWeightedFigure(ReturnStatus.NoCapital, null, null);
+        }
+
+        var g = MoneyWeightedRate.Solve(openingValue, flows, days[^1].Total!.Value, days.Count);
+        return g is { } rate
+            ? new MoneyWeightedFigure(ReturnStatus.Ok, PercentOf(Math.Pow(rate, days.Count)), null)
+            : new MoneyWeightedFigure(ReturnStatus.NoSolution, null, null);
+    }
+
+    private static decimal PercentOf(double growth) =>
+        decimal.Round((decimal)((growth - 1d) * 100d), PercentDecimalPlaces, MidpointRounding.AwayFromZero);
 
     private static List<ReturnFlow> SubPeriodFlows(ILookup<DateOnly, ReturnFlow> byDay, DateOnly start, DateOnly end)
     {
