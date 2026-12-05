@@ -152,10 +152,15 @@ export function YourReturn({
       </div>
       <Table>
         <TableHeader>
+          {/* The headers wrap, so that both columns fit a narrow window. */}
           <TableRow>
-            <TableHead />
-            <TableHead numeric>After advisory fees</TableHead>
-            <TableHead numeric>Before advisory fees</TableHead>
+            <TableHead className="whitespace-normal" />
+            <TableHead numeric className="whitespace-normal">
+              After advisory fees
+            </TableHead>
+            <TableHead numeric className="whitespace-normal">
+              Before advisory fees
+            </TableHead>
           </TableRow>
         </TableHeader>
         <TableBody>
