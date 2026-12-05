@@ -2,6 +2,7 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type ChartPoint, ValueChart } from "@/shared/components/ValueChart";
 import { dayNumber } from "@/shared/chart/ticks";
+import { exampleDays } from "@/test/performance";
 
 // adviser-portal-chart-look: the plot of a chart (CH1, CH3, CH5, CH15).
 
@@ -478,6 +479,133 @@ describe("ValueChart, the card, the header and the footer (CH8, CH9, CH11–CH13
       "2026-12-01100.00 NZD",
       "2026-12-02110.00 NZD",
       "2026-12-03120.00 NZD",
+    ]);
+  });
+});
+
+describe("ValueChart, a chart of a performance read (adviser-portal-performance RT3, RT4, RT8)", () => {
+  const reference = "Start value plus net money in";
+
+  /** The view Value of account-performance §1.1: the stored totals, the contributed value, the lines of a day. */
+  function performancePoints(): ChartPoint[] {
+    return exampleDays().map((day) => ({
+      date: day.date,
+      value: day.value!,
+      incomplete: day.complete ? null : reason,
+      reference: day.contributed,
+      lines: day.date === "2026-04-20" ? ["Money out 10,000.00 NZD"] : [],
+      valueText: day.date === "2026-04-20" ? `2026-04-20: 92,250.00 NZD. Money out 10,000.00 NZD. ${reason}` : undefined,
+    }));
+  }
+
+  function performanceChart(points: ChartPoint[], note?: string) {
+    const { container } = render(
+      <ValueChart
+        title="Value and return, value"
+        currency="NZD"
+        decimalPlaces={2}
+        points={points}
+        header={{ label: "Value on 2026-05-05", value: "120,369.80 NZD", note }}
+        legend="Some holdings were not valued on this day"
+        reference={reference}
+      />,
+    );
+    const part = (slot: string) => container.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+    const all = (slot: string) => [...container.querySelectorAll<HTMLElement>(`[data-slot="${slot}"]`)];
+    const slider = screen.getByRole("slider", { name: "Value and return, value" });
+    return { container, part, all, slider };
+  }
+
+  it("has a key figure only: the label and the value it is given, a note under it, and no change line (RT3)", () => {
+    const { part } = performanceChart(performancePoints(), "The value of 2026-05-05 is incomplete.");
+
+    const card = part("card")!;
+    expect(within(card).getByText("Value on 2026-05-05")).toBeInTheDocument();
+    expect(within(card).getByText("120,369.80 NZD")).toBeInTheDocument();
+    expect(within(card).getByText("The value of 2026-05-05 is incomplete.")).toBeInTheDocument();
+    expect(part("change-line")).toBeNull();
+  });
+
+  it("has no change line in the tooltip of a chart whose header has none (RT3)", () => {
+    const { slider, part } = performanceChart(performancePoints());
+
+    fireEvent.focus(slider);
+
+    expect([...part("tooltip")!.children].map((line) => line.textContent)).toEqual([
+      "120,369.80 NZD",
+      "2026-05-05",
+      `${reference} 115,368.00 NZD`,
+    ]);
+  });
+
+  it("draws the contributed value as steps in chart-ref, 1.5 px, and counts it for the value axis (RT4)", () => {
+    measureAt(1048);
+    const { container, part } = performanceChart(performancePoints());
+
+    const line = part("reference")!;
+    expect(line).toHaveClass("stroke-chart-ref");
+    expect(line).toHaveAttribute("stroke-width", "1.5");
+    expect(line.getAttribute("d")).toMatch(/^M[\d.]+,[\d.]+( H[\d.]+ V[\d.]+)+$/);
+    const labels = [...container.querySelectorAll("[data-slot=value-label]")].map((label) => label.textContent);
+    expect(labels).toEqual(["100K", "110K", "120K", "130K"]);
+  });
+
+  it("widens the value axis to a reference line above every value (RT4)", () => {
+    const points = series("2026-12-01", [100, 102, 104]).map((point, index) => ({ ...point, reference: [100, 100, 150][index] }));
+    const { container } = performanceChart(points);
+
+    const labels = [...container.querySelectorAll("[data-slot=value-label]")].map((label) => label.textContent);
+    expect(labels).toEqual(["100", "120", "140", "160"]);
+  });
+
+  it("steps the reference line on the day it changes", () => {
+    const points = series("2026-12-01", [100, 102, 104]).map((point, index) => ({ ...point, reference: [100, 100, 150][index] }));
+    const { part, container } = performanceChart(points);
+
+    const x = (date: string) => Number(container.querySelector(`[data-slot=marker][data-date="${date}"]`)?.getAttribute("cx"));
+    expect(part("reference")).not.toBeNull();
+    const commands = part("reference")!.getAttribute("d")!.split(" ");
+    expect(commands).toHaveLength(5);
+    expect(Number(commands[3].slice(1))).toBeCloseTo(x("2026-12-03"));
+    expect(Number(commands[4].slice(1))).toBeLessThan(Number(commands[2].slice(1)));
+  });
+
+  it("draws no reference line when a day has no contributed value (RT4)", () => {
+    const points = performancePoints().map((point, index) => (index === 3 ? { ...point, reference: null } : point));
+    const { part, all } = performanceChart(points);
+
+    expect(part("reference")).toBeNull();
+    expect(all("legend-item").map((item) => item.textContent)).toEqual(["Some holdings were not valued on this day"]);
+  });
+
+  it("reads a day with the reference line, the lines the day is given and the reason, and its own text (RT8)", () => {
+    const { slider, part } = performanceChart(performancePoints());
+
+    fireEvent.focus(slider);
+    fireEvent.keyDown(slider, { key: "Home" });
+    for (let day = 0; day < 17; day++) {
+      fireEvent.keyDown(slider, { key: "ArrowRight" });
+    }
+
+    expect(slider).toHaveAttribute("aria-valuetext", `2026-04-20: 92,250.00 NZD. Money out 10,000.00 NZD. ${reason}`);
+    const tooltip = part("tooltip")!;
+    expect([...tooltip.children].map((line) => line.textContent)).toEqual([
+      "92,250.00 NZD",
+      "2026-04-20",
+      `${reference} 115,500.00 NZD`,
+      "Money out 10,000.00 NZD",
+      reason,
+    ]);
+    expect(tooltip.children[2].querySelector("[data-slot=swatch]")).toHaveClass("stroke-chart-ref");
+  });
+
+  it("names the value and the reference line in the legend, with the incomplete day (RT9)", () => {
+    const { all } = performanceChart(performancePoints());
+
+    expect(all("legend-item").map((item) => item.textContent)).toEqual([
+      "Value",
+      reference,
+      "Some holdings were not valued on this day",
     ]);
   });
 });

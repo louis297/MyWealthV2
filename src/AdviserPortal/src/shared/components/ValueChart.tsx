@@ -1,5 +1,6 @@
 import {
   type KeyboardEvent,
+  type ReactNode,
   type PointerEvent,
   type RefObject,
   useEffect,
@@ -24,7 +25,16 @@ export type ChartPoint = {
   date: string;
   value: number;
   incomplete?: string | null;
+  /** adviser-portal-performance RT4: the value of the reference line on the day; drawn when every day has one. */
+  reference?: number | null;
+  /** adviser-portal-performance RT8: the lines of the tooltip after the value, the date and the reference line. */
+  lines?: string[];
+  /** The text of the day for a screen reader, in place of "<date>: <value>" and the reason. */
+  valueText?: string;
 };
+
+/** adviser-portal-chart-look "The header": a key figure only, with a note under it and an item at its right. */
+export type KeyFigureHeader = { label: string; value: string; note?: string; action?: ReactNode };
 
 /**
  * A line of daily totals as plain SVG, in the chart look (adviser-portal-chart-look): a card with its header, a plot
@@ -44,7 +54,9 @@ export function ValueChart({
   decimalPlaces?: number;
   points: ChartPoint[];
   /** The key figure and the change line (D109), or the change line only (D107). */
-  header?: "keyFigure" | "change";
+  header?: "keyFigure" | "change" | KeyFigureHeader;
+  /** The name of the reference line (RT4), in the legend and in the tooltip. */
+  reference?: string;
   /** The words of the legend of an incomplete day. */
   legend?: string;
   /** adviser-portal-valuation-of-a-day VD14: the dates of the figures table as links, on the account chart. */
