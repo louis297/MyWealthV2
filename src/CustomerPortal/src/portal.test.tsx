@@ -7,7 +7,7 @@ import { appRoutes } from "@/app/router";
 import { sessionSlice } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
 import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
-import { exampleAccountPerformance, openingIncompletePerformance } from "@/test/performance";
+import { exampleAccountPerformance, exampleCustomerPerformance, openingIncompletePerformance } from "@/test/performance";
 
 const me = {
   id: "cccccccc-cccc-cccc-cccc-cccccccccccc",
@@ -2104,7 +2104,7 @@ describe("Customer Portal in-kind transfers (in-kind-transfers C39–C41)", () =
   });
 });
 
-describe("Customer Portal valuation history (C45–C47)", () => {
+describe("Customer Portal valuation history (C47, C59)", () => {
   beforeEach(() => {
     sessionStorage.clear();
     vi.useFakeTimers({ toFake: ["Date"] });
@@ -2121,70 +2121,6 @@ describe("Customer Portal valuation history (C45–C47)", () => {
 
   afterEach(() => {
     vi.useRealTimers();
-  });
-
-  function day(date: string, total: number, accounts: number, complete = true) {
-    return {
-      date,
-      currencies: accounts > 0 ? [{ currency: "USD", total: total / 1.728, status: "Folded", fx: { rate: 1.728, date, source: "Frankfurter" }, value: total }] : [],
-      total,
-      complete,
-      accounts,
-      incompleteAccounts: complete ? 0 : 1,
-      missingAccounts: 0,
-    };
-  }
-
-  const series = {
-    reportingCurrency: "NZD",
-    from: "2026-03-08",
-    to: "2026-03-11",
-    days: [day("2026-03-08", 0, 0), day("2026-03-09", 12975.43, 1), day("2026-03-10", 12960.43, 1), day("2026-03-11", 12982.93, 1, false)],
-  };
-
-  function seriesUrls(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
-    return urls(fetchMock).filter((url) => url.includes("/net-worth/funds-under-management"));
-  }
-
-  it("charts what the platform holds over 90 days, or a year when chosen, in a card under the net worth card (C45, C78)", async () => {
-    const { fetchMock } = renderAt("/dashboard", me, [], "External", { series });
-
-    const section = (await screen.findByRole("heading", { name: "Held on platform over time" })).closest("section")!;
-    expect(seriesUrls(fetchMock)).toEqual(["http://localhost:3000/api/net-worth/funds-under-management?from=2025-12-12"]);
-    expect(
-      within(section).getByText("In NZD, at each day's exchange rate. The latest two days are added once their prices are final."),
-    ).toBeInTheDocument();
-    const points = within(section).getAllByRole("button", { name: /^2026-03-/ });
-    expect(points.map((point) => point.getAttribute("aria-label"))).toEqual([
-      "2026-03-09: 12,975.43 NZD",
-      "2026-03-10: 12,960.43 NZD",
-      "2026-03-11: 12,982.93 NZD. Some holdings could not be valued on this day.",
-    ]);
-    expect(points[2]).toHaveAttribute("fill", "none");
-    const card = screen.getByText("Your net worth").closest("[data-slot=card]")!;
-    const byType = screen.getByRole("heading", { name: "By account type" });
-    const chart = screen.getByRole("heading", { name: "Held on platform over time" });
-    expect(card.compareDocumentPosition(chart) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(chart.compareDocumentPosition(byType) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
-    expect(section.closest("[data-slot=card]")).not.toBeNull();
-    expect(within(section).getByRole("columnheader", { name: "Total" })).toHaveClass("text-right");
-    expect(within(section).getAllByRole("cell", { name: /NZD$/ })[0]).toHaveClass("text-right");
-    expect(screen.queryByRole("button", { name: "30 days" })).not.toBeInTheDocument();
-
-    fireEvent.click(within(section).getByRole("button", { name: "1 year" }));
-    await waitFor(() =>
-      expect(seriesUrls(fetchMock)).toContain("http://localhost:3000/api/net-worth/funds-under-management?from=2025-03-12"),
-    );
-  });
-
-  it("shows no chart without a Custodial account in the range (C45)", async () => {
-    renderAt("/dashboard", me, [], "External", {
-      series: { ...series, days: series.days.map((item) => ({ ...item, accounts: 0, currencies: [], total: 0, complete: true })) },
-    });
-
-    expect(await screen.findByText("Your net worth")).toBeInTheDocument();
-    await waitFor(() => expect(screen.queryByText(/^In NZD, at each day/)).not.toBeInTheDocument());
-    expect(screen.queryByRole("heading", { name: "Held on platform over time" })).not.toBeInTheDocument();
   });
 
   const valuations = {
@@ -2261,6 +2197,155 @@ describe("Customer Portal valuation history (C45–C47)", () => {
     )!;
     expect(within(section).getByText("Shown up to 2026-03-31.")).toBeInTheDocument();
     expect(within(section).queryByText(/Later days are added/)).not.toBeInTheDocument();
+  });
+});
+
+describe("Customer Portal performance, the Dashboard (customer-portal-performance C92, C93, C96, C98)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("location", {
+      origin: "http://localhost:3000",
+      pathname: "/",
+      search: "",
+      href: "http://localhost:3000/",
+      assign: vi.fn(),
+    });
+  });
+
+  const base = `http://localhost:3000/api/users/customers/${me.id}/performance`;
+  const title = "Held on platform over time";
+
+  function open(
+    answer: (query: string) => Response | Promise<Response> = () => json(exampleCustomerPerformance(me.id)),
+    worth: unknown = netWorth,
+  ) {
+    return renderAt("/dashboard", me, [], "External", { customerPerformance: answer, netWorth: worth });
+  }
+
+  async function card() {
+    const heading = await screen.findByRole("heading", { name: title });
+    return heading.closest<HTMLElement>("[data-slot=card]")!;
+  }
+
+  async function loaded() {
+    const found = await card();
+    await within(found).findAllByRole("button", { name: /^2026-/ });
+    return found;
+  }
+
+  function rowsOf(table: HTMLElement) {
+    return within(table)
+      .getAllByRole("row")
+      .map((row) => [...row.children].map((cell) => cell.textContent));
+  }
+
+  it("reads the performance of the Customer with no parameter, opened on Since the first day, in a card under the net worth card (C92)", async () => {
+    const { fetchMock } = open();
+
+    const found = await loaded();
+    expect(urls(fetchMock).filter((url) => url.includes("/performance"))).toEqual([base]);
+    expect(urls(fetchMock).filter((url) => url.includes("/funds-under-management"))).toEqual([]);
+    const pressed = ["90 days", "This year", "1 year", "Since the first day"].map((name) =>
+      within(found).getByRole("button", { name }).getAttribute("aria-pressed"),
+    );
+    expect(pressed).toEqual(["false", "false", "false", "true"]);
+    expect(
+      within(found).getByText("In NZD, at each day's exchange rate. The latest two days are added once their prices are final."),
+    ).toBeInTheDocument();
+    const worth = screen.getByText("Your net worth").closest("[data-slot=card]")!;
+    const byType = screen.getByRole("heading", { name: "By account type" });
+    expect(worth.compareDocumentPosition(found) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+    expect(found.compareDocumentPosition(byType) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("shows the card once the first answer has come, so that no other period is chosen before it, then sends the from of each from its valuedThrough (C92, C96)", async () => {
+    let answer: (value: Response) => void = () => {};
+    const first = new Promise<Response>((resolve) => {
+      answer = resolve;
+    });
+    const { fetchMock } = open((query) => (query === "" ? first : json(exampleCustomerPerformance(me.id))));
+
+    expect(await screen.findByText("Your net worth")).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: title })).not.toBeInTheDocument();
+    answer(json(exampleCustomerPerformance(me.id)));
+    const found = await loaded();
+    for (const name of ["90 days", "This year", "1 year"]) {
+      fireEvent.click(within(found).getByRole("button", { name }));
+      await waitFor(() => expect(within(found).getByRole("button", { name })).toHaveAttribute("aria-pressed", "true"));
+    }
+
+    await waitFor(() =>
+      expect(urls(fetchMock).filter((url) => url.includes("/performance"))).toEqual([
+        base,
+        `${base}?from=2026-04-07`,
+        `${base}?from=2026-01-01`,
+        `${base}?from=2025-07-06`,
+      ]),
+    );
+  });
+
+  it("draws the chart from the days with the money in and out of a day, and dates that are text (C92)", async () => {
+    open();
+
+    const found = await loaded();
+    const days = within(found).getAllByRole("button", { name: /^2026-/ });
+    expect(days).toHaveLength(21);
+    expect(days[7]).toHaveAttribute("aria-label", "2026-06-22: 63,957.00 NZD. Money in 3,460.00 NZD");
+    expect(days[3]).toHaveAttribute("aria-label", "2026-06-18: 60,029.20 NZD");
+    expect(days[14]).toHaveAttribute("aria-label", "2026-06-29: 38,470.00 NZD. Money out 5,000.00 NZD. Some holdings could not be valued on this day.");
+    const table = within(found).getByRole("table", { name: title });
+    expect(rowsOf(table)[0]).toEqual(["Date", "Total", "Money in", "Money out", "Note"]);
+    expect(within(table).queryAllByRole("link")).toEqual([]);
+  });
+
+  it("shows Your return in the card under the chart, with no line about the currency of an account (C93)", async () => {
+    open();
+
+    const found = await loaded();
+    const block = within(found).getByRole("heading", { name: "Your return" }).parentElement!;
+    expect(block.querySelector("[data-slot=key-figure]")).toHaveTextContent("+2.47%");
+    expect(within(block).getByText("2026-06-15 to 2026-07-05, 21 days")).toBeInTheDocument();
+    expect(rowsOf(within(block).getByRole("table")).slice(1).map((row) => row.slice(1))).toEqual([
+      ["+2.47%", "+2.51%"],
+      ["+2.47%", "+2.51%"],
+    ]);
+    expect(within(block).getByText("Approximate: 2 days could not be fully valued. The time-weighted return across them is worked out in one step.")).toBeInTheDocument();
+    expect(within(block).queryByText(/the currency of this account/)).not.toBeInTheDocument();
+    expect(within(block).queryByText("Your return counts the accounts held on the platform only.")).not.toBeInTheDocument();
+    const chart = within(found).getByRole("img", { name: title });
+    expect(chart.compareDocumentPosition(block) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+  });
+
+  it("says that Your return counts the accounts held on the platform only when the net worth has a part held elsewhere (C93)", async () => {
+    open(undefined, workedExample.netWorth);
+
+    const found = await loaded();
+    expect(within(found).getByText("Your return counts the accounts held on the platform only.")).toBeInTheDocument();
+  });
+
+  it.each([
+    ["with no account held on the platform", () => json({ customerId: me.id, currency: "NZD", status: "NoCustodialAccount", from: null, to: null, months: [], accounts: [], flows: [], days: [] })],
+    ["with none valued yet", () => json({ customerId: me.id, currency: "NZD", status: "NotValued", from: null, to: null, months: [], accounts: [], flows: [], days: [] })],
+    ["when the read fails", () => new Response("", { status: 500 })],
+  ])("shows no card %s (C96)", async (_case, answer) => {
+    const { fetchMock } = open(answer);
+
+    expect(await screen.findByText("Your net worth")).toBeInTheDocument();
+    await waitFor(() => expect(urls(fetchMock).filter((url) => url.includes("/performance"))).toHaveLength(1));
+    await waitFor(() => expect(screen.queryByText(/^In NZD, at each day/)).not.toBeInTheDocument());
+    expect(screen.queryByRole("heading", { name: title })).not.toBeInTheDocument();
+  });
+
+  it("shows Loading… in place of the chart and of Your return while a newly chosen period is read (C98)", async () => {
+    open((query) => (query.includes("2026-01-01") ? new Promise<Response>(() => {}) : json(exampleCustomerPerformance(me.id))));
+
+    const found = await loaded();
+    fireEvent.click(within(found).getByRole("button", { name: "This year" }));
+
+    expect(await within(found).findByText("Loading…")).toBeInTheDocument();
+    expect(within(found).queryByRole("img", { name: title })).not.toBeInTheDocument();
+    expect(within(found).queryByRole("heading", { name: "Your return" })).not.toBeInTheDocument();
   });
 });
 
