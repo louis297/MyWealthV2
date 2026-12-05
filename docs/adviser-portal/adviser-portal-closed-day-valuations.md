@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-12-01
-updated: 2026-12-01
+updated: 2026-12-06
 related:
   - README.md
   - frontend-conventions.md
@@ -139,7 +139,7 @@ While the read has not answered, and when it fails, the page has no stored-throu
 
 ### The chart of an External account (`/accounts/:id`)
 
-D109 draws a chart for a Custodial account. An External account gets the same section when its `valuedThrough` is set.
+D109 draws a chart for a Custodial account. An External account gets the same section when its `valuedThrough` is set. Since [adviser-portal-performance.md](adviser-portal-performance.md) (accepted 2026-12-06) the chart of a Custodial account is the section "Value and return" of that file, drawn from the performance read: the column "Custodial account" below is the chart as it was. The chart of an External account is as this table has it, with one more sentence under the one of its row "Under the title": "No return is shown: a return is worked out for Custodial accounts only." (RT18).
 
 | Item | Custodial account (unchanged) | External account |
 | --- | --- | --- |
@@ -347,3 +347,13 @@ Made when this file was accepted (2026-12-01). Each doc is changed in place.
 | [features/valuation-run.md](../features/valuation-run.md), [features/period-close.md](../features/period-close.md) | §9: the stored days of an External account have a page in both portals, and the Period close page names the stored-through date |
 | [ledger-replay-roadmap.md](../roadmaps/ledger-replay-roadmap.md) | §10.2 PA10 and PC3, and §10.3 step 8: accepted |
 | [docs/README.md](../README.md) | The roadmap row: the first half of step 8 of §10.3 accepted |
+
+---
+
+## History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/adviser-portal/adviser-portal-closed-day-valuations.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-06 | [adviser-portal-performance](adviser-portal-performance.md) | "The chart of an External account": the chart of a Custodial account is the section "Value and return" of that file; an External account has the sentence of RT18 |

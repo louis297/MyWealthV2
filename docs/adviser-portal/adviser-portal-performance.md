@@ -1,6 +1,6 @@
 ---
 title: Adviser Portal — Performance pages
-status: review
+status: accepted
 phase: 3
 language: en
 created: 2026-12-06
@@ -36,7 +36,7 @@ Since PF1 a return of an account can be read, and since PF3 a Customer can be gi
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. Both reads return the days and the flows of the period (account-performance R26, customer-performance R21). So it is a portal spec and not a Feature Spec (roadmap PF4, "Why last").
 
-**Status is `review`.** It is not a build contract. Each point of "Points to confirm" has a recommendation, and the sections above them are written as if every recommendation were taken. The changes of "Changes to other docs" are a plan, made when this file is accepted. No mockup was drawn for it: the marks and the measures it adds to a chart are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-06). It is the build contract of this cut. The eighteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. No mockup was drawn for it: the marks and the measures it adds to a chart are looked at in a browser before the cut lands ("Tests").
 
 Backend prerequisites (landed):
 
@@ -366,7 +366,7 @@ The two tables follow the period of the section. While the accounts read has not
 
 ## Chart look
 
-What this cut adds to the chart component, written here and moved into [adviser-portal-chart-look.md](adviser-portal-chart-look.md) when this file is accepted ("Changes to other docs").
+What this cut adds to the chart component. [adviser-portal-chart-look.md](adviser-portal-chart-look.md) has each addition in the part named, since this file was accepted ("Changes to other docs"). The bindings, which day has a mark and what a line of the tooltip reads, stay here.
 
 | Part of the chart look | Addition |
 | --- | --- |
@@ -511,9 +511,9 @@ Each a failing-tests commit and then its code. Each depends only on those before
 
 ---
 
-## Points to confirm
+## Points confirmed
 
-Each point states the recommendation, which the sections above are written by, and the alternative.
+Accepted 2026-12-06 as recommended. Each point states the choice, written into the sections above, and the alternative that was not taken.
 
 1. **Two portal specs, one in each portal's folder; the ids here are `RT`.** Recommended: it is what roadmap PF4 asks for, and how the advisory fee pages were written. The Customer Portal file owns its `C` rows. Alternative: one file that carries the Customer Portal rows until it is accepted, as the steps of the ledger replay roadmap did.
 2. **One read draws the section: the performance read takes the place of the valuations read of D109 for a Custodial account.** Recommended: `days` has the stored total and `complete` of every day (account-performance R26), so the line, the reference line, the flows and the returns are of one answer and cannot disagree, and a period of any length is one call. The valuations read is paged at 100 days. An External account keeps the valuations read: it has no performance. Alternative: keep the valuations read for the line and add the performance read for the rest, as the chart look expected ("a second read"). The line then still draws when the performance read fails, and a period above 100 days needs several pages.
@@ -565,21 +565,22 @@ Each point states the recommendation, which the sections above are written by, a
 
 ## Changes to other docs
 
-A plan. Each doc is changed in place when this file is accepted.
+Made when this file was accepted (2026-12-06). Each doc is changed in place.
 
 | Doc | Change |
 | --- | --- |
-| [adviser-portal-dashboard.md](adviser-portal-dashboard.md) | Routes: `/customers/:id/performance`. D109: a Custodial account shows the section "Value and return" of this file (RT1–RT13); an External account as before, with the sentence of RT18. A section "Performance pages" that points here. History row |
+| [adviser-portal-dashboard.md](adviser-portal-dashboard.md) | Routes: `/customers/:id/performance`, and the section on the tab Overview. D5: five tabs. D109: a Custodial account shows the section "Value and return" of this file (RT1–RT13); an External account as before, with the sentence of RT18. "Valuation history": the calls. A section "Performance pages" that points here. "Still open": the chart on the customer page goes. History row |
 | [adviser-portal-chart-look.md](adviser-portal-chart-look.md) | The additions of "Chart look" above: the header with a key figure only, the flow mark and the flow row, the lines of the tooltip, the legend, `--chart-ref` in `index.css`, the charts of the portal. "Out": a return on a page of the portal is this file. "Still open": the flows on the account chart are closed. History row |
 | [adviser-portal-page-structure.md](adviser-portal-page-structure.md) | Routes and PS16: the tab Performance, second of five. PS11: the section "Value and return" in place of the chart. History row |
 | [adviser-portal-closed-day-valuations.md](adviser-portal-closed-day-valuations.md) | "The chart of an External account": the sentence of RT18; the chart of a Custodial account is this file |
 | [adviser-portal-valuation-of-a-day.md](adviser-portal-valuation-of-a-day.md) | VD14: the dates of the figures table of the section link to the day |
 | [adviser-portal-visual-language.md](adviser-portal-visual-language.md) | "Tokens": `--chart-ref` is in `index.css`. "Still open": `--chart-3` alone waits for a chart. History row |
 | [README.md](README.md) | The row of this file: accepted |
+| [adviser-portal-closed-day-valuations.md](adviser-portal-closed-day-valuations.md), [adviser-portal-valuation-of-a-day.md](adviser-portal-valuation-of-a-day.md) | As above, each with a History row |
 | [features/account-performance.md](../features/account-performance.md), [features/customer-performance.md](../features/customer-performance.md) | §9 and "Still open": the pages are this file and the Customer Portal file |
 | [features/performance-report.md](../features/performance-report.md) | §9 and "Still open": the pages, and the words for net and gross there, are this file and the Customer Portal file |
 | [features/valuation-history.md](../features/valuation-history.md) | §9: D109 as changed. "Still open", both places: the chart of one Customer on the Adviser Portal customer page is the tab Performance |
 | [features/bff-adviser-portal.md](../features/bff-adviser-portal.md) | §8.3: no prefix added; the rows of `/accounts` and `/users` name the two reads |
 | [performance-roadmap.md](../roadmaps/performance-roadmap.md) | PF4 and §9 step 4: accepted, for this portal |
 | [glossary.md](../glossary.md) | "Flow mark" and "Return to date": accepted. "Chart look": a flow mark and a chart of a return. "Performance (of an Account)", "Performance (of a Customer)": the pages |
-| [docs/README.md](../README.md), [future-plans.md](../future-plans.md) | The roadmap row |
+| [docs/README.md](../README.md), [future-plans.md](../future-plans.md), [features/README.md](../features/README.md) | The roadmap row and step 5: this file accepted |

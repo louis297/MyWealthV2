@@ -183,7 +183,7 @@ What the example shows:
 
 - The return of a Customer across accounts and currencies, and money moved between a Customer's own accounts: [customer-performance.md](customer-performance.md) (roadmap PF2)
 - The performance report, its charts and `ReportChart`: [performance-report.md](performance-report.md) (roadmap PF3), which also adds the return of each month and the contributed value of a day to this read (R25, R26)
-- Any portal page, and the flows marked on the account chart: roadmap PF4
+- Any portal page, and the flows marked on the account chart: roadmap PF4, [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) for the Adviser Portal
 - External accounts, also their stored closed days (R2)
 - Stored returns, a run, a marker on the Account (roadmap §1.3)
 - Income earned and not posted, and a fee accrued or unpaid, as part of a value (R12)
@@ -492,7 +492,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 
 ## 9. UI
 
-None in this slice. The pages are roadmap PF4.
+None in this slice. The pages are roadmap PF4. In the Adviser Portal the route is read by the section "Value and return" of the tab Overview of a Custodial account, which draws its chart, its flow marks and its Return card from this one answer ([adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) RT1–RT13, accepted 2026-12-06).
 
 `bff-adviser-portal` and `bff-customer-portal` already proxy the prefix `/accounts`, so the route can be reached through both by a signed-in user who may read the Account. No BFF change.
 
@@ -591,7 +591,7 @@ Still open, not this slice:
 
 - The return of a Customer, the fold, and transfers between a Customer's own accounts: closed by [customer-performance.md](customer-performance.md) (accepted 2026-12-05)
 - The report, the return of each month, and what the report says about R12: closed by [performance-report.md](performance-report.md) (accepted 2026-12-06), R1–R3 and statement 7 of its R20
-- The pages, and the flows on the account chart (roadmap PF4)
+- The pages, and the flows on the account chart (roadmap PF4): closed for the Adviser Portal by [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) (accepted 2026-12-06)
 - External accounts for their closed days (roadmap §7)
 - A security flow valued when it is booked (point 17)
 - A return before trade fees, a benchmark, the return of one holding (roadmap §7)
@@ -631,3 +631,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | R7: a transfer or a conversion between two Custodial accounts of a Customer is an internal movement to the Customer (note). §5: `LegEffect.Internal`, `LegEffects.ForCustomer`, `ReturnFlow`, and `AccountReturn.Compute` on folded inputs. §7: `CustomerPerformance` calls `AccountPerformance`. §2 Out and "Still open": the return of a Customer points there |
 | 2026-12-06 | [performance-report.md](performance-report.md) | R25, R26, §8.1: `months`, and `contributed` on each day. §5: `ReturnMonth`, `ReturnMonths`, `AccountReturn.Months`, `ReturnDayResult.Contributed`. §2 Out and "Still open": the report and the return of each month are that spec |
+| 2026-12-06 | [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) | §2 Out, §9 and "Still open": the Adviser Portal page that reads the route |

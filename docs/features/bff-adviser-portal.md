@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-10-01
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 related:
   - ../function-plan.md
   - ../architecture.md
@@ -245,7 +245,7 @@ The same mapping, `/api{prefix}` → `{prefix}`, holds for every prefix on the a
 
 | Prefix | Methods | Who has a permission under it | Routes of |
 | --- | --- | --- | --- |
-| `/users`, `/tenants`, `/currencies`, `/accounts`, `/instruments`, `/transactions` | As the routes | TenantAdmin, Adviser | The Phase 1 and ledger specs. `GET /tenants/{tenantId}/ledger-check` is under `/tenants` (TenantAdmin; [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md)), no change to the list. The advisory fee reads of an account and the waive route are under `/accounts` ([adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md)). `GET /users/customers/{id}/performance` is under `/users` ([customer-performance.md](customer-performance.md)), no change to the list |
+| `/users`, `/tenants`, `/currencies`, `/accounts`, `/instruments`, `/transactions` | As the routes | TenantAdmin, Adviser | The Phase 1 and ledger specs. `GET /tenants/{tenantId}/ledger-check` is under `/tenants` (TenantAdmin; [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md)), no change to the list. The advisory fee reads of an account and the waive route are under `/accounts` ([adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md)). `GET /users/customers/{id}/performance` is under `/users` ([customer-performance.md](customer-performance.md)), no change to the list. The Adviser Portal reads it on the tab Performance of a Customer, and `GET /accounts/{id}/performance`, under `/accounts`, on the tab Overview of a Custodial account ([adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md)), no change to the list |
 | `/net-worth` | GET | TenantAdmin, Adviser | [net-worth.md](net-worth.md); `GET /net-worth/funds-under-management` is under the same prefix ([valuation-history.md](valuation-history.md)), no change to the list |
 | `/reports` | GET, POST, PUT, DELETE | TenantAdmin, Adviser | [reports.md](reports.md) |
 | `/portfolios` | GET, POST, PUT, DELETE | TenantAdmin, Adviser | [portfolios.md](portfolios.md) |
@@ -415,3 +415,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | §8.3: the `/fees` row names it; the charge routes are under `/accounts`; no prefix added |
 | 2026-12-02 | [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | §8.3: the `/fees` and `/accounts` rows name it; no prefix added |
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | §8.3: the `/users` row names the performance of a Customer; no prefix added |
+| 2026-12-06 | [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) | §8.3: the first row names the two performance reads of the pages; no prefix added |

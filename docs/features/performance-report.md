@@ -127,7 +127,7 @@ What the example shows:
 
 **Out**
 
-- The returns on a page of a portal, and the flows on the account chart: roadmap PF4
+- The returns on a page of a portal, and the flows on the account chart: roadmap PF4, [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) for the Adviser Portal
 - A report of one account. The report is of a Customer, with each account beside the total (R22)
 - A schedule and an event trigger (R8). A schedule needs a relative date (roadmap §7)
 - A period the server knows by a name. The server takes two dates (R9); the names are the form's (R37)
@@ -475,7 +475,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 | Adviser Portal | Customer page, Reports tab | The period form for the report's code (R37); the History summary of a period. Contract: adviser-portal-reports D116 |
 | Customer Portal | Reports page | The same form (R38). Contract: customer-portal C88 |
 
-Neither BFF changes: both already proxy `/reports`, and the form reads nothing new. The portals show no return on a page in this slice; that is roadmap PF4.
+Neither BFF changes: both already proxy `/reports`, and the form reads nothing new. The portals show no return on a page in this slice; that is roadmap PF4. The pages of the Adviser Portal are [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) (accepted 2026-12-06): they use the words of R19, the sentences of §4.8 and the return to date of R14.
 
 ### 9.1 Seeds and hosting
 
@@ -607,7 +607,7 @@ Still open, not this slice:
 
 - Regulations 210 and 211, read by a person, before a firm uses this report as the report they ask for
 - The words of the statements, read by a person who advises clients
-- The pages, and the words for net and gross there (roadmap PF4)
+- The pages, and the words for net and gross there (roadmap PF4): closed for the Adviser Portal by [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) (accepted 2026-12-06), which takes the words of this report
 - A schedule, with a relative date (roadmap §7)
 - A period by tax year, as a choice of the form
 - A second series or a chart per account, a benchmark, risk figures (roadmap §7)
@@ -675,3 +675,13 @@ The codes S1, S2 and S4 are those of roadmap §11. S1 and S2 are cited through a
 | S2 | CFA Institute, *GIPS Standards Handbook for Firms*: <https://www.gipsstandards.org/wp-content/uploads/2021/04/gips-standards-handbook-firms.pdf> |
 | S4 | Financial Markets Authority, "Discretionary investment management services" (page last updated 2 June 2026), which names regulations 210 and 211 of the Financial Markets Conduct Regulations 2014: <https://www.fma.govt.nz/business/services/dims/>. The regulations themselves were not read: <https://www.legislation.govt.nz/regulation/public/2014/0326/latest/whole.html> and the copy of the New Zealand Legal Information Institute refused the fetch |
 | S5 | Financial Markets Authority, "Misleading advertising of investment products" (page last updated 13 October 2021), guidance for consumers: <https://www.fma.govt.nz/consumer/investing/investing-basics/misleading-advertising-of-investment-products/> |
+
+---
+
+## 15. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/performance-report.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-06 | [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) | §2 Out, §9 and "Still open": the pages of the Adviser Portal |
