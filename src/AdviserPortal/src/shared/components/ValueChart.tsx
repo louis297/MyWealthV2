@@ -154,6 +154,8 @@ export function ValueChart({
           aria-valuemax={last}
           aria-valuenow={chosen}
           aria-valuetext={label(day)}
+          // The SVG is out of the flow, so that its drawn width never sets the least width of the page.
+          style={{ height }}
           className="relative w-full touch-pan-y rounded-sm outline-none focus-visible:ring-2 focus-visible:ring-ring/50"
           onFocus={() => {
             if (!pointing.current) {
@@ -183,7 +185,7 @@ export function ValueChart({
             width={width}
             height={height}
             viewBox={`0 0 ${width} ${height}`}
-            className="block"
+            className="absolute inset-0"
           >
             <g data-slot="plot-text" fontSize={12} className="fill-muted-foreground tabular-nums">
               {plot.valueLabels.map((tick) => (
