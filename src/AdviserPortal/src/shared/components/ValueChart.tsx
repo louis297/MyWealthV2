@@ -56,6 +56,7 @@ export function ValueChart({
   reference,
   series = "Value",
   dateHref,
+  figures,
 }: {
   title: string;
   currency: string;
@@ -73,6 +74,8 @@ export function ValueChart({
   legend?: string;
   /** adviser-portal-valuation-of-a-day VD14: the dates of the figures table as links, on the account chart. */
   dateHref?: (date: string) => string;
+  /** A figures table of the caller's in place of Date, Total and Note (adviser-portal-performance RT9). */
+  figures?: ReactNode;
 }) {
   const money = (value: number) => formatMoney(value, currency, decimalPlaces);
   const format = (value: number) => (kind === "return" ? formatReturn(value) : money(value));
@@ -434,7 +437,8 @@ export function ValueChart({
           <ChevronDownIcon data-icon="inline-end" aria-hidden="true" className={open ? "rotate-180" : undefined} />
         </Button>
       </CardContent>
-      {open ? (
+      {open && figures ? <CardContent>{figures}</CardContent> : null}
+      {open && !figures ? (
         <CardContent>
           <Table aria-label={title}>
             <TableHeader>

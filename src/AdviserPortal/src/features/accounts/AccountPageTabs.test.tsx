@@ -198,7 +198,7 @@ describe("the tab Overview (PS11)", () => {
     const withdrawals = await within(section).findByRole("heading", { name: "Open withdrawals" });
     expect(within(section).queryByText("Nothing in progress.")).not.toBeInTheDocument();
     const cash = screen.getByText("Cash", { selector: "dt" });
-    const chart = screen.getByRole("heading", { name: "Value over the last 90 days" });
+    const chart = screen.getByRole("heading", { name: "Value and return" });
     expect(follows(cash, chart)).toBe(true);
     expect(follows(chart, progress)).toBe(true);
     expect(follows(progress, withdrawals)).toBe(true);
@@ -503,7 +503,8 @@ describe("each tab reads what it shows (PS5, PS35)", () => {
   const reads = {
     holdings: `/accounts/${accountId}/holdings`,
     activity: "/transactions",
-    chart: `/accounts/${accountId}/valuations`,
+    // adviser-portal-performance RT1: the section "Value and return" of a Custodial account reads its performance.
+    chart: `/accounts/${accountId}/performance`,
     day: `/accounts/${accountId}/valuation`,
     orders: "/orders",
     transfers: "/in-kind-transfers",
@@ -532,7 +533,7 @@ describe("each tab reads what it shows (PS5, PS35)", () => {
       }
       if (read === "day") {
         // The valuation of a day, read live or as stored.
-        return route === reads.day || route.startsWith(`${reads.chart}/`);
+        return route === reads.day || route.startsWith(`/accounts/${accountId}/valuations/`);
       }
       return route.startsWith(reads[read]);
     });

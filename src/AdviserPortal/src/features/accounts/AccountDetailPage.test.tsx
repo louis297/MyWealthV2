@@ -2580,7 +2580,7 @@ describe("AccountDetailPage value and return (adviser-portal-performance RT1–R
       "Start value plus net money in",
       "Money in",
       "Money out",
-      "Some holdings were not valued on this day",
+      "Incomplete day",
     ]);
   });
 
