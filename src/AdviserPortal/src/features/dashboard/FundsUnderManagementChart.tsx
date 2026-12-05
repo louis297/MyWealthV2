@@ -59,6 +59,8 @@ export function FundsUnderManagementChart() {
               currency={data.reportingCurrency}
               decimalPlaces={places}
               points={points}
+              header="change"
+              legend="Incomplete day"
             />
           )}
         </>
