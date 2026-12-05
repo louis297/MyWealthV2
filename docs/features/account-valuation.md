@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-12-01
+last_updated: 2026-12-05
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -139,7 +139,7 @@ What the example shows:
 - A stored valuation, a valuation run, a series of days and funds under management per day: [valuation-run.md](valuation-run.md) (roadmap V3)
 - The funds under management series, a fold into the Tenant's reporting currency, the charts and the Adviser Balances Report for a past date: [valuation-history.md](valuation-history.md) (V4). `GET /net-worth` still counts a missing price as 0 (net-worth R7). Net worth on a past day with External accounts stays open
 - Cost, average cost and unrealised gain on a past day. Closed by [cost-on-a-past-day.md](cost-on-a-past-day.md) (ledger replay roadmap LR5)
-- Income earned but not posted: daily accruals not yet posted, and a dividend between its ex-date and its payment (Q8)
+- Income earned but not posted: daily accruals not yet posted, and a dividend between its ex-date and its payment (Q8). Step 5 of the business roadmap left it out again: a return follows the valuation ([account-performance.md](account-performance.md) R12)
 - A valuation of several Accounts in one call (a Customer, a Book, a Tenant)
 - A read of the position alone (`GET /accounts/{id}/holdings` for a date)
 - A price or a rate entered by a caller, and any call to a source on the read path
@@ -176,7 +176,7 @@ What the example shows:
 | R3 | **Cash of the day.** The sum of the cash legs on the Account, of every role, on Transactions booked before the day ended. This is the day balance of interest-run R16, now for every Account of either custody mode. It is not rounded. Reserved cash and unsettled cash count in full: the money is in the cash balance. |
 | R4 | **Quantity of the day.** For each Instrument, the sum of the signed quantities of the security legs on the Account, on Transactions booked before the day ended: the **ledger quantity**. An Instrument whose sum is 0 is left out. Reserved quantity and unsettled quantity count in full, because the ledger books a trade when it is filled, not when it settles. `Holdings` is not read: it is the quantity now. The ledger quantity and the cost of the day of each line come from one read of the security legs booked before the day ended ([cost-on-a-past-day.md](cost-on-a-past-day.md) R19). |
 | R5 | **As booked.** Every Transaction counts from its own `bookedAt`, a Reversal too. `ReversedByTransactionId` is not read. A day between a Transaction and its Reversal shows the original, and stays so. The tax year read leaves a reversed Transaction and its Reversal out, on purpose ([tax-year-events.md](tax-year-events.md) R7): its quantity at an instant can differ from a valuation of the same instant. |
-| R6 | **What is not in the position.** Only posted legs count. Not counted: a daily accrual not yet posted, a dividend between its ex-date and its payment, an open order, a fill not posted yet, a withdrawal not paid yet, a bank statement line in suspense. So a valuation understates an account that has earned income not yet paid (roadmap Q8). |
+| R6 | **What is not in the position.** Only posted legs count. Not counted: a daily accrual not yet posted, a dividend between its ex-date and its payment, an open order, a fill not posted yet, a withdrawal not paid yet, a bank statement line in suspense. So a valuation understates an account that has earned income not yet paid (roadmap Q8). A return read from the stored valuations has the same understatement, and says so ([account-performance.md](account-performance.md) R12). |
 | R7 | **Any status.** The read does not look at the Account's status. An Account that is Closed today is valued for a day it was Open. For a day after it was closed the cash is 0 and there is no holding, because a close needs both (accounts R16). |
 | R8 | **The past of each custody mode.** On a Custodial account the server sets `bookedAt` (custody-modes R10), so the position of a day `d` no longer changes once `d` is not an open day of the Account, at the latest from 00:00 UTC of `d + 2`: until then a flow can book a late record on it ([outside-date-booking](outside-date-booking.md) R32, accepted 2026-11-30). On an External account the caller sets it (custody-modes R11): a Transaction entered later with an earlier `bookedAt` changes the position of every day from that date on. A valuation of an External account is the ledger as it stands when it is read. Such an entry can also leave the cash or a quantity of a past day below 0. Cash is returned as it is. A quantity below 0 is not valued (R14). The ledger check lists, for a Tenant, every Account whose cash was below 0 at a step and every holding whose walk went below 0 ([ledger-check.md](ledger-check.md) R11, R22); it repairs nothing. Since [backdated-entries](backdated-entries.md) (accepted 2026-11-29) a new hand entry on an External account can no longer leave the cash or a quantity of a past day below 0; rows posted before it can (R34 there). A valuation still reads the ledger as booked, so a day between a mistaken entry and its Reversal shows the mistake. Since [period-close](period-close.md) (accepted 2026-11-30) the position of a closed day of an External account no longer changes: no entry is dated into the closed period and no Transaction booked there is reversed by hand (period-close R25). A price or a rate row inserted later still changes its value. Since [closed-day-valuations](closed-day-valuations.md) (accepted 2026-11-30) a closed day of an External account is stored by the valuation run; this read then differs from the stored day only by a price or a rate row inserted later (closed-day-valuations R10). |
 
@@ -472,7 +472,7 @@ Still open, not this slice:
 
 - Storing a valuation, the daily run, the order of that run after `corporate-action-apply`, and `TestSeed` history: [valuation-run.md](valuation-run.md) (roadmap V3)
 - Net worth on a past day with External accounts (the series of funds under management, the fold and the charts: [valuation-history.md](valuation-history.md))
-- Income earned but not posted as part of a value (roadmap step 5)
+- Income earned but not posted as part of a value. Step 5 of the business roadmap left it out again ([account-performance.md](account-performance.md) R12, accepted 2026-12-05); counting it would be a change to the valuation itself
 - NZX and Tokyo prices ([known issue](../known-issues/eodhd-nz-jp-coverage.md))
 - A closed day marked on the valuation read: a follow-up to [period-close](period-close.md). Stored valuations of External accounts for closed days are [closed-day-valuations](closed-day-valuations.md) (accepted 2026-11-30)
 
@@ -500,3 +500,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R8, R13: the position of a day of a Custodial account can change while the day is open, and not after |
 | 2026-11-30 | [closed-day-valuations.md](closed-day-valuations.md) | R8, R13: a closed day of an External account is stored, and the read can then differ from it only by a late price or rate row. "Still open" |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R9, R10: the row of a closed day is the newest that is not late. R13: a closed day no longer changes with a late row |
+| 2026-12-05 | [account-performance.md](account-performance.md) | R6: a return read from the stored valuations has the same understatement, and says so. §2 Out and "Still open": income not posted stays out |

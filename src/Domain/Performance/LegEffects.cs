@@ -1,0 +1,57 @@
+namespace MyWealthV2.Domain.Performance;
+
+/// <summary>
+/// The one place that says what a leg is to a return (account-performance R7, R8, R10, R11): the first row of the table
+/// of R7 that applies. For a Reversal, <c>type</c> is the type of its original; its legs have the opposite signs, so
+/// each has the same effect. A later fee kind or <see cref="TransactionType"/> is <see cref="LegEffect.None"/> until its
+/// own spec says which row it is.
+/// </summary>
+public static class LegEffects
+{
+    public static LegEffect OfCash(
+        TransactionType type, CashLegRole role, TaxKind? taxKind, FeeKind? feeKind, AdjustmentReason? adjustmentReason) =>
+        role switch
+        {
+            CashLegRole.Tax => taxKind switch
+            {
+                TaxKind.Rwt or TaxKind.Nrwt => LegEffect.WithholdingTax,
+                TaxKind.ForeignWithholding => LegEffect.ForeignTax,
+                _ => LegEffect.None
+            },
+            CashLegRole.Fee => feeKind switch
+            {
+                FeeKind.Advisory => LegEffect.AdvisoryFee,
+                FeeKind.Brokerage => LegEffect.TradeFee,
+                _ => LegEffect.None
+            },
+            CashLegRole.Principal => type switch
+            {
+                TransactionType.Interest or TransactionType.Dividend => LegEffect.Income,
+                TransactionType.TransferIn or TransactionType.TransferOut or TransactionType.Opening or TransactionType.CloseOut
+                    or TransactionType.InternalTransfer or TransactionType.FxConversion => LegEffect.Flow,
+                TransactionType.Adjustment when adjustmentReason != AdjustmentReason.CorporateAction => LegEffect.Flow,
+                _ => LegEffect.None
+            },
+            _ => LegEffect.None
+        };
+
+    public static LegEffect OfSecurity(TransactionType type, AdjustmentReason? adjustmentReason, decimal quantity)
+    {
+        if (quantity == 0m)
+        {
+            // A change of cost alone is no flow: a return reads no cost.
+            return LegEffect.None;
+        }
+
+        return type switch
+        {
+            TransactionType.StockIn or TransactionType.StockOut or TransactionType.OpeningHoldings => LegEffect.Flow,
+            TransactionType.Adjustment when adjustmentReason != AdjustmentReason.CorporateAction => LegEffect.Flow,
+            _ => LegEffect.None
+        };
+    }
+
+    /// <summary>Whether a leg of <paramref name="effect"/> is an external flow in the net or the gross figures (R7, R10).</summary>
+    public static bool IsExternal(LegEffect effect, bool gross) =>
+        effect is LegEffect.Flow or LegEffect.WithholdingTax || (gross && effect == LegEffect.AdvisoryFee);
+}

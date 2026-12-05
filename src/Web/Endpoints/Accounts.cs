@@ -16,6 +16,8 @@ using MyWealthV2.Application.Common.Security;
 using Microsoft.AspNetCore.Http.HttpResults;
 using MyWealthV2.Application.Accounts.Queries.GetAccountHoldings;
 using MyWealthV2.Application.Accounts.Queries.GetDepositInstructions;
+using MyWealthV2.Application.Performance;
+using MyWealthV2.Application.Performance.Queries.GetAccountPerformance;
 using MyWealthV2.Application.Portfolios;
 using MyWealthV2.Application.Portfolios.Commands.AssignPortfolio;
 using MyWealthV2.Application.Portfolios.Commands.RebalanceAccount;
@@ -48,6 +50,7 @@ public class Accounts : IEndpointGroup
         groupBuilder.MapGet(GetValuation, "{id}/valuation").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetStoredValuations, "{id}/valuations").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetStoredValuation, "{id}/valuations/{date}").RequireAuthorization(Policies.AccountsRead);
+        groupBuilder.MapGet(GetPerformance, "{id}/performance").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetAccountPortfolio, "{id}/portfolio").RequireAuthorization(ReadPortfolio);
         groupBuilder.MapGet(GetDepositInstructions, "{id}/deposit-instructions").RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetInterestAccruals, "{id:guid}/interest-accruals").RequireAuthorization(Policies.AccountsRead);
@@ -186,6 +189,11 @@ public class Accounts : IEndpointGroup
     [EndpointDescription("What the account was worth at the end of one UTC day (date=yyyy-MM-dd, required, not after today): the cash and each holding of that day at the stored price and FX rate as of the day. A holding that cannot be valued has a status and no value, and complete is false.")]
     public static async Task<Ok<AccountValuationDto>> GetValuation(ISender sender, Guid id, string? date = null) =>
         TypedResults.Ok(await sender.Send(new GetAccountValuationQuery(id, date)));
+
+    [EndpointSummary("Get the performance of an account")]
+    [EndpointDescription("The time-weighted and money-weighted return of a Custodial account over a period of days, net and gross of the advisory fee, with the amounts, the external flows and each day, from the stored valuations and the ledger. from and to are optional dates, up to the last day the account is valued for.")]
+    public static async Task<Ok<AccountPerformanceDto>> GetPerformance(ISender sender, Guid id, string? from = null, string? to = null) =>
+        TypedResults.Ok(await sender.Send(new GetAccountPerformanceQuery(id, from, to)));
 
     [EndpointSummary("List the stored valuations of an account")]
     [EndpointDescription("The value of a Custodial account on each day the valuation run stored, newest day first. Filters from, to and complete.")]

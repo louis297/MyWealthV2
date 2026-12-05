@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-09-21
-last_updated: 2026-12-02
+last_updated: 2026-12-05
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -294,6 +294,7 @@ Sub-resources and reads added by other specs:
 | GET | `/accounts/{accountId}/advisory-fee-schedule` | `accounts.read` | The advisory fee rates that apply to the account: `current` and `upcoming`. An External account → `current` `null`, `upcoming` empty ([advisory-fee-accrual.md](advisory-fee-accrual.md) R27) |
 | GET | `/accounts/{accountId}/advisory-fee-charges`, `…/{id}` | `accounts.read` | The advisory fee charges of the account, latest `periodTo` first; filters `unpaid`, `from`, `to`. An External account → an empty list ([advisory-fee-collection.md](advisory-fee-collection.md) R27) |
 | POST | `/accounts/{accountId}/advisory-fee-charges/{id}/waive` | `advisory-fee-charges.waive` | A TenantAdmin waives the unpaid part of a charge with a note ([advisory-fee-collection.md](advisory-fee-collection.md) R22) |
+| GET | `/accounts/{id}/performance` | `accounts.read` | The time-weighted and the money-weighted return of a Custodial account over a period, each net and gross of the advisory fee, with its flows and its days; optional `from` and `to`. An External account → `status` `NotCustodial` and no figure ([account-performance.md](account-performance.md) R24, R25) |
 | PUT | `/accounts/{accountId}/dividend-reinvestment` | `accounts.manage` | `{ reinvest, rowVersion }`. An External account → 400 `errors.AccountId` ([dividends.md](dividends.md) R17) |
 
 ### 8.1 Bodies
@@ -472,3 +473,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | The closure item gains `advisoryFeeCollected` and `advisoryFeeWaived`; the accrual row gains `billable`; `unpaidAdvisoryFee` is 0 on a closing and a Closed account (note) |
 | 2026-12-03 | [accounts-list-filters.md](accounts-list-filters.md) | The account item: `customerName`. R17: the `status` filter, `search` by the Customer's name too, and the complete order. §7: `GetAccounts`. §8.1: the item |
 | 2026-12-03 | [adviser-portal-accounts-list.md](../adviser-portal/adviser-portal-accounts-list.md) | §9 and Still open: the accounts list of the Adviser Portal is that file |
+| 2026-12-05 | [account-performance.md](account-performance.md) | §8: the route under the Account |

@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-15
-last_updated: 2026-12-02
+last_updated: 2026-12-05
 related:
   - ../future-plans.md
   - ../glossary.md
@@ -131,7 +131,7 @@ A TenantAdmin sets, per quote currency, a trade fee schedule: marginal bands of 
 | ID | Rule |
 | --- | --- |
 | R22 | A reader that lists legs shows each cash leg with its `role`. A reader that shows one cash amount per `(Transaction, Account)` shows the sum of that Account's cash legs. Customer Transactions Report: the cash amount column is that sum, and a new Fee column shows the `Fee` legs' sum (empty when none). |
-| R23 | Cash balance, net worth, close and the Adviser Balances Report are unchanged: they already sum every cash leg. |
+| R23 | Cash balance, net worth, close and the Adviser Balances Report are unchanged: they already sum every cash leg. A return is after a trade fee, gross and net: a `Fee` leg of kind `Brokerage` is not an external flow ([account-performance.md](account-performance.md) R7, R10). |
 
 ### 4.5 Rebalance
 
@@ -451,3 +451,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-01 | [advisory-fee-accrual.md](advisory-fee-accrual.md) | §2 Out: which advisory fee schedule applies to an Account is answered there. §5: `FeeBands` is reused. §8: `/fees/advisory-schedules` and `/fees/advisory-runs` exist |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | §2 Out: the standalone type `Fee` and fee kind `Advisory` exist. R18: a fee detail of kind `Advisory` names a charge and no schedule. R20: the type `Fee` has a `Fee` leg and no `Principal` leg |
 | 2026-12-02 | [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | §9: the Fees page has a second tab, Advisory fees |
+| 2026-12-05 | [account-performance.md](account-performance.md) | R23: a trade fee is in the gross and the net return (note) |

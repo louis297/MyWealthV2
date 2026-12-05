@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-09-25
-last_updated: 2026-12-04
+last_updated: 2026-12-05
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -213,7 +213,7 @@ Invariants:
 
 - `TenantId` is required on the header, and an `AccountId` on every leg. Every leg account is in the header's tenant (application dual check). A Transaction has at least one leg.
 - Insert lands **Posted**. There is no status.
-- The header is the aggregate root. The cash `SUM` is not stored. The cash of a past day is the same `SUM` over the Transactions with `bookedAt` before that day ended, each counted from its own `bookedAt`, a Reversal too ([account-valuation](account-valuation.md) R3, R5).
+- The header is the aggregate root. The cash `SUM` is not stored. The cash of a past day is the same `SUM` over the Transactions with `bookedAt` before that day ended, each counted from its own `bookedAt`, a Reversal too ([account-valuation](account-valuation.md) R3, R5). What a leg is to a return (an external flow, income, a fee or a tax) is said in one place: [account-performance](account-performance.md) R7.
 - A cash leg's currency equals the currency of its Account (denormalised).
 - The original transaction is immutable after insert (audit columns aside), **except** the single `ReversedByTransactionId` write on reverse. After that write it is immutable again.
 - `Account.Close()` stays a status flip. Zero-cash is an application guard.
@@ -491,3 +491,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R9: a flow's entry booked on its outside date is checked from its own step on, as booked. R24: the `bookedAt` of a flow |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | The type `Fee` (18). R9: available cash less the unpaid advisory fee |
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | §8.1: the names beside the ids on each leg |
+| 2026-12-05 | [account-performance.md](account-performance.md) | §5: what a leg is to a return is R7 there (note) |

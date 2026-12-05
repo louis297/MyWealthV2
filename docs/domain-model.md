@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-02
+updated: 2026-12-05
 related:
   - README.md
   - glossary.md
@@ -832,6 +832,21 @@ Billing and collection (accepted 2026-12-02, [features/advisory-fee-collection.m
 
 Invariants: an accrual row has at most one charge, of its own Account; a charge's `Amount` is above 0 and its `AccruedAmount` rounded; `0 ≤ CollectedAmount + WaivedAmount ≤ Amount`; a charge's `CollectedAmount` equals the fees of the fee details that name it; a fee detail names a charge if and only if its kind is `Advisory`; a `Fee` Transaction never takes reserved cash. No domain event beyond `TransactionPosted`.
 
+### 8.30 Performance of an account (accepted — account-performance slice)
+
+Types in `src/Domain/Performance`. Functions with no I/O; nothing is stored and no domain event is raised ([features/account-performance.md](features/account-performance.md)).
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `LegEffect` | Enum | `None`, `Flow`, `WithholdingTax`, `AdvisoryFee`, `TradeFee`, `Income`, `ForeignTax`: what a cash leg or a security leg is to a return. `Flow` and `WithholdingTax` are external flows; `AdvisoryFee` is one for the gross figures only |
+| `LegEffects` | Static | `OfCash(type, role, taxKind, feeKind, adjustmentReason)`, `OfSecurity(type, adjustmentReason, quantity)`. The type of a Reversal is its original's. The one place that says what a leg is to a return |
+| `ReturnDay`, `ReturnFlow` | Values | A day with the stored total and whether it is complete; a leg with its day, its effect and its signed amount, or none when a security flow has no value |
+| `AccountReturn` | Value | `Compute(openingValue, openingComplete, days, flows)`: the sub-periods between complete days, the factor of each (Modified Dietz, money in from the start of its day and money out from the end), the index, the time-weighted return, the money-weighted return, the annualised figures above 365 days and the amounts, net and gross |
+| `MoneyWeightedRate` | Static | `Solve(openingValue, flows, closingValue, dayCount)`: the daily factor at which the opening value and the flows grow to the closing value, by halving between fixed bounds, or none |
+| `ReturnStatus`, `ReturnDayStatus` | Enums | `Ok`, `OpeningIncomplete`, `ClosingIncomplete`, `FlowNotValued`, `NoCapital`, `NoSolution`; `Daily`, `Bridged`, `Incomplete`, `NoCapital` |
+
+Invariants: a day has a factor if and only if it is complete and closes a sub-period with capital above 0; a figure exists only with status `Ok`, and none is made from an incomplete total or from a flow with no value; with no external flow and no incomplete day the two returns are equal; a factor and an index have 10 decimals, a return 4 decimals of a percent.
+
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
 | Object | Rules |
@@ -936,3 +951,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-01 | Advisory fee schedule, accrual and run (§8.29); `Account.AdvisoryFeeAccruedThrough` (§8.5); `OpenDays.First` takes it (§8.28) ([features/advisory-fee-accrual.md](features/advisory-fee-accrual.md)) |
 | 2026-12-02 | Advisory fee charge, `BillingPeriod`, the accrual's charge and the run's counts (§8.29); `TransactionType.Fee`, `FeeKind.Advisory`, source kind `AdvisoryFeeRun`, `AvailableCash` with the unpaid advisory fee, reconciliation kind `AdvisoryFees` ([features/advisory-fee-collection.md](features/advisory-fee-collection.md)) |
 | 2026-12-02 | The advisory fee step of an account closure: `AdvisoryFeeRunTrigger.AccountClosure` and `AdvisoryFeeRun.AccountId` (§8.29); `AccountClosure.AdvisoryFeeCollected` and `AdvisoryFeeWaived` (§8.13) ([features/advisory-fee-at-closure.md](features/advisory-fee-at-closure.md)) |
+| 2026-12-05 | Performance of an account (§8.30): `LegEffects`, `AccountReturn`, `MoneyWeightedRate` and their values ([features/account-performance.md](features/account-performance.md)) |
