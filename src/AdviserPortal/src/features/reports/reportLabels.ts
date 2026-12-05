@@ -17,7 +17,10 @@ export function reportScheduleStatus(isActive: boolean): { status: string; tone:
   return isActive ? { status: "Active", tone: "done" } : { status: "Inactive", tone: "neutral" };
 }
 
-/** The parameters of a schedule or a run in words: the tax year, the day of a past balance, or the date range. */
+/**
+ * The parameters of a schedule or a run in words: the tax year, the day of a past balance, or the date range; for the
+ * period of a Performance Report (D116) also "From <from>", and "Since the first day" for a snapshot of the Customer alone.
+ */
 export function parametersSummary(parameters: Record<string, unknown>): string | null {
   if (typeof parameters.taxYear === "number") {
     return `Tax year ${parameters.taxYear}`;
@@ -27,6 +30,13 @@ export function parametersSummary(parameters: Record<string, unknown>): string |
   }
   if (typeof parameters.from === "string" && typeof parameters.to === "string") {
     return `${parameters.from} to ${parameters.to}`;
+  }
+  if (typeof parameters.from === "string") {
+    return `From ${parameters.from}`;
+  }
+  const keys = Object.keys(parameters);
+  if (keys.length === 1 && keys[0] === "customerId") {
+    return "Since the first day";
   }
   return null;
 }
