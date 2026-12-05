@@ -4,6 +4,7 @@ using FluentValidation.Results;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Performance;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
@@ -29,7 +30,8 @@ public class RequestReportCommandHandler(
     IApplicationDbContext db,
     ICurrentUser currentUser,
     IReportScheduler scheduler,
-    TimeProvider time)
+    TimeProvider time,
+    ICustomerPerformance performance)
     : IRequestHandler<RequestReportCommand, Guid>
 {
     public const int MaxParametersBytes = 8 * 1024;
@@ -97,6 +99,16 @@ public class RequestReportCommandHandler(
             // Income-summary R16, R19: the scope of a Customer report; the tax residency is not read.
             var binding = CustomerIncomeSummaryBinder.Bind(request.Parameters, LedgerDay.Of(time.GetUtcNow()));
             await EnsureCustomerInScopeAsync(binding.CustomerId, tenantId, role, cancellationToken);
+            snapshotJson = binding.SnapshotJson;
+        }
+        else if (report.Code == CustomerPerformanceBinder.Code)
+        {
+            // Performance-report R7, R11: the scope of a Customer report, then the period checked against the Customer
+            // as the read would check it, so that a refusal is a message at the form and not a Failed execution.
+            var binding = CustomerPerformanceBinder.Bind(request.Parameters, LedgerDay.Of(time.GetUtcNow()));
+            var customer = await EnsureCustomerInScopeAsync(binding.CustomerId, tenantId, role, cancellationToken);
+            var period = await performance.PeriodAsync(customer, binding.From, binding.To, cancellationToken);
+            CustomerPerformanceBinder.EnsurePeriod(period);
             snapshotJson = binding.SnapshotJson;
         }
         else if (report.Code == BankReconciliationBinder.Code)

@@ -3,7 +3,7 @@ title: Performance report roadmap
 status: note
 language: en
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 related:
   - ../future-plans.md
   - ../function-plan.md
@@ -14,6 +14,7 @@ related:
   - adviser-portal-interface-roadmap.md
   - ../features/account-performance.md
   - ../features/customer-performance.md
+  - ../features/performance-report.md
   - ../features/account-valuation.md
   - ../features/valuation-run.md
   - ../features/valuation-history.md
@@ -265,6 +266,7 @@ For one account. PF1 writes this as a rule; the questions in the last column dec
 - **Also decide:** Q17 (triggers), Q18 (which charts), Q19 (one spec or two); the periods a form offers (the month, the quarter and the year to date, the last 12 months, since the first day, a free range) and whether the server knows them or only two dates; the tables (the summary, the months, the accounts, the flows, the fees); whether the report lists the trade fees and the tax of the period as information; paper size and the page of each chart.
 - **Amends:** reports (the catalog, a sixth report), adviser-portal-chart-look ("Charts in a report PDF": the measures and the builder's place; "Still open"), adviser-portal-reports and customer-portal (the forms), function-plan §6.
 - **Worked example:** the PDF of the PF2 example, looked at on a page before its measures are written as rules.
+- **Spec:** [performance-report.md](../features/performance-report.md) (`accepted`, 2026-12-06; landed 2026-12-06). What it decides: a sixth catalog report, `customer-performance`, scope `Customer`, asked for by hand with `customerId` and two optional days that have the meaning of the read (Q17), refused at the request when the period cannot be read, and still made, with the reason, when a return has no figure; the two performance reads gain the return of each month and, on each day, the contributed value, so that the PDF prints one read and forms no figure but the return to date of a day (M9); the return of a month runs to its last day that has an index, and the next month takes the rest, so the months always link to the return of the period; a PDF in A4 landscape with a header, nine sections and the three charts of Q18 on its first page, of the total and after advisory fees: the value with the start value plus net money in as a reference line, the return to date, and the return of each month as bars; every day, every flow and every rate used in a table; the statements the report makes about itself; one spec for the report and the builder (Q19): `ReportChart` and `ReportChartTicks` in `src/Application/Reports/Charts`, with the measures of a chart in points and the worked cases of the chart look as the test of the ticks; a period form in each portal, with the named periods as choices of the form and not of the server. It refines no answer of §8. It changed two things in the chart look: an end label of money writes the amount in full, and the value of a bar stands on a box of the ground colour so that no grid line runs through it. Its measures were looked at on a page drawn with QuestPDF before they were written. Regulations 210 and 211 (S4) could not be read on 2026-12-05, and the report claims to be no report under them. Its worked example is its §1.1. Its twenty-four points were confirmed as recommended on 2026-12-06.
 
 ### PF4. Pages
 
@@ -318,9 +320,9 @@ Every answer is **decided** (2026-12-05), as recommended. The alternatives are k
 | Q14 | Who sees which figure? | Whoever may read the Account sees every figure, gross and net, the Customer included, as for a valuation (valuation-run R19) | Gross for staff only | PF1 |
 | Q15 | In which currency is a Customer's return? | The Tenant's reporting currency as it is at the read, each day and each flow at the stored rate of its own day. The answer and the PDF name the currency. A change of the reporting currency changes a past figure on the next read (valuation-history R9) | A currency the caller names. It needs every pair of rates | PF2 |
 | Q16 | Is money moved between a Customer's own accounts a flow? | For the account, yes. For the Customer, no: a transfer or a conversion with both legs on the Customer's Custodial accounts is left out, and what a conversion gained or lost against the rate of the day is part of the return | — | PF2 |
-| Q17 | How is the report asked for? | By hand only, as the FIF report, with two dates | A schedule, once a schedule can say "last month" | PF3 |
-| Q18 | Which charts does the report draw? | The three of the mockup of 2026-12-05: the value with the opening value plus net contributions as a reference line, the cumulative time-weighted return, and the return of each month as bars | Fewer on the first page | PF3 |
-| Q19 | One spec for the report and `ReportChart`, or two? | One. The measures of a chart can only be judged on a page of a report, and the builder has no other reader | Two, the builder first. It would be accepted without a page to look at | PF3 |
+| Q17 | How is the report asked for? | By hand only, as the FIF report, with two dates (performance-report R8–R11: both dates are optional, and a period that cannot be read is refused at the request) | A schedule, once a schedule can say "last month" | PF3 |
+| Q18 | Which charts does the report draw? | The three of the mockup of 2026-12-05: the value with the opening value plus net contributions as a reference line, the cumulative time-weighted return, and the return of each month as bars (performance-report R32–R34: of the total, after advisory fees) | Fewer on the first page | PF3 |
+| Q19 | One spec for the report and `ReportChart`, or two? | One (performance-report §4.6). The measures of a chart can only be judged on a page of a report, and the builder has no other reader | Two, the builder first. It would be accepted without a page to look at | PF3 |
 
 ---
 
@@ -332,7 +334,7 @@ Each step depends only on earlier steps.
 | --- | --- | --- | --- | --- |
 | 1 | PF1 the return of an account | "Which movements are external flows, and gross or net of fees" (valuation-roadmap §6); "Gross and net of fees in a return" (advisory-fee-roadmap §6); "Income earned but not posted" (account-valuation "Still open") | [account-performance](../features/account-performance.md) | landed 2026-12-05 |
 | 2 | PF2 the return of a Customer | "A later fee or performance report that folds should store the currency it used" (valuation-history "Found while writing") | [customer-performance](../features/customer-performance.md) | landed 2026-12-05 |
-| 3 | PF3 the performance report | "Which charts the performance report draws, where its tables of figures go, and the measures of its charts" (chart look "Still open") | — | not opened |
+| 3 | PF3 the performance report | "Which charts the performance report draws, where its tables of figures go, and the measures of its charts" (chart look "Still open"); "The report, the return of each month" (account-performance and customer-performance "Still open") | [performance-report](../features/performance-report.md) | landed 2026-12-06 |
 | 4 | PF4 pages | "The deposits, withdrawals and transfers of the period on the account chart" (chart look "Still open") | — | not opened |
 
 Steps 1 to 3 are step 5 of the business roadmap. Step 4 can run beside step 3.
@@ -360,7 +362,7 @@ When step 3 here has landed, step 5 of [future-plans.md](../future-plans.md) §1
 
 ## 11. Sources
 
-Found on 2026-12-05. S1 and S2 are the primary sources and were not read in full for this plan; the summary in §2 comes from S3, from S4 and from the common description of the methods. PF1 read S1 and S2 for Q3, Q6, Q9, Q11 and Q12 on 2026-12-05 and cites the provisions in its rules. PF3 reads the regulations S4 names.
+Found on 2026-12-05. S1 and S2 are the primary sources and were not read in full for this plan; the summary in §2 comes from S3, from S4 and from the common description of the methods. PF1 read S1 and S2 for Q3, Q6, Q9, Q11 and Q12 on 2026-12-05 and cites the provisions in its rules. PF3 was to read the regulations S4 names. It could not on 2026-12-05: the legislation site refused the fetch, and only the summary of S4 was read ([performance-report.md](../features/performance-report.md) §14). That stays open there.
 
 | Code | Source |
 | --- | --- |

@@ -63,7 +63,7 @@ public class GetCustomerPerformanceTests : TestBase
         Names(item).ShouldBe(
         [
             "customerId", "currency", "status", "from", "to", "dayCount", "firstDay", "valuedThrough", "startValue", "endValue",
-            "amounts", "timeWeighted", "moneyWeighted", "accounts", "flows", "days"
+            "amounts", "timeWeighted", "moneyWeighted", "months", "accounts", "flows", "days"
         ]);
         (item.GetProperty("customerId").GetGuid(), Text(item, "currency"), Text(item, "status"), Text(item, "from"), Text(item, "to"),
                 item.GetProperty("dayCount").GetInt32(), Text(item, "firstDay"), Text(item, "valuedThrough"), Decimal(item, "startValue"),
@@ -115,7 +115,22 @@ public class GetCustomerPerformanceTests : TestBase
         Names(days[0]).ShouldBe(
         [
             "date", "value", "complete", "accounts", "incompleteAccounts", "missingAccounts", "currencies", "moneyIn", "moneyOut",
-            "advisoryFee", "status", "factor", "grossFactor", "index", "grossIndex"
+            "advisoryFee", "contributed", "status", "factor", "grossFactor", "index", "grossIndex"
+        ]);
+        // Performance-report R4: the three steps of §1.1.
+        days.Select(day => Decimal(day, "contributed")).ShouldBe(
+            Enumerable.Repeat<decimal?>(60_000.00m, 7)
+                .Concat(Enumerable.Repeat<decimal?>(63_460.00m, 7))
+                .Concat(Enumerable.Repeat<decimal?>(58_460.00m, 7)));
+
+        // Performance-report R1–R3 and §8.1: the two months of §1.1, in the reporting currency.
+        PerformanceMonths.Names(item).ShouldBe(PerformanceMonths.Fields);
+        PerformanceMonths.Of(item).ShouldBe(
+        [
+            ("2026-06", "2026-06-15", "2026-06-30", 16, "2026-06-28", null, 63_460.00m, 5_000.00m, 0.00m, true,
+                1.0493m, 1.0493m, 1.0493m, 1.0493m),
+            ("2026-07", "2026-07-01", "2026-07-05", 5, "2026-07-05", 59_961.58m, 0.00m, 0.00m, 25.11m, true,
+                1.4063m, 2.4703m, 1.4491m, 2.5136m)
         ]);
         AssertDay(DayOf(item, "2026-06-18"), 60_029.20m, true, "Daily", 0.00m, 0.00m, 0.00m, (0.9976599634m, 0.9976599634m, 1.0004866666m, 1.0004866666m),
             ("NZD", 43_070.00m, "Folded", null, null, 43_070.00m), ("USD", 9_860.00m, "Folded", 1.72m, "2026-06-18", 16_959.20m));
@@ -268,8 +283,9 @@ public class GetCustomerPerformanceTests : TestBase
             item.GetProperty(name).ValueKind.ShouldBe(JsonValueKind.Null, name);
         }
 
-        (item.GetProperty("accounts").GetArrayLength(), item.GetProperty("flows").GetArrayLength(), item.GetProperty("days").GetArrayLength())
-            .ShouldBe((0, 0, 0));
+        (item.GetProperty("months").GetArrayLength(), item.GetProperty("accounts").GetArrayLength(), item.GetProperty("flows").GetArrayLength(),
+                item.GetProperty("days").GetArrayLength())
+            .ShouldBe((0, 0, 0, 0));
     }
 
     [Test]

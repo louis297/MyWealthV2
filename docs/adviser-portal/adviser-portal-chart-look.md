@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-12-05
-updated: 2026-12-05
+updated: 2026-12-06
 related:
   - README.md
   - adviser-portal-visual-language.md
@@ -16,6 +16,7 @@ related:
   - ../roadmaps/adviser-portal-interface-roadmap.md
   - ../features/valuation-history.md
   - ../features/reports.md
+  - ../features/performance-report.md
   - ../customer-portal/customer-portal-look.md
   - ../glossary.md
 ---
@@ -24,7 +25,7 @@ related:
 
 Portal cut for how a chart looks and how it is read. It is item **UI12** of [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md), added on 2026-12-05. It owns the rows `CH` below, the parts of a chart, the rules for its ticks, its marks and its colours, and how a reader reads one day of it. It owns no page: the two charts of the portal stay rows of [adviser-portal-dashboard.md](adviser-portal-dashboard.md), D107 and D109, which are changed in place and point here.
 
-It also owns the look of a chart in a report PDF ("Charts in a report PDF"). No report draws a chart today. The performance report (step 5 of [future-plans.md](../future-plans.md) §1) will, and it follows this file, so that a chart reads the same on a page of the portal and on a page of a report.
+It also owns the look of a chart in a report PDF ("Charts in a report PDF"). The performance report ([performance-report.md](../features/performance-report.md), step 5 of [future-plans.md](../future-plans.md) §1) is the first report that draws a chart. It follows this file, so that a chart reads the same on a page of the portal and on a page of a report, and it sets the measures this file left to it.
 
 **Why.** Both charts of the portal are drawn by one component, `ValueChart` (`src/shared/components/ValueChart.tsx`), as [valuation-history](../features/valuation-history.md) §9 set it: plain SVG, with no chart library. Looked at in a browser on 2026-12-05, with 90 days of an account worth between 460,000 and 530,000 NZD, it has these faults:
 
@@ -301,19 +302,19 @@ In the first row of `/dashboard`, as work first placed it (WF5).
 
 ## Charts in a report PDF
 
-A report draws its charts on the server, inside its generator, with QuestPDF (reports §9.3). This section says what such a chart keeps of the rules above and where it must differ. It sets no measure. The widths and heights, the line weights and the text sizes in points, the room for the end labels, and the place and the signature of the builder are set by the spec of the first report that draws a chart, the performance report, where they can be looked at on a page (point 13). No code is written for it in this cut.
+A report draws its charts on the server, inside its generator, with QuestPDF (reports §9.3). This section says what such a chart keeps of the rules above and where it must differ. It sets no measure (point 13). The widths and heights, the line weights and the text sizes in points, the room for the end labels, and the place of the builder and what it is given are set by the spec of the first report that draws a chart, where they were looked at on a page: [performance-report.md](../features/performance-report.md) R29–R36. A later report uses those measures. No code was written for it in this cut.
 
-- **One builder.** One class, `ReportChart`, draws every chart of every report and returns an SVG document as a string. The generator places it with QuestPDF's `Svg`. The builder reads no clock, no store and no font file. A generator draws no chart of its own.
+- **One builder.** One class, `ReportChart` (`src/Application/Reports/Charts`), draws every chart of every report and returns an SVG document as a string. The generator places it with QuestPDF's `Svg`. The builder reads no clock, no store and no font file. A generator draws no chart of its own.
 - **SVG, not a picture.** A chart is a vector in the PDF: it stays sharp when printed or zoomed, and it is smaller than a picture of it (point 10).
 - **One set of colours.** The light values of "Colours", and `#FFFFFF` for the ground. A PDF has no dark set.
-- **Same ticks.** The rules of "Ticks" hold, with the same worked cases as a unit test of the builder, so that the portal and the PDF label one series alike.
+- **Same ticks.** The rules of "Ticks" hold, with the same worked cases as a unit test of the builder, so that the portal and the PDF label one series alike. The builder's tick functions take the width of a character and the least gap between two labels as arguments; called with the 7 and the 8 of this file they give the worked cases, and a report calls them with its own measures in points (performance-report R30). A reference line counts for the lowest and the highest value of the axis with the series (performance-report R32).
 - **Same marks.** The line, the dashed line and the hollow marker of an incomplete day, the reference line and the bar are as "Marks" has them, at the weights of the report's spec.
-- **End labels in place of reading a day.** A PDF has no pointer. So a series has an end label at the right of the plot, beside its last value: the value in the axis format, and under it the name of the series, the same name the legend would give it. A chart of one series has the value only: its title names the series. When two end labels would overlap, they are moved apart, up and down, each as little as is needed and in the order of their values. Neither is left out: the last values are the figures that a reader of a page cannot get from the chart in another way, and a value that ends near its reference line is the common case.
+- **End labels in place of reading a day.** A PDF has no pointer. So a series has an end label at the right of the plot, beside its last value: the value, and under it the name of the series, the same name the legend would give it. An amount of money is written in full, as the tables of the report write it, and not in the format of the axis, which would round it; a return has a sign and two decimals (performance-report R36). A chart of one series has the value only: its title names the series. When two end labels would overlap, they are moved apart, up and down, each as little as is needed and in the order of their values. Neither is left out: the last values are the figures that a reader of a page cannot get from the chart in another way, and a value that ends near its reference line is the common case.
 - **Legend.** Under the plot, for what no end label names: the hollow marker when a day is incomplete, and a series that has no end label. A series named by its end label is not named again.
-- **Bars.** The value written at the end of a bar stays inside the plot. When it would cross the labels of the time axis or the top of the plot, the value axis takes one more step on that side.
+- **Bars.** The value written at the end of a bar stays inside the plot. When it would cross the labels of the time axis or the top of the plot, the value axis takes one more step on that side. A value stands on a box of the ground colour, drawn over the grid lines and under the text, so that no grid line runs through a figure. The values are written only when every one of them fits its slot (performance-report R34).
 - **Figures.** Every figure of a chart is in a table of the report. Each report's spec says where.
 
-Which charts the performance report draws is its spec's choice. The first mockup of 2026-12-05 drew three, as an example of this look: the value with the opening value plus the net contributions as a reference line; the cumulative time-weighted return, with 0 included; and the return of each month as bars.
+Which charts a report draws is its spec's choice. The performance report draws the three that the first mockup of 2026-12-05 drew as an example of this look (performance-report R32–R34): the value with the opening value plus the net contributions as a reference line; the cumulative time-weighted return, with 0 included; and the return of each month as bars.
 
 ---
 
@@ -370,7 +371,7 @@ The portal tests of `src/AdviserPortal` will be the executable form of these rul
 | CH9, CH11, CH14 | "DashboardPage" tests of D107. The test that found each day as a `button` named by its text now reads each day through the slider (`dayTexts`: focus, Home, then Right) from its `aria-valuetext`. The text it asserts did not change |
 | CH10 | `src/theme.test.ts` reads the values of the token, and still finds `--chart-3` to `--chart-5` as they were; `src/noColour.test.ts` as it is |
 
-The worked cases of "Ticks" are also the first unit test of `ReportChart`, when the first report that draws a chart builds it.
+The worked cases of "Ticks" are also the unit test of the builder's tick rules, `ReportChartTicks`, called with a character width of 7 and a gap of 8 (performance-report R30, §10).
 
 Not asserted by a test: the measured width, the place and the width of the tooltip and a colour value as it is seen. The test environment has no layout. The two charts are looked at in a browser before the cut lands, at a wide, a middle and a narrow window, in both themes, with a series of 30 days, 90 days and 1 year, of three days and of one day only; with an incomplete day first, last and in the middle, one far below the other days, and every day incomplete; and with a value that does not move; and with the pointer on a day near each edge of the plot at the narrow window, with the longest reason of D107. The axis line is looked at beside a grid line in both themes ("Colours").
 
@@ -453,7 +454,7 @@ Confirmed by the owner on 2026-12-05. Points 1 to 8, 10 and 11 are as they were 
 ## Still open
 
 - The charts of the Customer Portal (C45, C47). Its owner may adopt this file in place of "The chart keeps its form" of [customer-portal-look](../customer-portal/customer-portal-look.md).
-- Which charts the performance report draws, where its tables of figures go, and the measures of its charts (point 13).
+- Which charts the performance report draws, where its tables of figures go, and the measures of its charts (point 13): closed by [performance-report.md](../features/performance-report.md) (accepted 2026-12-06), R27 and R29–R36.
 - `--chart-4` and `--chart-5`, when a chart has a third series. "Marks" allows two series and a reference line.
 - A refetch of the Dashboard chart on a new range shows "Loading…" in place of the chart. Keeping the last chart at half strength until the new one comes is not set here.
 - The deposits, withdrawals and transfers of the period on the account chart. A deposit is the largest step of many account charts; nothing on the chart says what it is, and the change line counts it (point 4). `GET /accounts/{id}/valuations` does not send them. `GET /accounts/{id}/performance` does, as `flows` and on each day ([account-performance](../features/account-performance.md) R26, accepted 2026-12-05), so marking them is a second read and page work: item PF4 of the [performance roadmap](../roadmaps/performance-roadmap.md). A report can draw them as a reference line.
@@ -485,3 +486,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-05 | [account-performance.md](../features/account-performance.md) | "Still open": the flows of a period are sent by `GET /accounts/{id}/performance`; marking them on the chart is performance roadmap PF4 |
+| 2026-12-06 | [performance-report.md](../features/performance-report.md) | Intro and "Charts in a report PDF": the performance report is the first report that draws a chart, and its spec sets the measures, the builder's place and its three charts; the tick functions take the character width and the gap; a reference line counts for the value axis; an end label of money writes the amount in full; the value of a bar stands on a box of the ground colour and is written only when all fit. "Tests": the worked cases are the test of `ReportChartTicks`. "Still open": the row of the performance report is closed |

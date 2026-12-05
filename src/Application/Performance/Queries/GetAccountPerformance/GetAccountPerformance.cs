@@ -33,7 +33,7 @@ public class GetAccountPerformanceQueryHandler(IApplicationDbContext db, ICurren
         if (read.Return is not { } result)
         {
             return new AccountPerformanceDto(
-                account.PublicId, currency, read.Status.ToString(), null, null, null, null, null, null, null, null, null, null, [], []);
+                account.PublicId, currency, read.Status.ToString(), null, null, null, null, null, null, null, null, null, null, [], [], []);
         }
 
         return new AccountPerformanceDto(
@@ -50,6 +50,7 @@ public class GetAccountPerformanceQueryHandler(IApplicationDbContext db, ICurren
             PerformanceDtos.Amounts(result.Amounts),
             PerformanceDtos.TimeWeighted(result.TimeWeighted),
             PerformanceDtos.MoneyWeighted(result),
+            PerformanceDtos.Months(result),
             result.Flows.Select(flow => new PerformanceFlowDto(
                 flow.Date,
                 flow.TransactionId,
@@ -66,6 +67,7 @@ public class GetAccountPerformanceQueryHandler(IApplicationDbContext db, ICurren
                 day.MoneyIn,
                 day.MoneyOut,
                 day.AdvisoryFee,
+                day.Contributed,
                 day.Status.ToString(),
                 day.Factor,
                 day.GrossFactor,

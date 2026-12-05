@@ -4,7 +4,7 @@ status: accepted
 phase: 3
 language: en
 created: 2026-11-02
-updated: 2026-12-05
+updated: 2026-12-06
 related:
   - README.md
   - ../adviser-portal/frontend-conventions.md
@@ -34,6 +34,7 @@ related:
   - ../features/valuation-history.md
   - ../features/fif-report.md
   - ../features/income-summary.md
+  - ../features/performance-report.md
   - ../features/account-valuation.md
   - ../features/cost-on-a-past-day.md
   - ../adviser-portal/adviser-portal-valuation-of-a-day.md
@@ -178,7 +179,7 @@ All routes are under `/api`. Policy and self-scope are enforced by the backend.
 
 ## Reports page (field bindings)
 
-Generate uses a hard-coded form for known Customer-scoped reports: Customer Transactions, and the tax year form, which serves the FIF Report and the Tax Year Income Summary. Selecting a report from the dropdown shows its form and Generate button. History is a separate panel that defaults to all own Customer-scoped executions; an optional report filter adds `reportId`.
+Generate uses a hard-coded form for known Customer-scoped reports: Customer Transactions, the tax year form, which serves the FIF Report and the Tax Year Income Summary, and the period form of the Performance Report. Selecting a report from the dropdown shows its form and Generate button. History is a separate panel that defaults to all own Customer-scoped executions; an optional report filter adds `reportId`.
 
 Customer Transactions parameters (portal sets `customerId` to self; the field is not editable):
 
@@ -195,6 +196,14 @@ FIF Report and Tax Year Income Summary parameters, the tax year form ([fif-repor
 | --- | --- | --- |
 | `customerId` | yes | Hidden; value from `/users/me`. |
 | `taxYear` | yes | A select of the tax years that can be reported today (C50), a closed one marked (C60). Sent as a number. |
+
+Performance Report parameters, the period form ([performance-report](../features/performance-report.md) R9, R38):
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `customerId` | yes | Hidden; value from `/users/me`. |
+| `from` | no | Set by the choice of "Period" (C88). Sent only when the choice has it. |
+| `to` | no | The same. |
 
 Empty, loading, error, and success states for the list, the form, and the history panel. Poll an execution until `Succeeded` or `Failed`. Show download only when `Succeeded`.
 
@@ -480,6 +489,15 @@ Page scope, field bindings and the Adviser's words: [adviser-portal-outside-date
 | C57 | A Customer with a deposit, a payout, a fill or a share transfer that is booked on its outside date (OD1) | Account page activity | The "Booked at" cell shows the outside date alone, `2026-12-07`: no time, no "UTC" and no second line. The lines under the label are as before (C21, C25, C34, C40). Every other row shows `bookedAt` in local time, its Reversal too. The rows stay in the order of the server. |
 | C58 | A Customer with a Custodial account whose `accruedInterest` is above 0 | Account page | Under "Paid after the end of the month." (C29): "Counted up to 7 Dec. Each day is added two days later.", with the day of `interestAccruedThrough`. |
 
+### Performance Report
+
+Field rules: [performance-report](../features/performance-report.md) R9–R11, R38 (report `customer-performance`, `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`, manual only). No new BFF prefix: the existing `/reports` routes. The form reads nothing.
+
+| ID | Given | When | Then |
+| --- | --- | --- | --- |
+| C88 | A Customer, the report granted | Reports page, "Performance Report" selected | The period form of D116 of [adviser-portal-reports](../adviser-portal/adviser-portal-reports.md): the select "Period" with its six choices, "Last 12 months" selected, the line with the dates the choice sends, and the two date inputs of "Choose dates". Generate sends `{ reportId, parameters: { customerId: <self> } }` with `from` and `to` each only when the choice has it. No schedule controls. A 400 is shown at the form with the server's message. History shows the period as D116 does. |
+
+
 ### Advisory fees
 
 Page scope, field bindings, the Customer's words and the acceptance (C61–C67): [customer-portal-advisory-fees](customer-portal-advisory-fees.md). Field rules: [advisory-fee-accrual](../features/advisory-fee-accrual.md), [advisory-fee-collection](../features/advisory-fee-collection.md) and [advisory-fee-at-closure](../features/advisory-fee-at-closure.md). Three reads are added, all under the existing `/accounts` prefix: the rates of an account, its charges and one closure. No BFF prefix is added. It changes C23, C33 and C26 in place. The rows are not repeated here.
@@ -500,7 +518,7 @@ Portal tests assert routes, role visibility (Customer only), and API-client shap
 - Report schedules for self.
 - Firm name in the shell (`tenants.read` for Customer).
 - Instrument detail pages.
-- A parameter schema for dynamic forms (the Reports page hard-codes two forms, the tax year form serving two reports).
+- A parameter schema for dynamic forms (the Reports page hard-codes three forms, the tax year form serving two reports).
 
 ---
 
@@ -538,3 +556,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-02 | [customer-portal-advisory-fees](customer-portal-advisory-fees.md) | Current slice, Routes: the advisory fee on the account page. API calls used by the portal: the three reads. C23, C33: the fee owed (C61). C26: the fee of a closure (C66). Advisory fees (C61–C67) |
 | 2026-12-03 | [net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) | Routes, `/dashboard`, and C4: the top holdings in the order sent, at most 10. Still open: the value of a top holding is not shown |
 | 2026-12-05 | [customer-portal-look](customer-portal-look.md) | Current slice and Routes, `/dashboard`: the net worth card and the tables. C2: no group label. C4: the tables of C79–C81. C13, C16: the columns of the accounts list. C14, C15: the two lines of the card. C22, C24, C32, C39: status badges with their tone. C23, C33, C55, C56: the amounts by `formatMoney`. C45: the chart under the card. C46: the key figure. Look (C68–C87). Still open: the value of a top holding is shown |
+| 2026-12-06 | [performance-report](../features/performance-report.md) | Reports page (field bindings): the period form. Performance Report (C88). Still open: three forms |

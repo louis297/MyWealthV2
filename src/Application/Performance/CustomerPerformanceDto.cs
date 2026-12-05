@@ -18,6 +18,7 @@ public sealed record CustomerPerformanceDto(
     PerformanceAmountsDto? Amounts,
     TimeWeightedReturnDto? TimeWeighted,
     MoneyWeightedReturnDto? MoneyWeighted,
+    IReadOnlyList<ReturnMonthDto> Months,
     IReadOnlyList<CustomerAccountPerformanceDto> Accounts,
     IReadOnlyList<CustomerPerformanceFlowDto> Flows,
     IReadOnlyList<CustomerPerformanceDayDto> Days);
@@ -50,7 +51,7 @@ public sealed record CustomerPerformanceFlowDto(
     decimal? Quantity,
     string? ValuedFrom);
 
-/// <summary>R21: one day of the period with its fold.</summary>
+/// <summary>R21: one day of the period with its fold, and its contributed value (performance-report R4).</summary>
 public sealed record CustomerPerformanceDayDto(
     DateOnly Date,
     decimal? Value,
@@ -62,6 +63,7 @@ public sealed record CustomerPerformanceDayDto(
     decimal? MoneyIn,
     decimal? MoneyOut,
     decimal? AdvisoryFee,
+    decimal? Contributed,
     string Status,
     decimal? Factor,
     decimal? GrossFactor,

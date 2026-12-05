@@ -4,7 +4,7 @@ status: accepted
 phase: 3
 language: en
 created: 2026-10-14
-updated: 2026-12-04
+updated: 2026-12-06
 related:
   - adviser-portal.md
   - adviser-portal-dashboard.md
@@ -19,6 +19,7 @@ related:
   - ../features/valuation-history.md
   - ../features/fif-report.md
   - ../features/income-summary.md
+  - ../features/performance-report.md
 ---
 
 # Adviser Portal — Reports
@@ -35,13 +36,14 @@ Backend prerequisites (landed):
 - Shared pipeline + generators for Customer Transactions and Adviser Balances.
 - Hangfire worker (ADR 0017). PDF via QuestPDF. Shared volume for result files.
 - Policies: `reports.customer.read` / `reports.customer.create` and `reports.book.read` / `reports.book.create`. Customer has the customer read and create policies (create is a request for self only; reports R5). TenantAdmin and Adviser have all four; TenantAdmin also has `reports.tenant.read` / `reports.tenant.create`. SystemAdmin has none of them.
-- TestSeed and `webapi --seed-demo` grant the five seeded reports to the demo tenant.
+- TestSeed and `webapi --seed-demo` grant the six seeded reports to the demo tenant.
 - Seeded PublicIds (stable):
   - Customer Transactions: `8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11` (code `customer-transactions`, scope `Customer`).
   - Adviser Balances: `5a9d3c70-2e84-4b1f-8c36-7f1e0a9d5b22` (code `adviser-balances`, scope `Book`).
   - Bank reconciliation: `3e7b9d14-6c2a-4f58-b0e1-9a4d2c7f8e33` (code `bank-reconciliation`, scope `Tenant`).
   - FIF Report: `7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44` (code `customer-fif`, scope `Customer`, manual only).
   - Tax Year Income Summary: `4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55` (code `customer-income-summary`, scope `Customer`, manual only).
+  - Performance Report: `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66` (code `customer-performance`, scope `Customer`, manual only).
 
 ---
 
@@ -312,6 +314,14 @@ Field rules: [income-summary](../features/income-summary.md) R18, R34 (report `c
 | --- | --- |
 | D115 | Customer page, Reports tab: when "Run" of `customer-income-summary` is chosen, the generate form is the tax year form of D114: one field, "Tax year", the same select, latest first and selected. Generate sends `{ reportId, parameters: { customerId: <page customer>, taxYear: <Y> } }`. No schedule form, because the report does not allow `scheduled`. A 400 is shown at the form with the server's message (for example a tax year that cannot be reported yet). There is no `Overseas` refusal for this report. History shows "Tax year <taxYear>" as for D114. The mark and the line of D114 apply. |
 
+### Performance Report
+
+Field rules: [performance-report](../features/performance-report.md) R9–R11, R37 (report `customer-performance`, `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`, scope `Customer`, manual only). Calls: the existing `POST /reports/request`; no new route or BFF prefix, and the form reads nothing. Tests: the period form appears for the report's code; with a fixed clock, the dates each choice sends and the line under the select; "Choose dates" offers no date after the last final day; no schedule form; the History summary of each form of the snapshot; a 400 message at the form.
+
+| ID | Behaviour |
+| --- | --- |
+| D116 | Customer page, Reports tab: when "Run" of `customer-performance` is chosen, the generate form is the period form: a select "Period" and, under it, a line with the dates the choice sends. With `D` the last final day (today less two days, UTC), the choices are "Last 12 months", which is selected (`from` the day after `D` less 12 months, no `to`); "This year so far" (`from` 1 January of the year of `D`, no `to`); "Last month" (the first and the last day of the latest calendar month whose last day is on or before `D`); "Last quarter" (the same for a calendar quarter); "Since the first day" (no date); and "Choose dates", which shows two date inputs, "From" and "To", both required, with no date after `D` offered. The line reads "<from> to <to>", "<from> to the last valued day" or "The first valued day to the last valued day". Generate sends `{ reportId, parameters: { customerId: <page customer> } }` with `from` and `to` each only when the choice has it. No schedule form, because the report does not allow `scheduled`. A 400 is shown at the form with the server's message (for example a Customer with no account held on the platform, or a `to` after the last day the Customer is valued for). History shows the period in the parameters summary: "<from> to <to>", "From <from>", or "Since the first day" for a snapshot with no date. |
+
 ### Closed tax year
 
 Field rules: [closed-tax-year](../features/closed-tax-year.md) R3. Page scope, bindings and acceptance: [adviser-portal-closed-tax-year.md](adviser-portal-closed-tax-year.md) (TY1–TY6). The tax year form of D114 and D115 reads the Tenant item again when it is shown, ends each closed tax year with ", closed", says under the select whether the selected tax year is closed, and links a TenantAdmin to `/period-close`. Generate does not change. No route or BFF prefix is added. The rows here are not repeated there.
@@ -338,7 +348,7 @@ Portal tests assert routes, role visibility, that the Reports tab of a Customer 
 - Timezone display vs UTC cron (help text documents the first-cut limitation).
 - Result retention / purge (no UI for it).
 - Event-triggered executions (no UI).
-- Parameter schema for dynamic forms (hard-coded switch on the selected report; the Customer page has two shapes, Customer Transactions and the tax year form of the FIF Report and the Tax Year Income Summary, the Reports tab one per Book or Tenant report).
+- Parameter schema for dynamic forms (hard-coded switch on the selected report; the Customer page has three shapes, Customer Transactions, the tax year form of the FIF Report and the Tax Year Income Summary, and the period form of the Performance Report, the Reports tab one per Book or Tenant report).
 
 ---
 
@@ -359,3 +369,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-03 | [adviser-portal-page-pass](adviser-portal-page-pass.md) | Page structure, History panel: the status of an execution is a status badge with its tone |
 | 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Current slice, Routes, API calls, Page structure, Polling, States, Role matrix, R1–R3, R5, R6, R8, R9, D52, D114, D115, Tests, Still open: three views in both places (PS19); the reports as a list with "Run" (PS20); Schedules and History as tables, and "New schedule" (PS21, PS22); the run under the form (PS23); the runs and schedules of one Customer by `customerId` (PS24, reports R18); the firm reports in the tabs (PS25); the tabs as routes on the shared page components (PS26) |
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | Customer page, Schedules and History: the Report cell, and the heading of the schedule form in edit, are the row's `reportName` |
+| 2026-12-06 | [performance-report](../features/performance-report.md) | Backend prerequisites: six seeded reports and the Performance Report PublicId. Performance Report (D116). Still open: three shapes of form on the Customer page |

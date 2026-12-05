@@ -44,7 +44,7 @@ public class GetAccountPerformanceTests : TestBase
         item.EnumerateObject().Select(property => property.Name).ShouldBe(
         [
             "accountId", "currency", "status", "from", "to", "dayCount", "firstDay", "valuedThrough", "startValue", "endValue",
-            "amounts", "timeWeighted", "moneyWeighted", "flows", "days"
+            "amounts", "timeWeighted", "moneyWeighted", "months", "flows", "days"
         ]);
         (item.GetProperty("accountId").GetGuid(), Text(item, "currency"), Text(item, "status"), Text(item, "from"), Text(item, "to"),
             item.GetProperty("dayCount").GetInt32(), Text(item, "firstDay"), Text(item, "valuedThrough"), Decimal(item, "startValue"),
@@ -80,20 +80,38 @@ public class GetAccountPerformanceTests : TestBase
         (stockIn.GetProperty("instrumentId").GetGuid(), Decimal(stockIn, "quantity")).ShouldBe((world.Bbb, 100m));
         item.GetProperty("flows")[0].GetProperty("instrumentId").ValueKind.ShouldBe(JsonValueKind.Null);
 
+        PerformanceMonths.Of(item).ShouldBe(
+        [
+            ("2026-04", "2026-04-03", "2026-04-30", 28, "2026-04-30", 119_560.00m, 130_500.00m, 15_132.00m, 0.00m, true,
+                3.6922m, 3.6922m, 3.6922m, 3.6922m),
+            ("2026-05", "2026-05-01", "2026-05-05", 5, "2026-05-05", 120_369.80m, 0.00m, 0.00m, 66.20m, false,
+                0.6773m, 4.3945m, 0.7329m, 4.4521m)
+        ]);
+        PerformanceMonths.Names(item).ShouldBe(PerformanceMonths.Fields);
+
         var days = item.GetProperty("days").EnumerateArray().ToList();
         days.Count.ShouldBe(33);
         days.Select(day => Text(day, "date")).First().ShouldBe("2026-04-03");
+        days[0].EnumerateObject().Select(property => property.Name).ShouldBe(
+        [
+            "date", "value", "complete", "moneyIn", "moneyOut", "advisoryFee", "contributed", "status", "factor", "grossFactor", "index",
+            "grossIndex"
+        ]);
         var shown = days.Where(day => Text(day, "date") is "2026-04-20" or "2026-04-21" or "2026-05-02")
             .Select(day => (Text(day, "date"), Decimal(day, "value"), day.GetProperty("complete").GetBoolean(), Decimal(day, "moneyIn"),
-                Decimal(day, "moneyOut"), Decimal(day, "advisoryFee"), Text(day, "status"), Decimal(day, "factor"), Decimal(day, "grossFactor"),
-                Decimal(day, "index"), Decimal(day, "grossIndex")))
+                Decimal(day, "moneyOut"), Decimal(day, "advisoryFee"), Decimal(day, "contributed"), Text(day, "status"), Decimal(day, "factor"),
+                Decimal(day, "grossFactor"), Decimal(day, "index"), Decimal(day, "grossIndex")))
             .ToList();
         shown.ShouldBe(
         [
-            ("2026-04-20", 92_250.00m, false, 0.00m, 10_000.00m, 0.00m, "Incomplete", null, null, null, null),
-            ("2026-04-21", 117_478.00m, true, 0.00m, 0.00m, 0.00m, "Bridged", 0.9955074796m, 0.9955074796m, 1.0177252277m, 1.0177252277m),
-            ("2026-05-02", 119_866.80m, true, 0.00m, 0.00m, 66.20m, "Daily", 0.9994480251m, 1.0000000000m, 1.0395823786m, 1.0401565189m)
+            ("2026-04-20", 92_250.00m, false, 0.00m, 10_000.00m, 0.00m, 115_500.00m, "Incomplete", null, null, null, null),
+            ("2026-04-21", 117_478.00m, true, 0.00m, 0.00m, 0.00m, 115_500.00m, "Bridged", 0.9955074796m, 0.9955074796m, 1.0177252277m,
+                1.0177252277m),
+            ("2026-05-02", 119_866.80m, true, 0.00m, 0.00m, 66.20m, 115_368.00m, "Daily", 0.9994480251m, 1.0000000000m, 1.0395823786m,
+                1.0401565189m)
         ]);
+        // On the last day the value less the contributed value is the gain (performance-report R4).
+        (Decimal(days[^1], "value") - Decimal(days[^1], "contributed")).ShouldBe(5_001.80m);
         Decimal(days[^1], "grossIndex").ShouldBe(1.0445213532m);
     }
 
@@ -242,6 +260,7 @@ public class GetAccountPerformanceTests : TestBase
             item.GetProperty(name).ValueKind.ShouldBe(JsonValueKind.Null, name);
         }
 
+        item.GetProperty("months").GetArrayLength().ShouldBe(0);
         item.GetProperty("flows").GetArrayLength().ShouldBe(0);
         item.GetProperty("days").GetArrayLength().ShouldBe(0);
     }

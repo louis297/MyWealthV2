@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-05
+updated: 2026-12-06
 related:
   - README.md
   - glossary.md
@@ -843,6 +843,7 @@ Types in `src/Domain/Performance`. Functions with no I/O; nothing is stored and 
 | `ReturnDay`, `ReturnFlow` | Values | A day with the stored total and whether it is complete; a leg with its day, its effect and its signed amount, or none when a security flow has no value. For a Customer the amount is the value in the reporting currency, none also when the currency of the leg is not folded on its day, and the leg carries its Account, its currency and the amount in it |
 | `AccountReturn` | Value | `Compute(openingValue, openingComplete, days, flows)`: the sub-periods between complete days, the factor of each (Modified Dietz, money in from the start of its day and money out from the end), the index, the time-weighted return, the money-weighted return, the annualised figures above 365 days and the amounts, net and gross |
 | `MoneyWeightedRate` | Static | `Solve(openingValue, flows, closingValue, dayCount)`: the daily factor at which the opening value and the flows grow to the closing value, by halving between fixed bounds, or none |
+| `ReturnMonth`, `ReturnMonths` | Value, static | `ReturnMonths.Of(days)`: one `ReturnMonth` per calendar month, by UTC date, that holds a day of the period: its days, `Through` (its last day that has an index), the value at its end, the money in, the money out and the advisory fees of its days, `Approximate`, and the return of the month and the return to date, net and gross, from the standing index. `AccountReturn` has them as `Months`, and each day of a result has `Contributed`: the value at the start plus the money in less the money out up to the day ([features/performance-report.md](features/performance-report.md) R1–R4) |
 | `ReturnStatus`, `ReturnDayStatus` | Enums | `Ok`, `OpeningIncomplete`, `ClosingIncomplete`, `FlowNotValued`, `NoCapital`, `NoSolution`; `Daily`, `Bridged`, `Incomplete`, `NoCapital` |
 
 Invariants: a day has a factor if and only if it is complete and closes a sub-period with capital above 0; a figure exists only with status `Ok`, and none is made from an incomplete total or from a flow with no value; with no external flow and no incomplete day the two returns are equal; a factor and an index have 10 decimals, a return 4 decimals of a percent; an `Internal` leg is in no factor, no money-weighted equation and no amount; a sum of the amounts that holds a leg with no value is none.
@@ -932,7 +933,7 @@ Invariants:
 - ParametersJson is a bound snapshot (max 8 KB, known fields only).
 - ResultStorageKey is a relative key (`{tenantPublicId}/{executionPublicId}.pdf`) or null. Absolute paths are not stored.
 - Adviser Balances `asOf` is server-set when the execution is created. Not a client field. The FIF Report and the Tax Year Income Summary have no `asOf`.
-- A fourth catalog row, `customer-fif` ([features/fif-report.md](features/fif-report.md)), is data, not a type. So is a fifth, `customer-income-summary` ([features/income-summary.md](features/income-summary.md)).
+- A fourth catalog row, `customer-fif` ([features/fif-report.md](features/fif-report.md)), is data, not a type. So is a fifth, `customer-income-summary` ([features/income-summary.md](features/income-summary.md)), and a sixth, `customer-performance` ([features/performance-report.md](features/performance-report.md)).
 - Platform IsActive is writable by SystemAdmin (`PUT /reports/{id}`, `tenants.manage`). Disable cascades a full revoke of tenant grants.
 
 Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire entry point is fixed. PDF is QuestPDF. Shared volume via Aspire.
@@ -948,8 +949,10 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-11-21 | Third report scope `Tenant` (policies `reports.tenant.*`, TenantAdmin only) and report `bank-reconciliation` ([features/bank-reconciliation.md](features/bank-reconciliation.md)). |
 | 2026-11-28 | Fourth catalog row `customer-fif`, scope `Customer`, manual only, no `asOf` ([features/fif-report.md](features/fif-report.md)). No type. |
 | 2026-11-28 | Fifth catalog row `customer-income-summary`, scope `Customer`, manual only, no `asOf` ([features/income-summary.md](features/income-summary.md)). No type. |
+| 2026-12-06 | Sixth catalog row `customer-performance`, scope `Customer`, manual only, no `asOf` ([features/performance-report.md](features/performance-report.md)). No type. |
 | 2026-12-01 | Advisory fee schedule, accrual and run (§8.29); `Account.AdvisoryFeeAccruedThrough` (§8.5); `OpenDays.First` takes it (§8.28) ([features/advisory-fee-accrual.md](features/advisory-fee-accrual.md)) |
 | 2026-12-02 | Advisory fee charge, `BillingPeriod`, the accrual's charge and the run's counts (§8.29); `TransactionType.Fee`, `FeeKind.Advisory`, source kind `AdvisoryFeeRun`, `AvailableCash` with the unpaid advisory fee, reconciliation kind `AdvisoryFees` ([features/advisory-fee-collection.md](features/advisory-fee-collection.md)) |
 | 2026-12-02 | The advisory fee step of an account closure: `AdvisoryFeeRunTrigger.AccountClosure` and `AdvisoryFeeRun.AccountId` (§8.29); `AccountClosure.AdvisoryFeeCollected` and `AdvisoryFeeWaived` (§8.13) ([features/advisory-fee-at-closure.md](features/advisory-fee-at-closure.md)) |
 | 2026-12-05 | Performance of an account (§8.30): `LegEffects`, `AccountReturn`, `MoneyWeightedRate` and their values ([features/account-performance.md](features/account-performance.md)) |
 | 2026-12-05 | Performance of a Customer (§8.30, §8.22): `LegEffect.Internal`, `LegEffects.ForCustomer`, `FxFold.ValueOf`; `AccountReturn.Compute` on folded inputs ([features/customer-performance.md](features/customer-performance.md)) |
+| 2026-12-06 | The months of a period and the contributed value of a day (§8.30): `ReturnMonth`, `ReturnMonths.Of`, `AccountReturn.Months`, `ReturnDayResult.Contributed`. No entity or event ([features/performance-report.md](features/performance-report.md)) |

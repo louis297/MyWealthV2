@@ -2,6 +2,7 @@ import { useState } from "react";
 import { useAppSelector } from "@/app/hooks";
 import type { QueuedReport } from "@/features/reports/QueuedRun";
 import { CustomerFifGenerate } from "@/features/reports/CustomerFifGenerate";
+import { CustomerPerformanceGenerate } from "@/features/reports/CustomerPerformanceGenerate";
 import { CustomerTransactionsGenerate } from "@/features/reports/CustomerTransactionsGenerate";
 import { ReportCatalog, ReportParametersUnavailable } from "@/features/reports/ReportCatalog";
 import { ReportHistory } from "@/features/reports/ReportHistory";
@@ -33,6 +34,8 @@ export function CustomerReportsSection({ customerId }: { customerId: string }) {
           <CustomerTransactionsGenerate reportId={item.id} customerId={customerId} onQueued={onQueued} />
         ) : taxYearReportCodes.includes(item.code) ? (
           <CustomerFifGenerate key={item.id} reportId={item.id} customerId={customerId} onQueued={onQueued} />
+        ) : item.code === "customer-performance" ? (
+          <CustomerPerformanceGenerate key={item.id} reportId={item.id} customerId={customerId} onQueued={onQueued} />
         ) : (
           <ReportParametersUnavailable />
         );

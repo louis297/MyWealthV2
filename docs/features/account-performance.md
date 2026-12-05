@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-12-05
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 related:
   - ../roadmaps/performance-roadmap.md
   - ../future-plans.md
@@ -182,7 +182,7 @@ What the example shows:
 **Out**
 
 - The return of a Customer across accounts and currencies, and money moved between a Customer's own accounts: [customer-performance.md](customer-performance.md) (roadmap PF2)
-- The performance report, its charts, the return of each month and `ReportChart`: roadmap PF3
+- The performance report, its charts and `ReportChart`: [performance-report.md](performance-report.md) (roadmap PF3), which also adds the return of each month and the contributed value of a day to this read (R25, R26)
 - Any portal page, and the flows marked on the account chart: roadmap PF4
 - External accounts, also their stored closed days (R2)
 - Stored returns, a run, a marker on the Account (roadmap §1.3)
@@ -287,8 +287,8 @@ A later fee kind or `TransactionType` says in its own spec which row it is. Unti
 | ID | Rule |
 | --- | --- |
 | R24 | **Route.** `GET /accounts/{id}/performance?from=&to=` → 200 with the item of R25. Both parameters are optional (R3) and are the only ones. With neither, the answer covers the account from its first funded day to `valuedThrough`. |
-| R25 | **Item.** `{ accountId, currency, status, from, to, dayCount, firstDay, valuedThrough, startValue, endValue, amounts, timeWeighted, moneyWeighted, flows, days }`. `timeWeighted` is `{ status, approximate, bridgedDays, noCapitalDays, unlinkedGain, net, gross }`; `moneyWeighted` is `{ net, gross }`. A figure is `{ returnPercent, annualisedPercent }`, and a money-weighted figure also has its own `status`. With a `status` other than `Ok` (R2) every field after `status` is `null`, and `flows` and `days` are empty. |
-| R26 | **Flows and days.** `flows` lists every leg whose effect is `Flow`, `WithholdingTax` or `AdvisoryFee`, in the order of their Transactions' `bookedAt`: `{ date, transactionId, type, effect, amount, instrumentId, quantity, valuedFrom }`. `type` is the Transaction's own type (`Reversal` for a Reversal); `amount` is signed, `null` for a flow with no value; `instrumentId` and `quantity` are set on a security flow; `valuedFrom` is `StoredValuation`, `PriceOfTheDay` or `null` (R9). `days` has one item per day from `from` to `to`, oldest first: `{ date, value, complete, moneyIn, moneyOut, advisoryFee, status, factor, grossFactor, index, grossIndex }`. `status` is `Daily` (a sub-period of one day), `Bridged` (the usable day that closes a longer one), `Incomplete` or `NoCapital`. `value` is the stored total, also on an incomplete day, where `complete` says what it is. There is no paging. |
+| R25 | **Item.** `{ accountId, currency, status, from, to, dayCount, firstDay, valuedThrough, startValue, endValue, amounts, timeWeighted, moneyWeighted, months, flows, days }`. `timeWeighted` is `{ status, approximate, bridgedDays, noCapitalDays, unlinkedGain, net, gross }`; `moneyWeighted` is `{ net, gross }`. A figure is `{ returnPercent, annualisedPercent }`, and a money-weighted figure also has its own `status`. `months` has one item per calendar month of the period, with the time-weighted return of the month: `{ month, from, to, dayCount, through, endValue, moneyIn, moneyOut, advisoryFees, approximate, net, gross }`, `net` and `gross` each `{ returnPercent, toDatePercent }` ([performance-report.md](performance-report.md) R1–R3). With a `status` other than `Ok` (R2) every field after `status` is `null`, and `months`, `flows` and `days` are empty. |
+| R26 | **Flows and days.** `flows` lists every leg whose effect is `Flow`, `WithholdingTax` or `AdvisoryFee`, in the order of their Transactions' `bookedAt`: `{ date, transactionId, type, effect, amount, instrumentId, quantity, valuedFrom }`. `type` is the Transaction's own type (`Reversal` for a Reversal); `amount` is signed, `null` for a flow with no value; `instrumentId` and `quantity` are set on a security flow; `valuedFrom` is `StoredValuation`, `PriceOfTheDay` or `null` (R9). `days` has one item per day from `from` to `to`, oldest first: `{ date, value, complete, moneyIn, moneyOut, advisoryFee, contributed, status, factor, grossFactor, index, grossIndex }`. `contributed` is the contributed value: `startValue` plus the money in less the money out of every day from `from` through the day ([performance-report.md](performance-report.md) R4). `status` is `Daily` (a sub-period of one day), `Bridged` (the usable day that closes a longer one), `Incomplete` or `NoCapital`. `value` is the stored total, also on an incomplete day, where `complete` says what it is. There is no paging. |
 | R27 | **A read only.** It writes nothing, takes no lock, raises no domain event and takes no `Idempotency-Key`. It reads `StoredValuations`, `StoredValuationLines`, `Transactions` with their legs and details, and, for a security flow with no stored line, the stored prices and rates. It calls no outside party. |
 | R28 | **When an answer can change.** A stored valuation never changes (valuation-run R10), and no Transaction is booked on a stored day of a Custodial account (outside-date-booking R27), so the answer for a period is the same on every read. One input is read when the performance is read: the price and the rate of a security flow with no stored line (R9). A row inserted later for that day can change that flow's value; for a closed day it cannot ([closed-day-market-data](closed-day-market-data.md) R5). |
 
@@ -307,6 +307,7 @@ Policies: none added. `accounts.read` reads the route.
 | `ReturnStatus`, `ReturnDayStatus` | Enums (new) | `Ok = 0`, `OpeningIncomplete = 1`, `ClosingIncomplete = 2`, `FlowNotValued = 3`, `NoCapital = 4`, `NoSolution = 5`; `Daily = 0`, `Bridged = 1`, `Incomplete = 2`, `NoCapital = 3` |
 | `AccountReturn` | Value (new) | The result: the period, the amounts, the two returns net and gross, the days. `Compute(openingValue, openingComplete, days, flows)` holds R13–R18, R22 and R23 and calls `MoneyWeightedRate`. It reads no clock and no store. The same function works out the return of a Customer on folded inputs ([customer-performance.md](customer-performance.md) R14); there a sum of the amounts that holds a leg with no value is none, which for an account only a security flow can cause |
 | `MoneyWeightedRate` | Static (new) | `Solve(openingValue, flows, closingValue, dayCount)` → the daily factor or none (R19, R20) |
+| `ReturnMonth`, `ReturnMonths` | Value and static (`src/Domain/Performance`) | The months of a period, from the days of a result: `ReturnMonths.Of(days)`. `AccountReturn` has them as `Months`, and each day of a result has `Contributed` ([performance-report.md](performance-report.md) R1–R4, §5) |
 | `LedgerDay`, `StoredValuation`, `Transaction`, `Account` | Existing | No change |
 
 ```text
@@ -347,8 +348,8 @@ The read for one Account is: the stored valuations from the opening day to `to` 
 
 | Kind | Name | Change |
 | --- | --- | --- |
-| Service | `AccountFlows` (new) | `ReadAsync(account, from, to, fromFirstDay)` → the `ReturnFlow`s and the information legs of the period: one read of the legs (§6), `LegEffects` for each, and the value of each security flow by R9, from the stored line or from `ValueAccount.ForPositionAsync` for a position of that one quantity. It names the Account and its Tenant itself and does not depend on the tenant query filter, so that a `worker` job can call it (roadmap PF3) |
-| Service | `AccountPerformance` (new) | `ForPeriodAsync(account, from, to)`: R2–R4 (the status, the first day, the period, the opening value), the stored valuations, `AccountFlows`, then `AccountReturn.Compute`. The one place the performance of an account is worked out. `CustomerPerformance` calls it for each account of a Customer ([customer-performance.md](customer-performance.md) R18), and roadmap PF3 calls it |
+| Service | `AccountFlows` (new) | `ReadAsync(account, from, to, fromFirstDay)` → the `ReturnFlow`s and the information legs of the period: one read of the legs (§6), `LegEffects` for each, and the value of each security flow by R9, from the stored line or from `ValueAccount.ForPositionAsync` for a position of that one quantity. It names the Account and its Tenant itself and does not depend on the tenant query filter, so that a `worker` job can call it: the generator of the performance report does, through `CustomerPerformance` |
+| Service | `AccountPerformance` (new) | `ForPeriodAsync(account, from, to)`: R2–R4 (the status, the first day, the period, the opening value), the stored valuations, `AccountFlows`, then `AccountReturn.Compute`. The one place the performance of an account is worked out. `CustomerPerformance` calls it for each account of a Customer ([customer-performance.md](customer-performance.md) R18), and the performance report reads it through that service ([performance-report.md](performance-report.md) R13) |
 | Query | `GetAccountPerformance` (new) | R1, R24–R26: finds the Account as `GetAccountValuation` does, checks `from` and `to`, calls `AccountPerformance`, maps the item |
 
 Where each rule lives:
@@ -373,7 +374,7 @@ Where each rule lives:
 
 ### 8.1 Bodies
 
-`GET /accounts/{id}/performance` with no parameter (§1.1), `flows` in full and three of the 33 `days`:
+`GET /accounts/{id}/performance` with no parameter (§1.1), `months` and `flows` in full and three of the 33 `days`:
 
 ```json
 {
@@ -411,6 +412,20 @@ Where each rule lives:
     "net": { "status": "Ok", "returnPercent": 4.3206, "annualisedPercent": null },
     "gross": { "status": "Ok", "returnPercent": 4.3780, "annualisedPercent": null }
   },
+  "months": [
+    {
+      "month": "2026-04", "from": "2026-04-03", "to": "2026-04-30", "dayCount": 28, "through": "2026-04-30",
+      "endValue": 119560.00, "moneyIn": 130500.00, "moneyOut": 15132.00, "advisoryFees": 0.00, "approximate": true,
+      "net": { "returnPercent": 3.6922, "toDatePercent": 3.6922 },
+      "gross": { "returnPercent": 3.6922, "toDatePercent": 3.6922 }
+    },
+    {
+      "month": "2026-05", "from": "2026-05-01", "to": "2026-05-05", "dayCount": 5, "through": "2026-05-05",
+      "endValue": 120369.80, "moneyIn": 0.00, "moneyOut": 0.00, "advisoryFees": 66.20, "approximate": false,
+      "net": { "returnPercent": 0.6773, "toDatePercent": 4.3945 },
+      "gross": { "returnPercent": 0.7329, "toDatePercent": 4.4521 }
+    }
+  ],
   "flows": [
     { "date": "2026-04-03", "transactionId": "<T1>", "type": "TransferIn", "effect": "Flow", "amount": 100000.00, "instrumentId": null, "quantity": null, "valuedFrom": null },
     { "date": "2026-04-08", "transactionId": "<T3>", "type": "TransferIn", "effect": "Flow", "amount": 5000.00, "instrumentId": null, "quantity": null, "valuedFrom": null },
@@ -421,9 +436,9 @@ Where each rule lives:
     { "date": "2026-05-02", "transactionId": "<T8>", "type": "Fee", "effect": "AdvisoryFee", "amount": -66.20, "instrumentId": null, "quantity": null, "valuedFrom": null }
   ],
   "days": [
-    { "date": "2026-04-20", "value": 92250.00, "complete": false, "moneyIn": 0.00, "moneyOut": 10000.00, "advisoryFee": 0.00, "status": "Incomplete", "factor": null, "grossFactor": null, "index": null, "grossIndex": null },
-    { "date": "2026-04-21", "value": 117478.00, "complete": true, "moneyIn": 0.00, "moneyOut": 0.00, "advisoryFee": 0.00, "status": "Bridged", "factor": 0.9955074796, "grossFactor": 0.9955074796, "index": 1.0177252277, "grossIndex": 1.0177252277 },
-    { "date": "2026-05-02", "value": 119866.80, "complete": true, "moneyIn": 0.00, "moneyOut": 0.00, "advisoryFee": 66.20, "status": "Daily", "factor": 0.9994480251, "grossFactor": 1.0000000000, "index": 1.0395823786, "grossIndex": 1.0401565189 }
+    { "date": "2026-04-20", "value": 92250.00, "complete": false, "moneyIn": 0.00, "moneyOut": 10000.00, "advisoryFee": 0.00, "contributed": 115500.00, "status": "Incomplete", "factor": null, "grossFactor": null, "index": null, "grossIndex": null },
+    { "date": "2026-04-21", "value": 117478.00, "complete": true, "moneyIn": 0.00, "moneyOut": 0.00, "advisoryFee": 0.00, "contributed": 115500.00, "status": "Bridged", "factor": 0.9955074796, "grossFactor": 0.9955074796, "index": 1.0177252277, "grossIndex": 1.0177252277 },
+    { "date": "2026-05-02", "value": 119866.80, "complete": true, "moneyIn": 0.00, "moneyOut": 0.00, "advisoryFee": 66.20, "contributed": 115368.00, "status": "Daily", "factor": 0.9994480251, "grossFactor": 1.0000000000, "index": 1.0395823786, "grossIndex": 1.0401565189 }
   ]
 }
 ```
@@ -452,7 +467,7 @@ Where each rule lives:
 An External account:
 
 ```json
-{ "accountId": "<account publicId>", "currency": "NZD", "status": "NotCustodial", "from": null, "to": null, "flows": [], "days": [] }
+{ "accountId": "<account publicId>", "currency": "NZD", "status": "NotCustodial", "from": null, "to": null, "months": [], "flows": [], "days": [] }
 ```
 
 A date is a date with no zone ([api-design.md](../api-design.md) §2). A return is a percentage with 4 decimal places, as every rate of the API is a `…Percent`. A factor and an index have 10 decimal places. An amount has the decimals of its legs, up to 4; a stored total is rounded by account-valuation R15.
@@ -575,7 +590,7 @@ Each point was confirmed as recommended on 2026-12-05. The alternatives are kept
 Still open, not this slice:
 
 - The return of a Customer, the fold, and transfers between a Customer's own accounts: closed by [customer-performance.md](customer-performance.md) (accepted 2026-12-05)
-- The report, the return of each month, and what the report says about R12 (roadmap PF3)
+- The report, the return of each month, and what the report says about R12: closed by [performance-report.md](performance-report.md) (accepted 2026-12-06), R1–R3 and statement 7 of its R20
 - The pages, and the flows on the account chart (roadmap PF4)
 - External accounts for their closed days (roadmap §7)
 - A security flow valued when it is booked (point 17)
@@ -615,3 +630,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | R7: a transfer or a conversion between two Custodial accounts of a Customer is an internal movement to the Customer (note). §5: `LegEffect.Internal`, `LegEffects.ForCustomer`, `ReturnFlow`, and `AccountReturn.Compute` on folded inputs. §7: `CustomerPerformance` calls `AccountPerformance`. §2 Out and "Still open": the return of a Customer points there |
+| 2026-12-06 | [performance-report.md](performance-report.md) | R25, R26, §8.1: `months`, and `contributed` on each day. §5: `ReturnMonth`, `ReturnMonths`, `AccountReturn.Months`, `ReturnDayResult.Contributed`. §2 Out and "Still open": the report and the return of each month are that spec |
