@@ -3,6 +3,7 @@ import { useAppSelector } from "@/app/hooks";
 import { CheckField, Messages, Muted, Page, PageHeading, Section, SelectField, StatusBadge, type StatusTone, TextField } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { SelectItem } from "@/components/ui/select";
+import { type PeriodChoice, type PeriodDates, periodChoices, periodDates, periodLine } from "@/features/reports/performancePeriod";
 import {
   useGetCustomerTaxYearQuery,
   useGetExecutionQuery,
@@ -10,11 +11,29 @@ import {
   useGetReportsQuery,
   useRequestReportMutation,
 } from "@/features/reports/reportsApi";
+import { lastFinalDay } from "@/shared/time/days";
 import { isTaxYearClosed, reportableTaxYears, taxYearLabel } from "@/shared/time/taxYears";
 
 const customerTransactions = "customer-transactions";
 /** The reports whose form is one tax year: the FIF Report (C50) and the Tax Year Income Summary (C52). */
 const taxYearReports = ["customer-fif", "customer-income-summary"];
+/** The report whose form is the period form (C88). */
+const performanceReport = "customer-performance";
+
+/** C88: the period of a Performance Report run, as D116 writes it. */
+function periodSummary(parameters: Record<string, unknown> | undefined): string | null {
+  if (!parameters) {
+    return null;
+  }
+  const dates: PeriodDates = {
+    from: typeof parameters.from === "string" ? parameters.from : undefined,
+    to: typeof parameters.to === "string" ? parameters.to : undefined,
+  };
+  if (dates.from && dates.to) {
+    return `${dates.from} to ${dates.to}`;
+  }
+  return dates.from ? `From ${dates.from}` : dates.to ? null : "Since the first day";
+}
 
 /** The messages of a 400 problem body, or none. */
 function problemMessages(error: unknown): string[] {
@@ -49,6 +68,10 @@ export function ReportsPage() {
   const [includeClosedAccounts, setIncludeClosedAccounts] = useState(false);
   const [taxYears] = useState(() => reportableTaxYears());
   const [taxYear, setTaxYear] = useState(taxYears.length > 0 ? String(taxYears[0]) : "");
+  const [lastFinal] = useState(() => lastFinalDay());
+  const [period, setPeriod] = useState<PeriodChoice>("last-12-months");
+  const [periodFrom, setPeriodFrom] = useState("");
+  const [periodTo, setPeriodTo] = useState("");
   const [messages, setMessages] = useState<string[]>([]);
   const [queuedId, setQueuedId] = useState<string | null>(null);
   const [historyReportId, setHistoryReportId] = useState("");
@@ -68,7 +91,15 @@ export function ReportsPage() {
   const selected = reports.data?.find((item) => item.id === selectedId);
   const transactions = selected?.code === customerTransactions;
   const taxYearForm = selected !== undefined && taxYearReports.includes(selected.code);
-  const known = transactions || taxYearForm;
+  const periodForm = selected?.code === performanceReport;
+  const known = transactions || taxYearForm || periodForm;
+  const choosingDates = period === "choose-dates";
+  const dates: PeriodDates = choosingDates
+    ? { from: periodFrom || undefined, to: periodTo || undefined }
+    : periodDates(period, lastFinal);
+  const performanceReportIds = new Set(
+    reports.data?.filter((item) => item.code === performanceReport).map((item) => item.id) ?? [],
+  );
   const attempts = useRef(0);
   const refetchExecution = polled.refetch;
 
@@ -104,7 +135,9 @@ export function ReportsPage() {
         reportId: selected.id,
         parameters: taxYearForm
           ? { customerId: me.id, taxYear: Number(taxYear) }
-          : {
+          : periodForm
+            ? { customerId: me.id, ...dates }
+            : {
               customerId: me.id,
               from,
               to,
@@ -192,6 +225,44 @@ export function ReportsPage() {
                 : "Not closed yet: your adviser's firm can still add or correct transactions of this tax year, so a report made later can differ."}
             </Muted>
           ) : null}
+          {periodForm ? (
+            <>
+              <SelectField
+                id="report-period"
+                label="Period"
+                required
+                value={period}
+                onChange={(event) => setPeriod(event.target.value as PeriodChoice)}
+              >
+                {periodChoices.map((choice) => (
+                  <SelectItem key={choice.value} value={choice.value}>{choice.label}</SelectItem>
+                ))}
+              </SelectField>
+              {choosingDates ? (
+                <>
+                  <TextField
+                    id="report-period-from"
+                    label="From"
+                    type="date"
+                    required
+                    max={lastFinal}
+                    value={periodFrom}
+                    onChange={(event) => setPeriodFrom(event.target.value)}
+                  />
+                  <TextField
+                    id="report-period-to"
+                    label="To"
+                    type="date"
+                    required
+                    max={lastFinal}
+                    value={periodTo}
+                    onChange={(event) => setPeriodTo(event.target.value)}
+                  />
+                </>
+              ) : null}
+              {!choosingDates || (periodFrom && periodTo) ? <Muted>{periodLine(dates)}</Muted> : null}
+            </>
+          ) : null}
           {transactions ? (
             <>
               <TextField
@@ -249,6 +320,7 @@ export function ReportsPage() {
           {history.data?.items.map((item) => (
             <li key={item.id} className="flex items-center gap-2 text-sm">
               <StatusBadge status={item.status} tone={runTone(item.status)} />
+              {performanceReportIds.has(item.reportId) ? <span>{periodSummary(item.parameters)}</span> : null}
               {item.status === "Succeeded" ? (
                 <Button type="button" size="sm" variant="outline" onClick={() => void onDownload(item.id)}>
                   Download

@@ -12,6 +12,7 @@ export type ReportExecution = {
   reportId: string;
   status: string;
   created: string;
+  parameters?: Record<string, unknown>;
 };
 
 /** closed-tax-year R4: the close date on the tax year read; the portal reads nothing else of the answer (C60). */
