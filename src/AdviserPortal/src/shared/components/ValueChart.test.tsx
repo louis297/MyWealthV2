@@ -80,6 +80,16 @@ describe("ValueChart, the measures of the plot (CH1)", () => {
     expect(svg.querySelector("[data-slot=plot-text]")).toHaveAttribute("font-size", "12");
   });
 
+  it("gives its box the height of the plot and takes the SVG out of the flow, so that the drawn width never widens the page", () => {
+    const { container } = render(
+      <ValueChart title="Value over the last 90 days" currency="NZD" decimalPlaces={2} points={workedExample()} />,
+    );
+    const box = container.querySelector<HTMLElement>("[role=slider]")!;
+
+    expect(box.style.height).toBe("240px");
+    expect(container.querySelector("svg")).toHaveClass("absolute", "inset-0");
+  });
+
   it("draws at the measured width of its card's content", () => {
     measureAt(1048);
     const { svg } = chart(workedExample());
