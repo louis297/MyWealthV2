@@ -91,26 +91,49 @@ public sealed record AccountReturn(
             ? new TimeWeightedReturn(status, false, 0, 0, null, none, none)
             : new TimeWeightedReturn(
                 ReturnStatus.Ok, walk.BridgedDays > 0, walk.BridgedDays, walk.NoCapitalDays, walk.UnlinkedGain,
-                new ReturnFigure(Percent(walk.NetIndex), null),
-                new ReturnFigure(Percent(walk.GrossIndex), null));
+                Figure(walk.NetIndex, days.Count),
+                Figure(walk.GrossIndex, days.Count));
+
+        var startValue = openingComplete ? openingValue : (decimal?)null;
+        var endValue = days[^1].Complete ? days[^1].Total : null;
+
+        // R26: the legs that are external flows in the net or the gross figures, in the order they were booked.
+        var listed = legs
+            .Where(flow => LegEffects.IsExternal(flow.Effect, gross: true))
+            .OrderBy(flow => flow.BookedAt)
+            .ThenBy(flow => flow.TransactionId)
+            .ToList();
 
         return new AccountReturn(
             from,
             to,
             days.Count,
-            null,
-            null,
-            new ReturnAmounts(null, null, 0m, 0m, 0m, 0m, 0m, null, null),
+            startValue,
+            endValue,
+            AmountsOf(legs, startValue, endValue),
             timeWeighted,
             MoneyWeighted(openingValue, days, legs, refused, gross: false),
             MoneyWeighted(openingValue, days, legs, refused, gross: true),
             walk.Days,
-            legs);
+            listed);
     }
 
     /// <summary>R3: the day a period starts. When the opening value is 0 and <paramref name="from"/> has no money in, the
     /// first day from <paramref name="from"/> to <paramref name="to"/> that has money in; with no such day, <paramref name="from"/>.</summary>
-    public static DateOnly PeriodStart(decimal openingValue, DateOnly from, DateOnly to, IReadOnlyList<ReturnFlow> flows) => from;
+    public static DateOnly PeriodStart(decimal openingValue, DateOnly from, DateOnly to, IReadOnlyList<ReturnFlow> flows)
+    {
+        ArgumentNullException.ThrowIfNull(flows);
+        if (openingValue != 0m)
+        {
+            return from;
+        }
+
+        var funded = flows
+            .Where(flow => flow.Date >= from && flow.Date <= to && LegEffects.IsExternal(flow.Effect, gross: false) && (flow.Amount ?? flow.Quantity) > 0m)
+            .Select(flow => (DateOnly?)flow.Date)
+            .Min();
+        return funded ?? from;
+    }
 
     /// <summary>Decimal places of a factor and an index (R14, R16).</summary>
     public const int FactorDecimalPlaces = 10;
@@ -217,9 +240,48 @@ public sealed record AccountReturn(
 
         var g = MoneyWeightedRate.Solve(openingValue, flows, days[^1].Total!.Value, days.Count);
         return g is { } rate
-            ? new MoneyWeightedFigure(ReturnStatus.Ok, PercentOf(Math.Pow(rate, days.Count)), null)
+            ? new MoneyWeightedFigure(
+                ReturnStatus.Ok,
+                PercentOf(Math.Pow(rate, days.Count)),
+                days.Count > DaysInAYear ? PercentOf(Math.Pow(rate, DaysInAYear)) : null)
             : new MoneyWeightedFigure(ReturnStatus.NoSolution, null, null);
     }
+
+    /// <summary>R22: a return is annualised only for a period of more than one year of 365 days.</summary>
+    public const int DaysInAYear = 365;
+
+    /// <summary>R16, R22: the time-weighted return of an index, and annualised when the period is longer than a year.</summary>
+    private static ReturnFigure Figure(decimal index, int dayCount) =>
+        new(
+            Percent(index),
+            dayCount > DaysInAYear ? PercentOf(Math.Pow((double)index, (double)DaysInAYear / dayCount)) : null);
+
+    /// <summary>
+    /// R23: the amounts as positive sums. Money in and out are the external flows of the net figures by sign, so a flow
+    /// and its Reversal are both counted; every other sum is signed, so a reversed leg lowers it. Money in and out
+    /// need every flow valued, and the gain needs both ends too.
+    /// </summary>
+    private static ReturnAmounts AmountsOf(IReadOnlyList<ReturnFlow> legs, decimal? startValue, decimal? endValue)
+    {
+        var moneyIn = Sum(legs, gross: false, inflow: true);
+        var moneyOut = Sum(legs, gross: false, inflow: false);
+        var withholdingTax = -legs.Where(flow => flow.Effect == LegEffect.WithholdingTax && flow.Amount < 0m).Sum(flow => flow.Amount!.Value);
+        var advisoryFees = -Signed(legs, LegEffect.AdvisoryFee);
+        var gain = endValue - startValue - moneyIn + moneyOut;
+        return new ReturnAmounts(
+            moneyIn,
+            moneyOut,
+            withholdingTax,
+            advisoryFees,
+            -Signed(legs, LegEffect.TradeFee),
+            Signed(legs, LegEffect.Income),
+            -Signed(legs, LegEffect.ForeignTax),
+            gain,
+            gain + advisoryFees);
+    }
+
+    private static decimal Signed(IEnumerable<ReturnFlow> legs, LegEffect effect) =>
+        legs.Where(flow => flow.Effect == effect).Sum(flow => flow.Amount ?? 0m);
 
     private static decimal PercentOf(double growth) =>
         decimal.Round((decimal)((growth - 1d) * 100d), PercentDecimalPlaces, MidpointRounding.AwayFromZero);
