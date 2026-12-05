@@ -12,6 +12,7 @@ related:
   - fif-roadmap.md
   - ledger-replay-roadmap.md
   - adviser-portal-interface-roadmap.md
+  - ../features/account-performance.md
   - ../features/account-valuation.md
   - ../features/valuation-run.md
   - ../features/valuation-history.md
@@ -243,6 +244,7 @@ For one account. PF1 writes this as a rule; the questions in the last column dec
 - **Also decide:** the first day of an account whose period starts before it was created (recommended: the period starts at the first stored day, and the answer names the day it used); a period that ends after `valuedThrough` (recommended: refused, as the funds under management series refuses a day after the last final day); the longest period and whether the days are always returned; a day with no capital (the value of the day before and the money in are both 0: the day has no return and is not linked); a flow that cannot be valued (Q5); the rounding of a factor and of a percentage; how the money-weighted rate is solved and what is answered when it has no solution (Q13); whether an External account answers 400 or an empty result.
 - **Amends:** account-valuation (R6 and "Still open": income earned but not posted is answered by Q8), valuation-run (R25: a third reader of the stored rows), advisory-fee-collection (R32: a reader that does tell the fee from other cash), accounts (the read under the Account), api-design (the catalog).
 - **Worked example:** one account over about 40 days across a month end, with a deposit, a withdrawal, a buy with a trade fee, a dividend with RWT, an advisory fee collection, an in-kind transfer in, a reversed deposit, a run of incomplete days and a day with no capital.
+- **Spec:** [account-performance.md](../features/account-performance.md) (`review`, 2026-12-05; not a build contract). It proposes two refinements of the answers of §8: a period that holds a flow with no value has no return, where Q5 treated the day as incomplete, because a bridge across the day still needs the amount of the flow (its point 4); and the money-weighted return counts money in from the start of its day and money out from the end, as Q3 does, where Q13 said "each flow on its own day" (its point 9). It also starts a period at the first day with money in when nothing was there before (its point 10). Its worked example is its §1.1. Its eighteen points wait for an answer.
 
 ### PF2. The return of a Customer
 
@@ -326,7 +328,7 @@ Each step depends only on earlier steps.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
-| 1 | PF1 the return of an account | "Which movements are external flows, and gross or net of fees" (valuation-roadmap §6); "Gross and net of fees in a return" (advisory-fee-roadmap §6); "Income earned but not posted" (account-valuation "Still open") | — | not opened |
+| 1 | PF1 the return of an account | "Which movements are external flows, and gross or net of fees" (valuation-roadmap §6); "Gross and net of fees in a return" (advisory-fee-roadmap §6); "Income earned but not posted" (account-valuation "Still open") | [account-performance](../features/account-performance.md) | opened 2026-12-05; spec in `review` |
 | 2 | PF2 the return of a Customer | — | — | not opened |
 | 3 | PF3 the performance report | "Which charts the performance report draws, where its tables of figures go, and the measures of its charts" (chart look "Still open") | — | not opened |
 | 4 | PF4 pages | "The deposits, withdrawals and transfers of the period on the account chart" (chart look "Still open") | — | not opened |
@@ -356,7 +358,7 @@ When step 3 here has landed, step 5 of [future-plans.md](../future-plans.md) §1
 
 ## 11. Sources
 
-Found on 2026-12-05. S1 and S2 are the primary sources and were not read in full for this plan; the summary in §2 comes from S3, from S4 and from the common description of the methods. PF1 reads S1 and S2 for Q3, Q6, Q9, Q11 and Q12 and cites the provisions. PF3 reads the regulations S4 names.
+Found on 2026-12-05. S1 and S2 are the primary sources and were not read in full for this plan; the summary in §2 comes from S3, from S4 and from the common description of the methods. PF1 read S1 and S2 for Q3, Q6, Q9, Q11 and Q12 on 2026-12-05 and cites the provisions in its rules. PF3 reads the regulations S4 names.
 
 | Code | Source |
 | --- | --- |
