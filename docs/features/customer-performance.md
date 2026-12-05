@@ -41,7 +41,7 @@ The **performance of a Customer** is a read that gives, for all Custodial accoun
 
 New: route `GET /users/customers/{id}/performance`; `LegEffect` value `Internal` with the Domain rule `LegEffects.ForCustomer`, and `FxFold.ValueOf`; Application services `FoldedDays` and `CustomerPerformance` and the query `GetCustomerPerformance`. No script, table, permission, problem code, domain event, `TransactionType`, port, job or setting. No portal page, no BFF change and no simulator change.
 
-**Status is `accepted` (2026-12-05).** It is a build contract. The fifteen points of §11 were confirmed as recommended on 2026-12-05.
+**Status is `accepted` (2026-12-05), landed 2026-12-05.** It is a build contract. The fifteen points of §11 were confirmed as recommended on 2026-12-05. Where the code and its tests are: §13.
 
 ---
 
@@ -599,6 +599,16 @@ Each point was confirmed as recommended on 2026-12-05. The alternatives are kept
 - **A leg booked before the first day of its account** counts on that first day (account-performance R6). For the Customer it is in the period only when that day is. No flow of the platform books one.
 - **The advisory fee is charged per account, in the account's currency**, so the fee of a Customer is folded leg by leg at the rate of the collection day, not at the rates of the days it accrued on.
 
+### Found while building, not changed here
+
+- **The figures of §1.1 were worked out again from the table of days and the flows, by a script apart from the code**, before the tests were written. Every factor, index, return and amount is as written, the accounts beside the total too.
+- **`AccountFlows` now names the type it read each leg by** (`ReturnFlow.BasisType`: the original's for a Reversal, account-performance R8), so that `LegEffects.ForCustomer` can tell the Reversal of a conversion. §7 says `AccountFlows` does not change; this is the one field it adds, and the answer of an account does not change.
+- **`FoldedDays` reads the rate rows of each currency of the accounts, not only of the currencies stored on a day**, so that a leg can be folded on a day that has no stored total in its currency (`FoldedDayRange.LineOn`). The funds under management series reads more rows and answers as before.
+- **Money in and money out are both `null` when one external flow has no value**, also when the flow with no value is money in: account-performance R23 needs every flow valued for either sum, and R17 here keeps that rule. The other sums of R17 are `null` only when one of their own legs has no value.
+- **A deposit with no value still starts a period** (R5): the first day with money in is read by the sign of the leg's amount in the Account's currency.
+- **The legs of each account are read twice**: once for the Customer's figures and once by `AccountPerformance` for its entry (R18). Both are reads of one account by its indexes; nothing was timed on the rich seed.
+- **The functional tests book the worked example on External accounts and then make them Custodial**, as the account tests do: T3 is a conversion between External accounts with both amounts as on a statement. T8 is booked five minutes after T7, so that the order of the two fees in `flows` does not rest on their Transaction ids.
+
 Still open, not this slice:
 
 - The report, the return of each month, and what the report says about the currency and about what is not counted (roadmap PF3)
@@ -618,15 +628,18 @@ Made when this spec was accepted (2026-12-05):
 
 ---
 
-## 13. Suggested commits
+## 13. Where it lives
 
-Removed when the slice lands. Each line is one behaviour: a red commit, then a green commit, plus a refactor commit when it changes files. The tree compiles after every commit.
+The slice landed in eight behaviours, each a failing-tests commit and then its code, in the order of the suggested commits it replaces; the fourth, the move of the fold, was a refactor in one commit.
 
-1. Domain: `LegEffect.Internal` and `LegEffects.ForCustomer` (R11)
-2. Domain: `FxFold.ValueOf`, the value of a leg and a leg with no value (R12, R13)
-3. Domain: `AccountReturn.Compute` with a leg that has no value in a sum, and §1.1 on the folded inputs (R14, R15, R17)
-4. Application: `FoldedDays`, the handler of `GetFundsUnderManagement` moved onto it. A refactor covered by the green series tests, so one commit and no red
-5. Application: `CustomerPerformance` for the accounts, the expected days, the first day, `valuedThrough`, the period and the value of each day (R2–R9)
-6. Application: the legs of a Customer, internal movements and the fold of each leg, through the flows that write them (R10–R13)
-7. Application and HTTP: the return of each account, `GetCustomerPerformance` and the route, §1.1 on the route (R14–R23)
-8. Access: the roles, the 404s and the two-tenant fixture (R1)
+| Part | Code | Tests |
+| --- | --- | --- |
+| What a leg is to a Customer (R11) | `src/Domain/Performance/LegEffect.cs`, `LegEffects.cs` (`ForCustomer`) | `tests/Domain.UnitTests/Performance/LegEffectsForCustomerTests.cs` |
+| The value of a leg (R12, R13) | `src/Domain/Valuations/FxFold.cs` (`ValueOf`) | `tests/Domain.UnitTests/Valuations/FxFoldValueOfTests.cs` |
+| The calculation on the folded inputs and a leg with no value (R14, R15, R17) | `src/Domain/Performance/AccountReturn.cs`, `ReturnInputs.cs` | `CustomerReturnTests`, `AccountReturnNoValueTests`, with the folded data of §1.1 in `CustomerExample` |
+| The folded days of a set of Custodial accounts (R6, R7) | `src/Application/Valuations/FoldedDays.cs`; `GetFundsUnderManagement` calls it | The funds under management tests in `tests/Application.FunctionalTests/NetWorth/`, unchanged |
+| The accounts, the days, the period and the legs of a Customer (R2–R13), the return of each account (R18) | `src/Application/Performance/CustomerPerformance.cs`; `AccountFlows` names the type of each leg | `CustomerPerformanceAccountsTests`, `CustomerFlowsTests`, with `CustomerPerformanceDb` |
+| The read (R19–R23) | `src/Application/Performance/CustomerPerformanceDto.cs`, `PerformanceDtos.cs`, `Queries/GetCustomerPerformance/`; the route in `src/Web/Endpoints/Customers.cs` | `GetCustomerPerformanceTests`, with §1.1 written by `CustomerPerformanceWorld` |
+| Access (R1) | `AccountScope.ReadableCustomerAsync`, unchanged | `GetCustomerPerformanceAccessTests` |
+
+The access tests passed on their first run, because the read already finds the Customer by `AccountScope.ReadableCustomerAsync`; with an unscoped lookup in its place, the three 404 tests failed.
