@@ -42,7 +42,7 @@ It has three parts. The two performance reads gain the **return of each month** 
 
 New: fields `months` and, on each day, `contributed` on `GET /accounts/{id}/performance` and `GET /users/customers/{id}/performance`; Domain value `ReturnMonth` and function `ReturnMonths.Of`; catalog report `customer-performance` (script `0073_performance_report.sql`, one row); Application types `CustomerPerformanceBinder`, `CustomerPerformanceReport`, `CustomerPerformancePdf`, `CustomerPerformanceReportGenerator`, `ReportChart` and `ReportChartTicks`; a period check on `CustomerPerformance` that the request calls; a branch in `RequestReport`; the sixth grant of the demo seed and of `TestSeed`; a form in each portal. No route, table, permission, problem code, domain event, `TransactionType`, port, job or setting. No write to the ledger. No simulator change.
 
-**Status is `accepted` (2026-12-06).** It is a build contract. The twenty-four points of §11 were confirmed as recommended on 2026-12-06 and are written into the rules. The changes to the docs listed in §12 were made when it was accepted. Regulations 210 and 211 were not read when it was accepted; that stays open (§11).
+**Status is `accepted` (2026-12-06), landed 2026-12-06.** It is a build contract. Where the code and its tests are: §13. The twenty-four points of §11 were confirmed as recommended on 2026-12-06 and are written into the rules. The changes to the docs listed in §12 were made when it was accepted. Regulations 210 and 211 were not read when it was accepted; that stays open (§11).
 
 The measures of §4.6 were looked at on a page before they were written (roadmap PF3, "Worked example"): a throwaway program drew the first page of §1.1, and the same page for a made-up year, with QuestPDF 2026.9.1, in both orientations. What it showed is in §11, "Found on the page". The program is not in the repository.
 
@@ -590,6 +590,19 @@ Looked at on 2026-12-05, in a throwaway program outside the repository: the firs
 - **The colours of the report's chart are written in C#** as the light values of chart look "Colours", because the builder cannot read `index.css` (chart look, point 9). `--chart-ref` is not yet a token of the portal.
 - **The portal's tick rules and the builder's are two pieces of code**, kept in step by one table of worked cases. A change of a rule in the chart look changes both and both tests.
 
+### Found while building, not changed here
+
+- **The download of a Customer report read every snapshot as the Customer Transactions Report's.** For an Adviser or a Customer, `GET /reports/executions/{id}/download` bound the snapshot with that report's binder, which refuses a snapshot with no `to`, so it answered 404 for this report, and for the FIF report and the income summary too. It now reads `customerId` from the snapshot as the reads of an execution do (R7). The download by a TenantAdmin did not read the snapshot and was not affected.
+- **The read refuses a period on `From` or `To`, the request on `from` or `to`** (R11, customer-performance §8.2). `CustomerPerformance.PeriodAsync` gives the refusal as data, the field and the message, and each caller raises it on its own key.
+- **The nine rate rows of §1.1 fold a Saturday and a Sunday with the row of the Friday before.** The unit fixture of the report folds so. The functional world of customer-performance §1.1 stores a row for every day, so the PDF made from it lists thirteen rows, the rows of the four days of the weekends among them.
+- **The first page holds the header, the two tables and the three charts only when the header is in two columns and the two tables are side by side.** With the tables of section 1 across the page, charts 2 and 3 moved to the second page whole. The layout is the PDF's; the content does not change.
+- **The sentence of R35 starts with the sentence of a status**, so it reads "No return is charted: No return is given: …". It is printed as written.
+- **A value axis of money that starts at 0 labels its lowest tick "0K"** when the other labels are in thousands, as the portal's rule does for the same values (chart look "The value axis").
+- **The label of a month with its year can be the one that is not drawn** (R34): in a year from December, "Jan 2026" is too close to "Dec 2025" and no slot carries 2026. Section 3 names every month with its year.
+- **A cash leg has an empty cell for the instrument and the quantity in section 5.** R17's "never an empty cell" is about a figure the read gives as `null`; a cash leg has no instrument at all.
+- **The Customer Portal showed no parameters in its History.** C88 adds the period of a Performance Report run there; the other reports are shown as before.
+- **The PDF was looked at for §1.1 and for a made-up year** of monthly deposits, a withdrawal and three incomplete days, built from the unit fixture, printed to images at 70, 110 and 220 dots per inch. A rich-seed Customer was not looked at: that needs a running AppHost.
+
 Still open, not this slice:
 
 - Regulations 210 and 211, read by a person, before a firm uses this report as the report they ask for
@@ -628,25 +641,27 @@ Each doc was changed in place when this spec was accepted (2026-12-06).
 
 ---
 
-## 13. Suggested commits
+## 13. Where it lives
 
-Removed when the slice lands. Each line is one behaviour: a red commit, then a green commit, plus a refactor commit when it changes files. The tree compiles after every commit.
+The slice landed in fifteen behaviours, in the order of the suggested commits it replaces: each a failing-tests commit and then its code, except the ninth, the move of the period onto `PeriodAsync`, a refactor in one commit. The access tests found the download of R7 broken, and its fix is a commit of its own.
 
-1. Domain: `ReturnMonths.Of` and the months of a result (R1–R3)
-2. Domain: `Contributed` on each day (R4)
-3. Application and HTTP: `months` and `days[].contributed` on the two reads (R5)
-4. Application: `ReportChartTicks`, with the worked cases of the chart look (R30)
-5. Application: `ReportChart.Line`: the plot, the stretches and the markers, the reference line, the end labels, the legend (R29, R31–R33, R36)
-6. Application: `ReportChart.Bars` (R34)
-7. Database and seeds: script `0073` and the sixth grant (R6, R39)
-8. Application: `CustomerPerformanceBinder` (R9, R10)
-9. Application: `CustomerPerformance.PeriodAsync`, `ForPeriodAsync` moved onto it. A refactor covered by the green tests of the read, so one commit and no red
-10. Application and HTTP: the branch in `RequestReport` with the checks against the Customer, and no schedule (R7, R8, R11)
-11. Application: `CustomerPerformanceReport.Build`, the content of §1.1 (R16–R28, R35)
-12. Application: `CustomerPerformancePdf` and the generator, the PDF of §1.1 (R12–R15)
-13. Access: the roles, the 404s and the two-tenant fixture (R7)
-14. Adviser Portal: the period form and the History summary (R37)
-15. Customer Portal: the period form (R38)
+| Part | Code | Tests |
+| --- | --- | --- |
+| The months and the contributed value (R1–R4) | `src/Domain/Performance/ReturnMonth.cs` (`ReturnMonths.Of`), `AccountReturn.cs` (`Months`, `ReturnDayResult.Contributed`) | `tests/Domain.UnitTests/Performance/ReturnMonthsTests.cs`, `ContributedTests.cs` |
+| The two reads (R5) | `src/Application/Performance/PerformanceDtos.cs` (`Months`), `AccountPerformanceDto.cs` (`ReturnMonthDto`), `CustomerPerformanceDto.cs` | `GetAccountPerformanceTests`, `GetCustomerPerformanceTests`, with `PerformanceMonths` |
+| The ticks (R30) | `src/Application/Reports/Charts/ReportChartTicks.cs` | `tests/Application.UnitTests/Reports/Charts/ReportChartTicksTests.cs` |
+| The charts (R29, R31–R36) | `src/Application/Reports/Charts/ReportChart.cs`, `ReportChartInputs.cs` | `ReportChartLineTests`, `ReportChartBarsTests`, reading the SVG with `ChartSvg` |
+| The catalog row and the grants (R6, R39) | `database/schema/0073_performance_report.sql`; `DemoCatalog.ReportCodes` | `ReportsSchemaTests`, `TestSeedReportsTests`, `DemoTenantSeedTests`; the catalog lists of the functional tests |
+| The parameters (R9, R10) | `src/Application/Reports/CustomerPerformanceBinder.cs` | `CustomerPerformanceBinderTests` |
+| The period against the Customer (R11) | `CustomerPerformance.PeriodAsync`, which `ForPeriodAsync` starts from; `CustomerPerformanceBinder.EnsurePeriod` | The performance tests, unchanged, and `RequestCustomerPerformanceTests` |
+| The request (R7, R8, R11) | The branch of `RequestReport`; the schedules unchanged | `RequestCustomerPerformanceTests` |
+| The content (R14, R16–R28, R32–R35) | `src/Application/Reports/CustomerPerformanceReport.cs`, `CustomerPerformanceContent.cs` | `CustomerPerformanceReportTests`, with §1.1 in `PerformanceReportFixture` from `CustomerExample` |
+| The PDF and the generation (R12–R15, R29) | `CustomerPerformancePdf.cs`, `CustomerPerformanceReportGenerator.cs`, registered in `src/Infrastructure/DependencyInjection.cs` | `CustomerPerformancePdfTests`, `GenerateCustomerPerformanceTests` |
+| Access (R7) | The scope check of every Customer report; `DownloadReportResult` reads `customerId` from the snapshot | `RequestCustomerPerformanceAccessTests` |
+| Adviser Portal (R37, D116) | `src/AdviserPortal/src/features/reports/CustomerPerformanceGenerate.tsx`, `performancePeriod.ts`, `reportLabels.ts` (`parametersSummary`); `shared/time/days.ts` (`addMonths`, `lastOfMonth`) | `performancePeriod.test.ts`, `reportLabels.test.ts`, `CustomerDetailPage.test.tsx` (D116) |
+| Customer Portal (R38, C88) | `src/CustomerPortal/src/features/reports/ReportsPage.tsx`, `performancePeriod.ts`; `shared/time/days.ts` | `performancePeriod.test.ts`, `portal.test.tsx` (C88) |
+
+The access tests of the roles, the 404s and the 403 passed on their first run, through the scope check every Customer report uses; the download by an assigned Adviser failed, and is the red of the fix.
 
 ---
 
