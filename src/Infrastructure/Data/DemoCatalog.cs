@@ -24,8 +24,11 @@ public static class DemoCatalog
 
     public const string CustomerIncomeSummaryReportCode = "customer-income-summary";
 
+    public const string CustomerPerformanceReportCode = "customer-performance";
+
     public static IReadOnlyList<string> ReportCodes { get; } =
-        [CustomerTransactionsReportCode, AdviserBalancesReportCode, BankReconciliationReportCode, CustomerFifReportCode, CustomerIncomeSummaryReportCode];
+        [CustomerTransactionsReportCode, AdviserBalancesReportCode, BankReconciliationReportCode, CustomerFifReportCode, CustomerIncomeSummaryReportCode,
+            CustomerPerformanceReportCode];
 
     /// <summary>Instrument-tax-attributes §5.1: the tax year of every row the seeds write.</summary>
     public const int TaxYear = 2027;

@@ -97,7 +97,18 @@ public class GetReportCatalogTests : TestBase
             income.GetProperty("allowedTriggers").EnumerateArray().Select(trigger => trigger.GetString())
                 .ShouldBe(["manual"]);
 
-            var customer = items[4];
+            // Performance-report R6.
+            var performance = items[4];
+            performance.GetProperty("id").GetGuid().ShouldBe(Guid.Parse("2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66"));
+            performance.GetProperty("name").GetString().ShouldBe("Performance Report");
+            performance.GetProperty("function").GetString().ShouldBe(
+                "The returns of one customer over a period of days: the time-weighted and the money-weighted return of the accounts held on the platform, together and one by one, after and before the advisory fee, with charts.");
+            performance.GetProperty("scope").GetString().ShouldBe("Customer");
+            performance.GetProperty("isActive").GetBoolean().ShouldBeTrue();
+            performance.GetProperty("allowedTriggers").EnumerateArray().Select(trigger => trigger.GetString())
+                .ShouldBe(["manual"]);
+
+            var customer = items[5];
             customer.GetProperty("id").GetGuid().ShouldBe(CustomerTransactionsId);
             customer.GetProperty("isActive").GetBoolean().ShouldBeFalse();
             customer.GetProperty("scope").GetString().ShouldBe("Customer");
