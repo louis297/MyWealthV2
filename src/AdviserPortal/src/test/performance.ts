@@ -1,4 +1,9 @@
-import type { AccountPerformance, PerformanceDay } from "@/features/performance/performanceApi";
+import type {
+  AccountPerformance,
+  CustomerPerformance,
+  CustomerPerformanceDay,
+  PerformanceDay,
+} from "@/features/performance/performanceApi";
 
 // account-performance §1.1 and §8.1: the worked example of a Custodial account in NZD, created on 2026-04-01 and
 // valued through 2026-05-05. The answer of `GET /accounts/{id}/performance` with every one of its 33 days.
@@ -189,5 +194,224 @@ export function openingIncompletePerformance(): AccountPerformance {
     days: exampleDays()
       .filter((day) => day.date >= "2026-04-21")
       .map((day) => ({ ...day, contributed: null, index: null, grossIndex: null })),
+  };
+}
+
+// customer-performance §1.1 and §8.1: a Customer with N1 in NZD and U1 in USD at a Tenant whose reporting currency is
+// NZD, valued through 2026-07-05. The answer of `GET /users/customers/{id}/performance` with every one of its 21 days.
+
+export const exampleN1 = "a1a1a1a1-0000-4000-8000-000000000011";
+export const exampleU1 = "a1a1a1a1-0000-4000-8000-000000000021";
+
+/** date, N1 stored, U1 stored, rate of the day or null when too old, value, money in, money out, fee, contributed, status, index, gross index. */
+type CustomerRow = [string, number, number | null, number | null, number, number, number, number, number, PerformanceDay["status"], number | null, number | null];
+
+const customerRows: CustomerRow[] = [
+  ["2026-06-15", 60000, null, null, 60000, 60000, 0, 0, 60000, "Daily", 1, 1],
+  ["2026-06-16", 59970, null, null, 59970, 0, 0, 0, 60000, "Daily", 0.9995, 0.9995],
+  ["2026-06-17", 60170, 0, 1.715, 60170, 0, 0, 0, 60000, "Daily", 1.0028333333, 1.0028333333],
+  ["2026-06-18", 43070, 9860, 1.72, 60029.2, 0, 0, 0, 60000, "Daily", 1.0004866666, 1.0004866666],
+  ["2026-06-19", 43270, 9850, 1.725, 60261.25, 0, 0, 0, 60000, "Daily", 1.0043541666, 1.0043541666],
+  ["2026-06-20", 43270, 9850, 1.725, 60261.25, 0, 0, 0, 60000, "Daily", 1.0043541666, 1.0043541666],
+  ["2026-06-21", 43270, 9850, 1.725, 60261.25, 0, 0, 0, 60000, "Daily", 1.0043541666, 1.0043541666],
+  ["2026-06-22", 43370, 11900, 1.73, 63957, 3460, 0, 0, 63460, "Daily", 1.0080699834, 1.0080699834],
+  ["2026-06-23", 43170, 11825, 1.728, 63603.6, 0, 0, 0, 63460, "Daily", 1.0024998045, 1.0024998045],
+  ["2026-06-24", 43470, 11950, 1.732, 64167.4, 0, 0, 0, 63460, "Daily", 1.0113862416, 1.0113862416],
+  ["2026-06-25", 43570, 12000, 1.732, 64354, 0, 0, 0, 63460, "Daily", 1.0143273717, 1.0143273717],
+  ["2026-06-26", 43370, 11975, 1.732, 64110.7, 0, 0, 0, 63460, "Daily", 1.0104925541, 1.0104925541],
+  ["2026-06-27", 43370, 11975, 1.732, 64110.7, 0, 0, 0, 63460, "Daily", 1.0104925541, 1.0104925541],
+  ["2026-06-28", 43370, 11975, 1.732, 64110.7, 0, 0, 0, 63460, "Daily", 1.0104925541, 1.0104925541],
+  ["2026-06-29", 38470, 12050, null, 38470, 0, 5000, 0, 58460, "Incomplete", null, null],
+  ["2026-06-30", 38670, 12025, null, 38670, 0, 0, 0, 58460, "Incomplete", null, null],
+  ["2026-07-01", 38770, 12100, 1.74, 59824, 0, 0, 0, 58460, "Bridged", 1.0223519744, 1.0223519744],
+  ["2026-07-02", 38552.25, 12045.76, 1.735, 59451.64, 0, 0, 25.11, 58460, "Daily", 1.0159885921, 1.0164177052],
+  ["2026-07-03", 38852.25, 12145.76, 1.738, 59961.58, 0, 0, 0, 58460, "Daily", 1.0247031241, 1.0251359179],
+  ["2026-07-04", 38852.25, 12145.76, 1.738, 59961.58, 0, 0, 0, 58460, "Daily", 1.0247031241, 1.0251359179],
+  ["2026-07-05", 38852.25, 12145.76, 1.738, 59961.58, 0, 0, 0, 58460, "Daily", 1.0247031241, 1.0251359179],
+];
+
+export function exampleCustomerDays(): CustomerPerformanceDay[] {
+  return customerRows.map(
+    ([date, n1, u1, rate, value, moneyIn, moneyOut, advisoryFee, contributed, status, index, grossIndex]) => {
+      const currencies: CustomerPerformanceDay["currencies"] = [
+        { currency: "NZD", total: n1, status: "Folded", fx: null, value: n1 },
+      ];
+      if (u1 !== null) {
+        currencies.push(
+          rate === null
+            ? { currency: "USD", total: u1, status: "StaleRate", fx: { rate: 1.732, date: "2026-06-24", source: "Frankfurter" }, value: null }
+            : { currency: "USD", total: u1, status: "Folded", fx: { rate, date, source: "Frankfurter" }, value: Math.round(u1 * rate * 100) / 100 },
+        );
+      }
+      return {
+        date,
+        value,
+        complete: status !== "Incomplete",
+        accounts: u1 === null ? 1 : 2,
+        incompleteAccounts: 0,
+        missingAccounts: 0,
+        currencies,
+        moneyIn,
+        moneyOut,
+        advisoryFee,
+        contributed,
+        status,
+        factor: null,
+        grossFactor: null,
+        index,
+        grossIndex,
+      };
+    },
+  );
+}
+
+const noAnnual = { annualisedPercent: null };
+
+/** `GET /users/customers/{id}/performance` of §8.1 with no parameter, with every day of §1.1. */
+export function exampleCustomerPerformance(customerId: string): CustomerPerformance {
+  const flowOf = (
+    date: string,
+    accountId: string,
+    type: string,
+    effect: CustomerPerformance["flows"][number]["effect"],
+    currency: string,
+    amount: number,
+    value: number,
+  ) => ({
+    date,
+    transactionId: `7e7e7e7e-0000-4000-8000-${date.replaceAll("-", "").padStart(12, "0")}`,
+    accountId,
+    type,
+    effect,
+    currency,
+    amount,
+    value,
+    instrumentId: null,
+    quantity: null,
+    valuedFrom: null,
+  });
+  return {
+    customerId,
+    currency: "NZD",
+    status: "Ok",
+    from: "2026-06-15",
+    to: "2026-07-05",
+    dayCount: 21,
+    firstDay: "2026-06-15",
+    valuedThrough: "2026-07-05",
+    startValue: 0,
+    endValue: 59961.58,
+    amounts: {
+      moneyIn: 63460,
+      moneyOut: 5000,
+      withholdingTax: 0,
+      advisoryFees: 25.11,
+      tradeFees: 47.25,
+      income: 0,
+      foreignTax: 0,
+      gain: 1501.58,
+      gainBeforeAdvisoryFees: 1526.69,
+    },
+    timeWeighted: {
+      status: "Ok",
+      approximate: true,
+      bridgedDays: 2,
+      noCapitalDays: 0,
+      unlinkedGain: 0,
+      net: { returnPercent: 2.4703, ...noAnnual },
+      gross: { returnPercent: 2.5136, ...noAnnual },
+    },
+    moneyWeighted: {
+      net: { status: "Ok", returnPercent: 2.4664, ...noAnnual },
+      gross: { status: "Ok", returnPercent: 2.5078, ...noAnnual },
+    },
+    months: [
+      {
+        month: "2026-06",
+        from: "2026-06-15",
+        to: "2026-06-30",
+        dayCount: 16,
+        through: "2026-06-28",
+        endValue: null,
+        moneyIn: 63460,
+        moneyOut: 5000,
+        advisoryFees: 0,
+        approximate: true,
+        net: { returnPercent: 1.0493, toDatePercent: 1.0493 },
+        gross: { returnPercent: 1.0493, toDatePercent: 1.0493 },
+      },
+      {
+        month: "2026-07",
+        from: "2026-07-01",
+        to: "2026-07-05",
+        dayCount: 5,
+        through: "2026-07-05",
+        endValue: 59961.58,
+        moneyIn: 0,
+        moneyOut: 0,
+        advisoryFees: 25.11,
+        approximate: true,
+        net: { returnPercent: 1.4063, toDatePercent: 2.4703 },
+        gross: { returnPercent: 1.4491, toDatePercent: 2.5136 },
+      },
+    ],
+    accounts: [
+      {
+        accountId: exampleN1,
+        currency: "NZD",
+        from: "2026-06-15",
+        to: "2026-07-05",
+        dayCount: 21,
+        startValue: 0,
+        endValue: 38852.25,
+        amounts: { moneyIn: 60000, moneyOut: 22000, withholdingTax: 0, advisoryFees: 17.75, tradeFees: 30, income: 0, foreignTax: 0, gain: 852.25, gainBeforeAdvisoryFees: 870 },
+        timeWeighted: {
+          status: "Ok",
+          approximate: false,
+          bridgedDays: 0,
+          noCapitalDays: 0,
+          unlinkedGain: 0,
+          net: { returnPercent: 2.0505, ...noAnnual },
+          gross: { returnPercent: 2.0975, ...noAnnual },
+        },
+        moneyWeighted: {
+          net: { status: "Ok", returnPercent: 1.9005, ...noAnnual },
+          gross: { status: "Ok", returnPercent: 1.9401, ...noAnnual },
+        },
+      },
+      {
+        accountId: exampleU1,
+        currency: "USD",
+        from: "2026-06-18",
+        to: "2026-07-05",
+        dayCount: 18,
+        startValue: 0,
+        endValue: 12145.76,
+        amounts: { moneyIn: 11860, moneyOut: 0, withholdingTax: 0, advisoryFees: 4.24, tradeFees: 10, income: 0, foreignTax: 0, gain: 285.76, gainBeforeAdvisoryFees: 290 },
+        timeWeighted: {
+          status: "Ok",
+          approximate: false,
+          bridgedDays: 0,
+          noCapitalDays: 0,
+          unlinkedGain: 0,
+          net: { returnPercent: 2.3919, ...noAnnual },
+          gross: { returnPercent: 2.428, ...noAnnual },
+        },
+        moneyWeighted: {
+          net: { status: "Ok", returnPercent: 2.5042, ...noAnnual },
+          gross: { status: "Ok", returnPercent: 2.5415, ...noAnnual },
+        },
+      },
+    ],
+    flows: [
+      flowOf("2026-06-15", exampleN1, "TransferIn", "Flow", "NZD", 60000, 60000),
+      flowOf("2026-06-18", exampleN1, "FxConversion", "Internal", "NZD", -17000, -17000),
+      flowOf("2026-06-18", exampleU1, "FxConversion", "Internal", "USD", 9860, 16959.2),
+      flowOf("2026-06-22", exampleU1, "TransferIn", "Flow", "USD", 2000, 3460),
+      flowOf("2026-06-29", exampleN1, "TransferOut", "Flow", "NZD", -5000, -5000),
+      flowOf("2026-07-02", exampleN1, "Fee", "AdvisoryFee", "NZD", -17.75, -17.75),
+      flowOf("2026-07-02", exampleU1, "Fee", "AdvisoryFee", "USD", -4.24, -7.36),
+    ],
+    days: exampleCustomerDays(),
   };
 }

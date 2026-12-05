@@ -1,5 +1,5 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen } from "@testing-library/react";
+import { render, screen, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -56,6 +56,17 @@ const routedAccount = {
   rowVersion: "AAAA",
 };
 
+const routedCustomer = {
+  id: "cccccccc-cccc-cccc-cccc-cccccccccccc",
+  tenantId: tenant.id,
+  adviserId: null,
+  name: "Jordan Lee",
+  email: "jordan@north.example",
+  status: "active",
+  rowVersion: "AAAA",
+  created: "2026-09-14T00:00:00+00:00",
+};
+
 function renderApp(me: CurrentUser, path: string) {
   const store = configureStore({
     reducer: {
@@ -80,6 +91,12 @@ function renderApp(me: CurrentUser, path: string) {
       });
     }
     // The account the form routes open: a 404 would replace the page heading with "Not found" and race the assertion.
+    if (url.endsWith(`/users/customers/${routedCustomer.id}`)) {
+      return new Response(JSON.stringify(routedCustomer), {
+        status: 200,
+        headers: { "Content-Type": "application/json" },
+      });
+    }
     if (url.endsWith("/accounts/eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee")) {
       return new Response(JSON.stringify(routedAccount), {
         status: 200,
@@ -126,6 +143,27 @@ describe("app routes", () => {
 
     expect(await screen.findByRole("heading", { name: "Forbidden" })).toBeInTheDocument();
     expect(screen.queryByText("customers")).not.toBeInTheDocument();
+  });
+
+  it.each([
+    ["a TenantAdmin", user()],
+    ["an Adviser", user({ role: "adviser", name: "Sam Reed", adviserId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" })],
+  ])("opens /customers/:id/performance on the tab Performance for %s (adviser-portal-performance RT14, RT20)", async (_who, me) => {
+    renderApp(me, `/customers/${routedCustomer.id}/performance`);
+
+    expect(await screen.findByRole("heading", { name: "Value and return" })).toBeInTheDocument();
+    const tabs = screen.getByRole("navigation", { name: "Customer pages" });
+    expect(within(tabs).getByRole("link", { name: "Performance" })).toHaveAttribute("aria-current", "page");
+  });
+
+  it("sends SystemAdmin on /customers/:id/performance to /forbidden (adviser-portal-performance RT20)", async () => {
+    renderApp(
+      user({ role: "systemAdmin", name: "System Admin", tenantId: null, tenantCode: null }),
+      `/customers/${routedCustomer.id}/performance`,
+    );
+
+    expect(await screen.findByRole("heading", { name: "Forbidden" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Value and return" })).not.toBeInTheDocument();
   });
 
   it("allows TenantAdmin on /advisers", async () => {
