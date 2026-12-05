@@ -2422,7 +2422,8 @@ describe("Customer Portal performance, the account page (customer-portal-perform
     open(() => json(body));
 
     const card = await yourReturn();
-    expect(rowsOf(within(card).getByRole("table")).map((row) => row.slice(0, 1)[0]?.slice(0, 21))).toEqual([
+    // The name of each row, without the sentence under it.
+    expect(rowsOf(within(card).getByRole("table")).map((row) => row[0]?.replace(/The return.*$/, ""))).toEqual([
       "",
       "Time-weighted return",
       "a year",
