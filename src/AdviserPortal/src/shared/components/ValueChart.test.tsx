@@ -1,0 +1,226 @@
+import { render } from "@testing-library/react";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { type ChartPoint, ValueChart } from "@/shared/components/ValueChart";
+import { dayNumber } from "@/shared/chart/ticks";
+
+// adviser-portal-chart-look: the plot of a chart (CH1, CH3, CH5, CH15).
+
+const reason = "Some holdings were not valued on this day.";
+
+function isoDay(day: number) {
+  return new Date(day * 86_400_000).toISOString().slice(0, 10);
+}
+
+/** Days from a first date, one a day, each value given; the days named in `incomplete` have the reason. */
+function series(first: string, values: number[], incomplete: string[] = []): ChartPoint[] {
+  const start = dayNumber(first);
+  return values.map((value, index) => {
+    const date = isoDay(start + index);
+    return { date, value, incomplete: incomplete.includes(date) ? reason : null };
+  });
+}
+
+/**
+ * The worked example of the spec: 90 days from 2026-09-05, lowest complete 462,127.52 on 2026-09-24, highest
+ * 528,935.85 on 2026-11-27, incomplete 2026-10-23, 2026-10-24 and 2026-11-21 (371,902.10).
+ */
+function workedExample(): ChartPoint[] {
+  const values = Array.from({ length: 90 }, (_, index) => 480000 + index * 400);
+  values[0] = 479508.14;
+  values[19] = 462127.52;
+  values[48] = 521480.11;
+  values[49] = 519950.37;
+  values[52] = 515284.29;
+  values[77] = 371902.1;
+  values[83] = 528935.85;
+  values[87] = 525305.33;
+  values[89] = 527208.46;
+  for (const index of [84, 85, 86, 88]) {
+    values[index] = 526000;
+  }
+  return series("2026-09-05", values, ["2026-10-23", "2026-10-24", "2026-11-21"]);
+}
+
+/** A ResizeObserver that reports the given width for every element it observes. */
+function measureAt(width: number) {
+  vi.stubGlobal(
+    "ResizeObserver",
+    class {
+      private readonly callback: ResizeObserverCallback;
+      constructor(callback: ResizeObserverCallback) {
+        this.callback = callback;
+      }
+      observe(target: Element) {
+        this.callback([{ target, contentRect: { width } } as unknown as ResizeObserverEntry], this as unknown as ResizeObserver);
+      }
+      unobserve() {}
+      disconnect() {}
+    },
+  );
+}
+
+function chart(points: ChartPoint[]) {
+  const { container } = render(<ValueChart title="Value over the last 90 days" currency="NZD" decimalPlaces={2} points={points} />);
+  const svg = container.querySelector("svg")!;
+  const all = (slot: string) => [...svg.querySelectorAll(`[data-slot="${slot}"]`)];
+  return { svg, all };
+}
+
+afterEach(() => {
+  vi.unstubAllGlobals();
+});
+
+describe("ValueChart, the measures of the plot (CH1)", () => {
+  it("draws at 640 by 240 px when no width is known, one unit to one pixel, with text of 12 px", () => {
+    const { svg } = chart(workedExample());
+
+    expect(svg).toHaveAttribute("width", "640");
+    expect(svg).toHaveAttribute("height", "240");
+    expect(svg).toHaveAttribute("viewBox", "0 0 640 240");
+    expect(svg.querySelector("[data-slot=plot-text]")).toHaveAttribute("font-size", "12");
+  });
+
+  it("draws at the measured width of its card's content", () => {
+    measureAt(1048);
+    const { svg } = chart(workedExample());
+
+    expect(svg).toHaveAttribute("width", "1048");
+    expect(svg).toHaveAttribute("viewBox", "0 0 1048 240");
+  });
+
+  it("is 200 px high below 768 px", () => {
+    vi.stubGlobal("innerWidth", 500);
+    vi.stubGlobal("matchMedia", () => ({ matches: true, addEventListener() {}, removeEventListener() {} }));
+    const { svg } = chart(workedExample());
+
+    expect(svg).toHaveAttribute("height", "200");
+  });
+});
+
+describe("ValueChart, the axes and the grid (CH2–CH4)", () => {
+  it("labels the value axis fitted to the complete days, with a grid line at each tick and the axis line at the lowest", () => {
+    measureAt(1048);
+    const { svg, all } = chart(workedExample());
+
+    const labels = [...svg.querySelectorAll("[data-slot=value-label]")].map((label) => label.textContent);
+    expect(labels).toEqual(["460K", "480K", "500K", "520K", "540K"]);
+    const grid = all("grid-line");
+    expect(grid).toHaveLength(4);
+    for (const line of grid) {
+      expect(line).toHaveClass("stroke-border");
+    }
+    const axis = all("axis-line");
+    expect(axis).toHaveLength(1);
+    expect(axis[0]).toHaveClass("stroke-chart-axis");
+    expect(Number(axis[0].getAttribute("y1"))).toBeGreaterThan(Math.max(...grid.map((line) => Number(line.getAttribute("y1")))));
+  });
+
+  it("labels the time axis with short dates, the year on the first tick", () => {
+    measureAt(1048);
+    const { svg } = chart(workedExample());
+
+    const labels = [...svg.querySelectorAll("[data-slot=time-label]")].map((label) => label.textContent);
+    expect(labels).toEqual(["1 Oct 2026", "1 Nov", "1 Dec"]);
+  });
+});
+
+describe("ValueChart, the marks (CH5, CH15)", () => {
+  function markers(all: (slot: string) => Element[]) {
+    return all("marker").map((marker) => [marker.getAttribute("data-date"), marker.getAttribute("data-kind")]);
+  }
+
+  it("draws the line in chart-1 with no marker on a complete day and a filled marker on the last day", () => {
+    const { all } = chart(series("2026-11-30", [100, 110, 105, 120]));
+
+    const stretches = all("stretch");
+    expect(stretches).toHaveLength(1);
+    expect(stretches[0]).toHaveClass("stroke-chart-1");
+    expect(stretches[0]).toHaveAttribute("stroke-width", "2");
+    expect(stretches[0]).toHaveAttribute("data-dashed", "false");
+    expect(markers(all)).toEqual([["2026-12-03", "last"]]);
+    expect(all("marker")[0]).toHaveClass("fill-chart-1");
+  });
+
+  it("draws one day as its marker at the middle of the plot, and no line", () => {
+    const { all } = chart(series("2026-12-03", [25000]));
+
+    expect(all("stretch")).toEqual([]);
+    expect(markers(all)).toEqual([["2026-12-03", "last"]]);
+    expect(all("axis-line")).toHaveLength(1);
+    const axis = all("axis-line")[0];
+    const middle = (Number(axis.getAttribute("x1")) + Number(axis.getAttribute("x2"))) / 2;
+    expect(Number(all("marker")[0].getAttribute("cx"))).toBeCloseTo(middle);
+  });
+
+  it("dashes each stretch that starts or ends on an incomplete day, with a hollow marker on the day", () => {
+    measureAt(1048);
+    const { all } = chart(workedExample());
+
+    const dashed = all("stretch")
+      .filter((stretch) => stretch.getAttribute("data-dashed") === "true")
+      .map((stretch) => [stretch.getAttribute("data-from"), stretch.getAttribute("data-to")]);
+    expect(dashed).toEqual([
+      ["2026-10-22", "2026-10-25"],
+      ["2026-11-20", "2026-11-22"],
+    ]);
+    for (const stretch of all("stretch").filter((item) => item.getAttribute("data-dashed") === "true")) {
+      expect(stretch).toHaveAttribute("stroke-dasharray", "4 3");
+    }
+    expect(markers(all)).toEqual([
+      ["2026-10-23", "incomplete"],
+      ["2026-10-24", "incomplete"],
+      ["2026-11-21", "incomplete"],
+      ["2026-12-03", "last"],
+    ]);
+    expect(all("marker")[0]).toHaveClass("fill-card", "stroke-chart-1");
+  });
+
+  it("cuts the line at the lowest and the highest tick, and puts a marker outside them on that edge", () => {
+    measureAt(1048);
+    const { svg, all } = chart(workedExample());
+
+    expect(all("axis-line")).toHaveLength(1);
+    const axisY = Number(all("axis-line")[0].getAttribute("y1"));
+    const below = all("marker").find((marker) => marker.getAttribute("data-date") === "2026-11-21");
+    expect(below).toBeDefined();
+    expect(Number(below!.getAttribute("cy"))).toBeCloseTo(axisY, 0);
+    const clip = svg.querySelector("clipPath rect")!;
+    const top = Number(clip.getAttribute("y"));
+    expect(top + Number(clip.getAttribute("height"))).toBeCloseTo(axisY, 0);
+    expect(top).toBeCloseTo(8, 0);
+    for (const stretch of all("stretch")) {
+      expect(stretch.closest("[clip-path]")).not.toBeNull();
+    }
+  });
+
+  it("marks only the first and the last day of a run of three or more incomplete days", () => {
+    const days = ["2026-11-02", "2026-11-03", "2026-11-04", "2026-11-05"];
+    const { all } = chart(series("2026-11-01", [100, 101, 102, 103, 104, 105, 106], days));
+
+    expect(markers(all)).toEqual([
+      ["2026-11-02", "incomplete"],
+      ["2026-11-05", "incomplete"],
+      ["2026-11-07", "last"],
+    ]);
+  });
+
+  it("gives an incomplete last day a hollow marker and dashes the line to it", () => {
+    const { all } = chart(series("2026-11-30", [100, 110, 105, 120], ["2026-12-03"]));
+
+    expect(markers(all)).toEqual([["2026-12-03", "incomplete"]]);
+    expect(all("stretch").map((stretch) => stretch.getAttribute("data-dashed"))).toEqual(["false", "true"]);
+  });
+
+  it("dashes a chart whose every day is incomplete, with a marker at each end, and fits the axis to every day", () => {
+    const dates = ["2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03"];
+    const { svg, all } = chart(series("2026-11-30", [84000, 85000, 86000, 88000], dates));
+
+    expect(all("stretch").map((stretch) => stretch.getAttribute("data-dashed"))).toEqual(["true"]);
+    expect(markers(all)).toEqual([
+      ["2026-11-30", "incomplete"],
+      ["2026-12-03", "incomplete"],
+    ]);
+    const labels = [...svg.querySelectorAll("[data-slot=value-label]")].map((label) => label.textContent);
+    expect(labels).toEqual(["84K", "85K", "86K", "87K", "88K"]);
+  });
+});
