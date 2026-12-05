@@ -94,4 +94,51 @@ public class AccountReturnStatusTests
 
         (result.TimeWeighted.Status, result.TimeWeighted.Net.ReturnPercent).ShouldBe((ReturnStatus.Ok, 1.0000m));
     }
+
+    [Test]
+    public void TheMoneyWeightedReturn_HasTheStatusesOfTheEnds()
+    {
+        var opening = AccountReturn.Compute(1_000.00m, false, [Day(1, 1_000.00m)], []);
+        var closing = AccountReturn.Compute(1_000.00m, true, [Day(1, 1_000.00m, false)], []);
+
+        (opening.MoneyWeightedNet.Status, opening.MoneyWeightedGross.Status, opening.MoneyWeightedNet.ReturnPercent)
+            .ShouldBe((ReturnStatus.OpeningIncomplete, ReturnStatus.OpeningIncomplete, null));
+        (closing.MoneyWeightedNet.Status, closing.MoneyWeightedGross.Status).ShouldBe((ReturnStatus.ClosingIncomplete, ReturnStatus.ClosingIncomplete));
+    }
+
+    [Test]
+    public void AFlowWithNoValue_LeavesNeitherReturn()
+    {
+        var result = AccountReturn.Compute(1_000.00m, true, [Day(1, 1_000.00m), Day(2, 1_010.00m)], [Unvalued(2)]);
+
+        (result.MoneyWeightedNet.Status, result.MoneyWeightedGross.Status, result.MoneyWeightedNet.ReturnPercent)
+            .ShouldBe((ReturnStatus.FlowNotValued, ReturnStatus.FlowNotValued, null));
+    }
+
+    [Test]
+    public void APeriodWithNothingInIt_HasNoMoneyWeightedReturn()
+    {
+        var result = AccountReturn.Compute(0m, true, [Day(1, 0.00m), Day(2, 0.00m)], []);
+
+        (result.MoneyWeightedNet.Status, result.MoneyWeightedGross.Status).ShouldBe((ReturnStatus.NoCapital, ReturnStatus.NoCapital));
+    }
+
+    [Test]
+    public void ARateWithNoSolution_IsNoSolution()
+    {
+        // All of 1,000.00 lost: no rate between the bounds gives 0.
+        var result = AccountReturn.Compute(1_000.00m, true, [Day(1, 0.00m)], []);
+
+        (result.MoneyWeightedNet.Status, result.MoneyWeightedNet.ReturnPercent).ShouldBe((ReturnStatus.NoSolution, null));
+    }
+
+    [Test]
+    public void AnIncompleteDayInsideThePeriod_LeavesTheMoneyWeightedReturnAsItIs()
+    {
+        var complete = AccountReturn.Compute(1_000.00m, true, [Day(1, 1_010.00m), Day(2, 1_020.00m), Day(3, 1_030.00m)], [In(2, 100.00m)]);
+        var bridged = AccountReturn.Compute(1_000.00m, true, [Day(1, 1_010.00m), Day(2, 9.00m, false), Day(3, 1_030.00m)], [In(2, 100.00m)]);
+
+        bridged.MoneyWeightedNet.ShouldBe(complete.MoneyWeightedNet);
+        (bridged.MoneyWeightedNet.Status, bridged.TimeWeighted.Approximate).ShouldBe((ReturnStatus.Ok, true));
+    }
 }
