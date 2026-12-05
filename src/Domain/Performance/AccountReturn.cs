@@ -16,15 +16,17 @@ public sealed record TimeWeightedReturn(
     ReturnFigure Net,
     ReturnFigure Gross);
 
-/// <summary>The amounts of the period as positive sums (R23). An amount that needs a value that is not there is none.</summary>
+/// <summary>The amounts of the period as positive sums (R23). An amount that needs a value that is not there is none:
+/// for an account only a security flow can lack one, for a Customer any leg in a currency not folded on its day
+/// (customer-performance R17).</summary>
 public sealed record ReturnAmounts(
     decimal? MoneyIn,
     decimal? MoneyOut,
-    decimal WithholdingTax,
-    decimal AdvisoryFees,
-    decimal TradeFees,
-    decimal Income,
-    decimal ForeignTax,
+    decimal? WithholdingTax,
+    decimal? AdvisoryFees,
+    decimal? TradeFees,
+    decimal? Income,
+    decimal? ForeignTax,
     decimal? Gain,
     decimal? GainBeforeAdvisoryFees);
 
@@ -35,7 +37,7 @@ public sealed record ReturnDayResult(
     bool Complete,
     decimal? MoneyIn,
     decimal? MoneyOut,
-    decimal AdvisoryFee,
+    decimal? AdvisoryFee,
     ReturnDayStatus Status,
     decimal? Factor,
     decimal? GrossFactor,
