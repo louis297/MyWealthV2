@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { Link } from "react-router";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
-import { formatMoney, formatNumber } from "@/shared/format/money";
+import { formatAmount, formatMoney, formatNumber } from "@/shared/format/money";
 
 /** One day of a chart: its total and, for an incomplete day, the reason. */
 export type ChartPoint = {
@@ -30,6 +30,7 @@ export function ValueChart({
   currency,
   points,
   dateHref,
+  flows = false,
 }: {
   title: string;
   currency: string;
@@ -41,7 +42,13 @@ export function ValueChart({
 }) {
   const [active, setActive] = useState<string | null>(null);
   const label = (point: ChartPoint) =>
-    `${point.date}: ${formatMoney(point.value, currency)}${point.incomplete ? `. ${point.incomplete}` : ""}`;
+    [`${point.date}: ${formatMoney(point.value, currency)}`, ...moneyOfDay(point, currency), point.incomplete]
+      .filter(Boolean)
+      .join(". ");
+  // C90: in the figures table of a chart with the money of its days, an amount has no code.
+  const amount = (value: number) => (flows ? formatAmount(value, currency) : formatMoney(value, currency));
+  const moneyCell = (value: number | null | undefined) =>
+    value === null ? "Not available" : value === undefined || value === 0 ? "" : formatAmount(value, currency);
   const values = points.map((point) => point.value);
   const low = Math.floor(Math.min(...values, 0));
   const high = Math.max(Math.ceil(Math.max(...values)), low + 1);
@@ -102,6 +109,12 @@ export function ValueChart({
             <TableRow>
               <TableHead>Date</TableHead>
               <TableHead numeric>Total</TableHead>
+              {flows ? (
+                <>
+                  <TableHead numeric>Money in</TableHead>
+                  <TableHead numeric>Money out</TableHead>
+                </>
+              ) : null}
               <TableHead>Note</TableHead>
             </TableRow>
           </TableHeader>
@@ -117,7 +130,13 @@ export function ValueChart({
                     point.date
                   )}
                 </TableCell>
-                <TableCell numeric>{formatMoney(point.value, currency)}</TableCell>
+                <TableCell numeric>{amount(point.value)}</TableCell>
+                {flows ? (
+                  <>
+                    <TableCell numeric>{moneyCell(point.moneyIn)}</TableCell>
+                    <TableCell numeric>{moneyCell(point.moneyOut)}</TableCell>
+                  </>
+                ) : null}
                 <TableCell>{point.incomplete ?? ""}</TableCell>
               </TableRow>
             ))}
@@ -126,4 +145,15 @@ export function ValueChart({
       </details>
     </figure>
   );
+}
+
+/** C90: the money in and the money out of a day, each when it is not 0, or that a payment could not be valued. */
+function moneyOfDay(point: ChartPoint, currency: string): string[] {
+  if (point.moneyIn === null || point.moneyOut === null) {
+    return ["Money in or out: not available"];
+  }
+  return [
+    point.moneyIn ? `Money in ${formatMoney(point.moneyIn, currency)}` : null,
+    point.moneyOut ? `Money out ${formatMoney(point.moneyOut, currency)}` : null,
+  ].filter((line): line is string => line !== null);
 }
