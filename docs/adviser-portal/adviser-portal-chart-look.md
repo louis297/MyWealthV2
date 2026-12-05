@@ -40,7 +40,7 @@ It also owns the look of a chart in a report PDF ("Charts in a report PDF"). No 
 
 This cut needs **no server change**: no route, field, permission, problem code or BFF prefix. Every figure it shows is one the two reads already send. So it is a portal spec and not a Feature Spec (roadmap §1).
 
-**Status is `accepted`** (2026-12-05), with every point as recommended but point 9, which is its alternative. It is the build contract of UI12; it is not built yet. The direction was agreed with the owner on 2026-12-05 from a mockup in a browser: the axis fitted to the data, short dates on the time axis, the Dashboard chart in the same change, the Customer Portal left as it is, and a file of its own. A review of the file on the same day found what the mockup did not show: an incomplete day, a value that hardly moves, a chart of a few days, and a report section that set measures for code not written yet. Its changes are written in, and every point of "Points confirmed" was decided by the owner that day. The mockup was then drawn again from this file, with the worked example, the edge cases of "Tests", a window 390 px wide and a report page. It showed the rules as written, and one gap: a tooltip that fits on neither side of the guide line, at a narrow window or with a long reason of D107, crossed the edge of the card (point 18). That is written in too ("The mockups").
+**Status is `accepted`** (2026-12-05), with every point as recommended but point 9, which is its alternative. It is the build contract of UI12, and landed on 2026-12-05 ("Tests", "Landed"). The direction was agreed with the owner on 2026-12-05 from a mockup in a browser: the axis fitted to the data, short dates on the time axis, the Dashboard chart in the same change, the Customer Portal left as it is, and a file of its own. A review of the file on the same day found what the mockup did not show: an incomplete day, a value that hardly moves, a chart of a few days, and a report section that set measures for code not written yet. Its changes are written in, and every point of "Points confirmed" was decided by the owner that day. The mockup was then drawn again from this file, with the worked example, the edge cases of "Tests", a window 390 px wide and a report page. It showed the rules as written, and one gap: a tooltip that fits on neither side of the guide line, at a narrow window or with a long reason of D107, crossed the edge of the card (point 18). That is written in too ("The mockups").
 
 ---
 
@@ -101,10 +101,10 @@ A chart sits in a card (`Card`), under the title of its section. Top to bottom:
 
 Measures of the plot:
 
-- **It is as wide as the card's content.** The component measures that width and draws the SVG at it, one SVG unit to one CSS pixel. It is never stretched. With no width known (a test with no layout) it draws at 640 px.
+- **It is as wide as the card's content.** The component measures that width and draws the SVG at it, one SVG unit to one CSS pixel. It is never stretched. With no width known (a test with no layout) it draws at 640 px. The SVG is out of the flow, in a box of the height of the plot, so that its drawn width never sets the least width of the page.
 - **It is 240 px high**, 200 px below the `md` breakpoint (768 px).
 - Its text is 12 px, in `muted-foreground`, with tabular figures, at every width (F4).
-- The value axis is at the left. It is as wide as its longest label plus 8 px. The time axis is under the plot, 24 px high. The plot leaves 8 px above its highest grid line and 12 px at its right, so that a marker on the last day is not cut.
+- The value axis is at the left. It is as wide as its longest label as the browser draws it, plus 8 px; where no text is laid out (a test), a label is reckoned at 7 px a character. The time axis is under the plot, 24 px high. The plot leaves 8 px above its highest grid line and 12 px at its right, so that a marker on the last day is not cut.
 
 ---
 
@@ -239,7 +239,7 @@ The whole plot is the target (F5). A reader does not aim at a mark.
 - **Touch.** A tap on the plot chooses the nearest day, as the pointer does, and a drag along the plot moves the chosen day with the finger. The plot has `touch-action: pan-y`, so a drag up or down still scrolls the page. A tap outside hides the day.
 - **Keyboard.** The plot is one tab stop. The element that holds the SVG has `role="slider"`, `tabIndex` 0 and the name of the chart, with `aria-valuemin` 0, `aria-valuemax` the number of days less one, `aria-valuenow` the place of the chosen day in the series and `aria-valuetext` the text of that day (below). When it gets focus it chooses the last day. Left and Right move one day, Home and End to the first and the last. Escape and leaving the plot hide the guide line, the marker and the tooltip; the chosen day stays the value of the slider. The focus ring is the portal's ring.
 - **Why a slider** (point 14). A screen reader in its browse mode keeps the arrow keys for itself, and passes them to the page only on an element whose role takes them. A focusable element with no such role would look right and could not be moved by the reader it was made for. A slider takes Left, Right, Home and End, says its `aria-valuetext` each time the value changes, and on a touch screen reader is moved by a swipe up or down.
-- **Tooltip.** A box with the `popover` ground, a 1 px `border`, a radius of 6 px and the shadow of a menu, 8 px by 10 px inside, at most 260 px wide. A line that is longer wraps: a reason of D107 can name three causes. Its lines: the value, written by `formatMoney`, 14 px and weight 600; the date as ISO, 12 px in `muted-foreground`; the change since the first day, as the change line writes it, with its triangle, 12 px in `muted-foreground` (point 19); and on an incomplete day the hollow marker and the reason of the row (D107 or D109), 12 px in `muted-foreground`. The change is left out on an incomplete day, and on every day when the first day is incomplete. With a second series or a reference line, a line per series follows the first, each with a short line in its colour, its name and its value. The tooltip is hidden from a screen reader.
+- **Tooltip.** A box with the `popover` ground, a 1 px `border`, a radius of 6 px and the shadow of a menu, 8 px by 10 px inside, at most 260 px wide. A line that is longer wraps: a reason of D107 can name three causes. The change wraps only between its amount and its date, never inside either. Its lines: the value, written by `formatMoney`, 14 px and weight 600; the date as ISO, 12 px in `muted-foreground`; the change since the first day, as the change line writes it, with its triangle, 12 px in `muted-foreground` (point 19); and on an incomplete day the hollow marker and the reason of the row (D107 or D109), 12 px in `muted-foreground`. The change is left out on an incomplete day, and on every day when the first day is incomplete. With a second series or a reference line, a line per series follows the first, each with a short line in its colour, its name and its value. The tooltip is hidden from a screen reader.
 - **The place of the tooltip** (points 15 and 18). The tooltip stays inside the area of the marks: right of the value axis, left of the right edge of the plot. It never covers a label of either axis and never crosses the edge of the card.
   - Across, it sits to the right of the guide line, 12 px from it. When it would cross the right edge of the plot there, it sits to the left of the guide line, 12 px from it. When it would cross the value axis there too, it is against the side of the plot that has more room beside the guide line, and it may cover the guide line. It then still does not cover the marker, which is in the other half.
   - Top to bottom it is in the half of the plot that the marker of the chosen day is not in: against the top of the plot when the marker is in the lower half, and against the bottom when it is in the upper half. The line beside a day is mostly near that day's marker, so the tooltip does not cover the days next to the one it reads. An incomplete day on the edge of the plot is the exception: its neighbours are far from its marker, and the tooltip may cover them.
@@ -367,23 +367,20 @@ The portal tests of `src/AdviserPortal` will be the executable form of these rul
 | CH2, CH4 | `src/shared/chart/ticks.test.ts` (new): the worked cases of "The value axis" and of "The time axis" |
 | CH1, CH3, CH5–CH7, CH12, CH13, CH15 | `src/shared/components/ValueChart.test.tsx` (new): the width, the grid, the markers by day, one day, the dashed stretches and the runs of incomplete days, a marker on the edge, the pointer and the keyboard, the slider and its text, the legend, the button |
 | CH8, CH9, CH11, CH13 | "AccountDetailPage" tests of D109, with the worked example as the fixture, and its last row for an incomplete last day |
-| CH9, CH11, CH14 | "DashboardPage" tests of D107. Today's test finds each day as a `button` named by its text and focuses it; it finds the slider, presses End and Left, and reads its `aria-valuetext` instead. The text it asserts does not change |
+| CH9, CH11, CH14 | "DashboardPage" tests of D107. The test that found each day as a `button` named by its text now reads each day through the slider (`dayTexts`: focus, Home, then Right) from its `aria-valuetext`. The text it asserts did not change |
 | CH10 | `src/theme.test.ts` reads the values of the token, and still finds `--chart-3` to `--chart-5` as they were; `src/noColour.test.ts` as it is |
 
 The worked cases of "Ticks" are also the first unit test of `ReportChart`, when the first report that draws a chart builds it.
 
 Not asserted by a test: the measured width, the place and the width of the tooltip and a colour value as it is seen. The test environment has no layout. The two charts are looked at in a browser before the cut lands, at a wide, a middle and a narrow window, in both themes, with a series of 30 days, 90 days and 1 year, of three days and of one day only; with an incomplete day first, last and in the middle, one far below the other days, and every day incomplete; and with a value that does not move; and with the pointer on a day near each edge of the plot at the narrow window, with the longest reason of D107. The axis line is looked at beside a grid line in both themes ("Colours").
 
-### Suggested commits
+### Landed
 
-Each a red commit, then a green commit.
+Landed on 2026-12-05 in six behaviours, each a red and a green commit, as this file suggested: the ticks (CH2, CH4); the token `--chart-axis` (CH10); the plot (CH1, CH3, CH5, CH15); reading a day (CH6, CH7); the header, the footer and the card, with the account chart (CH8, CH9, CH11–CH13); the Dashboard chart (CH9, CH14). Three faults found in a browser were each fixed after a failing test ("Found while building").
 
-1. The ticks of the value axis and of the time axis (CH2, CH4), as functions in `src/shared/chart/ticks.ts`.
-2. The token `--chart-axis` (CH10).
-3. The plot: width, axes, grid and marks, with the incomplete days (CH1, CH3, CH5, CH15).
-4. Reading a day: pointer, touch, keyboard and the slider (CH6, CH7).
-5. The header, the footer and the card (CH8, CH9, CH11–CH13), with the account chart.
-6. The Dashboard chart (CH9, CH14).
+Where the code is: the tick rules in `src/shared/chart/ticks.ts`, the place of each part of the plot in `src/shared/chart/plot.ts`, the change in `src/shared/chart/change.ts`, the chart in `src/shared/components/ValueChart.tsx`. The page tests read the days of a chart through the slider with `dayTexts` and `markerKind` of `src/test/chart.ts`.
+
+The two charts were looked at in a browser at 1,440, 900 and 390 px in both themes, with the calls answered from fixtures and not by the backend: the worked example with the pointer on 2026-10-27 and 2026-11-21, the Dashboard chart of 30 days and of a year, a last day, a first day and every day incomplete, a value that does not move, three days and one day, the pointer near each edge at 390 px with the longest reason of D107, and the focus ring. The axis line was told apart from a grid line in both themes.
 
 ---
 
@@ -413,6 +410,17 @@ Both mockups of 2026-12-05 were pages of plain HTML with the portal's tokens and
 | The report's legend naming the two series that have end labels | The legend names only what no end label names |
 | The report's chart of half the width with no end label | The value of the last day as its end label |
 | The value of a bar below 0 close to the labels of the time axis | The axis takes one more step when the value would cross them |
+
+---
+
+## Found while building
+
+Looked at in a browser on 2026-12-05, before the cut landed. Each was fixed after a failing test, and the rules above say it now.
+
+1. **The labels of the value axis were cut at the left edge.** Inter at 12 px draws a digit wider than 7 px, so an axis reckoned from the count of characters was too narrow, and "540K" lost part of its first digit. The axis is now as wide as its longest label as drawn ("The parts of a chart").
+2. **The change in the tooltip broke inside its date** ("2026-11-" and "04" on two lines) at 390 px. The amount and the date are each kept whole ("Reading a day").
+3. **At 900 px beside the nav the page scrolled sideways.** The SVG of 640 px, drawn before the width was measured, set the least width of the page, and the chart was then measured at 640 px and never narrower. The SVG is now out of the flow ("The parts of a chart").
+4. A tap on the plot focuses it after the pointer goes down. Focus from the keyboard chooses the last day; focus that follows a tap keeps the day tapped. A test of CH6 holds it.
 
 ---
 
@@ -462,8 +470,8 @@ Made when this file was accepted (2026-12-05). Each doc is changed in place.
 | [adviser-portal-visual-language.md](adviser-portal-visual-language.md) | "Tokens": `--chart-axis` with its values; the use of `--primary` and `--chart-1` names this file. VL1: `--chart-3` to `--chart-5` are as before, as it says today. "Still open": the values of `--chart-3` and `--chart-ref` are chosen in this file and are added by the first chart that draws them. History row |
 | [valuation-history.md](../features/valuation-history.md) | §9: the Adviser Portal draws its charts as this file sets, with the line dashed through an incomplete day and a day read by the pointer or the arrow keys; the Customer Portal as before. D107 and D109 as above |
 | [reports.md](../features/reports.md) | §9.3: a report that draws a chart uses one builder, `ReportChart`, and the rules of this file; its own spec sets the measures |
-| [README.md](README.md) | The row of this file: accepted, not landed |
-| [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI12 and §8 step 12: accepted, not landed |
+| [README.md](README.md) | The row of this file: accepted, then landed |
+| [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md) | UI12 and §8 step 12: accepted, then landed |
 | [docs/README.md](../README.md) | The roadmap row: UI12 accepted |
 | [glossary.md](../glossary.md) | "Chart look": the contract is accepted |
 | [customer-portal-look.md](../customer-portal/customer-portal-look.md) | None |
