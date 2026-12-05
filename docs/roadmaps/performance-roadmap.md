@@ -41,6 +41,8 @@ related:
   - ../features/fif-report.md
   - ../features/rich-demo-seed.md
   - ../adviser-portal/adviser-portal-chart-look.md
+  - ../adviser-portal/adviser-portal-performance.md
+  - ../customer-portal/customer-portal-performance.md
   - ../adviser-portal/adviser-portal-reports.md
   - ../customer-portal/customer-portal.md
   - ../known-issues/eodhd-nz-jp-coverage.md
@@ -275,6 +277,7 @@ For one account. PF1 writes this as a rule; the questions in the last column dec
 - **Changes:** one portal spec per portal, under `docs/adviser-portal/` and `docs/customer-portal/`. The chart look's open item "the deposits, withdrawals and transfers of the period on the account chart" is closed here: PF1 sends the flows that `GET /accounts/{id}/valuations` does not.
 - **Depends on:** PF1 for the account pages, PF2 for the Customer pages. It can run beside PF3.
 - **Also decide:** whether a cumulative return is a chart of its own or a second axis (the chart look allows two series and a reference line); how a net and a gross figure are named to a Customer; what a page shows for an account with no return (Q11).
+- **Specs:** [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) and [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) (both `review`, 2026-12-06; not build contracts). What they propose: one section, "Value and return", drawn from one performance read, in four places: the tab Overview of a Custodial account and a new tab Performance of the customer page in the Adviser Portal, the page of an account held on the platform and the card "Held on platform over time" of the Dashboard in the Customer Portal; a choice of four periods (90 days, This year, 1 year, Since the first day), counted back from the last valued day, an account opened on 90 days and a Customer on "Since the first day"; the four returns after and before advisory fees, in the words of the report, with the amounts they come from; in the Adviser Portal the contributed value as a reference line, a flow mark on each day with a deposit, a withdrawal or a transfer, and the return to date as a second view of the same plot, not a second axis; in the Customer Portal the chart in the form it has, with the money in and out of a day in its text and in the figures table; a period with no return still shows its chart and says why (Q11); an External account says in one sentence that it has no return. Neither needs a server change. Each has its points to confirm.
 
 ---
 
@@ -335,7 +338,7 @@ Each step depends only on earlier steps.
 | 1 | PF1 the return of an account | "Which movements are external flows, and gross or net of fees" (valuation-roadmap §6); "Gross and net of fees in a return" (advisory-fee-roadmap §6); "Income earned but not posted" (account-valuation "Still open") | [account-performance](../features/account-performance.md) | landed 2026-12-05 |
 | 2 | PF2 the return of a Customer | "A later fee or performance report that folds should store the currency it used" (valuation-history "Found while writing") | [customer-performance](../features/customer-performance.md) | landed 2026-12-05 |
 | 3 | PF3 the performance report | "Which charts the performance report draws, where its tables of figures go, and the measures of its charts" (chart look "Still open"); "The report, the return of each month" (account-performance and customer-performance "Still open") | [performance-report](../features/performance-report.md) | landed 2026-12-06 |
-| 4 | PF4 pages | "The deposits, withdrawals and transfers of the period on the account chart" (chart look "Still open") | — | not opened |
+| 4 | PF4 pages | "The deposits, withdrawals and transfers of the period on the account chart" (chart look "Still open"); "A chart of one Customer on the Adviser Portal customer page" (valuation-history "Still open"); "The pages, and the words for net and gross there" (performance-report "Still open") | [adviser-portal-performance](../adviser-portal/adviser-portal-performance.md), [customer-portal-performance](../customer-portal/customer-portal-performance.md) | specs in review 2026-12-06 |
 
 Steps 1 to 3 are step 5 of the business roadmap. Step 4 can run beside step 3.
 
