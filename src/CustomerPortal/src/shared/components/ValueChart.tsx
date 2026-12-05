@@ -4,7 +4,14 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { formatMoney, formatNumber } from "@/shared/format/money";
 
 /** One day of a chart: its total and, for an incomplete day, the reason. */
-export type ChartPoint = { date: string; value: number; incomplete?: string | null };
+export type ChartPoint = {
+  date: string;
+  value: number;
+  incomplete?: string | null;
+  /** customer-portal-performance C90: the money in and out of the day; null when a payment could not be valued. */
+  moneyIn?: number | null;
+  moneyOut?: number | null;
+};
 
 const width = 640;
 const height = 200;
@@ -29,6 +36,8 @@ export function ValueChart({
   points: ChartPoint[];
   /** C53: the dates of the figures table as links, on the account chart. */
   dateHref?: (date: string) => string;
+  /** C90: the figures table has the columns Money in and Money out. */
+  flows?: boolean;
 }) {
   const [active, setActive] = useState<string | null>(null);
   const label = (point: ChartPoint) =>
