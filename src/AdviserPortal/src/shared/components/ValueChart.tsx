@@ -11,7 +11,7 @@ import {
 } from "react";
 import { ChevronDownIcon } from "lucide-react";
 import { Link } from "react-router";
-import { KeyFigure } from "@/components/portal";
+import { KeyFigure, KeyFigureNote } from "@/components/portal";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
@@ -47,6 +47,8 @@ export function ValueChart({
   points,
   header,
   legend = "Incomplete day",
+  reference,
+  series = "Value",
   dateHref,
 }: {
   title: string;
@@ -57,13 +59,18 @@ export function ValueChart({
   header?: "keyFigure" | "change" | KeyFigureHeader;
   /** The name of the reference line (RT4), in the legend and in the tooltip. */
   reference?: string;
+  /** The name of the series in the legend, beside a reference line. */
+  series?: string;
   /** The words of the legend of an incomplete day. */
   legend?: string;
   /** adviser-portal-valuation-of-a-day VD14: the dates of the figures table as links, on the account chart. */
   dateHref?: (date: string) => string;
 }) {
+  const money = (value: number) => formatMoney(value, currency, decimalPlaces);
   const label = (point: ChartPoint) =>
-    `${point.date}: ${formatMoney(point.value, currency, decimalPlaces)}${point.incomplete ? `. ${point.incomplete}` : ""}`;
+    point.valueText ?? `${point.date}: ${money(point.value)}${point.incomplete ? `. ${point.incomplete}` : ""}`;
+  // A key figure only has no change line, above the plot or in the tooltip (adviser-portal-performance RT3).
+  const keyFigureOnly = typeof header === "object";
   const plotRef = useRef<HTMLDivElement>(null);
   const tooltipRef = useRef<HTMLDivElement>(null);
   const [choice, setChoice] = useState<number | null>(null);
@@ -83,6 +90,7 @@ export function ValueChart({
       date: point.date,
       value: point.value,
       incomplete: Boolean(point.incomplete),
+      reference: point.reference,
     })),
     width,
     height,
@@ -142,7 +150,14 @@ export function ValueChart({
 
   return (
     <Card>
-      {header === "keyFigure" ? (
+      {keyFigureOnly ? (
+        <CardContent className="flex flex-wrap items-start justify-between gap-3">
+          <KeyFigure label={header.label} value={header.value}>
+            {header.note ? <KeyFigureNote>{header.note}</KeyFigureNote> : null}
+          </KeyFigure>
+          {header.action}
+        </CardContent>
+      ) : header === "keyFigure" ? (
         <CardContent>
           <KeyFigure
             label={`Value on ${points[last].date}`}
@@ -267,6 +282,16 @@ export function ValueChart({
                   strokeDasharray={stretch.dashed ? "4 3" : undefined}
                 />
               ))}
+              {plot.reference ? (
+                <path
+                  data-slot="reference"
+                  d={plot.reference}
+                  fill="none"
+                  className="stroke-chart-ref"
+                  strokeWidth={1.5}
+                  strokeLinejoin="round"
+                />
+              ) : null}
             </g>
             {plot.markers.map((marker) => (
               <circle
@@ -316,12 +341,23 @@ export function ValueChart({
                 {formatMoney(day.value, currency, decimalPlaces)}
               </div>
               <div className="text-xs text-muted-foreground">{day.date}</div>
+              {plot.reference && reference && day.reference !== undefined && day.reference !== null ? (
+                <div className="flex items-center gap-1.5 text-xs text-muted-foreground tabular-nums">
+                  <LineSwatch className="stroke-chart-ref" />
+                  <span>{`${reference} ${money(day.reference)}`}</span>
+                </div>
+              ) : null}
+              {(day.lines ?? []).map((line) => (
+                <div key={line} className="text-xs text-muted-foreground tabular-nums">
+                  {line}
+                </div>
+              ))}
               {day.incomplete ? (
                 <div className="flex items-start gap-1.5 text-xs text-muted-foreground">
                   <HollowMarker className="mt-[3px] shrink-0" />
                   <span>{day.incomplete}</span>
                 </div>
-              ) : first.incomplete ? null : (
+              ) : first.incomplete || keyFigureOnly ? null : (
                 <TooltipChange parts={changeParts(day.value, first.value, first.date, currency, decimalPlaces)} />
               )}
             </div>
@@ -329,17 +365,30 @@ export function ValueChart({
         </div>
       </CardContent>
       <CardContent className="flex flex-wrap items-center justify-between gap-3">
-        {points.some((point) => point.incomplete) ? (
-          <span data-slot="chart-legend" className="flex items-center gap-1.5 text-xs text-muted-foreground">
-            <svg aria-hidden="true" width={22} height={10} className="shrink-0">
-              <line x1={1} x2={21} y1={5} y2={5} strokeWidth={2} strokeDasharray="4 3" className="stroke-chart-1" />
-              <circle cx={11} cy={5} r={3.5} strokeWidth={2} className="fill-card stroke-chart-1" />
-            </svg>
-            {legend}
-          </span>
-        ) : (
-          <span />
-        )}
+        <Legend
+          items={[
+            ...(plot.reference && reference
+              ? [
+                  { key: "series", swatch: <LineSwatch className="stroke-chart-1" width={2} />, text: series },
+                  { key: "reference", swatch: <LineSwatch className="stroke-chart-ref" />, text: reference },
+                ]
+              : []),
+            ...(points.some((point) => point.incomplete)
+              ? [
+                  {
+                    key: "incomplete",
+                    swatch: (
+                      <svg aria-hidden="true" width={22} height={10} className="shrink-0">
+                        <line x1={1} x2={21} y1={5} y2={5} strokeWidth={2} strokeDasharray="4 3" className="stroke-chart-1" />
+                        <circle cx={11} cy={5} r={3.5} strokeWidth={2} className="fill-card stroke-chart-1" />
+                      </svg>
+                    ),
+                    text: legend,
+                  },
+                ]
+              : []),
+          ]}
+        />
         <Button type="button" variant="outline" size="sm" aria-expanded={open} onClick={() => setOpen(!open)}>
           {open ? "Hide figures" : "Show figures"}
           <ChevronDownIcon data-icon="inline-end" aria-hidden="true" className={open ? "rotate-180" : undefined} />
@@ -397,6 +446,32 @@ function useMeasuredWidth(ref: RefObject<HTMLElement | null>): number {
     return () => observer.disconnect();
   }, [ref]);
   return width ?? defaultPlotWidth;
+}
+
+/** The legend of a chart (chart look "The footer"): a swatch and words for each item; none when it has no item. */
+function Legend({ items }: { items: { key: string; swatch: ReactNode; text: string }[] }) {
+  if (items.length === 0) {
+    return <span />;
+  }
+  return (
+    <span data-slot="chart-legend" className="flex flex-wrap items-center gap-x-4 gap-y-1 text-xs text-muted-foreground">
+      {items.map((item) => (
+        <span key={item.key} data-slot="legend-item" className="flex items-center gap-1.5">
+          {item.swatch}
+          {item.text}
+        </span>
+      ))}
+    </span>
+  );
+}
+
+/** A short line in the colour of a series or of a reference line. */
+function LineSwatch({ className, width = 1.5 }: { className: string; width?: number }) {
+  return (
+    <svg aria-hidden="true" data-slot="swatch" width={16} height={10} className={`shrink-0 ${className}`}>
+      <line x1={1} x2={15} y1={5} y2={5} strokeWidth={width} strokeLinecap="round" />
+    </svg>
+  );
 }
 
 /** The hollow marker of an incomplete day, beside its words. */

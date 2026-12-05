@@ -3,8 +3,8 @@ import { dayNumber, labelCharWidth, moneyTickLabels, timeTicks, type TimeTick, v
 // adviser-portal-chart-look "The parts of a chart" and "Marks": where each part of the plot of a line chart is drawn.
 // Pure, so that it needs no layout and a test can give it a width.
 
-/** A day of a line chart, and whether it is incomplete. */
-export type PlotDay = { date: string; value: number; incomplete: boolean };
+/** A day of a line chart, whether it is incomplete, and the value of its reference line. */
+export type PlotDay = { date: string; value: number; incomplete: boolean; reference?: number | null };
 
 /** A stretch of the line between two days, dashed when it starts or ends on an incomplete day. */
 export type Stretch = {
@@ -36,6 +36,8 @@ export type Plot = {
   axisLines: number[];
   timeTicks: TimeTick[];
   stretches: Stretch[];
+  /** The path of the reference line as steps, or null when a day has no reference value or the chart has one day. */
+  reference: string | null;
   markers: Marker[];
   x: (date: string) => number;
   /** The y of a value, kept inside the plot: a value outside the axis is on that edge. */
@@ -53,9 +55,16 @@ const labelGap = 8;
  * reckoned at 7 px a character.
  */
 export function layoutPlot(days: PlotDay[], width: number, height: number, labelWidth?: number): Plot {
-  const values = days.map((day) => day.value);
+  // adviser-portal-performance RT4: a reference line is drawn when every day has a value of it, and counts for the axis.
+  const references =
+    days.length > 1 && days.every((day) => day.reference !== undefined && day.reference !== null)
+      ? days.map((day) => day.reference as number)
+      : null;
+  const values = [...days.map((day) => day.value), ...(references ?? [])];
   const includesZero = Math.min(...values) < 0 && Math.max(...values) > 0;
-  const axis = valueAxis(days, includesZero);
+  // With fewer than two complete days every day counts (chart look "Incomplete days"), and the reference line with them.
+  const counted = days.filter((day) => !day.incomplete).length >= 2 ? days : days.map((day) => ({ value: day.value }));
+  const axis = valueAxis([...counted, ...(references ?? []).map((value) => ({ value }))], includesZero);
   const labels = moneyTickLabels(axis);
   const left = (labelWidth ?? Math.max(...labels.map((label) => label.length)) * labelCharWidth) + labelGap;
   const right = width - rightRoom;
@@ -92,6 +101,17 @@ export function layoutPlot(days: PlotDay[], width: number, height: number, label
       });
     }
   }
+
+  // A reference series of amounts that change on a few days is drawn as steps: it changes on the day itself.
+  const reference = references
+    ? references.reduce(
+        (path, value, index) =>
+          index === 0
+            ? `M${x(days[0].date).toFixed(2)},${raw(value).toFixed(2)}`
+            : `${path} H${x(days[index].date).toFixed(2)} V${raw(value).toFixed(2)}`,
+        "",
+      )
+    : null;
 
   const marker = (day: PlotDay, kind: Marker["kind"]): Marker => ({
     date: day.date,
@@ -132,6 +152,7 @@ export function layoutPlot(days: PlotDay[], width: number, height: number, label
     axisLines,
     timeTicks: timeTicks(days[0].date, days[last].date, x, width),
     stretches,
+    reference,
     markers,
     x,
     y,
