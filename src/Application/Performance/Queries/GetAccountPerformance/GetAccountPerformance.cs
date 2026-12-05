@@ -50,7 +50,7 @@ public class GetAccountPerformanceQueryHandler(IApplicationDbContext db, ICurren
             PerformanceDtos.Amounts(result.Amounts),
             PerformanceDtos.TimeWeighted(result.TimeWeighted),
             PerformanceDtos.MoneyWeighted(result),
-            [],
+            PerformanceDtos.Months(result),
             result.Flows.Select(flow => new PerformanceFlowDto(
                 flow.Date,
                 flow.TransactionId,
@@ -67,7 +67,7 @@ public class GetAccountPerformanceQueryHandler(IApplicationDbContext db, ICurren
                 day.MoneyIn,
                 day.MoneyOut,
                 day.AdvisoryFee,
-                null,
+                day.Contributed,
                 day.Status.ToString(),
                 day.Factor,
                 day.GrossFactor,

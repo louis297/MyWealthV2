@@ -51,7 +51,7 @@ public class GetCustomerPerformanceQueryHandler(
                 day.MoneyIn,
                 day.MoneyOut,
                 day.AdvisoryFee,
-                null,
+                day.Contributed,
                 day.Status.ToString(),
                 day.Factor,
                 day.GrossFactor,
@@ -73,7 +73,7 @@ public class GetCustomerPerformanceQueryHandler(
             PerformanceDtos.Amounts(result.Amounts),
             PerformanceDtos.TimeWeighted(result.TimeWeighted),
             PerformanceDtos.MoneyWeighted(result),
-            [],
+            PerformanceDtos.Months(result),
             read.Accounts.Select(entry => new CustomerAccountPerformanceDto(
                 entry.AccountId,
                 entry.Currency,

@@ -23,6 +23,22 @@ internal static class PerformanceDtos
     public static MoneyWeightedReturnDto MoneyWeighted(AccountReturn result) =>
         new(Figure(result.MoneyWeightedNet), Figure(result.MoneyWeightedGross));
 
+    /// <summary>Performance-report R1–R3: the months of a result.</summary>
+    public static IReadOnlyList<ReturnMonthDto> Months(AccountReturn result) =>
+        result.Months.Select(month => new ReturnMonthDto(
+            month.Month,
+            month.From,
+            month.To,
+            month.DayCount,
+            month.Through,
+            month.EndValue,
+            month.MoneyIn,
+            month.MoneyOut,
+            month.AdvisoryFees,
+            month.Approximate,
+            new ReturnMonthFigureDto(month.Net.ReturnPercent, month.Net.ToDatePercent),
+            new ReturnMonthFigureDto(month.Gross.ReturnPercent, month.Gross.ToDatePercent))).ToList();
+
     private static ReturnFigureDto Figure(ReturnFigure figure) => new(figure.ReturnPercent, figure.AnnualisedPercent);
 
     private static MoneyWeightedFigureDto Figure(MoneyWeightedFigure figure) =>
