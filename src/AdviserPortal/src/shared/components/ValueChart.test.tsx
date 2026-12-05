@@ -282,6 +282,19 @@ describe("ValueChart, reading a day (CH6, CH7)", () => {
     ]);
   });
 
+  it("wraps the change in the tooltip only between its amount and its date, never inside either", () => {
+    const { slider, part } = readable(workedExample());
+
+    fireEvent.focus(slider);
+
+    const change = part("tooltip")!.children[2];
+    const pieces = [...change.children].map((piece) => [piece.textContent, piece.classList.contains("whitespace-nowrap")]);
+    expect(pieces).toEqual([
+      ["▲ +47,700.32 NZD", true],
+      ["since 2026-09-05", true],
+    ]);
+  });
+
   it("moves the chosen day with Left, Right, Home and End", () => {
     const { slider } = readable(workedExample());
 
