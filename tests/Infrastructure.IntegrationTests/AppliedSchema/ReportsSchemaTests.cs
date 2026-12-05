@@ -8,7 +8,7 @@ namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 public class ReportsSchemaTests
 {
     [Test]
-    public async Task Apply_SeedsFiveReportsAndNoTenantGrants()
+    public async Task Apply_SeedsSixReportsAndNoTenantGrants()
     {
         var rows = await QueryReports();
 
@@ -42,6 +42,14 @@ public class ReportsSchemaTests
                 "customer-income-summary",
                 "Tax Year Income Summary",
                 "Dividends and interest paid to one customer in one New Zealand tax year, in New Zealand dollars, with the tax taken from them and the imputation credits.",
+                "Customer",
+                """["manual"]""",
+                true),
+            (
+                Guid.Parse("2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66"),
+                "customer-performance",
+                "Performance Report",
+                "The returns of one customer over a period of days: the time-weighted and the money-weighted return of the accounts held on the platform, together and one by one, after and before the advisory fee, with charts.",
                 "Customer",
                 """["manual"]""",
                 true),
@@ -82,6 +90,19 @@ public class ReportsSchemaTests
         await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(path));
 
         (await db.Reports.CountAsync(row => row.Code == "customer-income-summary")).ShouldBe(1);
+    }
+
+    // Performance-report R6: script 0073 inserts the row only when no row has the code.
+    [Test]
+    public async Task PerformanceReportScript_RunAgain_LeavesOneRow()
+    {
+        var path = Path.Combine(ScratchSchemaDatabase.SchemaDirectory(), "0073_performance_report.sql");
+        File.Exists(path).ShouldBeTrue();
+        await using var db = OpenDb();
+
+        await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(path));
+
+        (await db.Reports.CountAsync(row => row.Code == "customer-performance")).ShouldBe(1);
     }
 
     [Test]
