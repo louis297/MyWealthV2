@@ -110,6 +110,13 @@ describe("the header and the tabs of the account page (PS9, PS10)", () => {
     expect(line.compareDocumentPosition(id) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
   });
 
+  it("follows the account's id with the button Copy id", async () => {
+    renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`, serve(account()));
+
+    await screen.findByRole("heading", { level: 1, name: "Managed portfolio" });
+    expect(screen.getByRole("button", { name: "Copy id" }).closest("p")).toBe(screen.getByText(`Id ${accountId}`));
+  });
+
   it("gives a Custodial account the six tabs, Overview current", async () => {
     renderFees(feeUser(), [accountPageRoute], `/accounts/${accountId}`, serve(account()));
 

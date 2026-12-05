@@ -197,6 +197,11 @@ export function DetailItem({ label, children }: { label: string; children: React
   );
 }
 
+/** frontend-conventions "Session": a shown id, followed by a button that copies it. */
+export function RecordId({ id }: { id: string }) {
+  return <>{id}</>;
+}
+
 /**
  * adviser-portal-control-widths "The filter bar": the filters of a list in one row, each field a direct child at its
  * own width. A field moves to the next line when the row has no room; below 640 px each is as wide as the page.

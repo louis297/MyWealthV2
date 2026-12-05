@@ -973,4 +973,13 @@ describe("TransactionDetailPage names (names-not-ids B4)", () => {
     const card = terms.at(-1)?.closest("[data-slot=card-content]") as HTMLElement;
     expect(card.lastElementChild?.contains(terms.at(-1) as Node)).toBe(true);
   });
+
+  it("follows the Transaction's id with the button Copy id", async () => {
+    renderFees(user(), routes, path, serve());
+
+    await screen.findByRole("table", { name: "Security legs" });
+    const id = Array.from(document.querySelectorAll("dt")).at(-1)?.nextElementSibling as HTMLElement;
+    expect(within(id).getByRole("button", { name: "Copy id" })).toBeInTheDocument();
+    expect(id.textContent).toBe(originalId);
+  });
 });
