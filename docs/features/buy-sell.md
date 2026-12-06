@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-10-11
-last_updated: 2026-11-29
+last_updated: 2026-12-06
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -24,11 +24,12 @@ related:
   - custody-modes.md
   - external-caller-numbers.md
   - in-kind-transfers.md
+  - transaction-create-routes.md
 ---
 
 # Buy / Sell / Stock in-out
 
-Cash + security legs on the existing Transaction aggregate: the types `Buy`, `Sell`, `StockIn` and `StockOut`, their legs, and the average-cost rule. Public write stays `POST /transactions`. No new table (tables from `0014_holdings.sql`). `0016_transaction_type_stock_in_out.sql` widens the type check so StockIn and StockOut can be stored. Stock in/out has no cash leg.
+Cash + security legs on the existing Transaction aggregate: the types `Buy`, `Sell`, `StockIn` and `StockOut`, their legs, and the average-cost rule. Each type has its own create route, `POST /transactions/buy`, `/sell`, `/stock-in` and `/stock-out`, with a flat body ([transaction-create-routes.md](transaction-create-routes.md) R14–R17). No new table (tables from `0014_holdings.sql`). `0016_transaction_type_stock_in_out.sql` widens the type check so StockIn and StockOut can be stored. Stock in/out has no cash leg.
 
 Where the numbers of a `Buy` / `Sell` come from depends on the custody mode of the Account. On an External account a person enters the trade with the executed price ([external-caller-numbers.md](external-caller-numbers.md)). On a Custodial account no person enters these types: a `Buy` / `Sell` is the fill of an order ([orders.md](orders.md)), and a `StockIn` / `StockOut` is written by an in-kind transfer ([in-kind-transfers.md](in-kind-transfers.md)). The legs, the cost and the release are the same in every case.
 
@@ -53,7 +54,7 @@ The header is the existing Transaction. Each of these types has exactly one secu
 **In**
 
 - Domain: types `Buy`, `Sell`, `StockIn`, `StockOut` on the existing `Transaction` aggregate. Exactly one security leg. `Buy` / `Sell` also have exactly one cash leg. Average-cost update on the existing `Holding` projection.
-- Application: extend `CreateTransaction` / `ReverseTransaction` for the four types. The price and the rate come from the caller on an External account, and from the broker and `IFxRate` on a fill (R10, R12).
+- Application: `CreateTrade` and `CreateStockMovement` ([transaction-create-routes.md](transaction-create-routes.md) §7) and `ReverseTransaction` for the four types. The price and the rate come from the caller on an External account, and from the broker and `IFxRate` on a fill (R10, R12).
 - No new table or column. Tables and columns from [holdings.md](holdings.md) (`0014_holdings.sql`). Script `0016_transaction_type_stock_in_out.sql` only widens `CK_Transactions_Type` to 0–11.
 - No new policy. Writes reuse `transactions.create`. Holdings read stays `accounts.read`.
 - Isolation tests + Development / TestAppHost `TestSeed` (one `Buy` and one `StockIn` on an existing demo brokerage).
@@ -96,16 +97,16 @@ The header is the existing Transaction. Each of these types has exactly one secu
 | --- | --- |
 | R1 | Missing / dead Bearer → 401, never 302. Policy fail → 403. TenantAdmin / Adviser: other-tenant, unassigned Customer, missing id → 404. SystemAdmin: missing id → 404; another tenant’s id is allowed. |
 | R2 | Path and JSON `id` are `PublicId`. Internal ints never appear. Create / reverse return `201 { "id" }` of the Transaction. |
-| R3 | Writes stay `POST /transactions` and `POST /transactions/{id}/reverse`. Not under `/users`. |
+| R3 | Writes are `POST /transactions/buy`, `/sell`, `/stock-in`, `/stock-out` ([transaction-create-routes.md](transaction-create-routes.md) R2) and `POST /transactions/{id}/reverse`. Not under `/users`. |
 | R4 | TenantAdmin / Adviser omit `tenantId` (400 if present). SystemAdmin create requires `tenantId`, same as posting and holdings. |
 | R5 | Account must be Open, same tenant, and visible to the caller. Closed → 400. Disabled Customer on create / reverse → 400 `disabled` / `target=user`. |
 | R6 | Account type must be Brokerage or Other. Bank / Cash → 400. |
-| R7 | Instrument must exist, same tenant, and `IsActive`. Disabled or missing → 400. |
-| R8 | The types of this spec are `Buy`, `Sell`, `StockIn` and `StockOut`. On an External account a person enters all four on `POST /transactions`. On a Custodial account the hand entry of each is refused for every caller (400 `errors.Type`, custody-modes §4.2.1): a `Buy` / `Sell` is written by the platform from the fill of an order (source `OrderFill`; orders R48), and a `StockIn` / `StockOut` by an in-kind transfer when the custodian's movement confirms it (source `InKindTransfer`, memo `Transfer in` / `Transfer out`, an in-kind transfer detail; in-kind-transfers R36–R38). `Split` / `Bonus` / `Scrip` are [split.md](split.md). Unknown → 400. |
-| R9 | Body `security` is an array of exactly one leg. `Buy` / `Sell` leg fields: `instrumentId`, `quantity` `> 0`, and `price`, the executed price (`> 0`, at most 8 decimals; required on an External account). The body may carry `fee` and, when the instrument's quote currency differs from the Account currency, must carry `fxRate`; `fxRate` is refused when they match (external-caller-numbers §4.2). No `cost`, no `amount`, no `cash` on that create body → 400 if present. `StockIn` also requires `cost` `≥ 0` (client-supplied, quote currency). `StockOut` is `instrumentId` + `quantity` `> 0` only. |
+| R7 | Instrument must exist, same tenant, and `IsActive`. Missing or of another tenant → 404. Disabled → 400 `errors.InstrumentId` with `Instrument is disabled.` (transaction-create-routes R14). |
+| R8 | The types of this spec are `Buy`, `Sell`, `StockIn` and `StockOut`. On an External account a person enters each on its own route (R3). On a Custodial account the hand entry of each is refused for every caller (400 `errors.AccountId` on its route, custody-modes §4.2.1, transaction-create-routes R5): a `Buy` / `Sell` is written by the platform from the fill of an order (source `OrderFill`; orders R48), and a `StockIn` / `StockOut` by an in-kind transfer when the custodian's movement confirms it (source `InKindTransfer`, memo `Transfer in` / `Transfer out`, an in-kind transfer detail; in-kind-transfers R36–R38). `Split` / `Bonus` / `Scrip` are [split.md](split.md). |
+| R9 | The body is flat: `instrumentId` (required) and `quantity` `> 0` (else 400 `errors.Quantity`) at the top level, with no `type` and no `security` list. `Buy` / `Sell` also take `price`, the executed price (`> 0`, at most 8 decimals; required, else 400 `errors.Price`). The body may carry `fee` and, when the instrument's quote currency differs from the Account currency, must carry `fxRate`; `fxRate` is refused when they match (external-caller-numbers §4.2). `StockIn` also requires `cost` `≥ 0` (client-supplied, quote currency; else 400 `errors.Cost`). `StockOut` is `instrumentId` + `quantity` only. A member the route's body does not have (`cost` or `amount` on a trade, `cost` on `stock-out`, `cash`, `currency`) → 400 `Bad request` (transaction-create-routes R3, R14, R16, R17). |
 | R10 | **Price.** `Buy` / `Sell` only. On an External account the price is the caller's; `IMarketData` is not called, and a missing stored price does not matter. On a fill the price is the broker's fill price, and `IMarketData` is not read either (orders R32). The price is not stored on the leg; a fill keeps it in its execution detail (orders R35). |
 | R11 | `Buy` / `Sell` cost on the security leg is `quantity × price` in the instrument quote currency; a `Buy` with a fee has cost `gross + fee` (trade-fees R16). Body must not send a currency. `StockIn` cost is the client amount, or the transfer's cost, in the same quote currency. `StockOut` releases average cost (R15). |
-| R12 | `Buy` / `Sell` cash-leg currency is `Account.Currency`. If the quote currency differs, the rate is the caller's `fxRate` on an External account, with an FX detail of source `Caller`; on a fill the server calls `IFxRate` for the UTC date of the posting, and a missing pair is never treated as 1 (a buy order must be in the Account's currency; a sell fill in another currency is converted: orders R9, R34). Same-currency FX is 1. Cash amount is server-computed: `Buy` decreases cash (`amount < 0`); `Sell` increases cash (`amount > 0`). A fee is a second cash leg with role `Fee` on the same Account, with the principal's rate and rounding and a fee detail of kind `Brokerage` (trade-fees R7, R14, R18). `StockIn` / `StockOut` have no cash leg; a cash / amount field on those bodies → 400. |
+| R12 | `Buy` / `Sell` cash-leg currency is `Account.Currency`. If the quote currency differs, the rate is the caller's `fxRate` on an External account, with an FX detail of source `Caller`; on a fill the server calls `IFxRate` for the UTC date of the posting, and a missing pair is never treated as 1 (a buy order must be in the Account's currency; a sell fill in another currency is converted: orders R9, R34). Same-currency FX is 1. Cash amount is server-computed: `Buy` decreases cash (`amount < 0`); `Sell` increases cash (`amount > 0`). A fee is a second cash leg with role `Fee` on the same Account, with the principal's rate and rounding and a fee detail of kind `Brokerage` (trade-fees R7, R14, R18). `StockIn` / `StockOut` have no cash leg; a cash / amount field on those bodies → 400 `Bad request` (R9). |
 | R13 | Security-leg quantity is stored signed: `Buy` / `StockIn` `+quantity`; `Sell` / `StockOut` `−quantity`. After insert, quantity `SUM` per `(Account, Instrument)` `≥ 0`. Cash `SUM ≥ 0` on non-Credit accounts. The cash check counts the fee leg. On a Custodial account the cash of a buy and the quantity of a sell are reserved when the order is placed (orders R12, R13). On an External account a hand entry is also checked at its own place: no quantity of the holding is below 0 at any step of its walk, and an entry that takes cash leaves no balance below 0 from its own step on ([backdated-entries](backdated-entries.md) R8, R19). |
 | R14 | `Sell` / `StockOut` quantity must not exceed the current holding quantity for that instrument (400). No holding → 400. `Buy` / `StockIn` may be the first security activity for that instrument (creates the holding). On an External account the quantity is the quantity of the holding at the entry's place in the order of `bookedAt`, then the id; for an entry that is not backdated it is the current quantity ([backdated-entries](backdated-entries.md) R12, R13). |
 | R15 | Projection upsert in the same Account-locked command. Callers never PUT a holding. `Buy` / `StockIn` add cost. `Sell` / `StockOut` release cost: `released = Round(oldCost × sellQty / oldQty, 4, MidpointRounding.AwayFromZero)`; remaining = oldCost − released. Selling the full quantity leaves remaining 0. Quantity 0 deletes the projection row. Tests assert projection quantity = `SUM` of security-leg quantities and projection cost matches this rule. "Account-locked" means every leg account locked in ascending `Accounts.Id` order (leg-accounts R11). The tax cost of the threshold test releases cost the same way, per Customer in NZD and at NZD's places ([tax-cost-threshold.md](tax-cost-threshold.md) R7); the projection is not changed by it. The formula is one function, `AverageCost.Release`, called with 4 decimal places here ([ledger-check.md](ledger-check.md) R10). The holding walk of the ledger check says what a releasing leg would carry in the order of the dates, and changes no leg (its R9, R23). The released cost on a `Sell` / `StockOut` leg is derived: a ledger replay may restate it to the cost the walk gives, with a record ([ledger-replay.md](ledger-replay.md) R3–R5, [ADR 0022](../adr/0022-derived-cost-restated-in-place.md)). On an External account a hand `Sell` or `StockOut` releases from the position of the holding walk at its own place, not from the `Holdings` row, and the entry ends with a ledger replay of the holding in the same database transaction, which takes the place of the projection upsert ([backdated-entries](backdated-entries.md) R13, R18). |
@@ -157,7 +158,7 @@ No new table and no new column. Tables stay those in [holdings.md](holdings.md) 
 
 | Kind | Name | Returns | Checks |
 | --- | --- | --- | --- |
-| Command | `CreateTransaction` (extend) | Transaction `PublicId` | Type in the four; account Open + Brokerage/Other; instrument active; `Buy`/`Sell` price + FX present; quantity `> 0`; `Sell`/`StockOut` ≤ holding; `StockIn` cost `≥ 0`; cash `SUM ≥ 0` when a cash leg exists; projection upsert |
+| Command | `CreateTrade`, `CreateStockMovement` ([transaction-create-routes.md](transaction-create-routes.md) §7) | Transaction `PublicId` | The route's type; account Open + Brokerage/Other; instrument active; `Buy`/`Sell` price + FX present; quantity `> 0`; `Sell`/`StockOut` ≤ holding; `StockIn` cost `≥ 0`; cash `SUM ≥ 0` when a cash leg exists; projection upsert |
 | Command | `ReverseTransaction` (extend) | new Transaction `PublicId` | Opposite legs; result `≥ 0`; one reverse |
 | Query | `GetAccountHoldings` (existing) | items | Unchanged. Still no market value. |
 
@@ -167,51 +168,42 @@ No new table and no new column. Tables stay those in [holdings.md](holdings.md) 
 
 | Method | Route | Policy | Success | Failure |
 | --- | --- | --- | --- | --- |
-| POST | `/transactions` | `transactions.create` | 201 `{ "id" }` | 400 / 401 / 403 / 404 / 409 |
+| POST | `/transactions/buy`, `/transactions/sell` | `transactions.create` | 201 `{ "id" }` | 400 / 401 / 403 / 404 / 409 |
+| POST | `/transactions/stock-in`, `/transactions/stock-out` | `transactions.create` | 201 `{ "id" }` | 400 / 401 / 403 / 404 / 409 |
 | POST | `/transactions/{id}/reverse` | `transactions.create` | 201 `{ "id" }` | 400 / 401 / 403 / 404 / 409 |
 
-Create and reverse require `Idempotency-Key`.
+Create and reverse require `Idempotency-Key`. The create routes are [transaction-create-routes.md](transaction-create-routes.md) §8.
 
 ### 8.1 Bodies
 
-`Buy` / `Sell` create on an External account. The body below shows the fields this spec owns; it also carries `security[0].price`, the optional `fee` and, across currencies, `fxRate` ([external-caller-numbers.md](external-caller-numbers.md) §8.1). No cost and no cash:
+`POST /transactions/buy` or `/sell` on an External account. The body below shows the fields this spec owns; it also carries `price`, the optional `fee` and, across currencies, `fxRate` ([external-caller-numbers.md](external-caller-numbers.md) §8.1). No cost and no cash:
 
 ```json
 {
   "accountId": "<account publicId>",
-  "type": "Buy",
+  "instrumentId": "<instrument publicId>",
+  "quantity": 50,
   "bookedAt": "2026-10-11T10:00:00+13:00",
   "memo": null,
-  "reference": null,
-  "security": [
-    {
-      "instrumentId": "<instrument publicId>",
-      "quantity": 50
-    }
-  ]
+  "reference": null
 }
 ```
 
-`StockIn` create (client cost, no cash, no price):
+`POST /transactions/stock-in` (client cost, no cash, no price):
 
 ```json
 {
   "accountId": "<account publicId>",
-  "type": "StockIn",
+  "instrumentId": "<instrument publicId>",
+  "quantity": 20,
+  "cost": 300.00,
   "bookedAt": "2026-10-11T10:00:00+13:00",
   "memo": null,
-  "reference": null,
-  "security": [
-    {
-      "instrumentId": "<instrument publicId>",
-      "quantity": 20,
-      "cost": 300.00
-    }
-  ]
+  "reference": null
 }
 ```
 
-`StockOut` is `instrumentId` + `quantity` only (same as Sell, no cash). SystemAdmin create adds `tenantId`. TenantAdmin / Adviser omit it.
+`POST /transactions/stock-out` is `instrumentId` + `quantity` only (no cost, no cash). SystemAdmin create adds `tenantId`. TenantAdmin / Adviser omit it.
 
 Transaction **item** always uses objects (Q2 = B). Pure-cash items move off flat `amount` / `currency` onto `cash`. Amend [posting.md](posting.md) in the same accept change. Portal does not consume this shape yet.
 
@@ -247,7 +239,7 @@ Pure-cash item: `security: []`. `OpeningHoldings` / `StockIn` / `StockOut`: `cas
 
 ### 8.2 Errors
 
-Ordinary validation stays in `errors`: Bank/Cash, disabled instrument, missing price, missing FX pair, quantity not `> 0`, Sell/StockOut over quantity, cash would go negative, cost/price/cash field present on a Buy/Sell body, cash field on StockIn/StockOut, StockIn cost `< 0`. Disabled Customer uses `code=disabled` / `target=user`. Cross-tenant or wrong-collection id → 404. Idempotency mismatch → 409.
+Ordinary validation stays in `errors`: Bank/Cash, disabled instrument (`errors.InstrumentId`), missing price (`errors.Price`), missing FX pair, quantity not `> 0` (`errors.Quantity`), Sell/StockOut over quantity, cash would go negative, StockIn cost `< 0` (`errors.Cost`). A member the route's body does not have (cost or cash on a Buy/Sell, cash on StockIn/StockOut, cost on StockOut) → 400 `Bad request` with no `errors` (transaction-create-routes R3, §8.2). Disabled Customer uses `code=disabled` / `target=user`. Cross-tenant or wrong-collection id → 404. Idempotency mismatch → 409.
 
 ---
 
@@ -297,7 +289,7 @@ Open questions: none that block review.
 
 ## 12. Out / later
 
-- **Split / Bonus / Scrip.** Accepted in [split.md](split.md). Not this slice. Same tables, same `POST /transactions`, security-only, **total cost unchanged**. Client sends the new total quantity, not a ratio. Do not model them as `StockIn` / `StockOut`.
+- **Split / Bonus / Scrip.** Accepted in [split.md](split.md). Not this slice. Same tables, their own create routes (`/transactions/split`, `/bonus`, `/scrip`), security-only, **total cost unchanged**. Client sends the new total quantity, not a ratio. Do not model them as `StockIn` / `StockOut`.
 - Price or market value on `GET /accounts/{id}/holdings`. Net worth. Dashboard. Daily snapshots.
 - Lots, wash sales, realized-gain reports, short positions.
 - Live vendor calls on the request path. `IMarketData` and `IFxRate` read local tables.
@@ -322,6 +314,7 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-24 | [in-kind-transfers.md](in-kind-transfers.md) | R8: `StockIn` / `StockOut` on a Custodial account |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-28 | [tax-cost-threshold.md](tax-cost-threshold.md) | R15: the tax cost in NZD uses the same release rule; the projection does not change |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | Summary, R3, §7, §8: a create route per type. R7–R9, §8.1, §8.2: the flat body, its keys, the Custodial refusal at `errors.AccountId`, a member the body does not have → 400 |
 | 2026-11-29 | [ledger-check.md](ledger-check.md) | R15: the release is `AverageCost.Release`; the holding walk says what a leg would carry in the order of the dates |
 | 2026-11-29 | [ledger-replay.md](ledger-replay.md) | R15: the released cost on a leg is derived and may be restated by a ledger replay. R16: the same exception |
 | 2026-11-29 | [backdated-entries.md](backdated-entries.md) | R13, R14: the quantity at the entry's place on an External account. R15: the release of a hand `Sell` or `StockOut` comes from the position at its place, and the entry ends with a ledger replay. R16: a hand reverse on an External account is followed by one |
