@@ -15,6 +15,7 @@ internal static class HandEntryHttp
     public const string SplitPath = "/transactions/split";
     public const string BonusPath = "/transactions/bonus";
     public const string ScripPath = "/transactions/scrip";
+    public const string InterestPath = "/transactions/interest";
 
     /// <summary>The route of a type that has its own route, else null.</summary>
     public static string? RouteOf(string type) => type switch
