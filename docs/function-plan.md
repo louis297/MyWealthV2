@@ -12,10 +12,14 @@ related:
   - features/README.md
   - roadmaps/custodial-roadmap.md
   - roadmaps/ledger-replay-roadmap.md
-  - adr/0014-openiddict-authorization-code-pkce.md
-  - features/dividends.md
-  - features/adjustment-review.md
   - roadmaps/valuation-roadmap.md
+  - roadmaps/advisory-fee-roadmap.md
+  - roadmaps/performance-roadmap.md
+  - roadmaps/fif-roadmap.md
+  - adr/0013-roles-authorization-single-user-table.md
+  - adr/0014-openiddict-authorization-code-pkce.md
+  - adr/0016-bff-for-first-party-portals.md
+  - adr/0020-account-custody-mode.md
 ---
 
 # Function plan
@@ -24,11 +28,9 @@ related:
 **Status:** draft  
 **Updated:** 2026-12-06
 
-This document owns **what / who / when**. How for the current phase lives in architecture, domain model, database design, API design, and Feature Specs.
+This document owns **what and who**: what the product does today, who uses it, what is locked, and what is not built. How it works is in architecture, domain model, database design, API design and the Feature Specs. What may come next is in [future-plans.md](future-plans.md).
 
-**Phasing rule:** if a later phase will use it and today’s design would have to change, ship the final infrastructure now. If later use or shape is not decided, wait. Phase 1 is the platform base that should still be there later. The ledger is one Phase-2 domain, sliced internally. From Phase 3 onward, one domain at a time.
-
-How this file relates to the rest of the tree is in [README.md](README.md). This file shows every phase. Phase 1 is written in enough detail to schedule work. Later phases list only what has already been discussed. Do not invent the rest.
+It is a map, not a contract. Each row points to the spec or plan that owns the rules. Every spec and its status is in [features/README.md](features/README.md).
 
 ---
 
@@ -37,167 +39,119 @@ How this file relates to the rest of the tree is in [README.md](README.md). This
 - Stack: Aspire + Clean Architecture + React / Redux / TypeScript + .NET 10 + EF Core + SQL Server.
 - Schema: versioned SQL scripts are the source of truth. Do not use `EnsureDeleted` as the normal boot path.
 - Tenancy: shared database + dual check + isolation tests. Login carries **tenantCode** (no subdomain). Email is unique inside a tenant.
-- Identity: ASP.NET Identity stores users and password hashes. **OpenIddict** lives in Aspire resource `identity` (`src/IdentityHost`). Authorization code + PKCE + revocable refresh. The Adviser Portal client is confidential and held by `bff-adviser-portal` (ADR 0016). No custom `/auth/login` token issuer. Invitation and forgot-password are not in Phase 1. Keep `UserStatus`, `UserTokens`, and the email port. One database (`MyWealthDbV2`); not a separate identity SQL database.
-- Customer: may obtain tokens through the authorization server. No Customer Portal client in Phase 1.
+- Identity: ASP.NET Identity stores users and password hashes. **OpenIddict** lives in Aspire resource `identity` (`src/IdentityHost`). Authorization code + PKCE + revocable refresh. No custom `/auth/login` token issuer. One database (`MyWealthDbV2`); not a separate identity SQL database.
+- Session: each portal's OIDC client is confidential and held by a server host, never by the browser: `bff-adviser-portal`, `bff-customer-portal` and `back-office` (ADR 0016). The resource API takes a Bearer token and does not change with the portal.
 - Roles: four. One Domain `Users` table and one `ApplicationUser` table hold all four. Named endpoint policies, code-mapped role → permission, handler scope checks (ADR 0013).
 - Identity link: only `Users.IdentityUserId` → `AspNetUsers`. No reverse database FK.
+- Customer: a login principal, not a business row without identity.
 - Keys: internal `int` identity, external `PublicId` UUID.
-- Currency: platform `Currencies` table, not an enum. Ships in Phase 1.
-- Instrument catalog, accounts, holdings, transactions, and net worth are the **Phase-2 ledger domain**. Phase 1 does not create those tables or expose those APIs.
-- Phase 1 product frontend is the React Adviser Portal only. The Customer Portal and the Back Office came later (§3).
+- Currency: platform `Currencies` table, not an enum.
+- Activation seams: `UserStatus`, `UserTokens` and the email port stay, although invitation and forgot-password are not built (§7).
 
 ---
 
-## 1. Purpose by phase
+## 1. How work is planned
 
-- **Phase 1:** platform foundation. The vertical cut stops at “people in a firm + currency catalog”. Session uses the same OIDC shape a second portal will reuse.
-- **Phase 2:** ledger domain (instrument catalog first, then account container, cash ledger, securities / holdings, posting and reversal, read models). One domain, several slices. Model it as real sub-ledgers. Do not ship a throwaway single-row `Transactions` design that pretends to be both cash and securities.
-- **Phase 3:** Reports (§6), with the `worker` and the platform caches of FX rates and instrument prices.
-- **Phase 3+:** one domain at a time (Customer Portal as a second BFF + OIDC client — landed; KYC, household groups, advice documents, and so on).
-- **From 2026-11-15:** work follows the business domain roadmap of [future-plans.md](future-plans.md) §1 and the ledger roadmaps (§5), not a phase number.
+**Phase numbers are no longer used.** The first three months were planned as Phase 1, Phase 2 and Phase 3. From 2026-11-15 work followed roadmaps instead, and no later work has a phase number. New work does not get one.
+
+Older docs still say "Phase 1", "Phase 2" or "Phase 3". Read each as the name of a past period:
+
+| Label in older docs | What it was | When | Where it is now |
+| --- | --- | --- | --- |
+| Phase 1 | Platform foundation: schema, identity, tenants, people, the currency catalog, the first Adviser Portal pages | From 2026-09-05 | §4 |
+| Phase 2 | Ledger domain, instruments through portfolios | Opened 2026-09-15 | §5 items 1 to 8 |
+| Phase 3 | Reports, with the `worker` and the platform caches | Opened for design 2026-10-12 | §6 |
+| Phase 3+ | "One domain at a time": the Customer Portal, the Back Office | From 2026-11-02 | §3 |
+
+All of them have landed. Their specs stay accepted. Do not reopen them; change a landed rule through a new Feature Spec.
+
+How a function opens now:
+
+1. **Discuss it.** A large direction that is not ready is a section of [future-plans.md](future-plans.md). It is not a build contract.
+2. **Plan it** when it needs more than one slice: a roadmap under `docs/roadmaps/` (`note`) that names its items and their order.
+3. **Write one Feature Spec or portal spec per slice.** `draft` and `review` are not build contracts.
+4. **Build what is `accepted`.** The work that is open at any time is the set of accepted specs that have not landed. [README.md](README.md) names it.
+
+When a function lands, its row is added to §3 here and its section leaves future-plans.
+
+Whether to build infrastructure early is the "Once, not twice" rule of [README.md](README.md): build the final shape now when a later function is sure to use it and today's design would have to change; wait when the later use or shape is not decided.
 
 ---
 
 ## 2. Roles
 
-| Role | Can log in | Phase 1 UI | Notes |
+| Role | Logs in with | UI | Notes |
 | --- | --- | --- | --- |
-| SystemAdmin | Yes, no tenantCode | Back Office ([backoffice/back-office.md](backoffice/back-office.md)). Scalar remains. `adviser-portal` allow-list no (identity-auth §4.2). | Platform-level. No TenantId. Tenant manage is not the Adviser Portal. |
-| TenantAdmin | Yes + tenantCode | Adviser Portal | Highest authority inside the tenant. |
-| Adviser | Yes + tenantCode | Adviser Portal | Manages assigned Customers. No ledger yet in Phase 1. |
-| Customer | Yes + tenantCode | Customer Portal (accepted) | Login principal. `adviser-portal` issues no code. Client `customer-portal` is accepted ([customer-portal/customer-portal.md](customer-portal/customer-portal.md)). |
+| SystemAdmin | Email + password, no tenantCode | Back Office ([backoffice/back-office.md](backoffice/back-office.md)); Scalar | Platform-level. No `TenantId`. Manages tenants, TenantAdmins, the platform catalogs and the platform runs. Refused on the `adviser-portal` client. |
+| TenantAdmin | Email + password + tenantCode | Adviser Portal | Highest authority inside the tenant. |
+| Adviser | Email + password + tenantCode | Adviser Portal | Manages assigned Customers and their ledger. |
+| Customer | Email + password + tenantCode | Customer Portal ([customer-portal/customer-portal.md](customer-portal/customer-portal.md)) | Reads own data and requests own reports. No ledger-write policy. Refused on the `adviser-portal` client. |
 
 ---
 
-## 3. Phase map
+## 3. What is built
 
-```text
-Phase 1  Platform foundation
-         schema / currency catalog → OpenIddict + hosted login + policies
-         → tenants → TenantAdmin → Adviser → Customer
-         Portal: OIDC shell + callback first; Profile / Customers / Advisers after people APIs
+Where work stands (2026-12-06): everything in this table has landed. Nothing is open.
 
-Phase 2  Ledger domain (one domain, several slices)
-         Instruments first, then account container → cash ledger
-         → securities / holdings → posting and reversal → net-worth read model
-         Tendencies in §5. Table shape is locked when that phase opens.
-         Session stack: portal browser talks to `bff-adviser-portal` (ADR 0016). Resource API session does not change.
-
-Phase 3  Reports
-         `worker` (Hangfire) → report catalog → six catalog reports
-         Platform caches: FX rates, instrument prices
-
-Phase 3+ Other domains, one at a time
-         Customer Portal = second BFF + client on the same authorization server (landed)
-         Back Office for SystemAdmin (landed)
-         Invitation delivery, KYC, households, advice documents, …
-
-From 2026-11-15, beside the phases
-         Ledger roadmaps: custody modes → Custodial flows → ledger replay and period close
-         Business domain: fees → income → historical valuation → advisory fee → performance → FIF tax
-```
-
-Where work stands (2026-12-06): Phase 1 and the Phase 2 slices of §5 have landed. Phase 3 has landed with six catalog reports (§6). The Customer Portal and the Back Office have landed. Every step of the business domain roadmap ([future-plans.md](future-plans.md) §1) and of the ledger roadmaps in §5 has landed, except what those plans name as open or parked. What each plan leaves open is in [future-plans.md](future-plans.md). Every spec and its status is in [features/README.md](features/README.md).
+| Area | What it does | Where |
+| --- | --- | --- |
+| Platform foundation | Schema applicator, identity and session, tenants, people, the currency catalog | §4 |
+| Ledger: hand entry | Instruments, accounts, posting, holdings, trades, splits, transfers, FX conversions, net worth, portfolios, one create route per transaction type | §5 items 1 to 8, 12, 13 |
+| Ledger: custody modes | Every Account is `External` or `Custodial` | §5 item 9 |
+| Ledger: Custodial flows | Deposits, withdrawals, bank reconciliation, account closure, interest, corporate actions, orders and settlement, rebalance through orders, migration, in-kind transfers, dividends; the simulator of the outside parties | §5 item 10 |
+| Ledger: replay and period close | The ledger check and replay, backdated entries, reverse in any order, the cost on a past day, period close | §5 item 11 |
+| Reports | The `worker`, the report catalog, six catalog reports, the FX rate and instrument price caches | §6 |
+| Business domain | Trade fees, income events and their tax, historical valuation, the advisory fee, performance, the FIF tax report | §8 |
+| Adviser Portal | The pages of TenantAdmin and Adviser for everything above, and the interface redesign ([adviser-portal-interface-roadmap.md](roadmaps/adviser-portal-interface-roadmap.md)) | [adviser-portal/](adviser-portal/README.md) |
+| Customer Portal | A Customer's own accounts, net worth, value on a day, withdrawals, reports, advisory fees and performance, all read-only except a report request | [customer-portal/](customer-portal/README.md) |
+| Back Office | SystemAdmin pages: tenants, TenantAdmins, tenant configuration, the catalogs, the platform runs, the ledger check | [backoffice/](backoffice/README.md) |
+| Hosting | The public showcase on a VPS, the smoke test, the demo tenant and its seeds | [deployment.md](deployment.md), [smoke-test.md](smoke-test.md), [features/production-hosting.md](features/production-hosting.md) |
 
 ---
 
-## 4. Phase 1 (detailed)
+## 4. Platform foundation
 
-### 4.1 Platform and data lifecycle
+The rules are in the specs. This table says only what exists.
 
-| Capability | Notes | UI | Who |
-| --- | --- | --- | --- |
-| Versioned SQL schema | `database/schema/`. identity-auth: Identity, OpenIddict, Tenants (no ReportingCurrency), Users, UserTokens. Currencies + ReportingCurrency in the currencies slice. | None | Engineering |
-| Apply on startup | `SchemaVersions`. Default path does not drop the database. | None | Engineering |
-| Explicit local reset | drop → scripts → seed (Identity through `UserManager`; OpenIddict clients in SQL or startup seed) | None | Development |
-| Tenant isolation tests | Cross-tenant read/write must fail. From Tenants onward, every business slice. CI gate. | None | Engineering |
-| Concurrency | `RowVersion` on Tenant and User. | None | Built-in |
-
-Phase 1 scripts **do not** include Instruments, Accounts, Holdings, or Transactions. There is no custom `RefreshTokens` table; refresh lives in the OpenIddict token store.
-
-### 4.2 Identity and session
-
-| Capability | Notes | UI | Who |
-| --- | --- | --- | --- |
-| Authorization server | OpenIddict in `identity`. Library default paths, do not remap: discovery, JWKS, `/connect/authorize`, `/connect/token`, `/connect/revocation`, `/connect/logout`. | Hosted login page on `identity` | Engineering |
-| OIDC client | `adviser-portal`, confidential, held by `bff-adviser-portal`. Authorization code + PKCE + refresh. | Portal cookie; no tokens in the browser | Adviser Portal |
-| Login | Hosted page: email + password + tenantCode (SystemAdmin omits tenantCode). | Hosted login | Login-capable roles |
-| Logout | End session + revoke refresh. | Global | Authenticated |
-| Refresh | OpenIddict token endpoint. Invalidated on password change, disable, logout. | None | Authenticated |
-| `/users/me` | Resource API under the `/users` namespace. Read/update non-password profile. Password change requires the current password. | Profile page | Authenticated |
-| UserStatus | `PendingActivation` / `Active` / `Disabled`. Non-Active cannot complete login. | None | Built-in |
-| Activation seams | `UserTokens` + no-op `IEmailSender` | None | Reserved |
-| Customer tokens | Login principal remains. `adviser-portal` issues no code. Tokens wait for `customer-portal`. Adviser-management routes stay 403. | None | Customer |
-
-Scopes in Phase 1: `openid`, `profile`, `offline_access`, `api`. Roles and tenant claims are JWT claims, not scopes. Permissions are not expanded into the token (ADR 0013, ADR 0014).
-
-**Out:** invitation, forgot password, MFA, external IdP / SSO, self-registration, password grant, a second OIDC client, a separate identity SQL database, custom `/auth/login` as the token issuer.
-
-### 4.3 Tenants and people
-
-| Capability | Notes | UI | Who |
-| --- | --- | --- | --- |
-| Tenant CRUD / enable-disable | `/tenants`. Name, Code, ReportingCurrency, IsActive | API / Scalar | SystemAdmin |
-| TenantAdmin CRUD / disable | `/users/tenant-admins`. May set a password and land in Active. Email unique inside the tenant. | API / Scalar | SystemAdmin |
-| Adviser CRUD / disable | `/users/advisers`. Same password path. Assigned Customers must be handled before disable. | Adviser list | TenantAdmin |
-| Customer CRUD / disable | `/users/customers`. `AdviserId` required. An Adviser caller may only assign self. Create also creates Identity. | Customer list / detail | TenantAdmin, Adviser (assigned) |
-
-Disabling the last TenantAdmin is allowed in Phase 1 (known gap). After a tenant is disabled, login with that Code fails. Password change, disable, and logout revoke OpenIddict tokens for that subject.
-
-### 4.4 Currency catalog
-
-| Capability | Notes | UI | Who |
-| --- | --- | --- | --- |
-| Platform currency list | Seed NZD, AUD, USD, EUR, GBP, JPY. `GET /currencies?enabledOnly=` omitted/`false` = all; `true` = enabled only. Item includes `isActive`. | None | Authenticated, read-only |
-| References | Phase 1 consumer: `Tenant.ReportingCurrency` | None | Built-in |
-| In-memory catalog | `ICurrencyCatalog`. Hot path does not JOIN. | None | Built-in |
-
-**Out:** per-tenant allow-lists, FX, currency write APIs.
-
-### 4.5 Phase 1 frontend
-
-Adviser Portal only. Split in two implementation slices (see [adviser-portal/adviser-portal.md](adviser-portal/adviser-portal.md)):
-
-1. **Shell + callback (landed in repo 2026-09-13):** Vite on Aspire `adviser-portal`, authorize redirect, `/callback`, session probe via `GET /users/me`, 401 refresh-once. No password form. SystemAdmin may use the probe (Development seed). OpenIddict redirect URIs upsert from the portal origin, including the Aspire dashboard alias.
-2. **Pages (cut C, accepted, landed 2026-09-14):** role-filtered shell, Profile, Customers, Advisers. Default home = Customers. IdentityHost refuses Customer on this client. SystemAdmin uses Scalar for tenant manage. Shell name from `GET /tenants/by-code/{code}`. Construction notes (`review`): [adviser-portal/frontend-implementation-notes.md](adviser-portal/frontend-implementation-notes.md).
-
-**Out:** Accounts, Instruments, Transactions, Dashboard. No Customer Portal client in Phase 1.
+| Capability | What exists | Spec |
+| --- | --- | --- |
+| Schema | Versioned SQL under `database/schema/`, applied on startup and recorded in `SchemaVersions`. The default path does not drop the database. A local reset is explicit. | [database-design.md](database-design.md), ADR 0008 |
+| Identity and session | Hosted login on `identity` (email, password, tenantCode). Authorization code + PKCE, refresh, logout and revocation on the OpenIddict default paths. `UserStatus` gates login. `/users/me` for the profile and the password. | [features/identity-auth.md](features/identity-auth.md), ADR 0014 |
+| Session edge | One BFF per portal holds the tokens; the browser holds a cookie. | [features/bff-adviser-portal.md](features/bff-adviser-portal.md), [features/bff-customer-portal.md](features/bff-customer-portal.md), ADR 0016 |
+| Tenants | `/tenants`: create, update, enable and disable, with the reporting currency and the tenant settings later slices added. | [features/tenants.md](features/tenants.md) |
+| People | `/users/tenant-admins`, `/users/advisers`, `/users/customers`. A Customer has one Adviser. An Adviser caller may assign only self. | [features/tenant-admins.md](features/tenant-admins.md), [features/advisers.md](features/advisers.md), [features/customers.md](features/customers.md) |
+| Currency catalog | Platform list, read-only over HTTP, held in memory by `ICurrencyCatalog`. | [features/currencies.md](features/currencies.md), ADR 0009 |
+| Authorization | Named policies per endpoint, role → permission in code, scope checks in handlers. Roles and the tenant are JWT claims, not scopes. | ADR 0013 |
+| Tenant isolation | Cross-tenant reads and writes fail as 404. Every tenant-scoped slice has isolation tests. | ADR 0005 |
+| Background work | One `worker` host with Hangfire, and the outbox for events. | ADR 0017, [features/outbox.md](features/outbox.md) |
 
 ---
 
-## 5. Phase 2 — ledger domain (feature map; not a table contract)
+## 5. Ledger domain
 
-One domain. Feature Specs come after this map. Suggested internal slice order (not a locked table design):
+One domain, built in slices. Item numbers stay, because other docs cite them.
 
-1. Instruments (accepted, landed 2026-09-20 `9ea2f2a`)
-2. Account container (accepted, landed `3e8b8f3`: [features/accounts.md](features/accounts.md))
-3. Posting (accepted 2026-09-25, landed: `/transactions` + cash legs; no standalone cash Feature Spec — [features/posting.md](features/posting.md))
-4. Holdings / securities ledger / Opening of holdings (accepted, landed 2026-10-11 `676e77a`)
-5. Buy / Sell / StockIn / StockOut (accepted 2026-10-11, landed `821c715`: [features/buy-sell.md](features/buy-sell.md))
-6. Split / Bonus / Scrip (accepted 2026-10-12, landed: [features/split.md](features/split.md), `0017_transaction_type_split.sql`)
-7. Net-worth read model (accepted and landed 2026-10-12 `af422c2`: [features/net-worth.md](features/net-worth.md); `GET /net-worth` + `GET /users/customers/{id}/net-worth`). Adviser Portal Dashboard and ledger pages accepted: [adviser-portal/adviser-portal-dashboard.md](adviser-portal/adviser-portal-dashboard.md).
-8. Portfolios (accepted 2026-11-02, landed: [features/portfolios.md](features/portfolios.md)). Model portfolios with base currency and target weights. While assigned, manual security trades rejected. One Active assignment per Brokerage/Other account. No new Account.Type. A rebalance is now a proposal confirmed by a person and traded through orders ([features/rebalances.md](features/rebalances.md)). Adviser Portal pages: [adviser-portal/adviser-portal-portfolios.md](adviser-portal/adviser-portal-portfolios.md) (accepted, landed).
-9. Custody modes (opened 2026-11-17; ADR 0020 accepted). Every Account is `External` (assets held elsewhere, the platform records them) or `Custodial` (assets held and traded by the platform). The mode is on the Account, set at open and immutable. Five slices, landed 2026-11-17 to 2026-11-19: [features/account-custody-mode.md](features/account-custody-mode.md), [features/custody-modes.md](features/custody-modes.md), [features/tenant-custody-modes.md](features/tenant-custody-modes.md), [features/external-caller-numbers.md](features/external-caller-numbers.md) and [features/custody-mode-grouping.md](features/custody-mode-grouping.md); they are listed in [future-plans.md](future-plans.md) §9.
-10. Custodial flows (opened 2026-11-19): [custodial-roadmap.md](roadmaps/custodial-roadmap.md) (`note`). Each step replaces a hand entry on a Custodial account with a flow: the source of a Transaction, the controlled adjustment and its review by a second person, client money accounts, deposit matching, withdrawals, bank returns, bank reconciliation, account closure, the interest run, corporate actions, orders and trade settlement, rebalance through orders, migration batches, in-kind transfers with the custodian reconciliation, and dividends. Steps 1 to 15 and 17 landed 2026-11-19 to 2026-11-25; its §13 lists each step with its spec. The outside parties are behind ports and driven by the simulator ([ADR 0021](adr/0021-outside-parties-behind-ports.md)); real custody and bank connections stay later (§6).
-11. Ledger replay and period close (opened 2026-11-29): [ledger-replay-roadmap.md](roadmaps/ledger-replay-roadmap.md) (`note`). The ledger check and replay, backdated entries, reverse in any order, the cost on a past day, period close and booking on the outside date (LR1 to LR7), then the follow-ups and the pages of its §10.3 steps 1 to 8, landed 2026-11-29 to 2026-12-01.
-12. Type-specific create routes: [features/transaction-create-routes.md](features/transaction-create-routes.md) (landed 2026-12-06). Every hand-entered type has its own `POST /transactions/{action}` route; `POST /transactions` is removed.
+| Item | Slice | Spec or plan | Landed |
+| --- | --- | --- | --- |
+| 1 | Instruments: the tenant instrument catalog | [features/instruments.md](features/instruments.md) | 2026-09-20 |
+| 2 | Account container | [features/accounts.md](features/accounts.md) | 2026-09-21 |
+| 3 | Posting: `/transactions` and cash legs. The cash ledger has no spec of its own | [features/posting.md](features/posting.md) | 2026-09-25 |
+| 4 | Holdings, the securities ledger, Opening of holdings | [features/holdings.md](features/holdings.md) | 2026-10-11 |
+| 5 | Buy / Sell / StockIn / StockOut | [features/buy-sell.md](features/buy-sell.md) | 2026-10-12 |
+| 6 | Split / Bonus / Scrip | [features/split.md](features/split.md) | 2026-10-12 |
+| 7 | Net-worth read model: `GET /net-worth` and `GET /users/customers/{id}/net-worth` | [features/net-worth.md](features/net-worth.md) | 2026-10-12 |
+| 8 | Portfolios: model portfolios with a base currency and target weights. While an account is assigned, manual security trades are rejected. One Active assignment per Brokerage or Other account. A rebalance is a proposal confirmed by a person and traded through orders | [features/portfolios.md](features/portfolios.md), [features/rebalances.md](features/rebalances.md) | 2026-11-02 |
+| 9 | Custody modes: every Account is `External` (assets held elsewhere, the platform records them) or `Custodial` (assets held and traded by the platform). The mode is on the Account, set at open and immutable. Five slices | [ADR 0020](adr/0020-account-custody-mode.md); [features/account-custody-mode.md](features/account-custody-mode.md), [features/custody-modes.md](features/custody-modes.md), [features/tenant-custody-modes.md](features/tenant-custody-modes.md), [features/external-caller-numbers.md](features/external-caller-numbers.md), [features/custody-mode-grouping.md](features/custody-mode-grouping.md) | 2026-11-17 to 2026-11-19 |
+| 10 | Custodial flows: each step replaces a hand entry on a Custodial account with a flow. The outside parties are behind ports and driven by the simulator ([ADR 0021](adr/0021-outside-parties-behind-ports.md)) | [custodial-roadmap.md](roadmaps/custodial-roadmap.md); its §13 lists each step with its spec | 2026-11-19 to 2026-11-25 (steps 1 to 15 and 17) |
+| 11 | Ledger replay and period close: the ledger check and replay, backdated entries, reverse in any order, the cost on a past day, period close, booking on the outside date, then the follow-ups and pages | [ledger-replay-roadmap.md](roadmaps/ledger-replay-roadmap.md) (LR1 to LR7 and its §10.3 steps 1 to 8) | 2026-11-29 to 2026-12-01 |
+| 12 | Type-specific create routes: every hand-entered type has its own `POST /transactions/{action}` route; `POST /transactions` is removed | [features/transaction-create-routes.md](features/transaction-create-routes.md) | 2026-12-06 |
+| 13 | Leg accounts, internal transfers between two Accounts of one Customer, and FX conversions | [features/leg-accounts.md](features/leg-accounts.md), [features/internal-transfers.md](features/internal-transfers.md), [features/fx-conversions.md](features/fx-conversions.md) | 2026-11-10 to 2026-11-11 |
 
-The business domain work (fees, income events, historical valuation, the advisory fee, performance, the FIF tax report) is ordered in [future-plans.md](future-plans.md) §1, with a plan or spec per step.
-
-Session edge is [features/bff-adviser-portal.md](features/bff-adviser-portal.md) (accepted 2026-10-01, landed `5e85e9c`). Resource API auth does not change. Add ledger policy names only.
-
-### 5.1 In scope (agreed 2026-09-17)
-
-- Tenant instrument catalog (accepted, landed `9ea2f2a`). `IMarketData` reads `InstrumentPrices`. `IFxRate` reads `FxRates`.
-- Account container under a Customer.
-- **Phase 2 may open:** Bank, Cash, Brokerage, Other.
-- **Reserved names, not selectable in Phase 2:** Property, Credit (personal loans, cards, real property). Keep the names and the capability matrix so a later phase can add them without reshaping Account.
-- Cash sub-ledger (owned by the posting spec, not a separate Feature Spec). Holdings. Posting with cash and/or security legs. Full reversal. Opening (initial cash and initial holdings).
-- Net worth as a per-currency array (no FX fold). Adviser Portal pages: Dashboard, Accounts, holdings, activity/postings. Instruments catalog is not an Adviser Portal page — consumed only as a picker on write forms; management is Scalar and the Back Office ([backoffice/back-office-instruments.md](backoffice/back-office-instruments.md)).
+### 5.1 Account types
 
 **Account type is a capability gate, not a separate product module.** Do not use Other as a stand-in for Property or Credit.
 
-| Type | Phase 2 | Means | Cash book | Holdings (any Instrument) | Net worth |
+| Type | Status | Means | Cash book | Holdings (any Instrument) | Net worth |
 | --- | --- | --- | --- | --- | --- |
 | Bank | Open | Deposit-style cash at a bank (current / savings and similar). Not “the bank as an institution”. | Yes | Forbidden | Asset = cash |
 | Cash | Open | Physical or not-yet-banked cash | Yes | Forbidden | Asset = cash |
@@ -206,102 +160,134 @@ Session edge is [features/bff-adviser-portal.md](features/bff-adviser-portal.md)
 | Property | Reserved | Real property held as instruments in this account | Yes | Allowed | Asset = cash + holding market value |
 | Credit | Reserved | Cards and loans | Yes; may be negative | Forbidden | Liability = cash |
 
-- “No holdings” means **no Holding of any Instrument** — not only listed equities.
+- Open types can be selected when an Account is opened. Reserved names cannot. They keep their row so that a later function can add them without reshaping Account.
+- “No holdings” means **no Holding of any Instrument**, not only listed equities.
 - `Account.Type` is immutable after open.
-- `Account.Currency` remains the cash-book currency and is immutable after open.
+- `Account.Currency` is the cash-book currency and is immutable after open.
 - Non-cash value lives only on holdings. Do not add a hand-edited account-level `CurrentValue`.
-- Phase 2 has no Credit accounts, so posted cash must not go negative. The Credit exception stays written for the reserved type; do not invent a second cash rule later.
+- There are no Credit accounts, so posted cash must not go negative. The Credit exception stays written for the reserved type; do not invent a second cash rule later.
+- The instrument catalog is not an Adviser Portal page. It is a picker on write forms; it is managed in the Back Office ([backoffice/back-office-instruments.md](backoffice/back-office-instruments.md)) and Scalar.
 
-### 5.2 Locked way of thinking (still not columns)
+### 5.2 Locked way of thinking
 
 - Do not ship one `Type` row that pretends to be both cash and securities. Think cash legs and security legs.
-- Booked rows are not `UPDATE`/`DELETE`. Correction tends to be a full reversal posting.
-- After a posting, cash must not go negative on non-Credit accounts. Credit may be negative when that type is opened in a later phase. Phase 2 selectable types are all non-Credit.
+- Booked rows are not `UPDATE`/`DELETE`. A correction is a full reversal posting.
+- After a posting, cash must not go negative on non-Credit accounts.
 - Day-to-day holding quantity and cost are not edited by hand. Opening is the only direct write of quantity and cost.
-- Splits / bonus / scrip are security-only postings (no cash, total cost unchanged). Client sends the new total quantity. Do not fake them with manual holding edits or with `StockIn` / `StockOut`. Accepted: [features/split.md](features/split.md). On a Custodial account a split, consolidation or bonus comes from a corporate action, which posts the quantity change from a ratio ([features/corporate-actions.md](features/corporate-actions.md), accepted 2026-11-22); the hand entry stays for External accounts.
+- Splits / bonus / scrip are security-only postings (no cash, total cost unchanged). The client sends the new total quantity. Do not fake them with manual holding edits or with `StockIn` / `StockOut` ([features/split.md](features/split.md)). On a Custodial account a split, consolidation or bonus comes from a corporate action, which posts the quantity change from a ratio ([features/corporate-actions.md](features/corporate-actions.md)); the hand entry stays for External accounts.
 - Same-currency FX is 1. Cross-currency is never treated as 1.
-- Customer has no ledger-write policy. Disable Customer rejects while an account is still open.
+- Customer has no ledger-write policy. Disabling a Customer is rejected while an account is still open.
+- An Account closes only with zero cash and no holdings.
 
-### 5.3 Phase 2 conventions (agreed 2026-09-20)
+### 5.3 Conventions
 
-- **SystemAdmin on ledger APIs.** Phase 2 resource APIs grant SystemAdmin the same write surface as TenantAdmin (and read). The caller has no `TenantId`; list and create take the target tenant’s PublicId. Get / update / disable by resource PublicId may cross tenants. Cross-tenant 404 applies to TenantAdmin / Adviser only. Adviser Portal still has no SystemAdmin ledger screens — Scalar now, Back Office later. Do not reopen Phase 1 people routes (`/users/advisers`, `/users/customers`) for SystemAdmin in this phase.
-- **Test seed per slice.** Each Phase 2 Feature Spec adds rows to a dedicated Development / TestAppHost seeder (`TestSeed`). Not a schema script. Not production. Idempotent on natural keys. Functional tests still create their own isolation data; the seeder is for local Scalar / host smoke.
+- **SystemAdmin on ledger APIs.** Ledger resource APIs grant SystemAdmin the same write surface as TenantAdmin, and read. The caller has no `TenantId`; list and create take the target tenant’s PublicId. Get / update / disable by resource PublicId may cross tenants. Cross-tenant 404 applies to TenantAdmin and Adviser only. The Adviser Portal has no SystemAdmin screens; SystemAdmin uses the Back Office and Scalar. The people routes `/users/advisers` and `/users/customers` stay closed to SystemAdmin.
+- **Test seed per slice.** Each Feature Spec adds rows to a dedicated Development / TestAppHost seeder (`TestSeed`). Not a schema script. Not production. Idempotent on natural keys. Functional tests still create their own isolation data; the seeder is for local Scalar and host smoke.
 
 ### 5.4 Where the ledger shapes are locked
 
-Every shape that this list once left open now has a spec. Do not invent tables from this list; read the spec. Transaction header + cash-leg shape: [features/posting.md](features/posting.md) (accepted, landed). Holdings Opening: [features/holdings.md](features/holdings.md) (accepted, landed 2026-10-11 `676e77a`). Buy / Sell / StockIn / StockOut: [features/buy-sell.md](features/buy-sell.md) (accepted, landed 2026-10-12 `821c715`, `0016_transaction_type_stock_in_out.sql`). Split / Bonus / Scrip: [features/split.md](features/split.md) (accepted 2026-10-12, landed; new total quantity, total cost unchanged, no ratio on this write, `0017_transaction_type_split.sql`). Net-worth read model: [features/net-worth.md](features/net-worth.md) (accepted and landed 2026-10-12 `af422c2`; current point-in-time, per-currency arrays, no script). Adviser Portal Dashboard and ledger pages accepted: [adviser-portal/adviser-portal-dashboard.md](adviser-portal/adviser-portal-dashboard.md). Daily snapshots: the stored valuations of [features/valuation-run.md](features/valuation-run.md) (accepted and landed 2026-11-26; valuation roadmap V3). Historical series: the funds under management series, `folded` on net worth and the Adviser Balances Report for a past date, [features/valuation-history.md](features/valuation-history.md) (accepted and landed 2026-11-26; valuation roadmap V4). The breakdowns of net worth now are folded too, and the top holdings ranked by their value in the reporting currency and cut to 10: [features/net-worth-breakdown-fold.md](features/net-worth-breakdown-fold.md) (accepted and landed 2026-12-03; interface roadmap UI4). Close requires cash zero and no holdings.
+Do not invent tables from this document; read the spec.
 
-### 5.5 Out of Phase 2
-
-Live market data / live FX, invitation delivery, KYC, households, advice documents. Opening Property or Credit accounts. Property address / appraisal workflow, credit limits / billing cycles, linking a loan to a property.
-
-Out of Phase 2 when it opened, landed since: the Customer Portal, Custodial accounts (§5 items 9 to 11), trade fees and the advisory fee ([future-plans.md](future-plans.md) §1), and the Adviser Portal portfolio pages.
-
-Invitation delivery, Customer Portal, audit query, and custom role tables may run in parallel with the ledger or later. They are not prerequisites of the ledger domain.
-
----
-
-## 6. Phase 3 — Reports (accepted)
-
-Phase 3 focuses on the Reports domain. Smaller platform pieces (Invitation / Activation, Fees) are deferred.
-
-- Background worker: general-purpose Aspire resource `worker` hosting Hangfire (ADR 0017). One worker for reports and later async work (email, etc.). Not one project per task type.
-- Report catalog is a platform table (PublicId + stable Code, IsActive, AllowedTriggers). SystemAdmin writes both with `PUT /reports/{id}` (`tenants.manage`). `isActive` false deletes every TenantReports row for that report and removes the related Hangfire jobs. Schedule and execution rows stay. Re-enable restores no grants. A TenantReports row is required before a tenant can use a report; the generator checks both IsActive and the grant. Requests send reportId + parameters JSON (max 8 KB, known fields only). PDF via QuestPDF. Aspire mounts a shared volume for worker and webapi; `ResultStorageKey` stores the relative key including the file name.
-- Policies: `reports.customer.read` / `reports.customer.create` and `reports.book.read` / `reports.book.create`. Customer has `reports.customer.read` and `reports.customer.create` (a request for self only; reports R5). TenantAdmin and Adviser have all four; TenantAdmin also has `reports.tenant.read` / `reports.tenant.create`. SystemAdmin has none of them and cannot call `GET /reports`. `GET /reports/catalog` (`tenants.manage`) returns every catalog row, including inactive, with no `granted`. `GET /tenants/{tenantId}/reports` (`tenants.manage`) returns active catalog rows ordered by code, each with `granted`. Granting a platform-inactive report is 404. New tenants are not auto-granted. Back Office `/reports` is the platform page. Tenant configuration lists the active catalog and enables or disables each report. Scalar can call the same verbs.
-- First phase reports: Customer Transactions Report (Customer scope; required date range; includeClosedAccounts default false; reversals next to original) and Adviser Balances Report (Book scope; server-set asOf; cash + holding lines; zero cash omitted; quantity ≤ 0 omitted; subtotals). Both manual + recurring. PDF via code layout. Event plumbing only.
-- Later reports: the Bank Reconciliation Report (Tenant scope; [features/bank-reconciliation.md](features/bank-reconciliation.md)) and the FIF Report (Customer scope; one New Zealand tax year that has ended; manual only; the threshold test and FIF income under both methods, in New Zealand time; refused for an `Overseas` Customer; [features/fif-report.md](features/fif-report.md), accepted 2026-11-28). The Tax Year Income Summary beside it (Customer scope; the dividends and interest of one tax year that has ended, in NZD, with the tax taken and the imputation credits; manual only; also for an `Overseas` Customer; [features/income-summary.md](features/income-summary.md), accepted 2026-11-28). The Performance Report (Customer scope; the time-weighted and the money-weighted return of one Customer's Custodial accounts over a period of days, after and before the advisory fee, with the return of each month and of each account and three charts; manual only, with two optional days; the first report that draws a chart; [features/performance-report.md](features/performance-report.md), accepted 2026-12-06). All six catalog reports have landed.
-- Accepted: [features/reports.md](features/reports.md). ADR 0017 accepted.
-- Platform caches: [features/fx-rates.md](features/fx-rates.md) (ADR 0019) is an hourly Hangfire job into `FxRates`. [features/instrument-prices.md](features/instrument-prices.md) (follows ADR 0019 pattern) runs daily at 12:00 UTC into `InstrumentPrices`.
-
-Still later (not Phase 3):
-
-- Invitation / Activation delivery
-- Fees. Trade fees on `Buy` / `Sell` ([features/trade-fees.md](features/trade-fees.md)) and the advisory fee with its accrual, collection, closure rule and pages ([advisory-fee-roadmap.md](roadmaps/advisory-fee-roadmap.md)) have landed. GST on the advisory fee, a fee sweep and other standalone fees come later ([future-plans.md](future-plans.md) §1)
-- KYC / AML. Tax residency and whether the firm holds a Customer's IRD number exist since 2026-11-22 as the tax profile of [features/interest-run.md](features/interest-run.md); the IRD number itself is not stored
-- Households / joint / trusts
-- Advice documents / SoA
-- Real custody / bank connectivity. Custodial accounts reach the outside parties through ports, driven by the simulator (§5 item 10)
-- Live (real-time) market data / live FX / cross-currency legs ([future-plans.md](future-plans.md) §3, §5)
-- NZ regulation and record retention
-- External IdP (for example Entra) attached only to the authorization server
-- Identity remains the `identity` Aspire resource; external IdP attaches there
+| Shape | Spec |
+| --- | --- |
+| Transaction header and cash legs | [features/posting.md](features/posting.md) |
+| Holdings and their Opening | [features/holdings.md](features/holdings.md) |
+| Buy / Sell / StockIn / StockOut | [features/buy-sell.md](features/buy-sell.md) |
+| Split / Bonus / Scrip: new total quantity, total cost unchanged, no ratio on the hand entry | [features/split.md](features/split.md) |
+| Net worth now: per-currency arrays, with `folded` into the reporting currency | [features/net-worth.md](features/net-worth.md), [features/net-worth-breakdown-fold.md](features/net-worth-breakdown-fold.md) |
+| Daily snapshots: the stored valuations | [features/valuation-run.md](features/valuation-run.md) |
+| Historical series: funds under management, and net worth and the Adviser Balances Report on a past date | [features/valuation-history.md](features/valuation-history.md) |
 
 ---
 
-## 7. Explicitly out (until a later phase promotes them)
+## 6. Reports
 
-- Avatars, in-app notifications, social login, MFA
-- Subdomain tenant resolution in Phase 1
-- Database-per-tenant or schema-per-tenant
-- Customer without an `ApplicationUser`
-- Any ledger API or ledger table in Phase 1
-- Resource Owner Password Credentials grant
-- A custom resource-API login that issues tokens
-- A public `customer-portal` OIDC client. `back-office` is the SystemAdmin confidential client and is registered
-- A separate identity SQL database in Phase 1
+- Background worker: one Aspire resource `worker` hosting Hangfire (ADR 0017), for reports and all later asynchronous work. Not one project per task type.
+- The report catalog is a platform table that SystemAdmin manages. A tenant can use a report only with a grant. New tenants are not auto-granted. A report has a scope: Customer, Book or Tenant. Requests are manual or recurring. PDFs are built in code with QuestPDF. The rules, the policies and the routes are in [features/reports.md](features/reports.md).
+- Platform caches: [features/fx-rates.md](features/fx-rates.md) (ADR 0019) is an hourly job into `FxRates`. [features/instrument-prices.md](features/instrument-prices.md) runs daily at 12:00 UTC into `InstrumentPrices`.
 
----
+The six catalog reports:
 
-## 8. Phase 1 slice order
-
-```text
-schema
-    └── identity-auth          (OpenIddict, hosted login, policies, UserTokens no-op; Tenants+Users tables, no Currencies)
-            └── currencies     (catalog + Tenants.ReportingCurrency)
-                    └── tenants
-                            └── tenant-admins
-                                    └── advisers
-                                            └── customers
-                                                    └── A allow-list / B tenants.read / C portal pages  (landed)
-isolation-tests                (add from tenants onward on every business slice)
-```
+| Report | Scope | Spec |
+| --- | --- | --- |
+| Customer Transactions Report | Customer | [features/reports.md](features/reports.md) |
+| Adviser Balances Report | Book | [features/reports.md](features/reports.md) |
+| Bank Reconciliation Report | Tenant | [features/bank-reconciliation.md](features/bank-reconciliation.md) |
+| FIF Report: one New Zealand tax year that has ended; manual only | Customer | [features/fif-report.md](features/fif-report.md) |
+| Tax Year Income Summary: the dividends and interest of one tax year that has ended; manual only | Customer | [features/income-summary.md](features/income-summary.md) |
+| Performance Report: the time-weighted and the money-weighted return over a period of days; manual only; the first report that draws a chart | Customer | [features/performance-report.md](features/performance-report.md) |
 
 ---
 
-## 9. Locked from Phase 1 / open in Phase 2
+## 7. Not built
 
-List page size is locked in tenants and reused by people lists (page 1 / size 20 / max 100). People lists use `enabledOnly` like currencies.
+Not built, and not decided. A row with a section in [future-plans.md](future-plans.md) is discussed there.
 
-Locked in identity-auth: `AspNetUsers.UserName` = Domain `Users.PublicId`; uniform login failure; hosted login is Razor Pages at `/login`; access 15 minutes; refresh 14 days absolute.
+- Invitation and activation delivery, forgot password. The seams exist (§0).
+- MFA, self-registration, social login, an external IdP or SSO. An external IdP (for example Entra) would attach only to the authorization server `identity`.
+- KYC / AML. The tax profile of a Customer exists: tax residency and whether the firm holds the IRD number ([features/interest-run.md](features/interest-run.md)). The IRD number itself is not stored.
+- Households, joint accounts, trusts.
+- Advice documents / SoA.
+- Real custody and bank connections. Custodial accounts reach the outside parties through ports, driven by the simulator (§5 item 10).
+- Live (real-time) market data and live FX.
+- Cross-currency security trades and multi-currency cash in one Account (future-plans §5, §11).
+- Opening Property or Credit accounts: property address and appraisal, credit limits and billing cycles, linking a loan to a property (future-plans §13).
+- GST on the advisory fee, a fee sweep, other standalone fees (future-plans §10).
+- Automatic rebalance, a login for showcase visitors, an Adviser mobile app, platform billing (future-plans §2, §6, §7, §8).
+- NZ regulation and record retention.
+- Per-tenant currency allow-lists, currency write APIs.
+- Audit query, custom role tables.
+- Avatars, in-app notifications.
 
-Phase 1 platform slices are accepted and tested (A1–A10, B1–B11, C1–C15). The Phase 2 slices of §5 have landed; where work stands is in §3. Implement further ledger slices from a new Feature Spec, not from ADR 0011 alone.
+Out by decision. Reopen only with an ADR:
+
+- Subdomain tenant resolution.
+- Database-per-tenant or schema-per-tenant.
+- A separate identity SQL database.
+- A Customer without an `ApplicationUser`.
+- The Resource Owner Password Credentials grant.
+- A custom resource-API login that issues tokens.
+- A public OIDC client for a portal. Every portal client is confidential (§0).
+- A general ledger module in the Customer ledger (§8).
+
+---
+
+## 8. Business domain roadmap
+
+Decided in discussion (2026-11-15): pause new technical infrastructure and move to the business side of the wealth platform. MyWealthV2 stays a learning project. The goal is finance domain knowledge for a developer, shown by reports that follow real rules, not a release.
+
+Scope of the direction. It holds for later business work too:
+
+- **Jurisdiction:** New Zealand. Rule sources are IRD guidance, the FMA and the GIPS standards. Each tax rule is checked against the primary source when its spec is written. This document does not settle any rate or threshold.
+- **Focus:** algorithmic topics first, where published worked examples can become tests. Content-type reports (what a client statement must contain, adviser conduct duties) come later.
+- **Not the main line:** a general ledger. A one-off exercise that maps existing postings to debit and credit entries and a trial balance may check that the ledger is consistent. It does not add a GL module.
+- **Working method:** work each topic out by hand in a spreadsheet with a real or synthetic data set before its spec is written. The worked numbers become the tests.
+
+Fees are two topics. A **trade fee** is an extra cash leg on a Transaction (brokerage on a trade, FX spread, transfer fee); it depends only on posting. An **advisory fee** is computed over a period from account value, then posted as its own Transaction; it depends on historical valuation.
+
+The six steps. Each depended only on earlier steps. All have landed. No seventh step is decided; what these steps left open is in [future-plans.md](future-plans.md) §10.
+
+| Step | Topic | Where it lives | Landed |
+| --- | --- | --- | --- |
+| 1 | Trade fee leg | [features/trade-fees.md](features/trade-fees.md) | 2026-11-15 |
+| 2 | Income events: interest, dividends, their tax | [features/interest-run.md](features/interest-run.md) and [features/dividends.md](features/dividends.md) for Custodial accounts; [features/external-income.md](features/external-income.md) for External accounts | 2026-11-27 |
+| 3 | Historical valuation (V1 to V4) | [valuation-roadmap.md](roadmaps/valuation-roadmap.md) | 2026-11-26 |
+| 4 | Advisory fee (AF1 to AF4) | [advisory-fee-roadmap.md](roadmaps/advisory-fee-roadmap.md) | 2026-12-02 |
+| 5 | Performance report (PF1 to PF4) | [performance-roadmap.md](roadmaps/performance-roadmap.md) | 2026-12-06 |
+| 6 | FIF tax report (TR1 to TR6) | [fif-roadmap.md](roadmaps/fif-roadmap.md) | 2026-11-29 |
+
+---
+
+## 9. Locked conventions
+
+- List page size is locked in tenants and reused by every people list: page 1, size 20, max 100. People lists use `enabledOnly` like currencies.
+- Locked in identity-auth: `AspNetUsers.UserName` = Domain `Users.PublicId`; a uniform login failure; hosted login is Razor Pages at `/login`; access lasts 15 minutes; refresh lasts 14 days absolute.
+- A further ledger slice is built from a new Feature Spec, not from ADR 0011 alone.
+
+---
+
+## History
+
+| Date | Change |
+| --- | --- |
+| 2026-12-06 | Cleaned to the current state. Phase numbers are retired (§1). The Phase 1 detail of §4 and the Phase 1 slice order of §8 are removed; the specs own them. §3 is the map of what is built. §5.5 and the "still later" list of §6 are merged into §7. §8 now holds the business domain roadmap, moved from future-plans §1. §5 gains item 13. Sections 0, 5, 5.1 to 5.4, 6 and 9 keep their numbers and their subject. No rule changed. |
