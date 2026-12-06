@@ -14,18 +14,9 @@ public class CloseAccountHoldingsTests : TestBase
         var (_, _, customer, tokens) = await AccountHttp.SignInAdviser();
         var accountId = await OpenBrokerageAsync(tokens.AccessToken, customer.PublicId);
         var instrumentId = await CreateInstrumentAsync(tokens.AccessToken, "VTI", "USD");
-        var openingId = await ReadId(await TransactionHttp.Send(
-            HttpMethod.Post,
-            "/transactions",
+        var openingId = await ReadId(await Transactions.HandEntryHttp.PostAsync(
             tokens.AccessToken,
-            new
-            {
-                accountId,
-                type = "OpeningHoldings",
-                bookedAt = "2026-09-27T09:00:00Z",
-                security = new[] { new { instrumentId, quantity = 10m, cost = 250m } }
-            },
-            Guid.NewGuid()));
+            Transactions.HandEntryHttp.OpeningHoldings(accountId, "2026-09-27T09:00:00Z", (instrumentId, 10m, 250m))));
 
         var rejected = await CloseAsync(accountId, tokens.AccessToken);
         rejected.StatusCode.ShouldBe(HttpStatusCode.BadRequest);

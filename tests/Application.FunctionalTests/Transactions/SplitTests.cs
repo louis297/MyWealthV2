@@ -308,13 +308,7 @@ public class SplitTests : TestBase
         Guid instrumentId,
         decimal quantity,
         decimal cost) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type = "OpeningHoldings",
-            bookedAt = BookedAt,
-            security = new[] { new { instrumentId, quantity, cost } }
-        }, Guid.NewGuid());
+        HandEntryHttp.PostAsync(accessToken, HandEntryHttp.OpeningHoldings(accountId, BookedAt, (instrumentId, quantity, cost)));
 
     private static Task<HttpResponseMessage> PostSplitAsync(
         string accessToken,

@@ -196,13 +196,8 @@ internal static class CorporateActionHttp
         }
 
         (await CustodialHttp.FundAsync(token, empty, 100m)).StatusCode.ShouldBe(HttpStatusCode.Created);
-        var opening = await Transactions.TransactionHttp.Send(HttpMethod.Post, "/transactions", token, new Dictionary<string, object?>
-        {
-            ["accountId"] = external,
-            ["type"] = "OpeningHoldings",
-            ["bookedAt"] = "2026-10-11T10:00:00Z",
-            ["security"] = new[] { new { instrumentId, quantity = 50m, cost = 1000.00m } }
-        }, Guid.NewGuid());
+        var opening = await Transactions.HandEntryHttp.PostAsync(
+            token, Transactions.HandEntryHttp.OpeningHoldings(external, "2026-10-11T10:00:00Z", (instrumentId, 50m, 1000.00m)));
         opening.StatusCode.ShouldBe(HttpStatusCode.Created, await opening.Content.ReadAsStringAsync());
         return new Holders(instrumentId, ned, olga, external, empty);
     }

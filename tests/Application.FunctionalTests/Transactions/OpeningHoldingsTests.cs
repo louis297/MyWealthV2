@@ -251,13 +251,7 @@ public class OpeningHoldingsTests : TestBase
         object? cash = null,
         string bookedAt = BookedAt)
     {
-        var body = new Dictionary<string, object?>
-        {
-            ["accountId"] = accountId,
-            ["type"] = "OpeningHoldings",
-            ["bookedAt"] = bookedAt,
-            ["security"] = security
-        };
+        var body = HandEntryHttp.OpeningHoldingsBody(accountId, security, bookedAt);
         if (amount is not null)
         {
             body["amount"] = amount;
@@ -269,20 +263,14 @@ public class OpeningHoldingsTests : TestBase
         }
 
         Guid? idempotencyKey = key == Guid.Empty ? null : key ?? Guid.NewGuid();
-        return await TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, body, idempotencyKey);
+        return await TransactionHttp.Send(HttpMethod.Post, body.Route, accessToken, body, idempotencyKey);
     }
 
     private static Task<HttpResponseMessage> PostCashOpeningAsync(
         string accessToken,
         Guid accountId,
         string bookedAt) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type = "Opening",
-            amount = 25m,
-            bookedAt
-        }, Guid.NewGuid());
+        HandEntryHttp.PostAsync(accessToken, HandEntryHttp.CashEntry(HandEntryHttp.OpeningPath, accountId, 25m, bookedAt));
 
     private static async Task<Guid> ReadId(HttpResponseMessage response)
     {

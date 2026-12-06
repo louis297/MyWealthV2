@@ -76,7 +76,7 @@ public class CustodialTransferOutRefusedTests : TestBase
     }
 
     [Test]
-    public async Task CloseOut_OfARemainderBelowTheMinorUnit_Gets400OnType_ForEveryCaller()
+    public async Task CloseOut_OfARemainderBelowTheMinorUnit_Gets400OnAccountId_ForEveryCaller()
     {
         var (tenant, _, customer, tokens) = await AccountHttp.SignInAdviser();
         var accountId = await OpenCustodialAsync(tokens.AccessToken, customer.PublicId);
@@ -88,8 +88,8 @@ public class CustodialTransferOutRefusedTests : TestBase
         var systemBody = Cash(accountId, "CloseOut", -0.004m);
         systemBody["tenantId"] = tenant.PublicId;
 
-        (await ErrorsAsync(await PostAsync(tokens.AccessToken, Cash(accountId, "CloseOut", -0.004m))))["Type"].ShouldBe([CloseOutMessage]);
-        (await ErrorsAsync(await PostAsync(system.AccessToken, systemBody)))["Type"].ShouldBe([CloseOutMessage]);
+        (await ErrorsAsync(await PostAsync(tokens.AccessToken, Cash(accountId, "CloseOut", -0.004m))))["AccountId"].ShouldBe([CloseOutMessage]);
+        (await ErrorsAsync(await PostAsync(system.AccessToken, systemBody)))["AccountId"].ShouldBe([CloseOutMessage]);
 
         (await CashBalanceAsync(tokens.AccessToken, accountId)).ShouldBe(0.004m);
     }
@@ -109,23 +109,27 @@ public class CustodialTransferOutRefusedTests : TestBase
     }
 
     [Test]
-    public async Task CloseOut_OfAWholeBalance_Gets400OnType()
+    public async Task CloseOut_OfAWholeBalance_Gets400OnAccountId()
     {
         var (_, _, customer, tokens) = await AccountHttp.SignInAdviser();
         var accountId = await OpenCustodialAsync(tokens.AccessToken, customer.PublicId);
         (await FundAsync(tokens.AccessToken, accountId, 5.00m)).StatusCode.ShouldBe(HttpStatusCode.Created);
 
-        (await ErrorsAsync(await PostAsync(tokens.AccessToken, Cash(accountId, "CloseOut", -5.00m))))["Type"].ShouldBe([CloseOutMessage]);
+        (await ErrorsAsync(await PostAsync(tokens.AccessToken, Cash(accountId, "CloseOut", -5.00m))))["AccountId"].ShouldBe([CloseOutMessage]);
         (await CashBalanceAsync(tokens.AccessToken, accountId)).ShouldBe(5.00m);
     }
 
     [Test]
-    public async Task CloseOut_OfAnEmptyAccount_Gets400OnType()
+    public async Task CloseOut_OfAnEmptyAccount_Gets400()
     {
         var (_, _, customer, tokens) = await AccountHttp.SignInAdviser();
         var accountId = await OpenCustodialAsync(tokens.AccessToken, customer.PublicId);
 
-        (await ErrorsAsync(await PostAsync(tokens.AccessToken, Cash(accountId, "CloseOut", 0m))))["Type"].ShouldBe([CloseOutMessage]);
+        // Transaction-create-routes R21, §8.2: a close-out of 0 is refused by the request shape, before the Account.
+        (await ErrorsAsync(await PostAsync(tokens.AccessToken, Cash(accountId, "CloseOut", 0m))))["Amount"]
+            .ShouldBe(["Amount must be greater than 0."]);
+        (await ErrorsAsync(await PostAsync(tokens.AccessToken, Cash(accountId, "CloseOut", -0.01m))))["AccountId"]
+            .ShouldBe([CloseOutMessage]);
     }
 
     /// <summary>A hand <c>CloseOut</c> of the remainder, source <c>Manual</c>, written straight to the database as

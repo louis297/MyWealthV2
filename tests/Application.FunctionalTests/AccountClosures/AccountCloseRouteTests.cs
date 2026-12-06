@@ -54,7 +54,7 @@ public class AccountCloseRouteTests : TestBase
 
     [TestCase(0.004, 0.004)]
     [TestCase(5.00, 5.00)]
-    public async Task AHandCloseOut_OnACustodialAccount_Returns400OnType(decimal cash, decimal closeOut)
+    public async Task AHandCloseOut_OnACustodialAccount_Returns400OnAccountId(decimal cash, decimal closeOut)
     {
         var world = await WithdrawalWorld.CreateAsync(funding: 0m);
         await AccountClosureHttp.InsertCashAsync(world.AccountId, cash);
@@ -62,7 +62,7 @@ public class AccountCloseRouteTests : TestBase
         var errors = await CustodialHttp.ErrorsAsync(await CustodialHttp.PostAsync(
             world.Adviser, CustodialHttp.Cash(world.AccountId, "CloseOut", -closeOut)));
 
-        errors["Type"].ShouldBe([CloseOutMessage]);
+        errors["AccountId"].ShouldBe([CloseOutMessage]);
         (await CustodialHttp.CashBalanceAsync(world.TenantAdmin, world.AccountId)).ShouldBe(cash);
     }
 

@@ -384,13 +384,8 @@ public class GetNetWorthTests : TestBase
 
     private static Task<HttpResponseMessage> PostOpeningAsync(
         string accessToken, Guid accountId, Guid instrumentId, decimal quantity) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type = "OpeningHoldings",
-            bookedAt = "2026-10-12T09:00:00Z",
-            security = new[] { new { instrumentId, quantity, cost = 1m } }
-        }, Guid.NewGuid());
+        HandEntryHttp.PostAsync(
+            accessToken, HandEntryHttp.OpeningHoldings(accountId, "2026-10-12T09:00:00Z", (instrumentId, quantity, 1m)));
 
     private static async Task SetPriceAsync(Guid instrumentPublicId, decimal amount, string currency)
     {

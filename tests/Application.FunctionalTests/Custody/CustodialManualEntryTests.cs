@@ -116,12 +116,7 @@ public class CustodialManualEntryTests : TestBase
     {
         "Interest" or "Opening" => Cash(accountId, type, 100m),
         "StockIn" => Transactions.HandEntryHttp.Security(accountId, type, instrumentId, 2m, cost: 50m),
-        "OpeningHoldings" => new Dictionary<string, object?>
-        {
-            ["accountId"] = accountId,
-            ["type"] = type,
-            ["security"] = new[] { new { instrumentId, quantity = 2m, cost = 50m } }
-        },
+        "OpeningHoldings" => Transactions.HandEntryHttp.OpeningHoldings(accountId, null, (instrumentId, 2m, 50m)),
         "Buy" or "Sell" => Trade(accountId, type, instrumentId, 1m, price: 10m),
         _ => Trade(accountId, type, instrumentId, 1m)
     };

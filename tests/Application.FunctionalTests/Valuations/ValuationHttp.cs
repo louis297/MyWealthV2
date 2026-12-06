@@ -80,13 +80,9 @@ internal static class ValuationHttp
     public static HandEntryBody Cash(Guid accountId, string type, decimal amount, string bookedAt) =>
         HandEntryHttp.Cash(accountId, type, amount, bookedAt);
 
-    public static Dictionary<string, object?> Opening(Guid accountId, string bookedAt, params (Guid InstrumentId, decimal Quantity, decimal Cost)[] legs) => new()
-    {
-        ["accountId"] = accountId,
-        ["type"] = "OpeningHoldings",
-        ["bookedAt"] = bookedAt,
-        ["security"] = legs.Select(leg => new { instrumentId = leg.InstrumentId, quantity = leg.Quantity, cost = leg.Cost }).ToArray()
-    };
+    /// <summary>A hand <c>OpeningHoldings</c> on its route (transaction-create-routes R20).</summary>
+    public static HandEntryBody Opening(Guid accountId, string bookedAt, params (Guid InstrumentId, decimal Quantity, decimal Cost)[] legs) =>
+        HandEntryHttp.OpeningHoldings(accountId, bookedAt, legs);
 
     /// <summary>A hand <c>Buy</c> or <c>Sell</c> with the caller's numbers (<see cref="HandEntryHttp.Security"/>).</summary>
     public static HandEntryBody Trade(

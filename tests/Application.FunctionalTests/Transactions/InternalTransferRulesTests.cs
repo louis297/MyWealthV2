@@ -34,13 +34,8 @@ public class InternalTransferRulesTests : TestBase
         await LegAccountsFixture.ReadIdAsync(await InternalTransferTests.PostAsync(
             world.TenantAdmin.AccessToken, InternalTransferTests.Body(world.NedAccountId, world.NoraAccountId, 10m)));
 
-        var response = await TransactionHttp.Send(HttpMethod.Post, "/transactions", world.TenantAdmin.AccessToken, new
-        {
-            accountId = world.NoraAccountId,
-            type = "Opening",
-            amount = 50m,
-            bookedAt = "2026-11-10T10:00:00Z"
-        }, Guid.NewGuid());
+        var response = await HandEntryHttp.PostAsync(world.TenantAdmin.AccessToken, HandEntryHttp.CashEntry(
+            HandEntryHttp.OpeningPath, world.NoraAccountId, 50m, "2026-11-10T10:00:00Z"));
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

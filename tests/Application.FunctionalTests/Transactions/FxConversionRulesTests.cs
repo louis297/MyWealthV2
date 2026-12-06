@@ -36,13 +36,8 @@ public class FxConversionRulesTests : TestBase
             world.Legs.TenantAdmin.AccessToken,
             FxConversionTests.ExternalBody(world.NzdAccountId, world.UsdAccountId, 10m, 5.91m)));
 
-        var response = await TransactionHttp.Send(HttpMethod.Post, "/transactions", world.Legs.TenantAdmin.AccessToken, new
-        {
-            accountId = onFrom ? world.NzdAccountId : world.UsdAccountId,
-            type = "Opening",
-            amount = 50m,
-            bookedAt = "2026-11-10T10:00:00Z"
-        }, Guid.NewGuid());
+        var response = await HandEntryHttp.PostAsync(world.Legs.TenantAdmin.AccessToken, HandEntryHttp.CashEntry(
+            HandEntryHttp.OpeningPath, onFrom ? world.NzdAccountId : world.UsdAccountId, 50m, "2026-11-10T10:00:00Z"));
 
         response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

@@ -8,10 +8,10 @@ using MyWealthV2.Application.Transactions.Commands.CreateCashEntry;
 using MyWealthV2.Application.Transactions.Commands.CreateDividend;
 using MyWealthV2.Application.Transactions.Commands.CreateFxConversion;
 using MyWealthV2.Application.Transactions.Commands.CreateInternalTransfer;
+using MyWealthV2.Application.Transactions.Commands.CreateOpeningHoldings;
 using MyWealthV2.Application.Transactions.Commands.CreateShareChange;
 using MyWealthV2.Application.Transactions.Commands.CreateStockMovement;
 using MyWealthV2.Application.Transactions.Commands.CreateTrade;
-using MyWealthV2.Application.Transactions.Commands.CreateTransaction;
 using MyWealthV2.Application.Transactions.Commands.ReverseTransaction;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Infrastructure.Identity;
@@ -114,20 +114,18 @@ public static class RichSeedExternalStep
                 BookedAt = entry.BookedAt,
                 Memo = entry.Memo
             }, TransactionType.StockIn, key),
-            PlannedEntryKind.OpeningHoldings => new CreateTransactionCommand
+            PlannedEntryKind.OpeningHoldings => Routed(new CreateOpeningHoldingsCommand
             {
                 AccountId = account,
-                Type = entry.Kind.ToString(),
-                Security = entry.Holdings!.Select(holding => new CreateTransactionCommand.OpeningHoldingSecurity
+                Security = entry.Holdings!.Select(holding => new CreateOpeningHoldingsCommand.OpeningHoldingLeg
                 {
                     InstrumentId = instruments[holding.Symbol],
                     Quantity = holding.Quantity,
                     Cost = holding.Cost
                 }).ToList(),
                 BookedAt = entry.BookedAt,
-                Memo = entry.Memo,
-                IdempotencyKey = key
-            },
+                Memo = entry.Memo
+            }, TransactionType.OpeningHoldings, key),
             PlannedEntryKind.Buy or PlannedEntryKind.Sell => Routed(new CreateTradeCommand
             {
                 AccountId = account,

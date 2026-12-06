@@ -26,6 +26,9 @@ internal static class HandEntryHttp
         "TransferIn" => TransferInPath,
         "TransferOut" => TransferOutPath,
         "Interest" => InterestPath,
+        "Opening" => OpeningPath,
+        "CloseOut" => CloseOutPath,
+        "OpeningHoldings" => OpeningHoldingsPath,
         "Buy" => BuyPath,
         "Sell" => SellPath,
         "StockIn" => StockInPath,
@@ -196,6 +199,18 @@ internal static class HandEntryHttp
             ["accountId"] = accountId,
             ["security"] = legs.Select(leg => new { instrumentId = leg.InstrumentId, quantity = leg.Quantity, cost = leg.Cost }).ToArray()
         };
+        if (bookedAt is not null)
+        {
+            body["bookedAt"] = bookedAt;
+        }
+
+        return body;
+    }
+
+    /// <summary>R20: an <c>opening-holdings</c> body with the legs as given, for a test that shapes them itself.</summary>
+    public static HandEntryBody OpeningHoldingsBody(Guid accountId, object security, string? bookedAt)
+    {
+        var body = new HandEntryBody(OpeningHoldingsPath) { ["accountId"] = accountId, ["security"] = security };
         if (bookedAt is not null)
         {
             body["bookedAt"] = bookedAt;
