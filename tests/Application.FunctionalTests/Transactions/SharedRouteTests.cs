@@ -1,75 +1,57 @@
+using System.Net;
 using MyWealthV2.Application.FunctionalTests.Custody;
 using static MyWealthV2.Application.FunctionalTests.Transactions.ExternalDividendTests;
 
 namespace MyWealthV2.Application.FunctionalTests.Transactions;
 
 /// <summary>
-/// Transaction-create-routes R22, R23: <c>POST /transactions</c> refuses each type that has its own route, at
-/// <c>errors.Type</c> with the message that names the types it still takes, on both custody modes.
+/// Transaction-create-routes R24: once every type has its own route, <c>POST /transactions</c> is unmapped. A
+/// <c>POST</c> to <c>/transactions</c> answers 405, with or without a Bearer: there is no endpoint left to authorize.
 /// </summary>
 [Parallelizable]
 public class SharedRouteTests : TestBase
 {
-    internal const string TypeMessage =
-        "POST /transactions takes no type. Each type has its own route under /transactions.";
-
     private const string BookedAt = "2026-09-24T09:00:00Z";
 
-    private static IEnumerable<TestCaseData> MovedTypes()
-    {
-        foreach (var custodyMode in new[] { "External", "Custodial" })
-        {
-            yield return new TestCaseData("TransferIn", 10m, custodyMode);
-            yield return new TestCaseData("TransferOut", -10m, custodyMode);
-            yield return new TestCaseData("Interest", 10m, custodyMode);
-            yield return new TestCaseData("Opening", 10m, custodyMode);
-            yield return new TestCaseData("CloseOut", -10m, custodyMode);
-            yield return new TestCaseData("OpeningHoldings", 0m, custodyMode);
-            yield return new TestCaseData("Buy", 0m, custodyMode);
-            yield return new TestCaseData("Sell", 0m, custodyMode);
-            yield return new TestCaseData("StockIn", 0m, custodyMode);
-            yield return new TestCaseData("StockOut", 0m, custodyMode);
-            yield return new TestCaseData("Split", 0m, custodyMode);
-            yield return new TestCaseData("Bonus", 0m, custodyMode);
-            yield return new TestCaseData("Scrip", 0m, custodyMode);
-        }
-    }
+    /// <summary>The refusal of the route before it was removed (R22), read by the test of a Dividend there.</summary>
+    internal const string TypeMessage = "POST /transactions takes no type. Each type has its own route under /transactions.";
 
-    [TestCaseSource(nameof(MovedTypes))]
-    public async Task AMovedType_Returns400OnType_WithTheTypesTheRouteStillTakes(string type, decimal amount, string custodyMode)
+    private static IEnumerable<TestCaseData> FormerTypes() =>
+        new[]
+        {
+            "TransferIn", "TransferOut", "Interest", "CloseOut", "Opening", "OpeningHoldings", "Buy", "Sell", "StockIn",
+            "StockOut", "Split", "Bonus", "Scrip", "Dividend", "Fee", "Adjustment", "InternalTransfer", "FxConversion"
+        }.Select(type => new TestCaseData(type));
+
+    [TestCaseSource(nameof(FormerTypes))]
+    public async Task APostOfAnyType_Returns405_AndWritesNothing(string type)
     {
         var world = await WorldAsync("NZD", "NZD");
-        var accountId = custodyMode == "External"
-            ? world.AccountId
-            : await CustodialHttp.OpenCustodialAsync(world.Token, world.Customer.PublicId, currency: "NZD");
-        var body = amount == 0m
-            ? SharedSecurityBody(accountId, type, world.InstrumentId)
-            : SharedBody(accountId, type, amount);
         var key = Guid.NewGuid();
+        var body = new Dictionary<string, object?>
+        {
+            ["accountId"] = world.AccountId,
+            ["type"] = type,
+            ["amount"] = 10m,
+            ["bookedAt"] = BookedAt
+        };
 
-        var errors = await CustodialHttp.ErrorsAsync(
-            await CustodialHttp.PostAsync(world.Token, body, HandEntryHttp.SharedPath, key));
+        var response = await TransactionHttp.Send(HttpMethod.Post, "/transactions", world.Token, body, key);
 
-        errors["Type"].ShouldBe([TypeMessage]);
-        (await CustodialHttp.TransactionCountAsync(accountId)).ShouldBe(0);
+        response.StatusCode.ShouldBe(HttpStatusCode.MethodNotAllowed);
+        (await CustodialHttp.TransactionCountAsync(world.AccountId)).ShouldBe(0);
         (await CustodialHttp.IdempotencyRecordExistsAsync(key)).ShouldBeFalse();
     }
 
-    /// <summary>The body <c>POST /transactions</c> took for a type of one Instrument before the type moved.</summary>
-    internal static Dictionary<string, object?> SharedSecurityBody(Guid accountId, string type, Guid instrumentId) => new()
+    [Test]
+    public async Task APostWithoutABearer_Returns405_AndTheReadsAreStill401()
     {
-        ["accountId"] = accountId,
-        ["type"] = type,
-        ["security"] = new[] { new { instrumentId, quantity = 1m, price = 2m } },
-        ["bookedAt"] = BookedAt
-    };
+        var post = await TransactionHttp.Send(
+            HttpMethod.Post, "/transactions", null, new { accountId = Guid.NewGuid(), type = "TransferIn", amount = 1m });
+        var get = await TransactionHttp.Send(HttpMethod.Get, "/transactions", null);
 
-    /// <summary>The body <c>POST /transactions</c> took for a type before the type moved.</summary>
-    internal static Dictionary<string, object?> SharedBody(Guid accountId, string type, decimal amount) => new()
-    {
-        ["accountId"] = accountId,
-        ["type"] = type,
-        ["amount"] = amount,
-        ["bookedAt"] = BookedAt
-    };
+        post.StatusCode.ShouldBe(HttpStatusCode.MethodNotAllowed);
+        get.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+        get.Headers.Location.ShouldBeNull();
+    }
 }
