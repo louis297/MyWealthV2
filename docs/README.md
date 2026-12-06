@@ -148,3 +148,4 @@ Examples: [features/custody-modes.md](features/custody-modes.md) for a Feature S
 - File names are kebab-case. Specs: `features/<name>.md`. ADRs: `adr/NNNN-short-title.md`. Adviser Portal specs: `adviser-portal/<name>.md`. Customer Portal specs: `customer-portal/<name>.md`. Back Office specs: `backoffice/<name>.md`.
 - Host codes live in [glossary.md](glossary.md). Resource specs stay unprefixed (`accounts.md`). A BFF spec is `features/bff-<portal>.md` (`bff-adviser-portal.md`). Do not rename an accepted spec to add a prefix.
 - Do not create empty spec files for work that has not opened.
+- Do not use the word "phase" for work, and do not number work by phase. Name work by its roadmap, its item and its Feature Spec. "Phase 1" to "Phase 3" stay in older docs only as names of past periods ([function-plan.md](function-plan.md) §1).

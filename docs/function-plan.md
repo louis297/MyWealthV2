@@ -52,7 +52,7 @@ It is a map, not a contract. Each row points to the spec or plan that owns the r
 
 ## 1. How work is planned
 
-**Phase numbers are no longer used.** The first three months were planned as Phase 1, Phase 2 and Phase 3. From 2026-11-15 work followed roadmaps instead, and no later work has a phase number. New work does not get one.
+**The word "phase" is no longer used for work** (decided 2026-12-06). The first three months were planned as Phase 1, Phase 2 and Phase 3. From 2026-11-15 work followed roadmaps instead, and no later work has a phase number. New work is not called a phase and does not get a number.
 
 Older docs still say "Phase 1", "Phase 2" or "Phase 3". Read each as the name of a past period:
 
