@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-19
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 related:
   - ../roadmaps/custodial-roadmap.md
   - transaction-source.md
@@ -29,6 +29,7 @@ related:
   - in-kind-transfers.md
   - dividends.md
   - adjustment-review.md
+  - transaction-create-routes.md
 ---
 
 # Adjustments
@@ -64,7 +65,7 @@ The rule that distinguishes this slice: an adjustment is a separate write with i
 - Infrastructure: EF mapping of the new table
 - Script `database/schema/0037_adjustments.sql` (type check 0–17, new table; forward only)
 - Security: permission `transactions.adjust`, TenantAdmin only
-- HTTP: `POST /transactions/adjustment`; `adjustment` on the transaction item; `POST /transactions` refuses the type
+- HTTP: `POST /transactions/adjustment`; `adjustment` on the transaction item; `POST /transactions` refused the type until that route was removed (transaction-create-routes R24)
 - Reports: the Customer Transactions Report shows the reason on an adjustment row
 - Adviser Portal: Adjust form on a Custodial account for a TenantAdmin; Reason line on the detail page; Reverse of an adjustment for a TenantAdmin only
 - Customer Portal: the "Adjustment" label
@@ -149,7 +150,7 @@ The remainder write-off of an account closure is not an adjustment: it is a `Clo
 
 | ID | Rule |
 | --- | --- |
-| R19 | **One create route.** `POST /transactions` with `type: "Adjustment"` → 400 `errors.Type`, the same refusal as `InternalTransfer` and `FxConversion` (api-design §7.7, type-specific create routes). |
+| R19 | **Removed** ([transaction-create-routes.md](transaction-create-routes.md) R24): `POST /transactions` with `type: "Adjustment"` → 400 `errors.Type`. That route is gone; it never accepted the type. An `Adjustment` has no create route: it is posted only by the approval of an adjustment request (adjustment-review R14). |
 | R20 | **Idempotency.** `POST /adjustment-requests` requires `Idempotency-Key` (ADR 0015; adjustment-review R3). |
 | R21 | **Item.** The transaction item gains `adjustment`: `{ "reason": "<AdjustmentReason name>" }` on an `Adjustment` and on its Reversal, `null` on every other Transaction. Every caller who can read the Transaction sees it, the Customer included. `GET /transactions?type=Adjustment` lists adjustments (internal-transfers, `type` filter). |
 | R22 | **Balances and reads.** Cash balance, holdings, net worth and the Adviser Balances Report add the adjustment's legs like any other legs. They do not distinguish adjustments. |
@@ -227,7 +228,6 @@ Update [database-design.md](../database-design.md) §9 and §11.4 when this spec
 | --- | --- | --- |
 | Command | `CreateAdjustment` (new) | R1–R16, R20, in the order of §4.2. Locks the Account, reads the cash `SUM` and, when `security` is present, the holding projection; calls `PostAdjustment` with `TransactionSource.Manual` and the server clock (custody-modes R12); upserts the projection (holdings R14). |
 | Command | `ReverseTransaction` | R17 before every other check, after the Transaction is found. Otherwise unchanged; the Domain copies the detail. |
-| Command | `CreateTransaction` | R19: `Adjustment` joins the types refused on `POST /transactions`. |
 | Query | `GetTransactions`, `GetTransactionById` | Map `adjustment` (R21). |
 | Report | Customer Transactions generator | R23. |
 | Query | Net worth, holdings, accounts, Adviser Balances | Unchanged (R22). |
@@ -240,7 +240,6 @@ Update [database-design.md](../database-design.md) §9 and §11.4 when this spec
 | --- | --- | --- | --- | --- |
 | POST | `/adjustment-requests` | `transactions.adjust` | 201 `{ "id" }` of the request ([adjustment-review.md](adjustment-review.md) §8). `POST /transactions/adjustment` was removed on 2026-11-25 | 400 / 401 / 403 / 404 / 409 |
 | POST | `/transactions/{id}/reverse` | `transactions.create` (unchanged) | — | 400 for an `Adjustment` (R17) |
-| POST | `/transactions` | `transactions.create` (unchanged) | — | 400 for `type: "Adjustment"` (R19) |
 | GET | `/transactions`, `/transactions/{id}` | `transactions.read` (unchanged) | item has `adjustment` | — |
 
 The route sits under `/transactions`, so neither BFF allow-list changes.
@@ -421,3 +420,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-29 | [reverse-in-any-order.md](reverse-in-any-order.md) | "Why now": the example of a hand entry that cannot be reversed |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R9: a negative amount counts the unpaid advisory fee; a wrong fee is given back with an adjustment |
 | 2026-12-05 | [account-performance.md](account-performance.md) | R7: what a reason means for a return (note) |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R19: removed with `POST /transactions`; §2, §7 and §8 follow |

@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-25
-last_updated: 2026-12-02
+last_updated: 2026-12-06
 related:
   - ../roadmaps/custodial-roadmap.md
   - adjustments.md
@@ -24,6 +24,7 @@ related:
   - ../database-design.md
   - ../api-design.md
   - ../glossary.md
+  - transaction-create-routes.md
 ---
 
 # Adjustment review
@@ -140,7 +141,7 @@ stateDiagram-v2
 | ID | Rule |
 | --- | --- |
 | R13 | **Source kind.** `AdjustmentRequest = 11`, with the request's PublicId as source id (required). Not hand-reversible (transaction-source R12). An `Adjustment` posted before this slice keeps source `Manual` with no id; nothing is back-filled. This replaces adjustments R4 for new adjustments. |
-| R14 | **One way in.** The route `POST /transactions/adjustment` and its command `CreateAdjustment` are removed. `POST /transactions` keeps refusing `type: "Adjustment"` (adjustments R19). An `Adjustment` is written only by R9. |
+| R14 | **One way in.** The route `POST /transactions/adjustment` and its command `CreateAdjustment` are removed. **Removed** ([transaction-create-routes.md](transaction-create-routes.md) R24): `POST /transactions` keeps refusing `type: "Adjustment"` (adjustments R19); that route is gone. An `Adjustment` is written only by R9. |
 | R15 | **No reverse.** `POST /transactions/{id}/reverse` of a Transaction of type `Adjustment` → 400, ordinary `errors` like the other reverse refusals (posting R11), with the message `An adjustment cannot be reversed. Request a new adjustment that corrects it.` It holds for every caller and every row, also an `Adjustment` posted before this slice with source `Manual`. The check runs where transaction-source R13 runs and before it (transaction-source R14), so every adjustment gets this message. A Transaction the caller cannot see is still 404. This replaces adjustments R17 and R18. A wrong adjustment is corrected by a request for the opposite change, which a second person approves. |
 | R16 | **Matrix.** The cell `Adjustment` / Custodial of the manual entry matrix (custody-modes R5) becomes: **allowed through an adjustment request that a second person approves, with `transactions.adjust`**. The Reverse row gains: never for an `Adjustment`. External stays refused. |
 | R17 | **Account closure.** An account closure is refused while the Account has an open adjustment request: 400 `errors.AccountId` with the message `Open adjustment requests must be approved, rejected or cancelled before the account can be closed.` (a new refusal in account-closure R5). A closing account already takes no adjustment (adjustments R15 as amended), so R4 refuses a request on it, and no open request can be left on a closing or closed account. |
@@ -405,3 +406,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R4, R9: a negative amount counts the unpaid advisory fee |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R14: the refusal on `POST /transactions` is removed with that route |
