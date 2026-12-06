@@ -86,11 +86,11 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
     internal const string FeeRefusedMessage =
         "Fee cannot be set. Brokerage is added by the server from the trade fee schedule.";
 
-    private static readonly string[] CashTypes = ["TransferIn", "TransferOut", "Interest", "CloseOut", "Opening"];
+    private static readonly string[] CashTypes = ["Interest", "CloseOut", "Opening"];
     private static readonly string[] PricedTypes = ["Buy", "Sell"];
     private static readonly string[] AllowedTypes =
     [
-        "TransferIn", "TransferOut", "Interest", "CloseOut", "Opening", "OpeningHoldings",
+        "Interest", "CloseOut", "Opening", "OpeningHoldings",
         "Buy", "Sell", "StockIn", "StockOut", "Split", "Bonus", "Scrip"
     ];
 
@@ -106,11 +106,11 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
                 .Null()
                 .WithMessage("FxRate can only be set on a buy or sell.");
         });
-        // External income R10: a hand Dividend has its own route, POST /transactions/dividend.
+        // Transaction-create-routes R22, external income R10: a type with its own route is refused here.
         RuleFor(command => command.Type)
             .Must(type => type is not null && AllowedTypes.Contains(type))
             .When(command => command.Type != nameof(TransactionType.Fee))
-            .WithMessage("Type must be TransferIn, TransferOut, Interest, CloseOut, Opening, OpeningHoldings, Buy, Sell, StockIn, StockOut, Split, Bonus, or Scrip.");
+            .WithMessage("Type must be Interest, CloseOut, Opening, OpeningHoldings, Buy, Sell, StockIn, StockOut, Split, Bonus, or Scrip.");
         // Advisory-fee-collection R14: a fee is refused on both custody modes, with the message of the matrix.
         RuleFor(command => command.Type)
             .Must(type => type != nameof(TransactionType.Fee))
@@ -346,8 +346,7 @@ public class CreateTransactionCommandHandler(
 
         // CloseOut is exempt: its amount must equal the cash SUM, which a Buy or Sell can leave with
         // more decimals than the currency has (fixes/ledger-write-guards.md Decision 5).
-        if (type is TransactionType.TransferIn or TransactionType.TransferOut
-            or TransactionType.Interest or TransactionType.Opening)
+        if (type is TransactionType.Interest or TransactionType.Opening)
         {
             CashAmountPlaces.EnsureFits(catalog, Money.Create(0m, currency).Currency, request.Amount!.Value);
         }
