@@ -327,7 +327,7 @@ describe("AccountDetailPage", () => {
           totalCount: 1,
         });
       }
-      if (url.endsWith("/transactions") && method === "POST") {
+      if (url.endsWith("/transactions/buy") && method === "POST") {
         posted = true;
         return json({ id: createdId }, 201);
       }
@@ -430,7 +430,7 @@ describe("AccountDetailPage", () => {
           totalCount: 1,
         });
       }
-      if (url.endsWith("/transactions") && method === "POST") {
+      if (url.endsWith("/transactions/sell") && method === "POST") {
         posted = true;
         return json({ id: createdId }, 201);
       }
@@ -509,13 +509,12 @@ describe("AccountDetailPage", () => {
     const post = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.method === "POST");
-    const body = JSON.parse(await post!.clone().text()) as {
-      type: string;
-      security: Record<string, unknown>[];
-    };
-    expect(body.type).toBe("Sell");
-    expect(body.security).toEqual([{ instrumentId, quantity: 40, price: 31.25 }]);
-    expect(body.security[0]).not.toHaveProperty("cost");
+    expect(post!.url).toBe("http://localhost:3000/api/transactions/sell");
+    const body = JSON.parse(await post!.clone().text()) as Record<string, unknown>;
+    expect(body).toEqual(expect.objectContaining({ instrumentId, quantity: 40, price: 31.25 }));
+    expect(body).not.toHaveProperty("type");
+    expect(body).not.toHaveProperty("security");
+    expect(body).not.toHaveProperty("cost");
     expect(body).not.toHaveProperty("tenantId");
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });

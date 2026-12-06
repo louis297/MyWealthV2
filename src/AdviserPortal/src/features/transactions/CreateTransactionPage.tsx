@@ -13,7 +13,7 @@ import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
 import { useGetAccountPortfolioQuery } from "@/features/portfolios/portfoliosApi";
 import { useGetInstrumentsQuery } from "@/features/instruments/instrumentsApi";
 import {
-  useCreateCashEntryMutation,
+  useCreateHandEntryMutation,
   useCreateDividendMutation,
   useCreateTransactionMutation,
 } from "@/features/transactions/transactionsApi";
@@ -84,8 +84,9 @@ function cashSignError(type: (typeof cashTypes)[number], amount: number, taxed: 
 
 const amountAboveZeroMessage = "Amount must be greater than 0.";
 
-/** D116: the create route of each cash transfer. */
+/** D116: the create route of each cash transfer and trade. */
 const transferRoutes = { TransferIn: "transfer-in", TransferOut: "transfer-out" } as const;
+const tradeRoutes = { Buy: "buy", Sell: "sell" } as const;
 
 const companies = [
   { value: "NewZealand", label: "New Zealand" },
@@ -139,7 +140,7 @@ function isNotFound(error: unknown) {
 }
 
 /** The body fields whose 400 is shown at their input (D22), by the error key the server sends. */
-const fieldKeys = { price: "security[0].price", fee: "fee", fxRate: "fxrate" } as const;
+const fieldKeys = { price: "price", fee: "fee", fxRate: "fxrate" } as const;
 type FieldErrors = Partial<Record<keyof typeof fieldKeys, string[]>>;
 
 function problem(error: unknown): { messages: string[]; fields: FieldErrors } {
@@ -221,7 +222,7 @@ export function CreateTransactionPage() {
   const holdings = useGetAccountHoldingsQuery(accountId ?? "", { skip: !accountId });
   const instruments = useGetInstrumentsQuery();
   const [createTransaction] = useCreateTransactionMutation();
-  const [createCashEntry] = useCreateCashEntryMutation();
+  const [createHandEntry] = useCreateHandEntryMutation();
   const [amountErrors, setAmountErrors] = useState<string[]>([]);
   const [createDividend] = useCreateDividendMutation();
   const pickedInstrument = (instruments.data?.items ?? []).find((item) => item.id === instrumentId);
@@ -342,7 +343,7 @@ export function CreateTransactionPage() {
           },
         }).unwrap();
       } else if (type === "TransferIn" || type === "TransferOut") {
-        await createCashEntry({
+        await createHandEntry({
           route: transferRoutes[type],
           idempotencyKey,
           body: {
@@ -350,6 +351,22 @@ export function CreateTransactionPage() {
             amount: Number(amount),
             ...booking,
             memo: trimmedMemo.length === 0 ? null : trimmedMemo,
+          },
+        }).unwrap();
+      } else if (type === "Buy" || type === "Sell") {
+        await createHandEntry({
+          route: tradeRoutes[type],
+          idempotencyKey,
+          body: {
+            accountId,
+            instrumentId,
+            quantity: Number(quantity),
+            price: Number(price),
+            ...(callerNumbers && fee.trim().length > 0 ? { fee: Number(fee) } : {}),
+            ...(crossCurrency ? { fxRate: Number(fxRate) } : {}),
+            ...booking,
+            memo: null,
+            reference: null,
           },
         }).unwrap();
       } else {
@@ -366,11 +383,8 @@ export function CreateTransactionPage() {
                 instrumentId,
                 quantity: Number(quantity),
                 ...(type === "StockIn" ? { cost: Number(cost) } : {}),
-                ...(callerNumbers ? { price: Number(price) } : {}),
               },
             ],
-            ...(callerNumbers && fee.trim().length > 0 ? { fee: Number(fee) } : {}),
-            ...(crossCurrency ? { fxRate: Number(fxRate) } : {}),
           },
         }).unwrap();
       }

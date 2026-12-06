@@ -218,9 +218,23 @@ export type CreateSecurityTransactionBody = {
   bookedAt?: string;
   memo: string | null;
   reference: string | null;
-  security: { instrumentId: string; quantity: number; cost?: number; price?: number }[];
+  security: { instrumentId: string; quantity: number; cost?: number }[];
+};
+
+/** transaction-create-routes R2: the create routes the portal sends a hand entry to, under `/transactions`. */
+export type HandEntryRoute = "transfer-in" | "transfer-out" | "buy" | "sell";
+
+/** transaction-create-routes R14: the body of `buy` and `sell`, with the caller's numbers at the top level. */
+export type CreateTradeBody = {
+  accountId: string;
+  instrumentId: string;
+  quantity: number;
+  price: number;
   fee?: number;
   fxRate?: number;
+  bookedAt?: string;
+  memo: string | null;
+  reference: string | null;
 };
 
 /** transaction-create-routes R11, R12: the body of `transfer-in` and `transfer-out`; the amount is above 0. */
@@ -340,9 +354,9 @@ export const transactionsApi = api.injectEndpoints({
       }),
       invalidatesTags: ["Transaction", "Account"],
     }),
-    createCashEntry: builder.mutation<
+    createHandEntry: builder.mutation<
       { id: string },
-      { route: "transfer-in" | "transfer-out"; body: CreateCashEntryBody; idempotencyKey: string }
+      { route: HandEntryRoute; body: CreateCashEntryBody | CreateTradeBody; idempotencyKey: string }
     >({
       query: ({ route, body, idempotencyKey }) => ({
         url: `/transactions/${route}`,
@@ -405,7 +419,7 @@ export const {
   useGetTransactionsQuery,
   useGetTransactionQuery,
   useCreateTransactionMutation,
-  useCreateCashEntryMutation,
+  useCreateHandEntryMutation,
   useCreateDividendMutation,
   useCreateInternalTransferMutation,
   useGetFxQuoteQuery,
