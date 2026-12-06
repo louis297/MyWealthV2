@@ -1,7 +1,9 @@
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Transactions;
 using System.Text.Json;
+using MyWealthV2.Application.Transactions.Commands.CreateCashEntry;
 using MyWealthV2.Application.Transactions.Commands.CreateDividend;
+using MyWealthV2.Domain.Enums;
 using MyWealthV2.Application.Transactions.Commands.CreateFxConversion;
 using MyWealthV2.Application.Transactions.Commands.CreateInternalTransfer;
 using MyWealthV2.Application.Transactions.Commands.CreateTransaction;
@@ -27,6 +29,7 @@ public class Transactions : IEndpointGroup
         groupBuilder.MapPost(CreateFxConversion, "fx").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(GetFxConversionQuote, "fx/quote").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateDividend, "dividend").RequireAuthorization(Policies.TransactionsCreate);
+        groupBuilder.MapPost(CreateTransferIn, "transfer-in").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(ReverseTransaction, "{id}/reverse").RequireAuthorization(Policies.TransactionsCreate);
     }
 
@@ -156,6 +159,36 @@ public class Transactions : IEndpointGroup
             RequestMethod = httpRequest.Method,
             RequestPath = httpRequest.Path.Value ?? $"/transactions/{id}/reverse"
         });
+        return Results.Content(result.Body, "application/json", statusCode: result.StatusCode);
+    }
+
+    [EndpointSummary("Record money in on an External account")]
+    [EndpointDescription("Books a TransferIn of the amount, above 0, on an External account. Requires Idempotency-Key.")]
+    public static Task<IResult> CreateTransferIn(ISender sender, HttpRequest httpRequest, CreateCashEntryCommand command) =>
+        SendHandEntryAsync(sender, httpRequest, command, TransactionType.TransferIn);
+
+    /// <summary>Transaction-create-routes R2, R8, R9: the type from the route, the key from the header, and
+    /// <c>Location</c> on the 201.</summary>
+    private static async Task<IResult> SendHandEntryAsync<TCommand>(
+        ISender sender,
+        HttpRequest httpRequest,
+        TCommand command,
+        TransactionType type)
+        where TCommand : IHandEntryCommand, IRequest<IdempotentResult>
+    {
+        var key = httpRequest.Headers["Idempotency-Key"].ToString();
+        command.Type = type;
+        command.IdempotencyKey = string.IsNullOrWhiteSpace(key) ? null : key;
+        command.RequestMethod = httpRequest.Method;
+        command.RequestPath = httpRequest.Path.Value ?? HandEntryRules.PathOf(type);
+        var result = await sender.Send(command);
+        if (result.StatusCode == StatusCodes.Status201Created)
+        {
+            using var body = JsonDocument.Parse(result.Body);
+            httpRequest.HttpContext.Response.Headers.Location =
+                $"/transactions/{body.RootElement.GetProperty("id").GetGuid()}";
+        }
+
         return Results.Content(result.Body, "application/json", statusCode: result.StatusCode);
     }
 }
