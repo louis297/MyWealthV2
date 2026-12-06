@@ -13,9 +13,6 @@ public class SharedRouteTests : TestBase
 {
     private const string BookedAt = "2026-09-24T09:00:00Z";
 
-    /// <summary>The refusal of the route before it was removed (R22), read by the test of a Dividend there.</summary>
-    internal const string TypeMessage = "POST /transactions takes no type. Each type has its own route under /transactions.";
-
     private static IEnumerable<TestCaseData> FormerTypes() =>
         new[]
         {

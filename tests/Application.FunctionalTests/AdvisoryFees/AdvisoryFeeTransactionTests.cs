@@ -69,22 +69,6 @@ public class AdvisoryFeeTransactionTests : TestBase
         Ids(fees).ShouldBe([fee.TransactionId]);
     }
 
-    /// <summary>R14: a hand <c>Fee</c> is refused on both custody modes.</summary>
-    [Test]
-    public async Task AHandFee_Returns400AtType_OnBothCustodyModes()
-    {
-        var world = await CollectionWorld.CreateAsync();
-        var token = world.Nominated.TenantAdmin.AccessToken;
-        var custodial = await world.OpenAsync();
-        var external = await CustodialHttp.OpenExternalAsync(token, world.Nominated.Customer.PublicId, currency: "NZD");
-
-        var onCustodial = await CustodialHttp.PostAsync(token, CustodialHttp.Cash(custodial, "Fee", -10m));
-        var onExternal = await CustodialHttp.PostAsync(token, CustodialHttp.Cash(external, "Fee", -10m).WithBookedAt());
-
-        (await CustodialHttp.ErrorsAsync(onCustodial))["Type"].ShouldBe(["A fee is posted by the platform."]);
-        (await CustodialHttp.ErrorsAsync(onExternal))["Type"].ShouldBe(["A fee is posted by the platform."]);
-    }
-
     /// <summary>R12: a <c>Fee</c> Transaction is not reversed by hand.</summary>
     [Test]
     public async Task AHandReverseOfAFee_Returns400()

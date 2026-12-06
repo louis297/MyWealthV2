@@ -11,7 +11,6 @@ using MyWealthV2.Application.Transactions.Commands.CreateOpeningHoldings;
 using MyWealthV2.Application.Transactions.Commands.CreateShareChange;
 using MyWealthV2.Application.Transactions.Commands.CreateStockMovement;
 using MyWealthV2.Application.Transactions.Commands.CreateTrade;
-using MyWealthV2.Application.Transactions.Commands.CreateTransaction;
 using MyWealthV2.Application.Transactions.Commands.ReverseTransaction;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Transactions.Queries.GetFxConversionQuote;
@@ -29,7 +28,6 @@ public class Transactions : IEndpointGroup
     {
         groupBuilder.MapGet(GetTransactions).RequireAuthorization(Policies.TransactionsRead);
         groupBuilder.MapGet(GetTransaction, "{id}").RequireAuthorization(Policies.TransactionsRead);
-        groupBuilder.MapPost(CreateTransaction).RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateInternalTransfer, "transfer").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateFxConversion, "fx").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(GetFxConversionQuote, "fx/quote").RequireAuthorization(Policies.TransactionsCreate);
@@ -71,21 +69,6 @@ public class Transactions : IEndpointGroup
     {
         var item = await sender.Send(new GetTransactionByIdQuery(id));
         return TypedResults.Ok(item);
-    }
-
-    [EndpointSummary("Create a transaction")]
-    [EndpointDescription("Posts a cash transaction on an open account. Requires Idempotency-Key.")]
-    public static async Task<IResult> CreateTransaction(
-        ISender sender,
-        HttpRequest httpRequest,
-        CreateTransactionCommand command)
-    {
-        var key = httpRequest.Headers["Idempotency-Key"].ToString();
-        command.IdempotencyKey = string.IsNullOrWhiteSpace(key) ? null : key;
-        command.RequestMethod = httpRequest.Method;
-        command.RequestPath = httpRequest.Path.Value ?? "/transactions";
-        var result = await sender.Send(command);
-        return Results.Content(result.Body, "application/json", statusCode: result.StatusCode);
     }
 
     [EndpointSummary("Record a dividend on an External account")]

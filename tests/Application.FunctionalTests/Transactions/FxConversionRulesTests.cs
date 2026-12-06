@@ -3,29 +3,10 @@ using System.Text.Json;
 
 namespace MyWealthV2.Application.FunctionalTests.Transactions;
 
-/// <summary>FX conversions R2, R16: one create route per type; a conversion leg counts as another transaction.</summary>
+/// <summary>FX conversions R16: a conversion leg counts as another transaction, so an Opening after it is refused.</summary>
 [Parallelizable]
 public class FxConversionRulesTests : TestBase
 {
-    [Test]
-    public async Task PostTransactions_WithFxConversionType_Returns400()
-    {
-        var world = await FxWorld.CreateExternalAsync();
-        await world.FundNzdAsync(100m);
-        var before = await LegAccountsFixture.CountTransactionsAsync(world.Legs.Tenant.Id);
-
-        var response = await TransactionHttp.Send(HttpMethod.Post, "/transactions", world.Legs.TenantAdmin.AccessToken, new
-        {
-            accountId = world.NzdAccountId,
-            type = "FxConversion",
-            amount = -10m,
-            bookedAt = FxConversionTests.BookedAt
-        }, Guid.NewGuid());
-
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await LegAccountsFixture.CountTransactionsAsync(world.Legs.Tenant.Id)).ShouldBe(before);
-    }
-
     [TestCase(true)]
     [TestCase(false)]
     public async Task Opening_OnEitherAccountAfterAConversion_Returns400(bool onFrom)

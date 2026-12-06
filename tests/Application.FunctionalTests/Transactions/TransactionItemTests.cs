@@ -5,48 +5,21 @@ using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Application.FunctionalTests.Transactions;
 
+/// <summary>
+/// Posting §8.1: the list and the item of a Transaction, read back after a <c>POST /transactions/transfer-in</c>. The
+/// create tests of each type are in the route fixtures of transaction-create-routes (<see cref="CashEntryRouteTests"/>
+/// and the others).
+/// </summary>
 [Parallelizable]
-public class CreateTransactionTests : TestBase
+public class TransactionItemTests : TestBase
 {
     [Test]
-    public async Task WithoutBearer_Returns401WithoutRedirect()
+    public async Task ListWithoutBearer_Returns401WithoutRedirect()
     {
-        var post = await TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken: null, new
-        {
-            accountId = Guid.NewGuid(),
-            type = "TransferIn",
-            amount = 100.00m,
-            bookedAt = "2026-09-24T09:00:00Z"
-        });
         var get = await TransactionHttp.Send(HttpMethod.Get, "/transactions", accessToken: null);
 
-        post.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        post.Headers.Location.ShouldBeNull();
         get.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         get.Headers.Location.ShouldBeNull();
-    }
-
-    [Test]
-    public async Task Customer_Returns403()
-    {
-        var tenant = await TestApp.CreateTenantAsync("Firm C", "firmc");
-        var adviser = await TestApp.CreatePersonAsync(
-            UserRole.Adviser, "Cara", "cara@firmc", "Password1!", tenant.Id);
-        var customer = await TestApp.CreatePersonAsync(
-            UserRole.Customer, "Dee", "dee@firmc", "Password1!", tenant.Id, adviser.Id);
-        var tokens = await TestApp.IssueAccessTokenAsync(customer);
-        var body = new
-        {
-            accountId = Guid.NewGuid(),
-            type = "TransferIn",
-            amount = 100.00m,
-            bookedAt = "2026-09-24T09:00:00Z"
-        };
-
-        var post = await TransactionHttp.Send(
-            HttpMethod.Post, "/transactions", tokens.AccessToken, body, Guid.NewGuid());
-
-        post.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Test]

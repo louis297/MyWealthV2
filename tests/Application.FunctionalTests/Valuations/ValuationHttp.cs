@@ -72,7 +72,7 @@ internal static class ValuationHttp
             $"UPDATE [Transactions] SET [BookedAt] = {utc} WHERE [PublicId] = {transactionId}");
     }
 
-    /// <summary>Posts a body to its create route (<c>POST /transactions</c> for a shared body) and returns the new id.</summary>
+    /// <summary>Posts a body to its create route and returns the new id.</summary>
     public static async Task<Guid> PostAsync(string accessToken, Dictionary<string, object?> body) =>
         await CustodialHttp.ReadIdAsync(await CustodialHttp.PostAsync(accessToken, body));
 

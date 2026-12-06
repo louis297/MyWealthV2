@@ -42,7 +42,7 @@ internal static class CustodialHttp
         Guid? idempotencyKey = null) =>
         TransactionHttp.Send(
             HttpMethod.Post,
-            path ?? (body as HandEntryBody)?.Route ?? HandEntryHttp.SharedPath,
+            path ?? (body as HandEntryBody)?.Route ?? throw new ArgumentException("A body with no route needs a path.", nameof(path)),
             accessToken,
             body,
             idempotencyKey ?? Guid.NewGuid());

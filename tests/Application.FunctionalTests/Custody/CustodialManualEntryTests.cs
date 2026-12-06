@@ -4,7 +4,7 @@ using static MyWealthV2.Application.FunctionalTests.Custody.CustodialHttp;
 
 namespace MyWealthV2.Application.FunctionalTests.Custody;
 
-/// <summary>Custody modes R5 to R7: the manual entry matrix on <c>POST /transactions</c> and reverse.</summary>
+/// <summary>Custody modes R5 to R7: the manual entry matrix on the create route of each type and on reverse.</summary>
 [Parallelizable]
 public class CustodialManualEntryTests : TestBase
 {
@@ -44,12 +44,11 @@ public class CustodialManualEntryTests : TestBase
         yield return new TestCaseData("Split", "Corporate actions cannot be entered by hand on a Custodial account.");
         yield return new TestCaseData("Bonus", "Corporate actions cannot be entered by hand on a Custodial account.");
         yield return new TestCaseData("Scrip", "Corporate actions cannot be entered by hand on a Custodial account.");
-        // A Dividend is refused by the validator of POST /transactions (external-income R10); its Custodial message is
-        // on POST /transactions/dividend (ExternalDividendTests).
+        // A Dividend's Custodial message is on POST /transactions/dividend (ExternalDividendTests).
     }
 
     [TestCaseSource(nameof(RefusedTypes))]
-    public async Task RefusedType_Returns400OnTypeAndWritesNothing(string type, string message)
+    public async Task RefusedType_Returns400OnAccountIdAndWritesNothing(string type, string message)
     {
         var (_, _, customer, tokens) = await AccountHttp.SignInAdviser();
         var accountId = await OpenCustodialAsync(tokens.AccessToken, customer.PublicId);
@@ -58,11 +57,10 @@ public class CustodialManualEntryTests : TestBase
 
         var response = await PostAsync(tokens.AccessToken, RefusedBody(type, accountId, instrumentId), idempotencyKey: key);
 
-        // Transaction-create-routes R5: a type with its own route answers at AccountId.
-        var errorKey = Transactions.HandEntryHttp.RouteOf(type) is null ? "Type" : "AccountId";
+        // Transaction-create-routes R5: the route of the type answers at AccountId.
         var errors = await ErrorsAsync(response);
-        errors.ShouldContainKey(errorKey);
-        errors[errorKey].ShouldBe([message]);
+        errors.ShouldContainKey("AccountId");
+        errors["AccountId"].ShouldBe([message]);
         (await TransactionCountAsync(accountId)).ShouldBe(0);
         (await IdempotencyRecordExistsAsync(key)).ShouldBeFalse();
     }

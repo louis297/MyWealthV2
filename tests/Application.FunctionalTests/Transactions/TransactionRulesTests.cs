@@ -41,20 +41,6 @@ public class TransactionRulesTests : TestBase
         (await CountTransactionsAsync(accountId)).ShouldBe(0);
     }
 
-    [TestCase("Buy")]
-    [TestCase("Sell")]
-    [TestCase("Dividend")]
-    [TestCase("Reversal")]
-    public async Task TypeOutsideTheIncrement_Returns400(string type)
-    {
-        var (_, _, customer, tokens) = await AccountHttp.SignInAdviser();
-        var accountId = await OpenAccountAsync(tokens.AccessToken, customer.PublicId);
-        var amount = type == "Buy" ? -10m : 10m;
-
-        var response = await PostAsync(tokens.AccessToken, accountId, type, amount, "2026-09-24T09:00:00Z");
-        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-    }
-
     [Test]
     public async Task ClosedAccount_Returns400()
     {

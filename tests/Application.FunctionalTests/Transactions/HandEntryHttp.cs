@@ -1,8 +1,8 @@
 namespace MyWealthV2.Application.FunctionalTests.Transactions;
 
 /// <summary>
-/// The create routes of transaction-create-routes R2, and the bodies of §8.1. A body carries its route, so the shared
-/// posting helpers send it where it belongs.
+/// The create routes of transaction-create-routes R2, and the bodies of §8.1. A body carries its route, so the posting
+/// helpers send it where it belongs.
 /// </summary>
 internal static class HandEntryHttp
 {
@@ -39,34 +39,18 @@ internal static class HandEntryHttp
         _ => null
     };
 
-    /// <summary>The route that takes the shared body until the type moves (transaction-create-routes R22).</summary>
-    public const string SharedPath = "/transactions";
+    /// <summary>The route of a type that a person enters by hand (R2); any other type has none.</summary>
+    private static string Route(string type) =>
+        RouteOf(type) ?? throw new ArgumentException($"{type} has no create route.", nameof(type));
 
     /// <summary>
     /// A hand entry of one amount, given as the cash leg books it: negative for a <c>TransferOut</c> or a
-    /// <c>CloseOut</c>. A type with its own route gets its body, where the route gives the direction and the amount is
-    /// sent above 0 (R12, R21); any other type keeps the shared body with <c>type</c> on <c>POST /transactions</c>.
+    /// <c>CloseOut</c>. The route gives the direction, so the amount is sent above 0 there (R12, R21).
     /// </summary>
     public static HandEntryBody Cash(Guid accountId, string type, decimal signedAmount, string? bookedAt = null)
     {
-        if (RouteOf(type) is not { } route)
-        {
-            var shared = new HandEntryBody(SharedPath)
-            {
-                ["accountId"] = accountId,
-                ["type"] = type,
-                ["amount"] = signedAmount
-            };
-            if (bookedAt is not null)
-            {
-                shared["bookedAt"] = bookedAt;
-            }
-
-            return shared;
-        }
-
         var amount = type is "TransferOut" or "CloseOut" ? -signedAmount : signedAmount;
-        return CashEntry(route, accountId, amount, bookedAt);
+        return CashEntry(Route(type), accountId, amount, bookedAt);
     }
 
     public static HandEntryBody CashEntry(string route, Guid accountId, decimal amount, string? bookedAt = null)
@@ -90,11 +74,8 @@ internal static class HandEntryHttp
     public static HandEntryBody TransferOut(Guid accountId, decimal amount, string? bookedAt = null) =>
         CashEntry(TransferOutPath, accountId, amount, bookedAt);
 
-    /// <summary>
-    /// A hand entry of one Instrument. A type with its own route gets its flat body (R14, R16–R18); any other type keeps
-    /// the shared body, with one <c>security</c> leg and <c>type</c>, on <c>POST /transactions</c>. A value left null is
-    /// not sent.
-    /// </summary>
+    /// <summary>A hand entry of one Instrument, with the flat body of its route (R14, R16–R18). A value left null is
+    /// not sent.</summary>
     public static HandEntryBody Security(
         Guid accountId,
         string type,
@@ -106,31 +87,14 @@ internal static class HandEntryHttp
         decimal? fee = null,
         decimal? fxRate = null)
     {
-        HandEntryBody body;
-        if (RouteOf(type) is { } route)
+        var body = new HandEntryBody(Route(type))
         {
-            body = new HandEntryBody(route)
-            {
-                ["accountId"] = accountId,
-                ["instrumentId"] = instrumentId,
-                ["quantity"] = quantity
-            };
-            Add(body, "price", price);
-            Add(body, "cost", cost);
-        }
-        else
-        {
-            var leg = new Dictionary<string, object?> { ["instrumentId"] = instrumentId, ["quantity"] = quantity };
-            Add(leg, "price", price);
-            Add(leg, "cost", cost);
-            body = new HandEntryBody(SharedPath)
-            {
-                ["accountId"] = accountId,
-                ["type"] = type,
-                ["security"] = new[] { leg }
-            };
-        }
-
+            ["accountId"] = accountId,
+            ["instrumentId"] = instrumentId,
+            ["quantity"] = quantity
+        };
+        Add(body, "price", price);
+        Add(body, "cost", cost);
         Add(body, "fee", fee);
         Add(body, "fxRate", fxRate);
         if (bookedAt is not null)
