@@ -30,7 +30,7 @@ Write an ADR when the choice would surprise a later reader (host, identity, sche
 
 ## Consequences
 
-<!-- What becomes easier, what becomes expensive, what later phases inherit. -->
+<!-- What becomes easier, what becomes expensive, what later work inherits. -->
 
 ## Links
 

@@ -1,7 +1,6 @@
 ---
 title: "<Portal name>"
 status: draft
-phase: 1
 language: en
 created: YYYY-MM-DD
 updated: YYYY-MM-DD

@@ -63,6 +63,8 @@ Older docs still say "Phase 1", "Phase 2" or "Phase 3". Read each as the name of
 | Phase 3 | Reports, with the `worker` and the platform caches | Opened for design 2026-10-12 | §6 |
 | Phase 3+ | "One domain at a time": the Customer Portal, the Back Office | From 2026-11-02 | §3 |
 
+The `phase:` field in the front matter of older specs is the same label. New specs do not carry it; the templates no longer have it.
+
 All of them have landed. Their specs stay accepted. Do not reopen them; change a landed rule through a new Feature Spec.
 
 How a function opens now:

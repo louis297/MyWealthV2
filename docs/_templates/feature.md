@@ -1,7 +1,6 @@
 ---
 title: "<Name>"
 status: draft
-phase: 1
 language: en
 owner: ""
 created: YYYY-MM-DD
@@ -38,7 +37,6 @@ related:
 **Out**
 
 - 
-- Invitation / forgot-password / Phase-2 ledger tables
 
 ---
 

@@ -12,11 +12,11 @@ related:
 
 # Feature Specs
 
-One file per vertical slice, flat in this folder. Do not split by phase. Put the phase in front matter and in this README.
+One file per vertical slice, flat in this folder. Do not split by area. This README groups the specs by area.
 
-Scope lives in [function-plan.md](../function-plan.md). HTTP conventions live in [api-design.md](../api-design.md). Field contracts live in the Feature Spec, not back in api-design.
+The map of what is built lives in [function-plan.md](../function-plan.md). Phase numbers are no longer used (function-plan §1); the first headings below keep them as the names of past periods. HTTP conventions live in [api-design.md](../api-design.md). Field contracts live in the Feature Spec, not back in api-design.
 
-Do not add empty files for a phase that has not opened.
+Do not add empty files for work that has not opened.
 
 ---
 
@@ -151,7 +151,7 @@ Required backend amendments (self-scope reads and report request for Customer) a
 
 ## Business domain — fees (opened 2026-11-15)
 
-Roadmap in [future-plans.md](../future-plans.md) §1. Each step amends the ledger specs it touches. The trade fee is step 1. The advisory fee is step 4, with its own plan, [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) (`note`): four items, AF1 to AF4. AF1 was accepted and landed on 2026-12-01. AF2 was opened, accepted and landed on 2026-12-02. AF3 was opened, accepted and landed on 2026-12-02. AF4, the pages, was opened on 2026-12-02. It has no Feature Spec: its three portal specs are in `review`, [adviser-portal-advisory-fees](../adviser-portal/adviser-portal-advisory-fees.md), [customer-portal-advisory-fees](../customer-portal/customer-portal-advisory-fees.md) and [back-office-advisory-fees](../backoffice/back-office-advisory-fees.md), and none needs a server change.
+Roadmap in [function-plan.md](../function-plan.md) §8. Each step amends the ledger specs it touches. The trade fee is step 1. The advisory fee is step 4, with its own plan, [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) (`note`): four items, AF1 to AF4. AF1 was accepted and landed on 2026-12-01. AF2 was opened, accepted and landed on 2026-12-02. AF3 was opened, accepted and landed on 2026-12-02. AF4, the pages, was opened on 2026-12-02. It has no Feature Spec: its three portal specs are in `review`, [adviser-portal-advisory-fees](../adviser-portal/adviser-portal-advisory-fees.md), [customer-portal-advisory-fees](../customer-portal/customer-portal-advisory-fees.md) and [back-office-advisory-fees](../backoffice/back-office-advisory-fees.md), and none needs a server change.
 
 | Spec | Status | Who | Ships | Why it stays its own slice |
 | --- | --- | --- | --- | --- |
@@ -164,7 +164,7 @@ Roadmap in [future-plans.md](../future-plans.md) §1. Each step amends the ledge
 
 ## Business domain — income events (opened 2026-11-27)
 
-Step 2 of the roadmap in [future-plans.md](../future-plans.md) §1. Income on Custodial accounts landed with the custodial roadmap: [interest-run](interest-run.md) and [dividends](dividends.md), in the table further down. This section holds what is left: income on External accounts.
+Step 2 of the roadmap in [function-plan.md](../function-plan.md) §8. Income on Custodial accounts landed with the custodial roadmap: [interest-run](interest-run.md) and [dividends](dividends.md), in the table further down. This section holds what is left: income on External accounts.
 
 | Spec | Status | Who | Ships | Why it stays its own slice |
 | --- | --- | --- | --- | --- |
@@ -174,7 +174,7 @@ Step 2 of the roadmap in [future-plans.md](../future-plans.md) §1. Income on Cu
 
 ## Business domain — historical valuation (opened 2026-11-25)
 
-Step 3 of the roadmap in [future-plans.md](../future-plans.md) §1. Its own plan is [valuation-roadmap.md](../roadmaps/valuation-roadmap.md) (`note`): four items, V1 to V4.
+Step 3 of the roadmap in [function-plan.md](../function-plan.md) §8. Its own plan is [valuation-roadmap.md](../roadmaps/valuation-roadmap.md) (`note`): four items, V1 to V4.
 
 A fifth spec sits here, [net-worth-breakdown-fold](net-worth-breakdown-fold.md). It is not an item of that roadmap: it is item UI4 of [adviser-portal-interface-roadmap.md](../roadmaps/adviser-portal-interface-roadmap.md), and it closes the fold of the breakdowns that valuation-history left open.
 
@@ -190,7 +190,7 @@ A fifth spec sits here, [net-worth-breakdown-fold](net-worth-breakdown-fold.md).
 
 ## Business domain — performance report (opened 2026-12-05)
 
-Step 5 of the roadmap in [future-plans.md](../future-plans.md) §1. Its own plan is [performance-roadmap.md](../roadmaps/performance-roadmap.md) (`note`): four items, PF1 to PF4. PF1 was opened and accepted on 2026-12-05. PF2 was opened and accepted on 2026-12-05. PF3 was opened on 2026-12-05, accepted on 2026-12-06 and landed on 2026-12-06. PF4, the pages, was opened, accepted and landed on 2026-12-06 as two portal specs: [adviser-portal-performance](../adviser-portal/adviser-portal-performance.md) and [customer-portal-performance](../customer-portal/customer-portal-performance.md). They are page contracts and have no row here. This table grows one row per item that is a Feature Spec.
+Step 5 of the roadmap in [function-plan.md](../function-plan.md) §8. Its own plan is [performance-roadmap.md](../roadmaps/performance-roadmap.md) (`note`): four items, PF1 to PF4. PF1 was opened and accepted on 2026-12-05. PF2 was opened and accepted on 2026-12-05. PF3 was opened on 2026-12-05, accepted on 2026-12-06 and landed on 2026-12-06. PF4, the pages, was opened, accepted and landed on 2026-12-06 as two portal specs: [adviser-portal-performance](../adviser-portal/adviser-portal-performance.md) and [customer-portal-performance](../customer-portal/customer-portal-performance.md). They are page contracts and have no row here. This table grows one row per item that is a Feature Spec.
 
 | Spec | Status | Who | Ships | Why it stays its own slice |
 | --- | --- | --- | --- | --- |
@@ -202,7 +202,7 @@ Step 5 of the roadmap in [future-plans.md](../future-plans.md) §1. Its own plan
 
 ## Business domain — FIF tax report (opened 2026-11-27)
 
-Step 6 of the roadmap in [future-plans.md](../future-plans.md) §1. Its own plan is [fif-roadmap.md](../roadmaps/fif-roadmap.md) (`note`): five items and one optional item, TR1 to TR6. This table grows one row per item.
+Step 6 of the roadmap in [function-plan.md](../function-plan.md) §8. Its own plan is [fif-roadmap.md](../roadmaps/fif-roadmap.md) (`note`): five items and one optional item, TR1 to TR6. This table grows one row per item.
 
 | Spec | Status | Who | Ships | Why it stays its own slice |
 | --- | --- | --- | --- | --- |
@@ -217,7 +217,7 @@ Step 6 of the roadmap in [future-plans.md](../future-plans.md) §1. Its own plan
 
 ## Ledger — custody modes (opened 2026-11-17)
 
-Decision in [ADR 0020](../adr/0020-account-custody-mode.md) (accepted 2026-11-17): every Account is `External` or `Custodial`. The work is cut into slices; the list is in [future-plans.md](../future-plans.md) §9. All five slices have a spec.
+Decision in [ADR 0020](../adr/0020-account-custody-mode.md) (accepted 2026-11-17): every Account is `External` or `Custodial`. The work is cut into slices; the list is in [function-plan.md](../function-plan.md) §5 item 9. All five slices have a spec.
 
 | Spec | Status | Who | Ships | Why it stays its own slice |
 | --- | --- | --- | --- | --- |

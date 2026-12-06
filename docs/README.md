@@ -16,32 +16,26 @@ Coding and commit rules for agents belong in the repository-root `CLAUDE.md`, no
 
 ---
 
-## Current phase
+## Current work
 
-**Phase 2 — ledger domain.** Opened 2026-09-15. One domain, several slices. Largely landed through portfolios and net-worth.
+**Nothing is open** (2026-12-06). Every accepted spec has landed.
 
-Phase 1 platform contracts stay accepted. Do not reopen them.
+Phase numbers are no longer used ([function-plan.md](function-plan.md) §1). The work that is open at any time is the set of `accepted` specs that have not landed, and this section names it. "Phase 1", "Phase 2" and "Phase 3" in older docs are names of past periods; their contracts stay accepted. Do not reopen them.
 
-**Feature map:** [function-plan.md](function-plan.md) and [features/README.md](features/README.md).
+**What is built:** [function-plan.md](function-plan.md) §3 and [features/README.md](features/README.md).
 
-Landed Phase 2 slices (accepted + implementation on master): instruments, accounts, posting, holdings, buy/sell, split/bonus/scrip, net-worth, portfolios, trade fees (backend and the Adviser Portal fees pages).
-
-Accepted Phase 3 platform slices: reports, outbox, FX rates, instrument prices. Customer Portal accepted.
+**What may come next:** [future-plans.md](future-plans.md) (`note`, not a build contract).
 
 Write Feature Specs one slice at a time. Do not lock columns outside the spec that owns them.
 
-Suggested internal order (tendency, not a locked backlog) was: instruments → account container → posting → securities / holdings → buy/sell → split/scrip/bonus → net-worth + Dashboard → portfolios.
-
-### Phase 2 working mode
-
-Phase 1 production code was largely written by the build CLI. Phase 2 is not that loop.
+### Working mode
 
 1. **Discuss features** (high aspect first). Do not implement from a chat summary.
-2. **Write docs** here (`docs/function-plan.md`, then Feature Specs / ADR expansions). `draft` / `review` are not build contracts. `accepted` is.
+2. **Write docs** here: a section of `docs/future-plans.md` or a roadmap under `docs/roadmaps/` for a direction, then Feature Specs / ADR expansions. `draft` / `review` are not build contracts. `accepted` is.
 3. **CLI writes tests** in the implementation repo from the accepted spec (red).
 4. **Human writes most production code.** An agent implements a slice only when asked.
 
-Table and port shape is locked in that slice’s Feature Spec, not in ADR 0010 / 0011 alone. Those ADRs are direction; reopen and expand them when the spec is written.
+Table and port shape is locked in that slice’s Feature Spec, not in an ADR alone. An ADR is direction; reopen and expand it when the spec is written.
 
 ---
 
@@ -49,25 +43,25 @@ Table and port shape is locked in that slice’s Feature Spec, not in ADR 0010 /
 
 MyWealthV2 is a learning platform that should still look like the later product.
 
-**Build the final infrastructure now** when both are true: a later phase will use it, **and** keeping today’s design would force a change when that phase opens. One caller, or no product UI yet, is not a reason to ship a throwaway.
+**Build the final infrastructure now** when both are true: a later function will use it, **and** keeping today’s design would force a change when that function opens. One caller, or no product UI yet, is not a reason to ship a throwaway.
 
 **Wait** when later use is not decided, or the later shape is still open. Do not invent hosts, tables, or ports to look complete.
 
-Ship now (certain use + today’s alternative would be rewritten):
+Examples from the platform foundation (2026-09). Shipped early (certain use + the alternative would have been rewritten):
 
 - OpenIddict + hosted login on Aspire `identity` — a private `/auth/login`, or OpenIddict inside `webapi`, would be moved or deleted later
 - Customer as a login principal — a person-without-identity model would be rewritten
 - Full `UserStatus` plus `UserTokens` / `IEmailSender` — a boolean `IsEnabled` would be rewritten for invite
 - `Money` in Domain with no balance column yet — the ledger must not invent a second amount type
 
-Wait (use or shape not locked):
+Waited (use or shape was not locked then; each was built later from its own spec, or is still open):
 
 - A second OIDC client and Customer Portal — the server shape is already final; registering the client is that slice
 - A separate identity SQL database — a database split is not decided
 - Account / cash / holdings / posting table shape — ports `IMarketData` / `IFxRate` are locked with instruments; other ledger tables wait for their spec
 - Empty Journal / CashLedger / Accounts tables before that spec is `accepted`
 
-Behaviour that ships still belongs only in the current phase.
+Behaviour ships only from an accepted spec.
 
 ---
 
@@ -75,11 +69,11 @@ Behaviour that ships still belongs only in the current phase.
 
 1. This file — how docs work and what “current” means
 2. [Glossary](glossary.md) — shared words
-3. [Function plan](function-plan.md) — what ships, who uses it, which phase
+3. [Function plan](function-plan.md) — what is built, who uses it, what is locked, what is not built
 4. The Feature Spec **or** portal spec for the slice being built
 5. Then only if needed: architecture, domain model, database design, API design, ADRs
 
-Implement **accepted** specs for the current phase only. `draft` and `note` are not build contracts.
+Implement **accepted** specs only. `draft`, `review` and `note` are not build contracts.
 
 ---
 
@@ -87,18 +81,18 @@ Implement **accepted** specs for the current phase only. `draft` and `note` are 
 
 | Doc | Owns | Does not own |
 | --- | --- | --- |
-| [function-plan.md](function-plan.md) | Scope, roles, phase map | Field-level contracts |
+| [function-plan.md](function-plan.md) | What is built, roles, locked decisions, what is not built, how work is planned | Field-level contracts |
 | [deployment.md](deployment.md) | VPS topology, CD pipeline, secrets placement, rebuild runbook | Feature behaviour; build contracts for the code changes it lists |
 | [smoke-test.md](smoke-test.md) | Smoke test cases, smoke tenant data, test project, smoke secrets | Business rules the functional tests prove |
-| [future-plans.md](future-plans.md) | Reminder list of large future directions (`note`) | Any build contract, priority or backlog |
+| [future-plans.md](future-plans.md) | Reminder list of large future directions that are not built (`note`). A direction that lands leaves it | Any build contract, priority or backlog |
 | [custodial-roadmap.md](roadmaps/custodial-roadmap.md) | Plan for making Custodial accounts flow-driven, and the simulator of outside parties (`note`) | Any build contract; field-level shapes |
-| [valuation-roadmap.md](roadmaps/valuation-roadmap.md) | Plan for historical valuation, step 3 of the business roadmap in future-plans §1 (`note`) | Any build contract; field-level shapes |
-| [fif-roadmap.md](roadmaps/fif-roadmap.md) | Plan for the FIF tax report, step 6 of the business roadmap in future-plans §1 (`note`) | Any build contract; field-level shapes; any tax rate or threshold |
-| [advisory-fee-roadmap.md](roadmaps/advisory-fee-roadmap.md) | Plan for the advisory fee, step 4 of the business roadmap in future-plans §1 (`note`). Its first item, AF1, has landed (2026-12-01): [features/advisory-fee-accrual.md](features/advisory-fee-accrual.md). Its second item, AF2, has landed (2026-12-02): [features/advisory-fee-collection.md](features/advisory-fee-collection.md). Its third item, AF3, has landed (2026-12-02): [features/advisory-fee-at-closure.md](features/advisory-fee-at-closure.md). Its fourth item, AF4, the pages, has three portal specs: [adviser-portal/adviser-portal-advisory-fees.md](adviser-portal/adviser-portal-advisory-fees.md), [customer-portal/customer-portal-advisory-fees.md](customer-portal/customer-portal-advisory-fees.md) and [backoffice/back-office-advisory-fees.md](backoffice/back-office-advisory-fees.md), all accepted and landed (2026-12-02) | Any build contract; field-level shapes; any tax rate |
-| [performance-roadmap.md](roadmaps/performance-roadmap.md) | Plan for the performance report, step 5 of the business roadmap in future-plans §1: the time-weighted and the money-weighted return of an account and of a Customer, gross and net of the advisory fee, and the report (`note`). Four items. Its answers were confirmed on 2026-12-05. Its first item, PF1, is accepted and landed (2026-12-05): [features/account-performance.md](features/account-performance.md). Its second item, PF2, is accepted and landed (2026-12-05): [features/customer-performance.md](features/customer-performance.md). Its third item, PF3, is accepted and landed (2026-12-06): [features/performance-report.md](features/performance-report.md). Its fourth item, PF4, the pages, has two portal specs, both accepted and landed (2026-12-06): [adviser-portal/adviser-portal-performance.md](adviser-portal/adviser-portal-performance.md) and [customer-portal/customer-portal-performance.md](customer-portal/customer-portal-performance.md) | Any build contract; field-level shapes; any method as a rule |
+| [valuation-roadmap.md](roadmaps/valuation-roadmap.md) | Plan for historical valuation, step 3 of the business roadmap in function-plan §8 (`note`) | Any build contract; field-level shapes |
+| [fif-roadmap.md](roadmaps/fif-roadmap.md) | Plan for the FIF tax report, step 6 of the business roadmap in function-plan §8 (`note`) | Any build contract; field-level shapes; any tax rate or threshold |
+| [advisory-fee-roadmap.md](roadmaps/advisory-fee-roadmap.md) | Plan for the advisory fee, step 4 of the business roadmap in function-plan §8 (`note`). Its first item, AF1, has landed (2026-12-01): [features/advisory-fee-accrual.md](features/advisory-fee-accrual.md). Its second item, AF2, has landed (2026-12-02): [features/advisory-fee-collection.md](features/advisory-fee-collection.md). Its third item, AF3, has landed (2026-12-02): [features/advisory-fee-at-closure.md](features/advisory-fee-at-closure.md). Its fourth item, AF4, the pages, has three portal specs: [adviser-portal/adviser-portal-advisory-fees.md](adviser-portal/adviser-portal-advisory-fees.md), [customer-portal/customer-portal-advisory-fees.md](customer-portal/customer-portal-advisory-fees.md) and [backoffice/back-office-advisory-fees.md](backoffice/back-office-advisory-fees.md), all accepted and landed (2026-12-02) | Any build contract; field-level shapes; any tax rate |
+| [performance-roadmap.md](roadmaps/performance-roadmap.md) | Plan for the performance report, step 5 of the business roadmap in function-plan §8: the time-weighted and the money-weighted return of an account and of a Customer, gross and net of the advisory fee, and the report (`note`). Four items. Its answers were confirmed on 2026-12-05. Its first item, PF1, is accepted and landed (2026-12-05): [features/account-performance.md](features/account-performance.md). Its second item, PF2, is accepted and landed (2026-12-05): [features/customer-performance.md](features/customer-performance.md). Its third item, PF3, is accepted and landed (2026-12-06): [features/performance-report.md](features/performance-report.md). Its fourth item, PF4, the pages, has two portal specs, both accepted and landed (2026-12-06): [adviser-portal/adviser-portal-performance.md](adviser-portal/adviser-portal-performance.md) and [customer-portal/customer-portal-performance.md](customer-portal/customer-portal-performance.md) | Any build contract; field-level shapes; any method as a rule |
 | [ledger-replay-roadmap.md](roadmaps/ledger-replay-roadmap.md) | Plan for ledger replay, backdated entries, reverse in any order, period close and the past of Custodial accounts (`note`). Its first item, LR1, has landed: [features/ledger-check.md](features/ledger-check.md). Its second, LR2, has landed: [features/ledger-replay.md](features/ledger-replay.md), with [ADR 0022](adr/0022-derived-cost-restated-in-place.md). Its third, LR3, has landed: [features/backdated-entries.md](features/backdated-entries.md). Its fourth, LR4, has landed: [features/reverse-in-any-order.md](features/reverse-in-any-order.md). Its fifth, LR5, has landed: [features/cost-on-a-past-day.md](features/cost-on-a-past-day.md). Its sixth, LR6, has landed: [features/period-close.md](features/period-close.md). Its seventh, LR7, has landed for its first half, a flow that books on its outside date: [features/outside-date-booking.md](features/outside-date-booking.md). Its §10 lists what is left after LR7: the follow-ups on the server and the portal pages. Step 1 of its §10.3, the Adviser Portal pages of period close, has landed: [adviser-portal/adviser-portal-period-close.md](adviser-portal/adviser-portal-period-close.md). Step 2, the Back Office pages of the ledger check and the ledger repair, has landed: [backoffice/back-office-ledger.md](backoffice/back-office-ledger.md). Step 3, the valuation of a day with its cost in the Adviser Portal and the Customer Portal, has landed: [adviser-portal/adviser-portal-valuation-of-a-day.md](adviser-portal/adviser-portal-valuation-of-a-day.md). Step 4, a Transaction booked on its outside date and interest through the last final day in the Adviser Portal and the Customer Portal, has landed: [adviser-portal/adviser-portal-outside-date.md](adviser-portal/adviser-portal-outside-date.md). Step 5, the two follow-ups that period close was opened for, has two specs: [features/closed-day-valuations.md](features/closed-day-valuations.md) (stored valuations of External accounts for closed days, with a floor on a reopening), accepted and landed (2026-11-30), and [features/closed-tax-year.md](features/closed-tax-year.md) (a closed tax year marked on the tax year read and on the two tax reports), accepted and landed (2026-11-30). Step 6, the ledger check and the ledger replay records for a TenantAdmin, has two specs: [features/tenant-admin-ledger-reads.md](features/tenant-admin-ledger-reads.md) for the reads, accepted and landed (2026-12-01), and [adviser-portal/adviser-portal-ledger-check.md](adviser-portal/adviser-portal-ledger-check.md) for the pages, accepted and landed (2026-12-01). Step 7, the two follow-ups of period close that were left, has two specs: [features/closed-day-market-data.md](features/closed-day-market-data.md) (a closed day reads the prices and the rates it was closed with) and [features/broken-trade-retry.md](features/broken-trade-retry.md) (a TenantAdmin has a broken trade that was held for a closed period tried again after a reopening), both accepted and landed (2026-12-01). Step 8, the page work that the two specs of step 5 left, has two portal specs: [adviser-portal/adviser-portal-closed-day-valuations.md](adviser-portal/adviser-portal-closed-day-valuations.md) (the chart and the stored day of an External account, and the stored-through date on the Period close page), accepted and landed (2026-12-01), and [adviser-portal/adviser-portal-closed-tax-year.md](adviser-portal/adviser-portal-closed-tax-year.md) (a closed tax year marked in the report forms), accepted and landed (2026-12-01). Nothing else in §10 is opened | Any build contract; field-level shapes |
 | [adviser-portal-interface-roadmap.md](roadmaps/adviser-portal-interface-roadmap.md) | Plan for the redesign of the Adviser Portal interface: the visual language, the nav in groups, the Dashboard, the accounts list and Place order, with the fold of the net-worth breakdowns as its one server item (`note`). Its first item, UI1, is accepted and landed (2026-12-03): [adviser-portal/adviser-portal-visual-language.md](adviser-portal/adviser-portal-visual-language.md). UI2 is accepted and landed (2026-12-03): [adviser-portal/adviser-portal-nav-groups.md](adviser-portal/adviser-portal-nav-groups.md). UI3 is accepted and landed (2026-12-03): [adviser-portal/adviser-portal-dashboard-work-first.md](adviser-portal/adviser-portal-dashboard-work-first.md). UI4, the one server item, is accepted and landed (2026-12-03): [features/net-worth-breakdown-fold.md](features/net-worth-breakdown-fold.md). UI5 is accepted and landed (2026-12-03): [adviser-portal/adviser-portal-dashboard-net-worth-parts.md](adviser-portal/adviser-portal-dashboard-net-worth-parts.md). UI6 has two specs, both accepted and landed (2026-12-03): the server part, [features/accounts-list-filters.md](features/accounts-list-filters.md), and the page, [adviser-portal/adviser-portal-accounts-list.md](adviser-portal/adviser-portal-accounts-list.md). UI7 is accepted and landed (2026-12-03): [adviser-portal/adviser-portal-place-order.md](adviser-portal/adviser-portal-place-order.md). UI8, the page pass, is accepted and landed (2026-12-03): [adviser-portal/adviser-portal-page-pass.md](adviser-portal/adviser-portal-page-pass.md). UI10, the control widths, an item added on 2026-12-04, is accepted and landed (2026-12-04): [adviser-portal/adviser-portal-control-widths.md](adviser-portal/adviser-portal-control-widths.md). UI11, the page structure, a second item added on 2026-12-04, is accepted and landed (2026-12-04): [adviser-portal/adviser-portal-page-structure.md](adviser-portal/adviser-portal-page-structure.md), with rule R18 of [features/reports.md](features/reports.md) as its one server change. UI9, the look of the Customer Portal, is accepted and landed (2026-12-05): [customer-portal/customer-portal-look.md](customer-portal/customer-portal-look.md). Its §10 holds values and layouts from the mockups, to be checked and then moved into the specs. UI12, the chart look, an item added on 2026-12-05, is accepted and landed (2026-12-05): [adviser-portal/adviser-portal-chart-look.md](adviser-portal/adviser-portal-chart-look.md) | Any build contract; field-level shapes; any colour or measure as a rule |
-| [transaction-create-routes-roadmap.md](roadmaps/transaction-create-routes-roadmap.md) | Plan for item 4 of future-plans: moving the 13 types of `POST /transactions` to their own create routes, in seven items, with an estimate of the size of each (`note`). Every point of its §7 was confirmed on 2026-12-06. Its Feature Spec is [features/transaction-create-routes.md](features/transaction-create-routes.md), accepted and landed (2026-12-06): every item has landed and `POST /transactions` is removed | Any build contract; field-level shapes; any route name as a rule |
+| [transaction-create-routes-roadmap.md](roadmaps/transaction-create-routes-roadmap.md) | Plan for the type-specific create routes (function-plan §5 item 12; it was item 4 of future-plans): moving the 13 types of `POST /transactions` to their own create routes, in seven items, with an estimate of the size of each (`note`). Every point of its §7 was confirmed on 2026-12-06. Its Feature Spec is [features/transaction-create-routes.md](features/transaction-create-routes.md), accepted and landed (2026-12-06): every item has landed and `POST /transactions` is removed | Any build contract; field-level shapes; any route name as a rule |
 | [glossary.md](glossary.md) | Names | Design arguments |
 | [architecture.md](architecture.md) | Host, layers, ports, cross-cutting | Per-slice commands |
 | [domain-model.md](domain-model.md) | Accepted aggregates and invariants | Unlocked future shapes |
@@ -149,8 +143,8 @@ Examples: [features/custody-modes.md](features/custody-modes.md) for a Feature S
 - Prefer one concrete decision over a list of options. Rejected options go in an ADR.
 - Keep a mermaid diagram in the one doc that owns the concept. Do not copy the same ER diagram across files.
 - When code and an accepted doc disagree, change the code or the doc in the same change.
-- Feature Spec **In** scope is only what that slice ships. Later-phase words may appear as out-of-scope names, not as tables to create.
+- Feature Spec **In** scope is only what that slice ships. Words of a later function may appear as out-of-scope names, not as tables to create.
 - `api-design.md` is conventions plus a resource catalog. Field rules live in the Feature Spec.
 - File names are kebab-case. Specs: `features/<name>.md`. ADRs: `adr/NNNN-short-title.md`. Adviser Portal specs: `adviser-portal/<name>.md`. Customer Portal specs: `customer-portal/<name>.md`. Back Office specs: `backoffice/<name>.md`.
 - Host codes live in [glossary.md](glossary.md). Resource specs stay unprefixed (`accounts.md`). A BFF spec is `features/bff-<portal>.md` (`bff-adviser-portal.md`). Do not rename an accepted spec to add a prefix.
-- Do not create empty spec files for phases that have not opened.
+- Do not create empty spec files for work that has not opened.
