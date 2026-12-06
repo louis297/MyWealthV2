@@ -139,7 +139,7 @@ function renderForm(
       }
       return json({ ...account, ...accountOverride });
     }
-    if ((url.endsWith("/transactions") || url.endsWith("/transactions/dividend")) && method === "POST") {
+    if (/\/transactions(\/[a-z-]+)?$/.test(url) && method === "POST") {
       if (postStatus === 404) {
         return new Response("", { status: 404 });
       }
@@ -623,7 +623,7 @@ describe("CreateTransactionPage", () => {
     expect(screen.queryByLabelText("Quantity")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Cost")).not.toBeInTheDocument();
     expect(screen.queryByLabelText("Currency")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "250.50" } });
+    fireEvent.change(screen.getByLabelText("Amount (NZD)"), { target: { value: "250.50" } });
     fireEvent.change(screen.getByLabelText("Memo"), { target: { value: "Salary" } });
     fireEvent.change(screen.getByLabelText("Booked at"), {
       target: { value: "2026-10-12T09:00" },
@@ -636,15 +636,15 @@ describe("CreateTransactionPage", () => {
     const post = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.method === "POST");
-    expect(post?.url).toBe("http://localhost:3000/api/transactions");
+    expect(post?.url).toBe("http://localhost:3000/api/transactions/transfer-in");
     expect(post?.headers.get("Authorization")).toBeNull();
     expect(post?.headers.get("X-MyWealth-Request")).toBe("1");
     expect(post?.headers.get("Idempotency-Key")).toBe(idempotencyKey);
     expect(post?.credentials).toBe("include");
     const body = JSON.parse(await post!.clone().text()) as Record<string, unknown>;
+    // D116: the route names the type; the body has no type.
     expect(body).toEqual({
       accountId,
-      type: "TransferIn",
       amount: 250.5,
       bookedAt: "2026-10-11T20:00:00.000Z",
       memo: "Salary",
@@ -660,7 +660,7 @@ describe("CreateTransactionPage", () => {
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
-  it("posts a TransferOut with a negative amount and no security leg", async () => {
+  it("posts a TransferOut with an amount above 0 to its route, with no type and no security leg (D116, D117)", async () => {
     const { fetchMock, router } = renderForm(
       user(),
       201,
@@ -674,7 +674,7 @@ describe("CreateTransactionPage", () => {
     expect(await screen.findByRole("option", { name: "TransferOut" })).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Type"));
     expect(screen.queryByLabelText("Instrument")).not.toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "-40.25" } });
+    fireEvent.change(screen.getByLabelText("Amount (NZD)"), { target: { value: "40.25" } });
     fireEvent.change(screen.getByLabelText("Booked at"), {
       target: { value: "2026-10-12T09:30" },
     });
@@ -682,11 +682,11 @@ describe("CreateTransactionPage", () => {
 
     expect(await screen.findByText("account detail")).toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}`);
+    expect((await postRequest(fetchMock)).url).toBe("http://localhost:3000/api/transactions/transfer-out");
     const body = await postedBody(fetchMock);
     expect(body).toEqual({
       accountId,
-      type: "TransferOut",
-      amount: -40.25,
+      amount: 40.25,
       bookedAt: "2026-10-11T20:30:00.000Z",
       memo: null,
     });
@@ -703,8 +703,8 @@ describe("CreateTransactionPage", () => {
     ["TransferIn", "0"],
     ["TransferIn", "-10"],
     ["TransferOut", "0"],
-    ["TransferOut", "40"],
-  ])("rejects a %s amount of %s before posting", async (type, amount) => {
+    ["TransferOut", "-40"],
+  ])("rejects a %s amount of %s at the input before posting (D117)", async (type, amount) => {
     const { fetchMock, router } = renderForm(
       user(),
       201,
@@ -717,13 +717,15 @@ describe("CreateTransactionPage", () => {
     await openSelect("Type");
     expect(await screen.findByRole("option", { name: type })).toBeInTheDocument();
     fireEvent.click(screen.getByLabelText("Type"));
-    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: amount } });
+    fireEvent.change(screen.getByLabelText("Amount (NZD)"), { target: { value: amount } });
     fireEvent.change(screen.getByLabelText("Booked at"), {
       target: { value: "2026-10-12T09:00" },
     });
     fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
-    expect(await screen.findByText("Amount sign is not valid for this transaction type.")).toBeInTheDocument();
+    expect(await screen.findByText("Amount must be greater than 0.")).toBeInTheDocument();
+    expect(screen.getByLabelText("Amount (NZD)")).toHaveAccessibleDescription("Amount must be greater than 0.");
+    expect(screen.queryByText("Amount sign is not valid for this transaction type.")).not.toBeInTheDocument();
     expect(screen.queryByText("account detail")).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}/transactions/new`);
     const post = fetchMock.mock.calls
@@ -744,7 +746,7 @@ describe("CreateTransactionPage", () => {
     );
 
     expect(await screen.findByText("1,250.50 NZD")).toBeInTheDocument();
-    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "-2000" } });
+    fireEvent.change(screen.getByLabelText("Amount (NZD)"), { target: { value: "2000" } });
     fireEvent.change(screen.getByLabelText("Booked at"), {
       target: { value: "2026-10-12T09:30" },
     });
@@ -755,7 +757,8 @@ describe("CreateTransactionPage", () => {
     expect(screen.queryByText("account detail")).not.toBeInTheDocument();
     expect(router.state.location.pathname).toBe(`/accounts/${accountId}/transactions/new`);
     const body = await postedBody(fetchMock);
-    expect(body).toMatchObject({ type: "TransferOut", amount: -2000 });
+    expect(body).toEqual(expect.objectContaining({ amount: 2000 }));
+    expect(body).not.toHaveProperty("type");
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
 
@@ -791,8 +794,8 @@ describe("CreateTransactionPage", () => {
       "?type=TransferOut",
     );
 
-    await screen.findByLabelText("Amount");
-    fireEvent.change(screen.getByLabelText("Amount"), { target: { value: "-10" } });
+    await screen.findByLabelText("Amount (NZD)");
+    fireEvent.change(screen.getByLabelText("Amount (NZD)"), { target: { value: "10" } });
     fireEvent.change(screen.getByLabelText("Booked at"), {
       target: { value: "2026-10-12T09:30" },
     });
@@ -841,7 +844,7 @@ describe("CreateTransactionPage", () => {
       "?type=TransferOut",
     );
 
-    fireEvent.change(await screen.findByLabelText("Amount"), { target: { value: "-10" } });
+    fireEvent.change(await screen.findByLabelText("Amount (NZD)"), { target: { value: "10" } });
     fireEvent.change(screen.getByLabelText("Booked at"), {
       target: { value: "2026-10-12T09:30" },
     });
@@ -864,7 +867,7 @@ describe("CreateTransactionPage", () => {
       "?type=TransferIn",
     );
 
-    fireEvent.change(await screen.findByLabelText("Amount"), { target: { value: "10" } });
+    fireEvent.change(await screen.findByLabelText("Amount (NZD)"), { target: { value: "10" } });
     fireEvent.change(screen.getByLabelText("Booked at"), {
       target: { value: "2026-10-12T09:00" },
     });
@@ -911,7 +914,7 @@ describe("CreateTransactionPage", () => {
       true,
     );
 
-    fireEvent.change(await screen.findByLabelText("Amount"), { target: { value: "25" } });
+    fireEvent.change(await screen.findByLabelText("Amount (NZD)"), { target: { value: "25" } });
     fireEvent.change(screen.getByLabelText("Booked at"), { target: { value: "2026-10-12T09:00" } });
     fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
@@ -919,7 +922,8 @@ describe("CreateTransactionPage", () => {
     const post = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.method === "POST");
-    expect(JSON.parse(await post!.clone().text())).toMatchObject({ type: "TransferIn", amount: 25 });
+    expect(post!.url).toBe("http://localhost:3000/api/transactions/transfer-in");
+    expect(JSON.parse(await post!.clone().text())).toEqual(expect.objectContaining({ amount: 25 }));
   });
 
   async function postRequest(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
