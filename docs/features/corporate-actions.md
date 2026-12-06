@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-22
-last_updated: 2026-11-29
+last_updated: 2026-12-06
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -36,6 +36,7 @@ related:
   - in-kind-transfers.md
   - dividends.md
   - outside-date-booking.md
+  - transaction-create-routes.md
 ---
 
 # Corporate actions
@@ -228,7 +229,7 @@ Amendment to [split.md](split.md), [holdings.md](holdings.md), [posting.md](post
 | R30 | **Not a trade.** The portfolio trade lock (portfolios R18) does not apply to an entitlement posting; an Active assignment stays and no rebalance is enqueued, because the holding's value and weight do not change. No cash moves, so available cash is unchanged (withdrawals R36). A closing account has no holding (account-closure R5) and so no entitlement. |
 | R31 | **Later activity.** An entitlement posting is a `Split` or `Bonus` leg on its holding, and its change of quantity counted every Transaction posted before it. A reverse of such a Transaction, by hand or by the flow of a broken trade, is therefore refused ([reverse-in-any-order](reverse-in-any-order.md) R9, R24), which is what a changed share basis requires. |
 | R32 | **No reversal by hand, none by the flow.** `CorporateAction` is not a hand-reversible source (transaction-source R12): `POST /transactions/{id}/reverse` of an entitlement posting → 400 by transaction-source R13. No flow of this slice reverses an applied corporate action. A `Manual` action applied with a wrong ratio is corrected by a second `Manual` action of the inverse ratio with the same `exDate`, which becomes effective at the next run when a price from that date is already stored, and otherwise by R20: a consolidation `m for n` undoes a split `n for m` and the other way round, and a consolidation `h for (h + n)` undoes a bonus `n for h`. One account is corrected with an adjustment with reason `CorporateAction` ([adjustments.md](adjustments.md)). A feed cancellation that arrives after the action took effect is skipped as `AlreadyEffective` (R11) and shown in the Back Office (BO25). |
-| R33 | **Matrix.** The manual entry matrix cell `Split` / `Bonus` / `Scrip` on a Custodial account stays **refused** (custody-modes R5); its "written by" is now corporate actions for `Split` and `Bonus`. `Scrip` waits for roadmap C3. External accounts are unchanged: a hand `Split`, `Bonus` or `Scrip` there sends the new total quantity (split R9) and has no corporate action detail. |
+| R33 | **Matrix.** The manual entry matrix cell `Split` / `Bonus` / `Scrip` on a Custodial account stays **refused** (custody-modes R5): `POST /transactions/split`, `/bonus` and `/scrip` → 400 `errors.AccountId` ([transaction-create-routes.md](transaction-create-routes.md) R5). Its "written by" is now corporate actions for `Split` and `Bonus`. `Scrip` waits for roadmap C3. External accounts are unchanged: a hand `Split`, `Bonus` or `Scrip` there sends the new total quantity (split R9) and has no corporate action detail. |
 
 ### 4.7 Reads
 
@@ -423,7 +424,7 @@ Recorded in [database-design.md](../database-design.md) §9, §11.4, a new §11.
 | Query | `GetCorporateActionAnnouncements` (new) | R14 |
 | Query | `GetMarketDataConnections` (existing) | Map `corporateActions` (R38) |
 | Query | `GetTransactions`, `GetTransactionById` | Map `corporateAction` and the source kind (R37) |
-| Command | `CreateTransaction`, `ReverseTransaction` | No change in code: the matrix and the source rule already refuse (R32, R33) |
+| Command | `CreateShareChange` ([transaction-create-routes.md](transaction-create-routes.md) §7), `ReverseTransaction` | No change in code: the matrix and the source rule already refuse (R32, R33) |
 
 Where each rule lives:
 
@@ -585,7 +586,7 @@ All refusals are ordinary validation (400 with `errors`, no problem `code`) exce
 | Update, cancel or apply of a corporate action that is not `Announced` | 400 `errors.Status` |
 | Stale `rowVersion` | 409 `stale_row_version` |
 | Unknown `status` filter | 400 `errors.Status` |
-| Hand `Split`, `Bonus` or `Scrip` on a Custodial account | 400 `errors.Type` (custody-modes R5, unchanged) |
+| Hand `Split`, `Bonus` or `Scrip` on a Custodial account | 400 `errors.AccountId` on its route (R33) |
 | Hand reverse of an entitlement posting | 400 (transaction-source R13) |
 
 Cross-tenant or wrong-collection id → **404**, not 403. Keep the resource catalog in [api-design.md](../api-design.md) pointing here for these rules.
@@ -715,3 +716,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | [account-valuation.md](account-valuation.md) | R23: the ex-date in a valuation |
 | 2026-11-29 | [reverse-in-any-order.md](reverse-in-any-order.md) | R31: a Transaction that an entitlement posting counted is not reversed, by the reverse check |
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R22: a late fill or transfer is not booked before `effectiveAt` |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R33, §7, §8.2: a hand `Split`, `Bonus` or `Scrip` on a Custodial account is refused at `errors.AccountId` on its own route |
