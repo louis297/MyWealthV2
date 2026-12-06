@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-17
-last_updated: 2026-12-02
+last_updated: 2026-12-06
 related:
   - account-custody-mode.md
   - tenant-custody-modes.md
@@ -38,6 +38,7 @@ related:
   - ../adviser-portal/adviser-portal-portfolios.md
   - ../known-issues/custodial-account-gaps.md
   - period-close.md
+  - transaction-create-routes.md
 ---
 
 # Custody modes
@@ -80,7 +81,7 @@ Three invariants hold:
 **In**
 
 - Domain: `Account.Create` requires `Brokerage` for a Custodial account. `CustodyRules`, the one place the manual entry matrix lives. `Transaction.PostInternalTransfer` and `Transaction.PostFxConversion` take both Accounts' custody modes and refuse different ones
-- Application: `CreateAccount` accepts `Custodial`. `CreateTransaction` applies the manual entry matrix. `CreateInternalTransfer`, `CreateFxConversion` and `GetFxConversionQuote` require the same custody mode on both Accounts. All four take `bookedAt` by custody mode. `AssignPortfolio` and a rebalance require a Custodial account
+- Application: `CreateAccount` accepts `Custodial`. The create command of each family of types ([transaction-create-routes.md](transaction-create-routes.md) §7) applies the manual entry matrix. `CreateInternalTransfer`, `CreateFxConversion` and `GetFxConversionQuote` require the same custody mode on both Accounts. Each of them takes `bookedAt` by custody mode. `AssignPortfolio` and a rebalance require a Custodial account
 - Script `database/schema/0032_remove_external_portfolio_assignments.sql` (data only; forward only)
 - HTTP: `POST /accounts` accepts `custodyMode: "Custodial"`. `bookedAt` on the four transaction bodies depends on the custody mode
 - Adviser Portal: the custody selector on the New account form; transaction forms, action buttons and account pickers follow the custody mode; the Assign control is offered on Custodial accounts only
@@ -132,7 +133,7 @@ Three invariants hold:
 | ID | Rule |
 | --- | --- |
 | R5 | **Matrix.** A person may enter a `TransactionType` on an Account only when the matrix below allows it for the Account's custody mode. The matrix covers every create route and reverse. It applies to every caller, SystemAdmin included. |
-| R6 | **Refusal.** A type the matrix refuses on `POST /transactions` → 400 with `errors.Type` and the message in §4.2.1. No Transaction and no idempotency record is written. The check runs in the handler after the Account is loaded and locked and after the Closed-account, closing-account (account-closure R12) and Disabled-Customer checks (posting R6, R7). It runs before the portfolio trade lock (portfolios R18) and before every type-specific check (instrument, price, holding, cash). Request-shape validation still runs first. An Account the caller cannot see is still 404. |
+| R6 | **Refusal.** A type the matrix refuses, sent to its create route ([transaction-create-routes.md](transaction-create-routes.md) R2) → 400 with `errors.AccountId` and the message in §4.2.1 (transaction-create-routes R5). No Transaction and no idempotency record is written. The check runs in the handler after the Account is loaded and locked and after the Closed-account, closing-account (account-closure R12) and Disabled-Customer checks (posting R6, R7). It runs before the portfolio trade lock (portfolios R18) and before every type-specific check (instrument, price, holding, cash). Request-shape validation still runs first. An Account the caller cannot see is still 404. |
 | R7 | **Hand entry only.** The matrix is a rule about what a person may enter. It lives in one Domain class, `CustodyRules`, and is called by Application. The `Transaction` factories do not call it: the test seed and every platform-side flow build Transactions directly through the factory named in the matrix, and record who wrote them as the Transaction's source (transaction-source R2–R6). |
 
 | Type | External, by hand | Custodial, by hand | Written on a Custodial account by |
@@ -155,14 +156,14 @@ Three invariants hold:
 
 What follows from the matrix:
 
-- On a Custodial account `POST /transactions` refuses every type it accepts. A person writes on a Custodial account only through `POST /transactions/transfer`, `POST /transactions/fx`, `POST /transactions/{id}/reverse` and `POST /adjustment-requests`.
+- On a Custodial account each of the 13 create routes of [transaction-create-routes.md](transaction-create-routes.md) refuses its type. A person writes on a Custodial account only through `POST /transactions/transfer`, `POST /transactions/fx`, `POST /transactions/{id}/reverse` and `POST /adjustment-requests`.
 - A Transaction that a person typed on a Custodial account before its cell was refused keeps source `Manual` and can still be reversed by hand, within the reverse rules of its type (withdrawals R45, account-closure R23, orders R48).
 
 Why `CloseOut` exists: a `Buy` / `Sell` cash leg is rounded to 4 decimals (buy-sell R12), so a balance can hold a part smaller than the currency's minor unit. `TransferOut` cannot carry that part (posting R8). On an External account a hand `CloseOut` brings such a balance to zero so that the Account can close ([ledger-write-guards](../fixes/ledger-write-guards.md) Decision 5). On a Custodial account the account closure writes the remainder off (account-closure R18).
 
 #### 4.2.1 Refusal messages
 
-All are ordinary validation, under `errors.Type` on `POST /transactions` unless the row names another key and route.
+All are ordinary validation, under `errors.AccountId` on the create route of the type (`POST /transactions/transfer-in`, `/transfer-out`, `/close-out`, `/buy`, `/sell`, `/interest`, `/opening`, `/opening-holdings`, `/stock-in`, `/stock-out`, `/split`, `/bonus`, `/scrip`; transaction-create-routes R2, R5) unless the row names another key and route.
 
 | Mode | Types | Message |
 | --- | --- | --- |
@@ -174,8 +175,8 @@ All are ordinary validation, under `errors.Type` on `POST /transactions` unless 
 | Custodial | `Opening`, `OpeningHoldings` | `Opening balances on a Custodial account come from a migration batch.` |
 | Custodial | `StockIn`, `StockOut` | `Securities move in or out of a Custodial account by an in-kind transfer. Request a transfer.` |
 | Custodial | `Split`, `Bonus`, `Scrip` | `Corporate actions cannot be entered by hand on a Custodial account.` |
-| Both | `Fee` | `A fee is posted by the platform.` (advisory-fee-collection R14) |
-| Custodial | `Dividend` | `errors.AccountId` on `POST /transactions/dividend` ([external-income.md](external-income.md) R2): `Dividends are paid by the platform from the company's announcement.` `POST /transactions` refuses the type `Dividend` in its validator on both modes |
+| Both | `Fee` | `A fee is posted by the platform.` (advisory-fee-collection R14). No create route takes `Fee`; the matrix keeps the message |
+| Custodial | `Dividend` | `errors.AccountId` on `POST /transactions/dividend` ([external-income.md](external-income.md) R2): `Dividends are paid by the platform from the company's announcement.` |
 | Custodial | `InternalTransfer` to another Customer's account | `errors.ToAccountId` on `POST /transactions/transfer`: `Cash can be transferred between Custodial accounts of the same customer only.` |
 | Custodial | Reverse of a source other than `Manual` | On `POST /transactions/{id}/reverse`: `This transaction was written by the platform and cannot be reversed by hand.` |
 | Both | Reverse of an `Adjustment` | On `POST /transactions/{id}/reverse`: `An adjustment cannot be reversed. Request a new adjustment that corrects it.` |
@@ -194,8 +195,8 @@ Money that leaves a Custodial account for the Customer's own outside bank accoun
 
 | ID | Rule |
 | --- | --- |
-| R10 | **Custodial: the server sets `bookedAt`.** When the leg accounts are Custodial, a body that includes `bookedAt` → 400 with `errors.BookedAt` and the message `bookedAt cannot be set on a Custodial account. The server sets it.` This holds for any value, including the current time. It applies to `POST /transactions`, `POST /transactions/transfer`, `POST /transactions/fx` and `POST /transactions/fx/quote`. `"bookedAt": null` is the same as leaving the field out. On `POST /transactions` the matrix runs first (R6). Every platform-side flow, and the approval of an adjustment request, books at the platform time when it posts (ADR 0021 rule 10, adjustment-review R9), with one exception: a deposit, a payout, an order fill and an in-kind transfer book at the last instant of the outside date of their record when the record is late, that day is an open day of the Account and the entry fits there ([outside-date-booking](outside-date-booking.md) R11, R33–R36). |
-| R11 | **External: the caller sets `bookedAt`.** It is required on the three create routes, with `Z` or an offset, and not later than the server clock plus 5 minutes (posting R24). Missing → 400 with `errors.BookedAt`. The "required" check is in the handler, because it needs the Account; the future check is in the validators. The offset rule is [utc-instants](../fixes/utc-instants.md). Every hand entry on an External account then gets the entry check of [backdated-entries](backdated-entries.md) R2–R19 at its own place, and one with a security leg ends with a ledger replay of its holding (R18). The close date of the Tenant bounds the caller's `bookedAt`: one in the closed period → 400 `errors.BookedAt`, checked after every leg account is locked and before the entry check ([period-close](period-close.md) R14). |
+| R10 | **Custodial: the server sets `bookedAt`.** When the leg accounts are Custodial, a body that includes `bookedAt` → 400 with `errors.BookedAt` and the message `bookedAt cannot be set on a Custodial account. The server sets it.` This holds for any value, including the current time. It applies to the create routes of [transaction-create-routes.md](transaction-create-routes.md), `POST /transactions/transfer`, `POST /transactions/fx` and `POST /transactions/fx/quote`. `"bookedAt": null` is the same as leaving the field out. On the create routes of transaction-create-routes the matrix runs first (R6), so a Custodial account is refused at `errors.AccountId` whatever the body holds (transaction-create-routes R5). Every platform-side flow, and the approval of an adjustment request, books at the platform time when it posts (ADR 0021 rule 10, adjustment-review R9), with one exception: a deposit, a payout, an order fill and an in-kind transfer book at the last instant of the outside date of their record when the record is late, that day is an open day of the Account and the entry fits there ([outside-date-booking](outside-date-booking.md) R11, R33–R36). |
+| R11 | **External: the caller sets `bookedAt`.** It is required on every create route, with `Z` or an offset, and not later than the server clock plus 5 minutes (posting R24). Missing → 400 with `errors.BookedAt`. The "required" check is in the handler, because it needs the Account; the future check is in the validators. The offset rule is [utc-instants](../fixes/utc-instants.md). Every hand entry on an External account then gets the entry check of [backdated-entries](backdated-entries.md) R2–R19 at its own place, and one with a security leg ends with a ledger replay of its holding (R18). The close date of the Tenant bounds the caller's `bookedAt`: one in the closed period → 400 `errors.BookedAt`, checked after every leg account is locked and before the entry check ([period-close](period-close.md) R14). |
 | R12 | **The server's time.** For a Custodial write the handler reads the clock once from `TimeProvider`, after every leg account is locked (leg-accounts R11). That instant is the stored `BookedAt`, and it is the date for every lookup the write makes, such as the FX rate and its staleness on a conversion (fx-conversions R9, R10). An idempotent replay returns the original id and does not read the clock again. The request hash does not include it. The ledger check walks a Custodial account by `bookedAt` like any other and expects no holding to differ ([ledger-check.md](ledger-check.md) R21): a flow booked on its outside date ends with a ledger replay of its holding ([outside-date-booking](outside-date-booking.md) R22). The four flows of [outside-date-booking](outside-date-booking.md) R11 read the clock the same way and then choose between that instant and the last instant of the outside date. The close date is at most the last final day, so the platform time is always in the open period and a Custodial write needs no check of it ([period-close](period-close.md) R7, R16). |
 | R13 | **Domain.** The `Transaction` factories keep their `bookedAt` parameter and do not read the custody mode. R10–R12 are request rules in Application, the same split as [ledger-write-guards](../fixes/ledger-write-guards.md) Decision 7. Only the test seed builds dated history on a Custodial account. The four flows of [outside-date-booking](outside-date-booking.md) choose the instant in Application (`FlowBookedAt`) and pass it as `bookedAt`. |
 
@@ -275,7 +276,7 @@ Script: `database/schema/0032_remove_external_portfolio_assignments.sql`. Forwar
 | Kind | Name | What this spec puts in it |
 | --- | --- | --- |
 | Command | `CreateAccount` | Accepts `Custodial`. `Custodial` with a type other than `Brokerage` → 400 `errors.Type` (R3), a validator rule that needs no database read. |
-| Command | `CreateTransaction` | After the Account is loaded: the manual entry matrix (R5, R6), then `bookedAt` by custody mode (R10–R12). |
+| Command | The create commands of [transaction-create-routes.md](transaction-create-routes.md) §7 | After the Account is loaded: the manual entry matrix (R5, R6), then `bookedAt` by custody mode (R10–R12), in the steps they share (`HandEntry`). |
 | Command | `CreateInternalTransfer` | Same custody mode on both Accounts (R8), then `bookedAt` by custody mode. Passes both custody modes to the factory. |
 | Command | `CreateFxConversion` | Same as `CreateInternalTransfer`. The rate is read for the instant of R12. |
 | Query | `GetFxConversionQuote` | Same custody mode on both Accounts (R8). A body with `bookedAt` for Custodial Accounts → 400 (R10). |
@@ -288,7 +289,7 @@ Where each rule lives:
 | Rule | Where |
 | --- | --- |
 | Custodial ⇒ Brokerage | `CreateAccountCommandValidator` for the 400; `Account.Create` for the invariant |
-| Manual entry matrix | `CustodyRules` in Domain; called by the `CreateTransaction` handler, and by the handlers of the specs named in §4.2.1 for their rows |
+| Manual entry matrix | `CustodyRules` in Domain; called by the steps the create routes of transaction-create-routes share (`HandEntry`), and by the handlers of the specs named in §4.2.1 for their rows |
 | Same custody mode | The transfer, conversion and quote handlers for the 400; the two factories for the invariant |
 | `bookedAt` required (External) and refused (Custodial) | `BookedAtByCustody` in `Application/Transactions`, used by the four handlers. It takes the custody mode, the request value and `TimeProvider`, and returns the instant to use. The 400s are `ValidationException` on `BookedAt` |
 | `bookedAt` is not in the future | The four validators (`BookedAtRules.NotInTheFuture`) |
@@ -305,7 +306,7 @@ No routes and no policies of its own.
 | Method | Route | Rule from this spec |
 | --- | --- | --- |
 | POST | `/accounts` | `custodyMode: "Custodial"` is accepted. With it, `type` must be `Brokerage` |
-| POST | `/transactions` | The Account's custody mode decides which `type` is accepted and whether `bookedAt` is sent |
+| POST | The 13 create routes of [transaction-create-routes.md](transaction-create-routes.md) (`/transactions/transfer-in` and the others) | The Account's custody mode decides whether the route's type is accepted (refused at `errors.AccountId` on a Custodial account) and whether `bookedAt` is sent |
 | POST | `/transactions/transfer` | Both Accounts have the same custody mode. `bookedAt` by custody mode |
 | POST | `/transactions/fx`, `/transactions/fx/quote` | Same |
 | POST | `/accounts/{id}/portfolio`, `/accounts/{id}/rebalance` | The Account must be Custodial |
@@ -344,7 +345,7 @@ All of these are ordinary validation: 400 with `errors`, no problem `code` ([api
 | Case | Response |
 | --- | --- |
 | `Custodial` with a type other than `Brokerage` on `POST /accounts` | 400, `errors.Type` |
-| A type the matrix refuses | 400, `errors.Type` (§4.2.1 for the rows with another key) |
+| A type the matrix refuses | 400, `errors.AccountId` on the type's create route (§4.2.1 for the rows with another key and route) |
 | Transfer, conversion or quote between a Custodial and an External account | 400, `errors.ToAccountId` |
 | `bookedAt` in the body for a Custodial account | 400, `errors.BookedAt` |
 | No `bookedAt` in a create body for an External account | 400, `errors.BookedAt` |
@@ -460,3 +461,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-11-30 | [period-close.md](period-close.md) | R11: the close date bounds the caller's `bookedAt`. R12: the platform time is always in the open period |
 | 2026-11-30 | [outside-date-booking](outside-date-booking.md) | I3, R10, R12, R13 and "Why the server sets the time": a deposit, a payout, a fill and an in-kind transfer book on their outside date while that day is open |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | §4.2 the matrix row `Fee`, refused on both modes; §4.2.1 its message |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R6, §4.2.1, §8.2: a refused type is answered at `errors.AccountId` on the type's own create route. "What follows from the matrix", R10, §7, §8: the 13 create routes in place of `POST /transactions` |
