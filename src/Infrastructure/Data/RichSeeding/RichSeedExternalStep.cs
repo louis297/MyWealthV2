@@ -4,6 +4,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.Accounts.Commands.CloseAccount;
 using MyWealthV2.Application.Accounts.Commands.CreateAccount;
 using MyWealthV2.Application.Transactions;
+using MyWealthV2.Application.Transactions.Commands.CreateCashEntry;
 using MyWealthV2.Application.Transactions.Commands.CreateDividend;
 using MyWealthV2.Application.Transactions.Commands.CreateFxConversion;
 using MyWealthV2.Application.Transactions.Commands.CreateInternalTransfer;
@@ -93,16 +94,14 @@ public static class RichSeedExternalStep
         var account = accounts[entry.AccountKey];
         return entry.Kind switch
         {
-            PlannedEntryKind.TransferIn or PlannedEntryKind.TransferOut => new CreateTransactionCommand
+            // Transaction-create-routes R25: the amount is above 0; the route gives the direction.
+            PlannedEntryKind.TransferIn or PlannedEntryKind.TransferOut => Routed(new CreateCashEntryCommand
             {
                 AccountId = account,
-                Type = entry.Kind.ToString(),
-                // The amount is signed: a transfer out takes cash.
-                Amount = entry.Kind == PlannedEntryKind.TransferOut ? -entry.Amount : entry.Amount,
+                Amount = entry.Amount,
                 BookedAt = entry.BookedAt,
-                Memo = entry.Memo,
-                IdempotencyKey = key
-            },
+                Memo = entry.Memo
+            }, entry.Kind == PlannedEntryKind.TransferIn ? TransactionType.TransferIn : TransactionType.TransferOut, key),
             PlannedEntryKind.OpeningHoldings or PlannedEntryKind.StockIn => new CreateTransactionCommand
             {
                 AccountId = account,
@@ -185,6 +184,14 @@ public static class RichSeedExternalStep
             },
             _ => throw new InvalidOperationException($"Entry {entry.Number} has no command: {entry.Kind}.")
         };
+    }
+
+    /// <summary>The command of a create route, with the route a request to it would have (transaction-create-routes R2).</summary>
+    private static T Routed<T>(T command, TransactionType type, string key)
+        where T : HandEntryCommand
+    {
+        command.SetRoute(new HandEntryRoute(type, key, "POST", HandEntryRules.PathOf(type)));
+        return command;
     }
 
     private static async Task<decimal> BoughtAsync(
