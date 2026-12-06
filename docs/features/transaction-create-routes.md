@@ -47,7 +47,7 @@ The slice changes the request, not the ledger. A Transaction posted through a ne
 
 New: 13 routes under `/transactions`. Removed: `POST /transactions`. No new permission, `TransactionType`, table, script, Domain member, source kind, job, port, problem code or domain event. The BFFs and the simulator do not change. The Adviser Portal keeps its one create page.
 
-**Status is `accepted`** (2026-12-06). It is the build contract of the seven cuts of §12. Every point of §11 was confirmed on 2026-12-06, each as recommended. The changes to other docs in §13 were made when the spec was accepted.
+**Status is `accepted` (2026-12-06), landed 2026-12-06.** It is a build contract. Every point of §11 was confirmed on 2026-12-06, each as recommended. The changes to other docs in §13 were made when the spec was accepted. Where the code and its tests are: §14. What the build found: §15.
 
 ---
 
@@ -546,3 +546,40 @@ Made in place when this spec was accepted (2026-12-06). Each doc names the route
 | [adr/0015-idempotency-keys.md](../adr/0015-idempotency-keys.md) | A dated amendment: the routes that take the header |
 | [features/README.md](README.md), [future-plans.md](../future-plans.md) §4, [transaction-create-routes-roadmap.md](../roadmaps/transaction-create-routes-roadmap.md) §9 | Status |
 | [domain-model.md](../domain-model.md), [database-design.md](../database-design.md), [glossary.md](../glossary.md) | None. No Domain change, no table, no new term |
+
+---
+
+## 14. Where it lives
+
+The slice landed in the seven cuts of §12, in their order, each ending with every test project in full. A route and its refusals were written as one behaviour, one failing-tests commit and then its code, where §12 lists them as two lines (steps 10 and 11, 15, 19, 23, 27 to 30): the command of the family holds both, and the refusals would have passed with no red of their own. The isolation tests of cut 1 passed on their first run, through `HandEntry`, and are a commit of their own.
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| The steps every route shares (R4–R8, R10) | `src/Application/Transactions/HandEntry.cs` (`HandEntry`, `HandEntryScope`, `HandEntryRequest`) | Every route fixture below |
+| The members of every body, the route and the request shape (R2, R3, R8) | `src/Application/Transactions/HandEntryCommand.cs` (`HandEntryCommand`, `HandEntryRoute`, `HandEntryRules`) | `CashEntryRouteTests` (R3, R6, R8) |
+| Cash in and out, opening and close-out (R11, R12, R19, R21) | `Commands/CreateCashEntry/CreateCashEntry.cs` | `CashEntryRouteTests`, `OpeningRouteTests` |
+| Interest (R13) | `Commands/CreateInterest/CreateInterest.cs` | `InterestRouteTests`, `ExternalInterestTaxTests` |
+| Trades (R14, R15) | `Commands/CreateTrade/CreateTrade.cs` | `TradeRouteTests`, `ExternalTradeTests`, `BuySellTests` |
+| Securities in or out (R16, R17) | `Commands/CreateStockMovement/CreateStockMovement.cs` (two commands, one handler) | `StockMovementRouteTests` |
+| Share changes (R18) | `Commands/CreateShareChange/CreateShareChange.cs` | `ShareChangeRouteTests`, `SplitTests`, `BackdatedSplitTests` |
+| Opening holdings (R20) | `Commands/CreateOpeningHoldings/CreateOpeningHoldings.cs` | `OpeningRouteTests`, `OpeningHoldingsTests` |
+| The routes and `Location` (R2, R9) | `src/Web/Endpoints/Transactions.cs` (`SendHandEntryAsync`) | Each route fixture |
+| Isolation (R1) | The Account in scope in `HandEntry`; the Instrument in `HandEntryScope.ActiveInstrumentAsync` | `HandEntryIsolationTests` (all 13 routes) |
+| The end of the shared route (R22–R24) | `CreateTransaction` deleted; the route unmapped | `SharedRouteTests` (405) |
+| The rich seed (R25) | `src/Infrastructure/Data/RichSeeding/RichSeedExternalStep.cs` (`Routed`) | `RichSeed/`, `ShowcaseSeed/` |
+| The Adviser Portal (D116–D118) | `src/AdviserPortal/src/features/transactions/CreateTransactionPage.tsx`, `transactionsApi.ts` (`createHandEntry`) | `CreateTransactionPage.test.tsx`, `AccountDetailPage.test.tsx`, `BookedAtBound.test.tsx` |
+| The test helpers | `tests/Application.FunctionalTests/Transactions/HandEntryHttp.cs`: a `HandEntryBody` carries its route; `CustodialHttp`, `ValuationHttp`, `TaxYearHttp` and `LedgerCheckHttp` build through it | — |
+
+---
+
+## 15. Found while building
+
+1. **A member the JSON reader ignores is still a member.** The first cut kept the type, the key, the method and the path on the command as `[JsonIgnore]` properties, and a body that sent `type`, `idempotencyKey` or `requestPath` was accepted. `HandEntryCommand` keeps them in a field the endpoint sets through `SetRoute`, so no public property but the body's own remains (R3).
+2. **A missing price is read before the Account.** `price` is required by the validator (R14), step 3 of R4, so a buy without a price on another tenant's Account answers 400 `errors.Price`, not 404; with a price it is 404 (R1). The same holds on a Custodial account: a request reaches `errors.AccountId` only with a price. The tests that sent no price to reach the custody refusal now send one.
+3. **A close-out of 0 is refused by its shape.** On a Custodial account a close-out of 0 answers 400 `errors.Amount`, before the custody refusal at `errors.AccountId` (R4, R21).
+4. **Interest of 0 with a tax.** The route's validator first answered only "Amount cannot be 0."; it now also gives the sentence that a gross is needed, as the shared route did (R13).
+5. **The rich seed enters a `Split` or a `Bonus`.** R25 named only six types; it names the share changes too since 2026-12-06, and they moved in cut 4.
+6. **A `source` in the body is refused.** Transaction-source R8 said a `source` member is ignored; on a create route it is refused with 400, as any member the body does not have (R3). R8 says so.
+7. **The order of a cut.** The commit that refused `TransferIn` and `TransferOut` on the shared route came before the one that moved the rich seed (steps 7 and 8), and the RichSeed tests failed for one commit. In the later cuts the seed moved with the tests, before the refusal.
+8. **A `POST` to `/transactions` is 405 with or without a Bearer.** The method is not allowed on the path, so no policy runs (R24).
+9. **The amount input of every cash type is labelled with the Account currency** in the Adviser Portal, and 0 or less on a transfer is refused at the input with `aria-describedby` (D117).

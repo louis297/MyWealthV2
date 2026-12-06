@@ -40,7 +40,7 @@ How to use this document:
 - It is a `note`, not a build contract. Do not create routes or handlers from this file. The work starts from an accepted Feature Spec (Q11).
 - Names in this file are working names: the routes of §3, the item codes of §5 and "hand entry pipeline". They become contract only when a spec adopts them.
 - Every answer in §7 was **confirmed** on 2026-12-06, as recommended: P5, Q7, Q8, Q10 and Q11 first, the rest when the spec was accepted.
-- The Feature Spec is [features/transaction-create-routes.md](../features/transaction-create-routes.md) (`accepted`, 2026-12-06). Where it and this file differ, the spec is the later word.
+- The Feature Spec is [features/transaction-create-routes.md](../features/transaction-create-routes.md) (`accepted`, 2026-12-06), landed 2026-12-06 in the seven items of §5. Where it and this file differ, the spec is the later word.
 - The counts in §2 and §8 were read from the code on 2026-12-06. They size the work and are not rules.
 - When an item gets a spec, or lands, update its row in §9.
 
@@ -295,13 +295,13 @@ Risks, and what answers each:
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
 | 0 | Confirm the answers of §7; write the Feature Spec | The four questions of future-plans §4 | [transaction-create-routes](../features/transaction-create-routes.md) | `accepted` 2026-12-06; every point confirmed as recommended |
-| 1 | CR1 cash in and out | — | — | not started |
-| 2 | CR3 trades | — | — | not started |
-| 3 | CR4 securities in or out | — | — | not started |
-| 4 | CR5 share changes | — | — | not started |
-| 5 | CR2 interest | — | — | not started |
-| 6 | CR6 opening and close-out | — | — | not started |
-| 7 | CR7 the end of the shared route | future-plans §4 | — | not started |
+| 1 | CR1 cash in and out | — | [transaction-create-routes](../features/transaction-create-routes.md) | landed 2026-12-06 |
+| 2 | CR3 trades | — | [transaction-create-routes](../features/transaction-create-routes.md) | landed 2026-12-06 |
+| 3 | CR4 securities in or out | — | [transaction-create-routes](../features/transaction-create-routes.md) | landed 2026-12-06 |
+| 4 | CR5 share changes | — | [transaction-create-routes](../features/transaction-create-routes.md) | landed 2026-12-06 |
+| 5 | CR2 interest | — | [transaction-create-routes](../features/transaction-create-routes.md) | landed 2026-12-06 |
+| 6 | CR6 opening and close-out | — | [transaction-create-routes](../features/transaction-create-routes.md) | landed 2026-12-06 |
+| 7 | CR7 the end of the shared route | future-plans §4 | [transaction-create-routes](../features/transaction-create-routes.md) | landed 2026-12-06 |
 
 CR1 is first because it sets the pattern, and CR7 is last. CR2 to CR6 depend only on CR1 and may land in any order. The order above takes the largest next, while the pattern is fresh, and puts CR4 behind CR3 because it shares the holding steps.
 
