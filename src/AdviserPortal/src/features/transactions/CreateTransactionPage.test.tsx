@@ -245,22 +245,26 @@ describe("CreateTransactionPage", () => {
     const post = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.method === "POST");
-    expect(post?.url).toBe("http://localhost:3000/api/transactions");
+    expect(post?.url).toBe("http://localhost:3000/api/transactions/buy");
     expect(post?.headers.get("Authorization")).toBeNull();
     expect(post?.headers.get("X-MyWealth-Request")).toBe("1");
     expect(post?.headers.get("Idempotency-Key")).toBe(idempotencyKey);
     expect(post?.credentials).toBe("include");
     const body = JSON.parse(await post!.clone().text()) as Record<string, unknown>;
+    // D116: the route names the type; the instrument, the quantity and the price are at the top level.
     expect(body).toEqual({
       accountId,
-      type: "Buy",
+      instrumentId,
+      quantity: 50,
+      price: 180,
       bookedAt: "2026-10-10T21:00:00.000Z",
       memo: null,
       reference: null,
-      security: [{ instrumentId, quantity: 50, price: 180 }],
       fee: 9.95,
       fxRate: 1.69147,
     });
+    expect(body).not.toHaveProperty("type");
+    expect(body).not.toHaveProperty("security");
     expect(body).not.toHaveProperty("tenantId");
     expect(body).not.toHaveProperty("amount");
     expect(body).not.toHaveProperty("cash");
@@ -336,15 +340,18 @@ describe("CreateTransactionPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
     expect(await screen.findByText("account detail")).toBeInTheDocument();
+    expect((await postRequest(fetchMock)).url).toBe("http://localhost:3000/api/transactions/sell");
     const body = await postedBody(fetchMock);
-    expect(body.security).toEqual([{ instrumentId: localInstrumentId, quantity: 40, price: 2.5 }]);
+    expect(body).toEqual(expect.objectContaining({ instrumentId: localInstrumentId, quantity: 40, price: 2.5 }));
+    expect(body).not.toHaveProperty("security");
+    expect(body).not.toHaveProperty("type");
     expect(body).not.toHaveProperty("fee");
     expect(body).not.toHaveProperty("fxRate");
   });
 
-  it("shows a 400 on Security[0].Price, Fee or FxRate at its input (D22)", async () => {
+  it("shows a 400 on Price, Fee or FxRate at its input (D22, D118)", async () => {
     const { router } = renderForm(user(), 400, "", {}, "errors", "", 200, false, {
-      "Security[0].Price": ["Price can have at most 8 decimal places."],
+      Price: ["Price can have at most 8 decimal places."],
       Fee: ["Fee can have at most 2 decimal places."],
       FxRate: ["FxRate must be greater than 0."],
     });
