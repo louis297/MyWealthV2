@@ -1,57 +1,56 @@
 import { useState } from "react";
 import { Muted, Section } from "@/components/portal";
-import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
-import { useGetFundsUnderManagementQuery } from "@/features/dashboard/dashboardApi";
-import { ValueChart } from "@/shared/components/ValueChart";
-import { addDays, lastFinalDay } from "@/shared/time/days";
+import { useGetCustomerPerformanceQuery } from "@/features/performance/performanceApi";
+import { type PeriodChoice, periodFrom } from "@/features/performance/periods";
+import { PerformanceChart, PeriodButtons, ReadState, YourReturn } from "@/features/performance/ValueAndReturn";
 
-const ranges = [
-  { label: "90 days", days: 90 },
-  { label: "1 year", days: 365 },
-] as const;
+const title = "Held on platform over time";
 
-/** C45, C78: in a card under the net worth card, what the platform holds for the Customer, per day, in the reporting currency. Hidden with no Custodial
- * account in the range. */
-export function HeldOnPlatformChart() {
-  const [days, setDays] = useState<number>(90);
-  const series = useGetFundsUnderManagementQuery(addDays(lastFinalDay(), -(days - 1)));
-  const data = series.data;
-  const first = data?.days.findIndex((day) => day.accounts > 0) ?? -1;
-  if (!data || first < 0) {
+/**
+ * C45, C78, customer-portal-performance C92, C93, C96: in a card under the net worth card, what the platform holds for
+ * the Customer per day in the reporting currency, from the performance of the Customer, with "Your return" under the
+ * chart. Opened on "Since the first day", whose read sends no date; the card is not shown until that read has answered
+ * with a return to show.
+ */
+export function HeldOnPlatformChart({ customerId, heldElsewhere }: { customerId: string; heldElsewhere: boolean }) {
+  const [choice, setChoice] = useState<PeriodChoice>("Since the first day");
+  const first = useGetCustomerPerformanceQuery({ id: customerId });
+  const valuedThrough = first.data?.valuedThrough ?? null;
+  const read = useGetCustomerPerformanceQuery(
+    { id: customerId, from: valuedThrough ? periodFrom(choice, valuedThrough) : undefined },
+    { skip: choice !== "Since the first day" && !valuedThrough },
+  );
+  if (first.data?.status !== "Ok") {
     return null;
   }
 
-  const points = data.days.slice(first).map((day) => ({
-    date: day.date,
-    value: day.total,
-    incomplete: day.complete ? null : "Some holdings could not be valued on this day.",
-  }));
-
+  const performance = read.currentData?.status === "Ok" ? read.currentData : undefined;
   return (
     <Card>
       <CardContent>
         <Section
-          title="Held on platform over time"
+          title={title}
           actions={
-            <div className="flex gap-1">
-              {ranges.map((range) => (
-                <Button
-                  key={range.days}
-                  type="button"
-                  size="sm"
-                  variant={range.days === days ? "default" : "outline"}
-                  aria-pressed={range.days === days}
-                  onClick={() => setDays(range.days)}
-                >
-                  {range.label}
-                </Button>
-              ))}
-            </div>
+            <PeriodButtons
+              choice={choice}
+              onChoose={setChoice}
+              enabled={(item) => item === "Since the first day" || valuedThrough !== null}
+            />
           }
         >
-          <Muted>{`In ${data.reportingCurrency}, at each day's exchange rate. The latest two days are added once their prices are final.`}</Muted>
-          <ValueChart title="Held on platform over time" currency={data.reportingCurrency} points={points} />
+          <Muted>{`In ${first.data.currency}, at each day's exchange rate. The latest two days are added once their prices are final.`}</Muted>
+          {performance ? (
+            <>
+              <PerformanceChart title={title} performance={performance} />
+              <YourReturn
+                performance={performance}
+                notes={heldElsewhere ? ["Your return counts the accounts held on the platform only."] : []}
+              />
+            </>
+          ) : (
+            <ReadState loading={read.currentData === undefined && !read.isError} failed={read.isError} />
+          )}
         </Section>
       </CardContent>
     </Card>

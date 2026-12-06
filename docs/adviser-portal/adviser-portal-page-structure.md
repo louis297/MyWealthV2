@@ -4,7 +4,7 @@ status: accepted
 phase: 2
 language: en
 created: 2026-12-04
-updated: 2026-12-05
+updated: 2026-12-06
 related:
   - README.md
   - adviser-portal.md
@@ -15,6 +15,7 @@ related:
   - adviser-portal-portfolios.md
   - adviser-portal-ledger-check.md
   - adviser-portal-valuation-of-a-day.md
+  - adviser-portal-performance.md
   - adviser-portal-nav-groups.md
   - adviser-portal-visual-language.md
   - adviser-portal-control-widths.md
@@ -203,6 +204,7 @@ No route is removed, and every address of today opens what it opened. A route in
 | `/accounts/:id/advisory-fee` | as today | The tab Advisory fee, for a Custodial account |
 | **`/accounts/:id/settings`** | as `/accounts/:id` | The tab Settings, for a Custodial account |
 | `/customers/:id` | as today | The tab Accounts |
+| `/customers/:id/performance` | as `/customers/:id` | The tab Performance, added by [adviser-portal-performance.md](adviser-portal-performance.md) (RT14) |
 | **`/customers/:id/tax`** | as `/customers/:id` | The tab Tax details |
 | **`/customers/:id/bank-accounts`** | as `/customers/:id` | The tab Bank accounts. `/customers/:id/bank-accounts/new` is its form, as today |
 | **`/customers/:id/reports`** | as `/customers/:id` | The tab Reports |
@@ -266,7 +268,7 @@ The nav is not changed by the secondary navigation: the item of the subject is c
 | --- | --- |
 | PS9 | The account page has the tabs **Overview**, **Holdings**, **Activity**, **Valuation**, **Advisory fee** and **Settings**, in this order. An External account has the first four: it has no advisory fee, and no setting of today applies to it. |
 | PS10 | **The header** holds the name of the account, a line with the Customer as a link to `/customers/:customerId`, the type, the custody tag, the currency and the status, and "Close" or "Reopen" as today. Under that line, in the muted small text, the account's own id, labelled "Id", with the button that copies it ([frontend-conventions](frontend-conventions.md), "Session"). The notice of a closure (D53, D55, FA33) is under it, on every tab. |
-| PS11 | **Overview** holds the cash figures of the card of today (Cash to Interest accrued; the type, custody, currency and status moved to the header), the chart "Value over the last 90 days", and one section **In progress** with the tables of open orders, open transfers, open withdrawals and adjustments waiting for approval, each under its title, each only when it has a row, as today. When none has a row the section reads "Nothing in progress." |
+| PS11 | **Overview** holds the cash figures of the card of today (Cash to Interest accrued; the type, custody, currency and status moved to the header), the chart "Value over the last 90 days", which for a Custodial account is now the section "Value and return" ([adviser-portal-performance.md](adviser-portal-performance.md) RT1–RT13), and one section **In progress** with the tables of open orders, open transfers, open withdrawals and adjustments waiting for approval, each under its title, each only when it has a row, as today. When none has a row the section reads "Nothing in progress." |
 | PS12 | **Holdings** holds the table of holdings, with the Target column when the account follows a portfolio, and a line that says which portfolio it follows, with a link to the Settings tab. |
 | PS13 | **Activity** holds the table of Transactions with a pager: every Transaction of the account, 20 to a page, with Reverse as today. The Type cell links to the Transaction; there is no column "Transaction" ([names-not-ids](../fixes/names-not-ids.md) P5). |
 | PS14 | **Valuation** is "Value on a day", and **Advisory fee** is the page of the advisory fee of the account (FA21), which already shows the rates, the amount accrued and the unpaid fee above its charges. Both pages exist; they lose their own title and the line that names the account, which the header now does. The "Advisory fee" section of FA19 and FA20 leaves the account page: the tab says the same. The unpaid fee stays among the cash figures of Overview (FA18). The page of one charge stays a page under the Advisory fee tab. |
@@ -288,7 +290,7 @@ The nav is not changed by the secondary navigation: the item of the subject is c
 
 | ID | Rule |
 | --- | --- |
-| PS16 | The customer page has the tabs **Accounts**, **Tax details**, **Bank accounts** and **Reports**, in this order, each with the block of today. An Adviser and a TenantAdmin see all four. |
+| PS16 | The customer page has the tabs **Accounts**, **Performance**, **Tax details**, **Bank accounts** and **Reports**, in this order. Accounts, Tax details, Bank accounts and Reports each have the block of today; Performance is the tab of [adviser-portal-performance.md](adviser-portal-performance.md) (RT14–RT17). An Adviser and a TenantAdmin see all five. |
 | PS17 | **The header** holds the name, a line with the email and the status, and "Edit" and "Disable" or "Enable" as today. "Created" and "Id" are a line of small text under it. |
 | PS18 | "New account" is on Accounts and "Add bank account" on Bank accounts. Each form returns to its tab. The Reports tab is PS25. |
 
@@ -521,3 +523,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | --- | --- | --- |
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | PS13: the Type cell links to the Transaction, no column "Transaction". "Found while reading": the filters of the Transactions list are closed |
 | 2026-12-05 | [frontend-conventions](frontend-conventions.md) | PS10: the header shows the account's own id, labelled "Id", with the button that copies it |
+| 2026-12-06 | [adviser-portal-performance.md](adviser-portal-performance.md) | Routes: `/customers/:id/performance`. PS11: the section "Value and return" of a Custodial account. PS16: the tab Performance, second of five |

@@ -5,8 +5,10 @@ export function notFoldedReason(line: Pick<FoldLine, "status">): string {
   return line.status === "StaleRate" ? "exchange rate too old" : "no exchange rate";
 }
 
-/** D107: the parts of an incomplete day, or null for a complete one. */
-export function incompleteReason(day: FundsDay): string | null {
+/** D107: the parts of an incomplete day, or null for a complete one. Also the days of a Customer's performance (RT15). */
+export function incompleteReason(
+  day: Pick<FundsDay, "complete" | "incompleteAccounts" | "missingAccounts" | "currencies">,
+): string | null {
   if (day.complete) {
     return null;
   }

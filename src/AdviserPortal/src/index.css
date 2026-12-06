@@ -21,6 +21,7 @@
     --color-chart-3: var(--chart-3);
     --color-chart-2: var(--chart-2);
     --color-chart-axis: var(--chart-axis);
+    --color-chart-ref: var(--chart-ref);
     --color-chart-1: var(--chart-1);
     --color-ring: var(--ring);
     --color-input: var(--input);
@@ -89,6 +90,7 @@
     --chart-1: #0B5F7A;
     --chart-2: #B8C4CC;
     --chart-axis: #A9B1BC;
+    --chart-ref: #7B8594;
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);
@@ -141,6 +143,7 @@
     --chart-1: #5CC0DE;
     --chart-2: #56657A;
     --chart-axis: #4A5870;
+    --chart-ref: #7C879A;
     --chart-3: oklch(0.439 0 0);
     --chart-4: oklch(0.371 0 0);
     --chart-5: oklch(0.269 0 0);

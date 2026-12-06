@@ -2,6 +2,8 @@ import { fireEvent, render, screen, within } from "@testing-library/react";
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { type ChartPoint, ValueChart } from "@/shared/components/ValueChart";
 import { dayNumber } from "@/shared/chart/ticks";
+import { formatReturn, returnToDate } from "@/shared/format/percent";
+import { exampleDays } from "@/test/performance";
 
 // adviser-portal-chart-look: the plot of a chart (CH1, CH3, CH5, CH15).
 
@@ -479,5 +481,313 @@ describe("ValueChart, the card, the header and the footer (CH8, CH9, CH11–CH13
       "2026-12-02110.00 NZD",
       "2026-12-03120.00 NZD",
     ]);
+  });
+});
+
+describe("ValueChart, a chart of a performance read (adviser-portal-performance RT3, RT4, RT8)", () => {
+  const reference = "Start value plus net money in";
+
+  /** The view Value of account-performance §1.1: the stored totals, the contributed value, the lines of a day. */
+  function performancePoints(): ChartPoint[] {
+    return exampleDays().map((day) => ({
+      date: day.date,
+      value: day.value!,
+      incomplete: day.complete ? null : reason,
+      reference: day.contributed,
+      lines: day.date === "2026-04-20" ? ["Money out 10,000.00 NZD"] : [],
+      valueText: day.date === "2026-04-20" ? `2026-04-20: 92,250.00 NZD. Money out 10,000.00 NZD. ${reason}` : undefined,
+    }));
+  }
+
+  function performanceChart(points: ChartPoint[], note?: string) {
+    const { container } = render(
+      <ValueChart
+        title="Value and return, value"
+        currency="NZD"
+        decimalPlaces={2}
+        points={points}
+        header={{ label: "Value on 2026-05-05", value: "120,369.80 NZD", note }}
+        legend="Some holdings were not valued on this day"
+        reference={reference}
+      />,
+    );
+    const part = (slot: string) => container.querySelector<HTMLElement>(`[data-slot="${slot}"]`);
+    const all = (slot: string) => [...container.querySelectorAll<HTMLElement>(`[data-slot="${slot}"]`)];
+    const slider = screen.getByRole("slider", { name: "Value and return, value" });
+    return { container, part, all, slider };
+  }
+
+  it("has a key figure only: the label and the value it is given, a note under it, and no change line (RT3)", () => {
+    const { part } = performanceChart(performancePoints(), "The value of 2026-05-05 is incomplete.");
+
+    const card = part("card")!;
+    expect(within(card).getByText("Value on 2026-05-05")).toBeInTheDocument();
+    expect(within(card).getByText("120,369.80 NZD")).toBeInTheDocument();
+    expect(within(card).getByText("The value of 2026-05-05 is incomplete.")).toBeInTheDocument();
+    expect(part("change-line")).toBeNull();
+  });
+
+  it("has no change line in the tooltip of a chart whose header has none (RT3)", () => {
+    const { slider, part } = performanceChart(performancePoints());
+
+    fireEvent.focus(slider);
+
+    expect([...part("tooltip")!.children].map((line) => line.textContent)).toEqual([
+      "120,369.80 NZD",
+      "2026-05-05",
+      `${reference} 115,368.00 NZD`,
+    ]);
+  });
+
+  it("draws the contributed value as steps in chart-ref, 1.5 px, and counts it for the value axis (RT4)", () => {
+    measureAt(1048);
+    const { container, part } = performanceChart(performancePoints());
+
+    const line = part("reference")!;
+    expect(line).toHaveClass("stroke-chart-ref");
+    expect(line).toHaveAttribute("stroke-width", "1.5");
+    expect(line.getAttribute("d")).toMatch(/^M[\d.]+,[\d.]+( H[\d.]+ V[\d.]+)+$/);
+    const labels = [...container.querySelectorAll("[data-slot=value-label]")].map((label) => label.textContent);
+    expect(labels).toEqual(["100K", "110K", "120K", "130K"]);
+  });
+
+  it("widens the value axis to a reference line above every value (RT4)", () => {
+    const points = series("2026-12-01", [100, 102, 104]).map((point, index) => ({ ...point, reference: [100, 100, 150][index] }));
+    const { container } = performanceChart(points);
+
+    const labels = [...container.querySelectorAll("[data-slot=value-label]")].map((label) => label.textContent);
+    expect(labels).toEqual(["100", "120", "140", "160"]);
+  });
+
+  it("steps the reference line on the day it changes", () => {
+    const points = series("2026-12-01", [100, 102, 104]).map((point, index) => ({ ...point, reference: [100, 100, 150][index] }));
+    const { part, container } = performanceChart(points);
+
+    const x = (date: string) => Number(container.querySelector(`[data-slot=marker][data-date="${date}"]`)?.getAttribute("cx"));
+    expect(part("reference")).not.toBeNull();
+    const commands = part("reference")!.getAttribute("d")!.split(" ");
+    expect(commands).toHaveLength(5);
+    expect(Number(commands[3].slice(1))).toBeCloseTo(x("2026-12-03"));
+    expect(Number(commands[4].slice(1))).toBeLessThan(Number(commands[2].slice(1)));
+  });
+
+  it("draws no reference line when a day has no contributed value (RT4)", () => {
+    const points = performancePoints().map((point, index) => (index === 3 ? { ...point, reference: null } : point));
+    const { part, all } = performanceChart(points);
+
+    expect(part("reference")).toBeNull();
+    expect(all("legend-item").map((item) => item.textContent)).toEqual(["Some holdings were not valued on this day"]);
+  });
+
+  it("reads a day with the reference line, the lines the day is given and the reason, and its own text (RT8)", () => {
+    const { slider, part } = performanceChart(performancePoints());
+
+    fireEvent.focus(slider);
+    fireEvent.keyDown(slider, { key: "Home" });
+    for (let day = 0; day < 17; day++) {
+      fireEvent.keyDown(slider, { key: "ArrowRight" });
+    }
+
+    expect(slider).toHaveAttribute("aria-valuetext", `2026-04-20: 92,250.00 NZD. Money out 10,000.00 NZD. ${reason}`);
+    const tooltip = part("tooltip")!;
+    expect([...tooltip.children].map((line) => line.textContent)).toEqual([
+      "92,250.00 NZD",
+      "2026-04-20",
+      `${reference} 115,500.00 NZD`,
+      "Money out 10,000.00 NZD",
+      reason,
+    ]);
+    expect(tooltip.children[2].querySelector("[data-slot=swatch]")).toHaveClass("stroke-chart-ref");
+  });
+
+  it("names the value and the reference line in the legend, with the incomplete day (RT9)", () => {
+    const { all } = performanceChart(performancePoints());
+
+    expect(all("legend-item").map((item) => item.textContent)).toEqual([
+      "Value",
+      reference,
+      "Some holdings were not valued on this day",
+    ]);
+  });
+});
+
+describe("ValueChart, flow marks (adviser-portal-performance RT5, RT9)", () => {
+  /** Four days; money in on the first, both on the second, money out on the last. */
+  function flowPoints(): ChartPoint[] {
+    const flows = [{ in: true, out: false }, { in: true, out: true }, undefined, { in: false, out: true }];
+    return series("2026-11-30", [100, 110, 105, 120]).map((point, index) => ({ ...point, flows: flows[index] }));
+  }
+
+  function flowChart(points: ChartPoint[]) {
+    const { container } = render(
+      <ValueChart title="Value and return, value" currency="NZD" decimalPlaces={2} points={points} />,
+    );
+    const all = (slot: string) => [...container.querySelectorAll<SVGElement | HTMLElement>(`[data-slot="${slot}"]`)];
+    return { container, all };
+  }
+
+  const corners = (mark: Element) =>
+    mark
+      .getAttribute("points")!
+      .split(" ")
+      .map((pair) => pair.split(",").map(Number));
+
+  it("puts a flow row under the axis line, so that the time axis is 34 px high", () => {
+    const { all } = flowChart(flowPoints());
+
+    expect(Number(all("axis-line")[0].getAttribute("y1"))).toBe(240 - 34);
+  });
+
+  it("has no flow row when no day has a flow mark", () => {
+    const { all } = flowChart(series("2026-11-30", [100, 110, 105, 120]));
+
+    expect(all("flow-mark")).toEqual([]);
+    expect(Number(all("axis-line")[0].getAttribute("y1"))).toBe(240 - 24);
+  });
+
+  it("draws a triangle in chart-ref, 8 px wide and 6 px high, point up for money in and down for money out, in the row", () => {
+    const { all } = flowChart(flowPoints());
+
+    const marks = all("flow-mark").map((mark) => [mark.getAttribute("data-date"), mark.getAttribute("data-direction")]);
+    expect(marks).toEqual([
+      ["2026-11-30", "in"],
+      ["2026-12-01", "in"],
+      ["2026-12-01", "out"],
+      ["2026-12-03", "out"],
+    ]);
+    const axisY = 240 - 34;
+    for (const mark of all("flow-mark")) {
+      expect(mark).toHaveClass("fill-chart-ref");
+      expect(mark.getAttribute("stroke")).toBeNull();
+      const points = corners(mark);
+      const xs = points.map(([x]) => x);
+      const ys = points.map(([, y]) => y);
+      expect(Math.max(...xs) - Math.min(...xs)).toBeCloseTo(8);
+      expect(Math.max(...ys) - Math.min(...ys)).toBeCloseTo(6);
+      // The row is 10 px high from 4 px under the axis line; the mark is centred in its height.
+      expect(Math.min(...ys)).toBeCloseTo(axisY + 4 + 2);
+      expect(Math.max(...ys)).toBeCloseTo(axisY + 4 + 8);
+    }
+    const up = corners(all("flow-mark")[0]);
+    expect(up[0][1]).toBeLessThan(up[1][1]);
+    const down = corners(all("flow-mark")[3]);
+    expect(down[0][1]).toBeGreaterThan(down[1][1]);
+  });
+
+  it("centres a mark on its day, and puts the two of a day side by side 1 px apart, money in first", () => {
+    const { container, all } = flowChart(flowPoints());
+
+    const centre = (mark: Element) => {
+      const xs = corners(mark).map(([value]) => value);
+      return (Math.max(...xs) + Math.min(...xs)) / 2;
+    };
+    expect(all("flow-mark")).toHaveLength(4);
+    const [first, inOfBoth, outOfBoth, last] = all("flow-mark");
+    expect(centre(first)).toBeCloseTo(Number(container.querySelector("[data-slot=axis-line]")!.getAttribute("x1")));
+    expect(centre(outOfBoth) - centre(inOfBoth)).toBeCloseTo(9);
+    expect(centre(last)).toBeCloseTo(Number(container.querySelector("[data-slot=axis-line]")!.getAttribute("x2")));
+  });
+
+  it("names each kind of flow mark the chart has in the legend", () => {
+    const { all } = flowChart(flowPoints());
+    expect(all("legend-item").map((item) => item.textContent)).toEqual(["Money in", "Money out"]);
+  });
+
+  it("names only money in when the chart has no mark of money out", () => {
+    const points = series("2026-11-30", [100, 110]).map((point, index) => ({
+      ...point,
+      flows: index === 0 ? { in: true, out: false } : undefined,
+    }));
+    const { all } = flowChart(points);
+    expect(all("legend-item").map((item) => item.textContent)).toEqual(["Money in"]);
+  });
+});
+
+describe("ValueChart, a chart of a return (adviser-portal-performance RT7, RT9)", () => {
+  /** The view Return of account-performance §1.1: each day that has an index; a day after days with none is bridged. */
+  function returnPoints(): ChartPoint[] {
+    const days = exampleDays();
+    return days.flatMap((day, index) =>
+      day.index === null
+        ? []
+        : [
+            {
+              date: day.date,
+              value: returnToDate(day.index),
+              bridgedBefore: index > 0 && days[index - 1].index === null,
+              lines: [`Before advisory fees ${formatReturn(returnToDate(day.grossIndex!))}`],
+              valueText: `${day.date}: ${formatReturn(returnToDate(day.index))} after advisory fees`,
+            },
+          ],
+    );
+  }
+
+  function returnChart(points: ChartPoint[]) {
+    const { container } = render(
+      <ValueChart
+        title="Value and return, return"
+        currency="NZD"
+        decimalPlaces={2}
+        points={points}
+        kind="return"
+        header={{ label: "Return since 2026-04-03, after advisory fees", value: "+4.39%" }}
+      />,
+    );
+    const all = (slot: string) => [...container.querySelectorAll<HTMLElement>(`[data-slot="${slot}"]`)];
+    const slider = screen.getByRole("slider", { name: "Value and return, return" });
+    return { container, all, slider };
+  }
+
+  it("has a value axis of a return that includes 0, labelled in percent with a sign", () => {
+    const { all } = returnChart(returnPoints());
+
+    expect(all("value-label").map((label) => label.textContent)).toEqual(["0%", "+2%", "+4%", "+6%"]);
+    expect(all("axis-line")).toHaveLength(1);
+  });
+
+  it("includes 0 in the axis of a return that is above 0 on every day", () => {
+    const points = series("2026-12-01", [1.2, 1.5, 1.9]);
+    const { all } = returnChart(points);
+
+    expect(all("value-label")[0].textContent).toBe("0.0%");
+  });
+
+  it("dashes the stretch across days with no index, with no hollow marker, and fills the marker of the last day", () => {
+    const { all } = returnChart(returnPoints());
+
+    const dashed = all("stretch")
+      .filter((stretch) => stretch.getAttribute("data-dashed") === "true")
+      .map((stretch) => [stretch.getAttribute("data-from"), stretch.getAttribute("data-to")]);
+    expect(dashed).toEqual([["2026-04-17", "2026-04-21"]]);
+    expect(all("marker").map((marker) => [marker.getAttribute("data-date"), marker.getAttribute("data-kind")])).toEqual([
+      ["2026-05-05", "last"],
+    ]);
+  });
+
+  it("reads only the days that have a return, each as a return with the line before advisory fees", () => {
+    const { slider, all } = returnChart(returnPoints());
+
+    expect(slider).toHaveAttribute("aria-valuemax", "29");
+    fireEvent.focus(slider);
+    for (let day = 0; day < 3; day++) {
+      fireEvent.keyDown(slider, { key: "ArrowLeft" });
+    }
+
+    expect(slider).toHaveAttribute("aria-valuetext", "2026-05-02: +3.96% after advisory fees");
+    expect([...all("tooltip")[0].children].map((line) => line.textContent)).toEqual([
+      "+3.96%",
+      "2026-05-02",
+      "Before advisory fees +4.02%",
+    ]);
+  });
+
+  it("names a dashed stretch in the legend, and only when the chart has one", () => {
+    const { all } = returnChart(returnPoints());
+    expect(all("legend-item").map((item) => item.textContent)).toEqual(["Across days that could not be used"]);
+  });
+
+  it("has no legend when no stretch is dashed", () => {
+    const { all } = returnChart(series("2026-12-01", [0.5, 1.5, 1.2]));
+    expect(all("legend-item")).toEqual([]);
   });
 });
