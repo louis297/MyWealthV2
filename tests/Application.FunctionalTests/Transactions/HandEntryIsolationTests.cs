@@ -16,7 +16,7 @@ public class HandEntryIsolationTests : TestBase
     private const string BookedAt = "2026-09-24T09:00:00Z";
 
     /// <summary>The create routes of R2 that have landed.</summary>
-    private static readonly string[] Routes = ["transfer-in", "transfer-out", "interest", "buy", "sell", "stock-in", "stock-out", "split", "bonus", "scrip"];
+    private static readonly string[] Routes = ["transfer-in", "transfer-out", "interest", "opening", "close-out", "opening-holdings", "buy", "sell", "stock-in", "stock-out", "split", "bonus", "scrip"];
 
     /// <summary>The routes that name one Instrument.</summary>
     private static readonly string[] InstrumentRoutes = ["buy", "sell", "stock-in", "stock-out", "split", "bonus", "scrip"];
@@ -27,6 +27,9 @@ public class HandEntryIsolationTests : TestBase
         "transfer-in" => HandEntryHttp.TransferIn(world.AccountId, 10m, BookedAt),
         "transfer-out" => HandEntryHttp.TransferOut(world.AccountId, 10m, BookedAt),
         "interest" => HandEntryHttp.CashEntry(HandEntryHttp.InterestPath, world.AccountId, 10m, BookedAt),
+        "opening" => HandEntryHttp.CashEntry(HandEntryHttp.OpeningPath, world.AccountId, 10m, BookedAt),
+        "close-out" => HandEntryHttp.CashEntry(HandEntryHttp.CloseOutPath, world.AccountId, 10m, BookedAt),
+        "opening-holdings" => HandEntryHttp.OpeningHoldings(world.AccountId, BookedAt, (world.InstrumentId, 1m, 2m)),
         "buy" => HandEntryHttp.Trade(HandEntryHttp.BuyPath, world.AccountId, world.InstrumentId, 1m, 2m, BookedAt),
         "sell" => HandEntryHttp.Trade(HandEntryHttp.SellPath, world.AccountId, world.InstrumentId, 1m, 2m, BookedAt),
         "stock-in" => HandEntryHttp.StockIn(world.AccountId, world.InstrumentId, 1m, 2m, BookedAt),

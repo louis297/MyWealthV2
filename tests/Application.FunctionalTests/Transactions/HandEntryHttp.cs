@@ -16,6 +16,9 @@ internal static class HandEntryHttp
     public const string BonusPath = "/transactions/bonus";
     public const string ScripPath = "/transactions/scrip";
     public const string InterestPath = "/transactions/interest";
+    public const string OpeningPath = "/transactions/opening";
+    public const string OpeningHoldingsPath = "/transactions/opening-holdings";
+    public const string CloseOutPath = "/transactions/close-out";
 
     /// <summary>The route of a type that has its own route, else null.</summary>
     public static string? RouteOf(string type) => type switch
@@ -176,6 +179,23 @@ internal static class HandEntryHttp
             body["fxRate"] = fxRate;
         }
 
+        if (bookedAt is not null)
+        {
+            body["bookedAt"] = bookedAt;
+        }
+
+        return body;
+    }
+
+    /// <summary>R20: an <c>opening-holdings</c> body, one leg per Instrument.</summary>
+    public static HandEntryBody OpeningHoldings(
+        Guid accountId, string? bookedAt, params (Guid InstrumentId, decimal Quantity, decimal Cost)[] legs)
+    {
+        var body = new HandEntryBody(OpeningHoldingsPath)
+        {
+            ["accountId"] = accountId,
+            ["security"] = legs.Select(leg => new { instrumentId = leg.InstrumentId, quantity = leg.Quantity, cost = leg.Cost }).ToArray()
+        };
         if (bookedAt is not null)
         {
             body["bookedAt"] = bookedAt;
