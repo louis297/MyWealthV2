@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-12-02
-last_updated: 2026-12-04
+last_updated: 2026-12-06
 related:
   - ../glossary.md
   - ../future-plans.md
@@ -19,6 +19,7 @@ related:
   - period-close.md
   - tenants.md
   - ../adr/0021-outside-parties-behind-ports.md
+  - transaction-create-routes.md
 ---
 
 # Rich demo seed
@@ -108,7 +109,7 @@ The rule that distinguishes this slice: the rich seed produces data only through
 | ID | Rule |
 | --- | --- |
 | R14 | **Accounts.** Each Customer gets one to four Accounts with `CreateAccount`, created by their Adviser: every account type a person can open (`Bank`, `Cash`, `Brokerage`, `Other`; accounts R8 still refuses `Property` and `Credit`), every currency of the demo catalog (NZD, AUD, USD, EUR, GBP, JPY), and one closed Account per five Customers, closed with `CloseAccount` after its cash is moved out. Every active Customer has an NZD bank account. Most are External. |
-| R15 | **History through the commands.** Every Transaction of an External account is created with `CreateTransaction`, `CreateDividend`, `CreateInternalTransfer` or `CreateFxConversion` by the Account's Adviser, with a `bookedAt` in the seed window. They pass the entry check and end with the ledger replay as any hand entry does ([backdated-entries.md](backdated-entries.md)). |
+| R15 | **History through the commands.** Every Transaction of an External account is created with the create command of its family ([transaction-create-routes.md](transaction-create-routes.md) §7, R25: `CreateCashEntry`, `CreateTrade`, `CreateStockMovement`, `CreateShareChange`, `CreateOpeningHoldings`), `CreateDividend`, `CreateInternalTransfer` or `CreateFxConversion` by the Account's Adviser, with a `bookedAt` in the seed window. They pass the entry check and end with the ledger replay as any hand entry does ([backdated-entries.md](backdated-entries.md)). |
 | R16 | **Shape of the history.** A brokerage account starts with a `TransferIn` and `OpeningHoldings` near the start of the window, then buys and sells monthly, receives dividends, and has one `Split` or `Bonus` in the year. A bank account has monthly income and spending, and moves money into the Customer's NZD brokerage and converts some into the Customer's USD account (the seeded rates are to and from USD). No balance goes below 0: the entry check refuses it, and no account type that may be negative can be opened yet. About 1,500 Transactions at scale 1, so the Transactions list pages and an Account's activity is long. A trade is priced at the instrument's stored price on or before its day (rich-seed-outside-development R17). |
 | R17 | **Edge amounts.** At least one Account above 1,000,000,000 in its currency (a JPY brokerage), one above 10,000,000 in USD, one with a balance of exactly 0, and amounts with cents that do not round to whole units. |
 | R18 | **Out of order.** Up to three `StockIn`s are created after every other entry, each dated two days before the first `Sell` of a holding with no split or bonus, so each causes a ledger replay with the cause `Entry`; and three transfers out of bank accounts are reversed with `ReverseTransaction`. The Ledger replay records page and reversed rows then have content. |
@@ -259,3 +260,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-04 | [rich-seed-outside-development.md](rich-seed-outside-development.md) | Intro, §2 Out, §10, §11: the seed runs in any environment. R1: the checks. R2: removed. R4: the restore outside Development. R10: the password. R16: the price of a planned trade. R21: the schedules of the seed base. R22: removed. R30: the SystemAdmin of the runs |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R15: the entries of External accounts go through the create command of their family; the seeded rows do not change |

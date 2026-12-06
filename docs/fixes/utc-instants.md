@@ -3,7 +3,7 @@ title: Fix - UTC instants on the wire, in storage and for business dates
 status: accepted
 language: en
 created: 2026-11-14
-updated: 2026-11-14
+updated: 2026-12-06
 related:
   - ../api-design.md
   - ../database-design.md
@@ -15,11 +15,12 @@ related:
   - ../features/reports.md
   - ../adviser-portal/frontend-conventions.md
   - ../customer-portal/customer-portal.md
+  - ../features/transaction-create-routes.md
 ---
 
 # Fix: UTC instants on the wire, in storage and for business dates
 
-Status: accepted (2026-11-14). Build contract. Landed: B1–B4 (`webapi` converter, handler, `Transaction` factories, UTC business date), B5 `0029`, B6–B8 (portal helpers).
+Status: accepted (2026-11-14). Build contract. Landed: B1–B4 (`webapi` converter, handler, `Transaction` factories, UTC business date), B5 `0029`, B6–B8 (portal helpers). On 2026-12-06 [transaction-create-routes](../features/transaction-create-routes.md) moved each type of `POST /transactions` to its own create route; B2 names those routes. Its refusal of a body member a route does not have is the `Bad request` answer of "Other unreadable bodies" below (R3 there).
 
 ## Problem
 
@@ -93,7 +94,7 @@ Functional: a transaction posted with `bookedAt` `2026-09-24T09:00:00+12:00` rea
 
 ### B2. A request instant without an offset → 400
 
-Functional, for `POST /transactions`, `/transactions/transfer`, `/transactions/fx` and `/transactions/fx/quote`:
+Functional, for the create routes of transaction-create-routes (`POST /transactions/transfer-in` and the others), `/transactions/transfer`, `/transactions/fx` and `/transactions/fx/quote`:
 
 - `bookedAt` `2026-11-14T16:13` → 400, `errors.BookedAt` with the message in Decision 2, nothing written.
 - `bookedAt` `yesterday` → the same 400.
