@@ -25,7 +25,8 @@ When the user says it is a docs task (for example "It's a docs task", "docs only
 
 ## What to implement
 
-- Implement only **`accepted`** specs for the **current phase** (`docs/README.md`, `docs/function-plan.md`, the slice Feature Spec or portal spec).
+- Implement only **`accepted`** specs. The work that is open is named under "Current work" in `docs/README.md`; the contract is the slice Feature Spec or portal spec.
+- Do not use the word "phase" for work, and do not number work by phase (`docs/README.md` conventions, `docs/function-plan.md` §1).
 - `draft`, `review`, and `note` are not build contracts. Do not create tables, routes, or handlers from them.
 - Schema truth is `database/schema/NNNN_*.sql`, applied by the schema applicator. Do not add EF migrations. Do not use `EnsureDeleted` / `EnsureCreated` as the normal boot path.
 - HTTP ids are `PublicId`. Internal ints never appear on the wire.
