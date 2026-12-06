@@ -8,78 +8,30 @@ related:
   - README.md
   - function-plan.md
   - features/README.md
-  - roadmaps/valuation-roadmap.md
   - roadmaps/advisory-fee-roadmap.md
-  - roadmaps/performance-roadmap.md
   - roadmaps/fif-roadmap.md
   - roadmaps/custodial-roadmap.md
   - roadmaps/ledger-replay-roadmap.md
-  - roadmaps/transaction-create-routes-roadmap.md
-  - features/trade-fees.md
-  - features/interest-run.md
-  - features/dividends.md
-  - features/external-income.md
   - features/advisory-fee-collection.md
-  - features/portfolios.md
   - features/rebalances.md
   - features/fx-conversions.md
   - features/cross-currency-trades.md
-  - features/transaction-create-routes.md
+  - features/external-caller-numbers.md
   - features/demo-tenant-seed.md
   - features/rich-demo-seed.md
   - features/rich-seed-outside-development.md
   - adr/0011-ledger-cash-holdings-reversal.md
   - adr/0016-bff-for-first-party-portals.md
-  - adr/0020-account-custody-mode.md
   - deployment.md
-  - api-design.md
 ---
 
 # Future plans
 
-A reminder list of large directions the product may take. This file is not a build contract and not a backlog. Only §1 gives an order, and that order is for discussion, not implementation. Do not implement, create tables, or create routes from anything here. Each item needs its own discussion and Feature Spec before any work starts.
+A reminder list of large directions the product may take. This file is not a build contract and not a backlog. Nothing here gives an order. Do not implement, create tables, or create routes from anything here. Each item needs its own discussion and Feature Spec before any work starts.
 
 Names used here are working descriptions. They are not glossary terms until a spec adopts them.
 
-A direction that has landed keeps its section number, because other docs cite it, and shrinks to a pointer to where it lives now. How it got there is in its roadmap, its Feature Specs and git. Every spec and its status is in [features/README.md](features/README.md).
-
----
-
-## 1. Business domain roadmap
-
-Decided in discussion (2026-11-15): pause new technical infrastructure and move to the business side of the wealth platform. MyWealthV2 stays a learning project. The goal is finance domain knowledge for a developer, shown by reports that follow real rules, not a release.
-
-Scope of the direction:
-
-- **Jurisdiction:** New Zealand. Rule sources are IRD guidance, the FMA and the GIPS standards. Each tax rule is checked against the primary source when its spec is written. This note does not settle any rate or threshold.
-- **Focus:** algorithmic topics first, where published worked examples can become tests. Content-type reports (what a client statement must contain, adviser conduct duties) come later.
-- **Not the main line:** a general ledger. A one-off exercise that maps existing postings to debit and credit entries and a trial balance may check that the ledger is consistent. It does not add a GL module.
-
-Fees are split into two topics at different points of the order:
-
-- **Transaction fee** (trade fee in the spec): an extra cash leg on a Transaction (brokerage on a trade, FX spread, transfer fee). It only depends on posting.
-- **Advisory fee:** computed over a period from account value, then posted as its own Transaction. It depends on historical valuation.
-
-Order. Each step depends only on earlier steps. **All six steps have landed** (the last on 2026-12-06). No seventh step is decided.
-
-| Step | Topic | Where it lives | Landed |
-| --- | --- | --- | --- |
-| 1 | Transaction fee leg | [features/trade-fees.md](features/trade-fees.md) | 2026-11-15 |
-| 2 | Income events: interest, dividends, their tax | [features/interest-run.md](features/interest-run.md) and [features/dividends.md](features/dividends.md) for Custodial accounts; [features/external-income.md](features/external-income.md) for External accounts | 2026-11-27 |
-| 3 | Historical valuation | [valuation-roadmap.md](roadmaps/valuation-roadmap.md) | 2026-11-26 |
-| 4 | Advisory fee (AF1–AF4) | [advisory-fee-roadmap.md](roadmaps/advisory-fee-roadmap.md) | 2026-12-02 |
-| 5 | Performance report (PF1–PF4) | [performance-roadmap.md](roadmaps/performance-roadmap.md) | 2026-12-06 |
-| 6 | FIF tax report (TR1–TR6) | [fif-roadmap.md](roadmaps/fif-roadmap.md) | 2026-11-29 |
-
-Working method: work each topic out by hand in a spreadsheet with a real or synthetic data set before its spec is written. The worked numbers become the tests.
-
-Still open from these steps:
-
-- **Brokerage under the CV method** (step 6). Transaction fees are part of the cost for the $50,000 threshold (read 2026-11-27); how the comparative value method treats them is still to be read from the Act ([fif-roadmap.md](roadmaps/fif-roadmap.md) Q10).
-- **GST on advisory fees** (step 4). Not in AF2 ([features/advisory-fee-collection.md](features/advisory-fee-collection.md) R7, §11 point 13): whether a fee is a taxable supply differs by firm, so it is an item of its own with a Tenant setting (the taxable share of the fee, effective-dated), a GST amount on a charge and its Transaction, and the taxable supply information a Customer is owed.
-- **Whether individuals can deduct advisory fees** (steps 4, 6). Not part of FIF income under either method, so it stays with step 4 ([fif-roadmap.md](roadmaps/fif-roadmap.md) §7).
-- **A fee sweep** that moves the firm's collected fees out of the trust account. Today they stay there as a known difference ([advisory-fee-roadmap.md](roadmaps/advisory-fee-roadmap.md) D9, §6).
-- **Other standalone fees**, such as a platform administration fee deducted from Customer cash (§8).
+This list holds only what is not built. A direction that lands leaves this list, and what is built is in [function-plan.md](function-plan.md) §3. Section numbers do not move and are not reused, because other docs cite them; the numbers that are gone are in the table at the end.
 
 ---
 
@@ -96,20 +48,6 @@ Questions to settle when this opens:
 - Who configures it: per portfolio, per assignment, or per tenant.
 - Guard rails: minimum interval between runs, what happens when prices or FX rates are missing, how failures are reported to the Adviser.
 - Whether the Customer is told before or after a run.
-
----
-
-## 3. FX conversion trades
-
-Landed: [features/fx-conversions.md](features/fx-conversions.md). A conversion is one `FxConversion` Transaction across two Accounts of different currencies of the same Customer, at `POST /transactions/fx`.
-
-Still a `draft`: [features/cross-currency-trades.md](features/cross-currency-trades.md), the rules for a security trade whose quote currency differs from its Account's currency. It must be reworked before review: since it was written, an External account takes the caller's rate on a `Buy` or `Sell` ([features/external-caller-numbers.md](features/external-caller-numbers.md)), and on a Custodial account a buy order across currencies is refused ([custodial-roadmap.md](roadmaps/custodial-roadmap.md) D20).
-
----
-
-## 4. Type-specific transaction create routes
-
-Landed 2026-12-06: [features/transaction-create-routes.md](features/transaction-create-routes.md), planned in [transaction-create-routes-roadmap.md](roadmaps/transaction-create-routes-roadmap.md). Every type a person enters has its own `POST /transactions/{action}` route, and a `POST` to `/transactions` answers 405. A new `TransactionType` gets its own route too ([api-design.md](api-design.md) §7.7).
 
 ---
 
@@ -188,35 +126,68 @@ Questions to settle when this opens:
 
 The platform charges each tenant for using MyWealthV2.
 
-Recorded in discussion (2026-11-15), not planned for now. This is different from the fees in §1. Those are booked in a Customer's ledger. Platform billing is the platform company's own receivable from a tenant: a business-to-business invoice that never touches a Customer ledger. Custodial accounts can be its base, as they are for the advisory fee.
+Recorded in discussion (2026-11-15), not planned for now. This is different from the trade fee and the advisory fee ([function-plan.md](function-plan.md) §8). Those are booked in a Customer's ledger. Platform billing is the platform company's own receivable from a tenant: a business-to-business invoice that never touches a Customer ledger. Custodial accounts can be its base, as they are for the advisory fee.
 
 Questions to settle when this opens:
 
 - Pricing model: a subscription, a charge per open Account, basis points on the assets the tenant manages, or a mix.
 - Invoices: numbering, GST invoice content, credit notes.
-- Where the platform's own books live. This is where double-entry accounting (general ledger, receivables, revenue recognition) is used, which §1 keeps out of the Customer ledger.
-- Whether a wrap-style platform administration fee, deducted from Customer cash, is also wanted. That one is a standalone fee in the Customer ledger (§1), not platform billing.
+- Where the platform's own books live. This is where double-entry accounting (general ledger, receivables, revenue recognition) is used, which function-plan §8 keeps out of the Customer ledger.
+- Whether a wrap-style platform administration fee, deducted from Customer cash, is also wanted. That one is a standalone fee in the Customer ledger (§10), not platform billing.
 
 ---
 
-## 9. Custody modes
+---
 
-Every Account has a custody mode, `External` (assets held elsewhere, the platform records them) or `Custodial` (assets the platform holds and trades), on the Account and not on the Tenant. Decided in discussion (2026-11-16), recorded in [ADR 0020](adr/0020-account-custody-mode.md) (accepted 2026-11-17).
+## 10. Fee and tax follow-ups
 
-Landed. The five slices:
+Left open by the business domain roadmap ([function-plan.md](function-plan.md) §8). All six of its steps have landed and no seventh step is decided.
 
-| Slice | Content | Spec | Landed |
-| --- | --- | --- | --- |
-| 1 | The attribute on the Account | [features/account-custody-mode.md](features/account-custody-mode.md) | 2026-11-17 |
-| 2 | Custodial accounts can be opened, with all of their rules | [features/custody-modes.md](features/custody-modes.md) | 2026-11-17 |
-| 3 | A tenant setting for which custody modes may be opened | [features/tenant-custody-modes.md](features/tenant-custody-modes.md) | 2026-11-18 |
-| 4 | External accounts take the caller's numbers | [features/external-caller-numbers.md](features/external-caller-numbers.md) | 2026-11-18 |
-| 5 | Read side: the two modes as two groups | [features/custody-mode-grouping.md](features/custody-mode-grouping.md) | 2026-11-19 |
+- **GST on advisory fees.** Not in the advisory fee collection ([features/advisory-fee-collection.md](features/advisory-fee-collection.md) R7, §11 point 13): whether a fee is a taxable supply differs by firm, so it is an item of its own with a Tenant setting (the taxable share of the fee, effective-dated), a GST amount on a charge and its Transaction, and the taxable supply information a Customer is owed.
+- **A fee sweep** that moves the firm's collected fees out of the trust account. Today they stay there as a known difference ([advisory-fee-roadmap.md](roadmaps/advisory-fee-roadmap.md) D9, §6).
+- **Other standalone fees**, such as a platform administration fee deducted from Customer cash (§8), or a transfer or withdrawal fee.
+- **Whether individuals can deduct advisory fees.** Not part of FIF income under either method ([fif-roadmap.md](roadmaps/fif-roadmap.md) §7).
+- **Brokerage under the comparative value method.** Transaction fees are part of the cost for the $50,000 threshold (read 2026-11-27); how the comparative value method treats them is still to be read from the Act ([fif-roadmap.md](roadmaps/fif-roadmap.md) Q10).
+- **Content-type reports:** what a client statement must contain, adviser conduct duties. The roadmap put algorithmic topics first and left these for later.
 
-The flows that replace hand entry on a Custodial account, and the simulator of the outside parties, landed through [custodial-roadmap.md](roadmaps/custodial-roadmap.md) (steps 1 to 15 and 17, 2026-11-19 to 2026-11-25). Ledger replay and period close were moved out of that plan, to open when §1 needed a write in the past; §1 did not need one, and they were opened by choice and landed through [ledger-replay-roadmap.md](roadmaps/ledger-replay-roadmap.md) (LR1 to LR7 and its §10.3 steps 1 to 8, 2026-11-29 to 2026-12-01).
+---
 
-Still open:
+## 11. Cross-currency security trades
 
-- An end-to-end run across all outside parties and the scenario library of the simulator ([custodial-roadmap.md](roadmaps/custodial-roadmap.md) step 16, not specified). Order aggregation (O4) and FX through an outside party (O5) are parked.
+A security trade whose quote currency differs from its Account's currency.
+
+Today: a conversion between two Accounts of one Customer is built ([features/fx-conversions.md](features/fx-conversions.md)). An External account takes the caller's rate on a `Buy` or `Sell` ([features/external-caller-numbers.md](features/external-caller-numbers.md)). On a Custodial account a buy order across currencies is refused ([custodial-roadmap.md](roadmaps/custodial-roadmap.md) D20).
+
+[features/cross-currency-trades.md](features/cross-currency-trades.md) is still a `draft`. It was written before the two rules above and must be reworked before review. §5 asks a related question: whether a buy order across currencies is allowed once an Account can hold cash in several currencies.
+
+---
+
+## 12. Custodial account follow-ups
+
+Left open by the custodial roadmap and the ledger replay roadmap ([function-plan.md](function-plan.md) §5 items 10 and 11).
+
+- An end-to-end run across all outside parties, and the scenario library of the simulator ([custodial-roadmap.md](roadmaps/custodial-roadmap.md) step 16, not specified).
+- Order aggregation and allocation (O4) and FX through an outside party (O5). Both are parked: nothing depends on them.
 - History on a Custodial account, and the other server follow-ups of ledger replay, each when something needs it ([ledger-replay-roadmap.md](roadmaps/ledger-replay-roadmap.md) §10.1).
-- Whether a valuation-only record for property and loans replaces the `Other`, `Property` and `Credit` account types.
+- Real custody and bank connections behind the ports that the simulator drives today.
+
+---
+
+## 13. Property and loans
+
+`Property` and `Credit` are reserved account types that cannot be opened ([function-plan.md](function-plan.md) §5.1).
+
+Question to settle when this opens: whether a valuation-only record for property and loans replaces the `Other`, `Property` and `Credit` account types.
+
+---
+
+## Numbers no longer in use
+
+These directions have landed. A citation of one of these sections in another doc now means the place in the last column.
+
+| § | Was | Landed | Where it lives now |
+| --- | --- | --- | --- |
+| 1 | Business domain roadmap: its six steps, its scope and its working method | 2026-11-15 to 2026-12-06 | [function-plan.md](function-plan.md) §8. What it left open: §10 |
+| 3 | FX conversion trades | 2026-11-11 | [features/fx-conversions.md](features/fx-conversions.md). What it left open: §11 |
+| 4 | Type-specific transaction create routes | 2026-12-06 | [features/transaction-create-routes.md](features/transaction-create-routes.md) |
+| 9 | Custody modes, with the Custodial flows and ledger replay | 2026-11-17 to 2026-12-01 | [function-plan.md](function-plan.md) §5 items 9 to 11. What it left open: §12, §13 |
