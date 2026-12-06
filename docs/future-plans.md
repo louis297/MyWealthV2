@@ -146,6 +146,17 @@ Move existing types from `POST /transactions` to their own `POST /transactions/{
 
 Decided (2026-11-10): every new `TransactionType` gets its own `POST /transactions/{action}` route ([api-design.md](api-design.md) §7.7). `InternalTransfer` (`/transactions/transfer`) and `FxConversion` (`/transactions/fx`) are the first two. Existing types move off `POST /transactions` step by step, each move in its own spec amendment.
 
+Where it stands (checked against the code on 2026-12-06):
+
+- The rule for new types holds. Every type added since 2026-11-10 stays off `POST /transactions`, which refuses it at `errors.Type`:
+  - `InternalTransfer`: `POST /transactions/transfer`.
+  - `FxConversion`: `POST /transactions/fx`, with the quote at `POST /transactions/fx/quote`.
+  - `Adjustment`: its own route `POST /transactions/adjustment` was removed on 2026-11-25. An `Adjustment` is now posted only when an adjustment request is approved ([features/adjustment-review.md](features/adjustment-review.md)).
+  - `Fee`: no create route. Only the platform writes it ([features/advisory-fee-collection.md](features/advisory-fee-collection.md) R14).
+- `Dividend` has had its own route, `POST /transactions/dividend`, since 2026-11-27 ([features/external-income.md](features/external-income.md)). This is not a move: before that, a person could not enter a dividend at all, and `POST /transactions` never accepted it.
+- No existing type has moved yet. `POST /transactions` still accepts 13 types: `TransferIn`, `TransferOut`, `Interest`, `CloseOut`, `Opening`, `OpeningHoldings`, `Buy`, `Sell`, `StockIn`, `StockOut`, `Split`, `Bonus` and `Scrip`. Its body still has field rules that depend on the type. External income added one more: `taxes`, accepted on `Interest` only. No spec amendment for a move has been opened.
+- On a Custodial account, `POST /transactions` refuses every type ([features/custody-modes.md](features/custody-modes.md) §4.2), so in practice the route is now used only for hand entries on External accounts.
+
 Questions to settle when a move opens:
 
 - Which types to move, and in what groups (for example buy / sell together, corporate actions together).
