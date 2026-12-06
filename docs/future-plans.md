@@ -60,6 +60,7 @@ related:
   - customer-portal/customer-portal-advisory-fees.md
   - backoffice/back-office-advisory-fees.md
   - roadmaps/performance-roadmap.md
+  - roadmaps/transaction-create-routes-roadmap.md
   - features/account-performance.md
   - features/customer-performance.md
   - features/performance-report.md
@@ -156,6 +157,8 @@ Where it stands (checked against the code on 2026-12-06):
 - `Dividend` has had its own route, `POST /transactions/dividend`, since 2026-11-27 ([features/external-income.md](features/external-income.md)). This is not a move: before that, a person could not enter a dividend at all, and `POST /transactions` never accepted it.
 - No existing type has moved yet. `POST /transactions` still accepts 13 types: `TransferIn`, `TransferOut`, `Interest`, `CloseOut`, `Opening`, `OpeningHoldings`, `Buy`, `Sell`, `StockIn`, `StockOut`, `Split`, `Bonus` and `Scrip`. Its body still has field rules that depend on the type. External income added one more: `taxes`, accepted on `Interest` only. No spec amendment for a move has been opened.
 - On a Custodial account, `POST /transactions` refuses every type ([features/custody-modes.md](features/custody-modes.md) §4.2), so in practice the route is now used only for hand entries on External accounts.
+
+Planned in [roadmaps/transaction-create-routes-roadmap.md](roadmaps/transaction-create-routes-roadmap.md) (`note`, 2026-12-06): seven items, one per family of types and one that removes `POST /transactions`, with an estimate of the size of each. Its §7 recommends an answer to each question below. None is confirmed, and no spec is opened.
 
 Questions to settle when a move opens:
 
