@@ -5,6 +5,7 @@ using MyWealthV2.Application.Transactions.Commands.CreateCashEntry;
 using MyWealthV2.Application.Transactions.Commands.CreateDividend;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Application.Transactions.Commands.CreateFxConversion;
+using MyWealthV2.Application.Transactions.Commands.CreateInterest;
 using MyWealthV2.Application.Transactions.Commands.CreateInternalTransfer;
 using MyWealthV2.Application.Transactions.Commands.CreateShareChange;
 using MyWealthV2.Application.Transactions.Commands.CreateStockMovement;
@@ -34,6 +35,7 @@ public class Transactions : IEndpointGroup
         groupBuilder.MapPost(CreateDividend, "dividend").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateTransferIn, "transfer-in").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateTransferOut, "transfer-out").RequireAuthorization(Policies.TransactionsCreate);
+        groupBuilder.MapPost(CreateInterest, "interest").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateBuy, "buy").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateSell, "sell").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateStockIn, "stock-in").RequireAuthorization(Policies.TransactionsCreate);
@@ -182,6 +184,11 @@ public class Transactions : IEndpointGroup
     [EndpointDescription("Books a TransferOut: the amount, above 0, leaves the account. Requires Idempotency-Key.")]
     public static Task<IResult> CreateTransferOut(ISender sender, HttpRequest httpRequest, CreateCashEntryCommand command) =>
         SendHandEntryAsync(sender, httpRequest, command, TransactionType.TransferOut);
+
+    [EndpointSummary("Record interest on an External account")]
+    [EndpointDescription("Books an Interest of the signed amount, or of the gross with the taxes an outside payer withheld. Requires Idempotency-Key.")]
+    public static Task<IResult> CreateInterest(ISender sender, HttpRequest httpRequest, CreateInterestCommand command) =>
+        SendHandEntryAsync(sender, httpRequest, command, TransactionType.Interest);
 
     [EndpointSummary("Record a buy on an External account")]
     [EndpointDescription("Books a Buy of the instrument at the price the outside broker filled it, with its fee and, across currencies, the caller's FX rate. Requires Idempotency-Key.")]
