@@ -231,6 +231,58 @@ public class CashEntryRouteTests : TestBase
         (await CustodialHttp.TransactionCountAsync(world.AccountId)).ShouldBe(0);
     }
 
+    [Test]
+    public async Task TransferOut_WithAPositiveAmount_BooksANegativePrincipalLeg()
+    {
+        var world = await WorldAsync("NZD", "NZD");
+        await CustodialHttp.ReadIdAsync(await HandEntryHttp.PostAsync(
+            world.Token, HandEntryHttp.TransferIn(world.AccountId, 250.00m, BookedAt)));
+
+        var response = await HandEntryHttp.PostAsync(
+            world.Token, HandEntryHttp.TransferOut(world.AccountId, 40.25m, "2026-09-25T09:00:00Z"));
+
+        var id = await CustodialHttp.ReadIdAsync(response);
+        response.Headers.Location!.ToString().ShouldBe($"/transactions/{id}");
+        using var item = await CustodialHttp.GetTransactionAsync(world.Token, id);
+        item.RootElement.GetProperty("type").GetString().ShouldBe("TransferOut");
+        Legs(item.RootElement).ShouldBe([("Principal", -40.25m, null)]);
+        (await CustodialHttp.CashBalanceAsync(world.Token, world.AccountId)).ShouldBe(209.75m);
+    }
+
+    [TestCase(-40.25)]
+    [TestCase(0)]
+    public async Task TransferOut_WithAnAmountNotAbove0_Returns400AtAmount(decimal amount)
+    {
+        var world = await WorldAsync("NZD", "NZD");
+        await CustodialHttp.ReadIdAsync(await HandEntryHttp.PostAsync(
+            world.Token, HandEntryHttp.TransferIn(world.AccountId, 250.00m, BookedAt)));
+
+        var errors = await CustodialHttp.ErrorsAsync(await HandEntryHttp.PostAsync(
+            world.Token, HandEntryHttp.TransferOut(world.AccountId, amount, "2026-09-25T09:00:00Z")));
+
+        errors["Amount"].ShouldBe(["Amount must be greater than 0."]);
+        (await CustodialHttp.TransactionCountAsync(world.AccountId)).ShouldBe(1);
+    }
+
+    [Test]
+    public async Task TransferOut_OfMoreThanTheCash_IsRefused_AndACustodialAccount_AtAccountId()
+    {
+        var world = await WorldAsync("NZD", "NZD");
+        await CustodialHttp.ReadIdAsync(await HandEntryHttp.PostAsync(
+            world.Token, HandEntryHttp.TransferIn(world.AccountId, 250.00m, BookedAt)));
+
+        var overdrawn = await HandEntryHttp.PostAsync(
+            world.Token, HandEntryHttp.TransferOut(world.AccountId, 250.01m, "2026-09-25T09:00:00Z"));
+        overdrawn.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        (await CustodialHttp.ErrorsAsync(overdrawn)).ShouldContainKey(string.Empty);
+        (await CustodialHttp.TransactionCountAsync(world.AccountId)).ShouldBe(1);
+
+        var custodial = await CustodialHttp.OpenCustodialAsync(world.Token, world.Customer.PublicId, currency: "NZD");
+        (await CustodialHttp.ErrorsAsync(await HandEntryHttp.PostAsync(
+            world.Token, HandEntryHttp.TransferOut(custodial, 10m, BookedAt))))["AccountId"]
+            .ShouldBe([CustodyRules.TransferOutMessage]);
+    }
+
     /// <summary>R3: the JSON reader's refusal, a problem with the title <c>Bad request</c> and no <c>errors</c>.</summary>
     internal static async Task AssertBadRequestAsync(HttpResponseMessage response)
     {
