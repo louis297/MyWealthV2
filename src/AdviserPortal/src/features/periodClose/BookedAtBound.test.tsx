@@ -61,9 +61,9 @@ const forms: Form[] = [
   {
     name: "the transaction form",
     path: `/accounts/${sourceId}/transactions/new?type=TransferIn`,
-    post: "/transactions",
+    post: "/transactions/transfer-in",
     fill: async () => {
-      fireEvent.change(await screen.findByLabelText("Amount"), { target: { value: "100" } });
+      fireEvent.change(await screen.findByLabelText("Amount (NZD)"), { target: { value: "100" } });
     },
     submit: async () => {
       fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));

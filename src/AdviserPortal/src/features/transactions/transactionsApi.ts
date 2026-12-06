@@ -223,9 +223,9 @@ export type CreateSecurityTransactionBody = {
   fxRate?: number;
 };
 
-export type CreateCashTransactionBody = {
+/** transaction-create-routes R11, R12: the body of `transfer-in` and `transfer-out`; the amount is above 0. */
+export type CreateCashEntryBody = {
   accountId: string;
-  type: "TransferIn" | "TransferOut" | "CloseOut";
   amount: number;
   bookedAt?: string;
   memo: string | null;
@@ -302,7 +302,7 @@ export type CreateFxConversionBody = FxQuoteBody & {
   reference: string | null;
 };
 
-export type CreateTransactionBody = CreateSecurityTransactionBody | CreateCashTransactionBody | CreateInterestBody;
+export type CreateTransactionBody = CreateSecurityTransactionBody | CreateInterestBody;
 
 export const transactionsApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -334,6 +334,18 @@ export const transactionsApi = api.injectEndpoints({
     >({
       query: ({ body, idempotencyKey }) => ({
         url: "/transactions",
+        method: "POST",
+        body,
+        headers: { "Idempotency-Key": idempotencyKey },
+      }),
+      invalidatesTags: ["Transaction", "Account"],
+    }),
+    createCashEntry: builder.mutation<
+      { id: string },
+      { route: "transfer-in" | "transfer-out"; body: CreateCashEntryBody; idempotencyKey: string }
+    >({
+      query: ({ route, body, idempotencyKey }) => ({
+        url: `/transactions/${route}`,
         method: "POST",
         body,
         headers: { "Idempotency-Key": idempotencyKey },
@@ -393,6 +405,7 @@ export const {
   useGetTransactionsQuery,
   useGetTransactionQuery,
   useCreateTransactionMutation,
+  useCreateCashEntryMutation,
   useCreateDividendMutation,
   useCreateInternalTransferMutation,
   useGetFxQuoteQuery,
