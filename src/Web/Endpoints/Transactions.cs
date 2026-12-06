@@ -6,6 +6,7 @@ using MyWealthV2.Application.Transactions.Commands.CreateDividend;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Application.Transactions.Commands.CreateFxConversion;
 using MyWealthV2.Application.Transactions.Commands.CreateInternalTransfer;
+using MyWealthV2.Application.Transactions.Commands.CreateShareChange;
 using MyWealthV2.Application.Transactions.Commands.CreateStockMovement;
 using MyWealthV2.Application.Transactions.Commands.CreateTrade;
 using MyWealthV2.Application.Transactions.Commands.CreateTransaction;
@@ -37,6 +38,9 @@ public class Transactions : IEndpointGroup
         groupBuilder.MapPost(CreateSell, "sell").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateStockIn, "stock-in").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateStockOut, "stock-out").RequireAuthorization(Policies.TransactionsCreate);
+        groupBuilder.MapPost(CreateSplit, "split").RequireAuthorization(Policies.TransactionsCreate);
+        groupBuilder.MapPost(CreateBonus, "bonus").RequireAuthorization(Policies.TransactionsCreate);
+        groupBuilder.MapPost(CreateScrip, "scrip").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(ReverseTransaction, "{id}/reverse").RequireAuthorization(Policies.TransactionsCreate);
     }
 
@@ -198,6 +202,21 @@ public class Transactions : IEndpointGroup
     [EndpointDescription("Books a StockOut of the instrument at the average cost of the holding at its booked time, with no cash. Requires Idempotency-Key.")]
     public static Task<IResult> CreateStockOut(ISender sender, HttpRequest httpRequest, CreateStockOutCommand command) =>
         SendHandEntryAsync(sender, httpRequest, command, TransactionType.StockOut);
+
+    [EndpointSummary("Record a split on an External account")]
+    [EndpointDescription("Books a Split: quantity is the new total of the holding from bookedAt; the total cost does not change. Requires Idempotency-Key.")]
+    public static Task<IResult> CreateSplit(ISender sender, HttpRequest httpRequest, CreateShareChangeCommand command) =>
+        SendHandEntryAsync(sender, httpRequest, command, TransactionType.Split);
+
+    [EndpointSummary("Record a bonus issue on an External account")]
+    [EndpointDescription("Books a Bonus: quantity is the new total of the holding from bookedAt; the total cost does not change. Requires Idempotency-Key.")]
+    public static Task<IResult> CreateBonus(ISender sender, HttpRequest httpRequest, CreateShareChangeCommand command) =>
+        SendHandEntryAsync(sender, httpRequest, command, TransactionType.Bonus);
+
+    [EndpointSummary("Record a scrip issue on an External account")]
+    [EndpointDescription("Books a Scrip: quantity is the new total of the holding from bookedAt; the total cost does not change. Requires Idempotency-Key.")]
+    public static Task<IResult> CreateScrip(ISender sender, HttpRequest httpRequest, CreateShareChangeCommand command) =>
+        SendHandEntryAsync(sender, httpRequest, command, TransactionType.Scrip);
 
     /// <summary>Transaction-create-routes R2, R8, R9: the type from the route, the key from the header, and
     /// <c>Location</c> on the 201.</summary>
