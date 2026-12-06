@@ -193,7 +193,7 @@ Amends [posting.md](posting.md) R16 and R21, [api-design.md](../api-design.md) ย
 
 | ID | Rule |
 | --- | --- |
-| R25 | **The rich seed.** The entries the rich seed makes on External accounts (`TransferIn`, `TransferOut`, `OpeningHoldings`, `StockIn`, `Buy`, `Sell`) are sent with the command of the family, in the cut that moves the family. The seeded rows do not change: the same types, amounts, dates and order. |
+| R25 | **The rich seed.** The entries the rich seed makes on External accounts (`TransferIn`, `TransferOut`, `OpeningHoldings`, `StockIn`, `Buy`, `Sell`, and the `Split` or `Bonus` of rich-demo-seed R16) are sent with the command of the family, in the cut that moves the family. The seeded rows do not change: the same types, amounts, dates and order. |
 | R26 | **No other caller.** Both BFFs allow `/transactions` by prefix and need no change ([bff-adviser-portal.md](bff-adviser-portal.md) ยง8.3). The Customer Portal, the Back Office, the simulator and the smoke tests do not call a create route. |
 
 ---
@@ -494,7 +494,7 @@ The repository builds after each commit. Agents split each behaviour line into r
 **Cut 4. Share changes** (CR5)
 
 19. `POST /transactions/split`, `/bonus` and `/scrip` (R18), with R3, R5 and isolation.
-20. *(no red)* Move the tests.
+20. *(no red)* Move the tests; the rich seed's `Split` and `Bonus`.
 21. `POST /transactions` refuses the three types.
 22. The portal page sends the three types to their routes.
 
