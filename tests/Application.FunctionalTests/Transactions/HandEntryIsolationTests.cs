@@ -16,13 +16,18 @@ public class HandEntryIsolationTests : TestBase
     private const string BookedAt = "2026-09-24T09:00:00Z";
 
     /// <summary>The create routes of R2 that have landed.</summary>
-    private static readonly string[] Routes = ["transfer-in", "transfer-out"];
+    private static readonly string[] Routes = ["transfer-in", "transfer-out", "buy", "sell"];
+
+    /// <summary>The routes that name one Instrument.</summary>
+    private static readonly string[] InstrumentRoutes = ["buy", "sell"];
 
     /// <summary>A valid body of the route, for an Account and an Instrument of <paramref name="world"/>.</summary>
     private static HandEntryBody Body(string route, World world) => route switch
     {
         "transfer-in" => HandEntryHttp.TransferIn(world.AccountId, 10m, BookedAt),
         "transfer-out" => HandEntryHttp.TransferOut(world.AccountId, 10m, BookedAt),
+        "buy" => HandEntryHttp.Trade(HandEntryHttp.BuyPath, world.AccountId, world.InstrumentId, 1m, 2m, BookedAt),
+        "sell" => HandEntryHttp.Trade(HandEntryHttp.SellPath, world.AccountId, world.InstrumentId, 1m, 2m, BookedAt),
         _ => throw new ArgumentOutOfRangeException(nameof(route), route, null)
     };
 
@@ -38,6 +43,20 @@ public class HandEntryIsolationTests : TestBase
         request.Remove("bookedAt");
         (await HandEntryHttp.PostAsync(north.Token, request)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
         (await CustodialHttp.TransactionCountAsync(south.AccountId)).ShouldBe(0);
+    }
+
+    [TestCaseSource(nameof(InstrumentRoutes))]
+    public async Task AnotherTenantsInstrument_Returns404(string route)
+    {
+        var north = await TradeRouteTests.FundedAsync("NZD", "NZD");
+        var south = await WorldAsync("NZD", "NZD", tenantCode: "south-advisory");
+        var request = Body(route, north);
+        request["instrumentId"] = south.InstrumentId;
+
+        (await HandEntryHttp.PostAsync(north.Token, request)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        request["instrumentId"] = Guid.NewGuid();
+        (await HandEntryHttp.PostAsync(north.Token, request)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await CustodialHttp.TransactionCountAsync(north.AccountId)).ShouldBe(1);
     }
 
     [TestCaseSource(nameof(Routes))]

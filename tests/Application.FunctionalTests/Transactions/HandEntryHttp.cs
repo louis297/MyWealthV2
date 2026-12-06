@@ -8,6 +8,8 @@ internal static class HandEntryHttp
 {
     public const string TransferInPath = "/transactions/transfer-in";
     public const string TransferOutPath = "/transactions/transfer-out";
+    public const string BuyPath = "/transactions/buy";
+    public const string SellPath = "/transactions/sell";
 
     /// <summary>The route of a type that has its own route, else null.</summary>
     public static string? RouteOf(string type) => type switch
@@ -67,6 +69,47 @@ internal static class HandEntryHttp
 
     public static HandEntryBody TransferOut(Guid accountId, decimal amount, string? bookedAt = null) =>
         CashEntry(TransferOutPath, accountId, amount, bookedAt);
+
+    /// <summary>R14: a <c>buy</c> or <c>sell</c> body with the Instrument, the quantity and the caller's numbers at the
+    /// top level; a number left null is not sent.</summary>
+    public static HandEntryBody Trade(
+        string route,
+        Guid accountId,
+        Guid instrumentId,
+        decimal quantity,
+        decimal? price,
+        string? bookedAt,
+        decimal? fee = null,
+        decimal? fxRate = null)
+    {
+        var body = new HandEntryBody(route)
+        {
+            ["accountId"] = accountId,
+            ["instrumentId"] = instrumentId,
+            ["quantity"] = quantity
+        };
+        if (price is not null)
+        {
+            body["price"] = price;
+        }
+
+        if (fee is not null)
+        {
+            body["fee"] = fee;
+        }
+
+        if (fxRate is not null)
+        {
+            body["fxRate"] = fxRate;
+        }
+
+        if (bookedAt is not null)
+        {
+            body["bookedAt"] = bookedAt;
+        }
+
+        return body;
+    }
 
     public static Task<HttpResponseMessage> PostAsync(string? accessToken, HandEntryBody body, Guid? key = null) =>
         TransactionHttp.Send(HttpMethod.Post, body.Route, accessToken, body, key ?? Guid.NewGuid());
