@@ -11,7 +11,7 @@ namespace MyWealthV2.Application.FunctionalTests.Transactions;
 public class SharedRouteTests : TestBase
 {
     internal const string TypeMessage =
-        "Type must be CloseOut, Opening, or OpeningHoldings.";
+        "POST /transactions takes no type. Each type has its own route under /transactions.";
 
     private const string BookedAt = "2026-09-24T09:00:00Z";
 
@@ -22,6 +22,9 @@ public class SharedRouteTests : TestBase
             yield return new TestCaseData("TransferIn", 10m, custodyMode);
             yield return new TestCaseData("TransferOut", -10m, custodyMode);
             yield return new TestCaseData("Interest", 10m, custodyMode);
+            yield return new TestCaseData("Opening", 10m, custodyMode);
+            yield return new TestCaseData("CloseOut", -10m, custodyMode);
+            yield return new TestCaseData("OpeningHoldings", 0m, custodyMode);
             yield return new TestCaseData("Buy", 0m, custodyMode);
             yield return new TestCaseData("Sell", 0m, custodyMode);
             yield return new TestCaseData("StockIn", 0m, custodyMode);
