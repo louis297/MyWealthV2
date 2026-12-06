@@ -11,7 +11,7 @@ namespace MyWealthV2.Application.FunctionalTests.Transactions;
 public class SharedRouteTests : TestBase
 {
     internal const string TypeMessage =
-        "Type must be Interest, CloseOut, Opening, OpeningHoldings, Split, Bonus, or Scrip.";
+        "Type must be Interest, CloseOut, Opening, or OpeningHoldings.";
 
     private const string BookedAt = "2026-09-24T09:00:00Z";
 
@@ -25,6 +25,9 @@ public class SharedRouteTests : TestBase
             yield return new TestCaseData("Sell", 0m, custodyMode);
             yield return new TestCaseData("StockIn", 0m, custodyMode);
             yield return new TestCaseData("StockOut", 0m, custodyMode);
+            yield return new TestCaseData("Split", 0m, custodyMode);
+            yield return new TestCaseData("Bonus", 0m, custodyMode);
+            yield return new TestCaseData("Scrip", 0m, custodyMode);
         }
     }
 
