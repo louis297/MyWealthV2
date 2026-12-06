@@ -496,9 +496,7 @@ public class ExternalDividendTests : TestBase
 
         var errors = await CustodialHttp.ErrorsAsync(await CustodialHttp.PostAsync(world.Token, body));
 
-        errors["Type"].ShouldBe([
-            "Type must be TransferIn, TransferOut, Interest, CloseOut, Opening, OpeningHoldings, Buy, Sell, StockIn, StockOut, Split, Bonus, or Scrip."
-        ]);
+        errors["Type"].ShouldBe([SharedRouteTests.TypeMessage]);
         (await CustodialHttp.TransactionCountAsync(accountId)).ShouldBe(0);
     }
 
