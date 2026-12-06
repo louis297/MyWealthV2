@@ -174,13 +174,14 @@ public class Transactions : IEndpointGroup
         HttpRequest httpRequest,
         TCommand command,
         TransactionType type)
-        where TCommand : IHandEntryCommand, IRequest<IdempotentResult>
+        where TCommand : HandEntryCommand
     {
         var key = httpRequest.Headers["Idempotency-Key"].ToString();
-        command.Type = type;
-        command.IdempotencyKey = string.IsNullOrWhiteSpace(key) ? null : key;
-        command.RequestMethod = httpRequest.Method;
-        command.RequestPath = httpRequest.Path.Value ?? HandEntryRules.PathOf(type);
+        command.SetRoute(new HandEntryRoute(
+            type,
+            string.IsNullOrWhiteSpace(key) ? null : key,
+            httpRequest.Method,
+            httpRequest.Path.Value ?? HandEntryRules.PathOf(type)));
         var result = await sender.Send(command);
         if (result.StatusCode == StatusCodes.Status201Created)
         {

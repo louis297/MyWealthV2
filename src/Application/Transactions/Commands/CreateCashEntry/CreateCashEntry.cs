@@ -15,32 +15,9 @@ namespace MyWealthV2.Application.Transactions.Commands.CreateCashEntry;
 /// </summary>
 [Authorize(Policy = Policies.TransactionsCreate)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
-public sealed class CreateCashEntryCommand : IRequest<IdempotentResult>, IHandEntryCommand
+public sealed class CreateCashEntryCommand : HandEntryCommand
 {
-    public Guid? TenantId { get; init; }
-
-    public Guid AccountId { get; init; }
-
     public decimal? Amount { get; init; }
-
-    public DateTimeOffset? BookedAt { get; init; }
-
-    public string? Memo { get; init; }
-
-    public string? Reference { get; init; }
-
-    /// <summary>Set by the route (R2); never read from the body.</summary>
-    [JsonIgnore]
-    public TransactionType Type { get; set; }
-
-    [JsonIgnore]
-    public string? IdempotencyKey { get; set; }
-
-    [JsonIgnore]
-    public string? RequestMethod { get; set; }
-
-    [JsonIgnore]
-    public string? RequestPath { get; set; }
 }
 
 public class CreateCashEntryCommandValidator : AbstractValidator<CreateCashEntryCommand>

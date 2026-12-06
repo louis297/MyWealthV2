@@ -4,28 +4,42 @@ using MyWealthV2.Domain.Enums;
 namespace MyWealthV2.Application.Transactions;
 
 /// <summary>
-/// The members every body of a create route of transaction-create-routes R2 has (R3), and what the endpoint sets: the
-/// type from the route, the idempotency key from the header, the method and the path.
+/// What the endpoint of a create route sets on its command (transaction-create-routes R2, R8): the type from the route,
+/// the idempotency key from the header, the method and the path. None of it is a member of the body.
 /// </summary>
-public interface IHandEntryCommand
+public sealed record HandEntryRoute(TransactionType Type, string? IdempotencyKey, string Method, string Path);
+
+/// <summary>
+/// The members every body of a create route has (R3). The route is kept out of the body: a public property, even one
+/// the JSON reader ignores, is a member the reader accepts, so a body that sends <c>type</c> would not be refused.
+/// </summary>
+public abstract class HandEntryCommand : IRequest<IdempotentResult>
 {
-    Guid? TenantId { get; }
+    private HandEntryRoute? route;
 
-    Guid AccountId { get; }
+    public Guid? TenantId { get; init; }
 
-    DateTimeOffset? BookedAt { get; }
+    public Guid AccountId { get; init; }
 
-    string? Memo { get; }
+    public DateTimeOffset? BookedAt { get; init; }
 
-    string? Reference { get; }
+    public string? Memo { get; init; }
 
-    TransactionType Type { get; set; }
+    public string? Reference { get; init; }
 
-    string? IdempotencyKey { get; set; }
+    /// <summary>The type of the command's route, for a command with one route; null when the route must say it.</summary>
+    protected virtual TransactionType? FixedType => null;
 
-    string? RequestMethod { get; set; }
+    public void SetRoute(HandEntryRoute value) => route = value;
 
-    string? RequestPath { get; set; }
+    /// <summary>The route the endpoint set, or for a caller with no request (the rich seed) the type's own route
+    /// with no key.</summary>
+    public HandEntryRoute GetRoute() =>
+        route ?? new HandEntryRoute(
+            FixedType ?? throw new InvalidOperationException("The route of a hand entry was not set."),
+            null,
+            "POST",
+            HandEntryRules.PathOf(FixedType.Value));
 }
 
 /// <summary>Transaction-create-routes R2, R3, R4 step 3: the routes, and the request-shape rules every body shares.</summary>
@@ -38,18 +52,22 @@ public static class HandEntryRules
         type.ToString().Select((letter, index) =>
             char.IsUpper(letter) && index > 0 ? "-" + char.ToLowerInvariant(letter) : char.ToLowerInvariant(letter).ToString()));
 
-    internal static HandEntryRequest RequestOf(IHandEntryCommand command) => new(
-        command.TenantId,
-        command.AccountId,
-        command.Type,
-        command.BookedAt,
-        command.IdempotencyKey,
-        command.RequestMethod ?? "POST",
-        command.RequestPath ?? PathOf(command.Type),
-        nameof(IHandEntryCommand.AccountId));
+    internal static HandEntryRequest RequestOf(HandEntryCommand command)
+    {
+        var route = command.GetRoute();
+        return new HandEntryRequest(
+            command.TenantId,
+            command.AccountId,
+            route.Type,
+            command.BookedAt,
+            route.IdempotencyKey,
+            route.Method,
+            route.Path,
+            nameof(HandEntryCommand.AccountId));
+    }
 
     public static void AddCommon<T>(AbstractValidator<T> validator, ICurrentUser currentUser, TimeProvider time)
-        where T : IHandEntryCommand
+        where T : HandEntryCommand
     {
         validator.RuleFor(command => command.AccountId).NotEmpty();
         validator.RuleFor(command => command.BookedAt).NotInTheFuture(time);
@@ -59,8 +77,9 @@ public static class HandEntryRules
         validator.RuleFor(command => command.Reference)
             .Must(reference => string.IsNullOrWhiteSpace(reference) || reference.Trim().Length <= 100)
             .WithMessage("Reference must be at most 100 characters.");
-        validator.RuleFor(command => command.IdempotencyKey)
+        validator.RuleFor(command => command.GetRoute().IdempotencyKey)
             .Must(key => Guid.TryParse(key, out _))
+            .OverridePropertyName("IdempotencyKey")
             .WithMessage("Idempotency-Key is required and must be a UUID.");
         validator.When(_ => currentUser.Role == UserRole.SystemAdmin, () =>
         {
