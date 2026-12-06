@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-19
-last_updated: 2026-12-02
+last_updated: 2026-12-06
 related:
   - ../roadmaps/custodial-roadmap.md
   - posting.md
@@ -28,6 +28,7 @@ related:
   - in-kind-transfers.md
   - dividends.md
   - adjustment-review.md
+  - transaction-create-routes.md
 ---
 
 # Transaction source
@@ -67,7 +68,7 @@ The rule that distinguishes this slice: the source is set once, when the Transac
 **In**
 
 - Domain: `TransactionSourceKind` enum and `TransactionSource` value object (kind plus optional id). Every `Transaction` factory and `Reverse` take a source as a required parameter. `CustodyRules.AllowsHandReverse(custodyMode, sourceKind)`
-- Application: the four create handlers and `ReverseTransaction` pass `Manual`; `AccountRebalancer` passes `Rebalance` with the handle and writes no `reference`; `ReverseTransaction` applies the reverse-by-source rule; the transaction reads map the source
+- Application: the create handlers under `/transactions` and `ReverseTransaction` pass `Manual`; `AccountRebalancer` passes `Rebalance` with the handle and writes no `reference`; `ReverseTransaction` applies the reverse-by-source rule; the transaction reads map the source
 - Infrastructure: EF mapping of the two columns; `TestSeed` and `DevelopmentSmokeSeeder` pass `Seed`
 - Script `database/schema/0035_transaction_source.sql` (columns, back-fill, checks; forward only)
 - HTTP: `source` on the transaction item (list and get). No new route, field in a body, filter or policy
@@ -107,7 +108,7 @@ The rule that distinguishes this slice: the source is set once, when the Transac
 | R1 | Unchanged access rules: posting R1–R4a, R15, leg-accounts R6–R8. 401 / 403 / 404, PublicId only, `tenantId` rules, Customer read scope. |
 | R2 | **Every Transaction has a source.** A source kind and an optional source id. Both are set when the Transaction is built and never change (posting R10). The kinds are in the table below. A spec that adds a kind adds the next value and widens the check in its own script. |
 | R3 | **Source id.** `Manual` and `Seed` have no source id. Every other kind has one: the PublicId of the instruction, event or run that wrote the Transaction (the table below). The id has no foreign key. |
-| R4 | **Hand-written Transactions are `Manual`.** `POST /transactions`, `POST /transactions/transfer`, `POST /transactions/fx`, `POST /transactions/dividend` ([external-income.md](external-income.md)) and `POST /transactions/{id}/reverse` write `Manual` for every caller, SystemAdmin included. The person is in the audit columns (`CreatedBy`), not in the source. An adjustment is not a hand write: it is posted by the approval of an adjustment request, with kind `AdjustmentRequest`. Adjustments posted before 2026-11-25 keep `Manual`. |
+| R4 | **Hand-written Transactions are `Manual`.** The 13 create routes of [transaction-create-routes.md](transaction-create-routes.md) (`POST /transactions/transfer-in` and the others, R7 there), `POST /transactions/transfer`, `POST /transactions/fx`, `POST /transactions/dividend` ([external-income.md](external-income.md)) and `POST /transactions/{id}/reverse` write `Manual` for every caller, SystemAdmin included. The person is in the audit columns (`CreatedBy`), not in the source. An adjustment is not a hand write: it is posted by the approval of an adjustment request, with kind `AdjustmentRequest`. Adjustments posted before 2026-11-25 keep `Manual`. |
 | R5 | **Rebalance.** No Transaction gets source `Rebalance` any more: a rebalance trade is the fill of a rebalance order, with source `OrderFill` and the order's PublicId (rebalances R26). The kind stays for the rows that have it — the `Buy` / `Sell` that `AccountRebalancer` posted before 2026-11-23, with the rebalance handle as source id, all trades of one run sharing it — and `TransactionSource.Rebalance(handle)` is kept for reading them. |
 | R6 | **Seeded Transactions are `Seed`.** Every Transaction that `TestSeed` and `DevelopmentSmokeSeeder` build has kind `Seed`. Both run in Development and in the TestAppHost only. The demo tenant seed writes no Transaction ([demo-tenant-seed.md](demo-tenant-seed.md) R9). |
 | R7 | **A Reversal has its own source.** The source of a Reversal is the process that reversed, not a copy of the original's source. A hand reverse writes `Manual` with no id, whatever the original's source. A later flow that undoes its own write passes its own source. So an undo match writes `BankFeed`, a returned payout `Payment`, and the Reversal of a broken trade `OrderFill`, each with its flow's id. The Reversal of a broken trade that a TenantAdmin had tried again also has the source `OrderFill` with the order's id, and the person as its creator ([broken-trade-retry](broken-trade-retry.md) R8). |
@@ -225,7 +226,7 @@ Update [database-design.md](../database-design.md) §9 and §11.4 when this spec
 
 | Kind | Name | Change |
 | --- | --- | --- |
-| Command | `CreateTransaction`, `CreateInternalTransfer`, `CreateFxConversion` | Pass `TransactionSource.Manual` to the factory (R4). No new check. |
+| Command | The create commands of [transaction-create-routes.md](transaction-create-routes.md) §7, `CreateInternalTransfer`, `CreateFxConversion` | Pass `TransactionSource.Manual` to the factory (R4). No new check. |
 | Command | `ReverseTransaction` | Passes `TransactionSource.Manual` to `Reverse` (R7). Applies R13 in the order of R14. |
 | Command | `AssignPortfolio`, `RebalanceAccount`, the rebalance job (`AccountRebalancer`) | Pass `TransactionSource.Rebalance(handle)` and `reference: null` (R5, R9). Idempotency unchanged. |
 | Query | `GetTransactions`, `GetTransactionById` | Map `source` onto the item (R10). |
@@ -368,3 +369,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-27 | [external-income.md](external-income.md) | R4, §4.1: kind `Manual` also marks a hand-entered `Dividend` |
 | 2026-12-01 | [broken-trade-retry.md](broken-trade-retry.md) | R7: the Reversal of a try has the source `OrderFill` and a person as its creator |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | Kind `AdvisoryFeeRun` (12) in §4.1. R10: thirteen names. R12: not hand-reversible |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R4, §2, §7: the create routes under `/transactions` in place of `POST /transactions` |

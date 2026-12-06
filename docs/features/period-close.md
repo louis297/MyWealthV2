@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-30
-last_updated: 2026-12-01
+last_updated: 2026-12-06
 related:
   - closed-day-valuations.md
   - ../roadmaps/ledger-replay-roadmap.md
@@ -42,6 +42,7 @@ related:
   - ../api-design.md
   - ../glossary.md
   - outside-date-booking.md
+  - transaction-create-routes.md
 ---
 
 # Period close
@@ -52,7 +53,7 @@ Today nothing bounds how far back a write reaches. On an External account a hand
 
 This slice adds one date per Tenant, the **close date**. Every instant up to the end of that day is the **closed period**. No Transaction is written with a `bookedAt` in the closed period, and a Transaction booked in it is not reversed. A TenantAdmin moves the date forward, and can move it back; each change leaves a record.
 
-New: `Tenants.ClosedThrough`; the table `CloseDateChanges`; routes under `/period-close`; the permission `period-close.manage` (TenantAdmin); `closedThrough` on the Tenant item; the hold reason `PeriodClosed` of a broken trade; script `0067_period_close.sql`. Changed: the four create routes on which the caller sets `bookedAt`, the FX quote, `POST /transactions/{id}/reverse`, and the break of a fill. No problem code, domain event, `TransactionType`, port, job or setting. No posted row is changed.
+New: `Tenants.ClosedThrough`; the table `CloseDateChanges`; routes under `/period-close`; the permission `period-close.manage` (TenantAdmin); `closedThrough` on the Tenant item; the hold reason `PeriodClosed` of a broken trade; script `0067_period_close.sql`. Changed: the create routes under `/transactions` on which the caller sets `bookedAt`, the FX quote, `POST /transactions/{id}/reverse`, and the break of a fill. No problem code, domain event, `TransactionType`, port, job or setting. No posted row is changed.
 
 **Status is `accepted` (2026-11-30).** The eighteen points of §11 were confirmed on 2026-11-30, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. Landed 2026-11-30.
 
@@ -184,10 +185,10 @@ What the examples show:
 **In**
 
 - Domain: `Tenant.ClosedThrough` and `Tenant.ChangeCloseDate`; `CloseDateChange` with `CloseDateChangeKind`; `ClosedPeriod`; `FillBreakHoldReason.PeriodClosed`
-- Application: `ChangeCloseDate`, `GetCloseDateChanges`, `GetCloseDateChangeById`; the guard of R14 in `CreateTransaction`, `CreateInternalTransfer`, `CreateFxConversion`, `CreateDividend` and `GetFxConversionQuote`; the guard of R20 in `ReverseTransaction`; the guard of R22 in the break of a fill (`PostOrderFills`); `closedThrough` on the Tenant item; the permission `period-close.manage`
+- Application: `ChangeCloseDate`, `GetCloseDateChanges`, `GetCloseDateChangeById`; the guard of R14 in the steps the create commands of [transaction-create-routes.md](transaction-create-routes.md) share (`HandEntry`), `CreateInternalTransfer`, `CreateFxConversion`, `CreateDividend` and `GetFxConversionQuote`; the guard of R20 in `ReverseTransaction`; the guard of R22 in the break of a fill (`PostOrderFills`); `closedThrough` on the Tenant item; the permission `period-close.manage`
 - Infrastructure: the EF mapping; the shared lock on the Tenant row (R15)
 - Script: `database/schema/0067_period_close.sql`
-- HTTP: `POST /period-close/changes`, `GET /period-close/changes`, `GET /period-close/changes/{id}`; one more 400 on the four create routes, on the FX quote and on reverse
+- HTTP: `POST /period-close/changes`, `GET /period-close/changes`, `GET /period-close/changes/{id}`; one more 400 on the create routes under `/transactions`, on the FX quote and on reverse
 - Adviser Portal BFF: the prefix `/period-close` on the allow-list
 - Tests listed in §10
 
@@ -258,7 +259,7 @@ What the examples show:
 | ID | Rule |
 | --- | --- |
 | R13 | **No Transaction is booked in the closed period.** No Transaction is written with a `bookedAt` before the end of the close date, by any path. R14 holds it for the writes on which a caller sets `bookedAt`; R16 says why every other write holds it without a check. A flow that books on its outside date books on an open day, which is after the last final day and so after the close date ([outside-date-booking](outside-date-booking.md) R30, accepted 2026-11-30). |
-| R14 | **A hand entry on an External account.** On `POST /transactions`, `POST /transactions/transfer`, `POST /transactions/fx` and `POST /transactions/dividend`, a `bookedAt` in the closed period → 400 `errors.BookedAt`. Nothing is written and no idempotency record is stored. It holds for every caller, a SystemAdmin too, and for every type. The check runs in the handler, inside the database transaction, after every leg account is locked and `bookedAt` is known (custody-modes R11), and before the entry check. A transfer and a conversion have one `bookedAt` and two Accounts of one Tenant, so one check decides. `POST /transactions/fx/quote` gives the same 400, so that a quote that is given can be booked; it takes no lock. |
+| R14 | **A hand entry on an External account.** On the 13 create routes of [transaction-create-routes.md](transaction-create-routes.md) (step 10 of R4 there), `POST /transactions/transfer`, `POST /transactions/fx` and `POST /transactions/dividend`, a `bookedAt` in the closed period → 400 `errors.BookedAt`. Nothing is written and no idempotency record is stored. It holds for every caller, a SystemAdmin too, and for every type. The check runs in the handler, inside the database transaction, after every leg account is locked and `bookedAt` is known (custody-modes R11), and before the entry check. A transfer and a conversion have one `bookedAt` and two Accounts of one Tenant, so one check decides. `POST /transactions/fx/quote` gives the same 400, so that a quote that is given can be booked; it takes no lock. |
 | R15 | **Read under a lock.** A handler that runs the check of R14, R20 or R22 reads the close date with a shared lock on the Tenant row and keeps it until its database transaction ends. The change command of R8 updates that row. So an entry and a close never pass each other: the entry is committed before the close is, or it sees the new date. The Account rows are locked first, in ascending id (leg-accounts R11), then the Tenant row; the change command locks the Tenant row only, so the two cannot block each other in a circle. |
 | R16 | **A write at the platform time.** A flow, the approval of an adjustment request, a hand entry on a Custodial account, an account closure and every Reversal book at the platform time, read inside their own database transaction (custody-modes R10, R12; reverse-in-any-order R6). The closed period ends at least one full day earlier (R7), so such a Transaction is always in the open period. These writes run no check and take no lock on the Tenant row. A close never holds up a job. Since [outside-date-booking](outside-date-booking.md) (accepted 2026-11-30) a deposit, a payout, a fill and an in-kind transfer can book at the last instant of an open day before today instead; an open day is after the last final day, so it is in the open period too. On that dated path the flow reads the close date with the shared lock of R15, after the Account lock, and an instant in the closed period does not fit (its R30); at the platform time it takes no lock, as above. |
 | R17 | **An entry in the open period is not changed.** It gets the entry check and the ledger replay of backdated-entries as before. Its place is after every Transaction of the closed period, so it restates no leg booked there, unless the leg already differed (R26). An entry can still be backdated inside the open period. |
@@ -408,7 +409,7 @@ The names of new helpers are working names; the landing notes fix them.
 | Query | `GetCloseDateChanges` | list envelope | R1, R30 |
 | Query | `GetCloseDateChangeById` | item | R1, R30 |
 | Helper | `ClosedPeriodGuard` (new, `Application/Transactions`) | — | `ReadAsync(db, tenantId)`: the close date under the shared lock of R15. `EnsureOpen(closedThrough, bookedAt)`: the 400 of R14. `EnsureNotClosed(closedThrough, original)`: the 400 of R20 |
-| Command | `CreateTransaction`, `CreateInternalTransfer`, `CreateFxConversion`, `CreateDividend` (existing) | unchanged | On an External account, after `BookedAtByCustody.Resolve`: the guard of R14, then the entry check as today. On a Custodial account nothing is added (R16) |
+| Command | The create commands of [transaction-create-routes.md](transaction-create-routes.md) §7 (through `HandEntry`), `CreateInternalTransfer`, `CreateFxConversion`, `CreateDividend` (existing) | unchanged | On an External account, after `BookedAtByCustody.Resolve`: the guard of R14, then the entry check as today. On a Custodial account nothing is added (R16) |
 | Query | `GetFxConversionQuote` (existing) | unchanged | The 400 of R14 for an External pair, from a plain read of the close date |
 | Command | `ReverseTransaction` (existing) | unchanged | After the leg accounts are locked: the guard of R20, on both custody modes |
 | Service | `PostOrderFills.BreakAsync` (existing) | unchanged | After `AccountClosed` and before the reverse check: the guard of R22 |
@@ -558,7 +559,7 @@ No new ADR. [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) names peri
 | The closed period | Every instant before 00:00 UTC of the day after the close date |
 | Who | A TenantAdmin, `period-close.manage` |
 | A change | One command for a close and a reopening; a note on a reopening; one record per change, never changed |
-| A new Transaction | Not booked in the closed period: a 400 on the four routes with a caller's `bookedAt`; every other write is at the platform time and needs no check |
+| A new Transaction | Not booked in the closed period: a 400 on the create routes with a caller's `bookedAt`; every other write is at the platform time and needs no check |
 | A reverse | Refused by hand for a Transaction booked in the closed period; a broken trade is held with `PeriodClosed`; the flows that take back a deposit or a payout are not refused |
 | Derived cost | Not guarded. A closed leg is restated only when it already differed |
 | Reads | `closedThrough` on the Tenant item; the records under `/period-close/changes`; nothing else |
@@ -576,7 +577,7 @@ Confirmed on 2026-11-30, every one as recommended. Each point states the recomme
 5. **One command for a close and a reopening, and a record for each** (R8, R9). Recommended: both are a change of one date, and the kind follows from the direction; an append-only record is how the ledger replay keeps its trace. A note is required to move back and optional to move forward. Alternative: `PUT /tenants/{id}`, which is a SystemAdmin route and keeps no history; or two commands.
 6. **A close reads no ledger** (R10). Recommended: a close is a statement by the firm, and a check of every holding of the Tenant inside the command is slow and can fail for one old row. The ledger check is there to be read first. Alternative: refuse a close while the ledger check lists a holding or an Account with a step in the period to be closed, so that "closed" also means "can be walked" (R27).
 7. **A reopening needs no check yet** (R11; replaced by [closed-day-valuations](closed-day-valuations.md) R15, accepted 2026-11-30). This is roadmap Q9: a learning project needs a way out of a wrong close. Recommended: nothing stored relies on a closed day in this slice. The follow-up that stores valuations of External accounts must add its floor. Alternative: a floor now, such as never before a tax year that has a report execution, which guards something this slice does not make final.
-8. **The check is on the four routes with a caller's `bookedAt`; nothing is added to the factories** (R14, R16, R19). Recommended: it is where custody-modes R11 and the entry check already are, and the seeds and the flows keep building Transactions directly. Alternative: a check in the Domain factory or in the save, for every write, which needs the close date in every flow and in every seed.
+8. **The check is on the create routes with a caller's `bookedAt`; nothing is added to the factories** (R14, R16, R19). Recommended: it is where custody-modes R11 and the entry check already are, and the seeds and the flows keep building Transactions directly. Alternative: a check in the Domain factory or in the save, for every write, which needs the close date in every flow and in every seed.
 9. **The close date is read under a shared lock on the Tenant row** (R15). Recommended: without it an entry that read "open" can be committed after a close, and the follow-ups rely on the rule having no gap. The lock is one row, shared between entries, and held by the change command for one update. Alternative: a plain read, and accept the gap of one request.
 10. **A hand reverse is refused for every type, on both custody modes** (R20). This is roadmap Q10. Recommended: one rule a person can remember; the correction with a date in the open period is always possible. Alternative: refuse only the types that a read with the pair left out uses, which lets a cash-only Transaction of an External account be reversed and changes what the entry check walks in the closed period.
 11. **A broken trade in the closed period is held, not reversed** (R22). Recommended: a fill is an acquisition or a disposal of its tax year, and its reverse restates the legs after it; that is what the close is for. It can happen only for a fill that is closed before it settled, so it is rare. Alternative: let the flow reverse, because the broker's word is a fact, and accept that a closed tax year changes.
@@ -661,3 +662,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md) | R10: a TenantAdmin can read the ledger check before a close; it is still advice. R27: the person who closes can see the fault first. "Found while writing" and "Still open": closed by that spec |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R25: a price or a rate row inserted later is no longer in "Not guaranteed". R32: the reads of a closed day. §2 Out, "Found while writing" and "Still open": closed by that spec |
 | 2026-12-01 | [broken-trade-retry.md](broken-trade-retry.md) | R11: a reopening still tries nothing by itself. R22: a TenantAdmin can have the break tried again after a reopening. §2 Out: closed by that spec |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R14, §2, §7, §11: the create routes under `/transactions` in place of `POST /transactions` and "the four create routes" |
