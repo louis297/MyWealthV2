@@ -38,9 +38,14 @@ internal static class CustodialHttp
     public static Task<HttpResponseMessage> PostAsync(
         string accessToken,
         Dictionary<string, object?> body,
-        string path = "/transactions",
+        string? path = null,
         Guid? idempotencyKey = null) =>
-        TransactionHttp.Send(HttpMethod.Post, path, accessToken, body, idempotencyKey ?? Guid.NewGuid());
+        TransactionHttp.Send(
+            HttpMethod.Post,
+            path ?? (body as HandEntryBody)?.Route ?? HandEntryHttp.SharedPath,
+            accessToken,
+            body,
+            idempotencyKey ?? Guid.NewGuid());
 
     /// <summary>The body with a <c>bookedAt</c>, as an External account requires.</summary>
     public static Dictionary<string, object?> WithBookedAt(
@@ -58,12 +63,9 @@ internal static class CustodialHttp
         return body;
     }
 
-    public static Dictionary<string, object?> Cash(Guid accountId, string type, decimal amount) => new()
-    {
-        ["accountId"] = accountId,
-        ["type"] = type,
-        ["amount"] = amount
-    };
+    /// <summary>A hand entry of one amount, signed as its cash leg books it (<see cref="HandEntryHttp.Cash"/>).</summary>
+    public static HandEntryBody Cash(Guid accountId, string type, decimal amount) =>
+        HandEntryHttp.Cash(accountId, type, amount);
 
     public static Dictionary<string, object?> Trade(Guid accountId, string type, Guid instrumentId, decimal quantity) => new()
     {

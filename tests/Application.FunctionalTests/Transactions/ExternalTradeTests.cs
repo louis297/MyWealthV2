@@ -266,7 +266,7 @@ public class ExternalTradeTests : TestBase
     }
 
     [Test]
-    public async Task FeeOrFxRateOnACashType_Returns400()
+    public async Task FeeOrFxRateOnACashRoute_Returns400BadRequest()
     {
         var world = await WorldAsync("NZD", "NZD");
         var fee = CustodialHttp.Cash(world.AccountId, "TransferIn", 10m).WithBookedAt(BookedAt);
@@ -274,8 +274,9 @@ public class ExternalTradeTests : TestBase
         var fxRate = CustodialHttp.Cash(world.AccountId, "TransferIn", 10m).WithBookedAt(BookedAt);
         fxRate["fxRate"] = 1m;
 
-        (await CustodialHttp.ErrorsAsync(await CustodialHttp.PostAsync(world.Token, fee))).ShouldContainKey("Fee");
-        (await CustodialHttp.ErrorsAsync(await CustodialHttp.PostAsync(world.Token, fxRate))).ShouldContainKey("FxRate");
+        // Transaction-create-routes R3: a field of another family is a member the body does not have.
+        await CashEntryRouteTests.AssertBadRequestAsync(await CustodialHttp.PostAsync(world.Token, fee));
+        await CashEntryRouteTests.AssertBadRequestAsync(await CustodialHttp.PostAsync(world.Token, fxRate));
     }
 
     [Test]

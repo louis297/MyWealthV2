@@ -401,15 +401,12 @@ public class GenerateCustomerTransactionsTests : TestBase
         Guid accountId,
         decimal amount,
         string bookedAt,
-        string memo) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type = amount < 0 ? "TransferOut" : "TransferIn",
-            amount,
-            bookedAt,
-            memo
-        }, Guid.NewGuid());
+        string memo)
+    {
+        var body = HandEntryHttp.Cash(accountId, amount < 0 ? "TransferOut" : "TransferIn", amount, bookedAt);
+        body["memo"] = memo;
+        return HandEntryHttp.PostAsync(accessToken, body);
+    }
 
     private static Task<HttpResponseMessage> PostOpeningAsync(
         string accessToken,

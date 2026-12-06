@@ -22,7 +22,7 @@ public class CustodialTransferOutRefusedTests : TestBase
         "The remainder of a Custodial account is written off by its account closure. Request an account closure.";
 
     [Test]
-    public async Task TransferOut_ByTenantAdminAndAdviser_Gets400OnType_AndNothingIsWritten()
+    public async Task TransferOut_ByTenantAdminAndAdviser_Gets400OnAccountId_AndNothingIsWritten()
     {
         var (tenant, _, customer, tenantAdmin) = await AccountHttp.SignInTenantAdmin();
         var adviser = await FunctionalTestSetup.Oidc.SignInAsync("ann@north.example", "Password1!", tenant.Code);
@@ -31,14 +31,14 @@ public class CustodialTransferOutRefusedTests : TestBase
 
         foreach (var token in new[] { tenantAdmin.AccessToken, adviser.AccessToken })
         {
-            (await ErrorsAsync(await PostAsync(token, Cash(accountId, "TransferOut", -40m))))["Type"].ShouldBe([TransferOutMessage]);
+            (await ErrorsAsync(await PostAsync(token, Cash(accountId, "TransferOut", -40m))))["AccountId"].ShouldBe([TransferOutMessage]);
         }
 
         (await CashBalanceAsync(tenantAdmin.AccessToken, accountId)).ShouldBe(100m);
     }
 
     [Test]
-    public async Task TransferOut_BySystemAdmin_Gets400OnType()
+    public async Task TransferOut_BySystemAdmin_Gets400OnAccountId()
     {
         var (tenant, _, customer, tokens) = await AccountHttp.SignInAdviser();
         var accountId = await OpenCustodialAsync(tokens.AccessToken, customer.PublicId);
@@ -47,7 +47,7 @@ public class CustodialTransferOutRefusedTests : TestBase
         var body = Cash(accountId, "TransferOut", -40m);
         body["tenantId"] = tenant.PublicId;
 
-        (await ErrorsAsync(await PostAsync(system.AccessToken, body)))["Type"].ShouldBe([TransferOutMessage]);
+        (await ErrorsAsync(await PostAsync(system.AccessToken, body)))["AccountId"].ShouldBe([TransferOutMessage]);
     }
 
     [Test]

@@ -264,13 +264,8 @@ public class GenerateAdviserBalancesTests : TestBase
     }
 
     private static Task<HttpResponseMessage> PostCashAsync(string accessToken, Guid accountId, decimal amount) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type = amount < 0 ? "TransferOut" : "TransferIn",
-            amount,
-            bookedAt = "2026-10-01T00:00:00Z"
-        }, Guid.NewGuid());
+        HandEntryHttp.PostAsync(
+            accessToken, HandEntryHttp.Cash(accountId, amount < 0 ? "TransferOut" : "TransferIn", amount, "2026-10-01T00:00:00Z"));
 
     private static Task<HttpResponseMessage> PostOpeningAsync(
         string accessToken,

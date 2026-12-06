@@ -418,15 +418,8 @@ public class BuySellTests : TestBase
         string type,
         decimal amount)
     {
-        var body = new Dictionary<string, object?>
-        {
-            ["accountId"] = accountId,
-            ["type"] = type,
-            ["amount"] = amount,
-            ["bookedAt"] = BookedAt
-        };
-
-        return TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, body, Guid.NewGuid());
+        var body = HandEntryHttp.Cash(accountId, type, amount, BookedAt);
+        return TransactionHttp.Send(HttpMethod.Post, body.Route, accessToken, body, Guid.NewGuid());
     }
 
     /// <summary>

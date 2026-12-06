@@ -17,6 +17,36 @@ internal static class HandEntryHttp
         _ => null
     };
 
+    /// <summary>The route that takes the shared body until the type moves (transaction-create-routes R22).</summary>
+    public const string SharedPath = "/transactions";
+
+    /// <summary>
+    /// A hand entry of one amount, given as the cash leg books it: negative for a <c>TransferOut</c> or a
+    /// <c>CloseOut</c>. A type with its own route gets its body, where the route gives the direction and the amount is
+    /// sent above 0 (R12, R21); any other type keeps the shared body with <c>type</c> on <c>POST /transactions</c>.
+    /// </summary>
+    public static HandEntryBody Cash(Guid accountId, string type, decimal signedAmount, string? bookedAt = null)
+    {
+        if (RouteOf(type) is not { } route)
+        {
+            var shared = new HandEntryBody(SharedPath)
+            {
+                ["accountId"] = accountId,
+                ["type"] = type,
+                ["amount"] = signedAmount
+            };
+            if (bookedAt is not null)
+            {
+                shared["bookedAt"] = bookedAt;
+            }
+
+            return shared;
+        }
+
+        var amount = type is "TransferOut" or "CloseOut" ? -signedAmount : signedAmount;
+        return CashEntry(route, accountId, amount, bookedAt);
+    }
+
     public static HandEntryBody CashEntry(string route, Guid accountId, decimal amount, string? bookedAt = null)
     {
         var body = new HandEntryBody(route)

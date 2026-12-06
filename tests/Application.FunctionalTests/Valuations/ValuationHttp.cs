@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.FunctionalTests.Accounts;
 using MyWealthV2.Application.FunctionalTests.Custody;
+using MyWealthV2.Application.FunctionalTests.Transactions;
 using MyWealthV2.Infrastructure.Data;
 using MyWealthV2.Infrastructure.Data.Entities;
 
@@ -71,17 +72,13 @@ internal static class ValuationHttp
             $"UPDATE [Transactions] SET [BookedAt] = {utc} WHERE [PublicId] = {transactionId}");
     }
 
-    /// <summary>Posts a body to <c>POST /transactions</c> and returns the new id.</summary>
+    /// <summary>Posts a body to its create route (<c>POST /transactions</c> for a shared body) and returns the new id.</summary>
     public static async Task<Guid> PostAsync(string accessToken, Dictionary<string, object?> body) =>
         await CustodialHttp.ReadIdAsync(await CustodialHttp.PostAsync(accessToken, body));
 
-    public static Dictionary<string, object?> Cash(Guid accountId, string type, decimal amount, string bookedAt) => new()
-    {
-        ["accountId"] = accountId,
-        ["type"] = type,
-        ["amount"] = amount,
-        ["bookedAt"] = bookedAt
-    };
+    /// <summary>A hand entry of one amount, signed as its cash leg books it (<see cref="HandEntryHttp.Cash"/>).</summary>
+    public static HandEntryBody Cash(Guid accountId, string type, decimal amount, string bookedAt) =>
+        HandEntryHttp.Cash(accountId, type, amount, bookedAt);
 
     public static Dictionary<string, object?> Opening(Guid accountId, string bookedAt, params (Guid InstrumentId, decimal Quantity, decimal Cost)[] legs) => new()
     {

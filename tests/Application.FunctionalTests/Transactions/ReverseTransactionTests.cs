@@ -162,14 +162,11 @@ public class ReverseTransactionTests : TestBase
         Guid accountId,
         string type,
         decimal amount,
-        string bookedAt = "2026-09-24T09:00:00Z") =>
-        await TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type,
-            amount,
-            bookedAt
-        }, Guid.NewGuid());
+        string bookedAt = "2026-09-24T09:00:00Z")
+    {
+        var body = HandEntryHttp.Cash(accountId, type, amount, bookedAt);
+        return await TransactionHttp.Send(HttpMethod.Post, body.Route, accessToken, body, Guid.NewGuid());
+    }
 
     private static Task<HttpResponseMessage> ReverseAsync(string accessToken, Guid id, Guid? key = null)
     {

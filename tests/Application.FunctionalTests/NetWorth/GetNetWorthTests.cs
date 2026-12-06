@@ -367,13 +367,7 @@ public class GetNetWorthTests : TestBase
     }
 
     private static Task<HttpResponseMessage> PostCashAsync(string accessToken, Guid accountId, decimal amount) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type = "TransferIn",
-            amount,
-            bookedAt = "2026-10-12T09:00:00Z"
-        }, Guid.NewGuid());
+        HandEntryHttp.PostAsync(accessToken, HandEntryHttp.TransferIn(accountId, amount, "2026-10-12T09:00:00Z"));
 
     private static async Task<Guid> CreateInstrumentAsync(string accessToken, string symbol, string quoteCurrency)
     {

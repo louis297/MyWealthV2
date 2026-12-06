@@ -12,7 +12,7 @@ namespace MyWealthV2.Application.FunctionalTests.Transactions;
 public class BookedAtOffsetTests : TestBase
 {
     private static readonly string[] Routes =
-        ["/transactions", "/transactions/transfer", "/transactions/fx", "/transactions/fx/quote"];
+        [HandEntryHttp.TransferInPath, "/transactions/transfer", "/transactions/fx", "/transactions/fx/quote"];
 
     private static IEnumerable<TestCaseData> Rejected() =>
         from route in Routes
@@ -71,13 +71,7 @@ public class BookedAtOffsetTests : TestBase
 
     private static Dictionary<string, object?> BodyFor(string route, FxWorld world, Guid savings) => route switch
     {
-        "/transactions" => new()
-        {
-            ["accountId"] = world.NzdAccountId,
-            ["type"] = "TransferIn",
-            ["amount"] = 10m,
-            ["bookedAt"] = FxConversionTests.BookedAt
-        },
+        HandEntryHttp.TransferInPath => HandEntryHttp.TransferIn(world.NzdAccountId, 10m, FxConversionTests.BookedAt),
         "/transactions/transfer" => InternalTransferTests.Body(world.NzdAccountId, savings, 10m),
         "/transactions/fx" => FxConversionTests.ExternalBody(world.NzdAccountId, world.UsdAccountId, 10m, 5.91m),
         _ => new()
@@ -90,13 +84,7 @@ public class BookedAtOffsetTests : TestBase
     };
 
     private static Task<HttpResponseMessage> PostTransferInAsync(LegAccountsWorld world, string bookedAt, Guid key) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", world.TenantAdmin.AccessToken, new Dictionary<string, object?>
-        {
-            ["accountId"] = world.NedAccountId,
-            ["type"] = "TransferIn",
-            ["amount"] = 10m,
-            ["bookedAt"] = bookedAt
-        }, key);
+        HandEntryHttp.PostAsync(world.TenantAdmin.AccessToken, HandEntryHttp.TransferIn(world.NedAccountId, 10m, bookedAt), key);
 
     private static async Task<Guid> ReadIdAsync(HttpResponseMessage response)
     {
