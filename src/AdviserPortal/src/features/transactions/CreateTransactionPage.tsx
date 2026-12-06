@@ -88,6 +88,7 @@ const amountAboveZeroMessage = "Amount must be greater than 0.";
 const transferRoutes = { TransferIn: "transfer-in", TransferOut: "transfer-out" } as const;
 const tradeRoutes = { Buy: "buy", Sell: "sell" } as const;
 const stockRoutes = { StockIn: "stock-in", StockOut: "stock-out" } as const;
+const shareChangeRoutes = { Split: "split", Bonus: "bonus", Scrip: "scrip" } as const;
 
 const companies = [
   { value: "NewZealand", label: "New Zealand" },
@@ -385,17 +386,16 @@ export function CreateTransactionPage() {
           },
         }).unwrap();
       } else {
-        await createTransaction({
+        await createHandEntry({
+          route: shareChangeRoutes[type as keyof typeof shareChangeRoutes],
           idempotencyKey,
           body: {
             accountId,
-            type,
+            instrumentId,
+            quantity: Number(quantity),
             ...booking,
             memo: null,
             reference: null,
-            security: [
-              { instrumentId, quantity: Number(quantity) },
-            ],
           },
         }).unwrap();
       }

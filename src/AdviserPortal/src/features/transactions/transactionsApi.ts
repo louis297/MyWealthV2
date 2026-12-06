@@ -207,24 +207,23 @@ export type TransactionListArgs = {
   type?: string;
 };
 
-/**
- * `bookedAt` is sent for an External account only; the server sets it on a Custodial one (custody-modes R10).
- * An External `Buy` / `Sell` carries the executed `price`, an optional `fee` and, across currencies, `fxRate`
- * (external-caller-numbers R5–R7); a Custodial one carries none of them.
- */
-export type CreateSecurityTransactionBody = {
-  accountId: string;
-  type: string;
-  bookedAt?: string;
-  memo: string | null;
-  reference: string | null;
-  security: { instrumentId: string; quantity: number }[];
-};
 
 /** transaction-create-routes R2: the create routes the portal sends a hand entry to, under `/transactions`. */
-export type HandEntryRoute = "transfer-in" | "transfer-out" | "buy" | "sell" | "stock-in" | "stock-out";
+export type HandEntryRoute =
+  | "transfer-in"
+  | "transfer-out"
+  | "buy"
+  | "sell"
+  | "stock-in"
+  | "stock-out"
+  | "split"
+  | "bonus"
+  | "scrip";
 
-/** transaction-create-routes R16, R17: the body of `stock-in` (with `cost`) and `stock-out` (without). */
+/**
+ * transaction-create-routes R16–R18: the body of `stock-in` (with `cost`), `stock-out` (without), and of `split`,
+ * `bonus` and `scrip`, where `quantity` is the new total of the holding from `bookedAt`.
+ */
 export type CreateStockMovementBody = {
   accountId: string;
   instrumentId: string;
@@ -327,7 +326,7 @@ export type CreateFxConversionBody = FxQuoteBody & {
   reference: string | null;
 };
 
-export type CreateTransactionBody = CreateSecurityTransactionBody | CreateInterestBody;
+export type CreateTransactionBody = CreateInterestBody;
 
 export const transactionsApi = api.injectEndpoints({
   endpoints: (builder) => ({
