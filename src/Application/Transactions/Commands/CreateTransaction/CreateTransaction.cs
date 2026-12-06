@@ -89,7 +89,7 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
     private static readonly string[] CashTypes = ["Interest", "CloseOut", "Opening"];
     private static readonly string[] AllowedTypes =
     [
-        "Interest", "CloseOut", "Opening", "OpeningHoldings", "Split", "Bonus", "Scrip"
+        "Interest", "CloseOut", "Opening", "OpeningHoldings"
     ];
 
     public CreateTransactionCommandValidator(ICurrentUser currentUser, TimeProvider time)
@@ -105,7 +105,7 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
         RuleFor(command => command.Type)
             .Must(type => type is not null && AllowedTypes.Contains(type))
             .When(command => command.Type != nameof(TransactionType.Fee))
-            .WithMessage("Type must be Interest, CloseOut, Opening, OpeningHoldings, Split, Bonus, or Scrip.");
+            .WithMessage("Type must be Interest, CloseOut, Opening, or OpeningHoldings.");
         // Advisory-fee-collection R14: a fee is refused on both custody modes, with the message of the matrix.
         RuleFor(command => command.Type)
             .Must(type => type != nameof(TransactionType.Fee))
@@ -141,25 +141,6 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
                 leg.RuleFor(item => item.Quantity).GreaterThan(0);
                 leg.RuleFor(item => item.Cost).NotNull().GreaterThanOrEqualTo(0);
                 leg.RuleFor(item => item.Price).Null();
-            });
-        });
-
-        When(command => command.Type is "Split" or "Bonus" or "Scrip", () =>
-        {
-            RuleFor(command => command.Amount).Null().WithMessage("Amount cannot be set on a split, bonus, or scrip.");
-            RuleFor(command => command.Currency).Null().WithMessage("Currency cannot be set on a split, bonus, or scrip.");
-            RuleFor(command => command.Cash).Null().WithMessage("Cash cannot be set on a split, bonus, or scrip.");
-            RuleFor(command => command.Ratio).Null().WithMessage("Ratio cannot be set on a split, bonus, or scrip.");
-            RuleFor(command => command.Security)
-                .Must(security => security is { Count: 1 })
-                .WithMessage("Security must contain exactly one leg.");
-            RuleForEach(command => command.Security).ChildRules(leg =>
-            {
-                leg.RuleFor(item => item.InstrumentId).NotEmpty();
-                leg.RuleFor(item => item.Quantity).GreaterThan(0);
-                leg.RuleFor(item => item.Cost).Null().WithMessage("Cost cannot be set on a split, bonus, or scrip.");
-                leg.RuleFor(item => item.Price).Null().WithMessage("Price cannot be set on a split, bonus, or scrip.");
-                leg.RuleFor(item => item.Ratio).Null().WithMessage("Ratio cannot be set on a split, bonus, or scrip.");
             });
         });
 
@@ -335,11 +316,6 @@ public class CreateTransactionCommandHandler(
                 legs);
         }
 
-        if (type is TransactionType.Split or TransactionType.Bonus or TransactionType.Scrip)
-        {
-            return await PostSplitAsync(request, scope, cancellationToken);
-        }
-
         if (enteredTaxes.Count > 0)
         {
             return Domain.Entities.Transaction.PostEnteredInterest(
@@ -366,31 +342,5 @@ public class CreateTransactionCommandHandler(
             TransactionSource.Manual,
             currentSum,
             existingCount);
-    }
-
-    private static async Task<Domain.Entities.Transaction> PostSplitAsync(
-        CreateTransactionCommand request,
-        HandEntryScope scope,
-        CancellationToken cancellationToken)
-    {
-        var item = request.Security!.Single();
-        var instrument = await scope.ActiveInstrumentAsync(
-            item.InstrumentId, nameof(CreateTransactionCommand.Security), cancellationToken);
-        // Backdated entries R14: the new total is the quantity of the holding from the entry's bookedAt.
-        var held = await scope.HeldAsync(instrument.Id, item.Quantity, cancellationToken);
-        return Domain.Entities.Transaction.PostSplit(
-            scope.Tenant.Id,
-            scope.Account.Id,
-            scope.Account.Type,
-            scope.Type,
-            instrument.Id,
-            item.Quantity,
-            instrument.QuoteCurrency,
-            scope.BookedAt,
-            request.Memo,
-            request.Reference,
-            TransactionSource.Manual,
-            held.Quantity,
-            held.Cost);
     }
 }
