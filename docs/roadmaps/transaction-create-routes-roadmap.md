@@ -7,6 +7,7 @@ updated: 2026-12-06
 related:
   - ../future-plans.md
   - ../api-design.md
+  - ../features/transaction-create-routes.md
   - ../features/posting.md
   - ../features/custody-modes.md
   - ../features/buy-sell.md
@@ -38,7 +39,8 @@ How to use this document:
 
 - It is a `note`, not a build contract. Do not create routes or handlers from this file. The work starts from an accepted Feature Spec (Q11).
 - Names in this file are working names: the routes of §3, the item codes of §5 and "hand entry pipeline". They become contract only when a spec adopts them.
-- The answers in §7 are **recommendations**. None is confirmed. The items in §5 assume them; an answer that changes moves the items with it.
+- The answers in §7 are **recommendations**. Five points were **confirmed** on 2026-12-06: P5, Q7, Q8, Q10 and Q11. The others are not confirmed; the items in §5 and the draft spec assume them, and an answer that changes moves them with it.
+- The Feature Spec is [features/transaction-create-routes.md](../features/transaction-create-routes.md) (`draft`, 2026-12-06). Where it and this file differ, the spec is the later word.
 - The counts in §2 and §8 were read from the code on 2026-12-06. They size the work and are not rules.
 - When an item gets a spec, or lands, update its row in §9.
 
@@ -192,7 +194,7 @@ Each item is one family. Each lands as its own cut of the one spec (Q11): the ro
 ### CR6. Opening and close-out
 
 - **What:** `POST /transactions/opening`, `/opening-holdings` and `/close-out`. The three types the Adviser Portal does not offer: the API, the tests and the rich seed are their only callers.
-- **Changes:** one command for the two cash routes and one for `opening-holdings`, which keeps its `security[]` list; `amount > 0` on `close-out` (Q9); `OpeningHoldingsTests`, `OpeningHoldingsProjectionTests`, `CloseAccountCashTests` and the `PostOpeningAsync` helpers of six test files move; the rich seed's opening holdings.
+- **Changes:** the two cash routes on the command of CR1 (the draft spec, §7) and a command for `opening-holdings`, which keeps its `security[]` list; `amount > 0` on `close-out` (Q9); `OpeningHoldingsTests`, `OpeningHoldingsProjectionTests`, `CloseAccountCashTests` and the `PostOpeningAsync` helpers of six test files move; the rich seed's opening holdings.
 - **Depends on:** CR1.
 - **Amends:** posting (R16, R17, R19, R20, §5), holdings, account-closure (R23), migration-batches (the refusal it cites), ledger-write-guards (Decision 5), custody-modes §4.2.1.
 
@@ -224,7 +226,7 @@ Each item is one family. Each lands as its own cut of the one spec (Q11): the ro
 
 ## 7. Questions and recommendations
 
-None is confirmed. Q1, Q2, Q5, Q6 and Q12 answer the four questions of [future-plans.md](../future-plans.md) §4.
+Confirmed on 2026-12-06, as recommended: Q7 (flat bodies), Q8 (a positive `amount` on `transfer-out`, and on `close-out` in Q9), Q10 (a member the body does not have is refused), Q11 (one Feature Spec), and P5 of §4 (the Custodial refusal at `errors.AccountId`). The other answers are not confirmed; the draft spec lists them under "Points to confirm". Q1, Q2, Q5, Q6 and Q12 answer the four questions of [future-plans.md](../future-plans.md) §4.
 
 | # | Question | Recommendation | Alternative |
 | --- | --- | --- | --- |
@@ -292,7 +294,7 @@ Risks, and what answers each:
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
-| 0 | Confirm the answers of §7; write the Feature Spec | The four questions of future-plans §4 | — | not started |
+| 0 | Confirm the answers of §7; write the Feature Spec | The four questions of future-plans §4 | [transaction-create-routes](../features/transaction-create-routes.md) | `draft` 2026-12-06; five points confirmed, the rest to confirm |
 | 1 | CR1 cash in and out | — | — | not started |
 | 2 | CR3 trades | — | — | not started |
 | 3 | CR4 securities in or out | — | — | not started |

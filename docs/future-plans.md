@@ -64,6 +64,7 @@ related:
   - features/account-performance.md
   - features/customer-performance.md
   - features/performance-report.md
+  - features/transaction-create-routes.md
 ---
 
 # Future plans
@@ -158,7 +159,7 @@ Where it stands (checked against the code on 2026-12-06):
 - No existing type has moved yet. `POST /transactions` still accepts 13 types: `TransferIn`, `TransferOut`, `Interest`, `CloseOut`, `Opening`, `OpeningHoldings`, `Buy`, `Sell`, `StockIn`, `StockOut`, `Split`, `Bonus` and `Scrip`. Its body still has field rules that depend on the type. External income added one more: `taxes`, accepted on `Interest` only. No spec amendment for a move has been opened.
 - On a Custodial account, `POST /transactions` refuses every type ([features/custody-modes.md](features/custody-modes.md) §4.2), so in practice the route is now used only for hand entries on External accounts.
 
-Planned in [roadmaps/transaction-create-routes-roadmap.md](roadmaps/transaction-create-routes-roadmap.md) (`note`, 2026-12-06): seven items, one per family of types and one that removes `POST /transactions`, with an estimate of the size of each. Its §7 recommends an answer to each question below. None is confirmed, and no spec is opened.
+Planned in [roadmaps/transaction-create-routes-roadmap.md](roadmaps/transaction-create-routes-roadmap.md) (`note`, 2026-12-06): seven items, one per family of types and one that removes `POST /transactions`, with an estimate of the size of each. Its §7 recommends an answer to each question below. The Feature Spec is [features/transaction-create-routes.md](features/transaction-create-routes.md) (`draft`, 2026-12-06): 13 routes, one per type, built in seven cuts. Five points were confirmed on 2026-12-06 (flat bodies, a positive amount on `transfer-out` and `close-out`, the Custodial refusal at `errors.AccountId`, a member the body does not have refused, one spec); the answers to the four questions below are still to confirm.
 
 Questions to settle when a move opens:
 
