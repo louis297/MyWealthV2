@@ -33,7 +33,8 @@ public class AccountClosingRefusalTests : TestBase
         var writes = new List<(string Name, string Token, string Path, Dictionary<string, object?> Body)>();
         foreach (var (role, token) in new[] { ("TenantAdmin", world.TenantAdmin), ("Adviser", world.Adviser), ("SystemAdmin", system.AccessToken) })
         {
-            var buy = Trade(world.AccountId, "Buy", instrument, 1m);
+            // Transaction-create-routes R14: the price is part of the request shape, read before the Account.
+            var buy = Trade(world.AccountId, "Buy", instrument, 1m, price: 25m);
             var closeOut = Cash(world.AccountId, "CloseOut", -closing.Cash);
             if (role == "SystemAdmin")
             {
@@ -42,8 +43,8 @@ public class AccountClosingRefusalTests : TestBase
                 closeOut["tenantId"] = world.Tenant.PublicId;
             }
 
-            writes.Add(($"{role} buy", token, "/transactions", buy));
-            writes.Add(($"{role} close out", token, "/transactions", closeOut));
+            writes.Add(($"{role} buy", token, buy.Route, buy));
+            writes.Add(($"{role} close out", token, closeOut.Route, closeOut));
         }
 
         foreach (var (role, token) in new[] { ("TenantAdmin", world.TenantAdmin), ("Adviser", world.Adviser) })

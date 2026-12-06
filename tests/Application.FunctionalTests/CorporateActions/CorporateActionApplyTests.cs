@@ -245,7 +245,7 @@ public class CorporateActionApplyTests : TestBase
         (await CustodialHttp.ReverseAsync(token, posting)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         (await CustodialHttp.ReverseAsync(token, buy)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var split = CustodialHttp.Trade(holders.Ned, "Split", holders.InstrumentId, 400m);
-        (await CustodialHttp.ErrorsAsync(await CustodialHttp.PostAsync(token, split))).ShouldContainKey("Type");
+        (await CustodialHttp.ErrorsAsync(await CustodialHttp.PostAsync(token, split))).ShouldContainKey("AccountId");
         (await HoldingAsync(token, holders.Ned, holders.InstrumentId)).Quantity.ShouldBe(200m);
     }
 

@@ -12,7 +12,10 @@ import { bookedAtRefusal, splitBookedAtErrors } from "@/features/periodClose/clo
 import { useClosedThrough } from "@/features/periodClose/useClosedThrough";
 import { useGetAccountPortfolioQuery } from "@/features/portfolios/portfoliosApi";
 import { useGetInstrumentsQuery } from "@/features/instruments/instrumentsApi";
-import { useCreateDividendMutation, useCreateTransactionMutation } from "@/features/transactions/transactionsApi";
+import {
+  useCreateHandEntryMutation,
+  useCreateDividendMutation,
+} from "@/features/transactions/transactionsApi";
 import {
   netText,
   type TaxRow,
@@ -74,10 +77,17 @@ function cashSignError(type: (typeof cashTypes)[number], amount: number, taxed: 
     // posting R20: a hand Interest is either sign; with a tax it is the gross (external-income R22).
     return taxed && !(amount > 0) ? "Gross interest must be above 0." : null;
   }
-  // TransferOut is negative.
-  const invalid = type === "TransferIn" ? !(amount > 0) : !(amount < 0);
-  return invalid ? "Amount sign is not valid for this transaction type." : null;
+  // D117: both transfers take an amount above 0; the route gives the direction.
+  return amount > 0 ? null : amountAboveZeroMessage;
 }
+
+const amountAboveZeroMessage = "Amount must be greater than 0.";
+
+/** D116: the create route of each cash transfer and trade. */
+const transferRoutes = { TransferIn: "transfer-in", TransferOut: "transfer-out" } as const;
+const tradeRoutes = { Buy: "buy", Sell: "sell" } as const;
+const stockRoutes = { StockIn: "stock-in", StockOut: "stock-out" } as const;
+const shareChangeRoutes = { Split: "split", Bonus: "bonus", Scrip: "scrip" } as const;
 
 const companies = [
   { value: "NewZealand", label: "New Zealand" },
@@ -131,7 +141,7 @@ function isNotFound(error: unknown) {
 }
 
 /** The body fields whose 400 is shown at their input (D22), by the error key the server sends. */
-const fieldKeys = { price: "security[0].price", fee: "fee", fxRate: "fxrate" } as const;
+const fieldKeys = { price: "price", fee: "fee", fxRate: "fxrate" } as const;
 type FieldErrors = Partial<Record<keyof typeof fieldKeys, string[]>>;
 
 function problem(error: unknown): { messages: string[]; fields: FieldErrors } {
@@ -212,7 +222,8 @@ export function CreateTransactionPage() {
   const assignment = useGetAccountPortfolioQuery(accountId ?? "", { skip: !accountId });
   const holdings = useGetAccountHoldingsQuery(accountId ?? "", { skip: !accountId });
   const instruments = useGetInstrumentsQuery();
-  const [createTransaction] = useCreateTransactionMutation();
+  const [createHandEntry] = useCreateHandEntryMutation();
+  const [amountErrors, setAmountErrors] = useState<string[]>([]);
   const [createDividend] = useCreateDividendMutation();
   const pickedInstrument = (instruments.data?.items ?? []).find((item) => item.id === instrumentId);
   const quoteCurrency = pickedInstrument?.quoteCurrency;
@@ -303,21 +314,27 @@ export function CreateTransactionPage() {
     const booking = { bookedAt: toUtcIso(bookedAt) };
     if (isCashType(type)) {
       const signError = cashSignError(type, Number(amount), taxedInterest);
+      if (signError === amountAboveZeroMessage) {
+        setMessages([]);
+        setAmountErrors([signError]);
+        return;
+      }
       if (signError) {
         setMessages([signError]);
         return;
       }
     }
     setFieldErrors({});
+    setAmountErrors([]);
     setTaxListErrors([]);
     setTaxRowErrors({});
     try {
       if (type === "Interest") {
-        await createTransaction({
+        await createHandEntry({
+          route: "interest",
           idempotencyKey,
           body: {
             accountId,
-            type,
             amount: Number(amount),
             ...booking,
             memo: trimmedMemo.length === 0 ? null : trimmedMemo,
@@ -325,36 +342,58 @@ export function CreateTransactionPage() {
             ...taxesBody(taxRows),
           },
         }).unwrap();
-      } else if (isCashType(type)) {
-        await createTransaction({
+      } else if (type === "TransferIn" || type === "TransferOut") {
+        await createHandEntry({
+          route: transferRoutes[type],
           idempotencyKey,
           body: {
             accountId,
-            type: type as Exclude<(typeof cashTypes)[number], "Interest">,
             amount: Number(amount),
             ...booking,
             memo: trimmedMemo.length === 0 ? null : trimmedMemo,
           },
         }).unwrap();
-      } else {
-        await createTransaction({
+      } else if (type === "Buy" || type === "Sell") {
+        await createHandEntry({
+          route: tradeRoutes[type],
           idempotencyKey,
           body: {
             accountId,
-            type,
+            instrumentId,
+            quantity: Number(quantity),
+            price: Number(price),
+            ...(callerNumbers && fee.trim().length > 0 ? { fee: Number(fee) } : {}),
+            ...(crossCurrency ? { fxRate: Number(fxRate) } : {}),
             ...booking,
             memo: null,
             reference: null,
-            security: [
-              {
-                instrumentId,
-                quantity: Number(quantity),
-                ...(type === "StockIn" ? { cost: Number(cost) } : {}),
-                ...(callerNumbers ? { price: Number(price) } : {}),
-              },
-            ],
-            ...(callerNumbers && fee.trim().length > 0 ? { fee: Number(fee) } : {}),
-            ...(crossCurrency ? { fxRate: Number(fxRate) } : {}),
+          },
+        }).unwrap();
+      } else if (type === "StockIn" || type === "StockOut") {
+        await createHandEntry({
+          route: stockRoutes[type],
+          idempotencyKey,
+          body: {
+            accountId,
+            instrumentId,
+            quantity: Number(quantity),
+            ...(type === "StockIn" ? { cost: Number(cost) } : {}),
+            ...booking,
+            memo: null,
+            reference: null,
+          },
+        }).unwrap();
+      } else {
+        await createHandEntry({
+          route: shareChangeRoutes[type as keyof typeof shareChangeRoutes],
+          idempotencyKey,
+          body: {
+            accountId,
+            instrumentId,
+            quantity: Number(quantity),
+            ...booking,
+            memo: null,
+            reference: null,
           },
         }).unwrap();
       }
@@ -497,13 +536,13 @@ export function CreateTransactionPage() {
                   <>
                     <TextField
                       id="transaction-amount"
-                      label={type === "Interest"
-                        ? `${taxedInterest ? "Gross interest" : "Amount"} (${accountCurrency ?? ""})`
-                        : "Amount"}
+                      label={`${type === "Interest" && taxedInterest ? "Gross interest" : "Amount"} (${accountCurrency ?? ""})`}
                       value={amount}
                       onChange={(event) => setAmount(event.target.value)}
+                      aria-describedby={amountErrors.length > 0 ? "transaction-amount-error" : undefined}
                       required
                     />
+                    <FieldError id="transaction-amount-error" messages={amountErrors} />
                     {type === "Interest" ? (
                       <>
                         <TaxRowsInput

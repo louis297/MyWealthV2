@@ -19,20 +19,10 @@ public class AccountCashBalanceTests : TestBase
         before.GetProperty("cashBalance").GetDecimal().ShouldBe(0m);
         before.TryGetProperty("balance", out _).ShouldBeFalse();
 
-        (await TransactionHttp.Send(HttpMethod.Post, "/transactions", tokens.AccessToken, new
-        {
-            accountId,
-            type = "TransferIn",
-            amount = 100.00m,
-            bookedAt = "2026-09-24T09:00:00Z"
-        }, Guid.NewGuid())).StatusCode.ShouldBe(HttpStatusCode.Created);
-        (await TransactionHttp.Send(HttpMethod.Post, "/transactions", tokens.AccessToken, new
-        {
-            accountId,
-            type = "TransferOut",
-            amount = -25.00m,
-            bookedAt = "2026-09-24T10:00:00Z"
-        }, Guid.NewGuid())).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await HandEntryHttp.PostAsync(tokens.AccessToken, HandEntryHttp.TransferIn(accountId, 100.00m, "2026-09-24T09:00:00Z")))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await HandEntryHttp.PostAsync(tokens.AccessToken, HandEntryHttp.TransferOut(accountId, 25.00m, "2026-09-24T10:00:00Z")))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var after = await ReadAccount(tokens.AccessToken, accountId);
         after.GetProperty("cashBalance").GetDecimal().ShouldBe(75.00m);
@@ -50,13 +40,8 @@ public class AccountCashBalanceTests : TestBase
     {
         var (tenant, _, customer, tokens) = await AccountHttp.SignInAdviser();
         var accountId = await OpenAccountAsync(tokens.AccessToken, customer.PublicId);
-        (await TransactionHttp.Send(HttpMethod.Post, "/transactions", tokens.AccessToken, new
-        {
-            accountId,
-            type = "TransferIn",
-            amount = 40.00m,
-            bookedAt = "2026-09-24T09:00:00Z"
-        }, Guid.NewGuid())).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await HandEntryHttp.PostAsync(tokens.AccessToken, HandEntryHttp.TransferIn(accountId, 40.00m, "2026-09-24T09:00:00Z")))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var anonymous = await AccountHttp.Send(HttpMethod.Get, $"/accounts/{accountId}/cash-balance", accessToken: null);
         anonymous.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);

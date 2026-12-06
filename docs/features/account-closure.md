@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-22
-last_updated: 2026-12-02
+last_updated: 2026-12-06
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -37,6 +37,7 @@ related:
   - dividends.md
   - adjustment-review.md
   - advisory-fee-at-closure.md
+  - transaction-create-routes.md
 ---
 
 # Account closure
@@ -170,7 +171,7 @@ The rule that distinguishes this slice: a Custodial account closes only through 
 | ID | Rule |
 | --- | --- |
 | R11 | **Closing.** An Account is **closing** while it has a closure `InProgress`. Only R8 makes one; a closure without a payout is never `InProgress`. A closing account is not accrued. When the closure ends with its withdrawal, the next interest run accrues the days in between; when it completes, the account is Closed and earns nothing more. The day of the request and the days the payout is on its way earn no interest. A closing account is not accrued for the advisory fee either ([advisory-fee-accrual.md](advisory-fee-accrual.md) R18); when the closure ends with its withdrawal, the next advisory fee run accrues the days in between. A closing account is not billed and nothing is collected from it (advisory-fee-collection R21); after a cancel the next run takes it up. A closing account owes no advisory fee: a closure with a payout left nothing unpaid ([advisory-fee-at-closure.md](advisory-fee-at-closure.md) R10). |
-| R12 | **No new hand activity.** On a closing account each of these is refused → 400 with the message `This account is being closed and accepts no new activity.` under the empty `errors` key (where posting R6 puts the Closed-account message), for every caller: `POST /transactions` (any type); `POST /transactions/transfer`, `POST /transactions/fx` and `POST /transactions/fx/quote` with the account on either side; `POST /transactions/adjustment`; `POST /transactions/{id}/reverse` of a Transaction with a leg on the account; `POST /withdrawals` for the account; `POST /statement-lines/{id}/match` to the account and `POST /statement-lines/{id}/unmatch` of a deposit on it. The check runs under the Account lock directly after the Closed-account check, so it comes before the manual entry matrix (custody-modes R6) and every later check. No idempotency record is written. The routes a closing account refuses also include `POST /orders` and `POST /orders/preview` (orders R7), `POST /in-kind-transfers`, and `POST /adjustment-requests`, which took the place of `POST /transactions/adjustment`; the approval of a request checks the same, but no open request can be left on a closing account (R5). |
+| R12 | **No new hand activity.** On a closing account each of these is refused → 400 with the message `This account is being closed and accepts no new activity.` under the empty `errors` key (where posting R6 puts the Closed-account message), for every caller: each create route of [transaction-create-routes.md](transaction-create-routes.md) (step 8 of R4 there); `POST /transactions/transfer`, `POST /transactions/fx` and `POST /transactions/fx/quote` with the account on either side; `POST /transactions/adjustment`; `POST /transactions/{id}/reverse` of a Transaction with a leg on the account; `POST /withdrawals` for the account; `POST /statement-lines/{id}/match` to the account and `POST /statement-lines/{id}/unmatch` of a deposit on it. The check runs under the Account lock directly after the Closed-account check, so it comes before the manual entry matrix (custody-modes R6) and every later check. No idempotency record is written. The routes a closing account refuses also include `POST /orders` and `POST /orders/preview` (orders R7), `POST /in-kind-transfers`, and `POST /adjustment-requests`, which took the place of `POST /transactions/adjustment`; the approval of a request checks the same, but no open request can be left on a closing account (R5). |
 | R13 | **Portfolios.** Assigning a portfolio to a closing account → 400 `account_not_eligible` with the message `Only an open Custodial account that is not being closed can be assigned a portfolio.` (custody-modes R14). A closing account has no Active assignment (R5), so no rebalance reaches it. |
 | R14 | **Receipts wait in suspense.** A credit line that deposit matching would post to a closing account (deposit-matching R15–R20) becomes `Unmatched` with the new reason `AccountClosing`, checked directly after `AccountClosed` in the order of deposit-matching R18; nothing is posted. A returned payout of an earlier withdrawal of a closing account (withdrawals R42) becomes `Unmatched` with `AccountClosing` too. The TenantAdmin returns such a line to the payer (bank-returns), or matches it by hand once the closure has ended (to an Account that is Open again; a Closed one needs a reopen first). |
 | R15 | **Flows that lower cash: unchanged.** They keep available cash `≥ 0` (withdrawals R36). A closing account's available cash is its remainder, so a recall of one of its receipts is not covered and waits in suspense (bank-returns R3), as on any account whose cash is reserved for a withdrawal. |
@@ -197,7 +198,7 @@ The rule that distinguishes this slice: a Custodial account closes only through 
 | ID | Rule |
 | --- | --- |
 | R22 | **`POST /accounts/{id}/close` on a Custodial account.** On an Open Custodial account → 400 with the message `A Custodial account is closed with an account closure.` under the empty `errors` key, for every caller, SystemAdmin included. An already Closed account → 204, as accounts R12. External accounts unchanged (accounts R16, posting R12). |
-| R23 | **Hand `CloseOut` refused on a Custodial account.** The manual entry matrix cell `CloseOut` / Custodial becomes **refused** for every amount: `POST /transactions` → 400 `errors.Type` with the message `The remainder of a Custodial account is written off by its account closure. Request an account closure.`, for every caller. This replaces withdrawals R46. External accounts unchanged. A `CloseOut` entered by hand before this slice keeps source `Manual` and can still be reversed by hand on an Open account. |
+| R23 | **Hand `CloseOut` refused on a Custodial account.** The manual entry matrix cell `CloseOut` / Custodial becomes **refused** for every amount: `POST /transactions/close-out` → 400 `errors.AccountId` (transaction-create-routes R5) with the message `The remainder of a Custodial account is written off by its account closure. Request an account closure.`, for every caller. This replaces withdrawals R46. External accounts unchanged. A `CloseOut` entered by hand before this slice keeps source `Manual` and can still be reversed by hand on an Open account. |
 | R24 | **Source kind.** `AccountClosure = 5`, with the closure's PublicId as source id (required). Not hand-reversible (transaction-source R12, R13): `POST /transactions/{id}/reverse` of a write-off → 400. |
 
 ### 4.6 Reads
@@ -296,13 +297,13 @@ Recorded in [database-design.md](../database-design.md) §9, §11.3, §11.4, §1
 | Command | `RequestAccountClosure` (new) | R1–R10; `Idempotency-Key`; under the Account lock; the interest step and the advisory fee step (advisory-fee-at-closure R2–R7); creates the withdrawal (R8) or closes at once (R9) |
 | Query | `GetAccountClosures`, `GetAccountClosureById` (new) | R1, R25, R26 |
 | Service | `AccountClosing` (new, Application) | `IsClosingAsync(accountId)` under the lock; the R12 refusal |
-| Command | `CreateTransaction`, `CreateInternalTransfer`, `CreateFxConversion`, `CreateAdjustment`, `ReverseTransaction`, `RequestWithdrawal`, `MatchStatementLine`, `UnmatchStatementLine` | R12 |
+| Command | The create commands of [transaction-create-routes.md](transaction-create-routes.md) §7 (through `HandEntry`), `CreateInternalTransfer`, `CreateFxConversion`, `CreateAdjustment`, `ReverseTransaction`, `RequestWithdrawal`, `MatchStatementLine`, `UnmatchStatementLine` | R12 |
 | Query | `GetFxConversionQuote` | R12 |
 | Command | `AssignPortfolio` | R13 |
 | Service | `ProcessStatementLines` (existing) | R14 (`AccountClosing`); R17–R19 after a closure's payout |
 | Command / Service | `RejectWithdrawal`, `CancelWithdrawal`, `SendBankPayments` (existing) | R20: end the closure in the same transaction |
 | Command | `CloseAccount` (existing) | R22 |
-| Command | `CreateTransaction` | R23 (`CustodyRules`) |
+| Command | `CreateCashEntry` ([transaction-create-routes.md](transaction-create-routes.md) §7) | R23 (`CustodyRules`) |
 | Query | `GetAccounts`, `GetAccountById` | Map `closure` (R27) |
 | Query | `GetWithdrawals`, `GetWithdrawalById` | Map `accountClosureId` (R28) |
 | Query | `GetTransactions`, `GetTransactionById` | Source kind `AccountClosure` (R29) |
@@ -328,7 +329,8 @@ Where each rule lives:
 | POST | `/accounts/{accountId}/closures` | `account-closures.request` | 201 `{ id }`; body may have `waiveAdvisoryFee` | 400 / 401 / 403 / 404 / 409 |
 | GET | `/accounts`, `/accounts/{id}` | unchanged | item has `closure` | — |
 | POST | `/accounts/{id}/close` | unchanged | — | adds 400 on an Open Custodial account (R22) |
-| POST | `/transactions` | unchanged | — | adds 400 `errors.Type` for any `CloseOut` on Custodial (R23); R12 |
+| POST | `/transactions/close-out` | unchanged | — | 400 `errors.AccountId` on a Custodial account (R23); R12 |
+| POST | The other create routes of [transaction-create-routes.md](transaction-create-routes.md) | unchanged | — | R12 |
 | POST | `/transactions/transfer`, `/transactions/fx`, `/transactions/fx/quote`, `/transactions/adjustment`, `/transactions/{id}/reverse`, `/withdrawals`, `/statement-lines/{id}/match`, `/statement-lines/{id}/unmatch` | unchanged | — | R12 |
 | POST | `/accounts/{id}/portfolio` (assign, portfolios §8) | unchanged | — | R13 |
 | GET | `/withdrawals`, `/withdrawals/{id}` | unchanged | item has `accountClosureId` | — |
@@ -420,7 +422,7 @@ All refusals are ordinary validation (400 with `errors`, no problem `code`) exce
 | A hand write on a closing account | 400 (R12) |
 | Assigning a portfolio to a closing account | 400 `account_not_eligible` |
 | `POST /accounts/{id}/close` on an Open Custodial account | 400 (R22) |
-| Hand `CloseOut` on a Custodial account | 400 `errors.Type` |
+| Hand `CloseOut` on a Custodial account | 400 `errors.AccountId` on `POST /transactions/close-out` |
 | Hand reverse of a write-off | 400 (transaction-source R13) |
 | Unknown `status` on the list | 400 `errors.Status` |
 
@@ -536,3 +538,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | R2: `waiveAdvisoryFee`. R5: the refusal for an unpaid advisory fee is removed. R7: the advisory fee step after the interest, and `S` after the fee. R9, R10, R25: a closure that waives completes at once; the two amounts. R11, R17, R20: a closing account owes nothing, no fee step at completion, a cancelled closure keeps the fee. §2 Out and "Still open": the final advisory fee is that spec |
 | 2026-12-02 | [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | §9: D54 and D55 with the advisory fee of a closure |
 | 2026-12-02 | [customer-portal-advisory-fees.md](../customer-portal/customer-portal-advisory-fees.md) | §9: C26 with the advisory fee of a closure; the Customer Portal reads the closure item |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R12: the create routes under `/transactions` refuse a closing account. R23, §7, §8: a hand `CloseOut` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/close-out` |

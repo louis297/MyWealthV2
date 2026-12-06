@@ -142,8 +142,7 @@ public class OrderReservationTests : TestBase
     {
         var world = await OrderWorld.CreateAsync();
         var external = await CustodialHttp.OpenExternalAsync(world.TenantAdmin, world.Customer.PublicId);
-        var stockIn = CustodialHttp.Trade(external, "StockIn", world.InstrumentId, 7m).WithBookedAt();
-        stockIn["security"] = new[] { new { instrumentId = world.InstrumentId, quantity = 7m, cost = 700m } };
+        var stockIn = Transactions.HandEntryHttp.StockIn(external, world.InstrumentId, 7m, 700m, "2026-10-11T10:00:00Z");
         (await CustodialHttp.PostAsync(world.TenantAdmin, stockIn)).StatusCode.ShouldBe(HttpStatusCode.Created);
 
         var holding = (await ReadAsync(world.TenantAdmin, $"/accounts/{external}/holdings")).GetProperty("items").EnumerateArray().Single();

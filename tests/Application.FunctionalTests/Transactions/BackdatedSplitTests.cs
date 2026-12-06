@@ -114,12 +114,8 @@ public class BackdatedSplitTests : TestBase
         (await HoldingAsync(world.AccountId, world.InstrumentId)).ShouldBe((130m, 1625m));
     }
 
-    private static Dictionary<string, object?> Stated(SplitWorld world, string type, decimal newTotal, string bookedAt)
-    {
-        var body = Split(world.AccountId, world.InstrumentId, newTotal, bookedAt);
-        body["type"] = type;
-        return body;
-    }
+    private static HandEntryBody Stated(SplitWorld world, string type, decimal newTotal, string bookedAt) =>
+        HandEntryHttp.Security(world.AccountId, type, world.InstrumentId, newTotal, bookedAt: bookedAt);
 
     /// <summary>Example 5 of §1.1: F4 with W1…W3, in the order of the dates.</summary>
     private static async Task<SplitWorld> Example5Async()

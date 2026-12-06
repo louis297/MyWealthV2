@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-29
-last_updated: 2026-11-30
+last_updated: 2026-12-06
 related:
   - ../roadmaps/ledger-replay-roadmap.md
   - ../adr/0022-derived-cost-restated-in-place.md
@@ -34,6 +34,7 @@ related:
   - ../glossary.md
   - period-close.md
   - outside-date-booking.md
+  - transaction-create-routes.md
 ---
 
 # Backdated entries on External accounts
@@ -44,7 +45,7 @@ On an External account the caller sets `bookedAt` (custody-modes R11). Today suc
 
 This slice closes that. A **backdated entry** is a hand entry on an External account that is booked before activity already posted on its holding or on the cash of its Account. Every hand entry on an External account gets an **entry check**: it is placed in the order of the dates, and it is accepted only when no cash balance and no quantity is below 0 from its own place on. A `Sell`, a `StockOut` and a `Split` take their figures from the holding as it stood at their own place, not from the `Holdings` row. An entry with a security leg ends with a ledger replay of its holding in the same database transaction. From then on the cost of an External holding follows the dates.
 
-New: script `0065_ledger_replay_causes.sql` (one column and three CHECKs on `LedgerReplays`); Domain members `HoldingWalk.PositionAt` and `CashWalkResult.FirstBelowZeroFrom`, the value `HoldingPosition`, two values of `LedgerReplayCause` and `LedgerReplay.CauseTransactionId`; two fields on the Transaction item and one on the ledger replay item. Changed: the handlers of `POST /transactions`, `/transactions/transfer`, `/transactions/fx`, `/transactions/dividend` and `/transactions/{id}/reverse`, and the cash reading of the ledger check on External accounts. No route, permission, problem code, domain event, `TransactionType`, port, job or setting. No posted row is changed by a script.
+New: script `0065_ledger_replay_causes.sql` (one column and three CHECKs on `LedgerReplays`); Domain members `HoldingWalk.PositionAt` and `CashWalkResult.FirstBelowZeroFrom`, the value `HoldingPosition`, two values of `LedgerReplayCause` and `LedgerReplay.CauseTransactionId`; two fields on the Transaction item and one on the ledger replay item. Changed: the handlers of `POST /transactions` (since 2026-12-06 the create routes of [transaction-create-routes.md](transaction-create-routes.md)), `/transactions/transfer`, `/transactions/fx`, `/transactions/dividend` and `/transactions/{id}/reverse`, and the cash reading of the ledger check on External accounts. No route, permission, problem code, domain event, `TransactionType`, port, job or setting. No posted row is changed by a script.
 
 **Status is `accepted` (2026-11-29).** The eighteen points of §11 were confirmed on 2026-11-29, every one as recommended. They are written into the rules. The changes to the docs listed in §12 were made when it was accepted. It is a build contract. Landed 2026-11-29.
 
@@ -195,8 +196,8 @@ What the examples show:
 
 - Domain: `HoldingWalk.PositionAt` with `HoldingPosition`; `CashWalkResult.FirstBelowZeroFrom`; `LedgerReplayCause.Entry` and `LedgerReplayCause.Reversal`; `LedgerReplay.CauseTransactionId`
 - Database: script `0065_ledger_replay_causes.sql`
-- Application: the entry check and the ledger replay in `CreateTransaction`, `CreateInternalTransfer`, `CreateFxConversion` and `CreateDividend`; the ledger replay in `ReverseTransaction`; `LedgerReplays.ReplayHoldingAsync` takes the Transaction that causes it; the cash reading of `LedgerChecks` on External accounts
-- HTTP: no route. New 400s on the four create routes; two fields on the Transaction item; one field on the ledger replay item
+- Application: the entry check and the ledger replay in the steps the create commands of transaction-create-routes share (`HandEntry`), `CreateInternalTransfer`, `CreateFxConversion` and `CreateDividend`; the ledger replay in `ReverseTransaction`; `LedgerReplays.ReplayHoldingAsync` takes the Transaction that causes it; the cash reading of `LedgerChecks` on External accounts
+- HTTP: no route. New 400s on the create routes under `/transactions`; two fields on the Transaction item; one field on the ledger replay item
 - Adviser Portal: the label of the split form and two lines on the Transaction page (§9)
 - Tests listed in §10
 
@@ -238,7 +239,7 @@ What the examples show:
 | ID | Rule |
 | --- | --- |
 | R1 | **Access.** No route, policy or permission is added. The create routes and reverse keep every rule of the specs that own them (posting R1–R7, R21–R24; leg-accounts R6–R8; custody-modes R5–R11). The checks of this spec run in the handler, inside the database transaction, after every leg account is locked (leg-accounts R11) and after the checks that exist today. An Account the caller cannot see is still 404. |
-| R2 | **Which writes.** The entry check covers every hand entry on an External account: `POST /transactions`, `POST /transactions/transfer`, `POST /transactions/fx` and `POST /transactions/dividend`. These are the create routes on which the caller sets `bookedAt` (custody-modes R11). It applies to every caller, a SystemAdmin too, and to every entry, backdated or not: for an entry with nothing booked after it, the check is the check of now (R8, R13). |
+| R2 | **Which writes.** The entry check covers every hand entry on an External account: the 13 create routes of [transaction-create-routes.md](transaction-create-routes.md) (`POST /transactions/transfer-in` and the others, R4 there), `POST /transactions/transfer`, `POST /transactions/fx` and `POST /transactions/dividend`. These are the create routes on which the caller sets `bookedAt` (custody-modes R11). It applies to every caller, a SystemAdmin too, and to every entry, backdated or not: for an entry with nothing booked after it, the check is the check of now (R8, R13). |
 | R3 | **Not covered.** A write on a Custodial account is not checked along a walk and causes no ledger replay: the server sets its `bookedAt` after the Account lock (custody-modes R10, R12), and posting R9 and holdings R13 hold for it as they are. The `Transaction` factories do not change and do not run the check: the seeds and the platform-side flows build Transactions directly (custody-modes R7, R13), as in [ledger-write-guards](../fixes/ledger-write-guards.md) Decision 7. Since [outside-date-booking](outside-date-booking.md) (accepted 2026-11-30) one case is covered on a Custodial account: a flow's Transaction booked on its outside date is checked along the cash as booked and the walk of its holding before it is placed, and a fill or an in-kind transfer booked there ends with a ledger replay of its holding (its R16–R22). |
 | R4 | **The place of an entry.** The order is that of the walks (ledger-check R4): `bookedAt`, then the internal Transaction id. A new Transaction gets the highest id. So an entry falls after every posted Transaction with the same or an earlier `bookedAt`, and before every posted Transaction with a later one. Of two entries of one instant, the one written later falls later. To fund an entry of the same instant, an earlier entry must be written first or dated earlier. |
 | R5 | **Backdated entry.** An entry is **backdated** on a holding, or on the cash of an Account, when a Transaction that the walk counts there is booked later than it. How far back an entry is dated is bounded only by the close date of its Tenant: a `bookedAt` in the closed period → 400 `errors.BookedAt` ([period-close](period-close.md) R14, accepted 2026-11-30). An entry dated before its Account was created on the platform is accepted: an External account records an account held elsewhere, which can be older than its record here. `bookedAt` keeps the rules of posting R24. |
@@ -395,7 +396,7 @@ The names of new helpers are working names; the landing notes fix them.
 
 | Kind | Name | Change |
 | --- | --- | --- |
-| Command | `CreateTransaction` | On an External account: the position at the entry's place for a `Sell`, a `StockOut`, a `Split`, a `Bonus` and a `Scrip`, in place of the `Holdings` row (R12–R14); R16 and R17 before the factory is called; after the save, the ledger replay of R18–R21 in place of `HoldingProjection.SyncAsync`; then the cash check (R6–R9) beside the check of now |
+| Command | The create commands of [transaction-create-routes.md](transaction-create-routes.md) §7, in the steps they share (`HandEntry`) | On an External account: the position at the entry's place for a `Sell`, a `StockOut`, a `Split`, a `Bonus` and a `Scrip`, in place of the `Holdings` row (R12–R14); R16 and R17 before the factory is called; after the save, the ledger replay of R18–R21 in place of `HoldingProjection.SyncAsync`; then the cash check (R6–R9) beside the check of now |
 | Command | `CreateInternalTransfer`, `CreateFxConversion` | Between two External accounts: the cash check on the from Account (R10) |
 | Command | `CreateDividend` | No check can refuse it (R7). A test proves that a backdated dividend is accepted and changes no other row |
 | Command | `ReverseTransaction` | On an External account, for an original with a security leg: after the save, the ledger replay of R25 in place of `HoldingProjection.SyncAsync`; on `Fault` or `Unbalanced` the row is written as today (R26) |
@@ -440,16 +441,15 @@ No route is added. Rules of this spec on existing routes:
 
 ### 8.1 Bodies
 
-The create bodies do not change. The entry T5 of example 1:
+This spec does not change the create bodies; they are those of [transaction-create-routes.md](transaction-create-routes.md) §8.1. The entry T5 of example 1, `POST /transactions/buy`:
 
 ```json
 {
   "accountId": "<F1 publicId>",
-  "type": "Buy",
-  "bookedAt": "2026-03-05T01:00:00Z",
-  "security": [
-    { "instrumentId": "<EEE publicId>", "quantity": 100, "price": 16.00 }
-  ]
+  "instrumentId": "<EEE publicId>",
+  "quantity": 100,
+  "price": 16.00,
+  "bookedAt": "2026-03-05T01:00:00Z"
 }
 ```
 
@@ -587,7 +587,7 @@ No new ADR. [ADR 0022](../adr/0022-derived-cost-restated-in-place.md) already sa
 
 | Item | Lock |
 | --- | --- |
-| Covered | Every hand entry on an External account, on the four create routes. Custodial writes, flows and seeds are not |
+| Covered | Every hand entry on an External account, on the create routes under `/transactions`. Custodial writes, flows and seeds are not |
 | Place | `bookedAt`, then the internal Transaction id; a new entry falls after every posted Transaction of its instant |
 | Cash check | The walk of the Account with reversed pairs left out; only an entry that takes cash; no balance below 0 from its own step on |
 | Position | The holding walk cut at the entry's place. A `Sell` and a `StockOut` take their quantity test and their release from it; a `Split`, `Bonus` or `Scrip` its change of quantity |
@@ -690,3 +690,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-11-30 | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md) | R30, R31: the ledger replay records are read by a SystemAdmin and by a TenantAdmin of the Tenant. The two fields of the Transaction item do not change |
 | 2026-11-30 | [adviser-portal-ledger-check.md](../adviser-portal/adviser-portal-ledger-check.md) | §9: a TenantAdmin gets a link from a restated leg to the records of its holding |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R2, §2, §7, §11: the create routes under `/transactions` in place of `POST /transactions` and "the four create routes" |

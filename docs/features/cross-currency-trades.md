@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-10
-last_updated: 2026-11-26
+last_updated: 2026-12-06
 related:
   - fx-conversions.md
   - buy-sell.md
@@ -17,6 +17,7 @@ related:
   - ../future-plans.md
   - ../glossary.md
   - external-caller-numbers.md
+  - transaction-create-routes.md
 ---
 
 # Cross-currency trades
@@ -46,7 +47,7 @@ A manual trade that adds a holding must be in the Account's currency; to buy a U
 
 - Application: currency check on manual `Buy`, `StockIn`, `OpeningHoldings`; FX detail on every `Buy` / `Sell` whose cash leg uses FX (manual or rebalance); staleness limit on that FX; cash-leg rounding to the Account currency's `DecimalPlaces`
 - Domain: `Buy` / `Sell` factories take an optional `AppliedFxRate`; `Reverse` already copies the FX detail ([fx-conversions.md](fx-conversions.md) §5)
-- HTTP: item `fx` filled for `Buy` / `Sell` with FX; new 400 cases on `POST /transactions`
+- HTTP: item `fx` filled for `Buy` / `Sell` with FX; new 400 cases on the create routes of R2
 - Portfolios: rebalance writes the FX detail; new failure code `stale_fx`; R18 unchanged
 - Adviser Portal: instrument picker eligibility; assign confirmation lists the holdings that will be sold
 - Tests listed in §10
@@ -77,7 +78,7 @@ A manual trade that adds a holding must be in the Account's currency; to buy a U
 | ID | Rule |
 | --- | --- |
 | R1 | **Currency mismatch** means the instrument's `QuoteCurrency` differs from the security leg Account's `Currency`. Both are immutable (instruments R8, accounts R9), so the answer does not change over time. |
-| R2 | **Manual adds.** On `POST /transactions`, `Buy`, `StockIn` and `OpeningHoldings` with a currency mismatch → 400. The message names both currencies and points to `POST /transactions/fx`. |
+| R2 | **Manual adds.** On `POST /transactions/buy`, `/stock-in` and `/opening-holdings` ([transaction-create-routes.md](transaction-create-routes.md) R2), a currency mismatch → 400. The message names both currencies and points to `POST /transactions/fx`. |
 | R3 | **Manual Sell.** `Sell` with a currency mismatch is allowed. The cash leg uses buy-sell R12 (`IFxRate` quote → Account currency). |
 | R4 | **Unaffected types.** `StockOut`, `Split`, `Bonus`, `Scrip` have no cash leg and do not add a new holding; no currency check. |
 | R5 | **Rebalance.** Rebalance-generated `Buy` / `Sell` keep portfolios R10: a mismatch is allowed and the cash leg converts quote → Account currency. R2 applies only to the HTTP create path; rebalance calls the Domain factories directly. |
@@ -117,7 +118,7 @@ None. `TransactionFxDetails` comes from `0026_fx_conversions.sql` ([fx-conversio
 
 | Kind | Name | Change |
 | --- | --- | --- |
-| Command | `CreateTransaction` | R2 for `Buy` / `StockIn` / `OpeningHoldings`; R3, R7, R8, R9 for `Buy` / `Sell` |
+| Command | `CreateTrade`, `CreateStockMovement`, `CreateOpeningHoldings` ([transaction-create-routes.md](transaction-create-routes.md) §7) | R2 for `Buy` / `StockIn` / `OpeningHoldings`; R3, R7, R8, R9 for `Buy` / `Sell` |
 | Command | `RebalanceAccount` | R5, R7, R8 (`stale_fx`), R9 |
 | Command | `ReverseTransaction` | R10 |
 | Query | `GetTransactions` / `GetTransactionById` | `fx` filled for `Buy` / `Sell` with an FX detail |
@@ -126,7 +127,7 @@ None. `TransactionFxDetails` comes from `0026_fx_conversions.sql` ([fx-conversio
 
 ## 8. API
 
-No new route. `POST /transactions` gains the 400 of R2 and the staleness 400 of R8. The item's `fx` object (fx-conversions R22) is filled for `Buy` / `Sell` with FX:
+No new route. The create routes of R2 gain its 400, and `POST /transactions/sell` the staleness 400 of R8. The item's `fx` object (fx-conversions R22) is filled for `Buy` / `Sell` with FX:
 
 ```json
 {

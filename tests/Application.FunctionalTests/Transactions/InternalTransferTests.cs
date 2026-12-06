@@ -252,13 +252,8 @@ public class InternalTransferTests : TestBase
         var world = await LegAccountsFixture.CreateAsync();
         await FundAsync(world, world.NedAccountId, 100m);
         var key = Guid.NewGuid();
-        (await TransactionHttp.Send(HttpMethod.Post, "/transactions", world.TenantAdmin.AccessToken, new
-            {
-                accountId = world.NedAccountId,
-                type = "TransferIn",
-                amount = 10m,
-                bookedAt = BookedAt
-            }, key))
+        (await HandEntryHttp.PostAsync(
+                world.TenantAdmin.AccessToken, HandEntryHttp.TransferIn(world.NedAccountId, 10m, BookedAt), key))
             .StatusCode.ShouldBe(HttpStatusCode.Created);
 
         (await PostAsync(world.TenantAdmin.AccessToken, Body(world.NedAccountId, world.NoraAccountId, 10m), key))

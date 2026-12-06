@@ -136,13 +136,8 @@ public class GetAccountHoldingsTests : TestBase
     }
 
     private static Task<HttpResponseMessage> PostOpeningAsync(string accessToken, Guid accountId, object security) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type = "OpeningHoldings",
-            bookedAt = BookedAt,
-            security
-        }, Guid.NewGuid());
+        Transactions.HandEntryHttp.PostAsync(
+            accessToken, Transactions.HandEntryHttp.OpeningHoldingsBody(accountId, security, BookedAt));
 
     private static async Task<Guid> HoldingPublicIdAsync(Guid accountPublicId, Guid instrumentPublicId)
     {

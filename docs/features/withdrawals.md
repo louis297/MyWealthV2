@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-20
-last_updated: 2026-12-02
+last_updated: 2026-12-06
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -41,6 +41,7 @@ related:
   - adjustment-review.md
   - period-close.md
   - outside-date-booking.md
+  - transaction-create-routes.md
 ---
 
 # Nominated bank accounts and withdrawals
@@ -273,7 +274,7 @@ Amendment to [deposit-matching.md](deposit-matching.md) R10, R13, R14 and the li
 
 | ID | Rule |
 | --- | --- |
-| R45 | **Hand `TransferOut` refused on a Custodial account.** The manual entry matrix cell `TransferOut` / Custodial becomes **refused**: `POST /transactions` → 400 `errors.Type` with the message `Withdrawals from a Custodial account are paid to the customer's nominated bank account. Request a withdrawal.`, for every caller, SystemAdmin included. External accounts unchanged. A `TransferOut` entered by hand before this slice keeps source `Manual` and can still be reversed by hand. |
+| R45 | **Hand `TransferOut` refused on a Custodial account.** The manual entry matrix cell `TransferOut` / Custodial becomes **refused**: `POST /transactions/transfer-out` → 400 `errors.AccountId` (transaction-create-routes R5) with the message `Withdrawals from a Custodial account are paid to the customer's nominated bank account. Request a withdrawal.`, for every caller, SystemAdmin included. External accounts unchanged. A `TransferOut` entered by hand before this slice keeps source `Manual` and can still be reversed by hand. |
 | R46 | Removed 2026-11-22 (account-closure R23): a hand `CloseOut` of a remainder below the minor unit. A hand `CloseOut` on a Custodial account is refused for every amount; the remainder is written off by the account closure. |
 | R47 | **Same Customer on Custodial transfers (roadmap D14).** `POST /transactions/transfer` between two Custodial accounts of two different Customers → 400 `errors.ToAccountId` with the message `Cash can be transferred between Custodial accounts of the same customer only.` Without it, cash could reach another Customer's account and leave through that Customer's own verified bank account, around the review of a third-party payment (roadmap X4). External accounts unchanged. Existing transfers stay and can still be reversed. |
 
@@ -434,7 +435,8 @@ Update [database-design.md](../database-design.md) §9, §11.4, §11.9 and §15,
 | Service | `PullBankStatements` (existing) | Stores the three new fields (R38) |
 | Service | `ProcessStatementLines` (existing) | Payouts and returned payouts (R39–R42) |
 | Service | `AccountCash` (new, Application) | `SumAsync`, `ReservedAsync`, `AvailableAsync` for one Account under its lock; replaces the direct `TransactionCash.SumAsync` checks of R36 |
-| Command | `CreateTransaction`, `CreateInternalTransfer`, `CreateFxConversion`, `CreateAdjustment`, `ReverseTransaction`, `RebalanceAccount`, `UnmatchStatementLine` | R36, R37 (Custodial); `CreateTransaction` R45, R46; `CreateInternalTransfer` R47 |
+| Command | `CreateInternalTransfer`, `CreateFxConversion`, `CreateAdjustment`, `ReverseTransaction`, `RebalanceAccount`, `UnmatchStatementLine` | R36, R37 (Custodial); `CreateInternalTransfer` R47 |
+| Command | `CreateCashEntry` ([transaction-create-routes.md](transaction-create-routes.md) §7) | R45. A Custodial account is refused before any cash is read, so R36 and R37 are not reached there (transaction-create-routes R10) |
 | Query | `GetAccounts`, `GetAccountById`, `GetAccountCashBalance` | Map `reservedCash` and `availableCash` (R35) |
 | Query | `GetTransactions`, `GetTransactionById` | Map `payment` (R41) and source kind `Payment` |
 | Query | `GetStatementLines`, `GetStatementLineById` | R44 |
@@ -469,7 +471,7 @@ Where each rule lives:
 | POST | `/withdrawals/{id}/reject` | `withdrawals.approve` | 204 | 400 / 401 / 403 / 404 / 409 |
 | POST | `/withdrawals/{id}/cancel` | `withdrawals.request` | 204 | 400 / 401 / 403 / 404 / 409 |
 | GET | `/accounts`, `/accounts/{id}`, `/accounts/{id}/cash-balance` | unchanged | item has `reservedCash`, `availableCash` | — |
-| POST | `/transactions` | unchanged | — | adds 400 `errors.Type` for `TransferOut` and a larger `CloseOut` on Custodial; R37 |
+| POST | `/transactions/transfer-out`, `/transactions/close-out` | unchanged | — | 400 `errors.AccountId` on a Custodial account (R45; account-closure R23) |
 | POST | `/transactions/transfer` | unchanged | — | adds 400 `errors.ToAccountId` (R47); R37 |
 | POST | `/transactions/fx`, `/transactions/adjustment`, `/transactions/{id}/reverse`, `/accounts/{id}/rebalance`, `/statement-lines/{id}/unmatch` | unchanged | — | R37 |
 | GET | `/transactions`, `/transactions/{id}` | unchanged | item has `payment`; `source.kind` may be `Payment` | — |
@@ -625,7 +627,7 @@ All refusals are ordinary validation (400 with `errors`, no problem `code`) exce
 | Disabled Customer | 400 `disabled` / `target=user` |
 | Missing `Idempotency-Key` on request / same key other body | 400 / 409 |
 | A Custodial write below reserved cash | 400 (R37) |
-| Hand `TransferOut`, or a `CloseOut` above the remainder, on a Custodial account | 400 `errors.Type` |
+| Hand `TransferOut` or `CloseOut` on a Custodial account | 400 `errors.AccountId` on its route |
 | Transfer between two Customers' Custodial accounts | 400 `errors.ToAccountId` |
 | Hand reverse of a payout or its Reversal | 400 (transaction-source R13) |
 | Unknown `direction` on `GET /statement-lines` | 400 `errors.Direction` |
@@ -770,3 +772,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R41: `bookedAt` of the payout by R11 there |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R21: the message with an unpaid fee. R35: the definition of available cash. R36: the writes that count the unpaid fee and those that do not. R37: the messages |
 | 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | R40: the withdrawal of a closure is the payout after the advisory fee (note) |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R45, §7, §8: a hand `TransferOut` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/transfer-out` |

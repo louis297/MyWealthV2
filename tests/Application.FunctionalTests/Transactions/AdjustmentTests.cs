@@ -238,14 +238,4 @@ public class AdjustmentTests : TestBase
         assignmentJson.RootElement.GetProperty("status").GetString().ShouldBe("Active");
     }
 
-    [Test]
-    public async Task CreateTransactionRoute_RefusesTheAdjustmentType()
-    {
-        var world = await AdjustmentWorld.CreateAsync();
-
-        var response = await PostAsync(world.Admin, Cash(world.AccountId, "Adjustment", 5m));
-
-        (await ErrorsAsync(response)).ShouldContainKey("Type");
-        (await TransactionCountAsync(world.AccountId)).ShouldBe(0);
-    }
 }

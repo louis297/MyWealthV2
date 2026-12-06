@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-09-25
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -44,11 +44,12 @@ related:
   - in-kind-transfers.md
   - dividends.md
   - period-close.md
+  - transaction-create-routes.md
 ---
 
 # Posting
 
-Write model for booked activity on `webapi`. The public name is **Transaction** (a business event). Accounting is **legs** on that same aggregate, assembled in the same command. This spec owns the aggregate, the `/transactions` routes, the cash types and their rules, reverse, the cash balance as a `SUM`, and the rule that an Account closes only at cash zero.
+Write model for booked activity on `webapi`. The public name is **Transaction** (a business event). Accounting is **legs** on that same aggregate, assembled in the same command. This spec owns the aggregate, the `/transactions` routes, the cash types and their rules, reverse, the cash balance as a `SUM`, and the rule that an Account closes only at cash zero. Each type a person enters by hand has its own create route; the routes, their bodies and the order of their checks are in [transaction-create-routes.md](transaction-create-routes.md).
 
 There is **no separate cash-ledger Feature Spec**: cash legs live here. There is **no capture `Transactions` row that is later copied into a `Journals` table.** Other specs add legs, types and details to the same aggregate; §5 names the spec that owns each type.
 
@@ -65,7 +66,7 @@ A TenantAdmin or Adviser records a **Transaction** against an **Open** Account o
 Two **layers**, one **step**:
 
 ```text
-POST /transactions
+POST /transactions/{type}   (one create route per type, transaction-create-routes R2)
   → insert Transaction (Posted) + its legs
   → same transaction: lock every leg account, SUM ≥ 0, Opening / CloseOut rules
   → raise TransactionPosted (no handler required)
@@ -93,7 +94,7 @@ Which types a person may enter by hand depends on the custody mode of the Accoun
 **In**
 
 - Domain: `Transaction` aggregate (header) + `TransactionCashLeg`; `TransactionType` enum
-- Application: `CreateTransaction`, `ReverseTransaction`, list / get, `GetAccountCashBalance`; the cash-zero guard in `CloseAccount`
+- Application: the create command of each family of types ([transaction-create-routes.md](transaction-create-routes.md) §7), `ReverseTransaction`, list / get, `GetAccountCashBalance`; the cash-zero guard in `CloseAccount`
 - Script `database/schema/0013_transactions.sql` + EF mapping; script `0018_transaction_reversed_by.sql`
 - Policies `transactions.read` / `transactions.create` (no update / delete policy)
 - `webapi` `/transactions` (root, not under `/users`)
@@ -151,10 +152,10 @@ Which types a person may enter by hand depends on the custody mode of the Accoun
 | R3 | Routes live at `/transactions`. Not under `/users`. Not nested under `/accounts/{id}` as the collection root (account filter is a query). |
 | R4 | TenantAdmin / Adviser: tenant = token `TenantId`. Create / list must **omit** `tenantId` (400 if present). Missing current tenant → 404. Current tenant disabled → 403 on every verb, reads included (identity-auth §4.5). SystemAdmin naming a disabled tenant on **create** → 400 `disabled` / `target=tenant`. |
 | R4a | SystemAdmin: create and list **require** `tenantId` (tenant PublicId). Omitted → 400. Unknown tenant → 404. Get / reverse use transaction PublicId only and may cross tenants. |
-| R5 | A Transaction belongs to the Accounts its legs book into, all in the header's tenant. The header has no `AccountId`; every leg has its own (leg-accounts R2, R3). On `POST /transactions` the body's `accountId` (Account PublicId) is the Account of every leg (leg-accounts R5). Missing / other-tenant / Adviser-unassigned Customer of a leg account → 404 for the whole command (leg-accounts R6). |
+| R5 | A Transaction belongs to the Accounts its legs book into, all in the header's tenant. The header has no `AccountId`; every leg has its own (leg-accounts R2, R3). On each create route of [transaction-create-routes.md](transaction-create-routes.md) the body's `accountId` (Account PublicId) is the Account of every leg (leg-accounts R5). Missing / other-tenant / Adviser-unassigned Customer of a leg account → 404 for the whole command (leg-accounts R6). |
 | R6 | Create or reverse while a leg account is **Closed** → 400 ordinary `errors` (leg-accounts R8). Reopen the account first. Close / reopen stay on `/accounts`. Directly after this check, a leg account that is **closing** (an account closure `InProgress`) → 400 with `This account is being closed and accepts no new activity.` under the empty `errors` key (account-closure R12). No idempotency record is written. |
 | R7 | Create or reverse while the Customer of a leg account is Disabled → 400 `disabled` / `target=user` (leg-accounts R8). List / get of existing rows still work. |
-| R8 | A cash amount is a signed book amount in the currency of the leg's Account only (leg-accounts R9). The body must not send a different currency. Store `decimal(18,4)` + `char(3)`. Application uses Domain `Money` for currency equality; direction lives on the signed decimal, not inside `Money`. The caller's `amount` has no more decimal places than the Account currency's `DecimalPlaces`, else 400 `errors.Amount`; `CloseOut` is exempt, because its amount must equal the current `SUM` ([ledger-write-guards](../fixes/ledger-write-guards.md)). |
+| R8 | A cash amount is a signed book amount in the currency of the leg's Account only (leg-accounts R9). The body must not send a different currency. Store `decimal(18,4)` + `char(3)`. Application uses Domain `Money` for currency equality; direction lives on the signed decimal, not inside `Money`. On `POST /transactions/transfer-out` and `/close-out` the caller sends `amount` above 0 and the server books the leg at minus it (transaction-create-routes R12, R21); the leg is still signed. The caller's `amount` has no more decimal places than the Account currency's `DecimalPlaces`, else 400 `errors.Amount`; `CloseOut` is exempt, because its amount must equal the current `SUM` ([ledger-write-guards](../fixes/ledger-write-guards.md)). |
 | R9 | After insert, the cash `SUM` of every leg account the command touched must be `≥ 0` (leg-accounts R10). No Credit account is opened. Violation → 400. Compute in the same command, with every leg account row locked (R22). No persisted balance column. On a Custodial account the test is stricter: every write that lowers cash must leave **available cash** `≥ 0`, the cash `SUM` minus the cash reserved for open withdrawals and live buy orders (withdrawals R36, R37; orders R39). The payout of a withdrawal is the one exception: it releases its own reservation. On an External account a hand entry that takes cash is also checked from its own step on: with the entry in its place in the order of `bookedAt`, then the id, no balance after its own step or a later one is below 0, with a reversed Transaction and its Reversal left out ([backdated-entries](backdated-entries.md) R6–R9). On a Custodial account a flow's entry booked on its outside date that takes cash is checked from its own step on, as booked, a reversed pair counted ([outside-date-booking](outside-date-booking.md) R16). On a Custodial account available cash is the cash balance minus reserved cash minus the unpaid advisory fee ([advisory-fee-collection.md](advisory-fee-collection.md) R16). |
 | R10 | Posted header and legs are not `UPDATE`d or `DELETE`d, **except** a single write of `ReversedByTransactionId` on the original when a Reversal is created. After that write the original is immutable again. Economic legs are never updated. Correction is a new transaction with `Type = Reversal` and `originalTransactionId` set. Schema scripts that back-fill a new column on existing rows (`0029`, `0035`) are one-time data writes, not corrections. A second named exception ([ADR 0022](../adr/0022-derived-cost-restated-in-place.md)): the cost of a releasing leg (the security leg of a `Sell` or a `StockOut` whose Transaction is not reversed) is derived, and a ledger replay restates it in place with a record ([ledger-replay.md](ledger-replay.md) R3, R4). It changes no other figure of a leg and no header. |
 | R11 | A Reversal targets a posted transaction. It has one opposite leg per original leg, each on that leg's Account; R6–R9 apply to every leg account, and there is no partial reverse (leg-accounts R12). Already reversed (`ReversedByTransactionId` is not null) → 400. One reversal per original. Reversal of a Reversal is out (`ReversedByTransactionId` on a Reversal stays null). A Transaction can be reversed whatever was posted after it, when the reverse check holds ([reverse-in-any-order](reverse-in-any-order.md) R4, R8–R16): the walk of each of its holdings without the pair has no fault, no later `Split`, `Bonus` or `Scrip` counted it, and on an External account a hand reverse that takes cash leaves no balance below 0 after the place of the original; else 400. The rule that only the latest security activity is reversed was replaced on 2026-11-29. By hand, on a Custodial account only a Transaction with source `Manual` can be reversed (transaction-source R13, rebalances R28), and an `Adjustment` is never reversed on either custody mode (adjustment-review R15); each → 400. A flow reverses its own write through the Domain, not through this route. A Reversal has its own source, not the original's. A reverse of a Transaction with a security leg, by hand or by a flow and on either custody mode, is followed in the same database transaction by a ledger replay of each of its holdings (reverse-in-any-order R18; [backdated-entries](backdated-entries.md) R25). A Reversal is booked at the platform time (reverse-in-any-order R6). A Transaction booked in the closed period of its Tenant is not reversed by hand → 400 ([period-close](period-close.md) R20); a flow that takes back a deposit or a payout is not bounded by it (period-close R23). |
@@ -162,12 +163,12 @@ Which types a person may enter by hand depends on the custody mode of the Accoun
 | R13 | Closed accounts stay readable. Net worth excludes them (net-worth R5). Balance APIs still return the `SUM` (expected 0 after a successful close). |
 | R14 | List envelope `{ items, page, pageSize, totalCount }`; page default 1, size default 20, max 100. Optional `accountId`, optional `customerId`; each matches a Transaction with at least one leg there (leg-accounts R18). Neither set → tenant scope (Adviser = assigned Customers; Customer = own accounts). A Transaction is returned when the caller can see at least one leg account, with only the legs the caller can see (leg-accounts R7). Sort `bookedAt` then id. The same order, `bookedAt` then the internal id, is the ordering key of the tax year walk and of a later ledger replay ([tax-year-events.md](tax-year-events.md) R8). |
 | R15 | A Customer has `transactions.read`: list and get for the caller's own accounts only; another Customer's transaction or account id → 404. A Customer has no `transactions.create` → 403 on create and reverse. |
-| R16 | Type on `POST /transactions`: one of `TransferIn`, `TransferOut`, `Interest`, `CloseOut`, `Opening`, `OpeningHoldings`, `Buy`, `Sell`, `StockIn`, `StockOut`, `Split`, `Bonus`, `Scrip`. `InternalTransfer`, `FxConversion`, `Adjustment`, `Reversal`, `Dividend` and an unknown name → 400 `errors.Type`: the first five are not entered on this route (§5); a hand `Dividend` is `POST /transactions/dividend` ([external-income.md](external-income.md) R10). The matrix then decides by the Account's custody mode (custody-modes R5, R6): on a Custodial account it refuses every type of this route. |
-| R17 | `CloseOut`: cash leaves to an off-books counterparty. Signed amount must be `< 0` and equal in magnitude to the current `SUM`, so after this row `SUM = 0`. Not a cross-account transfer. Not a holdings liquidation. Amount `0` not allowed; already zero → just `Close`. On a Custodial account the only `CloseOut` is the remainder write-off that an account closure posts (account-closure R18); this rule holds for it too. |
+| R16 | **Removed** (transaction-create-routes R24): the type on `POST /transactions`. Each of `TransferIn`, `TransferOut`, `Interest`, `CloseOut`, `Opening`, `OpeningHoldings`, `Buy`, `Sell`, `StockIn`, `StockOut`, `Split`, `Bonus` and `Scrip` is entered on its own create route, and the type comes from the route, never from the body ([transaction-create-routes.md](transaction-create-routes.md) R2, R3). `POST /transactions` is removed: a `POST` there → 405. `InternalTransfer`, `FxConversion` and a hand `Dividend` keep their own routes; `Adjustment`, `Fee` and `Reversal` have no create route (§5). The matrix decides by the Account's custody mode (custody-modes R5, R6): on a Custodial account each of the 13 routes refuses at `errors.AccountId` (transaction-create-routes R5). |
+| R17 | `CloseOut` (`POST /transactions/close-out`): cash leaves to an off-books counterparty. The caller sends `amount` above 0, equal to the current `SUM`; the server books a leg of minus it, so after this row `SUM = 0` (transaction-create-routes R21). Not a cross-account transfer. Not a holdings liquidation. Amount `0` not allowed; already zero → just `Close`. On a Custodial account the only `CloseOut` is the remainder write-off that an account closure posts (account-closure R18); this rule holds for it too. |
 | R18 | Do not treat a pair of unlinked `TransferOut` + `TransferIn` on two accounts as a transfer. A transfer is one Transaction (§13). |
-| R19 | Cash `Opening`: `amount > 0`. At most one per account. Allowed only while no leg of any other Transaction books into the Account (leg-accounts R13). After that, `Opening` → 400. Create Account does not insert a row; a new book's `SUM` is already 0. On a Custodial account an `Opening` is written only by a migration batch, on an account with no Transaction at all, reversed ones included (migration-batches R10, R22). |
-| R20 | `TransferIn` / cash `Opening` → `amount > 0`. `TransferOut` / `CloseOut` → `amount < 0`. A hand `Interest` either sign, or with entered tax a `Principal` leg `> 0` and one `Tax` leg `< 0` per tax ([external-income.md](external-income.md) R22); the posting of an interest run has a `Principal` leg `> 0` and, with withholding tax, a `Tax` leg `< 0` (interest-run R28). `Reversal` = arithmetic opposite of each original leg. |
-| R21 | `POST /transactions` and `POST /transactions/{id}/reverse` require `Idempotency-Key` (ADR 0015). Missing → 400. Replay same hash → original `201 { id }`. Same key different hash → 409. |
+| R19 | Cash `Opening` (`POST /transactions/opening`): `amount > 0`. At most one per account. Allowed only while no leg of any other Transaction books into the Account (leg-accounts R13). After that, `Opening` → 400. Create Account does not insert a row; a new book's `SUM` is already 0. On a Custodial account an `Opening` is written only by a migration batch, on an account with no Transaction at all, reversed ones included (migration-batches R10, R22). |
+| R20 | `TransferIn` / cash `Opening` → leg `> 0`. `TransferOut` / `CloseOut` → leg `< 0`. On the four routes the caller sends `amount > 0`; on `transfer-out` and `close-out` the server books minus it (transaction-create-routes R11, R12, R19, R21). A hand `Interest` either sign, or with entered tax a `Principal` leg `> 0` and one `Tax` leg `< 0` per tax ([external-income.md](external-income.md) R22); the posting of an interest run has a `Principal` leg `> 0` and, with withholding tax, a `Tax` leg `< 0` (interest-run R28). `Reversal` = arithmetic opposite of each original leg. |
+| R21 | Every create route under `/transactions` (transaction-create-routes R8; `transfer`, `fx` and `dividend` in their specs) and `POST /transactions/{id}/reverse` require `Idempotency-Key` (ADR 0015). Missing → 400. Replay same hash → original `201 { id }`. Same key different hash → 409. |
 | R22 | Create / reverse do not take Account `rowVersion` from the client. Reverse does **not** take the original transaction `rowVersion`. The server locks every leg account row, in ascending `Accounts.Id` order, while inserting and summing (leg-accounts R11). A flow that posts a Transaction locks the same way. |
 | R23 | Optional `memo`: trim; if present, 1–200. Optional `reference`: stored nullable, not unique. |
 | R24 | `bookedAt` is an instant with `Z` or an offset. No offset → 400 `errors.BookedAt`. Stored and returned in UTC (`Z`); the request offset is not kept ([utc-instants](../fixes/utc-instants.md)). Later than the server clock plus 5 minutes → 400 `errors.BookedAt` ([ledger-write-guards](../fixes/ledger-write-guards.md)). On an External account the caller must send it, and a past `bookedAt` is checked along the walks of the Account and of the holding ([backdated-entries](backdated-entries.md) R2–R19). On a Custodial account the server sets it, and a body that sends it → 400 `errors.BookedAt` (custody-modes R10–R12); a deposit, a payout, a fill and an in-kind transfer can be booked at the last instant of the outside date of their record ([outside-date-booking](outside-date-booking.md) R11). On an External account a `bookedAt` in the closed period of the Tenant → 400 `errors.BookedAt` ([period-close](period-close.md) R14). Audit `Created` is separate. |
@@ -193,17 +194,17 @@ Adviser scope is **assigned Customers** of the leg accounts (404 if not). Same w
 
 | Name (value) | By hand | Legs | Rules |
 | --- | --- | --- | --- |
-| `TransferIn` (0) | `POST /transactions` | cash + | Here. External deposit onto the account. On a Custodial account a deposit: [deposit-matching.md](deposit-matching.md) |
-| `TransferOut` (1) | `POST /transactions` | cash − | Here. External withdrawal from the account. On a Custodial account a payout: [withdrawals.md](withdrawals.md) |
-| `Interest` (2) | `POST /transactions` | cash + or −; on an External account with `taxes` a `Principal` leg `> 0` and `Tax` legs | Here; the tax: [external-income.md](external-income.md). On a Custodial account: [interest-run.md](interest-run.md), which may add a `Tax` leg |
-| `CloseOut` (3) | `POST /transactions` | cash − equal to the current `SUM` | Here (R17). Off-books empty before close |
-| `Opening` (4) | `POST /transactions` | cash + | Here (R19). Initial inbound. Not holdings |
+| `TransferIn` (0) | `POST /transactions/transfer-in` | cash + | Here. External deposit onto the account. On a Custodial account a deposit: [deposit-matching.md](deposit-matching.md) |
+| `TransferOut` (1) | `POST /transactions/transfer-out`, with a positive `amount` | cash − | Here. External withdrawal from the account. On a Custodial account a payout: [withdrawals.md](withdrawals.md) |
+| `Interest` (2) | `POST /transactions/interest` | cash + or −; on an External account with `taxes` a `Principal` leg `> 0` and `Tax` legs | Here; the tax: [external-income.md](external-income.md). On a Custodial account: [interest-run.md](interest-run.md), which may add a `Tax` leg |
+| `CloseOut` (3) | `POST /transactions/close-out`, with a positive `amount` | cash − equal to the current `SUM` | Here (R17). Off-books empty before close |
+| `Opening` (4) | `POST /transactions/opening` | cash + | Here (R19). Initial inbound. Not holdings |
 | `Reversal` (5) | `POST /transactions/{id}/reverse` | the opposite of each original leg | Here (R11) |
 | `Dividend` (6) | `POST /transactions/dividend`, External accounts only | cash `Principal`, `Tax` and, with a reinvestment, `Reinvestment` + one security leg; by hand `Principal` and `Tax` only | [dividends.md](dividends.md); by hand [external-income.md](external-income.md) |
-| `Buy` (7) / `Sell` (8) | `POST /transactions` | cash + security; may have a `Fee` leg | [buy-sell.md](buy-sell.md), [trade-fees.md](trade-fees.md). On a Custodial account an order fill: [orders.md](orders.md) |
-| `OpeningHoldings` (9) | `POST /transactions` | security | [holdings.md](holdings.md) |
-| `StockIn` (10) / `StockOut` (11) | `POST /transactions` | security | [buy-sell.md](buy-sell.md). On a Custodial account: [in-kind-transfers.md](in-kind-transfers.md) |
-| `Split` (12) / `Bonus` (13) / `Scrip` (14) | `POST /transactions` | security only | [split.md](split.md). On a Custodial account: [corporate-actions.md](corporate-actions.md) |
+| `Buy` (7) / `Sell` (8) | `POST /transactions/buy`, `/sell` | cash + security; may have a `Fee` leg | [buy-sell.md](buy-sell.md), [trade-fees.md](trade-fees.md). On a Custodial account an order fill: [orders.md](orders.md) |
+| `OpeningHoldings` (9) | `POST /transactions/opening-holdings` | security | [holdings.md](holdings.md) |
+| `StockIn` (10) / `StockOut` (11) | `POST /transactions/stock-in`, `/stock-out` | security | [buy-sell.md](buy-sell.md). On a Custodial account: [in-kind-transfers.md](in-kind-transfers.md) |
+| `Split` (12) / `Bonus` (13) / `Scrip` (14) | `POST /transactions/split`, `/bonus`, `/scrip` | security only | [split.md](split.md). On a Custodial account: [corporate-actions.md](corporate-actions.md) |
 | `InternalTransfer` (15) | `POST /transactions/transfer` | two cash legs on two Accounts | [internal-transfers.md](internal-transfers.md) |
 | `FxConversion` (16) | `POST /transactions/fx` | two cash legs in two currencies | [fx-conversions.md](fx-conversions.md) |
 | `Adjustment` (17) | none; the approval of an adjustment request posts it | optional cash, optional security | [adjustments.md](adjustments.md), [adjustment-review.md](adjustment-review.md) |
@@ -274,7 +275,7 @@ No `Accounts.Balance`. No `Journals` table. No capture table beside `Transaction
 
 | Kind | Name | Returns | Checks |
 | --- | --- | --- | --- |
-| Command | `CreateTransaction` | new PublicId | R1–R10, R16–R24 |
+| Command | The create commands of [transaction-create-routes.md](transaction-create-routes.md) §7 (`CreateCashEntry` for the cash types of this spec) | new PublicId | R1–R10, R17–R24 |
 | Command | `ReverseTransaction` | new PublicId | R10–R11, R6–R9, R21–R22 |
 | Command | `CloseAccount` (accounts) | 204 | R12: cash `SUM = 0` |
 | Query | `GetTransactions` | list envelope | tenant / assignment / R14 |
@@ -291,20 +292,19 @@ No `Accounts.Balance`. No `Journals` table. No capture table beside `Transaction
 | --- | --- | --- | --- | --- |
 | GET | `/transactions` | `transactions.read` | 200 envelope | 400 / 401 / 403 / 404 |
 | GET | `/transactions/{id}` | `transactions.read` | 200 item | 401 / 403 / 404 |
-| POST | `/transactions` | `transactions.create` | 201 `{ "id" }` | 400 / 401 / 403 / 404 / 409 |
+| POST | `/transactions/transfer-in`, `/transfer-out`, `/interest`, `/opening`, `/close-out` | `transactions.create` | 201 `{ "id" }` | 400 / 401 / 403 / 404 / 409 |
 | POST | `/transactions/{id}/reverse` | `transactions.create` | 201 `{ "id" }` | 400 / 401 / 403 / 404 / 409 |
 | GET | `/accounts/{id}/cash-balance` | `accounts.read` | 200 | 401 / 403 / 404 |
 
-Create and reverse require `Idempotency-Key`. `POST /transactions/transfer` and `POST /transactions/fx` belong to [internal-transfers.md](internal-transfers.md) and [fx-conversions.md](fx-conversions.md).
+Create and reverse require `Idempotency-Key`. The cash routes above and the create routes of the other types of §5 are in [transaction-create-routes.md](transaction-create-routes.md) §8; `POST /transactions` is removed (405, transaction-create-routes R24). `POST /transactions/transfer` and `POST /transactions/fx` belong to [internal-transfers.md](internal-transfers.md) and [fx-conversions.md](fx-conversions.md).
 
 ### 8.1 Bodies
 
-Create, on an External account:
+Create, on an External account (`POST /transactions/transfer-in`; the body has no `type`, and `transfer-out`, `opening` and `close-out` take the same body; transaction-create-routes §8.1):
 
 ```json
 {
   "accountId": "<account publicId>",
-  "type": "TransferIn",
   "amount": 100.00,
   "bookedAt": "2026-09-24T09:00:00+12:00",
   "memo": "Salary",
@@ -492,3 +492,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | The type `Fee` (18). R9: available cash less the unpaid advisory fee |
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | §8.1: the names beside the ids on each leg |
 | 2026-12-05 | [account-performance.md](account-performance.md) | §5: what a leg is to a return is R7 there (note) |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R5, R21, §5, §7, §8: a create route per type, `POST /transactions` removed. R8, R17, R20: a positive `amount` on `transfer-out` and `close-out`, the leg still signed. R16: removed. R19: the `opening` route |

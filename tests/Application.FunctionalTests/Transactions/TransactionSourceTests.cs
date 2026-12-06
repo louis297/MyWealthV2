@@ -32,21 +32,9 @@ public class TransactionSourceTests : TestBase
         var usd = await AccountHttp.OpenAccountAsync(admin.AccessToken, customer.PublicId, "USD bank", "Bank", "USD");
         var instrumentId = await CustodialHttp.CreateInstrumentAsync(admin.AccessToken, "VTI", "NZD", price: null);
 
-        var cash = await CreateAsync(token, "/transactions", tenantId, new()
-        {
-            ["accountId"] = brokerage,
-            ["type"] = "TransferIn",
-            ["amount"] = 1000m,
-            ["currency"] = "NZD",
-            ["bookedAt"] = BookedAt
-        });
-        var buy = await CreateAsync(token, "/transactions", tenantId, new()
-        {
-            ["accountId"] = brokerage,
-            ["type"] = "Buy",
-            ["bookedAt"] = BookedAt,
-            ["security"] = new object[] { new { instrumentId, quantity = 1m, price = 10m } }
-        });
+        var cash = await CreateAsync(token, HandEntryHttp.TransferInPath, tenantId, HandEntryHttp.TransferIn(brokerage, 1000m, BookedAt));
+        var buy = await CreateAsync(
+            token, HandEntryHttp.BuyPath, tenantId, HandEntryHttp.Trade(HandEntryHttp.BuyPath, brokerage, instrumentId, 1m, 10m, BookedAt));
         var transfer = await CreateAsync(token, "/transactions/transfer", tenantId, new()
         {
             ["fromAccountId"] = brokerage,
@@ -76,23 +64,16 @@ public class TransactionSourceTests : TestBase
     }
 
     [Test]
-    public async Task SourceInTheBody_IsIgnored()
+    public async Task SourceInTheBody_IsRefused_OnACreateRoute()
     {
         var (_, _, customer, admin) = await AccountHttp.SignInTenantAdmin();
         var bank = await AccountHttp.OpenAccountAsync(admin.AccessToken, customer.PublicId, "Bank", "Bank", "NZD");
+        var body = HandEntryHttp.TransferIn(bank, 100m, BookedAt);
+        body["source"] = new { kind = "Seed", id = Guid.NewGuid() };
 
-        var id = await CreateAsync(admin.AccessToken, "/transactions", null, new()
-        {
-            ["accountId"] = bank,
-            ["type"] = "TransferIn",
-            ["amount"] = 100m,
-            ["currency"] = "NZD",
-            ["bookedAt"] = BookedAt,
-            ["source"] = new { kind = "Seed", id = Guid.NewGuid() }
-        });
-
-        using var item = await CustodialHttp.GetTransactionAsync(admin.AccessToken, id);
-        ShouldBeManual(item.RootElement);
+        // Transaction-create-routes R3: a member the body does not have is refused, source among them.
+        await CashEntryRouteTests.AssertBadRequestAsync(await HandEntryHttp.PostAsync(admin.AccessToken, body));
+        (await CustodialHttp.TransactionCountAsync(bank)).ShouldBe(0);
     }
 
     [Test]

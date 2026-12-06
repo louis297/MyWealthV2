@@ -401,28 +401,19 @@ public class GenerateCustomerTransactionsTests : TestBase
         Guid accountId,
         decimal amount,
         string bookedAt,
-        string memo) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type = amount < 0 ? "TransferOut" : "TransferIn",
-            amount,
-            bookedAt,
-            memo
-        }, Guid.NewGuid());
+        string memo)
+    {
+        var body = HandEntryHttp.Cash(accountId, amount < 0 ? "TransferOut" : "TransferIn", amount, bookedAt);
+        body["memo"] = memo;
+        return HandEntryHttp.PostAsync(accessToken, body);
+    }
 
     private static Task<HttpResponseMessage> PostOpeningAsync(
         string accessToken,
         Guid accountId,
         Guid instrumentId,
         string bookedAt) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type = "OpeningHoldings",
-            bookedAt,
-            security = new[] { new { instrumentId, quantity = 12.5m, cost = 100m } }
-        }, Guid.NewGuid());
+        HandEntryHttp.PostAsync(accessToken, HandEntryHttp.OpeningHoldings(accountId, bookedAt, (instrumentId, 12.5m, 100m)));
 
     private static Task<HttpResponseMessage> ReverseAsync(string accessToken, Guid id) =>
         TransactionHttp.Send(HttpMethod.Post, $"/transactions/{id}/reverse", accessToken, body: null, Guid.NewGuid());

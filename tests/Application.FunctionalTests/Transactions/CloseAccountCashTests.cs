@@ -50,13 +50,7 @@ public class CloseAccountCashTests : TestBase
         string type,
         decimal amount)
     {
-        return await TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type,
-            amount,
-            bookedAt = "2026-09-24T09:00:00Z"
-        }, Guid.NewGuid());
+        return await HandEntryHttp.PostAsync(accessToken, HandEntryHttp.Cash(accountId, type, amount, "2026-09-24T09:00:00Z"));
     }
 
     private static async Task<HttpResponseMessage> CloseAsync(Guid accountId, string accessToken)

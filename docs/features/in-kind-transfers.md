@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-24
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -49,6 +49,7 @@ related:
   - dividends.md
   - adjustment-review.md
   - outside-date-booking.md
+  - transaction-create-routes.md
 ---
 
 # In-kind transfers and custodian reconciliation
@@ -311,7 +312,7 @@ Amends [custody-modes.md](custody-modes.md) R5.
 
 | ID | Rule |
 | --- | --- |
-| R48 | **Matrix.** The cells `StockIn` / Custodial and `StockOut` / Custodial stay **refused** for every caller (custody-modes R5). Their "written by" is the in-kind transfer. The `errors.Type` message of both becomes `Securities move in or out of a Custodial account by an in-kind transfer. Request a transfer.` External accounts are unchanged: they keep hand `StockIn` and `StockOut`. The types keep their names (roadmap D4); a rename waits for the type route moves of [future-plans.md](../future-plans.md) §4. With this slice the known-issue row "Existing positions cannot be moved in" is closed. |
+| R48 | **Matrix.** The cells `StockIn` / Custodial and `StockOut` / Custodial stay **refused** for every caller (custody-modes R5). Their "written by" is the in-kind transfer. The message of both, given at `errors.AccountId` on `POST /transactions/stock-in` and `/stock-out` ([transaction-create-routes.md](transaction-create-routes.md) R5), is `Securities move in or out of a Custodial account by an in-kind transfer. Request a transfer.` External accounts are unchanged: they keep hand `StockIn` and `StockOut`. The types keep their names (roadmap D4), and so do their create routes (transaction-create-routes R2). With this slice the known-issue row "Existing positions cannot be moved in" is closed. |
 | R49 | **Source kind.** `InKindTransfer = 10`, with the transfer's PublicId as source id (required). Not hand-reversible (transaction-source R12, R13). |
 
 ### 4.11 Custodian reconciliation (T3)
@@ -572,7 +573,7 @@ Recorded in [database-design.md](../database-design.md) §9, §11.4, §11.16, §
 | Service | `SendBrokerOrders` (existing) | Sends `safekeepingAccount` (R47) |
 | Command | `RequestAccountClosure` (existing) | The refusal and the message of R45 |
 | Command | `AssignPortfolio` (existing) | The refusal of R24 |
-| Command | `CreateTransaction` (existing) | R48 (the message, through `CustodyRules`) |
+| Command | `CreateStockMovement` ([transaction-create-routes.md](transaction-create-routes.md) §7) | R48 (the message, through `CustodyRules`) |
 | Query | `GetTransactions`, `GetTransactionById` | `source.kind` `InKindTransfer`, `inKindTransfer` (R42) |
 | Query | `GetAccountHoldings` | `unsettledQuantity`, `transferableQuantity` (R44) |
 
@@ -614,7 +615,7 @@ Where each rule lives:
 | POST | `/custodian-reconciliations` | `custodian-reconciliations.manage` | 201 `{ id }` | 400 / 401 / 403 / 404 |
 | GET | `/accounts/{id}/holdings` | unchanged | `unsettledQuantity`, `transferableQuantity`; `reservedQuantity` counts transfers out | — |
 | GET | `/transactions`, `/transactions/{id}` | unchanged | `source.kind` may be `InKindTransfer`; `inKindTransfer` | — |
-| POST | `/transactions` | unchanged | — | the `errors.Type` message of R48 |
+| POST | `/transactions/stock-in`, `/transactions/stock-out` | unchanged | — | the message of R48 at `errors.AccountId` on a Custodial account |
 | POST | `/transactions/{id}/reverse` | unchanged | — | 400 for a Transaction a transfer wrote (R41) |
 | POST | `/transactions/adjustment` | unchanged | — | the reserved quantity message of R43 |
 | POST | `/accounts/{accountId}/closures` | unchanged | — | the refusal and the message of R45 |
@@ -762,7 +763,7 @@ All refusals are ordinary validation (400 with `errors`, no problem `code`) exce
 | Missing / stale `rowVersion` | 400 / 409 `stale_row_version` |
 | A second active safekeeping account in a currency; a number in use; an unknown connection | 400 `errors.Currency` / `errors.AccountNumber` / `errors.CustodianConnection` |
 | Run now on an inactive safekeeping account | 400 `errors.SafekeepingAccountId` |
-| Hand `StockIn` or `StockOut` on a Custodial account | 400 `errors.Type` |
+| Hand `StockIn` or `StockOut` on a Custodial account | 400 `errors.AccountId` on its route |
 | Hand reverse of a Transaction a transfer wrote | 400 (transaction-source R13) |
 | Assign a portfolio to an account with an open transfer | 400 `account_not_eligible` |
 | Unknown `status` on a list | 400 `errors.Status` |
@@ -916,3 +917,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R37: `bookedAt` of the transfer by R11 there |
 | 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | "Still open": a transfer out on an Account that owes an advisory fee |
 | 2026-12-05 | [account-performance.md](account-performance.md) | R37: the Transaction is an external flow at its market value (note) |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R48, §7, §8: a hand `StockIn` / `StockOut` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/stock-in` and `/stock-out` |

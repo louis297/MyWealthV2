@@ -159,13 +159,7 @@ internal static class FeeHttp
         Guid accountId,
         decimal amount,
         string bookedAt = "2026-10-11T10:00:00Z") =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type = "TransferIn",
-            amount,
-            bookedAt
-        }, Guid.NewGuid());
+        HandEntryHttp.PostAsync(accessToken, HandEntryHttp.TransferIn(accountId, amount, bookedAt));
 
     /// <summary>
     /// A trade on a Custodial account: an order filled by the fake broker at the stored price

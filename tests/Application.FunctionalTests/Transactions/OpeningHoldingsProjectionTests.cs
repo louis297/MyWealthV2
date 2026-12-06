@@ -143,13 +143,7 @@ public class OpeningHoldingsProjectionTests : TestBase
         Guid accountId,
         object security,
         string bookedAt = BookedAt) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type = "OpeningHoldings",
-            bookedAt,
-            security
-        }, Guid.NewGuid());
+        HandEntryHttp.PostAsync(accessToken, HandEntryHttp.OpeningHoldingsBody(accountId, security, bookedAt));
 
     private static Task<HttpResponseMessage> ReverseAsync(string accessToken, Guid id, Guid? key = null)
     {

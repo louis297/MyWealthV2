@@ -10,7 +10,7 @@ namespace MyWealthV2.Application.FunctionalTests.Transactions;
 [Parallelizable]
 public class FutureBookedAtTests : TestBase
 {
-    private static readonly string[] CreateRoutes = ["/transactions", "/transactions/transfer", "/transactions/fx"];
+    private static readonly string[] CreateRoutes = [HandEntryHttp.TransferInPath, "/transactions/transfer", "/transactions/fx"];
     private const string QuoteRoute = "/transactions/fx/quote";
 
     [TestCaseSource(nameof(CreateRoutes))]
@@ -84,13 +84,7 @@ public class FutureBookedAtTests : TestBase
 
     private static Dictionary<string, object?> BodyFor(string route, FxWorld world, Guid savings) => route switch
     {
-        "/transactions" => new()
-        {
-            ["accountId"] = world.NzdAccountId,
-            ["type"] = "TransferIn",
-            ["amount"] = 10m,
-            ["bookedAt"] = FxConversionTests.BookedAt
-        },
+        HandEntryHttp.TransferInPath => HandEntryHttp.TransferIn(world.NzdAccountId, 10m, FxConversionTests.BookedAt),
         "/transactions/transfer" => InternalTransferTests.Body(world.NzdAccountId, savings, 10m),
         "/transactions/fx" => FxConversionTests.ExternalBody(world.NzdAccountId, world.UsdAccountId, 10m, 5.91m),
         _ => new()

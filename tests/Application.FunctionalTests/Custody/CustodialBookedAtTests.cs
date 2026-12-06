@@ -101,7 +101,7 @@ public class CustodialBookedAtTests : TestBase
             await TransactionHttp.Send(HttpMethod.Post, QuotePath, tokens.AccessToken, quote), CustodialMessage);
     }
 
-    [TestCase("/transactions")]
+    [TestCase(HandEntryHttp.TransferInPath)]
     [TestCase(TransferPath)]
     [TestCase(FxPath)]
     public async Task External_CreateWithoutBookedAt_Returns400OnBookedAtAndWritesNothing(string route)
@@ -114,7 +114,7 @@ public class CustodialBookedAtTests : TestBase
         (await FundAsync(tokens.AccessToken, nzd, 1000m, external: true)).StatusCode.ShouldBe(HttpStatusCode.Created);
         var body = route switch
         {
-            "/transactions" => Cash(nzd, "TransferIn", 10m),
+            HandEntryHttp.TransferInPath => Cash(nzd, "TransferIn", 10m),
             TransferPath => TransferBody(nzd, savings),
             _ => ConversionBody(nzd, usd)
         };
@@ -126,7 +126,7 @@ public class CustodialBookedAtTests : TestBase
         (await TransactionCountAsync(nzd)).ShouldBe(1);
     }
 
-    [TestCase("/transactions")]
+    [TestCase(HandEntryHttp.TransferInPath)]
     [TestCase(TransferPath)]
     public async Task External_CreateWithAPastBookedAt_Returns201(string route)
     {

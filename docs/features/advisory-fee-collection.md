@@ -5,7 +5,7 @@ phase: 3
 language: en
 owner: ""
 created: 2026-12-02
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 related:
   - ../roadmaps/advisory-fee-roadmap.md
   - ../future-plans.md
@@ -46,6 +46,7 @@ related:
   - ../api-design.md
   - ../architecture.md
   - ../glossary.md
+  - transaction-create-routes.md
 ---
 
 # Advisory fee collection
@@ -250,7 +251,7 @@ What the example shows:
 | R11 | **Fee kind `Advisory` and its fee detail.** `FeeKind` gains `Advisory = 1`. The fee detail of an `Advisory` fee names the charge it was collected for, and no schedule: the days of a charge may have used more than one schedule, and each accrual row names its own (advisory-fee-accrual R16). Its basis amount is the charge's `averageValue`, its fee is `c`, and its currency is the Account's. Trade-fees R18 holds as it is: exactly one fee detail per `Fee` leg, and at most one fee of a kind per Transaction, so a `Fee` Transaction collects for one charge. A run that pays the rest of an older charge and a new one posts two Transactions for the Account. An `Advisory` fee appears only on a `Fee` Transaction, and a `Fee` Transaction of this slice has only that one leg; the Domain refuses anything else. A later standalone fee (roadmap §6: a wrap fee; trade-fees §2 Out: a withdrawal fee) reuses the type with its own kind. |
 | R12 | **No reversal.** `AdvisoryFeeRun` is not a hand-reversible source (transaction-source R12): `POST /transactions/{id}/reverse` of a `Fee` Transaction → 400 by transaction-source R13. No flow of this slice reverses one, so a charge's `collectedAmount` never falls. A fee that was wrong is given back with an adjustment ([adjustment-review](adjustment-review.md)); the charge and its Transactions stay as the record of what was taken. `Transaction.Reverse` copies the `Fee` leg with its fee detail as for any fee (trade-fees R19). |
 | R13 | **What a collection touches.** It lowers the cash by `c`, which is never more than the cash that is not reserved, so no withdrawal, order or other reservation is affected and the cash `SUM` stays `≥ 0`. It is not a trade: the portfolio trade lock (portfolios R18) does not apply, an Active assignment stays, and no rebalance is enqueued. It changes no holding and no cost, so no ledger replay follows. |
-| R14 | **Not by hand.** The manual entry matrix (custody-modes R5) gains the row `Fee`: **refused** on both custody modes, for every caller. `POST /transactions` with `type` `Fee` → 400 `errors.Type` with the message `A fee is posted by the platform.` On a Custodial account its "written by" is the advisory fee run: `Transaction.PostAdvisoryFee`. On an External account a fee the Customer paid elsewhere is entered as before (a `TransferOut`, or the fee of a trade). |
+| R14 | **Not by hand.** The manual entry matrix (custody-modes R5) gains the row `Fee`: **refused** on both custody modes, for every caller, with the message `A fee is posted by the platform.` No create route takes `Fee`. **Removed** ([transaction-create-routes.md](transaction-create-routes.md) R24): `POST /transactions` with `type` `Fee` → 400 `errors.Type`; that route is gone. On a Custodial account its "written by" is the advisory fee run: `Transaction.PostAdvisoryFee`. On an External account a fee the Customer paid elsewhere is entered as before (a `TransferOut`, or the fee of a trade). |
 
 ### 4.4 The unpaid fee and available cash
 
@@ -403,7 +404,6 @@ The unpaid fee of an Account is a sum over its charges, read through the index o
 | Service | `PostOrderFills`, `BankRecalls` (existing) | No change of rule: they keep the check against reserved cash alone (R18b). They must not pick up the unpaid fee through `AccountCash.AvailableAsync` |
 | Service | `RebalancePlanning`, `PlaceRebalanceWave` (existing) | No change of code beyond `AccountCash.AvailableAsync` (R20) |
 | Command | `RequestAccountClosure` (existing) | The refusal of R21, with the other checks of account-closure R5 |
-| Command | `CreateTransaction` (existing) | The matrix refuses `Fee` (R14) |
 | Command | `WaiveAdvisoryFeeCharge` (new) | `advisory-fee-charges.waive`; R22 |
 | Query | `GetAdvisoryFeeCharges`, `GetAdvisoryFeeChargeById` (new) | R1, R27: find the Account as `GetAdvisoryFeeAccruals` does |
 | Query | `GetAccounts`, `GetAccountById`, `GetAccountCashBalance` (existing) | `unpaidAdvisoryFee`; the new available and withdrawable cash; the new meaning of `accruedAdvisoryFee`; the filter (R26) |
@@ -442,7 +442,6 @@ Where each rule lives:
 | GET | `/accounts/{accountId}/advisory-fee-accruals` | unchanged | item has `chargeId`; filters `billed`, `chargeId` | 400 |
 | GET | `/fees/advisory-runs`, `/fees/advisory-runs/{id}` | unchanged | item has `billingDate`, `chargesCreated`, `collectionsPosted`, wider `totals` | — |
 | GET | `/transactions`, `/transactions/{id}` | unchanged | `type` `Fee`; `advisoryFee`; `fee.chargeId` | — |
-| POST | `/transactions` | unchanged | — | 400 `errors.Type` for `Fee` |
 | POST | `/accounts/{accountId}/closures` | unchanged | — | 400 `errors.AccountId` with an unpaid fee |
 
 List envelope: `{ items, page, pageSize, totalCount }`; page default 1, pageSize default 20, max 100.
@@ -556,7 +555,6 @@ All refusals are ordinary validation (400 with `errors`, no problem `code`) exce
 | `from` or `to` not a date; `from` after `to` | 400 `errors.From` / `errors.To` |
 | `unpaid`, `billed` or `hasUnpaidAdvisoryFee` not `true` or `false` | 400 at that field |
 | A write of R17 that would leave available cash below 0 | 400 under the key the write uses today, with a message of R19 |
-| `POST /transactions` with `type` `Fee` | 400 `errors.Type` (R14) |
 | `POST /transactions/{id}/reverse` of a `Fee` Transaction | 400 (transaction-source R13) |
 | An account closure requested with an unpaid fee | 400 `errors.AccountId` (R21) |
 
@@ -692,3 +690,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [customer-portal-advisory-fees.md](../customer-portal/customer-portal-advisory-fees.md) | §9, "Still open": the Customer Portal rows |
 | 2026-12-02 | [back-office-advisory-fees.md](../backoffice/back-office-advisory-fees.md) | §9, "Still open": the Back Office run section |
 | 2026-12-05 | [account-performance.md](account-performance.md) | R32: how the performance of an account reads a `Fee` leg of kind `Advisory` |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R14: the refusal on `POST /transactions` is removed with that route; §7, §8 and §8.2 follow |

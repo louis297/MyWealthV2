@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-24
-last_updated: 2026-11-28
+last_updated: 2026-12-06
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../future-plans.md
@@ -43,6 +43,7 @@ related:
   - ../api-design.md
   - ../glossary.md
   - outside-date-booking.md
+  - transaction-create-routes.md
 ---
 
 # Dividends and dividend reinvestment
@@ -276,7 +277,7 @@ Amends [corporate-actions.md](corporate-actions.md) R24–R27 and R33, [interest
 | R40 | **`Reinvestment` leg and the holding.** `CashLegRole` gains `Reinvestment = 3`: the part of a dividend taken in new shares, always negative, only on a `Dividend`, at most one, and only together with the one security leg. The security leg adds to the holding like a `Buy` with no fee (buy-sell R11): the quantity rises by `n`, the total cost by `reinvested`, and a holding that was sold since the ex-date is created again. The Instrument may be disabled. A `Dividend` with no reinvestment has no security leg and does not touch a holding. |
 | R41 | **Cash, lock and later activity.** A dividend never lowers cash: its legs add up to `net − reinvested ≥ 0`, so available cash only rises (withdrawals R36) and the cash is withdrawable at once. The portfolio trade lock does not apply; no rebalance is enqueued (as a deposit, deposit-matching R19); an Account that follows a portfolio never reinvests (R18). A `Dividend` with a security leg is a security activity on its holding ([ledger-write-guards](../fixes/ledger-write-guards.md) Decision 1); one without is not. A dividend is posted whatever the state of the Tenant or the Customer (corporate-actions R13). |
 | R42 | **No reversal by hand, none by the flow.** `CorporateAction` is not a hand-reversible source (transaction-source R12, R13). No flow of this slice reverses a paid dividend. `Transaction.Reverse` copies the `Tax` legs with their details, the `Reinvestment` leg with its role and the dividend detail, so a later flow can undo its own posting. One account is corrected with an adjustment with reason `CorporateAction` ([adjustments.md](adjustments.md)). |
-| R43 | **Matrix.** `Dividend` / Custodial: **refused** by hand for every caller, written by corporate actions; the message of custody-modes §4.2.1 for it is `Dividends are paid by the platform from the company's announcement.` `Dividend` / External: **allowed** by hand on `POST /transactions/dividend` ([external-income.md](external-income.md) R21); `POST /transactions` refuses the type in its validator on both modes, and the Custodial message is given on the new route under `errors.AccountId`. `Scrip` / Custodial stays **refused** and nothing writes it: a dividend taken in shares is a `Dividend` with a reinvestment (§11 point 15). External accounts keep hand `Scrip`. `CustodyRules.RefusalMessage` gives the message above for `Dividend` on a Custodial account and `null` on an External one. |
+| R43 | **Matrix.** `Dividend` / Custodial: **refused** by hand for every caller, written by corporate actions; the message of custody-modes §4.2.1 for it is `Dividends are paid by the platform from the company's announcement.` `Dividend` / External: **allowed** by hand on `POST /transactions/dividend` ([external-income.md](external-income.md) R21); the Custodial message is given on that route under `errors.AccountId`. The refusal of the type on `POST /transactions` is removed with that route ([transaction-create-routes.md](transaction-create-routes.md) R24). `Scrip` / Custodial stays **refused** (`POST /transactions/scrip` → 400 `errors.AccountId`, transaction-create-routes R5) and nothing writes it: a dividend taken in shares is a `Dividend` with a reinvestment (§11 point 15). External accounts keep hand `Scrip`. `CustodyRules.RefusalMessage` gives the message above for `Dividend` on a Custodial account and `null` on an External one. |
 
 ### 4.9 Bank reconciliation
 
@@ -457,7 +458,7 @@ Recorded in [database-design.md](../database-design.md) §9, §11.4, §11.15 and
 | Service | `ReconcileClientMoneyAccount` (existing) | R44, R45 |
 | Query | `GetCorporateActions`, `GetCorporateActionById`, `GetCorporateActionEntitlements`, `GetCorporateActionAnnouncements` (existing) | R10, R49, R51 |
 | Query | `GetTransactions`, `GetTransactionById`, account and statement line reads, the Customer Transactions Report | R50, R52, R53 |
-| Command | `CreateTransaction`, `ReverseTransaction` | No change in code: the matrix and the source rule already refuse (R42, R43) |
+| Command | `CreateDividend` ([external-income.md](external-income.md)), `CreateShareChange` ([transaction-create-routes.md](transaction-create-routes.md) §7), `ReverseTransaction` | No change in code: the matrix and the source rule already refuse (R42, R43) |
 
 Where each rule lives:
 
@@ -623,7 +624,7 @@ All refusals are ordinary validation (400 with `errors`, no problem `code`) exce
 | Closure of an account with a pending dividend | 400 `errors.AccountId` |
 | Stale `rowVersion` | 409 `stale_row_version` |
 | Unknown `kind` filter | 400 `errors.Kind` |
-| Hand `Dividend` on any account; hand `Scrip` on a Custodial account | 400 `errors.Type` (custody-modes R5) |
+| Hand `Dividend` or `Scrip` on a Custodial account | 400 `errors.AccountId` on `POST /transactions/dividend` or `/scrip` (R43) |
 | Hand reverse of a dividend | 400 (transaction-source R13) |
 
 Cross-tenant or wrong-collection id → **404**, not 403. Keep the resource catalog in [api-design.md](../api-design.md) pointing here for these rules.
@@ -766,3 +767,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-11-28 | [fif-report.md](fif-report.md) | §2 Out: the tax taken from the dividends of attributing holdings is listed in the FIF report; a dividend report under the ordinary rules stays out |
 | 2026-11-28 | [income-summary.md](income-summary.md) | §2 Out and R37: a dividend and the tax taken from it are listed in the income summary |
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R37: a note that the platform time stays |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R43, §7, §8.2: the refusal of `Dividend` on `POST /transactions` is removed with that route; a hand `Scrip` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/scrip` |

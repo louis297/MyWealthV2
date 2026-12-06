@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-23
-last_updated: 2026-12-02
+last_updated: 2026-12-06
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -51,6 +51,7 @@ related:
   - adjustment-review.md
   - period-close.md
   - outside-date-booking.md
+  - transaction-create-routes.md
 ---
 
 # Orders and settlement
@@ -283,7 +284,7 @@ Amendment to [custody-modes.md](custody-modes.md) R5, [portfolios.md](portfolios
 
 | ID | Rule |
 | --- | --- |
-| R48 | **Hand `Buy` / `Sell` refused on a Custodial account.** The manual entry matrix cell `Buy` / `Sell` on a Custodial account becomes **refused**: `POST /transactions` → 400 `errors.Type` with the message `Trades on a Custodial account go through the broker. Place an order.`, for every caller, SystemAdmin included. External accounts are unchanged. A `Buy` or `Sell` typed before this slice keeps source `Manual` and can still be reversed by hand, when the reverse check holds ([reverse-in-any-order](reverse-in-any-order.md) R8–R12). The refusal of `StockIn` / `StockOut` (custody-modes §4.2.1) now ends `Place an order.` in place of `Use Buy and Sell.` |
+| R48 | **Hand `Buy` / `Sell` refused on a Custodial account.** The manual entry matrix cell `Buy` / `Sell` on a Custodial account becomes **refused**: `POST /transactions/buy` and `/sell` → 400 `errors.AccountId` (transaction-create-routes R5) with the message `Trades on a Custodial account go through the broker. Place an order.`, for every caller, SystemAdmin included. External accounts are unchanged. A `Buy` or `Sell` typed before this slice keeps source `Manual` and can still be reversed by hand, when the reverse check holds ([reverse-in-any-order](reverse-in-any-order.md) R8–R12). The refusal of `StockIn` / `StockOut` (custody-modes §4.2.1) now ends `Place an order.` in place of `Use Buy and Sell.` |
 | R49 | **Rebalance.** A rebalance trades through orders ([rebalances.md](rebalances.md)): it no longer posts `Buy` / `Sell` at once, and its trades are order fills. The only orders on an assigned Account are the orders of its rebalance: R8 refuses a person's order there, and assigning a portfolio to an Account with a live order → 400 `account_not_eligible` with the message `Cancel the account's open orders before assigning a portfolio.` A rebalance plans with available cash, so it may spend unsettled cash (R46). |
 | R50 | **A corporate action ends open orders.** When a corporate action becomes effective (corporate-actions R22), in the same database transaction every open order of the Tenant in that Instrument that has no cancel request gets one from the platform (no person, note `Corporate action`); a `Placed` order with no send attempt becomes `Cancelled` at once. The order's quantity and price limit are on the old share basis. A fill that still arrives is booked as the broker reported it (R29); when a consolidation has left the holding smaller than a sell fill, the fill waits with `InsufficientHolding` (R36). The cancel applies to `Split`, `Consolidation` and `Bonus` only: a dividend that goes ex cancels no open order (dividends R16). |
 | R51 | **Matrix.** After this slice a person enters on a Custodial account only `InternalTransfer`, `FxConversion`, an `Adjustment` and the reverse of a hand-reversible source. The known-issue list gains no row and loses none: the gap this slice closes ("trades are filled at once at the platform's price") was a transitional cell of the matrix (custody-modes §4.2), not a missing write. |
@@ -502,7 +503,7 @@ Recorded in [database-design.md](../database-design.md) §6.5, §9, §11.4, a ne
 | Query | `PreviewOrder`, `GetOrders`, `GetOrderById` (new) | R15–R17 |
 | Query | `GetBrokerConnections`, `GetExecutionReports` (new) | R4, R30 |
 | Command | `CreateTenant`, `UpdateTenant` | Take `brokerConnection` (R3) |
-| Command | `CreateTransaction` | The matrix refuses `Buy` / `Sell` on a Custodial account (R48); the server-priced Custodial branch has no caller left and is removed. `AccountRebalancer` keeps its own pricing |
+| Command | `CreateTrade` ([transaction-create-routes.md](transaction-create-routes.md) §7) | The matrix refuses `Buy` / `Sell` on a Custodial account (R48); there is no server-priced Custodial branch. `AccountRebalancer` keeps its own pricing |
 | Command | `ReverseTransaction` | No change in code: the source rule already refuses (R37) |
 | Command | `RequestWithdrawal`, `CreateInternalTransfer`, `CreateFxConversion`; query `GetFxConversionQuote` | The withdrawable cash rule (R45) |
 | Command | `CreateAdjustment` | The reserved quantity rule (R40) |
@@ -544,7 +545,7 @@ Where each rule lives:
 | GET | `/accounts`, `/accounts/{id}` | unchanged | item has `unsettledCash`, `withdrawableCash` | — |
 | GET | `/accounts/{id}/holdings` | unchanged | item has `reservedQuantity`, `availableQuantity` | — |
 | GET | `/transactions`, `/transactions/{id}` | unchanged | item has `execution`; `source.kind` may be `OrderFill` | — |
-| POST | `/transactions` | unchanged | — | `Buy` / `Sell` on a Custodial account → 400 `errors.Type` |
+| POST | `/transactions/buy`, `/transactions/sell` | unchanged | — | a Custodial account → 400 `errors.AccountId` |
 
 List envelope: `{ items, page, pageSize, totalCount }`; page default 1, pageSize default 20, max 100. `{id}` routes under `/orders` take a GUID only.
 
@@ -746,7 +747,7 @@ All refusals are ordinary validation (400 with `errors`, no problem `code`) exce
 | Cancel of an order that is not open, or that already has a cancel request | 400 `errors.Status` |
 | Stale `rowVersion` on cancel | 409 `stale_row_version` |
 | Unknown `status` filter | 400 `errors.Status` |
-| Hand `Buy` or `Sell` on a Custodial account | 400 `errors.Type` |
+| Hand `Buy` or `Sell` on a Custodial account | 400 `errors.AccountId` on its route |
 | Hand reverse of a fill | 400 (transaction-source R13) |
 | A withdrawal above the withdrawable cash | 400 `errors.Amount` |
 | A transfer or conversion that takes unsettled cash out | 400, the key of withdrawals R37 |
@@ -900,3 +901,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-01 | [broken-trade-retry.md](broken-trade-retry.md) | R37: the fill's Transaction is reversed once, by the flow or by a try that a TenantAdmin asked for; a hand reverse stays refused. R15: `break.outcome` and `break.holdReason` of a fill can change by a try |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R12: available cash and the message with an unpaid fee. R36: a fill is checked against reserved cash alone. R39, R44: the unpaid fee in available and withdrawable cash |
 | 2026-12-03 | [adviser-portal-place-order.md](../adviser-portal/adviser-portal-place-order.md) | §9, D70: the copy follows the Dashboard contract; the layout of the page, the account column and the order in words are that file's. No rule of an order changes |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R48, §7, §8: a hand `Buy` / `Sell` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/buy` and `/sell` |

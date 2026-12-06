@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-09-28
-last_updated: 2026-11-30
+last_updated: 2026-12-06
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -24,11 +24,12 @@ related:
   - migration-batches.md
   - in-kind-transfers.md
   - dividends.md
+  - transaction-create-routes.md
 ---
 
 # Holdings
 
-Security legs, holdings projection, and Opening of holdings on `webapi`. Public write stays `POST /transactions`. Adds script `0014_holdings.sql`. Amends [posting.md](posting.md) with type `OpeningHoldings` and amends [accounts.md](accounts.md) R16 so close also requires a flat holdings book.
+Security legs, holdings projection, and Opening of holdings on `webapi`. The write is `POST /transactions/opening-holdings` ([transaction-create-routes.md](transaction-create-routes.md) R20). Adds script `0014_holdings.sql`. Amends [posting.md](posting.md) with type `OpeningHoldings` and amends [accounts.md](accounts.md) R16 so close also requires a flat holdings book.
 
 Buy / Sell / StockIn / StockOut are accepted in [buy-sell.md](buy-sell.md). Split / Bonus / Scrip are accepted in [split.md](split.md). §5 lists everything that changes a holding today and the spec that owns it. No portal page.
 
@@ -53,7 +54,7 @@ Cash position stays the `SUM` of cash legs. An `OpeningHoldings` header has no c
 **In**
 
 - Domain: `TransactionSecurityLeg`; `Holding` projection; type `OpeningHoldings`
-- Application: extend `CreateTransaction` / `ReverseTransaction` for `OpeningHoldings`; `GetAccountHoldings`; amend `CloseAccount`
+- Application: `CreateOpeningHoldings` ([transaction-create-routes.md](transaction-create-routes.md) §7) and `ReverseTransaction` for `OpeningHoldings`; `GetAccountHoldings`; amend `CloseAccount`
 - Script `database/schema/0014_holdings.sql` + EF mapping
 - No new write policy. Writes reuse `transactions.create`. Read uses `accounts.read`
 - `GET /accounts/{id}/holdings`
@@ -103,13 +104,13 @@ Cash position stays the `SUM` of cash legs. An `OpeningHoldings` header has no c
 | --- | --- |
 | R1 | Missing / dead Bearer → 401, never 302. Policy fail → 403. TenantAdmin / Adviser: other-tenant, unassigned Customer, missing id → 404. SystemAdmin: missing id → 404; another tenant’s id is allowed. |
 | R2 | Path and JSON `id` are `PublicId`. Internal ints never appear. Create / reverse return `201 { "id" }` of the Transaction. |
-| R3 | Writes stay `POST /transactions` and `POST /transactions/{id}/reverse`. Holdings read is `GET /accounts/{id}/holdings`. Not under `/users`. |
+| R3 | Writes are `POST /transactions/opening-holdings` ([transaction-create-routes.md](transaction-create-routes.md) R2) and `POST /transactions/{id}/reverse`. Holdings read is `GET /accounts/{id}/holdings`. Not under `/users`. |
 | R4 | TenantAdmin / Adviser omit `tenantId` (400 if present). SystemAdmin create requires `tenantId`, same as posting. Holdings read uses the account PublicId only. |
 | R5 | Account must be Open, same tenant, and visible to the caller. Closed → 400. Disabled Customer on create / reverse → 400 `disabled` / `target=user`. |
 | R6 | The Account of each security leg must be Brokerage or Other (leg-accounts R16). Bank or Cash → 400. Property and Credit are not selectable. A Custodial account is always `Brokerage`. |
 | R7 | Each security leg stores `InstrumentId` only. Instrument must exist in the same tenant. Disabled instrument on a new leg → 400. Reverse of an existing leg is allowed. Disable instrument is still allowed while holdings exist. |
-| R8 | `OpeningHoldings` is the type of this spec. The other types that change a holding are in §5. On a Custodial account a hand `OpeningHoldings` is refused (400 `errors.Type`, custody-modes R5): there it is written only by a migration batch, on an empty account, with the cost the batch carries in the instrument's quote currency (migration-batches R10, R22). Cash `Opening` rules are posting R19. |
-| R9 | `security` is an array of 1..n legs. Each leg: `instrumentId`, `quantity` `> 0`, `cost` `≥ 0`. Duplicate instrument in the array → 400. No `amount` and no `cash` on this type → 400 if present. |
+| R8 | `OpeningHoldings` is the type of this spec. The other types that change a holding are in §5. On a Custodial account a hand `OpeningHoldings` is refused (400 `errors.AccountId` on its route, custody-modes R5, R6; transaction-create-routes R5): there it is written only by a migration batch, on an empty account, with the cost the batch carries in the instrument's quote currency (migration-batches R10, R22). Cash `Opening` rules are posting R19. |
+| R9 | `security` is an array of 1..n legs, the one list of the create routes (transaction-create-routes R20); none → 400 `errors.Security`. Each leg: `instrumentId`, `quantity` `> 0`, `cost` `≥ 0`, with the keys `errors["Security[i].Quantity"]` and the like. Duplicate instrument in the array → 400. `amount`, `cash` and `type` on the body, and `price` or `ratio` on a leg, are members the body does not have → 400 `Bad request` (transaction-create-routes R3). |
 | R10 | Cost currency is the instrument quote currency. Body must not send a currency. A later-disabled catalog currency does not rewrite stored cost currency. The cost on a holding stays per Account in the quote currency; the tax cost of the threshold test is a second figure, per Customer in NZD, worked out on read with the same release rule ([tax-cost-threshold.md](tax-cost-threshold.md) R3, R7). |
 | R11 | At most one `OpeningHoldings` per `(Account, Instrument)`, including a reversed one until the product says otherwise: a second header that names an instrument already opened → 400. `OpeningHoldings` must be the first security activity for that instrument. |
 | R12 | No auto zero row. Create Account does not insert a holding. |
@@ -174,7 +175,7 @@ No quantity or cost column on `Accounts`. No free-text symbol. No price column. 
 
 | Kind | Name | Returns | Checks |
 | --- | --- | --- | --- |
-| Command | `CreateTransaction` | new Transaction PublicId | R1–R14, R17–R19 for `OpeningHoldings` |
+| Command | `CreateOpeningHoldings` ([transaction-create-routes.md](transaction-create-routes.md) §7) | new Transaction PublicId | R1–R14, R17–R19 for `OpeningHoldings` |
 | Command | `ReverseTransaction` | new Transaction PublicId | R15, R5, R17 |
 | Command | `CloseAccount` (existing) | 204 | add R16 |
 | Query | `GetAccountHoldings` | list of positions | `accounts.read`, R1, R20 |
@@ -185,7 +186,7 @@ No quantity or cost column on `Accounts`. No free-text symbol. No price column. 
 
 | Method | Route | Policy | Success | Failure |
 | --- | --- | --- | --- | --- |
-| POST | `/transactions` | `transactions.create` | 201 `{ "id" }` | 400 / 401 / 403 / 404 / 409 |
+| POST | `/transactions/opening-holdings` | `transactions.create` | 201 `{ "id" }` | 400 / 401 / 403 / 404 / 409 |
 | POST | `/transactions/{id}/reverse` | `transactions.create` | 201 `{ "id" }` | 400 / 401 / 403 / 404 / 409 |
 | GET | `/accounts/{id}/holdings` | `accounts.read` | 200 `{ "items": [ ... ] }` | 401 / 403 / 404 |
 
@@ -193,10 +194,11 @@ Create and reverse require `Idempotency-Key`.
 
 ### 8.1 Bodies
 
+`POST /transactions/opening-holdings` (no `type`):
+
 ```json
 {
   "accountId": "<account publicId>",
-  "type": "OpeningHoldings",
   "bookedAt": "2026-09-27T09:00:00+12:00",
   "memo": null,
   "reference": null,
@@ -312,3 +314,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-29 | [backdated-entries.md](backdated-entries.md) | R13: the quantity at every later step. R14: on an External account the row is written by the ledger replay of the entry. R15: reverse |
 | 2026-11-29 | [reverse-in-any-order.md](reverse-in-any-order.md) | R15: the order rule is replaced by the reverse check; a ledger replay follows a reverse on either custody mode |
 | 2026-11-30 | [cost-on-a-past-day.md](cost-on-a-past-day.md) | R14: the cost of a past day is read by the holding walk cut at the end of the day, not from the row |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | Summary, R3, §7, §8: `POST /transactions/opening-holdings`. R8: the Custodial refusal at `errors.AccountId`. R9: a member the body or a leg does not have → 400 |

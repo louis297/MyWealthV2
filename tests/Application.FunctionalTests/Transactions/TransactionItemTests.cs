@@ -5,48 +5,21 @@ using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Application.FunctionalTests.Transactions;
 
+/// <summary>
+/// Posting §8.1: the list and the item of a Transaction, read back after a <c>POST /transactions/transfer-in</c>. The
+/// create tests of each type are in the route fixtures of transaction-create-routes (<see cref="CashEntryRouteTests"/>
+/// and the others).
+/// </summary>
 [Parallelizable]
-public class CreateTransactionTests : TestBase
+public class TransactionItemTests : TestBase
 {
     [Test]
-    public async Task WithoutBearer_Returns401WithoutRedirect()
+    public async Task ListWithoutBearer_Returns401WithoutRedirect()
     {
-        var post = await TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken: null, new
-        {
-            accountId = Guid.NewGuid(),
-            type = "TransferIn",
-            amount = 100.00m,
-            bookedAt = "2026-09-24T09:00:00Z"
-        });
         var get = await TransactionHttp.Send(HttpMethod.Get, "/transactions", accessToken: null);
 
-        post.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
-        post.Headers.Location.ShouldBeNull();
         get.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         get.Headers.Location.ShouldBeNull();
-    }
-
-    [Test]
-    public async Task Customer_Returns403()
-    {
-        var tenant = await TestApp.CreateTenantAsync("Firm C", "firmc");
-        var adviser = await TestApp.CreatePersonAsync(
-            UserRole.Adviser, "Cara", "cara@firmc", "Password1!", tenant.Id);
-        var customer = await TestApp.CreatePersonAsync(
-            UserRole.Customer, "Dee", "dee@firmc", "Password1!", tenant.Id, adviser.Id);
-        var tokens = await TestApp.IssueAccessTokenAsync(customer);
-        var body = new
-        {
-            accountId = Guid.NewGuid(),
-            type = "TransferIn",
-            amount = 100.00m,
-            bookedAt = "2026-09-24T09:00:00Z"
-        };
-
-        var post = await TransactionHttp.Send(
-            HttpMethod.Post, "/transactions", tokens.AccessToken, body, Guid.NewGuid());
-
-        post.StatusCode.ShouldBe(HttpStatusCode.Forbidden);
     }
 
     [Test]
@@ -94,13 +67,7 @@ public class CreateTransactionTests : TestBase
 
     private static async Task<Guid> PostTransferInAsync(string accessToken, Guid accountId)
     {
-        var response = await TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type = "TransferIn",
-            amount = 25.00m,
-            bookedAt = "2026-09-24T09:00:00Z"
-        }, Guid.NewGuid());
+        var response = await HandEntryHttp.PostAsync(accessToken, HandEntryHttp.TransferIn(accountId, 25.00m, "2026-09-24T09:00:00Z"));
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return json.RootElement.GetProperty("id").GetGuid();
@@ -113,15 +80,10 @@ public class CreateTransactionTests : TestBase
         var accountId = await OpenAccountAsync(tokens.AccessToken, customer.PublicId);
         const string bookedAt = "2026-09-24T09:00:00+12:00";
 
-        var response = await TransactionHttp.Send(HttpMethod.Post, "/transactions", tokens.AccessToken, new
-        {
-            accountId,
-            type = "TransferIn",
-            amount = 100.00m,
-            bookedAt,
-            memo = "  Salary  ",
-            reference = (string?)null
-        }, Guid.NewGuid());
+        var body = HandEntryHttp.TransferIn(accountId, 100.00m, bookedAt);
+        body["memo"] = "  Salary  ";
+        body["reference"] = null;
+        var response = await HandEntryHttp.PostAsync(tokens.AccessToken, body);
 
         response.StatusCode.ShouldBe(HttpStatusCode.Created);
         using var created = JsonDocument.Parse(await response.Content.ReadAsStringAsync());

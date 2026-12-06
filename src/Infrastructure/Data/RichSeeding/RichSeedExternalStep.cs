@@ -4,10 +4,14 @@ using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.Accounts.Commands.CloseAccount;
 using MyWealthV2.Application.Accounts.Commands.CreateAccount;
 using MyWealthV2.Application.Transactions;
+using MyWealthV2.Application.Transactions.Commands.CreateCashEntry;
 using MyWealthV2.Application.Transactions.Commands.CreateDividend;
 using MyWealthV2.Application.Transactions.Commands.CreateFxConversion;
 using MyWealthV2.Application.Transactions.Commands.CreateInternalTransfer;
-using MyWealthV2.Application.Transactions.Commands.CreateTransaction;
+using MyWealthV2.Application.Transactions.Commands.CreateOpeningHoldings;
+using MyWealthV2.Application.Transactions.Commands.CreateShareChange;
+using MyWealthV2.Application.Transactions.Commands.CreateStockMovement;
+using MyWealthV2.Application.Transactions.Commands.CreateTrade;
 using MyWealthV2.Application.Transactions.Commands.ReverseTransaction;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Infrastructure.Identity;
@@ -93,64 +97,53 @@ public static class RichSeedExternalStep
         var account = accounts[entry.AccountKey];
         return entry.Kind switch
         {
-            PlannedEntryKind.TransferIn or PlannedEntryKind.TransferOut => new CreateTransactionCommand
+            // Transaction-create-routes R25: the amount is above 0; the route gives the direction.
+            PlannedEntryKind.TransferIn or PlannedEntryKind.TransferOut => Routed(new CreateCashEntryCommand
             {
                 AccountId = account,
-                Type = entry.Kind.ToString(),
-                // The amount is signed: a transfer out takes cash.
-                Amount = entry.Kind == PlannedEntryKind.TransferOut ? -entry.Amount : entry.Amount,
+                Amount = entry.Amount,
                 BookedAt = entry.BookedAt,
-                Memo = entry.Memo,
-                IdempotencyKey = key
-            },
-            PlannedEntryKind.OpeningHoldings or PlannedEntryKind.StockIn => new CreateTransactionCommand
+                Memo = entry.Memo
+            }, entry.Kind == PlannedEntryKind.TransferIn ? TransactionType.TransferIn : TransactionType.TransferOut, key),
+            PlannedEntryKind.StockIn => Routed(new CreateStockInCommand
             {
                 AccountId = account,
-                Type = entry.Kind.ToString(),
-                Security = entry.Holdings!.Select(holding => new CreateTransactionCommand.OpeningHoldingSecurity
+                InstrumentId = instruments[entry.Holdings!.Single().Symbol],
+                Quantity = entry.Holdings!.Single().Quantity,
+                Cost = entry.Holdings!.Single().Cost,
+                BookedAt = entry.BookedAt,
+                Memo = entry.Memo
+            }, TransactionType.StockIn, key),
+            PlannedEntryKind.OpeningHoldings => Routed(new CreateOpeningHoldingsCommand
+            {
+                AccountId = account,
+                Security = entry.Holdings!.Select(holding => new CreateOpeningHoldingsCommand.OpeningHoldingLeg
                 {
                     InstrumentId = instruments[holding.Symbol],
                     Quantity = holding.Quantity,
                     Cost = holding.Cost
                 }).ToList(),
                 BookedAt = entry.BookedAt,
-                Memo = entry.Memo,
-                IdempotencyKey = key
-            },
-            PlannedEntryKind.Buy or PlannedEntryKind.Sell => new CreateTransactionCommand
+                Memo = entry.Memo
+            }, TransactionType.OpeningHoldings, key),
+            PlannedEntryKind.Buy or PlannedEntryKind.Sell => Routed(new CreateTradeCommand
             {
                 AccountId = account,
-                Type = entry.Kind.ToString(),
-                Security =
-                [
-                    new CreateTransactionCommand.OpeningHoldingSecurity
-                    {
-                        InstrumentId = instruments[entry.Symbol!],
-                        Quantity = entry.Quantity,
-                        Price = entry.Price
-                    }
-                ],
+                InstrumentId = instruments[entry.Symbol!],
+                Quantity = entry.Quantity,
+                Price = entry.Price,
                 Fee = entry.Fee,
                 BookedAt = entry.BookedAt,
-                Memo = entry.Memo,
-                IdempotencyKey = key
-            },
-            PlannedEntryKind.Split or PlannedEntryKind.Bonus => new CreateTransactionCommand
+                Memo = entry.Memo
+            }, entry.Kind == PlannedEntryKind.Buy ? TransactionType.Buy : TransactionType.Sell, key),
+            PlannedEntryKind.Split or PlannedEntryKind.Bonus => Routed(new CreateShareChangeCommand
             {
                 AccountId = account,
-                Type = entry.Kind.ToString(),
-                Security =
-                [
-                    new CreateTransactionCommand.OpeningHoldingSecurity
-                    {
-                        InstrumentId = instruments[entry.Symbol!],
-                        Quantity = entry.Quantity
-                    }
-                ],
+                InstrumentId = instruments[entry.Symbol!],
+                Quantity = entry.Quantity,
                 BookedAt = entry.BookedAt,
-                Memo = entry.Memo,
-                IdempotencyKey = key
-            },
+                Memo = entry.Memo
+            }, entry.Kind == PlannedEntryKind.Split ? TransactionType.Split : TransactionType.Bonus, key),
             PlannedEntryKind.Dividend => new CreateDividendCommand
             {
                 AccountId = account,
@@ -185,6 +178,14 @@ public static class RichSeedExternalStep
             },
             _ => throw new InvalidOperationException($"Entry {entry.Number} has no command: {entry.Kind}.")
         };
+    }
+
+    /// <summary>The command of a create route, with the route a request to it would have (transaction-create-routes R2).</summary>
+    private static T Routed<T>(T command, TransactionType type, string key)
+        where T : HandEntryCommand
+    {
+        command.SetRoute(new HandEntryRoute(type, key, "POST", HandEntryRules.PathOf(type)));
+        return command;
     }
 
     private static async Task<decimal> BoughtAsync(

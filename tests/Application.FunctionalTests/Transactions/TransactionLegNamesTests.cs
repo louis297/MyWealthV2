@@ -144,21 +144,11 @@ public class TransactionLegNamesTests : TestBase
             await TestPrices.UpsertAsync(db, instrumentId, 10m, "USD");
         }
 
-        (await TransactionHttp.Send(HttpMethod.Post, "/transactions", token, new
-        {
-            accountId,
-            type = "TransferIn",
-            amount = 100m,
-            bookedAt = BookedAt
-        }, Guid.NewGuid())).StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await HandEntryHttp.PostAsync(token, HandEntryHttp.TransferIn(accountId, 100m, BookedAt)))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
 
-        var buyId = await LegAccountsFixture.ReadIdAsync(await TransactionHttp.Send(HttpMethod.Post, "/transactions", token, new
-        {
-            accountId,
-            type = "Buy",
-            bookedAt = BookedAt,
-            security = new[] { new { instrumentId, quantity = 2m, price = 10m } }
-        }, Guid.NewGuid()));
+        var buyId = await LegAccountsFixture.ReadIdAsync(await HandEntryHttp.PostAsync(
+            token, HandEntryHttp.Trade(HandEntryHttp.BuyPath, accountId, instrumentId, 2m, 10m, BookedAt)));
 
         return new BuyWorld(customer, tokens, accountId, instrumentId, buyId);
     }

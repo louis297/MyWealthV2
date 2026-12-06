@@ -207,25 +207,50 @@ export type TransactionListArgs = {
   type?: string;
 };
 
+
+/** transaction-create-routes R2: the create routes the portal sends a hand entry to, under `/transactions`. */
+export type HandEntryRoute =
+  | "transfer-in"
+  | "transfer-out"
+  | "interest"
+  | "buy"
+  | "sell"
+  | "stock-in"
+  | "stock-out"
+  | "split"
+  | "bonus"
+  | "scrip";
+
 /**
- * `bookedAt` is sent for an External account only; the server sets it on a Custodial one (custody-modes R10).
- * An External `Buy` / `Sell` carries the executed `price`, an optional `fee` and, across currencies, `fxRate`
- * (external-caller-numbers R5–R7); a Custodial one carries none of them.
+ * transaction-create-routes R16–R18: the body of `stock-in` (with `cost`), `stock-out` (without), and of `split`,
+ * `bonus` and `scrip`, where `quantity` is the new total of the holding from `bookedAt`.
  */
-export type CreateSecurityTransactionBody = {
+export type CreateStockMovementBody = {
   accountId: string;
-  type: string;
+  instrumentId: string;
+  quantity: number;
+  cost?: number;
   bookedAt?: string;
   memo: string | null;
   reference: string | null;
-  security: { instrumentId: string; quantity: number; cost?: number; price?: number }[];
-  fee?: number;
-  fxRate?: number;
 };
 
-export type CreateCashTransactionBody = {
+/** transaction-create-routes R14: the body of `buy` and `sell`, with the caller's numbers at the top level. */
+export type CreateTradeBody = {
   accountId: string;
-  type: "TransferIn" | "TransferOut" | "CloseOut";
+  instrumentId: string;
+  quantity: number;
+  price: number;
+  fee?: number;
+  fxRate?: number;
+  bookedAt?: string;
+  memo: string | null;
+  reference: string | null;
+};
+
+/** transaction-create-routes R11, R12: the body of `transfer-in` and `transfer-out`; the amount is above 0. */
+export type CreateCashEntryBody = {
+  accountId: string;
   amount: number;
   bookedAt?: string;
   memo: string | null;
@@ -234,10 +259,9 @@ export type CreateCashTransactionBody = {
 /** external-income R5: one tax an outside payer withheld, as entered. */
 export type EnteredTaxBody = { kind: string; ratePercent: number; amount: number };
 
-/** external-income R22: a hand Interest; with `taxes` the amount is the gross. */
+/** external-income R22, transaction-create-routes R13: the body of `interest`; with `taxes` the amount is the gross. */
 export type CreateInterestBody = {
   accountId: string;
-  type: "Interest";
   amount: number;
   bookedAt?: string;
   memo: string | null;
@@ -302,7 +326,6 @@ export type CreateFxConversionBody = FxQuoteBody & {
   reference: string | null;
 };
 
-export type CreateTransactionBody = CreateSecurityTransactionBody | CreateCashTransactionBody | CreateInterestBody;
 
 export const transactionsApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -328,12 +351,16 @@ export const transactionsApi = api.injectEndpoints({
       query: (id) => `/transactions/${id}`,
       providesTags: (_result, _error, id) => [{ type: "Transaction", id }],
     }),
-    createTransaction: builder.mutation<
+    createHandEntry: builder.mutation<
       { id: string },
-      { body: CreateTransactionBody; idempotencyKey: string }
+      {
+        route: HandEntryRoute;
+        body: CreateCashEntryBody | CreateInterestBody | CreateTradeBody | CreateStockMovementBody;
+        idempotencyKey: string;
+      }
     >({
-      query: ({ body, idempotencyKey }) => ({
-        url: "/transactions",
+      query: ({ route, body, idempotencyKey }) => ({
+        url: `/transactions/${route}`,
         method: "POST",
         body,
         headers: { "Idempotency-Key": idempotencyKey },
@@ -392,7 +419,7 @@ export const transactionsApi = api.injectEndpoints({
 export const {
   useGetTransactionsQuery,
   useGetTransactionQuery,
-  useCreateTransactionMutation,
+  useCreateHandEntryMutation,
   useCreateDividendMutation,
   useCreateInternalTransferMutation,
   useGetFxQuoteQuery,

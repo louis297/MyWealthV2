@@ -65,20 +65,21 @@ public class ExternalInterestTaxTests : TestBase
     }
 
     [Test]
-    public async Task TaxesOnAnotherType_Returns400OnTaxes_AndAnEmptyListIsNoTaxes()
+    public async Task TaxesOnACashRoute_Returns400BadRequest_EvenAnEmptyList()
     {
         var world = await WorldAsync("NZD", "NZD", accountType: "Bank");
         var transferIn = CustodialHttp.Cash(world.AccountId, "TransferIn", 10m).WithBookedAt(BookedAt);
         transferIn["taxes"] = Taxes(("Rwt", 33m, 1m));
         var key = Guid.NewGuid();
 
-        (await CustodialHttp.ErrorsAsync(await CustodialHttp.PostAsync(world.Token, transferIn, idempotencyKey: key)))["Taxes"]
-            .ShouldBe(["Taxes can be set on Interest only."]);
+        // Transaction-create-routes R13, R3: taxes is a field of interest and dividend only.
+        await CashEntryRouteTests.AssertBadRequestAsync(await CustodialHttp.PostAsync(world.Token, transferIn, idempotencyKey: key));
         (await CustodialHttp.TransactionCountAsync(world.AccountId)).ShouldBe(0);
         (await CustodialHttp.IdempotencyRecordExistsAsync(key)).ShouldBeFalse();
 
         transferIn["taxes"] = Array.Empty<object>();
-        await CustodialHttp.ReadIdAsync(await CustodialHttp.PostAsync(world.Token, transferIn));
+        await CashEntryRouteTests.AssertBadRequestAsync(await CustodialHttp.PostAsync(world.Token, transferIn));
+        (await CustodialHttp.TransactionCountAsync(world.AccountId)).ShouldBe(0);
     }
 
     [TestCase(0)]
@@ -129,7 +130,7 @@ public class ExternalInterestTaxTests : TestBase
         var body = CustodialHttp.Cash(custodial, "Interest", 12.34m);
         body["taxes"] = Taxes(("Rwt", 33m, 4.07m));
 
-        (await CustodialHttp.ErrorsAsync(await CustodialHttp.PostAsync(world.Token, body)))["Type"]
+        (await CustodialHttp.ErrorsAsync(await CustodialHttp.PostAsync(world.Token, body)))["AccountId"]
             .ShouldBe(["Interest cannot be entered by hand on a Custodial account."]);
         (await CustodialHttp.TransactionCountAsync(custodial)).ShouldBe(0);
     }

@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-15
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 related:
   - ../future-plans.md
   - ../glossary.md
@@ -272,7 +272,7 @@ The cut-off date (R9) is computed in Application from posted `Buy` / `Sell` legs
 
 List: optional `quoteCurrency`; SystemAdmin adds `tenantId`. Sort `quoteCurrency`, then `effectiveFrom`. Envelope `{ items, page, pageSize, totalCount }`; page default 1, size default 20, max 100. No `Idempotency-Key` (configuration, not a ledger write).
 
-`POST /transactions` and `POST /transactions/{id}/reverse` keep their routes and bodies.
+This spec adds no field to a trade's create body. A hand trade is `POST /transactions/buy` or `/sell` on an External account, with the caller's `fee` ([transaction-create-routes.md](transaction-create-routes.md) R14, [external-caller-numbers.md](external-caller-numbers.md) R6). `POST /transactions/{id}/reverse` keeps its route and body.
 
 ### 8.1 Bodies
 
@@ -452,3 +452,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | §2 Out: the standalone type `Fee` and fee kind `Advisory` exist. R18: a fee detail of kind `Advisory` names a charge and no schedule. R20: the type `Fee` has a `Fee` leg and no `Principal` leg |
 | 2026-12-02 | [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | §9: the Fees page has a second tab, Advisory fees |
 | 2026-12-05 | [account-performance.md](account-performance.md) | R23: a trade fee is in the gross and the net return (note) |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | §8: a hand trade is `POST /transactions/buy` or `/sell` |

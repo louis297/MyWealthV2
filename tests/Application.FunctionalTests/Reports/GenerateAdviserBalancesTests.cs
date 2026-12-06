@@ -264,13 +264,8 @@ public class GenerateAdviserBalancesTests : TestBase
     }
 
     private static Task<HttpResponseMessage> PostCashAsync(string accessToken, Guid accountId, decimal amount) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type = amount < 0 ? "TransferOut" : "TransferIn",
-            amount,
-            bookedAt = "2026-10-01T00:00:00Z"
-        }, Guid.NewGuid());
+        HandEntryHttp.PostAsync(
+            accessToken, HandEntryHttp.Cash(accountId, amount < 0 ? "TransferOut" : "TransferIn", amount, "2026-10-01T00:00:00Z"));
 
     private static Task<HttpResponseMessage> PostOpeningAsync(
         string accessToken,
@@ -278,13 +273,8 @@ public class GenerateAdviserBalancesTests : TestBase
         Guid instrumentId,
         decimal quantity,
         decimal cost) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type = "OpeningHoldings",
-            bookedAt = "2026-10-01T00:00:00Z",
-            security = new[] { new { instrumentId, quantity, cost } }
-        }, Guid.NewGuid());
+        HandEntryHttp.PostAsync(
+            accessToken, HandEntryHttp.OpeningHoldings(accountId, "2026-10-01T00:00:00Z", (instrumentId, quantity, cost)));
 
     private static Task<HttpResponseMessage> ReverseAsync(string accessToken, Guid id) =>
         TransactionHttp.Send(HttpMethod.Post, $"/transactions/{id}/reverse", accessToken, body: null, Guid.NewGuid());

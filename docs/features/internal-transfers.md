@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-10
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 related:
   - leg-accounts.md
   - posting.md
@@ -24,6 +24,7 @@ related:
   - account-closure.md
   - in-kind-transfers.md
   - period-close.md
+  - transaction-create-routes.md
 ---
 
 # Internal transfers
@@ -47,7 +48,7 @@ A TenantAdmin or Adviser moves cash from one Open Account to another Open Accoun
 - Domain: `TransactionType.InternalTransfer = 15`; factory that builds two cash legs on two Accounts
 - Application: `CreateInternalTransfer` command; existing reverse, list, get, cash balance, net worth, reports and portfolio rules applied to the new type
 - Script `database/schema/0025_transaction_type_internal_transfer.sql` (widens `CK_Transactions_Type` to 0–15)
-- HTTP: `POST /transactions/transfer`; `POST /transactions` rejects `InternalTransfer`; optional `type` filter on `GET /transactions`
+- HTTP: `POST /transactions/transfer`; `POST /transactions` rejected `InternalTransfer` until that route was removed (transaction-create-routes R24); optional `type` filter on `GET /transactions`
 - Adviser Portal: Transfer form with a two-step destination picker (§9)
 - Tests listed in §10
 
@@ -83,7 +84,7 @@ A TenantAdmin or Adviser moves cash from one Open Account to another Open Accoun
 | ID | Rule |
 | --- | --- |
 | R1 | Unchanged from posting R1–R4a and leg-accounts R1: 401 / 403 / 404, PublicId only, `tenantId` rules for TenantAdmin / Adviser (omit) and SystemAdmin (required on create). Customer → 403. TenantAdmin / Adviser of a disabled tenant → 403 (identity-auth §4.5). SystemAdmin naming a disabled tenant on create → 400 `disabled` / `target=tenant`. |
-| R2 | **Route.** `POST /transactions/transfer` creates an `InternalTransfer`. `POST /transactions` with `type = InternalTransfer` → 400. There is one create route per type. |
+| R2 | **Route.** `POST /transactions/transfer` creates an `InternalTransfer`. There is one create route per type. **Removed** ([transaction-create-routes.md](transaction-create-routes.md) R24): `POST /transactions` with `type = InternalTransfer` → 400. That route is gone; it never accepted the type. |
 | R3 | **Body.** `fromAccountId` and `toAccountId` (Account PublicIds) are required. `amount` is required and `> 0`. `bookedAt`, `memo`, `reference` follow posting (R23 for memo / reference). The body has no `type`, no `accountId`, no `currency`, no legs array. Any of those present → 400. `amount` has no more decimal places than the Accounts' currency's `DecimalPlaces`, else 400 `errors.Amount`. Between two External Accounts `bookedAt` is required and not later than the server clock plus 5 minutes (400 `errors.BookedAt`); between two Custodial Accounts the server sets it, and a body that sends it → 400 (custody-modes R10). Between two External Accounts a `bookedAt` in the closed period of the Tenant → 400 `errors.BookedAt`; the one instant decides for both Accounts ([period-close](period-close.md) R14). |
 | R4 | **Legs.** Application builds exactly two cash legs: `−amount` on the from Account and `+amount` on the to Account, both in the Accounts' currency. No security leg. |
 | R5 | **Different Accounts.** `fromAccountId = toAccountId` → 400. |
@@ -213,7 +214,7 @@ List:
 
 ### 8.2 Errors
 
-Ordinary validation in `errors`: same Account, currency mismatch, Closed Account, `amount ≤ 0`, forbidden body field, insufficient cash on create or reverse, `InternalTransfer` sent to `POST /transactions`, unknown `type` filter.
+Ordinary validation in `errors`: same Account, currency mismatch, Closed Account, `amount ≤ 0`, forbidden body field, insufficient cash on create or reverse, unknown `type` filter.
 
 §4.1 `disabled`: `target=tenant` when a SystemAdmin names a disabled tenant (tenant users get 403 first, identity-auth §4.5), `target=user` when either Customer is Disabled.
 
@@ -259,8 +260,8 @@ No new ADR.
 | --- | --- |
 | Type name | `InternalTransfer = 15`. "Internal" = inside one tenant. `TransferIn` / `TransferOut` keep the off-books meaning and stay the cross-tenant tool. |
 | Scope | Same tenant; same or different Customer; cash only; same currency. |
-| Route | `POST /transactions/transfer` for create. Read and reverse on existing `/transactions` routes. No `GET /transfers`. `POST /transactions` rejects the type. |
-| Route convention | A type whose create body differs from the common shape gets `POST /transactions/{action}`; one create route per type (api-design §7.7). Existing types are not moved in this slice. |
+| Route | `POST /transactions/transfer` for create. Read and reverse on existing `/transactions` routes. No `GET /transfers`. |
+| Route convention | A type whose create body differs from the common shape gets `POST /transactions/{action}`; one create route per type (api-design §7.7). Existing types are not moved in this slice; [transaction-create-routes.md](transaction-create-routes.md) moves them. |
 | Body | `fromAccountId`, `toAccountId`, positive `amount`; no `type`, `accountId`, `currency`. |
 | Account types | Any of Bank / Cash / Brokerage / Other to any other. |
 | Opening | A transfer counts as another transaction. No exception. |
@@ -297,3 +298,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [period-close.md](period-close.md) | R3: a `bookedAt` in the closed period is refused between two External Accounts |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R10: the from side counts the unpaid advisory fee; the to side never |
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | R19: to the return of a Customer a transfer between two of their Custodial accounts is an internal movement (note) |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R2: the refusal on `POST /transactions` is removed with that route; §8.2 and §11 follow |

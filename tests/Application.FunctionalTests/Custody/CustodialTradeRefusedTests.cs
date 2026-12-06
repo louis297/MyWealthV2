@@ -15,7 +15,7 @@ public class CustodialTradeRefusedTests : TestBase
 
     [TestCase("Buy")]
     [TestCase("Sell")]
-    public async Task AHandTrade_OnACustodialAccount_Returns400AtType_ForEveryCaller_AndWritesNothing(string type)
+    public async Task AHandTrade_OnACustodialAccount_Returns400AtAccountId_ForEveryCaller_AndWritesNothing(string type)
     {
         var (tenant, _, customer, admin) = await AccountHttp.SignInTenantAdmin(
             "Trade Firm", "trade-firm", "tess@trade.example", adviserEmail: "ann@trade.example", customerEmail: "ned@trade.example");
@@ -31,7 +31,7 @@ public class CustodialTradeRefusedTests : TestBase
         foreach (var (token, tenantId) in new[] { (admin.AccessToken, (Guid?)null), (adviser.AccessToken, null), (system.AccessToken, tenant.PublicId) })
         {
             var key = Guid.NewGuid();
-            var body = Trade(accountId, type, instrumentId, 1m);
+            var body = Trade(accountId, type, instrumentId, 1m, price: 25m);
             if (tenantId is not null)
             {
                 body["tenantId"] = tenantId;
@@ -40,7 +40,7 @@ public class CustodialTradeRefusedTests : TestBase
             var response = await PostAsync(token, body, idempotencyKey: key);
 
             response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, await response.Content.ReadAsStringAsync());
-            (await ErrorsAsync(response))["Type"].ShouldBe([Message]);
+            (await ErrorsAsync(response))["AccountId"].ShouldBe([Message]);
             (await IdempotencyRecordExistsAsync(key)).ShouldBeFalse();
         }
 
@@ -55,17 +55,17 @@ public class CustodialTradeRefusedTests : TestBase
         var accountId = await OpenCustodialAsync(tokens.AccessToken, customer.PublicId);
         var instrumentId = await CreateInstrumentAsync(tokens.AccessToken, price: 25.00m);
         (await FundAsync(tokens.AccessToken, accountId, 1000m)).StatusCode.ShouldBe(HttpStatusCode.Created);
-        var priced = Trade(accountId, "Buy", instrumentId, 1m);
-        priced["security"] = new[] { new { instrumentId, quantity = 1m, price = 25m } };
-        var withFee = Trade(accountId, "Buy", instrumentId, 1m);
+        // Transaction-create-routes R14: the price is required by the request shape, so every body has one.
+        var priced = Trade(accountId, "Buy", instrumentId, 1m, price: 25m);
+        var withFee = Trade(accountId, "Buy", instrumentId, 1m, price: 25m);
         withFee["fee"] = 1m;
-        var withRate = Trade(accountId, "Buy", instrumentId, 1m);
+        var withRate = Trade(accountId, "Buy", instrumentId, 1m, price: 25m);
         withRate["fxRate"] = 1m;
-        var booked = Trade(accountId, "Buy", instrumentId, 1m).WithBookedAt();
+        var booked = Trade(accountId, "Buy", instrumentId, 1m, price: 25m).WithBookedAt();
 
         foreach (var body in new[] { priced, withFee, withRate, booked })
         {
-            (await ErrorsAsync(await PostAsync(tokens.AccessToken, body)))["Type"].ShouldBe([Message]);
+            (await ErrorsAsync(await PostAsync(tokens.AccessToken, body)))["AccountId"].ShouldBe([Message]);
         }
 
         (await TransactionCountAsync(accountId)).ShouldBe(1);
@@ -81,8 +81,7 @@ public class CustodialTradeRefusedTests : TestBase
 
         foreach (var (type, quantity) in new[] { ("Buy", 4m), ("Sell", 1m) })
         {
-            var body = Trade(accountId, type, instrumentId, quantity).WithBookedAt();
-            body["security"] = new[] { new { instrumentId, quantity, price = 25m } };
+            var body = Trade(accountId, type, instrumentId, quantity, price: 25m).WithBookedAt();
             (await PostAsync(tokens.AccessToken, body)).StatusCode.ShouldBe(HttpStatusCode.Created);
         }
 

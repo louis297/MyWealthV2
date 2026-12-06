@@ -480,28 +480,6 @@ public class ExternalDividendTests : TestBase
         text.ShouldContain("-526.00 NZD");
     }
 
-    [TestCase("External")]
-    [TestCase("Custodial")]
-    public async Task PostTransactions_WithTypeDividend_Returns400OnTypeWithTheMessageOfTheRoute(string custodyMode)
-    {
-        var world = await WorldAsync("NZD", "NZD");
-        var accountId = custodyMode == "External"
-            ? world.AccountId
-            : await CustodialHttp.OpenCustodialAsync(world.Token, world.Customer.PublicId, currency: "NZD");
-        var body = CustodialHttp.Cash(accountId, "Dividend", 10m);
-        if (custodyMode == "External")
-        {
-            body.WithBookedAt(BookedAt);
-        }
-
-        var errors = await CustodialHttp.ErrorsAsync(await CustodialHttp.PostAsync(world.Token, body));
-
-        errors["Type"].ShouldBe([
-            "Type must be TransferIn, TransferOut, Interest, CloseOut, Opening, OpeningHoldings, Buy, Sell, StockIn, StockOut, Split, Bonus, or Scrip."
-        ]);
-        (await CustodialHttp.TransactionCountAsync(accountId)).ShouldBe(0);
-    }
-
     internal sealed record World(
         int TenantId,
         Guid TenantPublicId,

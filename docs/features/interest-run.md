@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-22
-last_updated: 2026-12-02
+last_updated: 2026-12-06
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../future-plans.md
@@ -37,6 +37,7 @@ related:
   - migration-batches.md
   - dividends.md
   - outside-date-booking.md
+  - transaction-create-routes.md
 ---
 
 # Interest run
@@ -223,7 +224,7 @@ Amendment to [posting.md](posting.md), [trade-fees.md](trade-fees.md) (cash leg 
 | R26 | **Interest detail.** Every interest posting has exactly one interest detail: `periodFrom` and `periodTo` (the earliest and latest day of the rows it paid), `days` (the number of rows), `accruedAmount` (8 decimals) and `grossAmount`. The rows themselves say which schedule and rate each day used (R36). |
 | R27 | **No reversal by hand, none by the flow.** `InterestRun` is not a hand-reversible source (transaction-source R12): `POST /transactions/{id}/reverse` of an interest posting → 400 by transaction-source R13. No flow of this slice reverses one; a wrong posting is corrected with an adjustment ([adjustments.md](adjustments.md)). `Transaction.Reverse` copies a `Tax` leg with its role and tax detail and copies the interest detail, as it copies a fee detail (trade-fees R19), so a later flow can undo its own posting. |
 | R28 | **Cash rules.** The net of an interest posting is never negative (the highest rate is 45 %), so available cash only rises (withdrawals R36). The portfolio trade lock does not apply and no rebalance is enqueued, as for a deposit (deposit-matching R19). |
-| R29 | **Matrix.** The manual entry matrix cell `Interest` / Custodial stays **refused** (custody-modes R5); its "written by" is now the interest run. On an External account a hand `Interest` has one `Principal` leg and may have `Tax` legs, one per tax the caller entered ([external-income.md](external-income.md) R22, R23). |
+| R29 | **Matrix.** The manual entry matrix cell `Interest` / Custodial stays **refused** (custody-modes R5): `POST /transactions/interest` → 400 `errors.AccountId` ([transaction-create-routes.md](transaction-create-routes.md) R5). Its "written by" is now the interest run. On an External account a hand `Interest` has one `Principal` leg and may have `Tax` legs, one per tax the caller entered ([external-income.md](external-income.md) R22, R23). |
 
 ### 4.6 An interest run (I2)
 
@@ -577,7 +578,7 @@ All refusals are ordinary validation (400 with `errors`, no problem `code`) exce
 | Update or delete of a schedule in effect | 409 `interest_schedule_in_effect` |
 | `asOfDate` after yesterday without the option | 400 `errors.AsOfDate` |
 | Unknown `trigger` or `kind` filter; `to` before `from` | 400 `errors.Trigger` / `errors.Kind` / `errors.To` |
-| Hand `Interest` on a Custodial account | 400 `errors.Type` (custody-modes R5, unchanged) |
+| Hand `Interest` on a Custodial account | 400 `errors.AccountId` on `POST /transactions/interest` (R29) |
 | Hand reverse of an interest posting | 400 (transaction-source R13) |
 
 New problem code, in the registry in [api-design.md](../api-design.md) §4.2:
@@ -721,3 +722,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R16: the day balance of a day no longer changes once the day is not open. R31: the daily job accrues through the last final day, and the 2nd posts the month. R35: the two fields follow two days behind |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R16: a `Fee` leg counts in the day balance (note) |
 | 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | R33: the advisory fee step follows the interest step (note) |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R29, §8.2: a hand `Interest` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/interest` |

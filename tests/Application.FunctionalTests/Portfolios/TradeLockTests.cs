@@ -17,17 +17,9 @@ public class TradeLockTests : TestBase
         var cash = await Custody.CustodialHttp.FundAsync(tokens.AccessToken, accountId, 50m);
         cash.StatusCode.ShouldBe(HttpStatusCode.Created);
 
-        var buy = await Transactions.TransactionHttp.Send(
-            HttpMethod.Post,
-            "/transactions",
+        var buy = await Transactions.HandEntryHttp.PostAsync(
             tokens.AccessToken,
-            new
-            {
-                accountId,
-                type = "Buy",
-                security = new[] { new { instrumentId, quantity = 1m } }
-            },
-            Guid.NewGuid());
+            Transactions.HandEntryHttp.Trade(Transactions.HandEntryHttp.BuyPath, accountId, instrumentId, 1m, 10m, null));
         buy.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
     }
 

@@ -38,9 +38,14 @@ internal static class CustodialHttp
     public static Task<HttpResponseMessage> PostAsync(
         string accessToken,
         Dictionary<string, object?> body,
-        string path = "/transactions",
+        string? path = null,
         Guid? idempotencyKey = null) =>
-        TransactionHttp.Send(HttpMethod.Post, path, accessToken, body, idempotencyKey ?? Guid.NewGuid());
+        TransactionHttp.Send(
+            HttpMethod.Post,
+            path ?? (body as HandEntryBody)?.Route ?? throw new ArgumentException("A body with no route needs a path.", nameof(path)),
+            accessToken,
+            body,
+            idempotencyKey ?? Guid.NewGuid());
 
     /// <summary>The body with a <c>bookedAt</c>, as an External account requires.</summary>
     public static Dictionary<string, object?> WithBookedAt(
@@ -58,19 +63,14 @@ internal static class CustodialHttp
         return body;
     }
 
-    public static Dictionary<string, object?> Cash(Guid accountId, string type, decimal amount) => new()
-    {
-        ["accountId"] = accountId,
-        ["type"] = type,
-        ["amount"] = amount
-    };
+    /// <summary>A hand entry of one amount, signed as its cash leg books it (<see cref="HandEntryHttp.Cash"/>).</summary>
+    public static HandEntryBody Cash(Guid accountId, string type, decimal amount) =>
+        HandEntryHttp.Cash(accountId, type, amount);
 
-    public static Dictionary<string, object?> Trade(Guid accountId, string type, Guid instrumentId, decimal quantity) => new()
-    {
-        ["accountId"] = accountId,
-        ["type"] = type,
-        ["security"] = new[] { new { instrumentId, quantity } }
-    };
+    /// <summary>A hand entry of one Instrument (<see cref="HandEntryHttp.Security"/>).</summary>
+    public static HandEntryBody Trade(
+        Guid accountId, string type, Guid instrumentId, decimal quantity, decimal? price = null) =>
+        HandEntryHttp.Security(accountId, type, instrumentId, quantity, price);
 
     /// <summary>
     /// Funds an account. An External account gets a hand <c>TransferIn</c>, which needs a bookedAt. A Custodial

@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-18
-last_updated: 2026-11-26
+last_updated: 2026-12-06
 related:
   - account-custody-mode.md
   - custody-modes.md
@@ -25,6 +25,7 @@ related:
   - ../api-design.md
   - ../glossary.md
   - ../future-plans.md
+  - transaction-create-routes.md
 ---
 
 # Caller numbers on External accounts
@@ -35,13 +36,13 @@ An External account records what happened somewhere else, so its numbers come fr
 
 Custodial accounts do not change. Server pricing, trade fee schedules, the reference rate and `expectedRate` then apply to Custodial accounts only.
 
-No new route, no new policy, no new `TransactionType`, no problem code. One new body field (`fxRate` on `POST /transactions`). Script `0034_entered_trade_fees.sql` drops one CHECK.
+No new route, no new policy, no new `TransactionType`, no problem code. One new body field (`fxRate`, now on `POST /transactions/buy` and `/sell`, [transaction-create-routes.md](transaction-create-routes.md) R14). Script `0034_entered_trade_fees.sql` drops one CHECK.
 
 **Status is `accepted` (2026-11-18) and landed** on branch `feature/external-caller-numbers`: script `0034_entered_trade_fees.sql`, the entered fee and caller rate on `PostBuy` / `PostSell`, `PostFxConversionWithAmounts`, the custody-mode branches in `CreateTransaction`, `CreateFxConversion` and `GetFxConversionQuote`, and the Adviser Portal Buy / Sell, convert and fees pages. The amendments in buy-sell, trade-fees, fx-conversions, cross-currency-trades and custody-modes, in the two Adviser Portal page contracts, in domain-model, database-design, api-design and the glossary are in force.
 
 Implementation notes (2026-11-18), where the rules left a message open:
 
-- `fee` or `fxRate` on a `TransactionType` other than `Buy` / `Sell`: `fee` keeps today's message; `fxRate` → `FxRate can only be set on a buy or sell.` (R4).
+- `fee` or `fxRate` on a `TransactionType` other than `Buy` / `Sell`: `fee` keeps today's message; `fxRate` → `FxRate can only be set on a buy or sell.` (R4). Both refusals go with the create routes: on another route `fee` and `fxRate` are members the body does not have (transaction-create-routes R3).
 - R17, a rate that rounds to 0 or does not fit `decimal(18,8)`: `The rate from the two amounts must be greater than 0 and below 10,000,000,000.` on `errors.BuyAmount`.
 - R20, a Custodial conversion without `expectedRate`: `Expected rate is required. Get a quote first.` on `errors.ExpectedRate`. Before this slice the validator sent FluentValidation's default text for a missing value and this message only for a value `≤ 0`; a value `≤ 0` now gets `Expected rate must be greater than 0.`
 - The Domain refuses an entered fee together with a schedule (`A trade fee comes from a trade fee schedule or is entered, not both.`) and an `AppliedFxRate` that does not match the trade (`The rate must be for the price currency to the account currency.`, `The rate must be the one the cash legs use.`). No HTTP caller can reach these.
@@ -52,7 +53,7 @@ Implementation notes (2026-11-18), where the rules left a message open:
 
 | | External account | Custodial account |
 | --- | --- | --- |
-| `Buy` / `Sell` price | **Caller**: `price` on the security leg, required | Server, from `InstrumentPrices` (unchanged). `price` → 400 |
+| `Buy` / `Sell` price | **Caller**: `price`, required | Server, from `InstrumentPrices` (unchanged). `price` → 400 |
 | `Buy` / `Sell` fee | **Caller**: `fee`, optional; none when omitted. No schedule is read | Server, from the tenant's trade fee schedule (unchanged). `fee` → 400 |
 | `Buy` / `Sell` FX rate (quote currency ≠ Account currency) | **Caller**: `fxRate`, required; stored as the FX detail | Server, from `FxRates` (unchanged). `fxRate` → 400 |
 | `FxConversion` amounts | **Caller**: both `sellAmount` and `buyAmount`; the rate is derived from them and stored | Caller names one amount; the server computes the other from the reference rate (unchanged) |
@@ -72,9 +73,9 @@ A side effect: recording a trade or a conversion on an External account no longe
 **In**
 
 - Domain: `PostBuy` / `PostSell` take an optional **entered fee** in place of a schedule, and an optional `AppliedFxRate` that is stored as the trade's FX detail. A new factory `PostFxConversionWithAmounts` builds a conversion from both amounts and derives the rate. `TransactionFeeDetail` may have no schedule
-- Application: `CreateTransaction` takes the price, fee and FX rate of a `Buy` / `Sell` from the body on an External account and reads no price, rate or schedule. `CreateFxConversion` takes both amounts on an External account and reads no rate. `GetFxConversionQuote` refuses External accounts. The body rules that depend on the custody mode move from the validators to the handlers
+- Application: `CreateTrade` ([transaction-create-routes.md](transaction-create-routes.md) §7) takes the price, fee and FX rate of a `Buy` / `Sell` from the body on an External account and reads no price, rate or schedule. `CreateFxConversion` takes both amounts on an External account and reads no rate. `GetFxConversionQuote` refuses External accounts. The body rules that depend on the custody mode move from the validators to the handlers
 - Script `database/schema/0034_entered_trade_fees.sql`: drop `CK_TransactionFeeDetails_BrokerageSchedule`
-- HTTP: `security[].price`, `fee` and the new `fxRate` on `POST /transactions` for External `Buy` / `Sell`; both amounts and no `expectedRate` on `POST /transactions/fx` for External Accounts. The transaction item does not change shape
+- HTTP: `price`, `fee` and the new `fxRate` on `POST /transactions/buy` and `/sell` for External `Buy` / `Sell`; both amounts and no `expectedRate` on `POST /transactions/fx` for External Accounts. The transaction item does not change shape
 - Adviser Portal: Buy / Sell form inputs on External accounts; the convert form on External accounts takes two amounts and calls no quote; one line on the fees pages
 - Tests listed in §10
 
@@ -112,16 +113,16 @@ A side effect: recording a trade or a conversion on an External account no longe
 
 | ID | Rule |
 | --- | --- |
-| R1 | Unchanged access and request rules: posting R1–R4a, buy-sell R1–R5, R17, fx-conversions R1, R2, R6, R7, R19, custody-modes R1. 401 / 403 / 404, PublicId only, `tenantId` rules, Closed account and Disabled Customer, `Idempotency-Key`. An Account the caller cannot see is 404 before any rule of this spec is evaluated. |
+| R1 | Unchanged access and request rules: posting R1–R4a, buy-sell R1–R5, R17, fx-conversions R1, R2, R6, R7, R19, custody-modes R1. 401 / 403 / 404, PublicId only, `tenantId` rules, Closed account and Disabled Customer, `Idempotency-Key`. An Account the caller cannot see is 404 before any rule of this spec that the handler checks. On `POST /transactions/buy` and `/sell` the request-shape checks of R3 run before the Account is read: a missing `price` → 400 `errors.Price` (R5, transaction-create-routes R4 step 3); another tenant's Account with a full body → 404. |
 | R2 | **Which numbers.** The custody mode of the leg accounts decides where a number comes from. Every leg account of a Transaction has the same custody mode (custody-modes R8), so one mode decides the whole Transaction. External: the rules of §4.2 and §4.4. Custodial: the existing rules, unchanged (R13, R20). |
-| R3 | **Order.** Request-shape validation runs first, as today: a field that is present must have the shape of R5, R6, R7 or R15, whatever the custody mode. In the handler, the rules of this spec run after the Account is loaded and locked, after the Closed-account and Disabled-Customer checks, after the manual entry matrix (custody-modes R6) and after `bookedAt` is resolved (custody-modes R10, R11). On `POST /transactions` the instrument is then loaded and checked as today (buy-sell R7), and R5, R6, R7 run in that order. On the conversion routes they run after the same-custody-mode check (custody-modes R8). |
+| R3 | **Order.** On `POST /transactions/buy` and `/sell` the order is [transaction-create-routes.md](transaction-create-routes.md) R4. Request-shape validation runs first: a field that is present must have the shape of R5, R6, R7 or R15, whatever the custody mode, and `price` is required (R5). In the handler, the rules of this spec run after the Account is loaded and locked, after the Closed-account and Disabled-Customer checks, after the manual entry matrix (custody-modes R6), which refuses a Custodial account before any number is read (R13), and after `bookedAt` is resolved (custody-modes R10, R11). The instrument is then loaded and checked (buy-sell R7), and the decimal places of R6 and the rule of R7 run in that order. On the conversion routes they run after the same-custody-mode check (custody-modes R8). |
 
 ### 4.2 `Buy` / `Sell` on an External account
 
 | ID | Rule |
 | --- | --- |
-| R4 | **Body.** `security` still holds exactly one leg with `instrumentId` and `quantity` `> 0`. `cost`, `amount`, `currency` and `cash` → 400, as today (buy-sell R9). Three fields depend on the custody mode: `security[0].price`, `fee` and `fxRate`. On every other `TransactionType` of `POST /transactions`, `fee` and `fxRate` → 400 in the validator, and so is a `taxes` that is not empty on every type but `Interest` ([external-income.md](external-income.md) R9), and the `price` refusals of `OpeningHoldings`, `StockIn` / `StockOut` and `Split` / `Bonus` / `Scrip` stay, with today's messages. |
-| R5 | **Executed price.** `security[0].price` is required: the price per unit at which the trade was filled, in the instrument's quote currency. Shape: `> 0` (`Price must be greater than 0.`), at most 8 decimal places (`Price can have at most 8 decimal places.`; the precision of `InstrumentPrices.Price`). Missing → 400 with `errors["Security[0].Price"]` and the message `Price is required on an External account. Enter the executed price.` The server does not call `IMarketData`: a missing or different stored price does not matter. |
+| R4 | **Body.** The body of `POST /transactions/buy` and `/sell` is flat: `instrumentId` and `quantity` `> 0` at the top level, with no `security` list (transaction-create-routes R14; buy-sell R9). `cost`, `amount`, `currency`, `cash` and `taxes` are members the body does not have → 400 `Bad request` (transaction-create-routes R3). Three fields are the caller's: `price`, `fee` and `fxRate`. No other create route of transaction-create-routes has `fee` or `fxRate`, and no other has `price`; on those routes each is a member the body does not have → 400 `Bad request` (transaction-create-routes R3). |
+| R5 | **Executed price.** `price` is required, by the validator: the price per unit at which the trade was filled, in the instrument's quote currency. Shape: `> 0` (`Price must be greater than 0.`), at most 8 decimal places (`Price can have at most 8 decimal places.`; the precision of `InstrumentPrices.Price`). Missing → 400 with `errors.Price` and the message `Price is required on an External account. Enter the executed price.` The server does not call `IMarketData`: a missing or different stored price does not matter. |
 | R6 | **Fee.** `fee` is optional: the brokerage the outside broker charged, in the instrument's quote currency. Shape: `≥ 0` (`Fee cannot be negative.`). It must have no more decimal places than the quote currency's `DecimalPlaces` (else 400 with `errors.Fee` and the message `Fee can have at most {n} decimal places.`, checked after the instrument is loaded). Omitted, `null` or `0` → the trade has no `Fee` leg. The server does not read the tenant's trade fee schedules for an External account. |
 | R7 | **FX rate.** When the instrument's quote currency differs from the Account currency, `fxRate` is required: the number of units of Account currency per 1 unit of quote currency that the outside broker used (for a USD instrument in an NZD account, NZD per 1 USD). Shape: `> 0` (`FxRate must be greater than 0.`), at most 8 decimal places (`FxRate can have at most 8 decimal places.`; the precision of `TransactionFxDetails.Rate`). Missing → 400 with `errors.FxRate` and the message `FxRate is required when the instrument currency differs from the account currency.` When the two currencies are the same, `fxRate` → 400 with `errors.FxRate` and the message `FxRate cannot be set when the instrument currency is the account currency.` The server does not call `IFxRate`. |
 | R8 | **Amounts.** The legs use the formulas of buy-sell R11, R12, R15 and trade-fees R15, R16 with the caller's numbers in place of the server's: `gross = Round(quantity × price, 4)` in the quote currency; `Buy` principal `−Round(gross × fxRate, 4)`; `Sell` principal `Round(quantity × price × fxRate, 4)`; fee leg `−Round(fee × fxRate, 4)` in the Account currency; `Buy` cost `gross + fee`; `Sell` release unchanged. Same currency → `fxRate` is 1. All rounding is `AwayFromZero`. A fee that rounds to 0 at the leg's rounding books no `Fee` leg and no fee detail (trade-fees implementation note 2026-11-15). |
@@ -129,8 +130,8 @@ A side effect: recording a trade or a conversion on an External account no longe
 | R10 | **FX detail.** A `Buy` / `Sell` with an `fxRate` gets one `TransactionFxDetails` row in the same unit of work: `BaseCurrency` = the instrument's quote currency, `QuoteCurrency` = the Account currency, `Rate` = `fxRate`, `RateAsOfDate` = the UTC date of `bookedAt` ([utc-instants](../fixes/utc-instants.md)), `RateSource` = `Caller`. The item's `fx` object shows it (fx-conversions R22). A same-currency trade has no FX detail and `fx: null`. This is the shape [cross-currency-trades.md](cross-currency-trades.md) R7 sets for server-priced trades; the only difference is the source. |
 | R11 | **Unchanged checks.** Account type Brokerage or Other (buy-sell R6), active instrument (R7), `Sell` quantity not above the holding (R14), cash `SUM ≥ 0` including the fee leg (R13, trade-fees R17), projection upsert (R15), `bookedAt` required and not in the future (R18, posting R24). A currency mismatch between instrument and Account is allowed on both `Buy` and `Sell`, with `fxRate` (§4.5). |
 | R12 | **Reverse.** Unchanged (buy-sell R16, trade-fees R19, fx-conversions R17). The Reversal copies the opposite legs, the fee detail with no schedule and the FX detail. Nothing is read again. |
-| R13 | **Custodial account.** Unchanged. `security[0].price` → 400 (buy-sell R9, message `Price cannot be set on a buy or sell.`), `fee` → 400 (trade-fees R14, message `Fee cannot be set. Brokerage is added by the server from the trade fee schedule.`), and the new `fxRate` → 400 with `errors.FxRate` and the message `FxRate cannot be set on a Custodial account. The server reads the rate.` The price, the rate and the schedule are read for the server's instant (custody-modes R12). These refusals run in the handler at the same point as R5–R7, after the instrument is loaded, so another tenant's instrument is 404 on both custody modes. |
-| R14 | **Idempotency.** `fee` and `fxRate` join `security[].price` in the request hash. A replay with the same body returns the original id. Adding the two fields changes the hash of every `POST /transactions` body, so a retry that crosses the deploy with a key stored before it gets 409; this is accepted (one deploy ships `webapi` and the portal). |
+| R13 | **Custodial account.** A hand `Buy` / `Sell` on a Custodial account is refused on `POST /transactions/buy` and `/sell` at `errors.AccountId` with the message of the manual entry matrix, before any number is read (custody-modes R6, transaction-create-routes R5). A trade there is the fill of an order, priced by the broker, with the fee of its order's schedule (orders R32, R33). The former refusals of `price`, `fee` and `fxRate` on a Custodial trade cannot be reached by a hand entry, because the Account is refused first. |
+| R14 | **Idempotency.** `price`, `fee` and `fxRate` are in the request hash with every other field of the body, and the path is too (transaction-create-routes R8). A replay with the same body returns the original id. When `fee` and `fxRate` joined the hash, a retry that crossed that deploy with a key stored before it got 409; this was accepted (one deploy ships `webapi` and the portal). |
 
 ### 4.3 Worked examples (`Buy` / `Sell`)
 
@@ -157,7 +158,7 @@ Worked example. Sell `845.74 NZD`, buy `500.00 USD` between two External Account
 | ID | Rule |
 | --- | --- |
 | R21 | **Existing data.** No Transaction is changed. External `Buy` / `Sell` posted before this slice keep their server price, their schedule fee details and `fx: null`; External conversions keep their reference-rate FX details. Their reversal copies what they have, as today. |
-| R22 | **Trade fee schedules.** trade-fees R7 and R14 apply to `Buy` / `Sell` on Custodial accounts only (from `POST /transactions` and from rebalance). The cut-off date of trade-fees R9 is unchanged: it still counts every posted `Buy` / `Sell` of the tenant, External ones included. Since [ledger-write-guards](../fixes/ledger-write-guards.md) no trade can be dated more than 5 minutes ahead, so an External trade cannot push the cut-off date past today. Schedules used by trades posted before this slice stay in effect and unchangeable (trade-fees R12). |
+| R22 | **Trade fee schedules.** trade-fees R7 and R14 apply to `Buy` / `Sell` on Custodial accounts only (the fill of an order, a rebalance's included). A trade on `POST /transactions/buy` or `/sell` is on an External account and reads no schedule. The cut-off date of trade-fees R9 is unchanged: it still counts every posted `Buy` / `Sell` of the tenant, External ones included. Since [ledger-write-guards](../fixes/ledger-write-guards.md) no trade can be dated more than 5 minutes ahead, so an External trade cannot push the cut-off date past today. Schedules used by trades posted before this slice stay in effect and unchangeable (trade-fees R12). |
 | R23 | **Cross-currency trades (`draft`).** The rules of [cross-currency-trades.md](cross-currency-trades.md) are limited to Custodial accounts: the same-currency rule for manual `Buy`, `StockIn` and `OpeningHoldings` (its R2), automatic FX and staleness on a manual `Sell` (R3, R8), the FX detail of a server-priced trade (R7) and cash rounding (R9). On an External account a `Buy` or `Sell` in another currency is allowed with the caller's `fxRate` (R7), and `StockIn` / `OpeningHoldings` keep today's behaviour. |
 | R24 | **Net worth, holdings, reports.** Unchanged. Valuation still uses `InstrumentPrices` and `IFxRate` for both custody modes (net-worth); only the recording of a trade stops depending on them. The Customer Transactions Report shows the entered fee in its Fee column (trade-fees R22). |
 
@@ -230,7 +231,7 @@ Recorded in [database-design.md](../database-design.md) §9, §11.4 and §13.
 
 | Kind | Name | Change |
 | --- | --- | --- |
-| Command | `CreateTransaction` | Gains `FxRate`. Validator: shape of `security[].price`, `fee` and `fxRate` when present (R5–R7); the `Null` rules for `price` and `fee` on `Buy` / `Sell` leave it; `fee` and `fxRate` stay `Null` for every other type, and so do the `price` rules of the other types (R4). Handler, `Buy` / `Sell`: External → R5–R10 with no `IMarketData`, `IFxRate` or schedule lookup; Custodial → R13, then today's path. The hash gains `fee` and `fxRate` (R14) |
+| Command | `CreateTrade` ([transaction-create-routes.md](transaction-create-routes.md) §7) | Validator: `price` required, and the shape of `price`, `fee` and `fxRate` when present (R5–R7). The other routes have no such fields (R4). Handler: a Custodial account refused first (R13); then R5–R10 with no `IMarketData`, `IFxRate` or schedule lookup. The hash holds `price`, `fee` and `fxRate` (R14) |
 | Command | `CreateFxConversion` | Validator: each amount `> 0` when present, `expectedRate` shape when present; the "exactly one amount" and "expectedRate required" rules leave it. Handler: External → R15–R18 with `PostFxConversionWithAmounts`; Custodial → "exactly one amount" and "expectedRate required" (same messages as today), then today's path |
 | Query | `GetFxConversionQuote` | External Accounts → 400 (R19). Its validator does not change |
 | Command | `ReverseTransaction` | Unchanged (R12) |
@@ -243,7 +244,7 @@ Where each rule lives:
 | --- | --- |
 | Shape of `price`, `fee`, `fxRate`, `sellAmount`, `buyAmount`, `expectedRate` | The two validators; no database read |
 | Which of them are required or refused | The handlers, after the Account is loaded (R3). Shared with nothing else, so no helper class is needed |
-| Fee decimal places | `CreateTransaction` handler, after the instrument is loaded (it needs the quote currency) |
+| Fee decimal places | `CreateTrade` handler, after the instrument is loaded (it needs the quote currency) |
 | Entered fee, FX detail of a trade, conversion rate from two amounts | The Domain factories (§5) |
 
 A refused request stores no idempotency record: every new check throws inside the command's database transaction, before any insert.
@@ -252,44 +253,42 @@ A refused request stores no idempotency record: every new check throws inside th
 
 ## 8. API
 
-No new routes. No new policies.
+No new routes. No new policies. The trade routes are [transaction-create-routes.md](transaction-create-routes.md) §8.
 
 | Method | Route | Change |
 | --- | --- | --- |
-| POST | `/transactions` | External `Buy` / `Sell`: `security[0].price` required, `fee` optional, `fxRate` required when currencies differ. Custodial: unchanged, plus `fxRate` refused |
+| POST | `/transactions/buy`, `/transactions/sell` | External: `price` required, `fee` optional, `fxRate` required when currencies differ. Custodial: refused at `errors.AccountId` (R13) |
 | POST | `/transactions/fx` | External: `sellAmount` and `buyAmount` both required, `expectedRate` refused. Custodial: unchanged |
 | POST | `/transactions/fx/quote` | External: refused. Custodial: unchanged |
 | GET | `/transactions`, `/transactions/{id}` | Item shape unchanged |
 
 ### 8.1 Bodies
 
-`Buy` on an External NZD account of a USD instrument:
+`POST /transactions/buy` on an External NZD account of a USD instrument:
 
 ```json
 {
   "accountId": "<external account publicId>",
-  "type": "Buy",
+  "instrumentId": "<instrument publicId>",
+  "quantity": 10,
+  "price": 180.00,
+  "fee": 9.95,
+  "fxRate": 1.69147,
   "bookedAt": "2026-11-17T22:30:00Z",
   "memo": "Contract note 48213",
-  "reference": "48213",
-  "security": [
-    { "instrumentId": "<instrument publicId>", "quantity": 10, "price": 180.00 }
-  ],
-  "fee": 9.95,
-  "fxRate": 1.69147
+  "reference": "48213"
 }
 ```
 
-`Sell` on an External account in the instrument's currency, no fee:
+`POST /transactions/sell` on an External account in the instrument's currency, no fee:
 
 ```json
 {
   "accountId": "<external account publicId>",
-  "type": "Sell",
-  "bookedAt": "2026-11-17T22:30:00Z",
-  "security": [
-    { "instrumentId": "<instrument publicId>", "quantity": 40, "price": 2.50 }
-  ]
+  "instrumentId": "<instrument publicId>",
+  "quantity": 40,
+  "price": 2.50,
+  "bookedAt": "2026-11-17T22:30:00Z"
 }
 ```
 
@@ -323,7 +322,7 @@ Item of the `Buy` above (other fields unchanged, [trade-fees.md](trade-fees.md) 
 }
 ```
 
-Bodies on a Custodial account do not change ([custody-modes.md](custody-modes.md) §8.1).
+The conversion body on a Custodial account does not change ([custody-modes.md](custody-modes.md) §8.1). A hand trade on a Custodial account is refused (R13).
 
 ### 8.2 Errors
 
@@ -331,11 +330,11 @@ All are ordinary validation: 400 with `errors`, no problem `code` ([api-design.m
 
 | Case | Response |
 | --- | --- |
-| External `Buy` / `Sell` without `security[0].price` | 400, `errors["Security[0].Price"]` |
-| `price` `≤ 0` or with more than 8 decimals (either mode) | 400, `errors["Security[0].Price"]` |
-| `fee` `< 0` (either mode), or more decimals than the quote currency (External) | 400, `errors.Fee` |
-| `fxRate` missing when currencies differ, present when they match, `≤ 0` or more than 8 decimals (External) | 400, `errors.FxRate` |
-| `price`, `fee` or `fxRate` on a Custodial `Buy` / `Sell` | 400, `errors["Security[0].Price"]`, `errors.Fee`, `errors.FxRate` |
+| `Buy` / `Sell` without `price` | 400, `errors.Price` |
+| `price` `≤ 0` or with more than 8 decimals | 400, `errors.Price` |
+| `fee` `< 0`, or more decimals than the quote currency | 400, `errors.Fee` |
+| `fxRate` missing when currencies differ, present when they match, `≤ 0` or more than 8 decimals | 400, `errors.FxRate` |
+| A `Buy` / `Sell` on a Custodial account | 400, `errors.AccountId` (R13) |
 | External conversion with one amount | 400, `errors.SellAmount` or `errors.BuyAmount` |
 | External conversion with `expectedRate` | 400, `errors.ExpectedRate` |
 | External conversion whose rate rounds to 0 or overflows | 400, `errors.BuyAmount` |
@@ -343,7 +342,7 @@ All are ordinary validation: 400 with `errors`, no problem `code` ([api-design.m
 
 This is a breaking change for two kinds of caller: one that posts an External `Buy` / `Sell` without a price, and one that converts between External Accounts with one amount and `expectedRate`. Both now get 400. `webapi` and the Adviser Portal ship in the same deploy.
 
-Cross-tenant or wrong-collection id → **404**, not 403, before any rule of this spec is evaluated.
+Cross-tenant or wrong-collection id → **404**, not 403, before any rule of this spec that the handler checks. The request-shape checks of R3 come first: a `Buy` / `Sell` with no `price` on another tenant's Account → 400 `errors.Price`; with a full body → 404.
 
 Keep the resource catalog in [api-design.md](../api-design.md) §7.7 pointing here for these rules.
 
@@ -355,7 +354,7 @@ Page contracts: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-d
 
 **Adviser Portal**
 
-- Buy / Sell form on an **External** account (`/accounts/:id/transactions/new`): a required "Price" input labelled with the instrument's quote currency ("Price per unit (USD)"), an optional "Fee" input in the same currency, and, when the instrument's quote currency differs from the Account currency, a required "FX rate" input labelled "1 USD = ? NZD". The inputs appear once an instrument is picked. The POST carries `security[0].price`, `fee` (left out when blank) and `fxRate`. The form does no cash or cost arithmetic; the posted transaction shows the legs.
+- Buy / Sell form on an **External** account (`/accounts/:id/transactions/new`): a required "Price" input labelled with the instrument's quote currency ("Price per unit (USD)"), an optional "Fee" input in the same currency, and, when the instrument's quote currency differs from the Account currency, a required "FX rate" input labelled "1 USD = ? NZD". The inputs appear once an instrument is picked. The POST to `/transactions/buy` or `/sell` carries `price`, `fee` (left out when blank) and `fxRate` at the top level (adviser-portal-dashboard D116, D118). The form does no cash or cost arithmetic; the posted transaction shows the legs.
 - Buy / Sell form on a **Custodial** account: unchanged, no price, fee or rate input, and the help text "Brokerage is added by the server from the trade fee schedule." stays. On an External account that help text is not shown.
 - Convert form on an **External** account (`/accounts/:id/convert`): no "I sell" / "I buy" toggle and no quote call. Two required inputs, "Sell (NZD)" and "Buy (USD)", each in its Account's currency. Once both are valid the form shows the implied rate as display text, "1 NZD = 0.5912 USD", rounded to 4 decimals. Review shows "Convert 845.74 NZD from <account> to 500.00 USD in <account> at 1 NZD = 0.5912 USD". Confirm posts both amounts, no `expectedRate`, with one `Idempotency-Key` per form open. "Booked at" stays required (D19). There is no 409 path.
 - Convert form on a **Custodial** account: unchanged (live quote, `expectedRate`, re-quote on 409).
@@ -426,3 +425,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-11-27 | [external-income.md](external-income.md) | §1: a row for dividends and interest. R4: `taxes` is refused on every type but `Interest` |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R3: the order is R4 there. R4, R5, §8: `price`, `fee` and `fxRate` at the top level of `POST /transactions/buy` and `/sell`; `price` required by the validator at `errors.Price`; a member the body does not have → 400. R13: a Custodial account is refused at `errors.AccountId` before any number is read. R14, R22, §7: the routes and `CreateTrade`. R1, §8.2: a missing `price` → 400 before the Account is read, so before the 404 of another tenant's Account |

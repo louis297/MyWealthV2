@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.FunctionalTests.Accounts;
 using MyWealthV2.Application.FunctionalTests.Custody;
+using MyWealthV2.Application.FunctionalTests.Transactions;
 using MyWealthV2.Infrastructure.Data;
 using MyWealthV2.Infrastructure.Data.Entities;
 
@@ -71,27 +72,20 @@ internal static class ValuationHttp
             $"UPDATE [Transactions] SET [BookedAt] = {utc} WHERE [PublicId] = {transactionId}");
     }
 
-    /// <summary>Posts a body to <c>POST /transactions</c> and returns the new id.</summary>
+    /// <summary>Posts a body to its create route and returns the new id.</summary>
     public static async Task<Guid> PostAsync(string accessToken, Dictionary<string, object?> body) =>
         await CustodialHttp.ReadIdAsync(await CustodialHttp.PostAsync(accessToken, body));
 
-    public static Dictionary<string, object?> Cash(Guid accountId, string type, decimal amount, string bookedAt) => new()
-    {
-        ["accountId"] = accountId,
-        ["type"] = type,
-        ["amount"] = amount,
-        ["bookedAt"] = bookedAt
-    };
+    /// <summary>A hand entry of one amount, signed as its cash leg books it (<see cref="HandEntryHttp.Cash"/>).</summary>
+    public static HandEntryBody Cash(Guid accountId, string type, decimal amount, string bookedAt) =>
+        HandEntryHttp.Cash(accountId, type, amount, bookedAt);
 
-    public static Dictionary<string, object?> Opening(Guid accountId, string bookedAt, params (Guid InstrumentId, decimal Quantity, decimal Cost)[] legs) => new()
-    {
-        ["accountId"] = accountId,
-        ["type"] = "OpeningHoldings",
-        ["bookedAt"] = bookedAt,
-        ["security"] = legs.Select(leg => new { instrumentId = leg.InstrumentId, quantity = leg.Quantity, cost = leg.Cost }).ToArray()
-    };
+    /// <summary>A hand <c>OpeningHoldings</c> on its route (transaction-create-routes R20).</summary>
+    public static HandEntryBody Opening(Guid accountId, string bookedAt, params (Guid InstrumentId, decimal Quantity, decimal Cost)[] legs) =>
+        HandEntryHttp.OpeningHoldings(accountId, bookedAt, legs);
 
-    public static Dictionary<string, object?> Trade(
+    /// <summary>A hand <c>Buy</c> or <c>Sell</c> with the caller's numbers (<see cref="HandEntryHttp.Security"/>).</summary>
+    public static HandEntryBody Trade(
         Guid accountId,
         string type,
         Guid instrumentId,
@@ -99,34 +93,10 @@ internal static class ValuationHttp
         decimal price,
         string bookedAt,
         decimal? fee = null,
-        decimal? fxRate = null)
-    {
-        var body = new Dictionary<string, object?>
-        {
-            ["accountId"] = accountId,
-            ["type"] = type,
-            ["bookedAt"] = bookedAt,
-            ["security"] = new[] { new { instrumentId, quantity, price } }
-        };
-        if (fee is not null)
-        {
-            body["fee"] = fee;
-        }
-
-        if (fxRate is not null)
-        {
-            body["fxRate"] = fxRate;
-        }
-
-        return body;
-    }
+        decimal? fxRate = null) =>
+        HandEntryHttp.Security(accountId, type, instrumentId, quantity, price, bookedAt: bookedAt, fee: fee, fxRate: fxRate);
 
     /// <summary>A hand <c>Split</c> on an External account: the quantity is the new total (split R9).</summary>
-    public static Dictionary<string, object?> Split(Guid accountId, Guid instrumentId, decimal newTotal, string bookedAt) => new()
-    {
-        ["accountId"] = accountId,
-        ["type"] = "Split",
-        ["bookedAt"] = bookedAt,
-        ["security"] = new[] { new { instrumentId, quantity = newTotal } }
-    };
+    public static HandEntryBody Split(Guid accountId, Guid instrumentId, decimal newTotal, string bookedAt) =>
+        HandEntryHttp.Security(accountId, "Split", instrumentId, newTotal, bookedAt: bookedAt);
 }

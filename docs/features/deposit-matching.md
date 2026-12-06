@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-20
-last_updated: 2026-12-02
+last_updated: 2026-12-06
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -37,6 +37,7 @@ related:
   - dividends.md
   - period-close.md
   - outside-date-booking.md
+  - transaction-create-routes.md
 ---
 
 # Bank feed and deposit matching
@@ -216,7 +217,7 @@ The rule that distinguishes this slice: a Custodial account's cash now comes in 
 | R32 | **Deposit.** A Transaction of type `TransferIn` with one `Principal` cash leg on the Account, amount = the line's amount; source `BankFeed` (3) with the line's PublicId as source id (transaction-source R2, R3); `bookedAt` = platform time when it is posted (ADR 0021 rule 10), or the last instant of the line's value date when the line is late and that day is open for the Account ([outside-date-booking](outside-date-booking.md) R11, R33, accepted 2026-11-30); memo `Bank deposit`; `reference` `null`; and a **bank receipt detail**: the line's value date, reference text, payer name and masked payer account. Built by `Transaction.PostBankDeposit` without the manual entry matrix (custody-modes R7), with the Account row locked as on every posting. `CreatedBy` is the worker's system name for a match by `Reference`, the TenantAdmin for a match by hand. |
 | R33 | **Reversal by the flow.** An undo (R30) posts `Transaction.Reverse` with source `BankFeed` and the same line PublicId (transaction-source R7). The Reversal copies the bank receipt detail. `CreatedBy` is the TenantAdmin. A line matched again after an undo gets a new deposit with the same source id. |
 | R34 | **No hand reverse.** `BankFeed` is not a hand-reversible source (transaction-source R12). `POST /transactions/{id}/reverse` of a deposit → 400 by transaction-source R13. Only R30 undoes it. |
-| R35 | **Hand `TransferIn` refused on a Custodial account.** The manual entry matrix (custody-modes R5) cell `TransferIn` / Custodial becomes **refused**: `POST /transactions` → 400 `errors.Type` with the message `Deposits to a Custodial account come from the bank statement. The customer pays in with the account's deposit instructions.`, for every caller, SystemAdmin included. External accounts unchanged. A `TransferIn` entered by hand before this slice keeps source `Manual` and can still be reversed by hand. `TransferOut` and `CloseOut` stay allowed until B6 and B8. |
+| R35 | **Hand `TransferIn` refused on a Custodial account.** The manual entry matrix (custody-modes R5) cell `TransferIn` / Custodial becomes **refused**: `POST /transactions/transfer-in` → 400 `errors.AccountId` (transaction-create-routes R5) with the message `Deposits to a Custodial account come from the bank statement. The customer pays in with the account's deposit instructions.`, for every caller, SystemAdmin included. External accounts unchanged. A `TransferIn` entered by hand before this slice keeps source `Manual` and can still be reversed by hand. `TransferOut` and `CloseOut` stay allowed until B6 and B8. |
 | R36 | **Item.** The transaction item gains `bankReceipt`: `{ valueDate, reference, payerName, payerAccount }` on a deposit and on its Reversal, `null` on every other Transaction. `source` is `{ "kind": "BankFeed", "id": "<statement line PublicId>" }`. Every caller who can read the Transaction sees both, the Customer included. |
 | R37 | **Find an account by reference.** `GET /accounts` takes an optional `depositReference`, matched exactly after trim and upper-casing, with the visibility of the list (accounts.read). It returns at most one Account. A value that is not a valid deposit reference returns an empty list, not a 400. |
 
@@ -393,7 +394,7 @@ Recorded in [database-design.md](../database-design.md) §9, §11.4, §11.8, §1
 | Query | `GetBankConnections` (new) | `tenants.manage`; R3 |
 | Command | `CreateClientMoneyAccount` | Validator: `bankConnection` required; handler: configured (R2) |
 | Query | `GetClientMoneyAccounts`, `GetClientMoneyAccountById` | Map `bankConnection` and `bankFeed` (R4) |
-| Command | `CreateTransaction` | The matrix refuses `TransferIn` on Custodial (R35); no other change |
+| Command | `CreateCashEntry` ([transaction-create-routes.md](transaction-create-routes.md) §7) | The matrix refuses `TransferIn` on Custodial (R35); no other change |
 | Query | `GetAccounts` | `depositReference` filter (R37) |
 | Query | `GetTransactions`, `GetTransactionById` | Map `bankReceipt` (R36) and source kind `BankFeed` |
 
@@ -426,7 +427,7 @@ Where each rule lives:
 | POST | `/tenants/{tenantId}/client-money-accounts` | `tenants.manage` (unchanged) | — | adds 400 `errors.BankConnection` |
 | GET | `/tenants/{tenantId}/client-money-accounts[/{id}]` | unchanged | item has `bankConnection`, `bankFeed` | — |
 | GET | `/accounts` | `accounts.read` (unchanged) | adds `depositReference` filter | — |
-| POST | `/transactions` | unchanged | — | adds 400 `errors.Type` for `TransferIn` on Custodial |
+| POST | `/transactions/transfer-in` | unchanged | — | 400 `errors.AccountId` on a Custodial account |
 | GET | `/transactions`, `/transactions/{id}` | unchanged | item has `bankReceipt`; `source.kind` may be `BankFeed` | — |
 
 ### 8.1 Bodies
@@ -566,7 +567,7 @@ All refusals are ordinary validation (400 with `errors`, no problem `code`) exce
 | Match or undo on a Disabled Customer | 400 `disabled` / `target=user` |
 | Undo when the cash is gone | 400 (R30) |
 | Reverse of a deposit by hand | 400 (transaction-source R13) |
-| `POST /transactions` `TransferIn` on a Custodial account | 400 `errors.Type` (R35) |
+| `POST /transactions/transfer-in` on a Custodial account | 400 `errors.AccountId` (R35) |
 | Create a client money account without a configured `bankConnection` | 400 `errors.BankConnection` |
 
 Cross-tenant or wrong-collection id → **404**, not 403. Keep the resource catalog in [api-design.md](../api-design.md) pointing here for these rules.
@@ -702,3 +703,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [period-close.md](period-close.md) | R30: a note that the close date does not bound it. No rule changed |
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R32: `bookedAt` of the deposit by R11 there |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R30: an undo match counts the unpaid advisory fee; a deposit is never refused for it |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R35, §7, §8: a hand `TransferIn` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/transfer-in` |

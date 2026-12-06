@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-10-12
-last_updated: 2026-11-29
+last_updated: 2026-12-06
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -21,11 +21,12 @@ related:
   - buy-sell.md
   - custody-modes.md
   - dividends.md
+  - transaction-create-routes.md
 ---
 
 # Split / Bonus / Scrip
 
-Security-only legs on the existing Transaction aggregate. Public write stays `POST /transactions`. No new table. A small script widens `CK_Transactions_Type` for the new type values. **Total cost is unchanged** — quantity moves, average cost is diluted. Amends the type tables in [posting.md](posting.md), [holdings.md](holdings.md), and [buy-sell.md](buy-sell.md).
+Security-only legs on the existing Transaction aggregate. Each type has its own create route, `POST /transactions/split`, `/bonus` and `/scrip` ([transaction-create-routes.md](transaction-create-routes.md) R18). No new table. A small script widens `CK_Transactions_Type` for the new type values. **Total cost is unchanged** — quantity moves, average cost is diluted. Amends the type tables in [posting.md](posting.md), [holdings.md](holdings.md), and [buy-sell.md](buy-sell.md).
 
 Do not model these as `StockIn` / `StockOut`. No cash leg. No portal page. No price call.
 
@@ -52,7 +53,7 @@ This increment treats the three type names as the same book rule. The name is th
 **In**
 
 - Domain: types `Split`, `Bonus`, `Scrip` on the existing `Transaction` aggregate. Exactly one security leg. No cash leg. Holding total cost unchanged.
-- Application: extend `CreateTransaction` / `ReverseTransaction` for the three types.
+- Application: `CreateShareChange` ([transaction-create-routes.md](transaction-create-routes.md) §7) and `ReverseTransaction` for the three types.
 - Script `database/schema/0017_transaction_type_split.sql` widens `CK_Transactions_Type` past 11. No new table or column.
 - No new policy. Writes reuse `transactions.create`. Holdings read stays `accounts.read`.
 - Isolation tests + Development / TestAppHost `TestSeed` (one `Split` on an existing demo holding).
@@ -91,13 +92,13 @@ This increment treats the three type names as the same book rule. The name is th
 | --- | --- |
 | R1 | Missing / dead Bearer → 401, never 302. Policy fail → 403. TenantAdmin / Adviser: other-tenant, unassigned Customer, missing id → 404. SystemAdmin: missing id → 404; another tenant’s id is allowed. |
 | R2 | Path and JSON `id` are `PublicId`. Internal ints never appear. Create / reverse return `201 { "id" }` of the Transaction. |
-| R3 | Writes stay `POST /transactions` and `POST /transactions/{id}/reverse`. Not under `/users`. |
+| R3 | Writes are `POST /transactions/split`, `/bonus`, `/scrip` ([transaction-create-routes.md](transaction-create-routes.md) R2) and `POST /transactions/{id}/reverse`. Not under `/users`. |
 | R4 | TenantAdmin / Adviser omit `tenantId` (400 if present). SystemAdmin create requires `tenantId`. |
 | R5 | Account must be Open, same tenant, and visible to the caller. Closed → 400. Disabled Customer on create / reverse → 400 `disabled` / `target=user`. |
 | R6 | Account type must be Brokerage or Other. Bank / Cash → 400. |
-| R7 | Instrument must exist, same tenant, and `IsActive`. Disabled or missing → 400. |
-| R8 | The types of this spec are `Split`, `Bonus` and `Scrip`. On an External account a person enters them on `POST /transactions`; the entry has source `Manual` and no corporate action detail. On a Custodial account the hand entry of all three is refused (400 `errors.Type`, custody-modes §4.2.1). There `Split` and `Bonus` are written by corporate actions from a ratio (`Transaction.PostCorporateAction`, source `CorporateAction`): one security leg of `quantityAfter − quantityBefore` with cost `0`, no cash leg, and a corporate action detail (corporate-actions R26, R27); a consolidation is posted as `Split`. `Scrip` is not written on a Custodial account: a dividend taken in shares is a `Dividend` with a reinvestment (a `Reinvestment` cash leg and a security leg with a cost; dividends R40). Unknown → 400. |
-| R9 | Body `security` is an array of exactly one leg: `instrumentId` and `quantity` `> 0` (the **new total**). No `ratio`, no `cost`, no `price`, no `cash` / `amount` → 400 if present. |
+| R7 | Instrument must exist, same tenant, and `IsActive`. Missing or of another tenant → 404. Disabled → 400 `errors.InstrumentId` (transaction-create-routes R14, R18). |
+| R8 | The types of this spec are `Split`, `Bonus` and `Scrip`. On an External account a person enters each on its own route (R3); the entry has source `Manual` and no corporate action detail. On a Custodial account the hand entry of all three is refused (400 `errors.AccountId` on its route, custody-modes §4.2.1, transaction-create-routes R5). There `Split` and `Bonus` are written by corporate actions from a ratio (`Transaction.PostCorporateAction`, source `CorporateAction`): one security leg of `quantityAfter − quantityBefore` with cost `0`, no cash leg, and a corporate action detail (corporate-actions R26, R27); a consolidation is posted as `Split`. `Scrip` is not written on a Custodial account: a dividend taken in shares is a `Dividend` with a reinvestment (a `Reinvestment` cash leg and a security leg with a cost; dividends R40). |
+| R9 | The body is flat: `instrumentId` (required) and `quantity` `> 0` (the **new total**; else 400 `errors.Quantity`) at the top level, with no `type` and no `security` list. `ratio`, `cost`, `price`, `cash` / `amount` are members the body does not have → 400 `Bad request` (transaction-create-routes R3, R18). |
 | R10 | A holding for that `(Account, Instrument)` must already exist. No holding → 400. This type does not create a holding. On an External account the holding is the position at the entry's place in the order of `bookedAt`, then the id ([backdated-entries](backdated-entries.md) R14). An entry with a security leg that falls before a `Split`, `Bonus` or `Scrip` of its holding → 400 (R16). |
 | R11 | Body quantity is the new total, `decimal(18,8)`, `> 0`, and not equal to the current quantity (400 if equal). Delta = new − old. Stored security-leg quantity is the signed delta. A reverse split is a smaller new quantity. On an External account the new total is the quantity of the holding from the entry's `bookedAt`, and the current quantity is the quantity at its place ([backdated-entries](backdated-entries.md) R14). |
 | R12 | No cash leg. Holding **total cost is unchanged**. Average cost becomes total cost / new quantity. The security leg stores cost `0` in the quote currency (nothing was added or released). This holds for an entitlement posting too: average cost becomes total cost / `quantityAfter` (corporate-actions R29). The tax year read takes a `Split`, `Bonus` or `Scrip` as a reorganisation with no amount; a `Scrip` also gets a notice, because the platform cannot know whether the issue was taxable ([tax-year-events.md](tax-year-events.md) R13). A reorganisation keeps the tax cost of the threshold test ([tax-cost-threshold.md](tax-cost-threshold.md) R8). In FIF income it is neither a purchase nor a sale, and the quick sale is counted on the basis of the year's end ([fif-income.md](fif-income.md) R6, R9). |
@@ -148,7 +149,7 @@ Script: `database/schema/0017_transaction_type_split.sql` — drop and re-add th
 
 | Kind | Name | Returns | Checks |
 | --- | --- | --- | --- |
-| Command | `CreateTransaction` (extend) | Transaction `PublicId` | Type in the three; account Open + Brokerage/Other; instrument active; holding exists; new quantity `> 0` and `≠` current; projection quantity updated; cost unchanged |
+| Command | `CreateShareChange` ([transaction-create-routes.md](transaction-create-routes.md) §7) | Transaction `PublicId` | The route's type; account Open + Brokerage/Other; instrument active; holding exists; new quantity `> 0` and `≠` current; projection quantity updated; cost unchanged |
 | Command | `ReverseTransaction` (extend) | new Transaction `PublicId` | Opposite quantity delta; cost still unchanged; result quantity `> 0`; one reverse |
 | Query | `GetAccountHoldings` (existing) | items | Unchanged. Still no market value. |
 
@@ -158,30 +159,27 @@ Script: `database/schema/0017_transaction_type_split.sql` — drop and re-add th
 
 | Method | Route | Policy | Success | Failure |
 | --- | --- | --- | --- | --- |
-| POST | `/transactions` | `transactions.create` | 201 `{ "id" }` | 400 / 401 / 403 / 404 / 409 |
+| POST | `/transactions/split`, `/transactions/bonus`, `/transactions/scrip` | `transactions.create` | 201 `{ "id" }` | 400 / 401 / 403 / 404 / 409 |
 | POST | `/transactions/{id}/reverse` | `transactions.create` | 201 `{ "id" }` | 400 / 401 / 403 / 404 / 409 |
 
-Create and reverse require `Idempotency-Key`.
+Create and reverse require `Idempotency-Key`. The create routes are [transaction-create-routes.md](transaction-create-routes.md) §8.
 
 ### 8.1 Bodies
+
+`POST /transactions/split`:
 
 ```json
 {
   "accountId": "<account publicId>",
-  "type": "Split",
+  "instrumentId": "<instrument publicId>",
+  "quantity": 200,
   "bookedAt": "2026-10-12T10:00:00+13:00",
   "memo": null,
-  "reference": null,
-  "security": [
-    {
-      "instrumentId": "<instrument publicId>",
-      "quantity": 200
-    }
-  ]
+  "reference": null
 }
 ```
 
-`quantity` is the **new total**, not a delta. 100 shares and `"quantity": 200` is a 2-for-1. A bonus of 15 on 100 is `"quantity": 115`. A reverse split to half is `"quantity": 50`. `Bonus` and `Scrip` use the same body. SystemAdmin create adds `tenantId`. TenantAdmin / Adviser omit it.
+`quantity` is the **new total**, not a delta. 100 shares and `"quantity": 200` is a 2-for-1. A bonus of 15 on 100 is `"quantity": 115`. A reverse split to half is `"quantity": 50`. `POST /transactions/bonus` and `/scrip` take the same body. SystemAdmin create adds `tenantId`. TenantAdmin / Adviser omit it.
 
 Transaction item (no cash):
 
@@ -208,7 +206,7 @@ Transaction item (no cash):
 
 ### 8.2 Errors
 
-Ordinary validation stays in `errors`: Bank/Cash, disabled instrument, no holding, quantity not `> 0`, quantity equal to current, cost/price/cash/ratio field present on the body. Disabled Customer uses `code=disabled` / `target=user`. Cross-tenant or wrong-collection id → 404. Idempotency mismatch → 409.
+Ordinary validation stays in `errors`: Bank/Cash, disabled instrument (`errors.InstrumentId`), no holding, quantity not `> 0` (`errors.Quantity`), quantity equal to current. A cost/price/cash/ratio field on the body is a member the body does not have → 400 `Bad request` with no `errors` (transaction-create-routes R3). Disabled Customer uses `code=disabled` / `target=user`. Cross-tenant or wrong-collection id → 404. Idempotency mismatch → 409.
 
 ---
 
@@ -291,3 +289,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [fif-income.md](fif-income.md) | R12: a reorganisation is neither a purchase nor a sale in FIF income; the quick sale is on the basis of the year's end |
 | 2026-11-29 | [backdated-entries.md](backdated-entries.md) | R10, R11, R13: the new total and the holding at the entry's place on an External account; an entry before a `Split`, `Bonus` or `Scrip` is refused. R14: reverse |
 | 2026-11-29 | [reverse-in-any-order.md](reverse-in-any-order.md) | R14: the order rule is replaced by the reverse check; a Transaction that a later `Split`, `Bonus` or `Scrip` counted is not reversed |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | Summary, R3, §7, §8: a create route per type. R7–R9, §8.1, §8.2: the flat body, its keys, the Custodial refusal at `errors.AccountId`, a member the body does not have → 400 |

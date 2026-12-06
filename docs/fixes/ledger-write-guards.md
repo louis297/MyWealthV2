@@ -3,7 +3,7 @@ title: Fix - Reversal order, cash decimal places and future bookedAt
 status: accepted
 language: en
 created: 2026-11-16
-updated: 2026-11-29
+updated: 2026-12-06
 related:
   - ../features/posting.md
   - ../features/reverse-in-any-order.md
@@ -19,11 +19,12 @@ related:
   - ../domain-model.md
   - ../glossary.md
   - utc-instants.md
+  - ../features/transaction-create-routes.md
 ---
 
 # Fix: Reversal order, cash decimal places and future bookedAt
 
-Status: accepted (2026-11-16). Build contract. Landed: B1 (`Transaction.Reverse` and the `ReverseTransaction` handler), B2 (`CreateTransaction` and `CreateInternalTransfer` handlers), B3 (`BookedAtRules` in the four validators). Decisions 1 to 3, the reversal order rule, were replaced on 2026-11-29 by [reverse-in-any-order](../features/reverse-in-any-order.md).
+Status: accepted (2026-11-16). Build contract. Landed: B1 (`Transaction.Reverse` and the `ReverseTransaction` handler), B2 (`CreateTransaction` and `CreateInternalTransfer` handlers), B3 (`BookedAtRules` in the four validators). Decisions 1 to 3, the reversal order rule, were replaced on 2026-11-29 by [reverse-in-any-order](../features/reverse-in-any-order.md). On 2026-12-06 [transaction-create-routes](../features/transaction-create-routes.md) moved each type of `POST /transactions` to its own create route: Decisions 4 to 6, the table below and B2, B3 name those routes.
 
 Three guards on ledger writes in `webapi`. No script, no new route, no new policy, no new problem code, no portal change.
 
@@ -54,9 +55,9 @@ Booking a transaction **before** an earlier one (backdating) is not fixed here. 
 1. **Replaced 2026-11-29 ([reverse-in-any-order](../features/reverse-in-any-order.md) R4).** The decision was: a Transaction with a security leg can be reversed only while it is the latest security activity on each of its holdings, in posting order (`Transactions.Id`), with a reversed Transaction and a `Reversal` not counted. It was a guard for the cost of the holding (Problem 1). A reverse is now accepted whatever was posted after it, when the reverse check holds, and it ends with a ledger replay of each holding, which gives every later leg the cost of the walk without the pair. A Transaction with cash legs only was never affected by this decision.
 2. **Removed 2026-11-29 (reverse-in-any-order R30).** The message `A later transaction changed this holding. Reverse the later transactions first.` is no longer sent. The refusals of the reverse check are 400s of the same shape, with their own messages.
 3. **Removed 2026-11-29 (reverse-in-any-order R1).** The reverse check runs where the order check ran: inside the reverse command, after every leg account is locked and after the existing checks.
-4. **The caller's cash amount must fit the Account currency's `DecimalPlaces`.** This covers `amount` on `POST /transactions` for `TransferIn`, `TransferOut`, `Interest` and cash `Opening`, and `amount` on `POST /transactions/transfer`. More decimal places → 400 `errors.Amount`, nothing written. The comparison is by value, as in [fx-conversions](../features/fx-conversions.md) R11: `10.10` and `10.100` both fit a currency with 2 places. JPY has 0 places, so `100.5` JPY is refused.
-5. **`CloseOut` is exempt from Decision 4.** Its amount is not chosen by the caller: it must equal the current cash `SUM` ([posting](../features/posting.md) R17). A `Buy` / `Sell` cash leg is rounded to 4 decimals today ([buy-sell](../features/buy-sell.md) R12), so a balance can hold a part smaller than the currency's minor unit. `CloseOut` is the only way to bring such a balance to zero so that the Account can close.
-6. **`bookedAt` must not be later than the server clock plus 5 minutes.** This covers `POST /transactions`, `POST /transactions/transfer`, `POST /transactions/fx`, and `POST /transactions/fx/quote` when the body carries `bookedAt`. Later → 400 `errors.BookedAt` with the message `bookedAt cannot be in the future.` Nothing is written. The 5 minutes allow for a browser clock that runs ahead of the server.
+4. **The caller's cash amount must fit the Account currency's `DecimalPlaces`.** This covers `amount` on `POST /transactions/transfer-in`, `/transfer-out`, `/interest` and `/opening` ([transaction-create-routes](../features/transaction-create-routes.md) R11–R13, R19), and `amount` on `POST /transactions/transfer`. More decimal places → 400 `errors.Amount`, nothing written. The comparison is by value, as in [fx-conversions](../features/fx-conversions.md) R11: `10.10` and `10.100` both fit a currency with 2 places. JPY has 0 places, so `100.5` JPY is refused.
+5. **`CloseOut` is exempt from Decision 4.** Its amount is not chosen by the caller: it must equal the current cash `SUM` ([posting](../features/posting.md) R17). On `POST /transactions/close-out` the caller states it above 0 and the server books minus it (transaction-create-routes R21). A `Buy` / `Sell` cash leg is rounded to 4 decimals today ([buy-sell](../features/buy-sell.md) R12), so a balance can hold a part smaller than the currency's minor unit. `CloseOut` is the only way to bring such a balance to zero so that the Account can close.
+6. **`bookedAt` must not be later than the server clock plus 5 minutes.** This covers the create routes of [transaction-create-routes](../features/transaction-create-routes.md) (R6 there), `POST /transactions/transfer`, `POST /transactions/fx`, and `POST /transactions/fx/quote` when the body carries `bookedAt`. Later → 400 `errors.BookedAt` with the message `bookedAt cannot be in the future.` Nothing is written. The 5 minutes allow for a browser clock that runs ahead of the server.
 7. **Decisions 4 and 6 are request checks in Application.** Decision 6 is a validator rule next to the existing required rule, so it runs before the idempotency lookup. Decision 4 needs the Account's currency, so the handler checks it after it has loaded the Account. A refused request stores no idempotency record in either case. The `Transaction` factories do not change: the test seed, rebalance and Reversal build Transactions directly, and none of them takes a caller's `bookedAt` or cash amount. Rebalance and Reversal use the server clock already.
 8. **Posted rows are not changed.** No script and no back-fill. A cash leg that already holds more decimals, a Transaction that is already dated in the future, and a holding whose legs already sum to a wrong cost stay as they are. The ledger check lists such a holding ([ledger-check](../features/ledger-check.md) R19, R23); it does not repair it. A holding with a wrong cost is repaired by a ledger repair, `POST /ledger-replays`, which restates its releasing legs and writes its row with a record ([ledger-replay](../features/ledger-replay.md), accepted 2026-11-29). A holding whose walk has a fault is reported and not repaired. A row that already fails the entry check of [backdated-entries](../features/backdated-entries.md) also stays (R34 there); an entry that adds cash or shares before it can repair it.
 9. **[trade-fees](../features/trade-fees.md) R9 does not change.** The cut-off date is still the later of today and the latest trade date. After this fix the latest trade date can be after today only inside the 5 minute allowance around UTC midnight, or for a row posted before the fix.
@@ -66,10 +67,10 @@ Booking a transaction **before** an earlier one (backdating) is not fixed here. 
 | Rule | Where |
 | --- | --- |
 | The reversal order rule | Replaced 2026-11-29: the reverse check lives in `HoldingReverse.Check` and the `ReverseTransaction` handler ([reverse-in-any-order](../features/reverse-in-any-order.md) §7) |
-| Cash decimal places | The validators of `CreateTransaction` and `CreateInternalTransfer` cannot see the Account, so the handlers check after loading it, with `ICurrencyCatalog` and the same comparison as `FxConversionPricing.FitsDecimalPlaces`. The 400 is a `ValidationException` on `Amount` |
-| Future `bookedAt` | One shared rule used by the validators of `CreateTransaction`, `CreateInternalTransfer`, `CreateFxConversion` and `GetFxConversionQuote`. It reads the clock from `TimeProvider`. The allowance is one named constant |
+| Cash decimal places | The validators of the create commands of transaction-create-routes (§7 there) and of `CreateInternalTransfer` cannot see the Account, so the handlers check after loading it, with `ICurrencyCatalog` and the same comparison as `FxConversionPricing.FitsDecimalPlaces`. The 400 is a `ValidationException` on `Amount` |
+| Future `bookedAt` | One shared rule used by the validators of the create commands of transaction-create-routes, `CreateInternalTransfer`, `CreateFxConversion` and `GetFxConversionQuote`. It reads the clock from `TimeProvider`. The allowance is one named constant |
 
-`webapi` already registers `TimeProvider`; `ReverseTransaction` uses it. `CreateTransaction` reads `DateTimeOffset.UtcNow` for its idempotency record today. That call may stay.
+`webapi` already registers `TimeProvider`; `ReverseTransaction` uses it. `CreateTransaction` read `DateTimeOffset.UtcNow` for its idempotency record; it is deleted with `POST /transactions` (transaction-create-routes R24).
 
 ### Client pages
 
@@ -120,14 +121,14 @@ Existing reverse tests reverse the latest activity or already expect 400, so non
 
 ### B2. A cash amount with too many decimal places → 400
 
-Functional:
+Functional, on the route of each type (`POST /transactions/transfer-in`, `/transfer-out`, `/interest`, `/opening`, `/close-out`):
 
 - `TransferIn` `10.123` on a USD Account → 400 with `errors.Amount`. No Transaction and no idempotency record is written.
 - The same for `TransferOut`, `Interest` (either sign) and cash `Opening`.
 - `TransferIn` `100.5` on a JPY Account → 400. `100` → 201.
 - `TransferIn` `10.10` and `10.100` on a USD Account → 201 both times.
 - `POST /transactions/transfer` with `amount` `10.123` between two USD Accounts → 400 with `errors.Amount`.
-- `CloseOut` is exempt: an Account whose balance is `0.0034` (a cash leg inserted directly by the test) accepts `CloseOut` `-0.0034` and then closes.
+- `CloseOut` is exempt: an Account whose balance is `0.0034` (a cash leg inserted directly by the test) accepts `CloseOut` with `amount` `0.0034` (a leg of `-0.0034`) and then closes.
 
 ### B3. A `bookedAt` in the future → 400
 
@@ -146,7 +147,7 @@ Application unit (the shared rule, with a fixed `TimeProvider`):
 - The clock plus 5 minutes and 1 second → invalid, key `BookedAt`, message in Decision 6.
 - A `bookedAt` years in the past → valid.
 
-Functional, for `POST /transactions`, `/transactions/transfer` and `/transactions/fx`:
+Functional, for the create routes of transaction-create-routes, `/transactions/transfer` and `/transactions/fx`:
 
 - `bookedAt` one hour after now → 400 with `errors.BookedAt`. No Transaction and no idempotency record is written.
 - `bookedAt` now → 201.

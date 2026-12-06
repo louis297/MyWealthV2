@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-10
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 related:
   - internal-transfers.md
   - leg-accounts.md
@@ -27,6 +27,7 @@ related:
   - external-caller-numbers.md
   - account-closure.md
   - period-close.md
+  - transaction-create-routes.md
 ---
 
 # FX conversions
@@ -52,7 +53,7 @@ A TenantAdmin or Adviser converts cash from an Open Account in one currency to a
 - Domain: `TransactionType.FxConversion = 16`; factory that builds two cash legs in two currencies and an FX detail; value object for the applied rate
 - Application: `CreateFxConversion` command; `GetFxConversionQuote` query; existing reverse, list, get, cash balance, net worth, reports and portfolio rules applied to the new type; reverse copies the FX detail
 - Script `database/schema/0026_fx_conversions.sql`: widens `CK_Transactions_Type` to 0–16 and adds `TransactionFxDetails`
-- HTTP: `POST /transactions/fx`, `POST /transactions/fx/quote`; `POST /transactions` rejects `FxConversion`; optional `fx` object on the transaction item
+- HTTP: `POST /transactions/fx`, `POST /transactions/fx/quote`; `POST /transactions` rejected `FxConversion` until that route was removed (transaction-create-routes R24); optional `fx` object on the transaction item
 - Adviser Portal: Convert form with live quote (§9). Customer Portal label
 - Tests listed in §10
 
@@ -89,7 +90,7 @@ A TenantAdmin or Adviser converts cash from an Open Account in one currency to a
 | ID | Rule |
 | --- | --- |
 | R1 | Unchanged from posting R1–R4a and leg-accounts R1: 401 / 403 / 404, PublicId only, `tenantId` rules for TenantAdmin / Adviser (omit) and SystemAdmin (required on create and quote). Customer → 403. TenantAdmin / Adviser of a disabled tenant → 403 (identity-auth §4.5). SystemAdmin naming a disabled tenant on create or quote → 400 `disabled` / `target=tenant`. |
-| R2 | **Route.** `POST /transactions/fx` creates an `FxConversion`. `POST /transactions` with `type = FxConversion` → 400. One create route per type (api-design §7.7). |
+| R2 | **Route.** `POST /transactions/fx` creates an `FxConversion`. One create route per type (api-design §7.7). **Removed** ([transaction-create-routes.md](transaction-create-routes.md) R24): `POST /transactions` with `type = FxConversion` → 400. That route is gone; it never accepted the type. |
 | R3 | **Body.** `fromAccountId` and `toAccountId` (Account PublicIds) are required. Between two **Custodial** Accounts: exactly one of `sellAmount` and `buyAmount` is present and `> 0` (both or neither → 400); `expectedRate` is required on create; the server sets `bookedAt`, and a create or quote body that sends it → 400 (custody-modes R10). Between two **External** Accounts: both `sellAmount` and `buyAmount` are required, `expectedRate` → 400 (external-caller-numbers R15, R16), and `bookedAt` is required, with `Z` or an offset and not later than the server clock plus 5 minutes (400 `errors.BookedAt`), and not in the closed period of the Tenant (400 `errors.BookedAt`, [period-close](period-close.md) R14). `memo`, `reference` follow posting. The body has no `type`, `accountId`, `currency`, `amount`, `rate` or legs array; any of those present → 400. |
 | R4 | **Currencies.** The sell currency is `fromAccount.Currency`. The buy currency is `toAccount.Currency`. They must differ (else 400; same-currency moves use `POST /transactions/transfer`). |
 | R5 | **Different Accounts.** `fromAccountId = toAccountId` → 400. (Implied by R4, still checked and reported on its own.) |
@@ -266,7 +267,7 @@ Every other type returns `"fx": null` in this slice. Leg order in `cash` is not 
 
 ### 8.2 Errors
 
-Ordinary validation in `errors`: same Account, two different Customers, same currency, both or neither amount, amount `≤ 0`, too many decimal places, computed amount 0, missing rate, stale rate, Closed Account, forbidden body field, insufficient cash on create or reverse, `FxConversion` sent to `POST /transactions`.
+Ordinary validation in `errors`: same Account, two different Customers, same currency, both or neither amount, amount `≤ 0`, too many decimal places, computed amount 0, missing rate, stale rate, Closed Account, forbidden body field, insufficient cash on create or reverse.
 
 `409` with `expectedRate` in `errors` when the rate changed (R12). `409` for an idempotency key reused with a different body (R19).
 
@@ -312,7 +313,7 @@ No new ADR. ADR 0011 §6 (one cash currency per Account) is unchanged.
 | --- | --- |
 | Type name | `FxConversion = 16` |
 | Shape | One Transaction, two cash legs on two Accounts of different currencies of the same Customer. Across Customers: convert, then `InternalTransfer`. |
-| Route | `POST /transactions/fx` create; `POST /transactions/fx/quote` read-only quote. Read and reverse on existing routes. `POST /transactions` rejects the type. Every new type gets its own create route (api-design §7.7). |
+| Route | `POST /transactions/fx` create; `POST /transactions/fx/quote` read-only quote. Read and reverse on existing routes. Every type has its own create route (api-design §7.7, [transaction-create-routes.md](transaction-create-routes.md)). |
 | Amount input | Exactly one of `sellAmount` / `buyAmount`; the server computes the other. Both are stored as legs. |
 | Rate | Server-side cached reference rate for the directed pair at `bookedAt`; no caller rate; no fee or spread |
 | Staleness | More than 4 calendar days between rate as-of date and `bookedAt` → 400 |
@@ -349,3 +350,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [period-close.md](period-close.md) | R3, R20: a `bookedAt` in the closed period is refused between two External Accounts, on create and on the quote |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R15, R20: the from side and the quote count the unpaid advisory fee; the to side never |
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | R25: to the return of a Customer a conversion between two of their Custodial accounts is an internal movement (note) |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R2: the refusal on `POST /transactions` is removed with that route; §8.2 and §11 follow |

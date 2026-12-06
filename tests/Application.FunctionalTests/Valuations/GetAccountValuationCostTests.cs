@@ -6,6 +6,8 @@ using MyWealthV2.Domain.Entities;
 using static MyWealthV2.Application.FunctionalTests.LedgerChecks.PostedBeforeTheEntryCheck;
 using static MyWealthV2.Application.FunctionalTests.Valuations.ValuationHttp;
 
+using MyWealthV2.Application.FunctionalTests.Transactions;
+
 namespace MyWealthV2.Application.FunctionalTests.Valuations;
 
 /// <summary>
@@ -175,13 +177,8 @@ public class GetAccountValuationCostTests : TestBase
 
     internal sealed record Example1World(User Customer, string Token, Guid AccountId, Guid Ppp, Guid A6);
 
-    private static Dictionary<string, object?> StockIn(Guid accountId, Guid instrumentId, decimal quantity, decimal cost, string bookedAt) => new()
-    {
-        ["accountId"] = accountId,
-        ["type"] = "StockIn",
-        ["bookedAt"] = bookedAt,
-        ["security"] = new[] { new { instrumentId, quantity, cost } }
-    };
+    private static HandEntryBody StockIn(Guid accountId, Guid instrumentId, decimal quantity, decimal cost, string bookedAt) =>
+        HandEntryHttp.StockIn(accountId, instrumentId, quantity, cost, bookedAt);
 
     private static (decimal Quantity, decimal Cost, decimal Average, decimal MarketValue, decimal Gain) CostFigures(JsonElement line)
     {

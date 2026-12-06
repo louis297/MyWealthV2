@@ -5,7 +5,8 @@ using static MyWealthV2.Application.FunctionalTests.Custody.CustodialHttp;
 
 namespace MyWealthV2.Application.FunctionalTests.Custody;
 
-/// <summary>Deposit matching R35: nobody enters a <c>TransferIn</c> on a Custodial account by hand.</summary>
+/// <summary>Deposit matching R35: nobody enters a <c>TransferIn</c> on a Custodial account by hand; the route of the
+/// type answers at <c>errors.AccountId</c> (transaction-create-routes R5).</summary>
 [Parallelizable]
 public class CustodialTransferInRefusedTests : TestBase
 {
@@ -13,7 +14,7 @@ public class CustodialTransferInRefusedTests : TestBase
         "Deposits to a Custodial account come from the bank statement. The customer pays in with the account's deposit instructions.";
 
     [Test]
-    public async Task TenantAdminAndAdviser_Get400OnType_AndNothingIsWritten()
+    public async Task TenantAdminAndAdviser_Get400OnAccountId_AndNothingIsWritten()
     {
         var (tenant, _, customer, tenantAdmin) = await AccountHttp.SignInTenantAdmin();
         var adviser = await FunctionalTestSetup.Oidc.SignInAsync("ann@north.example", "Password1!", tenant.Code);
@@ -23,14 +24,14 @@ public class CustodialTransferInRefusedTests : TestBase
         {
             var response = await PostAsync(token, Cash(accountId, "TransferIn", 100m));
 
-            (await ErrorsAsync(response))["Type"].ShouldBe([Message]);
+            (await ErrorsAsync(response))["AccountId"].ShouldBe([Message]);
         }
 
         (await TransactionCountAsync(accountId)).ShouldBe(0);
     }
 
     [Test]
-    public async Task SystemAdmin_Gets400OnType()
+    public async Task SystemAdmin_Gets400OnAccountId()
     {
         var (tenant, _, customer, tokens) = await AccountHttp.SignInAdviser();
         var accountId = await OpenCustodialAsync(tokens.AccessToken, customer.PublicId);
@@ -40,7 +41,7 @@ public class CustodialTransferInRefusedTests : TestBase
 
         var response = await PostAsync(system.AccessToken, body);
 
-        (await ErrorsAsync(response))["Type"].ShouldBe([Message]);
+        (await ErrorsAsync(response))["AccountId"].ShouldBe([Message]);
         (await TransactionCountAsync(accountId)).ShouldBe(0);
     }
 

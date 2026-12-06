@@ -108,14 +108,11 @@ public class CashAmountDecimalPlacesTests : TestBase
         Guid accountId,
         string type,
         decimal amount,
-        Guid? key = null) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type,
-            amount,
-            bookedAt = BookedAt
-        }, key ?? Guid.NewGuid());
+        Guid? key = null)
+    {
+        var body = HandEntryHttp.Cash(accountId, type, amount, BookedAt);
+        return TransactionHttp.Send(HttpMethod.Post, body.Route, accessToken, body, key ?? Guid.NewGuid());
+    }
 
     private static async Task AssertAmountErrorAsync(HttpResponseMessage response)
     {

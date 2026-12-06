@@ -327,7 +327,7 @@ describe("AccountDetailPage", () => {
           totalCount: 1,
         });
       }
-      if (url.endsWith("/transactions") && method === "POST") {
+      if (url.endsWith("/transactions/buy") && method === "POST") {
         posted = true;
         return json({ id: createdId }, 201);
       }
@@ -430,7 +430,7 @@ describe("AccountDetailPage", () => {
           totalCount: 1,
         });
       }
-      if (url.endsWith("/transactions") && method === "POST") {
+      if (url.endsWith("/transactions/sell") && method === "POST") {
         posted = true;
         return json({ id: createdId }, 201);
       }
@@ -509,13 +509,12 @@ describe("AccountDetailPage", () => {
     const post = fetchMock.mock.calls
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.method === "POST");
-    const body = JSON.parse(await post!.clone().text()) as {
-      type: string;
-      security: Record<string, unknown>[];
-    };
-    expect(body.type).toBe("Sell");
-    expect(body.security).toEqual([{ instrumentId, quantity: 40, price: 31.25 }]);
-    expect(body.security[0]).not.toHaveProperty("cost");
+    expect(post!.url).toBe("http://localhost:3000/api/transactions/sell");
+    const body = JSON.parse(await post!.clone().text()) as Record<string, unknown>;
+    expect(body).toEqual(expect.objectContaining({ instrumentId, quantity: 40, price: 31.25 }));
+    expect(body).not.toHaveProperty("type");
+    expect(body).not.toHaveProperty("security");
+    expect(body).not.toHaveProperty("cost");
     expect(body).not.toHaveProperty("tenantId");
     expect(document.querySelector('input[type="password"]')).toBeNull();
   });
@@ -617,7 +616,7 @@ describe("AccountDetailPage", () => {
     fetchMock.mockImplementation(async (input, init) => {
       const url = typeof input === "string" ? input : input instanceof Request ? input.url : String(input);
       const method = init?.method ?? (input instanceof Request ? input.method : "GET");
-      if (url.endsWith("/transactions") && method === "POST") {
+      if (url.endsWith("/transactions/transfer-in") && method === "POST") {
         posted = true;
         return json({ id: createdId }, 201);
       }
@@ -674,7 +673,7 @@ describe("AccountDetailPage", () => {
     );
 
     fireEvent.click(await screen.findByRole("link", { name: "Cash in or out" }));
-    fireEvent.change(await screen.findByLabelText("Amount"), { target: { value: "80" } });
+    fireEvent.change(await screen.findByLabelText("Amount (NZD)"), { target: { value: "80" } });
     fireEvent.change(screen.getByLabelText("Memo"), { target: { value: "Salary" } });
     fireEvent.change(screen.getByLabelText("Booked at"), {
       target: { value: "2026-10-12T09:00" },
@@ -694,9 +693,9 @@ describe("AccountDetailPage", () => {
       .map(([input]) => input)
       .find((input): input is Request => input instanceof Request && input.method === "POST");
     const body = JSON.parse(await post!.clone().text()) as Record<string, unknown>;
+    expect(post?.url).toBe("http://localhost:3000/api/transactions/transfer-in");
     expect(body).toEqual({
       accountId,
-      type: "TransferIn",
       amount: 80,
       bookedAt: "2026-10-11T20:00:00.000Z",
       memo: "Salary",

@@ -5,7 +5,7 @@ phase: 2
 language: en
 owner: ""
 created: 2026-11-24
-last_updated: 2026-12-05
+last_updated: 2026-12-06
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -34,6 +34,7 @@ related:
   - in-kind-transfers.md
   - dividends.md
   - outside-date-booking.md
+  - transaction-create-routes.md
 ---
 
 # Migration batches
@@ -229,7 +230,7 @@ Amends [deposit-matching.md](deposit-matching.md) R23, R26 and R30, [bank-return
 
 | ID | Rule |
 | --- | --- |
-| R26 | **Matrix.** The cells `Opening` / Custodial and `OpeningHoldings` / Custodial stay **refused** for every caller (custody-modes R5). Their "written by" is the migration batch. The `errors.Type` message of both becomes `Opening balances on a Custodial account come from a migration batch.` External accounts are unchanged: they keep hand `Opening` and `OpeningHoldings`. |
+| R26 | **Matrix.** The cells `Opening` / Custodial and `OpeningHoldings` / Custodial stay **refused** for every caller (custody-modes R5). Their "written by" is the migration batch. The message of both, given at `errors.AccountId` on `POST /transactions/opening` and `/opening-holdings` ([transaction-create-routes.md](transaction-create-routes.md) R5), is `Opening balances on a Custodial account come from a migration batch.` External accounts are unchanged: they keep hand `Opening` and `OpeningHoldings`. |
 | R27 | **Source kind.** `Migration = 9`, with the batch's PublicId as source id (required). Every Transaction of one batch has the same source id. Not hand-reversible (transaction-source R12, R13). |
 
 ### 4.8 Reads
@@ -346,7 +347,7 @@ Recorded in [database-design.md](../database-design.md) §9, §11.4, §11.9, §1
 | Command | `MatchStatementLine`, `UnmatchStatementLine` (existing) | R13, R14 |
 | Service | `ProcessStatementLines` (existing) | R15 |
 | Service | `ReconcileClientMoneyAccount` (existing) | R32 |
-| Command | `CreateTransaction` (existing) | R26 (the message, through `CustodyRules`) |
+| Command | `CreateCashEntry`, `CreateOpeningHoldings` ([transaction-create-routes.md](transaction-create-routes.md) §7) | R26 (the message, through `CustodyRules`) |
 | Query | `GetTransactions`, `GetTransactionById` | `source.kind` `Migration`, `migration` (R31) |
 | Query | `GetStatementLines`, `GetStatementLineById` | `migrationBatchId`, method `Migration` (R30) |
 
@@ -379,7 +380,7 @@ Where each rule lives:
 | POST | `/statement-lines/{id}/unmatch` | unchanged | — | R14 |
 | GET | `/statement-lines[/{id}]` | unchanged | `migrationBatchId`; method `Migration` | — |
 | GET | `/transactions`, `/transactions/{id}` | unchanged | `source.kind` may be `Migration`; `migration` | — |
-| POST | `/transactions` | unchanged | — | the `errors.Type` message of R26 |
+| POST | `/transactions/opening`, `/transactions/opening-holdings` | unchanged | — | the message of R26 at `errors.AccountId` on a Custodial account |
 | POST | `/transactions/{id}/reverse` | unchanged | — | 400 for a Transaction a batch wrote (R25) |
 | GET | `/bank-reconciliations/{id}` | unchanged | item kind `MigrationNotPosted` | — |
 
@@ -505,7 +506,7 @@ All refusals are ordinary validation (400 with `errors`, no problem `code`) exce
 | Missing / stale `rowVersion` | 400 / 409 `stale_row_version` |
 | Match with both or neither of `accountId` and `migrationBatchId` | 400 `errors.AccountId` |
 | Undo of a funding line of a `Submitted` or `Posted` batch | 400 `errors.Status` |
-| Hand `Opening` or `OpeningHoldings` on a Custodial account | 400 `errors.Type` |
+| Hand `Opening` or `OpeningHoldings` on a Custodial account | 400 `errors.AccountId` on its route |
 | Hand reverse of a Transaction a batch wrote | 400 (transaction-source R13) |
 | Unknown `status` on the list | 400 `errors.Status` |
 
@@ -630,3 +631,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [fif-income.md](fif-income.md) | R33: for FIF income a migrated arrival is a purchase at the market value of its day |
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R22: a note that the posting time stays |
 | 2026-12-05 | [account-performance.md](account-performance.md) | R22: the two Transactions are external flows, a holding at its market value (note) |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R26, §7, §8: a hand `Opening` / `OpeningHoldings` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/opening` and `/opening-holdings` |
