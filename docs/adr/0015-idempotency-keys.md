@@ -4,13 +4,14 @@ status: accepted
 phase: 2
 language: en
 date: 2026-09-25
-updated: 2026-09-25
+updated: 2026-12-06
 related:
   - ../architecture.md
   - ../api-design.md
   - 0005-shared-database-tenantid-isolation.md
   - 0008-schema-sql-as-source-of-truth.md
   - ../features/posting.md
+  - ../features/transaction-create-routes.md
 ---
 
 # ADR 0015: Idempotency-Key on mutating creates
@@ -54,6 +55,22 @@ Request hash covers the business body (and the path / method). Header order and 
 Posting (and later opted-in creates) need the table in the same schema train as their first script, or an immediately following script. Functional tests must cover replay and hash mismatch.
 
 Portal and Scalar callers must send the header. Construction notes should show a generated UUID per user submit, reused only on retry of that submit.
+
+## Amendment (2026-12-06): the routes that take the header
+
+[features/transaction-create-routes.md](../features/transaction-create-routes.md) replaced `POST /transactions`, the first endpoint of item 8, with one create route per type, and removed it (405). The decision does not change: items 1–7 and 9 hold for every route below. The request hash covers the method, the path and every field of the body, so a key used on one route and sent to another → 409 (transaction-create-routes R8). Records stored for `POST /transactions` are not rewritten.
+
+The ledger routes that require `Idempotency-Key`:
+
+| Routes | Spec |
+| --- | --- |
+| `POST /transactions/transfer-in`, `/transfer-out`, `/interest`, `/buy`, `/sell`, `/stock-in`, `/stock-out`, `/split`, `/bonus`, `/scrip`, `/opening`, `/opening-holdings`, `/close-out` | [transaction-create-routes](../features/transaction-create-routes.md) R8 |
+| `POST /transactions/transfer` | [internal-transfers](../features/internal-transfers.md) R13 |
+| `POST /transactions/fx` | [fx-conversions](../features/fx-conversions.md) R19 |
+| `POST /transactions/dividend` | [external-income](../features/external-income.md) R20 |
+| `POST /transactions/{id}/reverse` | [posting](../features/posting.md) R21 |
+
+Other specs opt in with the same mechanism for their own creates: `POST /orders`, `POST /withdrawals`, `POST /in-kind-transfers`, `POST /adjustment-requests` and `POST /accounts/{accountId}/closures` ([api-design.md](../api-design.md) §6, §7).
 
 ## Links
 
