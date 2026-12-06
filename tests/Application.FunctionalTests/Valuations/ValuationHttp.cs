@@ -88,7 +88,8 @@ internal static class ValuationHttp
         ["security"] = legs.Select(leg => new { instrumentId = leg.InstrumentId, quantity = leg.Quantity, cost = leg.Cost }).ToArray()
     };
 
-    public static Dictionary<string, object?> Trade(
+    /// <summary>A hand <c>Buy</c> or <c>Sell</c> with the caller's numbers (<see cref="HandEntryHttp.Security"/>).</summary>
+    public static HandEntryBody Trade(
         Guid accountId,
         string type,
         Guid instrumentId,
@@ -96,27 +97,8 @@ internal static class ValuationHttp
         decimal price,
         string bookedAt,
         decimal? fee = null,
-        decimal? fxRate = null)
-    {
-        var body = new Dictionary<string, object?>
-        {
-            ["accountId"] = accountId,
-            ["type"] = type,
-            ["bookedAt"] = bookedAt,
-            ["security"] = new[] { new { instrumentId, quantity, price } }
-        };
-        if (fee is not null)
-        {
-            body["fee"] = fee;
-        }
-
-        if (fxRate is not null)
-        {
-            body["fxRate"] = fxRate;
-        }
-
-        return body;
-    }
+        decimal? fxRate = null) =>
+        HandEntryHttp.Security(accountId, type, instrumentId, quantity, price, bookedAt: bookedAt, fee: fee, fxRate: fxRate);
 
     /// <summary>A hand <c>Split</c> on an External account: the quantity is the new total (split R9).</summary>
     public static Dictionary<string, object?> Split(Guid accountId, Guid instrumentId, decimal newTotal, string bookedAt) => new()

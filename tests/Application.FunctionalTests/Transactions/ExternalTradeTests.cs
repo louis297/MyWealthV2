@@ -78,7 +78,7 @@ public class ExternalTradeTests : TestBase
 
         var errors = await CustodialHttp.ErrorsAsync(await PostAsync(world, Trade(world, "Buy", 1m), key));
 
-        errors["Security[0].Price"].ShouldBe(["Price is required on an External account. Enter the executed price."]);
+        errors["Price"].ShouldBe(["Price is required on an External account. Enter the executed price."]);
         await AssertNothingWrittenAsync(world, key);
     }
 
@@ -91,7 +91,7 @@ public class ExternalTradeTests : TestBase
 
         var errors = await CustodialHttp.ErrorsAsync(await PostAsync(world, Trade(world, "Sell", 1m, price: price)));
 
-        errors.ShouldContainKey("Security[0].Price");
+        errors.ShouldContainKey("Price");
         await AssertNothingWrittenAsync(world);
     }
 
@@ -296,17 +296,17 @@ public class ExternalTradeTests : TestBase
         (await PostAsync(world, onTheirAccount)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
         var withTheirInstrument = Trade(world, "Buy", 1m, price: 2m);
-        withTheirInstrument["security"] = new[] { new { instrumentId = southInstrument, quantity = 1m, price = 2m } };
+        withTheirInstrument["instrumentId"] = southInstrument;
         (await PostAsync(world, withTheirInstrument)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
-        // Without a price, another tenant's External account is still 404, not the 400 for a missing price.
+        // Without a price, another tenant's External account gets the 400 of the request shape: transaction-create-routes
+        // R4 reads the price before the Account (step 3), and R1's 404 comes before the rules that need the Account.
         var withoutPrice = Trade(world, "Buy", 1m);
         withoutPrice["accountId"] = southAccount;
-        (await PostAsync(world, withoutPrice)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
+        (await CustodialHttp.ErrorsAsync(await PostAsync(world, withoutPrice))).ShouldContainKey("Price");
 
         // A price on another tenant's Custodial account is 404, not the 400 that refuses it.
-        var priceOnTheirCustodial = CustodialHttp.Trade(southCustodial, "Buy", world.InstrumentId, 1m);
-        priceOnTheirCustodial["security"] = new[] { new { instrumentId = world.InstrumentId, quantity = 1m, price = 2m } };
+        var priceOnTheirCustodial = CustodialHttp.Trade(southCustodial, "Buy", world.InstrumentId, 1m, price: 2m);
         (await CustodialHttp.PostAsync(world.Token, priceOnTheirCustodial)).StatusCode.ShouldBe(HttpStatusCode.NotFound);
 
         await AssertNothingWrittenAsync(world);
@@ -334,26 +334,8 @@ public class ExternalTradeTests : TestBase
         decimal? fee = null,
         decimal? fxRate = null)
     {
-        var body = new Dictionary<string, object?>
-        {
-            ["accountId"] = world.AccountId,
-            ["type"] = type,
-            ["bookedAt"] = BookedAt,
-            ["security"] = price is null
-                ? new object[] { new { instrumentId = world.InstrumentId, quantity } }
-                : new object[] { new { instrumentId = world.InstrumentId, quantity, price } }
-        };
-        if (fee is not null)
-        {
-            body["fee"] = fee;
-        }
-
-        if (fxRate is not null)
-        {
-            body["fxRate"] = fxRate;
-        }
-
-        return body;
+        return HandEntryHttp.Security(
+            world.AccountId, type, world.InstrumentId, quantity, price, bookedAt: BookedAt, fee: fee, fxRate: fxRate);
     }
 
     private static Task<HttpResponseMessage> PostAsync(World world, Dictionary<string, object?> body, Guid? key = null) =>

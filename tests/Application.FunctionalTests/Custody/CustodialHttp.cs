@@ -67,12 +67,10 @@ internal static class CustodialHttp
     public static HandEntryBody Cash(Guid accountId, string type, decimal amount) =>
         HandEntryHttp.Cash(accountId, type, amount);
 
-    public static Dictionary<string, object?> Trade(Guid accountId, string type, Guid instrumentId, decimal quantity) => new()
-    {
-        ["accountId"] = accountId,
-        ["type"] = type,
-        ["security"] = new[] { new { instrumentId, quantity } }
-    };
+    /// <summary>A hand entry of one Instrument (<see cref="HandEntryHttp.Security"/>).</summary>
+    public static HandEntryBody Trade(
+        Guid accountId, string type, Guid instrumentId, decimal quantity, decimal? price = null) =>
+        HandEntryHttp.Security(accountId, type, instrumentId, quantity, price);
 
     /// <summary>
     /// Funds an account. An External account gets a hand <c>TransferIn</c>, which needs a bookedAt. A Custodial

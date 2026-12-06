@@ -8,6 +8,7 @@ using MyWealthV2.Application.Transactions.Commands.CreateCashEntry;
 using MyWealthV2.Application.Transactions.Commands.CreateDividend;
 using MyWealthV2.Application.Transactions.Commands.CreateFxConversion;
 using MyWealthV2.Application.Transactions.Commands.CreateInternalTransfer;
+using MyWealthV2.Application.Transactions.Commands.CreateTrade;
 using MyWealthV2.Application.Transactions.Commands.CreateTransaction;
 using MyWealthV2.Application.Transactions.Commands.ReverseTransaction;
 using MyWealthV2.Domain.Enums;
@@ -116,24 +117,16 @@ public static class RichSeedExternalStep
                 Memo = entry.Memo,
                 IdempotencyKey = key
             },
-            PlannedEntryKind.Buy or PlannedEntryKind.Sell => new CreateTransactionCommand
+            PlannedEntryKind.Buy or PlannedEntryKind.Sell => Routed(new CreateTradeCommand
             {
                 AccountId = account,
-                Type = entry.Kind.ToString(),
-                Security =
-                [
-                    new CreateTransactionCommand.OpeningHoldingSecurity
-                    {
-                        InstrumentId = instruments[entry.Symbol!],
-                        Quantity = entry.Quantity,
-                        Price = entry.Price
-                    }
-                ],
+                InstrumentId = instruments[entry.Symbol!],
+                Quantity = entry.Quantity,
+                Price = entry.Price,
                 Fee = entry.Fee,
                 BookedAt = entry.BookedAt,
-                Memo = entry.Memo,
-                IdempotencyKey = key
-            },
+                Memo = entry.Memo
+            }, entry.Kind == PlannedEntryKind.Buy ? TransactionType.Buy : TransactionType.Sell, key),
             PlannedEntryKind.Split or PlannedEntryKind.Bonus => new CreateTransactionCommand
             {
                 AccountId = account,

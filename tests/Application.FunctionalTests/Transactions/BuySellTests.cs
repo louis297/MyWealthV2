@@ -211,13 +211,9 @@ public class BuySellTests : TestBase
         (await PostCashAsync(tokens.AccessToken, accountId, "TransferIn", 100m)).StatusCode
             .ShouldBe(HttpStatusCode.Created);
 
-        (await PostBodyAsync(tokens.AccessToken, new
-        {
-            accountId,
-            type = "Buy",
-            bookedAt = BookedAt,
-            security = new[] { new { instrumentId, quantity = 1m, cost = 10m } }
-        })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var buyWithCost = HandEntryHttp.Trade(HandEntryHttp.BuyPath, accountId, instrumentId, 1m, 10m, BookedAt);
+        buyWithCost["cost"] = 10m;
+        await CashEntryRouteTests.AssertBadRequestAsync(await HandEntryHttp.PostAsync(tokens.AccessToken, buyWithCost));
         (await PostBodyAsync(tokens.AccessToken, new
         {
             accountId,
@@ -438,25 +434,9 @@ public class BuySellTests : TestBase
         decimal? price = null,
         decimal? fxRate = null)
     {
-        var body = new Dictionary<string, object?>
-        {
-            ["accountId"] = accountId,
-            ["type"] = type,
-            ["bookedAt"] = BookedAt,
-            ["security"] = new[]
-            {
-                cost is not null ? new { instrumentId, quantity, cost }
-                    : price is not null ? new { instrumentId, quantity, price }
-                    : (object)new { instrumentId, quantity }
-            }
-        };
-
-        if (fxRate is not null)
-        {
-            body["fxRate"] = fxRate;
-        }
-
-        return TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, body, key ?? Guid.NewGuid());
+        var body = HandEntryHttp.Security(
+            accountId, type, instrumentId, quantity, price, cost, BookedAt, fxRate: fxRate);
+        return TransactionHttp.Send(HttpMethod.Post, body.Route, accessToken, body, key ?? Guid.NewGuid());
     }
 
     private static async Task<List<string>> ErrorKeysAsync(HttpResponseMessage response)

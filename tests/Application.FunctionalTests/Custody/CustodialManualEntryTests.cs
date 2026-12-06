@@ -58,9 +58,11 @@ public class CustodialManualEntryTests : TestBase
 
         var response = await PostAsync(tokens.AccessToken, RefusedBody(type, accountId, instrumentId), idempotencyKey: key);
 
+        // Transaction-create-routes R5: a type with its own route answers at AccountId.
+        var errorKey = Transactions.HandEntryHttp.RouteOf(type) is null ? "Type" : "AccountId";
         var errors = await ErrorsAsync(response);
-        errors.ShouldContainKey("Type");
-        errors["Type"].ShouldBe([message]);
+        errors.ShouldContainKey(errorKey);
+        errors[errorKey].ShouldBe([message]);
         (await TransactionCountAsync(accountId)).ShouldBe(0);
         (await IdempotencyRecordExistsAsync(key)).ShouldBeFalse();
     }
@@ -119,6 +121,7 @@ public class CustodialManualEntryTests : TestBase
             ["type"] = type,
             ["security"] = new[] { new { instrumentId, quantity = 2m, cost = 50m } }
         },
+        "Buy" or "Sell" => Trade(accountId, type, instrumentId, 1m, price: 10m),
         _ => Trade(accountId, type, instrumentId, 1m)
     };
 }

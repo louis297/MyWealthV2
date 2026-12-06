@@ -16,6 +16,8 @@ internal static class HandEntryHttp
     {
         "TransferIn" => TransferInPath,
         "TransferOut" => TransferOutPath,
+        "Buy" => BuyPath,
+        "Sell" => SellPath,
         _ => null
     };
 
@@ -69,6 +71,65 @@ internal static class HandEntryHttp
 
     public static HandEntryBody TransferOut(Guid accountId, decimal amount, string? bookedAt = null) =>
         CashEntry(TransferOutPath, accountId, amount, bookedAt);
+
+    /// <summary>
+    /// A hand entry of one Instrument. A type with its own route gets its flat body (R14, R16–R18); any other type keeps
+    /// the shared body, with one <c>security</c> leg and <c>type</c>, on <c>POST /transactions</c>. A value left null is
+    /// not sent.
+    /// </summary>
+    public static HandEntryBody Security(
+        Guid accountId,
+        string type,
+        Guid instrumentId,
+        decimal quantity,
+        decimal? price = null,
+        decimal? cost = null,
+        string? bookedAt = null,
+        decimal? fee = null,
+        decimal? fxRate = null)
+    {
+        HandEntryBody body;
+        if (RouteOf(type) is { } route)
+        {
+            body = new HandEntryBody(route)
+            {
+                ["accountId"] = accountId,
+                ["instrumentId"] = instrumentId,
+                ["quantity"] = quantity
+            };
+            Add(body, "price", price);
+            Add(body, "cost", cost);
+        }
+        else
+        {
+            var leg = new Dictionary<string, object?> { ["instrumentId"] = instrumentId, ["quantity"] = quantity };
+            Add(leg, "price", price);
+            Add(leg, "cost", cost);
+            body = new HandEntryBody(SharedPath)
+            {
+                ["accountId"] = accountId,
+                ["type"] = type,
+                ["security"] = new[] { leg }
+            };
+        }
+
+        Add(body, "fee", fee);
+        Add(body, "fxRate", fxRate);
+        if (bookedAt is not null)
+        {
+            body["bookedAt"] = bookedAt;
+        }
+
+        return body;
+    }
+
+    private static void Add(Dictionary<string, object?> body, string name, decimal? value)
+    {
+        if (value is not null)
+        {
+            body[name] = value;
+        }
+    }
 
     /// <summary>R14: a <c>buy</c> or <c>sell</c> body with the Instrument, the quantity and the caller's numbers at the
     /// top level; a number left null is not sent.</summary>

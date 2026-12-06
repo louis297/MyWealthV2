@@ -33,13 +33,8 @@ public class TransactionSourceTests : TestBase
         var instrumentId = await CustodialHttp.CreateInstrumentAsync(admin.AccessToken, "VTI", "NZD", price: null);
 
         var cash = await CreateAsync(token, HandEntryHttp.TransferInPath, tenantId, HandEntryHttp.TransferIn(brokerage, 1000m, BookedAt));
-        var buy = await CreateAsync(token, "/transactions", tenantId, new()
-        {
-            ["accountId"] = brokerage,
-            ["type"] = "Buy",
-            ["bookedAt"] = BookedAt,
-            ["security"] = new object[] { new { instrumentId, quantity = 1m, price = 10m } }
-        });
+        var buy = await CreateAsync(
+            token, HandEntryHttp.BuyPath, tenantId, HandEntryHttp.Trade(HandEntryHttp.BuyPath, brokerage, instrumentId, 1m, 10m, BookedAt));
         var transfer = await CreateAsync(token, "/transactions/transfer", tenantId, new()
         {
             ["fromAccountId"] = brokerage,
