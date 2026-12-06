@@ -1,7 +1,6 @@
 ---
 title: Adviser Portal — Valuation of a day
 status: accepted
-phase: 2
 language: en
 created: 2026-11-30
 updated: 2026-12-06

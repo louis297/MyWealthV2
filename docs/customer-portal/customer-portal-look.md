@@ -1,7 +1,6 @@
 ---
 title: Customer Portal — Look
 status: accepted
-phase: 3
 language: en
 created: 2026-12-04
 updated: 2026-12-06

@@ -1,7 +1,6 @@
 ---
 title: Adviser Portal — Closed tax year
 status: accepted
-phase: 2
 language: en
 created: 2026-12-01
 updated: 2026-12-01

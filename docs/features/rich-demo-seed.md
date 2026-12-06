@@ -1,7 +1,6 @@
 ---
 title: Rich demo seed
 status: accepted
-phase: 3
 language: en
 owner: ""
 created: 2026-12-02

@@ -1,7 +1,6 @@
 ---
 title: Back Office
 status: accepted
-phase: 1
 language: en
 created: 2026-10-24
 updated: 2026-12-02

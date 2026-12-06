@@ -1,7 +1,6 @@
 ---
 title: Buy / Sell / Stock in-out
 status: accepted
-phase: 2
 language: en
 owner: ""
 created: 2026-10-11

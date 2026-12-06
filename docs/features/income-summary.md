@@ -1,7 +1,6 @@
 ---
 title: "Tax year income summary"
 status: accepted
-phase: 2
 language: en
 owner: ""
 created: 2026-11-28

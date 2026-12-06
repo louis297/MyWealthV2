@@ -1,7 +1,6 @@
 ---
 title: "ADR 0015: Idempotency-Key on mutating creates"
 status: accepted
-phase: 2
 language: en
 date: 2026-09-25
 updated: 2026-12-06

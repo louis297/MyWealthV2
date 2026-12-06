@@ -1,7 +1,6 @@
 ---
 title: "ADR 0011: Ledger direction and reversals"
 status: accepted
-phase: 2
 language: en
 date: 2026-08-31
 updated: 2026-11-29

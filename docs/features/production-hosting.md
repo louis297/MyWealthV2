@@ -1,7 +1,6 @@
 ---
 title: Production hosting
 status: accepted
-phase: 3
 language: en
 owner: ""
 created: 2026-11-12

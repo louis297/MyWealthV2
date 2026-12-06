@@ -1,7 +1,6 @@
 ---
 title: Adviser Portal — Dashboard, work first and comparable currencies
 status: accepted
-phase: 2
 language: en
 created: 2026-12-03
 updated: 2026-12-03

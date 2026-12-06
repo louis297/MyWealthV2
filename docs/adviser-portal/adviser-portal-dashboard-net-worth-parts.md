@@ -1,7 +1,6 @@
 ---
 title: Adviser Portal — Dashboard, net worth in two parts, customers and holdings
 status: accepted
-phase: 2
 language: en
 created: 2026-12-03
 updated: 2026-12-03

@@ -1,7 +1,6 @@
 ---
 title: Adviser Portal BFF cut
 status: landed
-phase: 2
 language: en
 created: 2026-10-02
 updated: 2026-10-02

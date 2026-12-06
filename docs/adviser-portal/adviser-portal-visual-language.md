@@ -1,7 +1,6 @@
 ---
 title: Adviser Portal — Visual language
 status: accepted
-phase: 2
 language: en
 created: 2026-12-03
 updated: 2026-12-06

@@ -1,7 +1,6 @@
 ---
 title: Advisers
 status: accepted
-phase: 1
 language: en
 owner: ""
 created: 2026-09-14

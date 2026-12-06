@@ -1,7 +1,6 @@
 ---
 title: Adviser Portal — Performance pages
 status: accepted
-phase: 3
 language: en
 created: 2026-12-06
 updated: 2026-12-06

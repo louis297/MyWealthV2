@@ -1,7 +1,6 @@
 ---
 title: Frontend implementation notes
 status: review
-phase: 1
 language: en
 created: 2026-09-14
 updated: 2026-12-04

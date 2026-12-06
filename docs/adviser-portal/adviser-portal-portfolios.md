@@ -1,7 +1,6 @@
 ---
 title: Adviser Portal — Portfolios
 status: accepted
-phase: 2
 language: en
 created: 2026-11-02
 updated: 2026-12-04

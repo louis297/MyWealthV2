@@ -1,7 +1,6 @@
 ---
 title: Receipt returns, recalls and other debit lines
 status: accepted
-phase: 2
 language: en
 owner: ""
 created: 2026-11-20

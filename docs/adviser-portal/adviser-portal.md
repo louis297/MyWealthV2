@@ -1,7 +1,6 @@
 ---
 title: Adviser Portal
 status: accepted
-phase: 1
 language: en
 created: 2026-09-12
 updated: 2026-12-03

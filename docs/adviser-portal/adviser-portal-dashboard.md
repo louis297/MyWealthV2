@@ -1,7 +1,6 @@
 ---
 title: Adviser Portal — Dashboard and ledger pages
 status: accepted
-phase: 2
 language: en
 created: 2026-10-12
 updated: 2026-12-06

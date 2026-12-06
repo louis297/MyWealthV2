@@ -1,7 +1,6 @@
 ---
 title: Adviser Portal — Stored days of an External account
 status: accepted
-phase: 2
 language: en
 created: 2026-12-01
 updated: 2026-12-06

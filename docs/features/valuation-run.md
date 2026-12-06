@@ -1,7 +1,6 @@
 ---
 title: Valuation run
 status: accepted
-phase: 3
 language: en
 owner: ""
 created: 2026-11-26

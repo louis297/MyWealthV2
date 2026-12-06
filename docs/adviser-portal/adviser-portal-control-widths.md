@@ -1,7 +1,6 @@
 ---
 title: Adviser Portal — Control widths
 status: accepted
-phase: 2
 language: en
 created: 2026-12-04
 updated: 2026-12-04

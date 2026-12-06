@@ -1,7 +1,6 @@
 ---
 title: Prices and rates of a closed day
 status: accepted
-phase: 2
 language: en
 owner: ""
 created: 2026-12-01

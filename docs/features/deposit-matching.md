@@ -1,7 +1,6 @@
 ---
 title: Bank feed and deposit matching
 status: accepted
-phase: 2
 language: en
 owner: ""
 created: 2026-11-20

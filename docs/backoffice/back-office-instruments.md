@@ -1,7 +1,6 @@
 ---
 title: Back Office — Instruments
 status: accepted
-phase: 2
 language: en
 created: 2026-11-09
 updated: 2026-11-27

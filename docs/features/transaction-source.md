@@ -1,7 +1,6 @@
 ---
 title: Transaction source
 status: accepted
-phase: 2
 language: en
 owner: ""
 created: 2026-11-19

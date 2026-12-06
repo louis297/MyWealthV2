@@ -1,7 +1,6 @@
 ---
 title: Adviser Portal — Advisory fees
 status: accepted
-phase: 3
 language: en
 created: 2026-12-02
 updated: 2026-12-04

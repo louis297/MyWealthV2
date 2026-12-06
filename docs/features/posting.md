@@ -1,7 +1,6 @@
 ---
 title: Posting
 status: accepted
-phase: 2
 language: en
 owner: ""
 created: 2026-09-25

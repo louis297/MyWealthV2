@@ -1,7 +1,6 @@
 ---
 title: Adviser Portal — Period close
 status: accepted
-phase: 2
 language: en
 created: 2026-11-30
 updated: 2026-12-03

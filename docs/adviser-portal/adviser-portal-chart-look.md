@@ -1,7 +1,6 @@
 ---
 title: Adviser Portal — Chart look
 status: accepted
-phase: 2
 language: en
 created: 2026-12-05
 updated: 2026-12-06

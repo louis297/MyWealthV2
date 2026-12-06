@@ -1,7 +1,6 @@
 ---
 title: Split / Bonus / Scrip
 status: accepted
-phase: 2
 language: en
 owner: ""
 created: 2026-10-12

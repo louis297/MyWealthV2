@@ -1,7 +1,6 @@
 ---
 title: "Accounts list: the customer's name, a search by it and a status filter"
 status: accepted
-phase: 2
 language: en
 owner: ""
 created: 2026-12-03

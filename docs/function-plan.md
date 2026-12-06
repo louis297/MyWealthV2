@@ -63,7 +63,7 @@ Older docs still say "Phase 1", "Phase 2" or "Phase 3". Read each as the name of
 | Phase 3 | Reports, with the `worker` and the platform caches | Opened for design 2026-10-12 | §6 |
 | Phase 3+ | "One domain at a time": the Customer Portal, the Back Office | From 2026-11-02 | §3 |
 
-The `phase:` field in the front matter of older specs is the same label. New specs do not carry it; the templates no longer have it.
+The `phase:` field that specs once carried in their front matter was the same label. It was removed from every doc on 2026-12-06.
 
 All of them have landed. Their specs stay accepted. Do not reopen them; change a landed rule through a new Feature Spec.
 
@@ -292,4 +292,4 @@ The six steps. Each depended only on earlier steps. All have landed. No seventh 
 
 | Date | Change |
 | --- | --- |
-| 2026-12-06 | Cleaned to the current state. Phase numbers are retired (§1). The Phase 1 detail of §4 and the Phase 1 slice order of §8 are removed; the specs own them. §3 is the map of what is built. §5.5 and the "still later" list of §6 are merged into §7. §8 now holds the business domain roadmap, moved from future-plans §1. §5 gains item 13. Sections 0, 5, 5.1 to 5.4, 6 and 9 keep their numbers and their subject. No rule changed. |
+| 2026-12-06 | Cleaned to the current state. Phase numbers are retired (§1). The Phase 1 detail of §4 and the Phase 1 slice order of §8 are removed; the specs own them. §3 is the map of what is built. §5.5 and the "still later" list of §6 are merged into §7. §8 now holds the business domain roadmap, moved from future-plans §1. §5 gains item 13. Sections 0, 5, 5.1 to 5.4, 6 and 9 keep their numbers and their subject. No rule changed. The `phase:` front matter field is removed from every doc. |

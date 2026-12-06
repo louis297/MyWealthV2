@@ -1,7 +1,6 @@
 ---
 title: Cross-currency trades
 status: draft
-phase: 2
 language: en
 owner: ""
 created: 2026-11-10
