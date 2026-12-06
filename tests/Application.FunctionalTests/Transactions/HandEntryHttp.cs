@@ -10,6 +10,8 @@ internal static class HandEntryHttp
     public const string TransferOutPath = "/transactions/transfer-out";
     public const string BuyPath = "/transactions/buy";
     public const string SellPath = "/transactions/sell";
+    public const string StockInPath = "/transactions/stock-in";
+    public const string StockOutPath = "/transactions/stock-out";
 
     /// <summary>The route of a type that has its own route, else null.</summary>
     public static string? RouteOf(string type) => type switch
@@ -164,6 +166,34 @@ internal static class HandEntryHttp
             body["fxRate"] = fxRate;
         }
 
+        if (bookedAt is not null)
+        {
+            body["bookedAt"] = bookedAt;
+        }
+
+        return body;
+    }
+
+    /// <summary>R16: a <c>stock-in</c> body.</summary>
+    public static HandEntryBody StockIn(Guid accountId, Guid instrumentId, decimal quantity, decimal cost, string? bookedAt)
+    {
+        var body = Flat(StockInPath, accountId, instrumentId, quantity, bookedAt);
+        body["cost"] = cost;
+        return body;
+    }
+
+    /// <summary>R17: a <c>stock-out</c> body, with no cost.</summary>
+    public static HandEntryBody StockOut(Guid accountId, Guid instrumentId, decimal quantity, string? bookedAt) =>
+        Flat(StockOutPath, accountId, instrumentId, quantity, bookedAt);
+
+    private static HandEntryBody Flat(string route, Guid accountId, Guid instrumentId, decimal quantity, string? bookedAt)
+    {
+        var body = new HandEntryBody(route)
+        {
+            ["accountId"] = accountId,
+            ["instrumentId"] = instrumentId,
+            ["quantity"] = quantity
+        };
         if (bookedAt is not null)
         {
             body["bookedAt"] = bookedAt;
