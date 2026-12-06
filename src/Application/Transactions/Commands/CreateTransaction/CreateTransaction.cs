@@ -89,8 +89,7 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
     private static readonly string[] CashTypes = ["Interest", "CloseOut", "Opening"];
     private static readonly string[] AllowedTypes =
     [
-        "Interest", "CloseOut", "Opening", "OpeningHoldings",
-        "StockIn", "StockOut", "Split", "Bonus", "Scrip"
+        "Interest", "CloseOut", "Opening", "OpeningHoldings", "Split", "Bonus", "Scrip"
     ];
 
     public CreateTransactionCommandValidator(ICurrentUser currentUser, TimeProvider time)
@@ -106,7 +105,7 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
         RuleFor(command => command.Type)
             .Must(type => type is not null && AllowedTypes.Contains(type))
             .When(command => command.Type != nameof(TransactionType.Fee))
-            .WithMessage("Type must be Interest, CloseOut, Opening, OpeningHoldings, StockIn, StockOut, Split, Bonus, or Scrip.");
+            .WithMessage("Type must be Interest, CloseOut, Opening, OpeningHoldings, Split, Bonus, or Scrip.");
         // Advisory-fee-collection R14: a fee is refused on both custody modes, with the message of the matrix.
         RuleFor(command => command.Type)
             .Must(type => type != nameof(TransactionType.Fee))
@@ -143,34 +142,6 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
                 leg.RuleFor(item => item.Cost).NotNull().GreaterThanOrEqualTo(0);
                 leg.RuleFor(item => item.Price).Null();
             });
-        });
-
-        When(command => command.Type is "StockIn" or "StockOut", () =>
-        {
-            RuleFor(command => command.Amount).Null().WithMessage("Amount cannot be set on a stock movement.");
-            RuleFor(command => command.Currency).Null().WithMessage("Currency cannot be set on a stock movement.");
-            RuleFor(command => command.Cash).Null().WithMessage("Cash cannot be set on a stock movement.");
-            RuleFor(command => command.Security)
-                .Must(security => security is { Count: 1 })
-                .WithMessage("Security must contain exactly one leg.");
-            RuleForEach(command => command.Security).ChildRules(leg =>
-            {
-                leg.RuleFor(item => item.InstrumentId).NotEmpty();
-                leg.RuleFor(item => item.Quantity).GreaterThan(0);
-                leg.RuleFor(item => item.Price).Null().WithMessage("Price cannot be set on a stock movement.");
-            });
-        });
-
-        When(command => command.Type == "StockIn", () =>
-        {
-            RuleForEach(command => command.Security).ChildRules(leg =>
-                leg.RuleFor(item => item.Cost).NotNull().GreaterThanOrEqualTo(0));
-        });
-
-        When(command => command.Type == "StockOut", () =>
-        {
-            RuleForEach(command => command.Security).ChildRules(leg =>
-                leg.RuleFor(item => item.Cost).Null().WithMessage("Cost cannot be set on a stock out."));
         });
 
         When(command => command.Type is "Split" or "Bonus" or "Scrip", () =>
@@ -364,11 +335,6 @@ public class CreateTransactionCommandHandler(
                 legs);
         }
 
-        if (type is TransactionType.StockIn or TransactionType.StockOut)
-        {
-            return await PostStockAsync(request, scope, cancellationToken);
-        }
-
         if (type is TransactionType.Split or TransactionType.Bonus or TransactionType.Scrip)
         {
             return await PostSplitAsync(request, scope, cancellationToken);
@@ -400,47 +366,6 @@ public class CreateTransactionCommandHandler(
             TransactionSource.Manual,
             currentSum,
             existingCount);
-    }
-
-    private static async Task<Domain.Entities.Transaction> PostStockAsync(
-        CreateTransactionCommand request,
-        HandEntryScope scope,
-        CancellationToken cancellationToken)
-    {
-        var item = request.Security!.Single();
-        var instrument = await scope.ActiveInstrumentAsync(
-            item.InstrumentId, nameof(CreateTransactionCommand.Security), cancellationToken);
-        var quote = instrument.QuoteCurrency.Trim();
-        var held = await scope.HeldAsync(instrument.Id, item.Quantity, cancellationToken);
-        if (scope.Type == TransactionType.StockIn)
-        {
-            return Domain.Entities.Transaction.PostStockIn(
-                scope.Tenant.Id,
-                scope.Account.Id,
-                scope.Account.Type,
-                instrument.Id,
-                item.Quantity,
-                item.Cost!.Value,
-                quote,
-                scope.BookedAt,
-                request.Memo,
-                request.Reference,
-                TransactionSource.Manual);
-        }
-
-        return Domain.Entities.Transaction.PostStockOut(
-            scope.Tenant.Id,
-            scope.Account.Id,
-            scope.Account.Type,
-            instrument.Id,
-            item.Quantity,
-            quote,
-            scope.BookedAt,
-            request.Memo,
-            request.Reference,
-            TransactionSource.Manual,
-            held.Quantity,
-            held.Cost);
     }
 
     private static async Task<Domain.Entities.Transaction> PostSplitAsync(
