@@ -1,6 +1,6 @@
 ---
 title: Transaction create routes
-status: draft
+status: accepted
 phase: 2
 language: en
 owner: ""
@@ -47,7 +47,7 @@ The slice changes the request, not the ledger. A Transaction posted through a ne
 
 New: 13 routes under `/transactions`. Removed: `POST /transactions`. No new permission, `TransactionType`, table, script, Domain member, source kind, job, port, problem code or domain event. The BFFs and the simulator do not change. The Adviser Portal keeps its one create page.
 
-**Status is `draft`.** It is not a build contract. Five points were confirmed on 2026-12-06 and are written into the rules (§11). The points the draft still assumes are listed there too. The changes to other docs in §13 are a plan; they are made when this spec is accepted.
+**Status is `accepted`** (2026-12-06). It is the build contract of the seven cuts of §12. Every point of §11 was confirmed on 2026-12-06, each as recommended. The changes to other docs in §13 were made when the spec was accepted.
 
 ---
 
@@ -430,9 +430,9 @@ Confirmed on 2026-12-06, each as the roadmap recommended.
 4. **A member the body does not have is refused** by the JSON reader (R3; roadmap Q10). Alternative: declare each foreign field on the command and refuse it by name, as `transfer` and `dividend` do.
 5. **One Feature Spec, built in seven cuts** (this file; roadmap Q11). The field rules of a type stay in the spec that owns the type. Alternative: a spec per family.
 
-### Points to confirm
+### Points confirmed at acceptance
 
-The draft assumes each of these. The first eight are the roadmap's other recommendations; the rest came up while writing.
+Confirmed on 2026-12-06, each as recommended. The first eight are the roadmap's other recommendations; the rest came up while writing.
 
 1. **All 13 types move** (roadmap Q1), in the six families and the order of §12 (Q2).
 2. **A route per type, a handler per family** (R2, §7; roadmap Q3). Alternative: a route per family with a field that says which.
@@ -523,7 +523,7 @@ The repository builds after each commit. Agents split each behaviour line into r
 
 ## 13. Changes to other docs
 
-A plan while this spec is `draft`. Each doc is changed in place when the spec is accepted.
+Made in place when this spec was accepted (2026-12-06). Each doc names the route of each type as the target; until the cut that moves a type lands, `POST /transactions` still takes it (R22).
 
 | Doc | Change |
 | --- | --- |
