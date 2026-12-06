@@ -15,7 +15,6 @@ import { useGetInstrumentsQuery } from "@/features/instruments/instrumentsApi";
 import {
   useCreateHandEntryMutation,
   useCreateDividendMutation,
-  useCreateTransactionMutation,
 } from "@/features/transactions/transactionsApi";
 import {
   netText,
@@ -223,7 +222,6 @@ export function CreateTransactionPage() {
   const assignment = useGetAccountPortfolioQuery(accountId ?? "", { skip: !accountId });
   const holdings = useGetAccountHoldingsQuery(accountId ?? "", { skip: !accountId });
   const instruments = useGetInstrumentsQuery();
-  const [createTransaction] = useCreateTransactionMutation();
   const [createHandEntry] = useCreateHandEntryMutation();
   const [amountErrors, setAmountErrors] = useState<string[]>([]);
   const [createDividend] = useCreateDividendMutation();
@@ -332,11 +330,11 @@ export function CreateTransactionPage() {
     setTaxRowErrors({});
     try {
       if (type === "Interest") {
-        await createTransaction({
+        await createHandEntry({
+          route: "interest",
           idempotencyKey,
           body: {
             accountId,
-            type,
             amount: Number(amount),
             ...booking,
             memo: trimmedMemo.length === 0 ? null : trimmedMemo,

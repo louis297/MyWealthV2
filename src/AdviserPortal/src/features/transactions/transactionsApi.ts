@@ -212,6 +212,7 @@ export type TransactionListArgs = {
 export type HandEntryRoute =
   | "transfer-in"
   | "transfer-out"
+  | "interest"
   | "buy"
   | "sell"
   | "stock-in"
@@ -258,10 +259,9 @@ export type CreateCashEntryBody = {
 /** external-income R5: one tax an outside payer withheld, as entered. */
 export type EnteredTaxBody = { kind: string; ratePercent: number; amount: number };
 
-/** external-income R22: a hand Interest; with `taxes` the amount is the gross. */
+/** external-income R22, transaction-create-routes R13: the body of `interest`; with `taxes` the amount is the gross. */
 export type CreateInterestBody = {
   accountId: string;
-  type: "Interest";
   amount: number;
   bookedAt?: string;
   memo: string | null;
@@ -326,7 +326,6 @@ export type CreateFxConversionBody = FxQuoteBody & {
   reference: string | null;
 };
 
-export type CreateTransactionBody = CreateInterestBody;
 
 export const transactionsApi = api.injectEndpoints({
   endpoints: (builder) => ({
@@ -352,23 +351,11 @@ export const transactionsApi = api.injectEndpoints({
       query: (id) => `/transactions/${id}`,
       providesTags: (_result, _error, id) => [{ type: "Transaction", id }],
     }),
-    createTransaction: builder.mutation<
-      { id: string },
-      { body: CreateTransactionBody; idempotencyKey: string }
-    >({
-      query: ({ body, idempotencyKey }) => ({
-        url: "/transactions",
-        method: "POST",
-        body,
-        headers: { "Idempotency-Key": idempotencyKey },
-      }),
-      invalidatesTags: ["Transaction", "Account"],
-    }),
     createHandEntry: builder.mutation<
       { id: string },
       {
         route: HandEntryRoute;
-        body: CreateCashEntryBody | CreateTradeBody | CreateStockMovementBody;
+        body: CreateCashEntryBody | CreateInterestBody | CreateTradeBody | CreateStockMovementBody;
         idempotencyKey: string;
       }
     >({
@@ -432,7 +419,6 @@ export const transactionsApi = api.injectEndpoints({
 export const {
   useGetTransactionsQuery,
   useGetTransactionQuery,
-  useCreateTransactionMutation,
   useCreateHandEntryMutation,
   useCreateDividendMutation,
   useCreateInternalTransferMutation,
