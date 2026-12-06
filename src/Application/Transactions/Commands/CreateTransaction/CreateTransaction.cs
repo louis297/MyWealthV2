@@ -54,12 +54,6 @@ public class CreateTransactionCommand : IRequest<IdempotentResult>
     /// </summary>
     public decimal? FxRate { get; init; }
 
-    /// <summary>
-    /// The taxes an outside payer withheld from a hand <c>Interest</c> on an External account (external-income R22);
-    /// <see cref="Amount"/> is then the gross. Refused on every other type (R9).
-    /// </summary>
-    public List<EnteredTaxBody>? Taxes { get; init; }
-
     public sealed class OpeningHoldingSecurity
     {
         public Guid InstrumentId { get; init; }
@@ -86,10 +80,10 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
     internal const string FeeRefusedMessage =
         "Fee cannot be set. Brokerage is added by the server from the trade fee schedule.";
 
-    private static readonly string[] CashTypes = ["Interest", "CloseOut", "Opening"];
+    private static readonly string[] CashTypes = ["CloseOut", "Opening"];
     private static readonly string[] AllowedTypes =
     [
-        "Interest", "CloseOut", "Opening", "OpeningHoldings"
+        "CloseOut", "Opening", "OpeningHoldings"
     ];
 
     public CreateTransactionCommandValidator(ICurrentUser currentUser, TimeProvider time)
@@ -105,7 +99,7 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
         RuleFor(command => command.Type)
             .Must(type => type is not null && AllowedTypes.Contains(type))
             .When(command => command.Type != nameof(TransactionType.Fee))
-            .WithMessage("Type must be Interest, CloseOut, Opening, or OpeningHoldings.");
+            .WithMessage("Type must be CloseOut, Opening, or OpeningHoldings.");
         // Advisory-fee-collection R14: a fee is refused on both custody modes, with the message of the matrix.
         RuleFor(command => command.Type)
             .Must(type => type != nameof(TransactionType.Fee))
@@ -142,27 +136,6 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
                 leg.RuleFor(item => item.Cost).NotNull().GreaterThanOrEqualTo(0);
                 leg.RuleFor(item => item.Price).Null();
             });
-        });
-
-        // External income R9, R22: taxes on a hand Interest only; with a tax the amount is the gross, above 0.
-        When(command => command.Type == nameof(TransactionType.Interest), () =>
-        {
-            EnteredTaxRules.Add(this, command => command.Taxes);
-            RuleFor(command => command.Amount)
-                .Must(amount => amount is > 0m)
-                .When(command => command.Taxes is { Count: > 0 } && command.Amount is not null)
-                .WithMessage(Domain.Entities.Transaction.InterestWithTaxNeedsGrossMessage);
-            RuleFor(command => command.Taxes)
-                .Must((command, rows) => EnteredTaxBody.Parse(rows) is not { } taxes
-                                         || EnteredTaxes.RefusalOf(taxes) is not null
-                                         || !EnteredTaxes.AboveGross(taxes.Select(tax => tax.Amount), command.Amount!.Value))
-                .When(command => command.Taxes is { Count: > 0 } && command.Amount is > 0m)
-                .WithMessage(EnteredTaxes.AboveGrossMessage);
-        }).Otherwise(() =>
-        {
-            RuleFor(command => command.Taxes)
-                .Must(rows => rows is null || rows.Count == 0)
-                .WithMessage("Taxes can be set on Interest only.");
         });
 
         When(command => CashTypes.Contains(command.Type ?? ""), () =>
@@ -211,8 +184,6 @@ public class CreateTransactionCommandHandler(
             ratio = request.Ratio,
             fee = request.Fee,
             fxRate = request.FxRate,
-            // External income R24.
-            taxes = request.Taxes?.Select(tax => new { kind = tax.Kind, ratePercent = tax.RatePercent, amount = tax.Amount }),
             security = request.Security?.Select(leg => new
             {
                 instrumentId = leg.InstrumentId,
@@ -261,20 +232,9 @@ public class CreateTransactionCommandHandler(
 
         // CloseOut is exempt: its amount must equal the cash SUM, which a Buy or Sell can leave with
         // more decimals than the currency has (fixes/ledger-write-guards.md Decision 5).
-        if (type is TransactionType.Interest or TransactionType.Opening)
+        if (type is TransactionType.Opening)
         {
             CashAmountPlaces.EnsureFits(catalog, Money.Create(0m, currency).Currency, request.Amount!.Value);
-        }
-
-        // External income R22: each tax amount fits the Account currency's decimal places.
-        var enteredTaxes = type == TransactionType.Interest ? EnteredTaxBody.Parse(request.Taxes)! : [];
-        if (enteredTaxes.Count > 0)
-        {
-            var places = catalog.TryGet(Money.Create(0m, currency).Currency)?.DecimalPlaces ?? 2;
-            if (EnteredTaxRules.DecimalPlaceFailures(enteredTaxes, places) is { Count: > 0 } failures)
-            {
-                throw new ValidationException(failures);
-            }
         }
 
         var currentSum = await scope.CashSumAsync(cancellationToken);
@@ -314,20 +274,6 @@ public class CreateTransactionCommandHandler(
                 request.Reference,
                 TransactionSource.Manual,
                 legs);
-        }
-
-        if (enteredTaxes.Count > 0)
-        {
-            return Domain.Entities.Transaction.PostEnteredInterest(
-                scope.Tenant.Id,
-                scope.Account.Id,
-                currency,
-                request.Amount!.Value,
-                enteredTaxes,
-                scope.BookedAt,
-                request.Memo,
-                request.Reference,
-                TransactionSource.Manual);
         }
 
         return Domain.Entities.Transaction.Post(
