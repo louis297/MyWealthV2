@@ -1,0 +1,90 @@
+---
+title: "Known issue — gaps in the Development seed"
+status: open
+language: en
+created: 2026-12-06
+updated: 2026-12-06
+related:
+  - ../features/in-kind-transfers.md
+  - ../features/valuation-run.md
+  - ../features/instrument-tax-attributes.md
+  - ../features/demo-tenant-seed.md
+  - ../features/rich-demo-seed.md
+  - ../features/rich-seed-outside-development.md
+---
+
+# Known issue: gaps in the Development seed
+
+**Status: open.** Found in manual testing on 2026-12-06. Each gap below has a fix that is decided but not built. They affect Development and demo data only; no production rule is wrong.
+
+## 1. The simulator custodian starts with 40 VTI, the books with 30
+
+### Problem
+
+In-kind transfers §9.1 says the AppHost gives each simulator safekeeping account the holdings that `TestSeed` gives the firm's Custodial accounts, so the first reconciliation in Development agrees.
+
+Valuation run (landed 2026-11-26) added a `Sell` of 10 `VTI` to the demo Custodial account of both firms. The books now hold VTI 30 and AAPL 20. The AppHost still gives `SIM-DEMO-CUSTODY-USD` and `SIM-DEMO2-CUSTODY-USD` the positions VTI 40 and AAPL 20 (`src/AppHost/Program.cs`, `seededUsdPositions`).
+
+### Symptoms
+
+| Symptom | Cause |
+| --- | --- |
+| On a new Development database, the first USD custody reconciliation of `demo` and of `demo2` is not Agreed: VTI differs by 10 | The custodian reports 40, the books hold 30 |
+
+### Workaround
+
+Before the first reconciliation, post a movement on the simulator for each firm: `POST /control/custodian/movements` with `{ "accountNumber": "SIM-DEMO-CUSTODY-USD", "direction": "Out", "symbol": "VTI", "quantity": 10, "omitFromFeed": true }`, and the same for `SIM-DEMO2-CUSTODY-USD`.
+
+### Decided fix
+
+Change the code, not the spec: the AppHost gives VTI 30. The rule of in-kind transfers §9.1 stays, because a Development start that already shows a reconciliation difference hides real ones. Only the Development AppHost reads these values; the test hosts configure their own custodian accounts. Consider one definition of the seeded Custodial holdings that both `TestSeed` and the AppHost read, with a test that it equals the net quantities of the seeded Transactions, so the two cannot drift again.
+
+## 2. The demo catalog is classified for tax year 2027 only
+
+### Problem
+
+Instrument tax attributes R24 and R25 (and demo-tenant-seed R6) write one tax attribute row per demo catalog instrument, for the latest tax year (2027 today). Every Transaction that `TestSeed` writes is dated 2026-01-01 to 2026-03-31, which is in tax year 2026.
+
+### Symptoms
+
+| Symptom | Cause |
+| --- | --- |
+| The FIF report of a demo Customer for tax year 2026 is Incomplete, with every instrument "Not classified" | No instrument has a row for tax year 2026 |
+
+### Workaround
+
+Add a tax year 2026 row for each instrument the report needs, in the Back Office.
+
+### Decided fix
+
+Decided on 2026-12-06: the seeds also write a row for tax year 2026, with the same issuer country and treatment as the 2027 row. For BHP, CBA and WOW the 2026 row is the year Inland Revenue's tool did confirm (instrument-tax-attributes §11 point 9), so it needs no "assumed" note. This amends instrument-tax-attributes R24 and R25 and demo-tenant-seed R6: the spec change comes first, as its own docs step, then the code.
+
+## 3. No fresh price for the real instruments without an EODHD key
+
+### Problem
+
+An order and a rebalance need a price at most 4 days old (`OrderRules.ReferencePriceMaxAgeDays`). In Development the simulator feeds prices only for `.SIM` instruments. With a placeholder `eodhd-api-key`, `instrument-price-sync` fails, so `VTI`, `AAPL` and the other real instruments have only the prices `TestSeed` writes, up to 2026-03-31.
+
+The rich seed fills each price series of tenant `demo` up to the day before its run (rich-seed-outside-development R12–R14), but it runs once: a second run ends with `Rich seed: already seeded`. Four days after the run the prices are stale again. A database seeded by `TestSeed` alone never has a recent price.
+
+### Symptoms
+
+| Symptom | Cause |
+| --- | --- |
+| A rebalance of "Demo Growth" (100 % VTI) is refused: "The latest price of VTI is from 2026-03-31. An order needs a price from the last 4 days." | No VTI price after the seeded history |
+| Placing an order for a real instrument is refused for the same reason | Same |
+| Daily valuations after 2026-03-31 are incomplete for holdings of real instruments | Same |
+
+### Workaround
+
+Use a real EODHD key, or run the rich seed and test orders and rebalances within four days of it.
+
+### Planned fix (direction decided, details not)
+
+Decided on 2026-12-06: the rich seed writes these prices relative to the run day, so that running it again brings the real instruments up to date. Points the spec must settle:
+
+- A run after the marker of rich-demo-seed R4 writes prices only (or the price step gets its own command), and leaves every other part of the seed untouched.
+- Rows the rich seed wrote itself must not make a series look live under rich-seed-outside-development R12, or a second run would write nothing after them.
+- Whether the run day itself (D), and not only D − 1, gets a row.
+
+This is a change to an accepted spec (rich-seed-outside-development) and needs its own docs step first. Relaxing the 4-day rule is not an option.
