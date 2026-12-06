@@ -2,6 +2,8 @@ using System.Net;
 using System.Text.Json;
 using MyWealthV2.Application.FunctionalTests.Accounts;
 using MyWealthV2.Application.FunctionalTests.Custody;
+using MyWealthV2.Application.FunctionalTests.PeriodClose;
+using MyWealthV2.Domain.Custody;
 using static MyWealthV2.Application.FunctionalTests.Transactions.ExternalDividendTests;
 
 namespace MyWealthV2.Application.FunctionalTests.Transactions;
@@ -112,5 +114,130 @@ public class CashEntryRouteTests : TestBase
         // R8: the path is in the hash, so the key on another route is another request.
         (await ExternalDividendTests.PostAsync(world.Token, ExampleA(world), key)).StatusCode.ShouldBe(HttpStatusCode.Conflict);
         (await CustodialHttp.TransactionCountAsync(world.AccountId)).ShouldBe(1);
+    }
+
+    [TestCase("type", "TransferIn")]
+    [TestCase("currency", "NZD")]
+    [TestCase("ratio", 2)]
+    [TestCase("fee", 1)]
+    [TestCase("price", 10)]
+    [TestCase("instrumentId", "6f8b1c3e-0d4a-4b7e-9a51-3c2e7d9f0b14")]
+    [TestCase("taxes", "[]")]
+    [TestCase("idempotencyKey", "6f8b1c3e-0d4a-4b7e-9a51-3c2e7d9f0b15")]
+    [TestCase("requestPath", "/transactions/transfer-out")]
+    [TestCase("somethingElse", "x")]
+    public async Task AMemberTheBodyDoesNotHave_Returns400BadRequest_AndWritesNothing(string member, object value)
+    {
+        var world = await WorldAsync("NZD", "NZD");
+        var body = HandEntryHttp.TransferIn(world.AccountId, 250.00m, BookedAt);
+        body[member] = value is "[]" ? Array.Empty<object>() : value;
+        var key = Guid.NewGuid();
+
+        var response = await HandEntryHttp.PostAsync(world.Token, body, key);
+
+        await AssertBadRequestAsync(response);
+        (await CustodialHttp.TransactionCountAsync(world.AccountId)).ShouldBe(0);
+        (await CustodialHttp.IdempotencyRecordExistsAsync(key)).ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task CashOrSecurity_Returns400BadRequest()
+    {
+        var world = await WorldAsync("NZD", "NZD");
+        var withCash = HandEntryHttp.TransferIn(world.AccountId, 250.00m, BookedAt);
+        withCash["cash"] = new { amount = 1m, currency = "NZD" };
+        var withSecurity = HandEntryHttp.TransferIn(world.AccountId, 250.00m, BookedAt);
+        withSecurity["security"] = new[] { new { instrumentId = world.InstrumentId, quantity = 1m } };
+
+        await AssertBadRequestAsync(await HandEntryHttp.PostAsync(world.Token, withCash));
+        await AssertBadRequestAsync(await HandEntryHttp.PostAsync(world.Token, withSecurity));
+        (await CustodialHttp.TransactionCountAsync(world.AccountId)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task AnUnknownMember_WithoutABearer_IsStill401()
+    {
+        var body = HandEntryHttp.TransferIn(Guid.NewGuid(), 250.00m, BookedAt);
+        body["type"] = "TransferIn";
+
+        (await HandEntryHttp.PostAsync(null, body)).StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
+    }
+
+    [Test]
+    public async Task ACustodialAccount_Returns400AtAccountId_WithTheMessageOfTheMatrix_WhateverTheBookedAt()
+    {
+        var world = await WorldAsync("NZD", "NZD");
+        var custodial = await CustodialHttp.OpenCustodialAsync(world.Token, world.Customer.PublicId, currency: "NZD");
+        var key = Guid.NewGuid();
+
+        var withBookedAt = await HandEntryHttp.PostAsync(world.Token, HandEntryHttp.TransferIn(custodial, 250.00m, BookedAt), key);
+        var without = await HandEntryHttp.PostAsync(world.Token, HandEntryHttp.TransferIn(custodial, 250.00m));
+
+        var errors = await CustodialHttp.ErrorsAsync(withBookedAt);
+        errors["AccountId"].ShouldBe([CustodyRules.TransferInMessage]);
+        errors.ShouldNotContainKey("Type");
+        (await CustodialHttp.ErrorsAsync(without))["AccountId"].ShouldBe([CustodyRules.TransferInMessage]);
+        (await CustodialHttp.IdempotencyRecordExistsAsync(key)).ShouldBeFalse();
+        (await CustodialHttp.TransactionCountAsync(custodial)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task BookedAt_IsRequired_WithAnOffset_NotInTheFuture_AndNotInTheClosedPeriod()
+    {
+        var world = await WorldAsync("NZD", "NZD");
+
+        (await CustodialHttp.ErrorsAsync(await HandEntryHttp.PostAsync(
+            world.Token, HandEntryHttp.TransferIn(world.AccountId, 250.00m))))["BookedAt"]
+            .ShouldBe(["'Booked At' must not be empty."]);
+        (await CustodialHttp.ErrorsAsync(await HandEntryHttp.PostAsync(
+            world.Token, HandEntryHttp.TransferIn(world.AccountId, 250.00m, "2026-09-24T09:00:00"))))
+            .ShouldContainKey("BookedAt");
+        (await CustodialHttp.ErrorsAsync(await HandEntryHttp.PostAsync(
+            world.Token, HandEntryHttp.TransferIn(world.AccountId, 250.00m, "2099-01-01T00:00:00Z"))))
+            .ShouldContainKey("BookedAt");
+
+        await PeriodCloseHttp.CloseAsync(world.Token, "2026-03-31");
+        (await CustodialHttp.ErrorsAsync(await HandEntryHttp.PostAsync(
+            world.Token, HandEntryHttp.TransferIn(world.AccountId, 250.00m, "2026-03-25T01:00:00Z"))))
+            .ShouldContainKey("BookedAt");
+        (await CustodialHttp.TransactionCountAsync(world.AccountId)).ShouldBe(0);
+    }
+
+    [TestCase(0)]
+    [TestCase(-250)]
+    public async Task AnAmountNotAbove0_Returns400AtAmount(decimal amount)
+    {
+        var world = await WorldAsync("NZD", "NZD");
+
+        var errors = await CustodialHttp.ErrorsAsync(await HandEntryHttp.PostAsync(
+            world.Token, HandEntryHttp.TransferIn(world.AccountId, amount, BookedAt)));
+
+        errors["Amount"].ShouldBe(["Amount must be greater than 0."]);
+        (await CustodialHttp.TransactionCountAsync(world.AccountId)).ShouldBe(0);
+    }
+
+    [Test]
+    public async Task AMissingAmount_OrMoreDecimalPlacesThanTheCurrency_Returns400AtAmount()
+    {
+        var world = await WorldAsync("NZD", "NZD");
+        var missing = HandEntryHttp.TransferIn(world.AccountId, 1m, BookedAt);
+        missing.Remove("amount");
+
+        (await CustodialHttp.ErrorsAsync(await HandEntryHttp.PostAsync(world.Token, missing)))
+            .ShouldContainKey("Amount");
+        (await CustodialHttp.ErrorsAsync(await HandEntryHttp.PostAsync(
+            world.Token, HandEntryHttp.TransferIn(world.AccountId, 250.005m, BookedAt))))["Amount"]
+            .ShouldBe(["Amount can have at most 2 decimal places."]);
+        (await CustodialHttp.TransactionCountAsync(world.AccountId)).ShouldBe(0);
+    }
+
+    /// <summary>R3: the JSON reader's refusal, a problem with the title <c>Bad request</c> and no <c>errors</c>.</summary>
+    internal static async Task AssertBadRequestAsync(HttpResponseMessage response)
+    {
+        var content = await response.Content.ReadAsStringAsync();
+        response.StatusCode.ShouldBe(HttpStatusCode.BadRequest, content);
+        using var json = JsonDocument.Parse(content);
+        json.RootElement.GetProperty("title").GetString().ShouldBe("Bad request");
+        json.RootElement.TryGetProperty("errors", out _).ShouldBeFalse();
     }
 }
