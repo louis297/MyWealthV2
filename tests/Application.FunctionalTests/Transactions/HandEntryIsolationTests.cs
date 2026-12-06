@@ -16,10 +16,10 @@ public class HandEntryIsolationTests : TestBase
     private const string BookedAt = "2026-09-24T09:00:00Z";
 
     /// <summary>The create routes of R2 that have landed.</summary>
-    private static readonly string[] Routes = ["transfer-in", "transfer-out", "buy", "sell", "stock-in", "stock-out"];
+    private static readonly string[] Routes = ["transfer-in", "transfer-out", "buy", "sell", "stock-in", "stock-out", "split", "bonus", "scrip"];
 
     /// <summary>The routes that name one Instrument.</summary>
-    private static readonly string[] InstrumentRoutes = ["buy", "sell", "stock-in", "stock-out"];
+    private static readonly string[] InstrumentRoutes = ["buy", "sell", "stock-in", "stock-out", "split", "bonus", "scrip"];
 
     /// <summary>A valid body of the route, for an Account and an Instrument of <paramref name="world"/>.</summary>
     private static HandEntryBody Body(string route, World world) => route switch
@@ -30,6 +30,7 @@ public class HandEntryIsolationTests : TestBase
         "sell" => HandEntryHttp.Trade(HandEntryHttp.SellPath, world.AccountId, world.InstrumentId, 1m, 2m, BookedAt),
         "stock-in" => HandEntryHttp.StockIn(world.AccountId, world.InstrumentId, 1m, 2m, BookedAt),
         "stock-out" => HandEntryHttp.StockOut(world.AccountId, world.InstrumentId, 1m, BookedAt),
+        "split" or "bonus" or "scrip" => HandEntryHttp.ShareChange($"/transactions/{route}", world.AccountId, world.InstrumentId, 2m, BookedAt),
         _ => throw new ArgumentOutOfRangeException(nameof(route), route, null)
     };
 

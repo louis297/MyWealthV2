@@ -12,6 +12,9 @@ internal static class HandEntryHttp
     public const string SellPath = "/transactions/sell";
     public const string StockInPath = "/transactions/stock-in";
     public const string StockOutPath = "/transactions/stock-out";
+    public const string SplitPath = "/transactions/split";
+    public const string BonusPath = "/transactions/bonus";
+    public const string ScripPath = "/transactions/scrip";
 
     /// <summary>The route of a type that has its own route, else null.</summary>
     public static string? RouteOf(string type) => type switch
@@ -187,6 +190,10 @@ internal static class HandEntryHttp
     /// <summary>R17: a <c>stock-out</c> body, with no cost.</summary>
     public static HandEntryBody StockOut(Guid accountId, Guid instrumentId, decimal quantity, string? bookedAt) =>
         Flat(StockOutPath, accountId, instrumentId, quantity, bookedAt);
+
+    /// <summary>R18: a <c>split</c>, <c>bonus</c> or <c>scrip</c> body; the quantity is the new total.</summary>
+    public static HandEntryBody ShareChange(string route, Guid accountId, Guid instrumentId, decimal newTotal, string? bookedAt) =>
+        Flat(route, accountId, instrumentId, newTotal, bookedAt);
 
     private static HandEntryBody Flat(string route, Guid accountId, Guid instrumentId, decimal quantity, string? bookedAt)
     {
