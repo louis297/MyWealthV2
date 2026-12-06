@@ -113,7 +113,7 @@ A side effect: recording a trade or a conversion on an External account no longe
 
 | ID | Rule |
 | --- | --- |
-| R1 | Unchanged access and request rules: posting R1–R4a, buy-sell R1–R5, R17, fx-conversions R1, R2, R6, R7, R19, custody-modes R1. 401 / 403 / 404, PublicId only, `tenantId` rules, Closed account and Disabled Customer, `Idempotency-Key`. An Account the caller cannot see is 404 before any rule of this spec is evaluated. |
+| R1 | Unchanged access and request rules: posting R1–R4a, buy-sell R1–R5, R17, fx-conversions R1, R2, R6, R7, R19, custody-modes R1. 401 / 403 / 404, PublicId only, `tenantId` rules, Closed account and Disabled Customer, `Idempotency-Key`. An Account the caller cannot see is 404 before any rule of this spec that the handler checks. On `POST /transactions/buy` and `/sell` the request-shape checks of R3 run before the Account is read: a missing `price` → 400 `errors.Price` (R5, transaction-create-routes R4 step 3); another tenant's Account with a full body → 404. |
 | R2 | **Which numbers.** The custody mode of the leg accounts decides where a number comes from. Every leg account of a Transaction has the same custody mode (custody-modes R8), so one mode decides the whole Transaction. External: the rules of §4.2 and §4.4. Custodial: the existing rules, unchanged (R13, R20). |
 | R3 | **Order.** On `POST /transactions/buy` and `/sell` the order is [transaction-create-routes.md](transaction-create-routes.md) R4. Request-shape validation runs first: a field that is present must have the shape of R5, R6, R7 or R15, whatever the custody mode, and `price` is required (R5). In the handler, the rules of this spec run after the Account is loaded and locked, after the Closed-account and Disabled-Customer checks, after the manual entry matrix (custody-modes R6), which refuses a Custodial account before any number is read (R13), and after `bookedAt` is resolved (custody-modes R10, R11). The instrument is then loaded and checked (buy-sell R7), and the decimal places of R6 and the rule of R7 run in that order. On the conversion routes they run after the same-custody-mode check (custody-modes R8). |
 
@@ -342,7 +342,7 @@ All are ordinary validation: 400 with `errors`, no problem `code` ([api-design.m
 
 This is a breaking change for two kinds of caller: one that posts an External `Buy` / `Sell` without a price, and one that converts between External Accounts with one amount and `expectedRate`. Both now get 400. `webapi` and the Adviser Portal ship in the same deploy.
 
-Cross-tenant or wrong-collection id → **404**, not 403, before any rule of this spec is evaluated.
+Cross-tenant or wrong-collection id → **404**, not 403, before any rule of this spec that the handler checks. The request-shape checks of R3 come first: a `Buy` / `Sell` with no `price` on another tenant's Account → 400 `errors.Price`; with a full body → 404.
 
 Keep the resource catalog in [api-design.md](../api-design.md) §7.7 pointing here for these rules.
 
@@ -425,4 +425,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-11-27 | [external-income.md](external-income.md) | §1: a row for dividends and interest. R4: `taxes` is refused on every type but `Interest` |
-| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R3: the order is R4 there. R4, R5, §8: `price`, `fee` and `fxRate` at the top level of `POST /transactions/buy` and `/sell`; `price` required by the validator at `errors.Price`; a member the body does not have → 400. R13: a Custodial account is refused at `errors.AccountId` before any number is read. R14, R22, §7: the routes and `CreateTrade` |
+| 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R3: the order is R4 there. R4, R5, §8: `price`, `fee` and `fxRate` at the top level of `POST /transactions/buy` and `/sell`; `price` required by the validator at `errors.Price`; a member the body does not have → 400. R13: a Custodial account is refused at `errors.AccountId` before any number is read. R14, R22, §7: the routes and `CreateTrade`. R1, §8.2: a missing `price` → 400 before the Account is read, so before the 404 of another tenant's Account |
