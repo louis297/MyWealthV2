@@ -22,6 +22,7 @@ internal static class HandEntryHttp
     {
         "TransferIn" => TransferInPath,
         "TransferOut" => TransferOutPath,
+        "Interest" => InterestPath,
         "Buy" => BuyPath,
         "Sell" => SellPath,
         "StockIn" => StockInPath,

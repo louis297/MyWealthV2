@@ -186,7 +186,7 @@ public class InterestReadTests : TestBase
 
         (await CustodialHttp.ReverseAsync(world.TenantAdmin.AccessToken, posting)).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
         var hand = await CustodialHttp.PostAsync(world.TenantAdmin.AccessToken, CustodialHttp.Cash(account, "Interest", 5m));
-        (await CustodialHttp.ErrorsAsync(hand)).Keys.ShouldContain("Type");
+        (await CustodialHttp.ErrorsAsync(hand)).Keys.ShouldContain("AccountId");
         (await PostingsAsync(account)).Count.ShouldBe(1);
     }
 

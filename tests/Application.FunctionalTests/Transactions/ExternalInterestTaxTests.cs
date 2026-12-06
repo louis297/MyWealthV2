@@ -130,7 +130,7 @@ public class ExternalInterestTaxTests : TestBase
         var body = CustodialHttp.Cash(custodial, "Interest", 12.34m);
         body["taxes"] = Taxes(("Rwt", 33m, 4.07m));
 
-        (await CustodialHttp.ErrorsAsync(await CustodialHttp.PostAsync(world.Token, body)))["Type"]
+        (await CustodialHttp.ErrorsAsync(await CustodialHttp.PostAsync(world.Token, body)))["AccountId"]
             .ShouldBe(["Interest cannot be entered by hand on a Custodial account."]);
         (await CustodialHttp.TransactionCountAsync(custodial)).ShouldBe(0);
     }

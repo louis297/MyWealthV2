@@ -37,7 +37,7 @@ public class CreateInterestCommandValidator : AbstractValidator<CreateInterestCo
         EnteredTaxRules.Add(this, command => command.Taxes);
         RuleFor(command => command.Amount)
             .Must(amount => amount is > 0m)
-            .When(command => command.Taxes is { Count: > 0 } && command.Amount is not null and not 0m)
+            .When(command => command.Taxes is { Count: > 0 } && command.Amount is not null)
             .WithMessage(Transaction.InterestWithTaxNeedsGrossMessage);
         RuleFor(command => command.Taxes)
             .Must((command, rows) => EnteredTaxBody.Parse(rows) is not { } taxes
