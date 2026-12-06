@@ -7,6 +7,7 @@ using MyWealthV2.Domain.Enums;
 using MyWealthV2.Application.Transactions.Commands.CreateFxConversion;
 using MyWealthV2.Application.Transactions.Commands.CreateInterest;
 using MyWealthV2.Application.Transactions.Commands.CreateInternalTransfer;
+using MyWealthV2.Application.Transactions.Commands.CreateOpeningHoldings;
 using MyWealthV2.Application.Transactions.Commands.CreateShareChange;
 using MyWealthV2.Application.Transactions.Commands.CreateStockMovement;
 using MyWealthV2.Application.Transactions.Commands.CreateTrade;
@@ -36,6 +37,9 @@ public class Transactions : IEndpointGroup
         groupBuilder.MapPost(CreateTransferIn, "transfer-in").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateTransferOut, "transfer-out").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateInterest, "interest").RequireAuthorization(Policies.TransactionsCreate);
+        groupBuilder.MapPost(CreateOpening, "opening").RequireAuthorization(Policies.TransactionsCreate);
+        groupBuilder.MapPost(CreateOpeningHoldings, "opening-holdings").RequireAuthorization(Policies.TransactionsCreate);
+        groupBuilder.MapPost(CreateCloseOut, "close-out").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateBuy, "buy").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateSell, "sell").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateStockIn, "stock-in").RequireAuthorization(Policies.TransactionsCreate);
@@ -184,6 +188,22 @@ public class Transactions : IEndpointGroup
     [EndpointDescription("Books a TransferOut: the amount, above 0, leaves the account. Requires Idempotency-Key.")]
     public static Task<IResult> CreateTransferOut(ISender sender, HttpRequest httpRequest, CreateCashEntryCommand command) =>
         SendHandEntryAsync(sender, httpRequest, command, TransactionType.TransferOut);
+
+    [EndpointSummary("Record the opening cash of an External account")]
+    [EndpointDescription("Books an Opening of the amount, above 0, as the first entry of the account. Requires Idempotency-Key.")]
+    public static Task<IResult> CreateOpening(ISender sender, HttpRequest httpRequest, CreateCashEntryCommand command) =>
+        SendHandEntryAsync(sender, httpRequest, command, TransactionType.Opening);
+
+    [EndpointSummary("Record the opening holdings of an External account")]
+    [EndpointDescription("Books OpeningHoldings: one leg per instrument at the caller's cost, with no cash. Requires Idempotency-Key.")]
+    public static Task<IResult> CreateOpeningHoldings(
+        ISender sender, HttpRequest httpRequest, CreateOpeningHoldingsCommand command) =>
+        SendHandEntryAsync(sender, httpRequest, command, TransactionType.OpeningHoldings);
+
+    [EndpointSummary("Write off the cash of an External account")]
+    [EndpointDescription("Books a CloseOut of the amount, above 0, which must equal the cash balance; the balance is then 0. Requires Idempotency-Key.")]
+    public static Task<IResult> CreateCloseOut(ISender sender, HttpRequest httpRequest, CreateCashEntryCommand command) =>
+        SendHandEntryAsync(sender, httpRequest, command, TransactionType.CloseOut);
 
     [EndpointSummary("Record interest on an External account")]
     [EndpointDescription("Books an Interest of the signed amount, or of the gross with the taxes an outside payer withheld. Requires Idempotency-Key.")]
