@@ -6,6 +6,7 @@ using MyWealthV2.Application.Transactions.Commands.CreateDividend;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Application.Transactions.Commands.CreateFxConversion;
 using MyWealthV2.Application.Transactions.Commands.CreateInternalTransfer;
+using MyWealthV2.Application.Transactions.Commands.CreateTrade;
 using MyWealthV2.Application.Transactions.Commands.CreateTransaction;
 using MyWealthV2.Application.Transactions.Commands.ReverseTransaction;
 using MyWealthV2.Application.Common.Models;
@@ -31,6 +32,8 @@ public class Transactions : IEndpointGroup
         groupBuilder.MapPost(CreateDividend, "dividend").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateTransferIn, "transfer-in").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateTransferOut, "transfer-out").RequireAuthorization(Policies.TransactionsCreate);
+        groupBuilder.MapPost(CreateBuy, "buy").RequireAuthorization(Policies.TransactionsCreate);
+        groupBuilder.MapPost(CreateSell, "sell").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(ReverseTransaction, "{id}/reverse").RequireAuthorization(Policies.TransactionsCreate);
     }
 
@@ -172,6 +175,16 @@ public class Transactions : IEndpointGroup
     [EndpointDescription("Books a TransferOut: the amount, above 0, leaves the account. Requires Idempotency-Key.")]
     public static Task<IResult> CreateTransferOut(ISender sender, HttpRequest httpRequest, CreateCashEntryCommand command) =>
         SendHandEntryAsync(sender, httpRequest, command, TransactionType.TransferOut);
+
+    [EndpointSummary("Record a buy on an External account")]
+    [EndpointDescription("Books a Buy of the instrument at the price the outside broker filled it, with its fee and, across currencies, the caller's FX rate. Requires Idempotency-Key.")]
+    public static Task<IResult> CreateBuy(ISender sender, HttpRequest httpRequest, CreateTradeCommand command) =>
+        SendHandEntryAsync(sender, httpRequest, command, TransactionType.Buy);
+
+    [EndpointSummary("Record a sell on an External account")]
+    [EndpointDescription("Books a Sell of the instrument at the price the outside broker filled it, with its fee and, across currencies, the caller's FX rate. Requires Idempotency-Key.")]
+    public static Task<IResult> CreateSell(ISender sender, HttpRequest httpRequest, CreateTradeCommand command) =>
+        SendHandEntryAsync(sender, httpRequest, command, TransactionType.Sell);
 
     /// <summary>Transaction-create-routes R2, R8, R9: the type from the route, the key from the header, and
     /// <c>Location</c> on the 201.</summary>
