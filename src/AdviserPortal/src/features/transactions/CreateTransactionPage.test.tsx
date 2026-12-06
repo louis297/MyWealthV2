@@ -462,14 +462,17 @@ describe("CreateTransactionPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
     expect(await screen.findByText("account detail")).toBeInTheDocument();
+    expect((await postRequest(fetchMock)).url).toBe("http://localhost:3000/api/transactions/stock-in");
     const body = await postedBody(fetchMock);
+    // D116: the instrument, the quantity and the cost at the top level, and no type.
     expect(body).toEqual({
       accountId,
-      type: "StockIn",
+      instrumentId,
+      quantity: 20,
+      cost: 300,
       bookedAt: "2026-10-10T21:00:00.000Z",
       memo: null,
       reference: null,
-      security: [{ instrumentId, quantity: 20, cost: 300 }],
     });
     expect(body).not.toHaveProperty("cash");
     expect(body).not.toHaveProperty("amount");
@@ -490,13 +493,12 @@ describe("CreateTransactionPage", () => {
     fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
     expect(await screen.findByText("account detail")).toBeInTheDocument();
+    expect((await postRequest(fetchMock)).url).toBe("http://localhost:3000/api/transactions/stock-out");
     const body = await postedBody(fetchMock);
-    expect(body).toMatchObject({
-      type: "StockOut",
-      security: [{ instrumentId, quantity: 20 }],
-    });
-    const leg = (body.security as Record<string, unknown>[])[0];
-    expect(leg).not.toHaveProperty("cost");
+    expect(body).toEqual(expect.objectContaining({ instrumentId, quantity: 20 }));
+    expect(body).not.toHaveProperty("type");
+    expect(body).not.toHaveProperty("security");
+    expect(body).not.toHaveProperty("cost");
     expect(body).not.toHaveProperty("cash");
     expect(body).not.toHaveProperty("ratio");
     expect(body).not.toHaveProperty("tenantId");
