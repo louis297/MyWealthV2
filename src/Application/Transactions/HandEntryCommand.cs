@@ -47,6 +47,8 @@ public static class HandEntryRules
 {
     public const string AmountAboveZeroMessage = "Amount must be greater than 0.";
 
+    public const string QuantityAboveZeroMessage = "Quantity must be greater than 0.";
+
     /// <summary>R2: the route of a type, the kebab-case of its name under <c>/transactions</c>.</summary>
     public static string PathOf(TransactionType type) => "/transactions/" + string.Concat(
         type.ToString().Select((letter, index) =>

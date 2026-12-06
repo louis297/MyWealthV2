@@ -43,7 +43,7 @@ public class CreateTradeCommandValidator : AbstractValidator<CreateTradeCommand>
         RuleFor(command => command.InstrumentId).NotEmpty();
         RuleFor(command => command.Quantity)
             .Must(quantity => quantity is > 0m)
-            .WithMessage("Quantity must be greater than 0.");
+            .WithMessage(HandEntryRules.QuantityAboveZeroMessage);
         RuleFor(command => command.Price)
             .Cascade(CascadeMode.Stop)
             .NotNull().WithMessage(PriceRequiredMessage)

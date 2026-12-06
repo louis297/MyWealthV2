@@ -6,6 +6,7 @@ using MyWealthV2.Application.Transactions.Commands.CreateDividend;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Application.Transactions.Commands.CreateFxConversion;
 using MyWealthV2.Application.Transactions.Commands.CreateInternalTransfer;
+using MyWealthV2.Application.Transactions.Commands.CreateStockMovement;
 using MyWealthV2.Application.Transactions.Commands.CreateTrade;
 using MyWealthV2.Application.Transactions.Commands.CreateTransaction;
 using MyWealthV2.Application.Transactions.Commands.ReverseTransaction;
@@ -34,6 +35,8 @@ public class Transactions : IEndpointGroup
         groupBuilder.MapPost(CreateTransferOut, "transfer-out").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateBuy, "buy").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateSell, "sell").RequireAuthorization(Policies.TransactionsCreate);
+        groupBuilder.MapPost(CreateStockIn, "stock-in").RequireAuthorization(Policies.TransactionsCreate);
+        groupBuilder.MapPost(CreateStockOut, "stock-out").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(ReverseTransaction, "{id}/reverse").RequireAuthorization(Policies.TransactionsCreate);
     }
 
@@ -185,6 +188,16 @@ public class Transactions : IEndpointGroup
     [EndpointDescription("Books a Sell of the instrument at the price the outside broker filled it, with its fee and, across currencies, the caller's FX rate. Requires Idempotency-Key.")]
     public static Task<IResult> CreateSell(ISender sender, HttpRequest httpRequest, CreateTradeCommand command) =>
         SendHandEntryAsync(sender, httpRequest, command, TransactionType.Sell);
+
+    [EndpointSummary("Record securities moved into an External account")]
+    [EndpointDescription("Books a StockIn of the instrument at the cost the caller states, with no cash. Requires Idempotency-Key.")]
+    public static Task<IResult> CreateStockIn(ISender sender, HttpRequest httpRequest, CreateStockInCommand command) =>
+        SendHandEntryAsync(sender, httpRequest, command, TransactionType.StockIn);
+
+    [EndpointSummary("Record securities moved out of an External account")]
+    [EndpointDescription("Books a StockOut of the instrument at the average cost of the holding at its booked time, with no cash. Requires Idempotency-Key.")]
+    public static Task<IResult> CreateStockOut(ISender sender, HttpRequest httpRequest, CreateStockOutCommand command) =>
+        SendHandEntryAsync(sender, httpRequest, command, TransactionType.StockOut);
 
     /// <summary>Transaction-create-routes R2, R8, R9: the type from the route, the key from the header, and
     /// <c>Location</c> on the 201.</summary>
