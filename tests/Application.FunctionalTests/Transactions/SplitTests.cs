@@ -14,13 +14,11 @@ public class SplitTests : TestBase
     [Test]
     public async Task WithoutBearer_Returns401WithoutRedirect()
     {
-        var post = await TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken: null, new
-        {
-            accountId = Guid.NewGuid(),
-            type = "Split",
-            bookedAt = BookedAt,
-            security = new[] { new { instrumentId = Guid.NewGuid(), quantity = 2m } }
-        });
+        var post = await TransactionHttp.Send(
+            HttpMethod.Post,
+            HandEntryHttp.SplitPath,
+            accessToken: null,
+            HandEntryHttp.ShareChange(HandEntryHttp.SplitPath, Guid.NewGuid(), Guid.NewGuid(), 2m, BookedAt));
 
         post.StatusCode.ShouldBe(HttpStatusCode.Unauthorized);
         post.Headers.Location.ShouldBeNull();
@@ -183,51 +181,21 @@ public class SplitTests : TestBase
         (await PostOpeningAsync(tokens.AccessToken, accountId, instrumentId, 100m, 2500m)).StatusCode
             .ShouldBe(HttpStatusCode.Created);
 
-        (await PostBodyAsync(tokens.AccessToken, new
+        // Transaction-create-routes R3, R18: a share change has no cash, cost, price or ratio, and no leg list.
+        foreach (var (route, member, value) in new (string, string, object)[]
+                 {
+                     (HandEntryHttp.SplitPath, "amount", 10m),
+                     (HandEntryHttp.SplitPath, "cash", new { amount = 10m, currency = "USD" }),
+                     (HandEntryHttp.BonusPath, "ratio", 2m),
+                     (HandEntryHttp.ScripPath, "security", new[] { new { instrumentId, quantity = 200m, ratio = 2m } }),
+                     (HandEntryHttp.SplitPath, "cost", 1m),
+                     (HandEntryHttp.SplitPath, "price", 1m)
+                 })
         {
-            accountId,
-            type = "Split",
-            bookedAt = BookedAt,
-            amount = 10m,
-            security = new[] { new { instrumentId, quantity = 200m } }
-        })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await PostBodyAsync(tokens.AccessToken, new
-        {
-            accountId,
-            type = "Split",
-            bookedAt = BookedAt,
-            cash = new { amount = 10m, currency = "USD" },
-            security = new[] { new { instrumentId, quantity = 200m } }
-        })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await PostBodyAsync(tokens.AccessToken, new
-        {
-            accountId,
-            type = "Bonus",
-            bookedAt = BookedAt,
-            ratio = 2m,
-            security = new[] { new { instrumentId, quantity = 200m } }
-        })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await PostBodyAsync(tokens.AccessToken, new
-        {
-            accountId,
-            type = "Scrip",
-            bookedAt = BookedAt,
-            security = new[] { new { instrumentId, quantity = 200m, ratio = 2m } }
-        })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await PostBodyAsync(tokens.AccessToken, new
-        {
-            accountId,
-            type = "Split",
-            bookedAt = BookedAt,
-            security = new[] { new { instrumentId, quantity = 200m, cost = 1m } }
-        })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await PostBodyAsync(tokens.AccessToken, new
-        {
-            accountId,
-            type = "Split",
-            bookedAt = BookedAt,
-            security = new[] { new { instrumentId, quantity = 200m, price = 1m } }
-        })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+            var body = HandEntryHttp.ShareChange(route, accountId, instrumentId, 200m, BookedAt);
+            body[member] = value;
+            await CashEntryRouteTests.AssertBadRequestAsync(await HandEntryHttp.PostAsync(tokens.AccessToken, body));
+        }
 
         var holding = await HoldingAsync(tokens.AccessToken, accountId, instrumentId);
         holding.Quantity.ShouldBe(100m);
@@ -348,9 +316,6 @@ public class SplitTests : TestBase
             security = new[] { new { instrumentId, quantity, cost } }
         }, Guid.NewGuid());
 
-    private static Task<HttpResponseMessage> PostBodyAsync(string accessToken, object body) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, body, Guid.NewGuid());
-
     private static Task<HttpResponseMessage> PostSplitAsync(
         string accessToken,
         Guid accountId,
@@ -358,13 +323,8 @@ public class SplitTests : TestBase
         Guid instrumentId,
         decimal quantity,
         Guid? key = null) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, new
-        {
-            accountId,
-            type,
-            bookedAt = BookedAt,
-            security = new[] { new { instrumentId, quantity } }
-        }, key ?? Guid.NewGuid());
+        HandEntryHttp.PostAsync(
+            accessToken, HandEntryHttp.Security(accountId, type, instrumentId, quantity, bookedAt: BookedAt), key);
 
     private static async Task<Guid> OpenAccountAsync(
         string accessToken,

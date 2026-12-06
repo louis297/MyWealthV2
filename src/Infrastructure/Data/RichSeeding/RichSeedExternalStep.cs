@@ -8,6 +8,7 @@ using MyWealthV2.Application.Transactions.Commands.CreateCashEntry;
 using MyWealthV2.Application.Transactions.Commands.CreateDividend;
 using MyWealthV2.Application.Transactions.Commands.CreateFxConversion;
 using MyWealthV2.Application.Transactions.Commands.CreateInternalTransfer;
+using MyWealthV2.Application.Transactions.Commands.CreateShareChange;
 using MyWealthV2.Application.Transactions.Commands.CreateStockMovement;
 using MyWealthV2.Application.Transactions.Commands.CreateTrade;
 using MyWealthV2.Application.Transactions.Commands.CreateTransaction;
@@ -137,22 +138,14 @@ public static class RichSeedExternalStep
                 BookedAt = entry.BookedAt,
                 Memo = entry.Memo
             }, entry.Kind == PlannedEntryKind.Buy ? TransactionType.Buy : TransactionType.Sell, key),
-            PlannedEntryKind.Split or PlannedEntryKind.Bonus => new CreateTransactionCommand
+            PlannedEntryKind.Split or PlannedEntryKind.Bonus => Routed(new CreateShareChangeCommand
             {
                 AccountId = account,
-                Type = entry.Kind.ToString(),
-                Security =
-                [
-                    new CreateTransactionCommand.OpeningHoldingSecurity
-                    {
-                        InstrumentId = instruments[entry.Symbol!],
-                        Quantity = entry.Quantity
-                    }
-                ],
+                InstrumentId = instruments[entry.Symbol!],
+                Quantity = entry.Quantity,
                 BookedAt = entry.BookedAt,
-                Memo = entry.Memo,
-                IdempotencyKey = key
-            },
+                Memo = entry.Memo
+            }, entry.Kind == PlannedEntryKind.Split ? TransactionType.Split : TransactionType.Bonus, key),
             PlannedEntryKind.Dividend => new CreateDividendCommand
             {
                 AccountId = account,

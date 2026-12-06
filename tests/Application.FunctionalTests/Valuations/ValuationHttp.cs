@@ -101,11 +101,6 @@ internal static class ValuationHttp
         HandEntryHttp.Security(accountId, type, instrumentId, quantity, price, bookedAt: bookedAt, fee: fee, fxRate: fxRate);
 
     /// <summary>A hand <c>Split</c> on an External account: the quantity is the new total (split R9).</summary>
-    public static Dictionary<string, object?> Split(Guid accountId, Guid instrumentId, decimal newTotal, string bookedAt) => new()
-    {
-        ["accountId"] = accountId,
-        ["type"] = "Split",
-        ["bookedAt"] = bookedAt,
-        ["security"] = new[] { new { instrumentId, quantity = newTotal } }
-    };
+    public static HandEntryBody Split(Guid accountId, Guid instrumentId, decimal newTotal, string bookedAt) =>
+        HandEntryHttp.Security(accountId, "Split", instrumentId, newTotal, bookedAt: bookedAt);
 }
