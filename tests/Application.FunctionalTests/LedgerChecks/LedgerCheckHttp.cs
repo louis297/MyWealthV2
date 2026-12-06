@@ -11,6 +11,8 @@ using MyWealthV2.Infrastructure.Data;
 using static MyWealthV2.Application.FunctionalTests.LedgerChecks.PostedBeforeTheEntryCheck;
 using static MyWealthV2.Application.FunctionalTests.Valuations.ValuationHttp;
 
+using MyWealthV2.Application.FunctionalTests.Transactions;
+
 namespace MyWealthV2.Application.FunctionalTests.LedgerChecks;
 
 /// <summary>Helpers for the ledger check functional tests (docs/features/ledger-check.md §10).</summary>
@@ -49,16 +51,10 @@ internal static class LedgerCheckHttp
     public static decimal? NullableDecimal(JsonElement element) =>
         element.ValueKind == JsonValueKind.Null ? null : element.GetDecimal();
 
-    public static Dictionary<string, object?> Security(
-        Guid accountId, string type, Guid instrumentId, decimal quantity, string bookedAt, decimal? cost = null) => new()
-    {
-        ["accountId"] = accountId,
-        ["type"] = type,
-        ["bookedAt"] = bookedAt,
-        ["security"] = cost is null
-            ? new object[] { new { instrumentId, quantity } }
-            : new object[] { new { instrumentId, quantity, cost } }
-    };
+    /// <summary>A hand entry of one Instrument on an External account (<see cref="HandEntryHttp.Security"/>).</summary>
+    public static HandEntryBody Security(
+        Guid accountId, string type, Guid instrumentId, decimal quantity, string bookedAt, decimal? cost = null) =>
+        HandEntryHttp.Security(accountId, type, instrumentId, quantity, cost: cost, bookedAt: bookedAt);
 
     /// <summary>
     /// Reverses <paramref name="transactionId"/> straight in the database at <paramref name="bookedAt"/>, as the

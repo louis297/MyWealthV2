@@ -12,6 +12,8 @@ using MyWealthV2.Domain.ValueObjects;
 using MyWealthV2.Domain.Valuations;
 using MyWealthV2.Infrastructure.Data;
 
+using MyWealthV2.Application.FunctionalTests.Transactions;
+
 namespace MyWealthV2.Application.FunctionalTests.TaxYears;
 
 /// <summary>Helpers for the tax year functional tests (docs/features/tax-year-events.md §10).</summary>
@@ -89,17 +91,10 @@ internal static class TaxYearHttp
         return posting.PublicId;
     }
 
-    /// <summary>A security body for <c>POST /transactions</c> on an External account.</summary>
-    public static Dictionary<string, object?> Security(
-        Guid accountId, string type, Guid instrumentId, decimal quantity, string bookedAt, decimal? cost = null) => new()
-    {
-        ["accountId"] = accountId,
-        ["type"] = type,
-        ["bookedAt"] = bookedAt,
-        ["security"] = cost is null
-            ? new object[] { new { instrumentId, quantity } }
-            : new object[] { new { instrumentId, quantity, cost } }
-    };
+    /// <summary>A hand entry of one Instrument on an External account (<see cref="HandEntryHttp.Security"/>).</summary>
+    public static HandEntryBody Security(
+        Guid accountId, string type, Guid instrumentId, decimal quantity, string bookedAt, decimal? cost = null) =>
+        HandEntryHttp.Security(accountId, type, instrumentId, quantity, cost: cost, bookedAt: bookedAt);
 
     /// <summary>
     /// A dividend of a corporate action, as the platform posts it on a Custodial account: a tax source of

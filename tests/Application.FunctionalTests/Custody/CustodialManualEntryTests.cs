@@ -115,7 +115,8 @@ public class CustodialManualEntryTests : TestBase
     private static Dictionary<string, object?> RefusedBody(string type, Guid accountId, Guid instrumentId) => type switch
     {
         "Interest" or "Opening" => Cash(accountId, type, 100m),
-        "OpeningHoldings" or "StockIn" => new Dictionary<string, object?>
+        "StockIn" => Transactions.HandEntryHttp.Security(accountId, type, instrumentId, 2m, cost: 50m),
+        "OpeningHoldings" => new Dictionary<string, object?>
         {
             ["accountId"] = accountId,
             ["type"] = type,

@@ -8,6 +8,7 @@ using MyWealthV2.Application.Transactions.Commands.CreateCashEntry;
 using MyWealthV2.Application.Transactions.Commands.CreateDividend;
 using MyWealthV2.Application.Transactions.Commands.CreateFxConversion;
 using MyWealthV2.Application.Transactions.Commands.CreateInternalTransfer;
+using MyWealthV2.Application.Transactions.Commands.CreateStockMovement;
 using MyWealthV2.Application.Transactions.Commands.CreateTrade;
 using MyWealthV2.Application.Transactions.Commands.CreateTransaction;
 using MyWealthV2.Application.Transactions.Commands.ReverseTransaction;
@@ -103,7 +104,16 @@ public static class RichSeedExternalStep
                 BookedAt = entry.BookedAt,
                 Memo = entry.Memo
             }, entry.Kind == PlannedEntryKind.TransferIn ? TransactionType.TransferIn : TransactionType.TransferOut, key),
-            PlannedEntryKind.OpeningHoldings or PlannedEntryKind.StockIn => new CreateTransactionCommand
+            PlannedEntryKind.StockIn => Routed(new CreateStockInCommand
+            {
+                AccountId = account,
+                InstrumentId = instruments[entry.Holdings!.Single().Symbol],
+                Quantity = entry.Holdings!.Single().Quantity,
+                Cost = entry.Holdings!.Single().Cost,
+                BookedAt = entry.BookedAt,
+                Memo = entry.Memo
+            }, TransactionType.StockIn, key),
+            PlannedEntryKind.OpeningHoldings => new CreateTransactionCommand
             {
                 AccountId = account,
                 Type = entry.Kind.ToString(),

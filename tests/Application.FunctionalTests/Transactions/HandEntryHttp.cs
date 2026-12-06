@@ -20,6 +20,8 @@ internal static class HandEntryHttp
         "TransferOut" => TransferOutPath,
         "Buy" => BuyPath,
         "Sell" => SellPath,
+        "StockIn" => StockInPath,
+        "StockOut" => StockOutPath,
         _ => null
     };
 

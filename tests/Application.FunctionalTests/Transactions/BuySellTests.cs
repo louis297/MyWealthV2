@@ -214,22 +214,12 @@ public class BuySellTests : TestBase
         var buyWithCost = HandEntryHttp.Trade(HandEntryHttp.BuyPath, accountId, instrumentId, 1m, 10m, BookedAt);
         buyWithCost["cost"] = 10m;
         await CashEntryRouteTests.AssertBadRequestAsync(await HandEntryHttp.PostAsync(tokens.AccessToken, buyWithCost));
-        (await PostBodyAsync(tokens.AccessToken, new
-        {
-            accountId,
-            type = "StockIn",
-            bookedAt = BookedAt,
-            amount = 10m,
-            security = new[] { new { instrumentId, quantity = 1m, cost = 10m } }
-        })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await PostBodyAsync(tokens.AccessToken, new
-        {
-            accountId,
-            type = "StockIn",
-            bookedAt = BookedAt,
-            cash = new { amount = 10m, currency = "USD" },
-            security = new[] { new { instrumentId, quantity = 1m, cost = 10m } }
-        })).StatusCode.ShouldBe(HttpStatusCode.BadRequest);
+        var stockInWithAmount = HandEntryHttp.StockIn(accountId, instrumentId, 1m, 10m, BookedAt);
+        stockInWithAmount["amount"] = 10m;
+        await CashEntryRouteTests.AssertBadRequestAsync(await HandEntryHttp.PostAsync(tokens.AccessToken, stockInWithAmount));
+        var stockInWithCash = HandEntryHttp.StockIn(accountId, instrumentId, 1m, 10m, BookedAt);
+        stockInWithCash["cash"] = new { amount = 10m, currency = "USD" };
+        await CashEntryRouteTests.AssertBadRequestAsync(await HandEntryHttp.PostAsync(tokens.AccessToken, stockInWithCash));
         (await PostSecurityAsync(tokens.AccessToken, accountId, "StockIn", instrumentId, 1m)).StatusCode
             .ShouldBe(HttpStatusCode.BadRequest);
         (await CashBalanceAsync(tokens.AccessToken, accountId)).ShouldBe(100m);
@@ -444,9 +434,6 @@ public class BuySellTests : TestBase
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return json.RootElement.GetProperty("errors").EnumerateObject().Select(property => property.Name).ToList();
     }
-
-    private static Task<HttpResponseMessage> PostBodyAsync(string accessToken, object body) =>
-        TransactionHttp.Send(HttpMethod.Post, "/transactions", accessToken, body, Guid.NewGuid());
 
     private static async Task SetRateAsync(string from, string to, decimal rate)
     {
