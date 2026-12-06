@@ -523,15 +523,13 @@ describe("CreateTransactionPage", () => {
       fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
       expect(await screen.findByText("account detail")).toBeInTheDocument();
+      expect((await postRequest(fetchMock)).url).toBe(`http://localhost:3000/api/transactions/${type.toLowerCase()}`);
       const body = await postedBody(fetchMock);
-      expect(body).toMatchObject({
-        type,
-        bookedAt: "2026-10-11T21:00:00.000Z",
-        security: [{ instrumentId, quantity: 200 }],
-      });
-      const leg = (body.security as Record<string, unknown>[])[0];
-      expect(leg).not.toHaveProperty("cost");
-      expect(leg).not.toHaveProperty("ratio");
+      // D116: the instrument and the new total at the top level, and no type or leg list.
+      expect(body).toEqual(expect.objectContaining({ instrumentId, quantity: 200, bookedAt: "2026-10-11T21:00:00.000Z" }));
+      expect(body).not.toHaveProperty("type");
+      expect(body).not.toHaveProperty("security");
+      expect(body).not.toHaveProperty("cost");
       expect(body).not.toHaveProperty("cash");
       expect(body).not.toHaveProperty("amount");
       expect(body).not.toHaveProperty("ratio");
