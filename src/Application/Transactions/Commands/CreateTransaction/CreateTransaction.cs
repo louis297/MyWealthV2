@@ -87,30 +87,26 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
         "Fee cannot be set. Brokerage is added by the server from the trade fee schedule.";
 
     private static readonly string[] CashTypes = ["Interest", "CloseOut", "Opening"];
-    private static readonly string[] PricedTypes = ["Buy", "Sell"];
     private static readonly string[] AllowedTypes =
     [
         "Interest", "CloseOut", "Opening", "OpeningHoldings",
-        "Buy", "Sell", "StockIn", "StockOut", "Split", "Bonus", "Scrip"
+        "StockIn", "StockOut", "Split", "Bonus", "Scrip"
     ];
 
     public CreateTransactionCommandValidator(ICurrentUser currentUser, TimeProvider time)
     {
         RuleFor(command => command.AccountId).NotEmpty();
-        When(command => !PricedTypes.Contains(command.Type ?? ""), () =>
-        {
-            RuleFor(command => command.Fee)
-                .Null()
-                .WithMessage(FeeRefusedMessage);
-            RuleFor(command => command.FxRate)
-                .Null()
-                .WithMessage("FxRate can only be set on a buy or sell.");
-        });
+        RuleFor(command => command.Fee)
+            .Null()
+            .WithMessage(FeeRefusedMessage);
+        RuleFor(command => command.FxRate)
+            .Null()
+            .WithMessage("FxRate can only be set on a buy or sell.");
         // Transaction-create-routes R22, external income R10: a type with its own route is refused here.
         RuleFor(command => command.Type)
             .Must(type => type is not null && AllowedTypes.Contains(type))
             .When(command => command.Type != nameof(TransactionType.Fee))
-            .WithMessage("Type must be Interest, CloseOut, Opening, OpeningHoldings, Buy, Sell, StockIn, StockOut, Split, Bonus, or Scrip.");
+            .WithMessage("Type must be Interest, CloseOut, Opening, OpeningHoldings, StockIn, StockOut, Split, Bonus, or Scrip.");
         // Advisory-fee-collection R14: a fee is refused on both custody modes, with the message of the matrix.
         RuleFor(command => command.Type)
             .Must(type => type != nameof(TransactionType.Fee))
@@ -147,37 +143,6 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
                 leg.RuleFor(item => item.Cost).NotNull().GreaterThanOrEqualTo(0);
                 leg.RuleFor(item => item.Price).Null();
             });
-        });
-
-        When(command => PricedTypes.Contains(command.Type ?? ""), () =>
-        {
-            RuleFor(command => command.Amount).Null().WithMessage("Amount cannot be set on a buy or sell.");
-            RuleFor(command => command.Currency).Null().WithMessage("Currency cannot be set on a buy or sell.");
-            RuleFor(command => command.Cash).Null().WithMessage("Cash cannot be set on a buy or sell.");
-            RuleFor(command => command.Security)
-                .Must(security => security is { Count: 1 })
-                .WithMessage("Security must contain exactly one leg.");
-            RuleForEach(command => command.Security).ChildRules(leg =>
-            {
-                leg.RuleFor(item => item.InstrumentId).NotEmpty();
-                leg.RuleFor(item => item.Quantity).GreaterThan(0);
-                leg.RuleFor(item => item.Cost).Null().WithMessage("Cost cannot be set on a buy or sell.");
-                // External caller numbers R5: the shape of the executed price; whether it is required or refused
-                // depends on the custody mode, which the handler checks.
-                leg.RuleFor(item => item.Price)
-                    .GreaterThan(0).WithMessage("Price must be greater than 0.")
-                    .Must(price => FxConversionPricing.FitsDecimalPlaces(price!.Value, 8))
-                    .WithMessage("Price can have at most 8 decimal places.")
-                    .When(item => item.Price is not null);
-            });
-            RuleFor(command => command.Fee)
-                .GreaterThanOrEqualTo(0).WithMessage("Fee cannot be negative.")
-                .When(command => command.Fee is not null);
-            RuleFor(command => command.FxRate)
-                .GreaterThan(0).WithMessage("FxRate must be greater than 0.")
-                .Must(rate => FxConversionPricing.FitsDecimalPlaces(rate!.Value, 8))
-                .WithMessage("FxRate can have at most 8 decimal places.")
-                .When(command => command.FxRate is not null);
         });
 
         When(command => command.Type is "StockIn" or "StockOut", () =>
@@ -279,8 +244,6 @@ public class CreateTransactionCommandHandler(
     ILedgerReplays ledgerReplays)
     : IRequestHandler<CreateTransactionCommand, IdempotentResult>
 {
-    private const string PriceKey = "Security[0].Price";
-
     public Task<IdempotentResult> Handle(CreateTransactionCommand request, CancellationToken cancellationToken)
     {
         var hashBody = new
@@ -401,11 +364,6 @@ public class CreateTransactionCommandHandler(
                 legs);
         }
 
-        if (type is TransactionType.Buy or TransactionType.Sell)
-        {
-            return await PostTradeAsync(request, scope, currency, currentSum, cancellationToken);
-        }
-
         if (type is TransactionType.StockIn or TransactionType.StockOut)
         {
             return await PostStockAsync(request, scope, cancellationToken);
@@ -442,104 +400,6 @@ public class CreateTransactionCommandHandler(
             TransactionSource.Manual,
             currentSum,
             existingCount);
-    }
-
-    /// <summary>
-    /// External caller numbers R5–R10: an External <c>Buy</c> / <c>Sell</c> uses the caller's executed price, fee and
-    /// FX rate. No stored price, rate or trade fee schedule is read.
-    /// </summary>
-    private async Task<Domain.Entities.Transaction> PostTradeAsync(
-        CreateTransactionCommand request,
-        HandEntryScope scope,
-        string accountCurrency,
-        decimal currentCashSum,
-        CancellationToken cancellationToken)
-    {
-        var item = request.Security!.Single();
-        var instrument = await scope.ActiveInstrumentAsync(
-            item.InstrumentId, nameof(CreateTransactionCommand.Security), cancellationToken);
-        var quote = instrument.QuoteCurrency.Trim().ToUpperInvariant();
-        var quoteDecimalPlaces = catalog.TryGet(quote)?.DecimalPlaces ?? 2;
-        var held = await scope.HeldAsync(instrument.Id, item.Quantity, cancellationToken);
-
-        var bookingCurrency = Money.Create(0m, accountCurrency).Currency;
-        var crossCurrency = !string.Equals(quote, bookingCurrency, StringComparison.Ordinal);
-        var failures = new List<ValidationFailure>();
-        if (item.Price is null)
-        {
-            failures.Add(new ValidationFailure(
-                PriceKey, "Price is required on an External account. Enter the executed price."));
-        }
-
-        if (request.Fee is { } fee && !FxConversionPricing.FitsDecimalPlaces(fee, quoteDecimalPlaces))
-        {
-            failures.Add(new ValidationFailure(
-                nameof(CreateTransactionCommand.Fee), $"Fee can have at most {quoteDecimalPlaces} decimal places."));
-        }
-
-        if (crossCurrency && request.FxRate is null)
-        {
-            failures.Add(new ValidationFailure(
-                nameof(CreateTransactionCommand.FxRate),
-                "FxRate is required when the instrument currency differs from the account currency."));
-        }
-        else if (!crossCurrency && request.FxRate is not null)
-        {
-            failures.Add(new ValidationFailure(
-                nameof(CreateTransactionCommand.FxRate),
-                "FxRate cannot be set when the instrument currency is the account currency."));
-        }
-
-        if (failures.Count > 0)
-        {
-            throw new ValidationException(failures);
-        }
-
-        var price = Money.Create(item.Price!.Value, quote);
-        var fxRate = request.FxRate ?? 1m;
-        var appliedRate = crossCurrency
-            ? AppliedFxRate.Create(
-                quote, bookingCurrency, fxRate, FxConversionPricing.DateOf(scope.BookedAt), AppliedFxRate.CallerSource)
-            : null;
-        return scope.Type == TransactionType.Buy
-            ? Domain.Entities.Transaction.PostBuy(
-                scope.Tenant.Id,
-                scope.Account.Id,
-                scope.Account.Type,
-                bookingCurrency,
-                instrument.Id,
-                item.Quantity,
-                price,
-                fxRate,
-                scope.BookedAt,
-                request.Memo,
-                request.Reference,
-                TransactionSource.Manual,
-                currentCashSum,
-                feeSchedule: null,
-                quoteDecimalPlaces,
-                request.Fee,
-                appliedRate)
-            : Domain.Entities.Transaction.PostSell(
-                scope.Tenant.Id,
-                scope.Account.Id,
-                scope.Account.Type,
-                bookingCurrency,
-                instrument.Id,
-                item.Quantity,
-                price,
-                fxRate,
-                scope.BookedAt,
-                request.Memo,
-                request.Reference,
-                TransactionSource.Manual,
-                currentCashSum,
-                held.Quantity,
-                held.Cost,
-                feeSchedule: null,
-                quoteDecimalPlaces,
-                request.Fee,
-                appliedRate);
     }
 
     private static async Task<Domain.Entities.Transaction> PostStockAsync(
