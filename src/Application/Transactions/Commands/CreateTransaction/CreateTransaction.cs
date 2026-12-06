@@ -1,18 +1,12 @@
-using MyWealthV2.Application.AccountClosures;
-using System.Text.Json;
 using FluentValidation.Results;
-using MyWealthV2.Application.Accounts;
-using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.LedgerReplays;
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
-using MyWealthV2.Domain.Exceptions;
 using MyWealthV2.Domain.Ledger;
 using MyWealthV2.Domain.ValueObjects;
-using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.Transactions.Commands.CreateTransaction;
@@ -285,125 +279,57 @@ public class CreateTransactionCommandHandler(
     ILedgerReplays ledgerReplays)
     : IRequestHandler<CreateTransactionCommand, IdempotentResult>
 {
-    public async Task<IdempotentResult> Handle(CreateTransactionCommand request, CancellationToken cancellationToken)
+    private const string PriceKey = "Security[0].Price";
+
+    public Task<IdempotentResult> Handle(CreateTransactionCommand request, CancellationToken cancellationToken)
     {
-        var tenant = await ResolveTenantAsync(request.TenantId, cancellationToken);
-        var key = Guid.Parse(request.IdempotencyKey!);
-        var hash = TransactionRequestHash.Compute(
-            request.RequestMethod ?? "POST",
-            request.RequestPath ?? "/transactions",
-            new
-            {
-                accountId = request.AccountId,
-                type = request.Type,
-                amount = request.Amount,
-                bookedAt = request.BookedAt?.ToString("o"),
-                memo = request.Memo,
-                reference = request.Reference,
-                currency = request.Currency,
-                tenantId = request.TenantId,
-                ratio = request.Ratio,
-                fee = request.Fee,
-                fxRate = request.FxRate,
-                // External income R24.
-                taxes = request.Taxes?.Select(tax => new { kind = tax.Kind, ratePercent = tax.RatePercent, amount = tax.Amount }),
-                security = request.Security?.Select(leg => new
-                {
-                    instrumentId = leg.InstrumentId,
-                    quantity = leg.Quantity,
-                    cost = leg.Cost,
-                    price = leg.Price,
-                    ratio = leg.Ratio
-                })
-            });
-
-        IdempotentResult? result = null;
-        try
+        var hashBody = new
         {
-            await db.ExecuteInTransactionAsync(async token =>
+            accountId = request.AccountId,
+            type = request.Type,
+            amount = request.Amount,
+            bookedAt = request.BookedAt?.ToString("o"),
+            memo = request.Memo,
+            reference = request.Reference,
+            currency = request.Currency,
+            tenantId = request.TenantId,
+            ratio = request.Ratio,
+            fee = request.Fee,
+            fxRate = request.FxRate,
+            // External income R24.
+            taxes = request.Taxes?.Select(tax => new { kind = tax.Kind, ratePercent = tax.RatePercent, amount = tax.Amount }),
+            security = request.Security?.Select(leg => new
             {
-                result = await CreateAsync(request, tenant, key, hash, token);
-            }, cancellationToken);
-        }
-        catch (ValidationException exception) when (IsUniqueConstraint(exception))
-        {
-            var replay = await FindReplayAsync(tenant.Id, key, hash, cancellationToken);
-            if (replay is not null)
-            {
-                return replay;
-            }
-
-            throw;
-        }
-
-        return result!;
+                instrumentId = leg.InstrumentId,
+                quantity = leg.Quantity,
+                cost = leg.Cost,
+                price = leg.Price,
+                ratio = leg.Ratio
+            })
+        };
+        var entry = new HandEntry(db, currentUser, catalog, time, ledgerReplays);
+        return entry.PostAsync(
+            new HandEntryRequest(
+                request.TenantId,
+                request.AccountId,
+                Enum.Parse<TransactionType>(request.Type!),
+                request.BookedAt,
+                request.IdempotencyKey,
+                request.RequestMethod ?? "POST",
+                request.RequestPath ?? "/transactions",
+                nameof(CreateTransactionCommand.Type)),
+            hashBody,
+            (scope, token) => BuildAsync(request, scope, token),
+            cancellationToken);
     }
 
-    private async Task<IdempotentResult> CreateAsync(
+    private async Task<Domain.Entities.Transaction> BuildAsync(
         CreateTransactionCommand request,
-        Tenant tenant,
-        Guid key,
-        string hash,
+        HandEntryScope scope,
         CancellationToken cancellationToken)
     {
-        var existing = await FindRecordAsync(tenant.Id, key, cancellationToken);
-        if (existing is not null)
-        {
-            return ReplayOrConflict(existing, hash);
-        }
-
-        if (!tenant.IsActive)
-        {
-            throw new TargetDisabledException(
-                "tenant",
-                tenant.PublicId,
-                "Tenant is disabled",
-                "Cannot create a transaction while the tenant is disabled. Enable the tenant first.");
-        }
-
-        var loaded = await LoadAccountAsync(request.AccountId, tenant.Id, cancellationToken);
-        await db.LockAccountAsync(loaded.Account.Id, cancellationToken);
-
-        if (loaded.Account.Status == AccountStatus.Closed)
-        {
-            throw new ValidationException([
-                new ValidationFailure(string.Empty, "Cannot post a transaction while the account is closed. Reopen the account first.")
-            ]);
-        }
-
-        // Account closure R12: a closing account accepts no hand write.
-        await AccountClosing.EnsureNotClosingAsync(db, loaded.Account.Id, cancellationToken);
-
-        if (loaded.Customer.Status == UserStatus.Disabled)
-        {
-            throw new TargetDisabledException(
-                "user",
-                loaded.Customer.PublicId,
-                "User is disabled",
-                "Cannot create a transaction while the customer is disabled. Enable the customer first.");
-        }
-
-        var type = Enum.Parse<TransactionType>(request.Type!);
-
-        // Custody modes R5, R6: the manual entry matrix, before every type-specific check.
-        var refusal = CustodyRules.RefusalMessage(loaded.Account.CustodyMode, type);
-        if (refusal is not null)
-        {
-            throw new ValidationException([
-                new ValidationFailure(nameof(CreateTransactionCommand.Type), refusal)
-            ]);
-        }
-
-        // Custody modes R10, R11: the server books a Custodial transaction; External needs the caller's instant.
-        var bookedAt = BookedAtByCustody.Resolve(loaded.Account.CustodyMode, request.BookedAt, time);
-        // Period-close R14, R15: on an External account the caller's bookedAt is not in the closed period; read after
-        // the leg locks, before the entry check.
-        if (loaded.Account.CustodyMode == CustodyMode.External)
-        {
-            await ClosedPeriodGuard.EnsureOpenAsync(db, tenant.Id, bookedAt, cancellationToken);
-        }
-
-        var currency = loaded.Account.Currency;
+        var type = scope.Type;
+        var currency = scope.Account.Currency;
         if (request.Currency is not null)
         {
             var requested = Money.Create(0m, request.Currency).Currency;
@@ -437,246 +363,106 @@ public class CreateTransactionCommandHandler(
             }
         }
 
-        var currentSum = await TransactionCash.SumAsync(db, loaded.Account.Id, cancellationToken);
-
-        // Withdrawals R46: on a Custodial account a CloseOut writes off only the remainder a trade leaves.
-        if (type == TransactionType.CloseOut)
+        var currentSum = await scope.CashSumAsync(cancellationToken);
+        var existingCount = await scope.TransactionCountAsync(cancellationToken);
+        if (type == TransactionType.OpeningHoldings)
         {
-            var closeOutCurrency = Money.Create(0m, currency).Currency;
-            var closeOutRefusal = CustodyRules.CloseOutRefusal(
-                loaded.Account.CustodyMode, currentSum, closeOutCurrency, catalog.TryGet(closeOutCurrency)?.DecimalPlaces ?? 2);
-            if (closeOutRefusal is not null)
+            var legs = new List<OpeningSecurityLeg>();
+            foreach (var item in request.Security!)
+            {
+                var instrument = await scope.ActiveInstrumentAsync(
+                    item.InstrumentId, nameof(CreateTransactionCommand.Security), cancellationToken);
+                legs.Add(OpeningSecurityLeg.Create(
+                    instrument.Id, item.Quantity, item.Cost!.Value, instrument.QuoteCurrency.Trim()));
+            }
+
+            var instrumentIds = legs.Select(leg => leg.InstrumentId).ToList();
+            var alreadyOpened = await (
+                from securityLeg in db.TransactionSecurityLegs
+                where securityLeg.AccountId == scope.Account.Id
+                      && instrumentIds.Contains(securityLeg.InstrumentId)
+                select securityLeg.Id).AnyAsync(cancellationToken);
+            if (alreadyOpened)
             {
                 throw new ValidationException([
-                    new ValidationFailure(nameof(CreateTransactionCommand.Type), closeOutRefusal)
+                    new ValidationFailure(
+                        nameof(CreateTransactionCommand.Security),
+                        "OpeningHoldings must be the first security activity for that instrument.")
                 ]);
             }
+
+            return Domain.Entities.Transaction.PostOpeningHoldings(
+                scope.Tenant.Id,
+                scope.Account.Id,
+                scope.Account.Type,
+                scope.BookedAt,
+                request.Memo,
+                request.Reference,
+                TransactionSource.Manual,
+                legs);
         }
 
-        var existingCount = await TransactionCash.CountAsync(db, loaded.Account.Id, cancellationToken);
-        await PortfolioTradeLock.RejectIfAssignedAsync(db, loaded.Account.Id, type, cancellationToken);
-        Domain.Entities.Transaction transaction;
-        try
+        if (type is TransactionType.Buy or TransactionType.Sell)
         {
-            if (type == TransactionType.OpeningHoldings)
-            {
-                var legs = new List<OpeningSecurityLeg>();
-                foreach (var item in request.Security!)
-                {
-                    var instrument = await db.Instruments.SingleOrDefaultAsync(
-                        row => row.PublicId == item.InstrumentId && row.TenantId == tenant.Id,
-                        cancellationToken) ?? throw new NotFoundException("Instrument", item.InstrumentId);
-
-                    if (!instrument.IsActive)
-                    {
-                        throw new ValidationException([
-                            new ValidationFailure(nameof(CreateTransactionCommand.Security), "Instrument is disabled.")
-                        ]);
-                    }
-
-                    legs.Add(OpeningSecurityLeg.Create(
-                        instrument.Id, item.Quantity, item.Cost!.Value, instrument.QuoteCurrency.Trim()));
-                }
-
-                var instrumentIds = legs.Select(leg => leg.InstrumentId).ToList();
-                var alreadyOpened = await (
-                    from securityLeg in db.TransactionSecurityLegs
-                    where securityLeg.AccountId == loaded.Account.Id
-                          && instrumentIds.Contains(securityLeg.InstrumentId)
-                    select securityLeg.Id).AnyAsync(cancellationToken);
-                if (alreadyOpened)
-                {
-                    throw new ValidationException([
-                        new ValidationFailure(
-                            nameof(CreateTransactionCommand.Security),
-                            "OpeningHoldings must be the first security activity for that instrument.")
-                    ]);
-                }
-
-                transaction = Domain.Entities.Transaction.PostOpeningHoldings(
-                    tenant.Id,
-                    loaded.Account.Id,
-                    loaded.Account.Type,
-                    bookedAt,
-                    request.Memo,
-                    request.Reference,
-                    TransactionSource.Manual,
-                    legs);
-            }
-            else if (type is TransactionType.Buy or TransactionType.Sell)
-            {
-                transaction = await PostPricedAsync(
-                    request, bookedAt, tenant, loaded, type, currency, currentSum, cancellationToken);
-            }
-            else if (type is TransactionType.StockIn or TransactionType.StockOut)
-            {
-                transaction = await PostStockAsync(request, bookedAt, tenant, loaded, type, cancellationToken);
-            }
-            else if (type is TransactionType.Split or TransactionType.Bonus or TransactionType.Scrip)
-            {
-                transaction = await PostSplitAsync(request, bookedAt, tenant, loaded, type, cancellationToken);
-            }
-            else if (enteredTaxes.Count > 0)
-            {
-                transaction = Domain.Entities.Transaction.PostEnteredInterest(
-                    tenant.Id,
-                    loaded.Account.Id,
-                    currency,
-                    request.Amount!.Value,
-                    enteredTaxes,
-                    bookedAt,
-                    request.Memo,
-                    request.Reference,
-                    TransactionSource.Manual);
-            }
-            else
-            {
-                transaction = Domain.Entities.Transaction.Post(
-                    tenant.Id,
-                    loaded.Account.Id,
-                    type,
-                    request.Amount!.Value,
-                    currency,
-                    bookedAt,
-                    request.Memo,
-                    request.Reference,
-                    TransactionSource.Manual,
-                    currentSum,
-                    existingCount);
-            }
+            return await PostTradeAsync(request, scope, currency, currentSum, cancellationToken);
         }
-        catch (DomainException exception)
+
+        if (type is TransactionType.StockIn or TransactionType.StockOut)
         {
-            throw new ValidationException([
-                new ValidationFailure(string.Empty, exception.Message)
-            ]);
+            return await PostStockAsync(request, scope, cancellationToken);
         }
 
-        db.Transactions.Add(transaction);
-        var body = JsonSerializer.Serialize(new { id = transaction.PublicId });
-        db.IdempotencyRecords.Add(IdempotencyRecord.Create(
-            tenant.Id,
-            key,
-            request.RequestMethod ?? "POST",
-            request.RequestPath ?? "/transactions",
-            hash,
-            201,
-            body,
-            DateTimeOffset.UtcNow));
-        await db.SaveChangesAsync(cancellationToken);
-
-        if (type is TransactionType.OpeningHoldings or TransactionType.Buy or TransactionType.Sell
-            or TransactionType.StockIn or TransactionType.StockOut
-            or TransactionType.Split or TransactionType.Bonus or TransactionType.Scrip)
+        if (type is TransactionType.Split or TransactionType.Bonus or TransactionType.Scrip)
         {
-            try
-            {
-                if (loaded.Account.CustodyMode == CustodyMode.External)
-                {
-                    // Backdated entries R18–R21: a ledger replay of each holding in place of the projection upsert.
-                    foreach (var instrumentId in transaction.SecurityLegs.Select(leg => leg.InstrumentId).Distinct())
-                    {
-                        var replay = await ledgerReplays.ReplayHoldingAsync(
-                            tenant.Id,
-                            loaded.Account.Id,
-                            instrumentId,
-                            LedgerReplayCause.Entry,
-                            currentUser.Person?.Id,
-                            cancellationToken,
-                            transaction.Id);
-                        EntryHoldingCheck.EnsureRebuilt(replay.Plan, transaction.Id);
-                    }
-                }
-                else
-                {
-                    await HoldingProjection.SyncAsync(
-                        db,
-                        tenant.Id,
-                        loaded.Account.Id,
-                        transaction.SecurityLegs.Select(leg => leg.InstrumentId),
-                        cancellationToken);
-                    await db.SaveChangesAsync(cancellationToken);
-                }
-            }
-            catch (DomainException exception)
-            {
-                throw new ValidationException([
-                    new ValidationFailure(string.Empty, exception.Message)
-                ]);
-            }
+            return await PostSplitAsync(request, scope, cancellationToken);
         }
 
-        // Backdated entries R6–R9: on an External account an entry that takes cash is checked from its own step on.
-        if (loaded.Account.CustodyMode == CustodyMode.External)
+        if (enteredTaxes.Count > 0)
         {
-            await EntryCashCheck.EnsureAsync(db, tenant.Id, loaded.Account.Id, transaction.Id, cancellationToken);
+            return Domain.Entities.Transaction.PostEnteredInterest(
+                scope.Tenant.Id,
+                scope.Account.Id,
+                currency,
+                request.Amount!.Value,
+                enteredTaxes,
+                scope.BookedAt,
+                request.Memo,
+                request.Reference,
+                TransactionSource.Manual);
         }
 
-        var postedSum = await TransactionCash.SumAsync(db, loaded.Account.Id, cancellationToken);
-        if (postedSum < 0 || (type == TransactionType.CloseOut && postedSum != 0))
-        {
-            throw new ValidationException([
-                new ValidationFailure(string.Empty, "Cash balance cannot become negative.")
-            ]);
-        }
-
-        // Advisory-fee-collection R18: only a write that lowered the cash counts the reservations and the unpaid fee.
-        var change = transaction.CashLegs.Where(leg => leg.AccountId == loaded.Account.Id).Sum(leg => leg.Amount);
-        await AvailableCashGuard.EnsureAsync(db, catalog, loaded.Account, postedSum, change, cancellationToken);
-
-        return new IdempotentResult(201, body);
+        return Domain.Entities.Transaction.Post(
+            scope.Tenant.Id,
+            scope.Account.Id,
+            type,
+            request.Amount!.Value,
+            currency,
+            scope.BookedAt,
+            request.Memo,
+            request.Reference,
+            TransactionSource.Manual,
+            currentSum,
+            existingCount);
     }
-
-    private async Task<Domain.Entities.Transaction> PostPricedAsync(
-        CreateTransactionCommand request,
-        DateTimeOffset bookedAt,
-        Tenant tenant,
-        (Account Account, User Customer) loaded,
-        TransactionType type,
-        string accountCurrency,
-        decimal currentCashSum,
-        CancellationToken cancellationToken)
-    {
-        var item = request.Security!.Single();
-        var instrument = await db.Instruments.SingleOrDefaultAsync(
-            row => row.PublicId == item.InstrumentId && row.TenantId == tenant.Id,
-            cancellationToken) ?? throw new NotFoundException("Instrument", item.InstrumentId);
-        if (!instrument.IsActive)
-        {
-            throw new ValidationException([
-                new ValidationFailure(nameof(CreateTransactionCommand.Security), "Instrument is disabled.")
-            ]);
-        }
-
-        var quote = instrument.QuoteCurrency.Trim().ToUpperInvariant();
-        var quoteDecimalPlaces = catalog.TryGet(quote)?.DecimalPlaces ?? 2;
-        // Orders R48: the matrix refuses a hand Buy or Sell on a Custodial account, so this trade is on an External one.
-        var held = await HeldAsync(tenant.Id, loaded.Account, instrument.Id, bookedAt, type, item.Quantity, cancellationToken);
-        return PostExternalTrade(
-            request, item, instrument.Id, bookedAt, tenant, loaded, type, accountCurrency, quote,
-            quoteDecimalPlaces, currentCashSum, held);
-    }
-
-    private const string PriceKey = "Security[0].Price";
 
     /// <summary>
     /// External caller numbers R5–R10: an External <c>Buy</c> / <c>Sell</c> uses the caller's executed price, fee and
     /// FX rate. No stored price, rate or trade fee schedule is read.
     /// </summary>
-    private static Domain.Entities.Transaction PostExternalTrade(
+    private async Task<Domain.Entities.Transaction> PostTradeAsync(
         CreateTransactionCommand request,
-        CreateTransactionCommand.OpeningHoldingSecurity item,
-        int instrumentId,
-        DateTimeOffset bookedAt,
-        Tenant tenant,
-        (Account Account, User Customer) loaded,
-        TransactionType type,
+        HandEntryScope scope,
         string accountCurrency,
-        string quote,
-        int quoteDecimalPlaces,
         decimal currentCashSum,
-        (decimal Quantity, decimal Cost) held)
+        CancellationToken cancellationToken)
     {
+        var item = request.Security!.Single();
+        var instrument = await scope.ActiveInstrumentAsync(
+            item.InstrumentId, nameof(CreateTransactionCommand.Security), cancellationToken);
+        var quote = instrument.QuoteCurrency.Trim().ToUpperInvariant();
+        var quoteDecimalPlaces = catalog.TryGet(quote)?.DecimalPlaces ?? 2;
+        var held = await scope.HeldAsync(instrument.Id, item.Quantity, cancellationToken);
+
         var bookingCurrency = Money.Create(0m, accountCurrency).Currency;
         var crossCurrency = !string.Equals(quote, bookingCurrency, StringComparison.Ordinal);
         var failures = new List<ValidationFailure>();
@@ -714,19 +500,19 @@ public class CreateTransactionCommandHandler(
         var fxRate = request.FxRate ?? 1m;
         var appliedRate = crossCurrency
             ? AppliedFxRate.Create(
-                quote, bookingCurrency, fxRate, FxConversionPricing.DateOf(bookedAt), AppliedFxRate.CallerSource)
+                quote, bookingCurrency, fxRate, FxConversionPricing.DateOf(scope.BookedAt), AppliedFxRate.CallerSource)
             : null;
-        return type == TransactionType.Buy
+        return scope.Type == TransactionType.Buy
             ? Domain.Entities.Transaction.PostBuy(
-                tenant.Id,
-                loaded.Account.Id,
-                loaded.Account.Type,
+                scope.Tenant.Id,
+                scope.Account.Id,
+                scope.Account.Type,
                 bookingCurrency,
-                instrumentId,
+                instrument.Id,
                 item.Quantity,
                 price,
                 fxRate,
-                bookedAt,
+                scope.BookedAt,
                 request.Memo,
                 request.Reference,
                 TransactionSource.Manual,
@@ -736,15 +522,15 @@ public class CreateTransactionCommandHandler(
                 request.Fee,
                 appliedRate)
             : Domain.Entities.Transaction.PostSell(
-                tenant.Id,
-                loaded.Account.Id,
-                loaded.Account.Type,
+                scope.Tenant.Id,
+                scope.Account.Id,
+                scope.Account.Type,
                 bookingCurrency,
-                instrumentId,
+                instrument.Id,
                 item.Quantity,
                 price,
                 fxRate,
-                bookedAt,
+                scope.BookedAt,
                 request.Memo,
                 request.Reference,
                 TransactionSource.Manual,
@@ -757,52 +543,40 @@ public class CreateTransactionCommandHandler(
                 appliedRate);
     }
 
-    /// <summary>External caller numbers R13: a Custodial account refuses the caller's price, fee and FX rate.</summary>
-    private async Task<Domain.Entities.Transaction> PostStockAsync(
+    private static async Task<Domain.Entities.Transaction> PostStockAsync(
         CreateTransactionCommand request,
-        DateTimeOffset bookedAt,
-        Tenant tenant,
-        (Account Account, User Customer) loaded,
-        TransactionType type,
+        HandEntryScope scope,
         CancellationToken cancellationToken)
     {
         var item = request.Security!.Single();
-        var instrument = await db.Instruments.SingleOrDefaultAsync(
-            row => row.PublicId == item.InstrumentId && row.TenantId == tenant.Id,
-            cancellationToken) ?? throw new NotFoundException("Instrument", item.InstrumentId);
-        if (!instrument.IsActive)
-        {
-            throw new ValidationException([
-                new ValidationFailure(nameof(CreateTransactionCommand.Security), "Instrument is disabled.")
-            ]);
-        }
-
+        var instrument = await scope.ActiveInstrumentAsync(
+            item.InstrumentId, nameof(CreateTransactionCommand.Security), cancellationToken);
         var quote = instrument.QuoteCurrency.Trim();
-        var held = await HeldAsync(tenant.Id, loaded.Account, instrument.Id, bookedAt, type, item.Quantity, cancellationToken);
-        if (type == TransactionType.StockIn)
+        var held = await scope.HeldAsync(instrument.Id, item.Quantity, cancellationToken);
+        if (scope.Type == TransactionType.StockIn)
         {
             return Domain.Entities.Transaction.PostStockIn(
-                tenant.Id,
-                loaded.Account.Id,
-                loaded.Account.Type,
+                scope.Tenant.Id,
+                scope.Account.Id,
+                scope.Account.Type,
                 instrument.Id,
                 item.Quantity,
                 item.Cost!.Value,
                 quote,
-                bookedAt,
+                scope.BookedAt,
                 request.Memo,
                 request.Reference,
                 TransactionSource.Manual);
         }
 
         return Domain.Entities.Transaction.PostStockOut(
-            tenant.Id,
-            loaded.Account.Id,
-            loaded.Account.Type,
+            scope.Tenant.Id,
+            scope.Account.Id,
+            scope.Account.Type,
             instrument.Id,
             item.Quantity,
             quote,
-            bookedAt,
+            scope.BookedAt,
             request.Memo,
             request.Reference,
             TransactionSource.Manual,
@@ -810,133 +584,29 @@ public class CreateTransactionCommandHandler(
             held.Cost);
     }
 
-    private async Task<Domain.Entities.Transaction> PostSplitAsync(
+    private static async Task<Domain.Entities.Transaction> PostSplitAsync(
         CreateTransactionCommand request,
-        DateTimeOffset bookedAt,
-        Tenant tenant,
-        (Account Account, User Customer) loaded,
-        TransactionType type,
+        HandEntryScope scope,
         CancellationToken cancellationToken)
     {
         var item = request.Security!.Single();
-        var instrument = await db.Instruments.SingleOrDefaultAsync(
-            row => row.PublicId == item.InstrumentId && row.TenantId == tenant.Id,
-            cancellationToken) ?? throw new NotFoundException("Instrument", item.InstrumentId);
-        if (!instrument.IsActive)
-        {
-            throw new ValidationException([
-                new ValidationFailure(nameof(CreateTransactionCommand.Security), "Instrument is disabled.")
-            ]);
-        }
-
+        var instrument = await scope.ActiveInstrumentAsync(
+            item.InstrumentId, nameof(CreateTransactionCommand.Security), cancellationToken);
         // Backdated entries R14: the new total is the quantity of the holding from the entry's bookedAt.
-        var held = await HeldAsync(tenant.Id, loaded.Account, instrument.Id, bookedAt, type, item.Quantity, cancellationToken);
+        var held = await scope.HeldAsync(instrument.Id, item.Quantity, cancellationToken);
         return Domain.Entities.Transaction.PostSplit(
-            tenant.Id,
-            loaded.Account.Id,
-            loaded.Account.Type,
-            type,
+            scope.Tenant.Id,
+            scope.Account.Id,
+            scope.Account.Type,
+            scope.Type,
             instrument.Id,
             item.Quantity,
             instrument.QuoteCurrency,
-            bookedAt,
+            scope.BookedAt,
             request.Memo,
             request.Reference,
             TransactionSource.Manual,
             held.Quantity,
             held.Cost);
     }
-
-    /// <summary>
-    /// Backdated entries R12–R14, R16, R17: on an External account the holding as it stood at the entry's place, refused
-    /// when its walk has a fault before the place or a <c>Split</c>, <c>Bonus</c> or <c>Scrip</c> after it, or, for a
-    /// <c>Sell</c> or <c>StockOut</c> of a backdated entry, when more was taken than was held there. A Custodial account reads the <c>Holdings</c> row of now (R3).
-    /// </summary>
-    private async Task<(decimal Quantity, decimal Cost)> HeldAsync(
-        int tenantId,
-        Account account,
-        int instrumentId,
-        DateTimeOffset bookedAt,
-        TransactionType type,
-        decimal quantity,
-        CancellationToken cancellationToken)
-    {
-        if (account.CustodyMode != CustodyMode.External)
-        {
-            var holding = await db.Holdings.SingleOrDefaultAsync(
-                row => row.AccountId == account.Id && row.InstrumentId == instrumentId,
-                cancellationToken);
-            return (holding?.Quantity ?? 0m, holding?.CostAmount ?? 0m);
-        }
-
-        var position = await HoldingPositions.PositionAtAsync(db, tenantId, account.Id, instrumentId, bookedAt, cancellationToken);
-        EntryHoldingCheck.EnsureWalkable(position);
-        EntryHoldingCheck.EnsureNoLaterStatedQuantity(position);
-        if (HoldingWalk.IsReleasing(type))
-        {
-            EntryHoldingCheck.EnsureHeld(position, quantity, bookedAt);
-        }
-
-        return (position.Quantity, position.Cost!.Value);
-    }
-
-    private async Task<IdempotentResult?> FindReplayAsync(
-        int tenantId,
-        Guid key,
-        string hash,
-        CancellationToken cancellationToken)
-    {
-        var existing = await FindRecordAsync(tenantId, key, cancellationToken);
-        return existing is null ? null : ReplayOrConflict(existing, hash);
-    }
-
-    private static IdempotentResult ReplayOrConflict(IdempotencyRecord existing, string hash)
-    {
-        if (!string.Equals(existing.RequestHash, hash, StringComparison.Ordinal))
-        {
-            throw new IdempotencyConflictException();
-        }
-
-        return new IdempotentResult(existing.ResponseStatus, existing.ResponseBody);
-    }
-
-    private Task<IdempotencyRecord?> FindRecordAsync(int tenantId, Guid key, CancellationToken cancellationToken) =>
-        db.IdempotencyRecords.SingleOrDefaultAsync(
-            record => record.TenantId == tenantId && record.Key == key,
-            cancellationToken);
-
-    private async Task<Tenant> ResolveTenantAsync(Guid? tenantPublicId, CancellationToken cancellationToken)
-    {
-        if (currentUser.Role == UserRole.SystemAdmin)
-        {
-            return await db.Tenants.SingleOrDefaultAsync(
-                       row => row.PublicId == tenantPublicId, cancellationToken)
-                   ?? throw new NotFoundException("Tenant", tenantPublicId!);
-        }
-
-        var tenantId = currentUser.TenantId
-                       ?? throw new NotFoundException("Tenant", "current");
-        return await db.Tenants.SingleOrDefaultAsync(row => row.Id == tenantId, cancellationToken)
-               ?? throw new NotFoundException("Tenant", tenantId);
-    }
-
-    private async Task<(Account Account, User Customer)> LoadAccountAsync(
-        Guid accountPublicId,
-        int tenantId,
-        CancellationToken cancellationToken)
-    {
-        var assignedAdviserId = AccountScope.AssignedAdviserInternalId(currentUser);
-        var row = await (
-            from account in db.Accounts
-            join customer in db.Users on account.CustomerId equals customer.Id
-            where account.PublicId == accountPublicId
-                  && account.TenantId == tenantId
-                  && (assignedAdviserId == null || customer.AdviserId == assignedAdviserId)
-            select new { account, customer }).SingleOrDefaultAsync(cancellationToken)
-            ?? throw new NotFoundException("Account", accountPublicId);
-        return (row.account, row.customer);
-    }
-
-    private static bool IsUniqueConstraint(ValidationException exception) =>
-        exception.Errors.Values.Any(messages => messages.Contains("A unique constraint was violated."));
 }
