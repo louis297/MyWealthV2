@@ -81,10 +81,8 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
         "Fee cannot be set. Brokerage is added by the server from the trade fee schedule.";
 
     private static readonly string[] CashTypes = ["CloseOut", "Opening"];
-    private static readonly string[] AllowedTypes =
-    [
-        "CloseOut", "Opening", "OpeningHoldings"
-    ];
+    /// <summary>Transaction-create-routes R22: every type has its own route; this route takes none.</summary>
+    private static readonly string[] AllowedTypes = [];
 
     public CreateTransactionCommandValidator(ICurrentUser currentUser, TimeProvider time)
     {
@@ -99,7 +97,7 @@ public class CreateTransactionCommandValidator : AbstractValidator<CreateTransac
         RuleFor(command => command.Type)
             .Must(type => type is not null && AllowedTypes.Contains(type))
             .When(command => command.Type != nameof(TransactionType.Fee))
-            .WithMessage("Type must be CloseOut, Opening, or OpeningHoldings.");
+            .WithMessage("POST /transactions takes no type. Each type has its own route under /transactions.");
         // Advisory-fee-collection R14: a fee is refused on both custody modes, with the message of the matrix.
         RuleFor(command => command.Type)
             .Must(type => type != nameof(TransactionType.Fee))
