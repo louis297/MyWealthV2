@@ -30,6 +30,7 @@ public class Transactions : IEndpointGroup
         groupBuilder.MapPost(GetFxConversionQuote, "fx/quote").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateDividend, "dividend").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(CreateTransferIn, "transfer-in").RequireAuthorization(Policies.TransactionsCreate);
+        groupBuilder.MapPost(CreateTransferOut, "transfer-out").RequireAuthorization(Policies.TransactionsCreate);
         groupBuilder.MapPost(ReverseTransaction, "{id}/reverse").RequireAuthorization(Policies.TransactionsCreate);
     }
 
@@ -166,6 +167,11 @@ public class Transactions : IEndpointGroup
     [EndpointDescription("Books a TransferIn of the amount, above 0, on an External account. Requires Idempotency-Key.")]
     public static Task<IResult> CreateTransferIn(ISender sender, HttpRequest httpRequest, CreateCashEntryCommand command) =>
         SendHandEntryAsync(sender, httpRequest, command, TransactionType.TransferIn);
+
+    [EndpointSummary("Record money out of an External account")]
+    [EndpointDescription("Books a TransferOut: the amount, above 0, leaves the account. Requires Idempotency-Key.")]
+    public static Task<IResult> CreateTransferOut(ISender sender, HttpRequest httpRequest, CreateCashEntryCommand command) =>
+        SendHandEntryAsync(sender, httpRequest, command, TransactionType.TransferOut);
 
     /// <summary>Transaction-create-routes R2, R8, R9: the type from the route, the key from the header, and
     /// <c>Location</c> on the 201.</summary>

@@ -62,7 +62,10 @@ public class CreateCashEntryCommandHandler(
                         catalog, Money.Create(0m, scope.Account.Currency).Currency, request.Amount!.Value);
                 }
 
-                var signed = request.Amount!.Value;
+                // R12, R21: the route gives the direction; the server books cash out.
+                var signed = scope.Type is TransactionType.TransferOut or TransactionType.CloseOut
+                    ? -request.Amount!.Value
+                    : request.Amount!.Value;
                 return Transaction.Post(
                     scope.Tenant.Id,
                     scope.Account.Id,
