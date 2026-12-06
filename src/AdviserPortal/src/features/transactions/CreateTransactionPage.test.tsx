@@ -1095,10 +1095,9 @@ describe("CreateTransactionPage", () => {
       fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
       const post = await postRequest(fetchMock);
-      expect(post.url).toBe("http://localhost:3000/api/transactions");
+      expect(post.url).toBe("http://localhost:3000/api/transactions/interest");
       expect(JSON.parse(await post.clone().text())).toEqual({
         accountId,
-        type: "Interest",
         amount: 12.34,
         bookedAt: "2026-11-26T00:00:00.000Z",
         memo: null,
@@ -1122,8 +1121,11 @@ describe("CreateTransactionPage", () => {
       fireEvent.change(screen.getByLabelText("Booked at"), { target: { value: "2026-11-26T13:00" } });
       fireEvent.click(screen.getByRole("button", { name: "Post transaction" }));
 
-      const body = JSON.parse(await (await postRequest(fetchMock)).clone().text()) as Record<string, unknown>;
-      expect(body).toMatchObject({ type: "Interest", amount: -1.25 });
+      const post = await postRequest(fetchMock);
+      expect(post.url).toBe("http://localhost:3000/api/transactions/interest");
+      const body = JSON.parse(await post.clone().text()) as Record<string, unknown>;
+      expect(body).toEqual(expect.objectContaining({ amount: -1.25 }));
+      expect(body).not.toHaveProperty("type");
       expect(body).not.toHaveProperty("taxes");
     });
 
