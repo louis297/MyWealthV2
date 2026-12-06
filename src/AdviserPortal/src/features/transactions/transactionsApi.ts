@@ -218,11 +218,22 @@ export type CreateSecurityTransactionBody = {
   bookedAt?: string;
   memo: string | null;
   reference: string | null;
-  security: { instrumentId: string; quantity: number; cost?: number }[];
+  security: { instrumentId: string; quantity: number }[];
 };
 
 /** transaction-create-routes R2: the create routes the portal sends a hand entry to, under `/transactions`. */
-export type HandEntryRoute = "transfer-in" | "transfer-out" | "buy" | "sell";
+export type HandEntryRoute = "transfer-in" | "transfer-out" | "buy" | "sell" | "stock-in" | "stock-out";
+
+/** transaction-create-routes R16, R17: the body of `stock-in` (with `cost`) and `stock-out` (without). */
+export type CreateStockMovementBody = {
+  accountId: string;
+  instrumentId: string;
+  quantity: number;
+  cost?: number;
+  bookedAt?: string;
+  memo: string | null;
+  reference: string | null;
+};
 
 /** transaction-create-routes R14: the body of `buy` and `sell`, with the caller's numbers at the top level. */
 export type CreateTradeBody = {
@@ -356,7 +367,11 @@ export const transactionsApi = api.injectEndpoints({
     }),
     createHandEntry: builder.mutation<
       { id: string },
-      { route: HandEntryRoute; body: CreateCashEntryBody | CreateTradeBody; idempotencyKey: string }
+      {
+        route: HandEntryRoute;
+        body: CreateCashEntryBody | CreateTradeBody | CreateStockMovementBody;
+        idempotencyKey: string;
+      }
     >({
       query: ({ route, body, idempotencyKey }) => ({
         url: `/transactions/${route}`,
