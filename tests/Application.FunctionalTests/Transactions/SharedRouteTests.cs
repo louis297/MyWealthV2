@@ -11,7 +11,7 @@ namespace MyWealthV2.Application.FunctionalTests.Transactions;
 public class SharedRouteTests : TestBase
 {
     internal const string TypeMessage =
-        "Type must be Interest, CloseOut, Opening, OpeningHoldings, Buy, Sell, StockIn, StockOut, Split, Bonus, or Scrip.";
+        "Type must be Interest, CloseOut, Opening, OpeningHoldings, StockIn, StockOut, Split, Bonus, or Scrip.";
 
     private const string BookedAt = "2026-09-24T09:00:00Z";
 
@@ -21,6 +21,8 @@ public class SharedRouteTests : TestBase
         {
             yield return new TestCaseData("TransferIn", 10m, custodyMode);
             yield return new TestCaseData("TransferOut", -10m, custodyMode);
+            yield return new TestCaseData("Buy", 0m, custodyMode);
+            yield return new TestCaseData("Sell", 0m, custodyMode);
         }
     }
 
@@ -31,7 +33,9 @@ public class SharedRouteTests : TestBase
         var accountId = custodyMode == "External"
             ? world.AccountId
             : await CustodialHttp.OpenCustodialAsync(world.Token, world.Customer.PublicId, currency: "NZD");
-        var body = SharedBody(accountId, type, amount);
+        var body = amount == 0m
+            ? SharedSecurityBody(accountId, type, world.InstrumentId)
+            : SharedBody(accountId, type, amount);
         var key = Guid.NewGuid();
 
         var errors = await CustodialHttp.ErrorsAsync(
@@ -41,6 +45,15 @@ public class SharedRouteTests : TestBase
         (await CustodialHttp.TransactionCountAsync(accountId)).ShouldBe(0);
         (await CustodialHttp.IdempotencyRecordExistsAsync(key)).ShouldBeFalse();
     }
+
+    /// <summary>The body <c>POST /transactions</c> took for a type of one Instrument before the type moved.</summary>
+    internal static Dictionary<string, object?> SharedSecurityBody(Guid accountId, string type, Guid instrumentId) => new()
+    {
+        ["accountId"] = accountId,
+        ["type"] = type,
+        ["security"] = new[] { new { instrumentId, quantity = 1m, price = 2m } },
+        ["bookedAt"] = BookedAt
+    };
 
     /// <summary>The body <c>POST /transactions</c> took for a type before the type moved.</summary>
     internal static Dictionary<string, object?> SharedBody(Guid accountId, string type, decimal amount) => new()
