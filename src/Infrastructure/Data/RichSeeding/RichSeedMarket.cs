@@ -129,8 +129,28 @@ public static class RichSeedMarket
     /// <paramref name="latest"/>, through <paramref name="runDay"/>.
     /// </summary>
     public static IReadOnlyDictionary<DateOnly, decimal> PlanTopUp(
-        int seed, string key, LatestRow? latest, DateOnly runDay, bool weekdaysOnly, int decimals) =>
-        new Dictionary<DateOnly, decimal>();
+        int seed, string key, LatestRow? latest, DateOnly runDay, bool weekdaysOnly, int decimals)
+    {
+        var rows = new Dictionary<DateOnly, decimal>();
+
+        // R4: a series with no row, or whose latest row a job wrote, is never topped up.
+        if (latest is not { } last || last.Source != Source || last.Day >= runDay)
+        {
+            return rows;
+        }
+
+        // R3: the factor of a day does not depend on the run day, so this continues the walk of the full run.
+        var factors = Series(seed, key, last.Day, runDay);
+        for (var day = last.Day.AddDays(1); day <= runDay; day = day.AddDays(1))
+        {
+            if (!weekdaysOnly || IsWeekday(day))
+            {
+                rows[day] = decimal.Round(last.Value * factors[day] / factors[last.Day], decimals, MidpointRounding.AwayFromZero);
+            }
+        }
+
+        return rows;
+    }
 
     /// <summary>R11, R14: the opening value of a price series, the stored row of 2026-01-01, else the demo catalog's.</summary>
     public static decimal? OpeningPrice(string symbol, decimal? storedOnOpeningDay) =>
