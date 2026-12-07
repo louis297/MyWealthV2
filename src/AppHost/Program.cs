@@ -240,7 +240,7 @@ string[][] standingCustody =
     ["SIM-DEMO2-CUSTODY-USD", "USD", "Demo Advisory 2 Nominees", "SIM-DEMO2-USD"],
     ["SIM-DEMO2-CUSTODY-NZD", "NZD", "Demo Advisory 2 Nominees", "SIM-DEMO2-NZD"]
 ];
-string[][] seededUsdPositions = [["VTI", "40"], ["AAPL", "20"]];
+var seededUsdPositions = SeededCustodialHoldings.Usd;
 for (var i = 0; i < standingCustody.Length; i++)
 {
     foreach (var host in simulatorHosts) host.WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__AccountNumber", standingCustody[i][0])
@@ -252,10 +252,11 @@ for (var i = 0; i < standingCustody.Length; i++)
         continue;
     }
 
-    for (var j = 0; j < seededUsdPositions.Length; j++)
+    for (var j = 0; j < seededUsdPositions.Count; j++)
     {
-        foreach (var host in simulatorHosts) host.WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__Positions__{j}__Symbol", seededUsdPositions[j][0])
-            .WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__Positions__{j}__Quantity", seededUsdPositions[j][1]);
+        foreach (var host in simulatorHosts) host.WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__Positions__{j}__Symbol", seededUsdPositions[j].Symbol)
+            .WithEnvironment($"Simulator__Custodian__StandingAccounts__{i}__Positions__{j}__Quantity",
+                seededUsdPositions[j].Quantity.ToString(System.Globalization.CultureInfo.InvariantCulture));
     }
 }
 
