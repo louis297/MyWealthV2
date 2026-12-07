@@ -75,6 +75,45 @@ internal static class RichSeedMarketDataChecks
         }
     }
 
+    /// <summary>
+    /// Market-data-on-demand R8: a series the run writes in full ends on the run day, the last weekday on or before it
+    /// for a price, and the run day itself for a rate.
+    /// </summary>
+    internal static async Task Run_EndsEverySeriesWrittenInFull_OnTheRunDay()
+    {
+        var runDay = SeedWindow.StartingAt(DateTimeOffset.UtcNow).RunDay;
+        var lastWeekday = runDay;
+        while (lastWeekday.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday)
+        {
+            lastWeekday = lastWeekday.AddDays(-1);
+        }
+
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        foreach (var instrument in await PricedDemoInstrumentsAsync(db))
+        {
+            var last = await db.InstrumentPrices.AsNoTracking()
+                .Where(row => row.InstrumentId == instrument.Id)
+                .OrderByDescending(row => row.AsOfDate)
+                .Select(row => new { row.AsOfDate, row.Source })
+                .FirstAsync();
+            last.AsOfDate.ShouldBe(lastWeekday, $"{instrument.Symbol} ends on the run day");
+            last.Source.ShouldBe(RichSeedMarket.Source);
+        }
+
+        var pairs = await db.FxRates.AsNoTracking()
+            .Where(row => row.AsOfDate == OpeningDay)
+            .Select(row => new { row.BaseCurrency, row.QuoteCurrency })
+            .ToListAsync();
+        foreach (var pair in pairs)
+        {
+            var last = await db.FxRates.AsNoTracking()
+                .Where(row => row.BaseCurrency == pair.BaseCurrency && row.QuoteCurrency == pair.QuoteCurrency)
+                .MaxAsync(row => row.AsOfDate);
+            last.ShouldBe(runDay, $"{pair.BaseCurrency}/{pair.QuoteCurrency} ends on the run day");
+        }
+    }
+
     /// <summary>Stores a price of a priced demo instrument on a weekday of the window, before the run: 1.1 times its
     /// opening price plus a cent, a value the walk is unlikely to give, inside the 40 % the other checks hold.</summary>
     internal static async Task<(int InstrumentId, DateOnly Day, decimal Price)> StoreAPriceAsync()

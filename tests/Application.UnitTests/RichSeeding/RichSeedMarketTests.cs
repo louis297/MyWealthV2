@@ -118,8 +118,8 @@ public class RichSeedSeriesPlanTests
         var plan = Plan(Stored((kept, 99m)), opening: 100m);
 
         plan.Live.ShouldBeFalse();
-        var factors = RichSeedMarket.Series(Seed, "AAPL", Window.From, Window.To);
-        var weekdays = Days(Window.From, Window.To).Where(IsWeekday).Where(day => day != kept).ToList();
+        var factors = RichSeedMarket.Series(Seed, "AAPL", Window.From, Window.RunDay);
+        var weekdays = Days(Window.From, Window.RunDay).Where(IsWeekday).Where(day => day != kept).ToList();
         plan.Rows.Keys.Order().ShouldBe(weekdays);
         foreach (var day in weekdays)
         {
@@ -128,12 +128,39 @@ public class RichSeedSeriesPlanTests
     }
 
     [Test]
-    public void ARateSeries_IsWrittenForEveryDay()
+    public void ARateSeries_IsWrittenForEveryDay_ThroughTheRunDay()
     {
         var plan = RichSeedMarket.PlanSeries(Seed, "USD|NZD", Window, Stored(), 1.5m, weekdaysOnly: false, decimals: 8);
 
-        plan.Rows.Keys.Order().ShouldBe(Days(Window.From, Window.To));
+        plan.Rows.Keys.Order().ShouldBe(Days(Window.From, Window.RunDay));
         plan.Rows.Values.ShouldAllBe(rate => rate >= 0.9m && rate <= 2.1m);
+    }
+
+    // market-data-on-demand R8: a series written in full ends on the last weekday on or before the run day.
+    [TestCase("2026-12-07", "2026-12-07")] // Monday
+    [TestCase("2026-12-04", "2026-12-04")] // Friday
+    [TestCase("2026-12-05", "2026-12-04")] // Saturday
+    [TestCase("2026-12-06", "2026-12-04")] // Sunday
+    public void APriceSeriesWrittenInFull_EndsOnTheLastWeekdayOnOrBeforeTheRunDay(string runDay, string last)
+    {
+        var window = new SeedWindow(DateOnly.Parse(runDay));
+
+        var plan = RichSeedMarket.PlanSeries(Seed, "AAPL", window, Stored(), 100m, weekdaysOnly: true, decimals: 2);
+
+        plan.Rows.Keys.Max().ShouldBe(DateOnly.Parse(last));
+        plan.Rows.Keys.Min().ShouldBe(window.From.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday
+            ? Days(window.From, window.RunDay).First(IsWeekday)
+            : window.From);
+    }
+
+    // market-data-on-demand R8: a stored row on the run day is kept, not written again.
+    [Test]
+    public void AStoredRowOnTheRunDay_IsKept()
+    {
+        var plan = Plan(Stored((Window.RunDay, 99m)), opening: 100m);
+
+        plan.Rows.ShouldNotContainKey(Window.RunDay);
+        plan.Rows.Keys.Max().ShouldBe(Window.RunDay.AddDays(-1));
     }
 
     [Test]

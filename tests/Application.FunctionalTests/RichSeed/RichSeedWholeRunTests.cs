@@ -51,6 +51,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedMarketDataChecks.Run_WritesARateForEveryDayOfTheWindow_ForEachSeededPair();
         await RichSeedMarketDataChecks.Run_KeepsAPriceAlreadyStored(stored);
         await RichSeedMarketDataChecks.Run_MarksEveryPriceAndRateItWrote_WithTheSourceSeed(stored);
+        await RichSeedMarketDataChecks.Run_EndsEverySeriesWrittenInFull_OnTheRunDay();
 
         await RichSeedExternalChecks.Run_OpensThePlannedAccounts_AsTheirAdvisers();
         await RichSeedExternalChecks.Run_CreatesOneTransactionPerPlannedEntry_AndTheReversals();
