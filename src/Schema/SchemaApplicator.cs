@@ -27,6 +27,9 @@ public sealed class SchemaApplicator(
 
     public async Task ApplyAsync(CancellationToken cancellationToken)
     {
+        // webapi and worker both apply at start-up; the second waits here, then finds nothing pending.
+        await using var applyLock = await versions.AcquireApplyLockAsync(cancellationToken);
+
         var applied = await versions.GetAppliedNamesAsync(cancellationToken);
         var pending = scripts.GetScripts().Where(script => !applied.Contains(script.Name)).ToList();
 

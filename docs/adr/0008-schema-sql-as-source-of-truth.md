@@ -3,7 +3,7 @@ title: "ADR 0008: Versioned SQL is the schema source of truth"
 status: accepted
 language: en
 date: 2026-08-31
-updated: 2026-11-19
+updated: 2026-12-07
 related:
   - ../database-design.md
   - ../architecture.md
@@ -50,3 +50,13 @@ Accepted. Records the code as it is. Do not rewrite the decision above in place;
 - The applicator takes no lock. When both hosts start together on an empty database (a first Development start), they can run the same pending script at once, and one of them fails at start-up. A second start finds the scripts applied. On the VPS the compose start order (`webapi` healthy before `worker`) means the `worker` finds nothing pending. See [known-issues/schema-applicator-two-hosts.md](../known-issues/schema-applicator-two-hosts.md).
 - The alternative "each host runs the applicator → race" stays rejected as a general rule: a new host does not add an applicator for `MyWealthDbV2`.
 - Since the simulator landed (2026-11-19, [features/simulator.md](../features/simulator.md)) the applicator is the library `src/Schema`; its version store and batch executor take a connection string, not `ApplicationDbContext`. `webapi` and `worker` run it for `MyWealthDbV2`, and the simulator runs it for its own `MyWealthSimulatorDb` with `database/simulator/` only.
+
+## Amendment 2026-12-07: the applicator takes a lock
+
+Accepted. Replaces the bullet "The applicator takes no lock" of the amendment 2026-11-19; the rest of that amendment stands.
+
+- `ApplyAsync` first takes the SQL Server application lock `MyWealthV2.SchemaApplicator` (`sp_getapplock`, exclusive, session owner) on its own connection in the target database, and holds it while it reads `SchemaVersions` and runs the pending scripts. The version store (`ISchemaVersionStore.AcquireApplyLockAsync`) takes it.
+- A second host that starts at the same time waits for the lock, for at most 10 minutes, then finds nothing pending. If the wait runs out, that host fails at start-up.
+- The lock ends with its session, so a host that dies mid-apply does not block the next start. A script that failed part-way is not recorded and runs again on the next start, as before.
+- The lock is per database: the simulator's applicator on `MyWealthSimulatorDb` does not wait for the one on `MyWealthDbV2`.
+- Closes [known-issues/schema-applicator-two-hosts.md](../known-issues/schema-applicator-two-hosts.md). The compose start order (`webapi` healthy before `worker`) stays, but correctness no longer depends on it.

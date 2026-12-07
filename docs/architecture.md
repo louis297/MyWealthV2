@@ -3,7 +3,7 @@ title: Architecture
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-06
+updated: 2026-12-07
 related:
   - README.md
   - glossary.md
@@ -181,7 +181,7 @@ Aspire does three things for the session stack:
 2. Publishes service-discovery URLs for `identity` (issuer), `webapi`, `bff-adviser-portal`, and `adviser-portal`, so redirect URIs and the OIDC authority match.
 3. In Development, adds the BFF callback origin and the Scalar origin to client redirects. The browser does not call `webapi` for the product path.
 
-The schema applicator runs at `webapi` start-up and at `worker` start-up (ADR 0008 amendment 2026-11-19). `identity` does not run it. The applicator takes no lock; see [known-issues/schema-applicator-two-hosts.md](known-issues/schema-applicator-two-hosts.md).
+The schema applicator runs at `webapi` start-up and at `worker` start-up (ADR 0008 amendment 2026-11-19). `identity` does not run it. The applicator holds a SQL Server application lock while it applies, so when both hosts start together the second waits and then finds nothing pending (ADR 0008 amendment 2026-12-07).
 
 ### 3.4 Phase 1 configuration (locked here; package versions and lifetimes are not)
 
