@@ -572,7 +572,7 @@ The repository should build after each commit. Agents split each line into red t
 6. `GET /countries` (R6).
 7. The demo catalog's tax attributes, the demo seed and `TestSeed` (R24, R25).
 8. Back Office: the tax attributes section and the two list columns (BO-I9 to BO-I12).
-9. The landing commit: this spec marked landed, the roadmap row and the root README.
+9. The landing commit: this spec marked landed and the roadmap row.
 
 ---
 

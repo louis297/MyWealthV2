@@ -636,7 +636,7 @@ Each doc was changed in place when this spec was accepted (2026-12-06).
 | [function-plan.md](../function-plan.md) | §6: the Performance Report beside the tax reports |
 | [glossary.md](../glossary.md) | New terms: Performance report, Return of a month, Standing index, Contributed value, ReportChart. "Chart look": the builder exists and its measures are in this spec. "Demo seed": six report grants. "Performance (of an Account)" and "Performance (of a Customer)": the months |
 | [performance-roadmap.md](../roadmaps/performance-roadmap.md) | PF3 and §9 step 3: accepted. §8: Q17 to Q19 name the rules that write them |
-| [features/README.md](README.md), [../README.md](../README.md), [future-plans.md](../future-plans.md) §1 step 5 | The status. The root `README.md` when the slice lands |
+| [features/README.md](README.md), [../README.md](../README.md), [future-plans.md](../future-plans.md) §1 step 5 | The status |
 
 ---
 

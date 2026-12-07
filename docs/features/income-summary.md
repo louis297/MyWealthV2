@@ -658,7 +658,7 @@ Each doc was changed in place when this spec was accepted (2026-11-28).
 | [function-plan.md](../function-plan.md) | §6: the Tax Year Income Summary beside the FIF Report |
 | [glossary.md](../glossary.md) | "Income summary" and "Interest item" become accepted. "Demo seed": five report grants. "FIF report": its "Not" column points here. "Imputation credit": the gross dividend of the income summary |
 | [fif-roadmap.md](../roadmaps/fif-roadmap.md) | §6 TR6: the spec line. §8: Q18 written as rules here. §9 row 6: accepted. §3 "Tax documents" and "Reports": what exists now |
-| [features/README.md](README.md), [future-plans.md](../future-plans.md) §1 step 6, root `README.md` | Status: TR6 accepted; the root README when it lands |
+| [features/README.md](README.md), [future-plans.md](../future-plans.md) §1 step 6 | Status: TR6 accepted |
 
 ---
 
