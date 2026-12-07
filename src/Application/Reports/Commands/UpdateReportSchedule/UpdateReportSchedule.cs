@@ -3,9 +3,6 @@ using FluentValidation.Results;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
-using MyWealthV2.Application.Reports.AdviserBalances;
-using MyWealthV2.Application.Reports.BankReconciliation;
-using MyWealthV2.Application.Reports.CustomerTransactions;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -30,7 +27,8 @@ public class UpdateReportScheduleCommand : IRequest
 public class UpdateReportScheduleCommandHandler(
     IApplicationDbContext db,
     ICurrentUser currentUser,
-    IReportScheduler scheduler)
+    IReportScheduler scheduler,
+    IReportRequestsRegistry registry)
     : IRequestHandler<UpdateReportScheduleCommand>
 {
     public async Task Handle(UpdateReportScheduleCommand request, CancellationToken cancellationToken)
@@ -56,43 +54,14 @@ public class UpdateReportScheduleCommandHandler(
             throw new ConcurrencyException();
         }
 
-        var report = await ReportScheduleRules.EnsureAvailableAsync(
-            db, currentUser, request.ReportId, cancellationToken);
+        var (report, requests, caller) = await ReportScheduleRules.EnsureAvailableAsync(
+            db, currentUser, registry, request.ReportId, cancellationToken);
         if (report.Id != schedule.ReportId)
         {
             throw new NotFoundException("Report", request.ReportId);
         }
 
-        string snapshotJson;
-        if (report.Code == BankReconciliationBinder.Code)
-        {
-            var binding = BankReconciliationBinder.Bind(request.Parameters);
-            await BankReconciliationBinder.EnsureScopeAsync(db, tenantId, binding, cancellationToken);
-            snapshotJson = binding.SnapshotJson;
-        }
-        else if (report.Code == AdviserBalancesBinder.Code)
-        {
-            var role = currentUser.Role ?? throw new UnauthorizedAccessException();
-            await AdviserReportScope.EnsureSnapshotAsync(
-                db, currentUser, schedule.ParametersJson, "ReportSchedule", cancellationToken);
-            var binding = AdviserBalancesBinder.Bind(
-                request.Parameters, role, currentUser.PublicId, AdviserBalancesBindMode.Schedule);
-            await AdviserReportScope.EnsureAsync(
-                db,
-                tenantId,
-                binding.AdviserId,
-                role,
-                currentUser.PublicId,
-                cancellationToken);
-            snapshotJson = binding.SnapshotJson;
-        }
-        else
-        {
-            var binding = CustomerTransactionsBinder.Bind(request.Parameters);
-            await ReportScheduleRules.EnsureCustomerScopeAsync(
-                db, currentUser, binding.CustomerId, cancellationToken);
-            snapshotJson = binding.SnapshotJson;
-        }
+        var snapshotJson = await requests.BindScheduleAsync(request.Parameters, schedule, caller, cancellationToken);
 
         schedule.Revise(snapshotJson, request.IsActive!.Value, request.Cron!);
         await db.SaveChangesAsync(cancellationToken);

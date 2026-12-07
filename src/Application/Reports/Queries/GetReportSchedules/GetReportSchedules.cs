@@ -4,8 +4,6 @@ using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.Enums;
-using MyWealthV2.Application.Reports.AdviserBalances;
-using MyWealthV2.Application.Reports.CustomerTransactions;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -14,7 +12,10 @@ namespace MyWealthV2.Application.Reports.Queries.GetReportSchedules;
 [Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead)]
 public record GetReportSchedulesQuery(string? Scope, Guid? CustomerId = null) : IRequest<IReadOnlyList<ReportScheduleDto>>;
 
-public class GetReportSchedulesQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
+public class GetReportSchedulesQueryHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    IReportRequestsRegistry registry)
     : IRequestHandler<GetReportSchedulesQuery, IReadOnlyList<ReportScheduleDto>>
 {
     public async Task<IReadOnlyList<ReportScheduleDto>> Handle(
@@ -42,71 +43,22 @@ public class GetReportSchedulesQueryHandler(IApplicationDbContext db, ICurrentUs
                 schedule.RowVersion
             }).ToListAsync(cancellationToken);
 
-        var customers = await db.Users.AsNoTracking()
+        var customerAdvisers = await db.Users.AsNoTracking()
             .Where(row => row.TenantId == tenantId && row.Role == UserRole.Customer)
-            .Select(row => new { row.PublicId, row.AdviserId })
-            .ToListAsync(cancellationToken);
+            .ToDictionaryAsync(row => row.PublicId, row => row.AdviserId, cancellationToken);
 
+        var caller = new ReportCaller(currentUser, tenantId, role);
         var items = new List<ReportScheduleDto>();
         foreach (var row in rows)
         {
-            if (row.Code == CustomerTransactionsBinder.Code)
+            var parameters = JsonSerializer.Deserialize<JsonElement>(row.ParametersJson);
+            var visible = registry.FindScheduled(row.Code) is { } requests
+                ? requests.IsScheduleVisible(parameters, caller, customerAdvisers)
+                : role != UserRole.Customer;
+            if (visible)
             {
-                var parameters = JsonSerializer.Deserialize<JsonElement>(row.ParametersJson);
-                var binding = CustomerTransactionsBinder.Bind(parameters);
-                if (role == UserRole.Customer && currentUser.PublicId != binding.CustomerId)
-                {
-                    continue;
-                }
-
-                if (role == UserRole.Adviser)
-                {
-                    var customer = customers.SingleOrDefault(item => item.PublicId == binding.CustomerId);
-                    if (customer is null || customer.AdviserId != currentUser.Person?.Id)
-                    {
-                        continue;
-                    }
-                }
-
                 items.Add(ToDto(row.PublicId, row.ReportPublicId, row.ReportName, parameters, row.Cron, row.IsActive, row.RowVersion));
-                continue;
             }
-
-            if (row.Code == AdviserBalancesBinder.Code)
-            {
-                if (role == UserRole.Customer)
-                {
-                    continue;
-                }
-
-                var parameters = JsonSerializer.Deserialize<JsonElement>(row.ParametersJson);
-                if (role == UserRole.Adviser)
-                {
-                    if (!parameters.TryGetProperty("adviserId", out var adviserId)
-                        || !adviserId.TryGetGuid(out var id)
-                        || id != currentUser.PublicId)
-                    {
-                        continue;
-                    }
-                }
-
-                items.Add(ToDto(row.PublicId, row.ReportPublicId, row.ReportName, parameters, row.Cron, row.IsActive, row.RowVersion));
-                continue;
-            }
-
-            if (role == UserRole.Customer)
-            {
-                continue;
-            }
-
-            items.Add(ToDto(
-                row.PublicId,
-                row.ReportPublicId,
-                row.ReportName,
-                JsonSerializer.Deserialize<JsonElement>(row.ParametersJson),
-                row.Cron,
-                row.IsActive,
-                row.RowVersion));
         }
 
         // R18: the schedules of one Customer, inside what the caller can see.

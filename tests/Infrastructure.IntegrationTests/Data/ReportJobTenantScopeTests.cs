@@ -34,7 +34,12 @@ public class ReportJobTenantScopeTests
             Code = report.Code
         };
         var job = new ReportJob(
-            db, new SingleRegistry(generator), new NoFileStore(), new NoScheduler(), TimeProvider.System, accessor);
+            db,
+            new SingleRegistry(generator),
+            new ReportRequestsRegistry([]),
+            new NoFileStore(),
+            new NoScheduler(),
+            accessor);
 
         await job.Execute(execution.PublicId);
 
@@ -54,7 +59,12 @@ public class ReportJobTenantScopeTests
         await db.SaveChangesAsync();
 
         var job = new ReportJob(
-            db, new SingleRegistry(new UnusedGenerator()), new NoFileStore(), new NoScheduler(), TimeProvider.System, accessor);
+            db,
+            new SingleRegistry(new UnusedGenerator()),
+            new ReportRequestsRegistry([]),
+            new NoFileStore(),
+            new NoScheduler(),
+            accessor);
 
         await job.RunScheduled(schedule.PublicId);
 

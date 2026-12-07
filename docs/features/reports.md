@@ -268,18 +268,23 @@ Schedule create adds `cron` and `isActive` beside `parameters`, not inside it.
 
 ```text
 Code → IReportRequests   (webapi)
-  BindManualAsync(parameters, caller) → parameter snapshot (+ asOf), a 400 on a parameter, a 404 out of scope
+  BindManualAsync(parameters, caller)       → parameter snapshot (+ asOf), a 400 on a parameter, a 404 out of scope
+  IScheduledReportRequests, a report that can be scheduled:
+    BindScheduleAsync(parameters, existing, caller) → parameter snapshot of a schedule on create or update
+    EnsureScheduleInScopeAsync(schedule, caller)    → a 404 out of scope, before disable
+    IsScheduleVisible(parameters, caller, …)        → whether the schedule list shows it
+    PrepareScheduledRunAsync(parameters, tenantId)  → the run (+ asOf), or none when the subject is gone (worker)
 Code → IReportGenerator  (worker)
-  GenerateAsync(execution)            → the result
+  GenerateAsync(execution)                  → the result
 ```
 
-A report's code lives in its own folder under `src/Application/Reports` ([../architecture.md](../architecture.md) §9), and `AddReports` registers both parts.
+A report's code lives in its own folder under `src/Application/Reports` ([../architecture.md](../architecture.md) §9), and `AddReports` registers both parts. A report without `IScheduledReportRequests` cannot be scheduled, whatever its catalog row allows: a schedule request for it is a 404 and the recurring job queues nothing.
 
 Shared pipeline:
 
 1. Load catalog row by `reportId` (scope, allowed triggers).
 2. Coarse policy, TenantReport grant, allowed-trigger checks.
-3. Resolve the report's `IReportRequests` from the registry. No entry is a 404.
+3. Resolve the report's `IReportRequests` (a schedule: `IScheduledReportRequests`) from the registry. No entry is a 404.
 4. Bind the parameters and check the caller's scope.
 5. Persist `ReportSchedule` or `ReportExecution` with the parameter snapshot (JSON).
 6. A manual request enqueues Hangfire `ReportJob.Execute(executionId)`. Schedule create and update call `AddOrUpdate` with recurring job id = the schedule PublicId, including when `isActive` is false. Disable sets `IsActive` false and calls `RemoveIfExists`. Revoking a tenant grant calls `RemoveIfExists` for that tenant’s schedules of that report and leaves the rows. When the recurring job fires, it inserts a `ReportExecution` with `TriggerKind` Scheduled and enqueues the same `ReportJob.Execute(executionId)` path.
@@ -591,4 +596,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | §8.1: `reportName` on a schedule and on an execution |
 | 2026-12-05 | [../adviser-portal/adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md) | §9.3: a report that draws a chart uses one builder, `ReportChart`, and the rules of the chart look; its own spec sets the measures |
 | 2026-12-06 | [performance-report.md](performance-report.md) | Intro, §6, §6.1, §7.1, §9.2d, §9.3, §10, §12: a sixth report `customer-performance`, scope `Customer`, manual only, script `0073`, six demo grants; the first report that draws a chart, with `ReportChart` and its measures; the period form |
-| 2026-12-08 | [../architecture.md](../architecture.md) | §7.1, §12: the registry as built. Each report has a request side, `IReportRequests`, on `webapi` and a generator on `worker`, by catalog code. The pipeline resolves the request side and does not branch on a report code |
+| 2026-12-08 | [../architecture.md](../architecture.md) | §7.1, §12: the registry as built. Each report has a request side, `IReportRequests`, on `webapi` and a generator on `worker`, by catalog code; a report that can be scheduled also has `IScheduledReportRequests`. The pipeline, the schedule commands, the schedule list and the recurring job resolve them and do not branch on a report code |

@@ -7,9 +7,6 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
-using MyWealthV2.Application.Reports.AdviserBalances;
-using MyWealthV2.Application.Reports.BankReconciliation;
-using MyWealthV2.Application.Reports.CustomerTransactions;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -73,9 +70,14 @@ public static class ReportScheduleRules
         }
     }
 
-    public static async Task<Report> EnsureAvailableAsync(
+    /// <summary>
+    /// The catalog report a schedule may name: granted, active, allowing <c>scheduled</c>, inside the caller's create
+    /// policy, and with a schedule side. Returns it with that side and the checked caller.
+    /// </summary>
+    public static async Task<ScheduledReport> EnsureAvailableAsync(
         IApplicationDbContext db,
         ICurrentUser currentUser,
+        IReportRequestsRegistry registry,
         Guid reportId,
         CancellationToken cancellationToken)
     {
@@ -105,24 +107,8 @@ public static class ReportScheduleRules
             throw new ForbiddenAccessException();
         }
 
-        if (report.Code is not (CustomerTransactionsBinder.Code or AdviserBalancesBinder.Code or BankReconciliationBinder.Code))
-        {
-            throw new NotFoundException("Report", report.PublicId);
-        }
-
-        return report;
-    }
-
-    public static async Task EnsureCustomerScopeAsync(
-        IApplicationDbContext db,
-        ICurrentUser currentUser,
-        Guid customerId,
-        CancellationToken cancellationToken)
-    {
-        var role = currentUser.Role ?? throw new UnauthorizedAccessException();
-        var tenantId = currentUser.TenantId ?? throw new ForbiddenAccessException();
-        await CustomerReportScope.EnsureCustomerAsync(
-            db, new ReportCaller(currentUser, tenantId, role), customerId, cancellationToken);
+        var requests = registry.FindScheduled(report.Code) ?? throw new NotFoundException("Report", report.PublicId);
+        return new ScheduledReport(report, requests, new ReportCaller(currentUser, tenantId, role));
     }
 
     public static bool IsStandardCron(string cron)
@@ -138,3 +124,5 @@ public static class ReportScheduleRules
         }
     }
 }
+
+public sealed record ScheduledReport(Report Report, IScheduledReportRequests Requests, ReportCaller Caller);
