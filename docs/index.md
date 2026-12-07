@@ -14,11 +14,11 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-08 | [Architecture](architecture.md) | draft | . |
 | 2026-12-08 | [Future plans](future-plans.md) | note | . |
 | 2026-12-08 | [Documentation](README.md) | draft | . |
 | 2026-12-08 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-07 | [ADR 0008: Versioned SQL is the schema source of truth](adr/0008-schema-sql-as-source-of-truth.md) | accepted | adr |
-| 2026-12-07 | [Architecture](architecture.md) | draft | . |
 | 2026-12-07 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-07 | [Tax years of the demo catalog](features/demo-catalog-tax-years.md) | accepted | features |
 | 2026-12-07 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
