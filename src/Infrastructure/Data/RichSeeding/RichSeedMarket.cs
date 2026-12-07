@@ -73,7 +73,8 @@ public static class RichSeedMarket
 
     /// <summary>
     /// Rich-seed-outside-development R12–R14: the rows the seed writes for one series. <paramref name="stored"/> holds the
-    /// stored rows in the seed window; <paramref name="opening"/> is the opening value, or null when there is none.
+    /// stored rows from the start of the seed window through the run day; <paramref name="opening"/> is the opening value,
+    /// or null when there is none.
     /// </summary>
     public static SeriesPlan PlanSeries(
         int seed,
@@ -104,14 +105,15 @@ public static class RichSeedMarket
             return new SeriesPlan(true, rows);
         }
 
-        // R14: any other series gets every day of the window without a row, from its opening value.
+        // R14: any other series gets every day of the window without a row, from its opening value, and the run day too
+        // (market-data-on-demand R8).
         if (opening is not { } value)
         {
             return new SeriesPlan(false, rows);
         }
 
-        var walk = Series(seed, key, window.From, window.To);
-        for (var day = window.From; day <= window.To; day = day.AddDays(1))
+        var walk = Series(seed, key, window.From, window.RunDay);
+        for (var day = window.From; day <= window.RunDay; day = day.AddDays(1))
         {
             if ((!weekdaysOnly || IsWeekday(day)) && !stored.ContainsKey(day))
             {
@@ -176,7 +178,7 @@ public static class RichSeedMarketStep
         foreach (var instrument in instruments)
         {
             var stored = await db.InstrumentPrices.AsNoTracking()
-                .Where(row => row.InstrumentId == instrument.Id && row.AsOfDate >= window.From && row.AsOfDate <= window.To)
+                .Where(row => row.InstrumentId == instrument.Id && row.AsOfDate >= window.From && row.AsOfDate <= window.RunDay)
                 .ToDictionaryAsync(row => row.AsOfDate, row => row.Price, cancellationToken);
             var plan = RichSeedMarket.PlanSeries(
                 settings.Seed, instrument.Symbol, window, stored, RichSeedMarket.OpeningPrice(instrument.Symbol, instrument.Opening),
@@ -218,10 +220,10 @@ public static class RichSeedMarketStep
         {
             var rows = await db.FxRates.AsNoTracking()
                 .Where(row => row.BaseCurrency == pair.BaseCurrency && row.QuoteCurrency == pair.QuoteCurrency
-                    && ((row.AsOfDate >= window.From && row.AsOfDate <= window.To) || row.AsOfDate == RichSeedMarket.OpeningDay))
+                    && ((row.AsOfDate >= window.From && row.AsOfDate <= window.RunDay) || row.AsOfDate == RichSeedMarket.OpeningDay))
                 .Select(row => new { row.AsOfDate, row.Rate })
                 .ToListAsync(cancellationToken);
-            var stored = rows.Where(row => row.AsOfDate >= window.From && row.AsOfDate <= window.To)
+            var stored = rows.Where(row => row.AsOfDate >= window.From && row.AsOfDate <= window.RunDay)
                 .ToDictionary(row => row.AsOfDate, row => row.Rate);
             var opening = rows.Where(row => row.AsOfDate == RichSeedMarket.OpeningDay).Select(row => (decimal?)row.Rate).FirstOrDefault();
             var plan = RichSeedMarket.PlanSeries(

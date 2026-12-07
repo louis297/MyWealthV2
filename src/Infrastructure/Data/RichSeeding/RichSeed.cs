@@ -88,7 +88,7 @@ public static class RichSeed
             var market = await RichSeedMarketStep.RunAsync(services, settings, window, cancellationToken);
             logger.LogInformation(
                 "Rich seed: prices and rates done, {From} to {To}; price series {LivePrices} live and {FullPrices} written in full; rate series {LiveRates} live and {FullRates} written in full",
-                window.From, window.To, market.LivePrices, market.FullPrices, market.LiveRates, market.FullRates);
+                window.From, window.RunDay, market.LivePrices, market.FullPrices, market.LiveRates, market.FullRates);
 
             step = "External accounts";
             var external = await RichSeedExternalStep.RunAsync(services, settings, window, people, directory, cancellationToken);
