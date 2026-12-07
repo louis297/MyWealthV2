@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Application.Reports.AdviserBalances;
 using ForbiddenAccessException = MyWealthV2.Application.Common.Exceptions.ForbiddenAccessException;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;

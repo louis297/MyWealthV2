@@ -11,6 +11,12 @@ using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundExcep
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 using MyWealthV2.Domain.Valuations;
+using MyWealthV2.Application.Reports.AdviserBalances;
+using MyWealthV2.Application.Reports.BankReconciliation;
+using MyWealthV2.Application.Reports.CustomerPerformance;
+using MyWealthV2.Application.Reports.CustomerTransactions;
+using MyWealthV2.Application.Reports.Tax.CustomerFif;
+using MyWealthV2.Application.Reports.Tax.CustomerIncomeSummary;
 
 namespace MyWealthV2.Application.Reports.Commands.RequestReport;
 

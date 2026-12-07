@@ -31,6 +31,12 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
+using MyWealthV2.Application.Reports.AdviserBalances;
+using MyWealthV2.Application.Reports.BankReconciliation;
+using MyWealthV2.Application.Reports.CustomerPerformance;
+using MyWealthV2.Application.Reports.CustomerTransactions;
+using MyWealthV2.Application.Reports.Tax.CustomerFif;
+using MyWealthV2.Application.Reports.Tax.CustomerIncomeSummary;
 
 namespace Microsoft.Extensions.DependencyInjection;
 

@@ -3,6 +3,9 @@ using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Application.Reports.AdviserBalances;
+using MyWealthV2.Application.Reports.BankReconciliation;
+using MyWealthV2.Application.Reports.CustomerTransactions;
 
 namespace MyWealthV2.Application.Reports.Commands.CreateReportSchedule;
 

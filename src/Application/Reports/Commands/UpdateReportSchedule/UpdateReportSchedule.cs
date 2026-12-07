@@ -3,6 +3,9 @@ using FluentValidation.Results;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.Reports.AdviserBalances;
+using MyWealthV2.Application.Reports.BankReconciliation;
+using MyWealthV2.Application.Reports.CustomerTransactions;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 

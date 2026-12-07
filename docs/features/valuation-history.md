@@ -417,7 +417,7 @@ The tests are the executable form of §4. Where they live:
 | Project | Where |
 | --- | --- |
 | Domain.UnitTests | `Valuations/FxFoldTests` (R10, R11, §1.1) |
-| Application.UnitTests | `Reports/AdviserBalancesBinderTests` (R16, R20), `Reports/AdviserBalancesPastRowsTests` (R17–R19), `Reports/AdviserBalancesPastPdfTests` (R18, R19) |
+| Application.UnitTests | `Reports/AdviserBalances/AdviserBalancesBinderTests` (R16, R20), `Reports/AdviserBalances/AdviserBalancesPastRowsTests` (R17–R19), `Reports/AdviserBalances/AdviserBalancesPastPdfTests` (R18, R19) |
 | Application.FunctionalTests | Folder `NetWorth/`: `FundsUnderManagementAccessTests` (R1, R4 and the cross-tenant isolation), `FundsUnderManagementRangeTests` (R3, R8), `FundsUnderManagementTests` (§1.1, R4–R8), `FundsUnderManagementFoldTests` (§1.1, §8.1, R9–R12), `NetWorthFoldTests` (R14, R15) |
 | Application.FunctionalTests | Folder `Reports/`: `AdviserBalancesDateTests` (R16, R20 and the cross-tenant 404), `AdviserBalancesPastDateTests` (§1.1 through the job, R17–R19) |
 | Adviser Portal | `DashboardPage.test.tsx` (D107, D108), `AccountDetailPage.test.tsx` (D109), `ReportsPage.test.tsx` (D110) |

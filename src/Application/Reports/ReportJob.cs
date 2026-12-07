@@ -2,6 +2,9 @@ using System.Text.Json;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Application.Reports.AdviserBalances;
+using MyWealthV2.Application.Reports.BankReconciliation;
+using MyWealthV2.Application.Reports.CustomerTransactions;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.Reports;
