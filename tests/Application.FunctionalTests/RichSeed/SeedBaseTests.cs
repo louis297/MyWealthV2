@@ -70,7 +70,9 @@ public class SeedBaseTests : TestBase
             .ToListAsync();
         simulated.Select(row => (row.Symbol, row.QuoteCurrency.Trim(), row.IssuerCountry, row.IsActive))
             .ShouldBe([("ACME.SIM", "USD", "US", true), ("KIWI.SIM", "NZD", "NZ", true)], ignoreOrder: true);
-        simulated.ShouldAllBe(row => row.FifTreatments.Count == 1);
+        // Demo-catalog-tax-years R1: both tax years, with the same treatment.
+        simulated.Select(row => (row.Symbol, string.Join(",", row.FifTreatments.OrderBy(fif => fif.TaxYear).Select(fif => $"{fif.TaxYear} {fif.Treatment}"))))
+            .ShouldBe([("ACME.SIM", "2026 Attributing,2027 Attributing"), ("KIWI.SIM", "2026 NotForeign,2027 NotForeign")], ignoreOrder: true);
     }
 
     [Test]

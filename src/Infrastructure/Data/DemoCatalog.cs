@@ -30,12 +30,22 @@ public static class DemoCatalog
         [CustomerTransactionsReportCode, AdviserBalancesReportCode, BankReconciliationReportCode, CustomerFifReportCode, CustomerIncomeSummaryReportCode,
             CustomerPerformanceReportCode];
 
-    /// <summary>Instrument-tax-attributes §5.1: the tax year of every row the seeds write.</summary>
+    /// <summary>Demo-catalog-tax-years R1, R3: the first of the two tax years of the rows the seeds write.</summary>
+    public const int FirstTaxYear = 2026;
+
+    /// <summary>Demo-catalog-tax-years R1, R3: the second of the two tax years, the one the seeds wrote alone before.</summary>
     public const int TaxYear = 2027;
 
     /// <summary>
-    /// Instrument-tax-attributes §5.1, §11 point 9: the note of the three ASX rows. Inland Revenue's tool answered for
-    /// tax year 2026 only when a person checked it, so the 2027 rows are an assumption.
+    /// Demo-catalog-tax-years R2: the note of the three ASX rows of tax year 2026, the year Inland Revenue's tool
+    /// confirmed when a person checked it.
+    /// </summary>
+    public const string AsxCheckedNote =
+        "Checked on 2026-11-27 in Inland Revenue's FIF Australian listed share exemption tool: exempt for 1 April 2025 to 31 March 2026.";
+
+    /// <summary>
+    /// Instrument-tax-attributes §5.1, §11 point 9: the note of the three ASX rows of tax year 2027. Inland Revenue's
+    /// tool answered for tax year 2026 only when a person checked it, so the 2027 rows are an assumption.
     /// </summary>
     public const string AsxNote =
         "Assumed from tax year 2026: on 2026-11-27 Inland Revenue's FIF Australian listed share exemption tool showed the exemption for 1 April 2025 to 31 March 2026 only.";
@@ -48,9 +58,9 @@ public static class DemoCatalog
         new("AIA", "Auckland International Airport", "NZD", "NZ", FifTreatment.NotForeign, 8.50m),
         new("FPH", "Fisher & Paykel Healthcare", "NZD", "NZ", FifTreatment.NotForeign, 30.00m),
         new("MEL", "Meridian Energy", "NZD", "NZ", FifTreatment.NotForeign, 5.50m),
-        new("BHP", "BHP Group", "AUD", "AU", FifTreatment.ExemptAsxListed, 45.00m, AsxNote),
-        new("CBA", "Commonwealth Bank of Australia", "AUD", "AU", FifTreatment.ExemptAsxListed, 130.00m, AsxNote),
-        new("WOW", "Woolworths Group", "AUD", "AU", FifTreatment.ExemptAsxListed, 35.00m, AsxNote),
+        new("BHP", "BHP Group", "AUD", "AU", FifTreatment.ExemptAsxListed, 45.00m, AsxNote, AsxCheckedNote),
+        new("CBA", "Commonwealth Bank of Australia", "AUD", "AU", FifTreatment.ExemptAsxListed, 130.00m, AsxNote, AsxCheckedNote),
+        new("WOW", "Woolworths Group", "AUD", "AU", FifTreatment.ExemptAsxListed, 35.00m, AsxNote, AsxCheckedNote),
         new("SAP", "SAP SE", "EUR", "DE", FifTreatment.Attributing, 180.00m),
         new("AIR", "Airbus SE", "EUR", "NL", FifTreatment.Attributing, 150.00m),
         new("OR", "L'Oréal", "EUR", "FR", FifTreatment.Attributing, 400.00m),
@@ -87,10 +97,38 @@ public static class DemoCatalog
 
         return true;
     }
+
+    /// <summary>
+    /// Demo-catalog-tax-years R4 to R8: classifies an instrument of a seed's own list for tax years 2026 and 2027.
+    /// </summary>
+    public static DemoClassification Classify(
+        Instrument instrument,
+        string issuerCountry,
+        FifTreatment treatment,
+        string? firstYearNote,
+        string? note,
+        int latestTaxYear,
+        string createdBy) =>
+        DemoClassification.AlreadyClassified;
+}
+
+/// <summary>Demo-catalog-tax-years R4 to R6, R11: what a seed did to one instrument of its list.</summary>
+public enum DemoClassification
+{
+    /// <summary>R6: left unchanged.</summary>
+    AlreadyClassified,
+
+    /// <summary>R4: the issuer country and both rows written.</summary>
+    Classified,
+
+    /// <summary>R5: the row of tax year 2026 added to the row an earlier seed wrote.</summary>
+    TaxYear2026Added
 }
 
 /// <summary>
-/// One instrument of the demo catalog with its tax attributes for <see cref="DemoCatalog.TaxYear"/> and its opening
+/// One instrument of the demo catalog with its tax attributes for <see cref="DemoCatalog.FirstTaxYear"/> and
+/// <see cref="DemoCatalog.TaxYear"/> (<paramref name="FirstYearNote"/> and <paramref name="Note"/> are the notes of the two
+/// rows) and its opening
 /// price (rich-seed-outside-development R11, §5.1): the value TestSeed writes on 2026-01-01, and the rich seed's opening
 /// value of a series that is not live. Not a market price of any day.
 /// </summary>
@@ -101,4 +139,5 @@ public sealed record DemoInstrument(
     string IssuerCountry,
     FifTreatment Treatment,
     decimal OpeningPrice,
-    string? Note = null);
+    string? Note = null,
+    string? FirstYearNote = null);

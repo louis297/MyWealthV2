@@ -68,9 +68,10 @@ public class DemoTenantSeedTests
         (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-transactions"]);
     }
 
-    // Instrument-tax-attributes R24, §5.1: each instrument of the demo catalog is classified for tax year 2027.
+    // Demo-catalog-tax-years R1, R2, R4, §5.1: each instrument of the demo catalog is classified for tax years 2026
+    // and 2027, with the same treatment; only the three ASX instruments have notes.
     [Test]
-    public async Task EmptyDatabase_ClassifiesTheCatalogForTaxYear2027()
+    public async Task EmptyDatabase_ClassifiesTheCatalogForTaxYears2026And2027()
     {
         await using var provider = BuildProvider();
 
@@ -78,7 +79,7 @@ public class DemoTenantSeedTests
 
         (await TaxAttributesAsync(provider, "demo")).ShouldBe(ExpectedTaxAttributes
             .OrderBy(row => row.Symbol, StringComparer.Ordinal)
-            .Select(row => $"{row.Symbol}|{row.Country}|2027 {row.Treatment} {row.Note}|system"));
+            .Select(row => $"{row.Symbol}|{row.Country}|2026 {row.Treatment} {row.CheckedNote},2027 {row.Treatment} {row.Note}|system"));
     }
 
     // Instrument-tax-attributes R24: an existing instrument is classified only when it has no tax attribute at all.
@@ -103,7 +104,7 @@ public class DemoTenantSeedTests
         await RunAsync(provider);
 
         var attributes = await TaxAttributesAsync(provider, "demo");
-        attributes.ShouldContain("VTI|US|2027 Attributing |system");
+        attributes.ShouldContain("VTI|US|2026 Attributing ,2027 Attributing |system");
         attributes.ShouldContain("AAPL|GB||");
         attributes.ShouldContain("MSFT||2026 AttributingNoFdr by hand|someone");
         attributes.Count(row => row.EndsWith("|system", StringComparison.Ordinal)).ShouldBe(16);
@@ -247,7 +248,7 @@ public class DemoTenantSeedTests
         (await db.TenantReports.CountAsync(row => row.TenantId == other.Id)).ShouldBe(0);
         (await db.Instruments.CountAsync(row => row.TenantId == other.Id && row.IssuerCountry != null)).ShouldBe(0);
         (await db.InstrumentFifTreatments.CountAsync(row => row.TenantId == other.Id)).ShouldBe(0);
-        (await db.InstrumentFifTreatments.CountAsync()).ShouldBe(18);
+        (await db.InstrumentFifTreatments.CountAsync()).ShouldBe(36);
     }
 
     [Test]
@@ -313,27 +314,30 @@ public class DemoTenantSeedTests
     private const string AsxNote =
         "Assumed from tax year 2026: on 2026-11-27 Inland Revenue's FIF Australian listed share exemption tool showed the exemption for 1 April 2025 to 31 March 2026 only.";
 
-    /// <summary>Instrument-tax-attributes §5.1: every row is for tax year 2027.</summary>
-    private static readonly (string Symbol, string Country, string Treatment, string Note)[] ExpectedTaxAttributes =
+    private const string AsxCheckedNote =
+        "Checked on 2026-11-27 in Inland Revenue's FIF Australian listed share exemption tool: exempt for 1 April 2025 to 31 March 2026.";
+
+    /// <summary>Demo-catalog-tax-years §5.1: the treatment of tax years 2026 and 2027, and the note of each year's row.</summary>
+    private static readonly (string Symbol, string Country, string Treatment, string CheckedNote, string Note)[] ExpectedTaxAttributes =
     [
-        ("VTI", "US", "Attributing", ""),
-        ("AAPL", "US", "Attributing", ""),
-        ("MSFT", "US", "Attributing", ""),
-        ("AIA", "NZ", "NotForeign", ""),
-        ("FPH", "NZ", "NotForeign", ""),
-        ("MEL", "NZ", "NotForeign", ""),
-        ("BHP", "AU", "ExemptAsxListed", AsxNote),
-        ("CBA", "AU", "ExemptAsxListed", AsxNote),
-        ("WOW", "AU", "ExemptAsxListed", AsxNote),
-        ("SAP", "DE", "Attributing", ""),
-        ("AIR", "NL", "Attributing", ""),
-        ("OR", "FR", "Attributing", ""),
-        ("SHEL", "GB", "Attributing", ""),
-        ("HSBA", "GB", "Attributing", ""),
-        ("ULVR", "GB", "Attributing", ""),
-        ("7203", "JP", "Attributing", ""),
-        ("6758", "JP", "Attributing", ""),
-        ("9984", "JP", "Attributing", "")
+        ("VTI", "US", "Attributing", "", ""),
+        ("AAPL", "US", "Attributing", "", ""),
+        ("MSFT", "US", "Attributing", "", ""),
+        ("AIA", "NZ", "NotForeign", "", ""),
+        ("FPH", "NZ", "NotForeign", "", ""),
+        ("MEL", "NZ", "NotForeign", "", ""),
+        ("BHP", "AU", "ExemptAsxListed", AsxCheckedNote, AsxNote),
+        ("CBA", "AU", "ExemptAsxListed", AsxCheckedNote, AsxNote),
+        ("WOW", "AU", "ExemptAsxListed", AsxCheckedNote, AsxNote),
+        ("SAP", "DE", "Attributing", "", ""),
+        ("AIR", "NL", "Attributing", "", ""),
+        ("OR", "FR", "Attributing", "", ""),
+        ("SHEL", "GB", "Attributing", "", ""),
+        ("HSBA", "GB", "Attributing", "", ""),
+        ("ULVR", "GB", "Attributing", "", ""),
+        ("7203", "JP", "Attributing", "", ""),
+        ("6758", "JP", "Attributing", "", ""),
+        ("9984", "JP", "Attributing", "", "")
     ];
 
     /// <summary>One line per instrument of the tenant: symbol, country, its rows and who wrote them.</summary>

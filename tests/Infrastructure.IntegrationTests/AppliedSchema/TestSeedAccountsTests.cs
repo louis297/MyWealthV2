@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Tax;
 using MyWealthV2.Domain.ValueObjects;
 using MyWealthV2.Infrastructure.Data;
 using MyWealthV2.Infrastructure.Identity;
@@ -191,6 +192,43 @@ public class TestSeedAccountsTests
 
         net.Select(row => (row.Symbol, row.Quantity)).OrderBy(row => row.Symbol)
             .ShouldBe(SeededCustodialHoldings.Usd.OrderBy(row => row.Symbol));
+    }
+
+    /// <summary>
+    /// Demo-catalog-tax-years R12: every instrument a Transaction of TestSeed names is classified for the tax year the
+    /// Transaction is booked in, so no report of seeded data lists it as not classified.
+    /// </summary>
+    [Test]
+    public async Task Seed_ClassifiesEveryInstrumentItsTransactionsNameForTheirTaxYear()
+    {
+        await using var db = OpenDb();
+        var tenant = await EnsureDemoTenantAsync(db);
+        var adviser = await EnsurePersonAsync(
+            db, tenant, UserRole.Adviser, "Demo Adviser", DevelopmentIdentitySeeder.AdviserEmail);
+        await EnsurePersonAsync(
+            db, tenant, UserRole.Customer, "Demo Customer", "customer@localhost", adviser.Id);
+        await TestSeed.SeedAsync(db, CancellationToken.None);
+
+        var named = await (
+                from leg in db.TransactionSecurityLegs
+                join transaction in db.Transactions on leg.TransactionId equals transaction.Id
+                where transaction.TenantId == tenant.Id
+                select new { transaction.Reference, transaction.BookedAt, leg.InstrumentId })
+            .ToListAsync();
+        named.AddRange(await (
+                from detail in db.TransactionDividendDetails
+                join transaction in db.Transactions on detail.TransactionId equals transaction.Id
+                where transaction.TenantId == tenant.Id
+                select new { transaction.Reference, transaction.BookedAt, detail.InstrumentId })
+            .ToListAsync());
+        var instruments = await db.Instruments.AsNoTracking().Include(row => row.FifTreatments)
+            .Where(row => row.TenantId == tenant.Id)
+            .ToDictionaryAsync(row => row.Id);
+
+        named.ShouldNotBeEmpty();
+        named.Where(row => instruments[row.InstrumentId].FifTreatmentFor(TaxYear.Of(row.BookedAt)) == FifTreatment.NotClassified)
+            .Select(row => $"{row.Reference} {instruments[row.InstrumentId].Symbol} tax year {TaxYear.Of(row.BookedAt)}")
+            .ShouldBeEmpty();
     }
 
     /// <summary>Transaction source R6: every Transaction the seed builds has kind <c>Seed</c> and no source id.</summary>
