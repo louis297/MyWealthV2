@@ -20,7 +20,10 @@ if (HealthCheckCommand.IsRequested(args))
     return;
 }
 
-var builder = WebApplication.CreateBuilder(args);
+// Market-data-on-demand R9: the market data sync command runs the jobs' code once and exits.
+var syncMarketData = MarketDataSyncCommand.IsRequested(args);
+
+var builder = WebApplication.CreateBuilder(syncMarketData ? args[1..] : args);
 
 builder.AddServiceDefaults();
 builder.AddInfrastructureServices();
@@ -43,10 +46,16 @@ builder.Services.AddScoped(sp => new InstrumentPriceSyncJob(
     sp.GetRequiredService<TimeProvider>(),
     TimeSpan.FromSeconds(8),
     sp.GetRequiredService<ILogger<InstrumentPriceSyncJob>>()));
-builder.Services.AddHangfireServer(options =>
+builder.Services.AddScoped<SyncMarketDataNow>();
+
+// R9: the command starts no Hangfire server.
+if (!syncMarketData)
 {
-    options.Queues = ["reports", "rebalance", "outbox", "fx", "prices", BankStatementRecurringJob.Queue, InterestRunJob.Queue, MyWealthV2.Infrastructure.Valuations.ValuationRunJob.Queue, MyWealthV2.Infrastructure.AdvisoryFees.AdvisoryFeeRunJob.Queue, MarketDataRecurringJob.Queue, BrokerSyncRecurringJob.Queue, MyWealthV2.Infrastructure.Custodian.CustodianSyncRecurringJob.Queue];
-});
+    builder.Services.AddHangfireServer(options =>
+    {
+        options.Queues = ["reports", "rebalance", "outbox", "fx", "prices", BankStatementRecurringJob.Queue, InterestRunJob.Queue, MyWealthV2.Infrastructure.Valuations.ValuationRunJob.Queue, MyWealthV2.Infrastructure.AdvisoryFees.AdvisoryFeeRunJob.Queue, MarketDataRecurringJob.Queue, BrokerSyncRecurringJob.Queue, MyWealthV2.Infrastructure.Custodian.CustodianSyncRecurringJob.Queue];
+    });
+}
 
 var app = builder.Build();
 
@@ -57,6 +66,13 @@ await using (var scope = app.Services.CreateAsyncScope())
 
     var catalog = scope.ServiceProvider.GetRequiredService<ICurrencyCatalog>();
     await catalog.ReloadAsync(CancellationToken.None);
+}
+
+// R9, R13: no port, no recurring job registered or changed; the result line and the exit code, then the process ends.
+if (syncMarketData)
+{
+    Environment.ExitCode = await MarketDataSyncCommand.RunAsync(app.Services, CancellationToken.None);
+    return;
 }
 
 OutboxRecurringJob.Register(app.Services.GetRequiredService<IRecurringJobManager>());
