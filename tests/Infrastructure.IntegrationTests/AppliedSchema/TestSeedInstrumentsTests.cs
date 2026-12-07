@@ -113,6 +113,47 @@ public class TestSeedInstrumentsTests
         first.Count(pair => pair.Value != "|").ShouldBe(Catalog.Length - 1);
     }
 
+    // Demo-catalog-tax-years R5, R7, R10: on a database TestSeed seeded before the slice, the next start adds the rows of
+    // tax year 2026 and keeps the rows of 2027; the start after it changes nothing.
+    [Test]
+    public async Task Seed_OnADatabaseSeededBeforeTheTaxYear2026Rows_AddsThem()
+    {
+        const string code = DevelopmentIdentitySeeder.DemoTenantCode;
+        Dictionary<string, string> expected;
+        await using (var db = OpenDb())
+        {
+            await EnsureDemoTenantAsync(db);
+            await TestSeed.SeedAsync(db, CancellationToken.None);
+            expected = await LoadTaxAttributesAsync(db, code);
+            var tenant = await db.Tenants.AsNoTracking().SingleAsync(row => row.Code == code);
+            await db.InstrumentFifTreatments.Where(row => row.TenantId == tenant.Id && row.TaxYear == 2026).ExecuteDeleteAsync();
+        }
+
+        List<int> rowsOf2027;
+        await using (var db = OpenDb())
+        {
+            (await LoadTaxAttributesAsync(db, code))["VTI"].ShouldBe("US|2027 Attributing ");
+            rowsOf2027 = await RowIdsAsync(db, code);
+            await TestSeed.SeedAsync(db, CancellationToken.None);
+        }
+
+        List<int> rows;
+        await using (var db = OpenDb())
+        {
+            (await LoadTaxAttributesAsync(db, code)).ShouldBe(expected);
+            rows = await RowIdsAsync(db, code);
+            rowsOf2027.ShouldBeSubsetOf(rows);
+            rows.Count.ShouldBe(rowsOf2027.Count * 2);
+            await TestSeed.SeedAsync(db, CancellationToken.None);
+        }
+
+        await using (var db = OpenDb())
+        {
+            (await RowIdsAsync(db, code)).ShouldBe(rows);
+            (await LoadTaxAttributesAsync(db, code)).ShouldBe(expected);
+        }
+    }
+
     private static async Task<List<int>> RowIdsAsync(ApplicationDbContext db, string code)
     {
         var tenant = await db.Tenants.AsNoTracking().SingleAsync(row => row.Code == code);

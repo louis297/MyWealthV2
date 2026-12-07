@@ -82,9 +82,10 @@ public class DemoTenantSeedTests
             .Select(row => $"{row.Symbol}|{row.Country}|2026 {row.Treatment} {row.CheckedNote},2027 {row.Treatment} {row.Note}|system"));
     }
 
-    // Instrument-tax-attributes R24: an existing instrument is classified only when it has no tax attribute at all.
+    // Demo-catalog-tax-years R4, R6: an existing instrument with no tax attribute is classified; one with a country only,
+    // or with a row a person wrote, is left unchanged.
     [Test]
-    public async Task ExistingDemoInstruments_AreClassifiedOnlyWhenTheyHaveNoTaxAttribute()
+    public async Task ExistingDemoInstruments_WithNoTaxAttribute_AreClassified_AndAPersonsStatementIsLeftUnchanged()
     {
         await _database.ExecuteAsync("""
             INSERT INTO [Tenants] ([PublicId], [Name], [Code], [Created], [LastModified], [ReportingCurrency], [IsActive], [AllowsExternalAccounts], [AllowsCustodialAccounts])
@@ -109,7 +110,83 @@ public class DemoTenantSeedTests
         attributes.ShouldContain("MSFT||2026 AttributingNoFdr by hand|someone");
         attributes.Count(row => row.EndsWith("|system", StringComparison.Ordinal)).ShouldBe(16);
         _logs.Entries.ShouldContain(entry => entry.Level == LogLevel.Information
-            && entry.Message.Contains("instruments 15 created, 3 existing; instruments classified 16, already classified 2;"));
+            && entry.Message.Contains("instruments 15 created, 3 existing; instruments classified 16, tax year 2026 added 0, already classified 2;"));
+    }
+
+    // Demo-catalog-tax-years R5, R6, R11: a demo tenant classified by the seed of before the slice gets the row of tax
+    // year 2026 on every instrument, with the row of 2027 kept as it was. An instrument a person changed, or one with a
+    // row of 2026 written by hand, is left unchanged, and so is another tenant's instrument of the same symbol.
+    [Test]
+    public async Task DemoTenantClassifiedByTheEarlierSeed_GetsTheRowOf2026_AndAPersonsStatementIsLeftUnchanged()
+    {
+        await using var provider = BuildProvider();
+        await RunAsync(provider);
+        // As the seed of before the slice wrote it: the country and one row, for tax year 2027, with its note.
+        // AAPL keeps a row of 2026 that a person added by hand; MEL was changed by a person.
+        await _database.ExecuteAsync("""
+            DECLARE @aapl int = (SELECT [Id] FROM [Instruments] WHERE [Symbol] = N'AAPL');
+            DECLARE @mel int = (SELECT [Id] FROM [Instruments] WHERE [Symbol] = N'MEL');
+            DELETE FROM [InstrumentFifTreatments] WHERE [TaxYear] = 2026 AND [InstrumentId] <> @aapl;
+            UPDATE [InstrumentFifTreatments] SET [Note] = N'by hand', [CreatedBy] = N'someone' WHERE [InstrumentId] = @aapl AND [TaxYear] = 2026;
+            UPDATE [Instruments] SET [IssuerCountry] = 'AU' WHERE [Id] = @mel;
+            UPDATE [InstrumentFifTreatments] SET [Treatment] = 4, [CreatedBy] = N'someone' WHERE [InstrumentId] = @mel;
+            """);
+        await _database.ExecuteAsync("""
+            INSERT INTO [Tenants] ([PublicId], [Name], [Code], [Created], [LastModified], [ReportingCurrency], [IsActive], [AllowsExternalAccounts], [AllowsCustodialAccounts])
+            VALUES (NEWID(), N'Other', N'other', SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), 'USD', 1, 1, 1);
+            DECLARE @t int = SCOPE_IDENTITY();
+            INSERT INTO [Instruments] ([PublicId], [TenantId], [Symbol], [Name], [QuoteCurrency], [IsActive], [IssuerCountry], [Created], [CreatedBy], [LastModified])
+            VALUES (NEWID(), @t, N'VTI', N'Vanguard Total Stock Market ETF', 'USD', 1, 'US', SYSDATETIMEOFFSET(), N'someone', SYSDATETIMEOFFSET());
+            INSERT INTO [InstrumentFifTreatments] ([TenantId], [InstrumentId], [TaxYear], [Treatment], [Note], [Created], [CreatedBy], [LastModified])
+            VALUES (@t, SCOPE_IDENTITY(), 2027, 4, NULL, SYSDATETIMEOFFSET(), N'someone', SYSDATETIMEOFFSET());
+            """);
+        var rowsOf2027 = await RowsOf2027Async();
+
+        await RunAsync(provider);
+
+        var attributes = await TaxAttributesAsync(provider, "demo");
+        attributes.ShouldContain("AAPL|US|2026 Attributing by hand,2027 Attributing |someone,system");
+        attributes.ShouldContain("MEL|AU|2027 Attributing |someone");
+        attributes.ShouldContain("VTI|US|2026 Attributing ,2027 Attributing |system");
+        attributes.ShouldContain($"BHP|AU|2026 ExemptAsxListed {AsxCheckedNote},2027 ExemptAsxListed {AsxNote}|system");
+        attributes.Where(row => !row.StartsWith("AAPL|", StringComparison.Ordinal) && !row.StartsWith("MEL|", StringComparison.Ordinal))
+            .ShouldBe(ExpectedTaxAttributes
+                .Where(row => row.Symbol is not "AAPL" and not "MEL")
+                .OrderBy(row => row.Symbol, StringComparer.Ordinal)
+                .Select(row => $"{row.Symbol}|{row.Country}|2026 {row.Treatment} {row.CheckedNote},2027 {row.Treatment} {row.Note}|system"));
+        (await RowsOf2027Async()).ShouldBe(rowsOf2027);
+        (await TaxAttributesAsync(provider, "other")).ShouldBe(["VTI|US|2027 Attributing |someone"]);
+        _logs.Entries.ShouldContain(entry => entry.Level == LogLevel.Information
+            && entry.Message == "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 16, already classified 2; reports 0 granted, 6 existing");
+    }
+
+    // Demo-catalog-tax-years R5, R7, R11: the whole demo tenant as the earlier seed wrote it, then a second run.
+    [Test]
+    public async Task DemoTenantClassifiedByTheEarlierSeed_GetsEighteenRows_AndASecondRunWritesNone()
+    {
+        await using var provider = BuildProvider();
+        await RunAsync(provider);
+        await _database.ExecuteAsync("DELETE FROM [InstrumentFifTreatments] WHERE [TaxYear] = 2026;");
+        var rowsOf2027 = await RowsOf2027Async();
+
+        await RunAsync(provider);
+        var afterFirst = await SnapshotAsync(provider);
+        await RunAsync(provider);
+
+        (await SnapshotAsync(provider)).ShouldBe(afterFirst);
+        (await RowsOf2027Async()).ShouldBe(rowsOf2027);
+        (await TaxAttributesAsync(provider, "demo")).ShouldBe(ExpectedTaxAttributes
+            .OrderBy(row => row.Symbol, StringComparer.Ordinal)
+            .Select(row => $"{row.Symbol}|{row.Country}|2026 {row.Treatment} {row.CheckedNote},2027 {row.Treatment} {row.Note}|system"));
+        var summaries = _logs.Entries
+            .Where(entry => entry.Level == LogLevel.Information && entry.Message.StartsWith("Demo seed:"))
+            .Select(entry => entry.Message)
+            .ToList();
+        summaries.Count.ShouldBe(3);
+        summaries[1].ShouldBe(
+            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 18, already classified 0; reports 0 granted, 6 existing");
+        summaries[2].ShouldBe(
+            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; reports 0 granted, 6 existing");
     }
 
     // Orders §9.1: the demo tenant this run creates gets the broker connection `simulator` when the host has it.
@@ -284,9 +361,9 @@ public class DemoTenantSeedTests
             .ToList();
         summaries.Count.ShouldBe(2);
         summaries[0].ShouldBe(
-            "Demo seed: tenant demo created; instruments 18 created, 0 existing; instruments classified 18, already classified 0; reports 6 granted, 0 existing");
+            "Demo seed: tenant demo created; instruments 18 created, 0 existing; instruments classified 18, tax year 2026 added 0, already classified 0; reports 6 granted, 0 existing");
         summaries[1].ShouldBe(
-            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, already classified 18; reports 0 granted, 6 existing");
+            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; reports 0 granted, 6 existing");
     }
 
     private static readonly (string Symbol, string Name, string Quote)[] ExpectedCatalog =
@@ -340,7 +417,7 @@ public class DemoTenantSeedTests
         ("9984", "JP", "Attributing", "", "")
     ];
 
-    /// <summary>One line per instrument of the tenant: symbol, country, its rows and who wrote them.</summary>
+    /// <summary>One line per instrument of the tenant: symbol, country, its rows and who wrote them, by tax year.</summary>
     private static async Task<List<string>> TaxAttributesAsync(ServiceProvider provider, string tenantCode)
     {
         await using var scope = provider.CreateAsyncScope();
@@ -353,8 +430,22 @@ public class DemoTenantSeedTests
             .OrderBy(row => row.Symbol, StringComparer.Ordinal)
             .Select(row => $"{row.Symbol}|{row.IssuerCountry}|"
                            + string.Join(",", row.FifTreatments.OrderBy(fif => fif.TaxYear).Select(fif => $"{fif.TaxYear} {fif.Treatment} {fif.Note}"))
-                           + "|" + string.Join(",", row.FifTreatments.Select(fif => fif.CreatedBy).Distinct()))
+                           + "|" + string.Join(",", row.FifTreatments.OrderBy(fif => fif.TaxYear).Select(fif => fif.CreatedBy).Distinct()))
             .ToList();
+    }
+
+    /// <summary>Each row of tax year 2027 of the demo tenant: its id, instrument, treatment, note and last change.</summary>
+    private async Task<string> RowsOf2027Async()
+    {
+        var rows = await _database.ReadAsync("""
+            SELECT f.[Id], i.[Symbol], f.[Treatment], ISNULL(f.[Note], N''), f.[CreatedBy], CONVERT(nvarchar(40), f.[LastModified], 127)
+            FROM [InstrumentFifTreatments] f
+            JOIN [Instruments] i ON i.[Id] = f.[InstrumentId]
+            JOIN [Tenants] t ON t.[Id] = i.[TenantId]
+            WHERE f.[TaxYear] = 2027 AND t.[Code] = N'demo'
+            ORDER BY f.[Id]
+            """);
+        return string.Join("\n", rows.Select(row => string.Join("|", row)));
     }
 
     private static async Task RunAsync(ServiceProvider provider)
