@@ -18,7 +18,7 @@ Coding and commit rules for agents belong in the repository-root `CLAUDE.md`, no
 
 ## Current work
 
-**Open** (2026-12-07): [features/demo-catalog-tax-years.md](features/demo-catalog-tax-years.md), accepted 2026-12-07 and not landed. It is the fix of gap 2 of [known-issues/development-seed-gaps.md](known-issues/development-seed-gaps.md): the seeds classify the demo catalog and the two simulated instruments for tax year 2026 as well as 2027.
+**Nothing is open** (2026-12-07). Every accepted spec has landed. The last was [features/demo-catalog-tax-years.md](features/demo-catalog-tax-years.md), landed 2026-12-07.
 
 Phase numbers are no longer used ([function-plan.md](function-plan.md) §1). The work that is open at any time is the set of `accepted` specs that have not landed, and this section names it. "Phase 1", "Phase 2" and "Phase 3" in older docs are names of past periods; their contracts stay accepted. Do not reopen them.
 

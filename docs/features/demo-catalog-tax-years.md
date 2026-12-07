@@ -26,7 +26,7 @@ related:
 
 The seeds classify the demo catalog and the two simulated instruments for tax year 2026 as well as for tax year 2027. It is the fix of gap 2 of [known-issues/development-seed-gaps.md](../known-issues/development-seed-gaps.md). It changes what `DemoCatalog`, the demo seed, `TestSeed` and the seed base write, and nothing else: no rule of the tax attributes, no script, no route, no policy and no page.
 
-**Status is `accepted` (2026-12-07).** The direction was decided on 2026-12-06 (the known issue, "Decided fix"). The seven points this spec adds to that decision were confirmed on 2026-12-07, every one as recommended, and are written into the rules (§11, "Points confirmed"). The changes to the docs listed in §12 were made when it was accepted, except those that change with the code. It is a build contract.
+**Status is `accepted` (2026-12-07).** The direction was decided on 2026-12-06 (the known issue, "Decided fix"). The seven points this spec adds to that decision were confirmed on 2026-12-07, every one as recommended, and are written into the rules (§11, "Points confirmed"). The changes to the docs listed in §12 were made when it was accepted, except those that changed with the code. It is a build contract. Landed 2026-12-07.
 
 ---
 
@@ -218,20 +218,11 @@ Whether the FIF report of the demo Customer in Development then comes out Comple
 
 ## 10. Tests
 
-The choice between R4, R5 and R6 is a decision on one `Instrument` in memory, so it is tested without a database. That each seed applies it is tested on a database, where the seed tests are today.
-
-| Project | Assert |
+| Project | Where |
 | --- | --- |
-| Application.UnitTests | The choice of R4 to R6 on an `Instrument` built in memory, one case per line of the first table of §1.1: no tax attribute → the country and both rows; exactly the earlier seed's row → the row of 2026 added and the row of 2027 unchanged, with the note of R2 for an ASX instrument; a country and no row, another country, another treatment, another note, a row of another year, two rows → unchanged. A second call on the result changes nothing (R7). The added row has `CreatedBy` `system` (R8) |
-| Infrastructure.IntegrationTests (`AppliedSchema/DemoTenantSeedTests`) | An empty database: 18 instruments, each with its issuer country and the two rows of §5.1, with the notes of R2. A demo tenant classified by the seed of before this slice (set up as that seed wrote it): every instrument gains the row of 2026, and the id and the note of its row of 2027 do not change. One instrument a person changed, one with a hand-written row of 2026: unchanged. The log line of R11 with its three counts, on an empty database, on a demo tenant classified before, and on a second run. A second run writes no row. Another tenant's instrument of the same symbol is untouched |
-| Infrastructure.IntegrationTests (`AppliedSchema/TestSeedInstrumentsTests`) | `TestSeed` on a new database: the catalog, `ACME.SIM` and `KIWI.SIM` with both rows in `demo` and `demo2`; `NZD-CASH` not classified. On a database seeded before this slice: the rows of 2026 are added. A second run changes nothing |
-| Infrastructure.IntegrationTests (`AppliedSchema/TestSeedAccountsTests`) | R12: for every Transaction `TestSeed` writes that names an instrument, `FifTreatmentFor(TaxYear.Of(bookedAt))` is not `NotClassified` |
-| Application.FunctionalTests (`RichSeed/SeedBaseTests`) | The seed base on an empty database writes `ACME.SIM` and `KIWI.SIM` with both rows; on a database where they have the earlier seed's row, it adds the row of 2026 (R10) |
-| Existing tests | `DemoTenantSeedTests.EmptyDatabase_ClassifiesTheCatalogForTaxYear2027`, `ExistingDemoInstruments_AreClassifiedOnlyWhenTheyHaveNoTaxAttribute`, `Run_LogsWhatWasCreatedAndWhatExisted` and `TestSeedInstrumentsTests.Seed_ClassifiesTheCatalogAndTheSimulatedInstruments` state the rule of today and change with it. The rich seed tests still pass |
-
-Partition: `Domain.UnitTests`, `Application.UnitTests`, the seed classes above in `Infrastructure.IntegrationTests`, and `FullyQualifiedName~RichSeed` in `Application.FunctionalTests`, because the seed base changes. No script is added, so `Infrastructure.IntegrationTests` does not run in full before each commit. The whole run of `ShowcaseSeed/` runs with the full suite before the landing commit only.
-
-No functional test of a report: the functional tests write their own instruments and never rely on a seeded tenant (tenants R17).
+| Application.UnitTests | `Seeding/DemoCatalogClassifyTests.cs`: R1, R2, R4 to R8 on an `Instrument` in memory, one case per line of the first table of §1.1 |
+| Infrastructure.IntegrationTests | `AppliedSchema/DemoTenantSeedTests.cs`: the demo seed on an empty database, on a demo tenant classified by the earlier seed, with an instrument a person changed and one with a hand-written row of 2026, the log line of R11 and a second run. `AppliedSchema/TestSeedInstrumentsTests.cs`: `TestSeed` in `demo` and `demo2`, and on a database seeded before the slice. `AppliedSchema/TestSeedAccountsTests.cs`: R12 |
+| Application.FunctionalTests | `RichSeed/SeedBaseTests.cs`: the seed base writes both rows, and adds the row of 2026 to the simulated instruments as an earlier seed wrote them (R10) |
 
 ---
 
@@ -273,17 +264,23 @@ Still open, not this slice:
 
 ### Found while writing
 
-- **The decided fix does not reach an existing database by itself.** The known issue says "the seeds also write a row for tax year 2026". Under instrument-tax-attributes R24 a seed writes only on an instrument with no tax attribute at all, and every existing demo instrument has its row of 2027. Point 1 is the answer proposed here.
+- **The decided fix does not reach an existing database by itself.** The known issue says "the seeds also write a row for tax year 2026". Under instrument-tax-attributes R24 a seed writes only on an instrument with no tax attribute at all, and every existing demo instrument has its row of 2027. Point 1 is the answer.
 - **"The latest tax year" in the known issue.** Its problem statement says the seeds write the row "for the latest tax year (2027 today)". The year is the constant `DemoCatalog.TaxYear = 2027`. The latest tax year of the clock is only the upper bound the seeds pass to `SetTaxAttributes` (instrument-tax-attributes, notes from landing). The known issue is corrected in the change that adds this spec.
 - **Tax year 2026 is closed on a rich-seeded database** (rich-demo-seed R26). The fix changes the classification of a closed tax year. That is allowed and stated (R9), but it was not part of the decision.
-- **Three counts of report grants.** demo-tenant-seed R8 and §1 say six grants. Its §11 lock row "Reports" names three, and its row in [features/README.md](README.md) says "the four report grants". Not changed here; §12 lists the correction.
+- **Three counts of report grants.** demo-tenant-seed R8 and §1 say six grants. Its §11 lock row "Reports" names three, and its row in [features/README.md](README.md) says "the four report grants". Corrected when this spec was accepted (§12).
 - **instrument-tax-attributes has no History section**, though fif-report, income-summary, tax-year-events, tax-cost-threshold, fif-income and closed-tax-year have changed its text since it was accepted. It gains one with this spec's row; the earlier rows are in git.
+
+### Found while building
+
+- **The report of §9.1, run once.** Not run in the AppHost. An uncommitted functional test ran `DevelopmentIdentitySeeder` and `TestSeed` on the functional test host's database and then the tax year read of the demo Customer for tax year 2026 (`ICustomerTaxLedger`, which the FIF report reads). Result on 2026-12-07: the tax year is complete with no incomplete reason. The two tax holdings are `VTI` (closing 62) and `AAPL` (closing 20), both `Attributing` from the row of 2026, both opening at 0 on 31 March 2025, so no opening price is needed. The threshold test is complete with the outcome `NotAbove` (peak NZ$25,896.00 on 2026-01-19 against NZ$50,000), and FIF income is complete (FDR NZ$144.79, CV NZ$6,279.38, the lower is FDR). A Development database with other prices or rates, or the rich seed's data, was not checked.
+- **`DemoCatalog.ClassifyIfUnclassified` is gone.** `DemoCatalog.Classify` replaces it and returns which of R4, R5 and R6 applied (`DemoClassification`); the demo seed counts the three for R11. The notes of the two years are `DemoInstrument.FirstYearNote` (2026) and `DemoInstrument.Note` (2027).
+- **R5 compares the note exactly.** A row of 2027 whose note differs from R2 in any character (after the trim of the entity) is a person's statement (R6).
 
 ---
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-07), except the known issue, [deployment.md](../deployment.md) and the "landed" marks, which change with the code.
+Each doc was changed in place when this spec was accepted (2026-12-07), except the known issue, [deployment.md](../deployment.md) and the "landed" marks, which changed with the code (landed 2026-12-07).
 
 | Doc | Change |
 | --- | --- |
@@ -302,13 +299,3 @@ Each doc was changed in place when this spec was accepted (2026-12-07), except t
 | [deployment.md](../deployment.md) | With the code. §12 step 14: a later run of the demo seed also adds the rows of tax year 2026 to a demo tenant classified before |
 
 No change to [domain-model.md](../domain-model.md), [database-design.md](../database-design.md), [api-design.md](../api-design.md), the roadmaps, the portal specs or `CLAUDE.md`.
-
----
-
-## 13. Suggested commits
-
-Each is one behaviour: a red commit, then a green commit. The tree compiles after every commit.
-
-1. Both tax years on an instrument with no tax attribute: `DemoCatalog` holds the two years and the note of the ASX rows of 2026; the demo seed, `TestSeed` and the seed base write both rows. The red includes the test of R12, which fails today because tax year 2026 is not classified (R1 to R4, R12)
-2. The row of 2026 added to an instrument that is as a seed wrote it before, any other left unchanged, and a second run that writes nothing; the third count of the log line (R5 to R8, R11)
-3. The landing commit, after the full suite: this spec marked landed with "Found while building" (the report of §9.1 run once by hand in Development), the known issue, the indexes and [deployment.md](../deployment.md)

@@ -16,7 +16,7 @@ related:
 
 # Known issue: gaps in the Development seed
 
-**Status: open.** Found in manual testing on 2026-12-06. Gap 1 was fixed on 2026-12-07. Gaps 2 and 3 have a fix that is decided but not built; the fix of gap 2 has a spec in review, [demo-catalog-tax-years](../features/demo-catalog-tax-years.md). They affect Development and demo data only; no production rule is wrong.
+**Status: open.** Found in manual testing on 2026-12-06. Gaps 1 and 2 were fixed on 2026-12-07. Gap 3 has a fix that is decided but not built. They affect Development and demo data only; no production rule is wrong.
 
 ## 1. The simulator custodian starts with 40 VTI, the books with 30
 
@@ -44,6 +44,8 @@ Change the code, not the spec: the AppHost gives VTI 30. The rule of in-kind tra
 
 ## 2. The demo catalog is classified for tax year 2027 only
 
+**Fixed on 2026-12-07** by [demo-catalog-tax-years](../features/demo-catalog-tax-years.md). The seeds write a row for tax year 2026 beside the row of 2027, with the same issuer country and treatment; the three ASX rows of 2026 say a person checked them. A seed also adds the row of 2026 to an existing instrument that is exactly as a seed wrote it before, so `TestSeed` completes every Development database on its next start, and `webapi --seed-demo` completes the demo tenant on the VPS when an operator runs it ([deployment.md](../deployment.md) §12 step 14). `TestSeedAccountsTests.Seed_ClassifiesEveryInstrumentItsTransactionsNameForTheirTaxYear` checks that every instrument a Transaction of `TestSeed` names is classified for the tax year it is booked in. The workaround below is still needed in two cases: an instrument a person classified or changed, which no seed touches (demo-catalog-tax-years R6), and `ACME.SIM` and `KIWI.SIM` on a database outside Development where the rich seed has already run (its R10).
+
 ### Problem
 
 Instrument tax attributes R24 and R25 (and demo-tenant-seed R6) write one FIF treatment row per demo catalog instrument, for tax year 2027. The year is a constant of the demo catalog (`DemoCatalog.TaxYear`); it does not follow the clock. Every Transaction that `TestSeed` writes is dated 2026-01-01 to 2026-03-31, which is in tax year 2026.
@@ -58,11 +60,11 @@ Instrument tax attributes R24 and R25 (and demo-tenant-seed R6) write one FIF tr
 
 Add a tax year 2026 row for each instrument the report needs, in the Back Office.
 
-### Decided fix
+### Fix (built 2026-12-07)
 
 Decided on 2026-12-06: the seeds also write a row for tax year 2026, with the same issuer country and treatment as the 2027 row. For BHP, CBA and WOW the 2026 row is the year Inland Revenue's tool did confirm (instrument-tax-attributes §11 point 9), so it needs no "assumed" note. This amends instrument-tax-attributes R24 and R25 and demo-tenant-seed R6: the spec change comes first, as its own docs step, then the code.
 
-The spec is [demo-catalog-tax-years](../features/demo-catalog-tax-years.md), in review since 2026-12-07. It found that the decision alone reaches only a new database: under instrument-tax-attributes R24 a seed writes on an instrument with no tax attribute at all, and every existing demo instrument has its row of 2027. It proposes that a seed also adds the row of 2026 to an instrument that is exactly as a seed wrote it before, and leaves any instrument a person changed as it is. That and six smaller points wait for confirmation (its §11).
+The spec is [demo-catalog-tax-years](../features/demo-catalog-tax-years.md), accepted and landed on 2026-12-07. It found that the decision alone reaches only a new database: under instrument-tax-attributes R24 a seed wrote on an instrument with no tax attribute at all, and every existing demo instrument had its row of 2027. So a seed also adds the row of 2026 to an instrument that is exactly as a seed wrote it before, and leaves any instrument a person changed as it is.
 
 ## 3. No fresh price for the real instruments without an EODHD key
 
