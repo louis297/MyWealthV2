@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-14
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 related:
   - ../deployment.md
   - ../future-plans.md
@@ -18,6 +18,7 @@ related:
   - production-hosting.md
   - ../known-issues/eodhd-nz-jp-coverage.md
   - instrument-tax-attributes.md
+  - demo-catalog-tax-years.md
 ---
 
 # Demo tenant seed
@@ -28,7 +29,7 @@ An operator runs a one-shot command on `webapi`, `--seed-demo`, to create the de
 
 ## 1. Summary
 
-The **demo seed** is an explicit command, not a start-up step. It creates tenant `demo` (`Demo Advisory`, reporting currency `USD`), the 18 instruments of the **demo catalog** with their tax attributes ([instrument-tax-attributes.md](instrument-tax-attributes.md) R24), and grants for the six catalog reports (`customer-transactions`, `adviser-balances`, `bank-reconciliation`, `customer-fif`, `customer-income-summary`, `customer-performance`). It is idempotent on natural keys and never changes a row that already exists, except that it classifies an existing demo catalog instrument that has no tax attribute at all (R6). Prices and FX rates come from the existing worker jobs, not from this command.
+The **demo seed** is an explicit command, not a start-up step. It creates tenant `demo` (`Demo Advisory`, reporting currency `USD`), the 18 instruments of the **demo catalog** with their tax attributes ([instrument-tax-attributes.md](instrument-tax-attributes.md) R24), and grants for the six catalog reports (`customer-transactions`, `adviser-balances`, `bank-reconciliation`, `customer-fif`, `customer-income-summary`, `customer-performance`). It is idempotent on natural keys and never changes a row that already exists, except that it classifies an existing demo catalog instrument that has no tax attribute at all, and adds the row of tax year 2026 to one that has only the row an earlier seed wrote (R6). Prices and FX rates come from the existing worker jobs, not from this command.
 
 This is the first part of [future-plans.md](../future-plans.md) §6 (demo data for visitors). The shared demo logins and the nightly reset are still open there.
 
@@ -50,7 +51,7 @@ This is the first part of [future-plans.md](../future-plans.md) §6 (demo data f
 - People: TenantAdmin, Adviser, Customer, or any login for visitors ([future-plans.md](../future-plans.md) §6). The seed base of the rich seed adds the demo firm's two TenantAdmins, its Adviser and its Customer, in any environment (rich-seed-outside-development R6)
 - Accounts, Transactions, Holdings, Portfolios, report schedules. The rich seed adds people and ledger data to the demo tenant ([rich-demo-seed.md](rich-demo-seed.md)), on the VPS too ([rich-seed-outside-development.md](rich-seed-outside-development.md))
 - Instrument prices and FX rates. The worker jobs own both ([instrument-prices.md](instrument-prices.md), [fx-rates.md](fx-rates.md))
-- Changing or repairing an existing tenant, instrument or grant, apart from classifying an instrument with no tax attribute (R6)
+- Changing or repairing an existing tenant, instrument or grant, apart from classifying an instrument with no tax attribute and adding the row of tax year 2026 to one as an earlier seed wrote it (R6)
 - A reset of the demo tenant, and deleting any row
 - An HTTP route or a Back Office page for the seed
 - A second demo tenant (`demo2` stays a Development fixture)
@@ -74,14 +75,14 @@ This is the first part of [future-plans.md](../future-plans.md) §6 (demo data f
 | R3 | The command runs in every environment. Nothing runs it automatically: not host start-up, not `deploy.sh`, not the deploy workflow. |
 | R4 | Tenant: Code `demo`, Name `Demo Advisory`, reporting currency `USD`, enabled. It is created through `Tenant.Create`, with the same validation as a tenant created through the API. The tenant allows both custody modes (`Tenant.Create` allows both). Its `brokerConnection` is set to `simulator` when a broker connection of that name is configured on `webapi`; otherwise it gets none (orders §9.1). |
 | R5 | When a tenant with Code `demo` already exists, the seed does not change it: name, reporting currency and enabled flag stay as they are. It still ensures the instruments (R6) and grants (R8) for that tenant. A disabled demo tenant is logged as a warning, not an error. That includes its allowed custody modes and its broker connection. The seed adds no client money account, on a new or an existing `demo` tenant: until SystemAdmin adds one in the Back Office, no new Custodial account can be opened in the demo tenant (client-money-accounts R11). The account numbers must match the simulator bank's accounts, which the seed cannot know. The rich seed adds one in USD and one in NZD where the tenant has no active one, with the simulator's default numbers (rich-seed-outside-development R7). |
-| R6 | Instruments: every row of the demo catalog (§5.1), all active, with the issuer country and the tax year 2027 FIF treatment of §5.1. Idempotent on `(TenantId, Symbol)`. An existing row with the same symbol is left unchanged, even if its name, quote currency or `IsActive` differ, with one exception: when it has no tax attribute at all (no issuer country and no FIF treatment row), the seed writes the tax attributes of §5.1 on it. An instrument with either is left unchanged ([instrument-tax-attributes.md](instrument-tax-attributes.md) R24). |
+| R6 | Instruments: every row of the demo catalog (§5.1), all active, with the issuer country and the FIF treatment rows of tax years 2026 and 2027 of §5.1. Idempotent on `(TenantId, Symbol)`. An existing row with the same symbol is left unchanged, even if its name, quote currency or `IsActive` differ, with two exceptions ([demo-catalog-tax-years.md](demo-catalog-tax-years.md) R4 to R6): when it has no tax attribute at all (no issuer country and no FIF treatment row), the seed writes the tax attributes of §5.1 on it; when its tax attributes are exactly what a seed wrote before (the country of §5.1 and one row, for tax year 2027, with the treatment and the note of §5.1), the seed adds the row of tax year 2026 and leaves the row of 2027 unchanged. Any other instrument is left unchanged ([instrument-tax-attributes.md](instrument-tax-attributes.md) R24). |
 | R7 | The NZD and JPY rows stay in the catalog, although EODHD has no price for them ([known-issues/eodhd-nz-jp-coverage.md](../known-issues/eodhd-nz-jp-coverage.md)). Until it does, valuation, Buy and Sell see no price for them, as on any tenant. |
 | R8 | Report grants: `customer-transactions`, `adviser-balances`, `bank-reconciliation` (bank-reconciliation R23) `customer-fif` (fif-report R29), `customer-income-summary` (income-summary R36) and `customer-performance` (performance-report R39). A demo tenant that has the five earlier grants gets the sixth on the next run and keeps the five. Idempotent on `(TenantId, ReportId)`. A platform-inactive catalog report is not granted and is logged as a warning, matching `POST /tenants/{tenantId}/reports`. A missing catalog code is an error (R11). |
 | R9 | The seed writes nothing else besides the tax attributes of R6: no people, accounts, transactions, holdings, portfolios, schedules, instrument prices or FX rates. No other tenant is read or written. |
 | R10 | Audit `CreatedBy` = `system`, the same value as `TestSeed`. |
 | R11 | All writes of one run are in one database transaction. Any failure rolls the whole run back, logs the error, and exits with code 1. Success exits with code 0. A run that races another run fails on a unique index and can be run again. |
-| R12 | The log names the tenant and counts what was created and what already existed, for example `Demo seed: tenant demo created; instruments 18 created, 0 existing; instruments classified 18, already classified 0; reports 6 granted, 0 existing`. "Classified" counts the instruments the run wrote tax attributes on; "already classified" counts the existing ones it left unchanged because they had a tax attribute. It never logs a connection string or a secret. |
-| R13 | The demo catalog has one definition. It also holds the opening price of each instrument (rich-seed-outside-development R11, §5.1); the command writes no price (R9). `TestSeed` uses the catalog for `demo` and `demo2` in Development and adds its own Development-only extras on top: the disabled `NZD-CASH` row (not classified), and the prices and FX rates of 2026-01-01 to 2026-03-31, with the opening price on the first day. `ACME.SIM` (`US`, `2027 Attributing`) and `KIWI.SIM` (`NZ`, `2027 NotForeign`) are rows of the seed base (rich-seed-outside-development R7), which `TestSeed` writes in Development and the rich seed anywhere. It writes the tax attributes by the rule of R6 ([instrument-tax-attributes.md](instrument-tax-attributes.md) R25). Those extras never reach the command. |
+| R12 | The log names the tenant and counts what was created and what already existed, for example `Demo seed: tenant demo created; instruments 18 created, 0 existing; instruments classified 18, tax year 2026 added 0, already classified 0; reports 6 granted, 0 existing`. "Classified" counts the instruments the run wrote the country and both rows on; "tax year 2026 added" counts the existing ones it added the row of tax year 2026 to; "already classified" counts the existing ones it left unchanged. The three add up to 18 ([demo-catalog-tax-years.md](demo-catalog-tax-years.md) R11). It never logs a connection string or a secret. |
+| R13 | The demo catalog has one definition. It also holds the opening price of each instrument (rich-seed-outside-development R11, §5.1); the command writes no price (R9). `TestSeed` uses the catalog for `demo` and `demo2` in Development and adds its own Development-only extras on top: the disabled `NZD-CASH` row (not classified), and the prices and FX rates of 2026-01-01 to 2026-03-31, with the opening price on the first day. `ACME.SIM` (`US`, `2026 Attributing`, `2027 Attributing`) and `KIWI.SIM` (`NZ`, `2026 NotForeign`, `2027 NotForeign`) are rows of the seed base (rich-seed-outside-development R7), which `TestSeed` writes in Development and the rich seed anywhere. It writes the tax attributes by the rules of R6 ([instrument-tax-attributes.md](instrument-tax-attributes.md) R25). Those extras never reach the command. |
 | R14 | The Development demo tenant keeps reporting currency `NZD`. `DevelopmentIdentitySeeder` creates it first, so R5 means the command does not change it when run locally. Only a database without a `demo` tenant gets `USD`. |
 
 ---
@@ -94,7 +95,7 @@ No new types. The seed uses `Tenant.Create`, `Instrument.Create`, `Instrument.Se
 
 Symbols are stored as in `TestSeed` today. The instrument-price job maps them to EODHD symbols ([instrument-prices.md](instrument-prices.md) §11). Each row also has an opening price, listed in [rich-seed-outside-development.md](rich-seed-outside-development.md) §5.1; this command does not write it.
 
-| Symbol | Name | Quote currency | Issuer country | FIF treatment, tax year 2027 |
+| Symbol | Name | Quote currency | Issuer country | FIF treatment, tax years 2026 and 2027 |
 | --- | --- | --- | --- | --- |
 | VTI | Vanguard Total Stock Market ETF | USD | `US` | `Attributing` |
 | AAPL | Apple Inc. | USD | `US` | `Attributing` |
@@ -115,7 +116,7 @@ Symbols are stored as in `TestSeed` today. The instrument-price job maps them to
 | 6758 | Sony Group | JPY | `JP` | `Attributing` |
 | 9984 | SoftBank Group | JPY | `JP` | `Attributing` |
 
-The tax attributes are those of [instrument-tax-attributes.md](instrument-tax-attributes.md) §5.1, which gives the reasons. The three `ExemptAsxListed` rows carry the note `Assumed from tax year 2026: on 2026-11-27 Inland Revenue's FIF Australian listed share exemption tool showed the exemption for 1 April 2025 to 31 March 2026 only.` An exemption stands for its own tax year only, so for tax year 2028 the three are not classified until a person adds a row.
+The tax attributes are those of [instrument-tax-attributes.md](instrument-tax-attributes.md) §5.1, which gives the reasons. Each instrument has one row for tax year 2026 and one for 2027, with the same treatment. The three `ExemptAsxListed` rows of tax year 2026 carry the note `Checked on 2026-11-27 in Inland Revenue's FIF Australian listed share exemption tool: exempt for 1 April 2025 to 31 March 2026.`; those of tax year 2027 carry `Assumed from tax year 2026: on 2026-11-27 Inland Revenue's FIF Australian listed share exemption tool showed the exemption for 1 April 2025 to 31 March 2026 only.` An exemption stands for its own tax year only, so for tax year 2028 the three are not classified until a person adds a row.
 
 18 symbols fit the EODHD free plan (20 calls a day). No other tenant in production has instruments today. A later tenant that adds symbols outside this list shares the same daily limit.
 
@@ -168,10 +169,10 @@ Prices and rates arrive on their own: the instrument-price job on its next daily
 | Project | Assert |
 | --- | --- |
 | Application.UnitTests (`Hosting/`, next to `HealthCheckCommandTests`) | `--seed-demo` as first argument is detected; any other first argument, or `--seed-demo` later in the list, is not |
-| Infrastructure.IntegrationTests | Empty database after the schema applicator: one run creates tenant `demo` / `Demo Advisory` / `USD`, enabled; 18 active instruments matching §5.1, each with its issuer country and one FIF treatment row for tax year 2027; grants for the six reports of R8 |
+| Infrastructure.IntegrationTests | Empty database after the schema applicator: one run creates tenant `demo` / `Demo Advisory` / `USD`, enabled; 18 active instruments matching §5.1, each with its issuer country and the FIF treatment rows of tax years 2026 and 2027 with the notes of §5.1; grants for the six reports of R8 |
 | Infrastructure.IntegrationTests | Second run creates no rows and leaves every row unchanged |
 | Infrastructure.IntegrationTests | Existing `demo` tenant with reporting currency `NZD`, one catalog instrument disabled and one missing: the run keeps `NZD`, keeps the disabled row disabled, adds the missing row, adds missing grants |
-| Infrastructure.IntegrationTests | An existing demo instrument with no tax attribute gets those of §5.1; one with an issuer country only, or with a FIF treatment row, is left unchanged; the log counts both |
+| Infrastructure.IntegrationTests | An existing demo instrument with no tax attribute gets those of §5.1; a demo tenant classified as an earlier seed wrote it gets the row of tax year 2026 on every instrument, with the id and the note of the row of 2027 unchanged; one with an issuer country only, another row or two rows is left unchanged; the log counts the three cases ([demo-catalog-tax-years.md](demo-catalog-tax-years.md) §10) |
 | Infrastructure.IntegrationTests | A platform-inactive report is not granted; the others are |
 | Infrastructure.IntegrationTests | A second tenant with its own instruments and grants is untouched. No rows appear in users, accounts, transactions, portfolios, `InstrumentPrices` or `FxRates` |
 | Infrastructure.IntegrationTests | A failure after the tenant insert (forced, for example a missing report code) leaves no `demo` tenant behind |
@@ -189,8 +190,8 @@ No new ADR.
 | --- | --- |
 | Caller | Operator, through `webapi --seed-demo`. No automatic caller |
 | Tenant | Code `demo`, Name `Demo Advisory`, reporting `USD` on create; existing tenant never changed |
-| Catalog | The 18 rows in §5.1, all active, NZD and JPY rows included, classified for tax year 2027. An existing instrument is classified only when it has no tax attribute |
-| Reports | `customer-transactions`, `adviser-balances`, `bank-reconciliation` |
+| Catalog | The 18 rows in §5.1, all active, NZD and JPY rows included, classified for tax years 2026 and 2027. An existing instrument is classified when it has no tax attribute, gets the row of 2026 when it is exactly as a seed wrote it before, and is otherwise left unchanged |
+| Reports | The six of R8: `customer-transactions`, `adviser-balances`, `bank-reconciliation`, `customer-fif`, `customer-income-summary`, `customer-performance` |
 | Writes | Tenant, instruments and their tax attributes, grants only. One transaction |
 | Scripts / policy | None |
 
@@ -225,3 +226,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [rich-demo-seed.md](rich-demo-seed.md) | §2 Out: a pointer to the rich seed for people and ledger data in Development |
 | 2026-12-04 | [rich-seed-outside-development.md](rich-seed-outside-development.md) | §2 Out, R5: the rich seed adds people and client money accounts in any environment. R13, §5.1: the opening prices in the catalog; the simulated instruments as rows of the seed base |
 | 2026-12-06 | [performance-report.md](performance-report.md) | §1, R8, R12, §10: the seed also grants `customer-performance`; six grants |
+| 2026-12-07 | [demo-catalog-tax-years.md](demo-catalog-tax-years.md) | §1, §2, R6, R12, R13, §5.1, §10, §11 (Catalog; Reports corrected to the six grants of R8): tax years 2026 and 2027, and the row of 2026 added to an instrument as an earlier seed wrote it |

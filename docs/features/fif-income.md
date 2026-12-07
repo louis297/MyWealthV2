@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-28
-last_updated: 2026-12-01
+last_updated: 2026-12-07
 related:
   - ../roadmaps/fif-roadmap.md
   - ../future-plans.md
@@ -532,7 +532,7 @@ No change to `TestSeed`, the demo seed, AppHost or the VPS. The functional tests
 What the stored history must cover is what the tax year read needs (tax-year-events §9.1), and nothing more:
 
 - A tax holding is computed only when its opening and its closing are valued. In Development the floor date is 2026-01-01, so tax year 2026 has no opening price: an attributing tax holding held on 31 March 2025 is `HoldingIncomplete` there, and the totals are `null`. Tax year 2027 is the first with both prices, readable from 2 April 2027.
-- In the demo tenant the catalog is classified from tax year 2027 (demo-tenant-seed). An earlier tax year lists every tax holding as `NotClassified`.
+- In the demo tenant the catalog is classified for tax years 2026 and 2027 (demo-tenant-seed, [demo-catalog-tax-years.md](demo-catalog-tax-years.md)). An earlier tax year lists every tax holding as `NotClassified`.
 - The rate has a value for every tax year that can be read (R7). Unlike the threshold, no row has to be added before tax year 2027 is read.
 
 ---
@@ -691,3 +691,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [period-close.md](period-close.md) | "Still open": period close exists; the printed statement about a later run is unchanged until its follow-up. No rule changed |
 | 2026-11-30 | [closed-tax-year.md](closed-tax-year.md) | R27: for a closed tax year only a price or a rate, a classification and a reopening change the answer. "Still open" |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R27: for a closed tax year only a classification and a reopening change the answer |
+| 2026-12-07 | [demo-catalog-tax-years.md](demo-catalog-tax-years.md) | §9.1: the demo catalog is classified for tax years 2026 and 2027 |

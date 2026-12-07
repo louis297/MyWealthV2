@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-28
-last_updated: 2026-12-01
+last_updated: 2026-12-07
 related:
   - ../roadmaps/fif-roadmap.md
   - ../roadmaps/custodial-roadmap.md
@@ -430,7 +430,7 @@ What the stored history must cover is wider than for the tax year read (tax-year
 - A purchase from an NZD Account needs no rate, however old it is.
 - A purchase from an Account in another currency, an arrival and a correction of an Instrument quoted in another currency need the rate row of their date. `MarketDataHistory:FloorDate` must be on or before the earliest such date of the Customer, less the 4 days of the age limit; otherwise the tax cost is unknown from that event on (`NoRate`) and the test is incomplete.
 - In Development the floor date is 2026-01-01. A Customer who bought foreign shares from a USD Account before 2026 has no complete test there.
-- In the demo tenant the catalog is classified from tax year 2027 (demo-tenant-seed), and the threshold has a value up to tax year 2026 (R15). No tax year gives a complete test there until the row for 2027 is added.
+- In the demo tenant the catalog is classified for tax years 2026 and 2027 (demo-tenant-seed, [demo-catalog-tax-years.md](demo-catalog-tax-years.md)), and the threshold has a value up to tax year 2026 (R15). Tax year 2026, the last year the threshold has a value for, can give a complete test there; no later tax year can until the row for 2027 is added.
 
 ---
 
@@ -576,3 +576,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [period-close.md](period-close.md) | "Still open": period close exists; the printed statement about a later run is unchanged until its follow-up. No rule changed |
 | 2026-11-30 | [closed-tax-year.md](closed-tax-year.md) | R26: for a closed tax year only a price or a rate, a classification and a reopening change the answer. "Still open" |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R26: for a closed tax year only a classification and a reopening change the answer |
+| 2026-12-07 | [demo-catalog-tax-years.md](demo-catalog-tax-years.md) | §9.1: the demo catalog is classified for tax year 2026, so a test of tax year 2026 can be complete in the demo tenant |

@@ -1,6 +1,6 @@
 ---
 title: Tax years of the demo catalog
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-07
@@ -26,7 +26,7 @@ related:
 
 The seeds classify the demo catalog and the two simulated instruments for tax year 2026 as well as for tax year 2027. It is the fix of gap 2 of [known-issues/development-seed-gaps.md](../known-issues/development-seed-gaps.md). It changes what `DemoCatalog`, the demo seed, `TestSeed` and the seed base write, and nothing else: no rule of the tax attributes, no script, no route, no policy and no page.
 
-**Status is `review`.** The direction was decided on 2026-12-06 (the known issue, "Decided fix"). What this spec adds to that decision is listed under "Points to confirm" in §11: seven points, the first of which decides whether the fix reaches a database that exists. It is not a build contract, and no rule of another doc changes until it is accepted (§12).
+**Status is `accepted` (2026-12-07).** The direction was decided on 2026-12-06 (the known issue, "Decided fix"). The seven points this spec adds to that decision were confirmed on 2026-12-07, every one as recommended, and are written into the rules (§11, "Points confirmed"). The changes to the docs listed in §12 were made when it was accepted, except those that change with the code. It is a build contract.
 
 ---
 
@@ -237,7 +237,7 @@ No functional test of a report: the functional tests write their own instruments
 
 ## 11. Locked in this spec
 
-No new ADR. Nothing here is locked until the spec is accepted; the table is what acceptance would lock.
+No new ADR.
 
 | Item | Lock |
 | --- | --- |
@@ -249,11 +249,11 @@ No new ADR. Nothing here is locked until the spec is accepted; the table is what
 | Reach | The demo seed and `TestSeed` on every run; the seed base only before the rich seed's marker |
 | Scripts / policy / routes | None |
 
-### Points to confirm
+### Points confirmed
 
 Decided on 2026-12-06 and not open: the seeds also write a row for tax year 2026, with the same issuer country and treatment as the row of 2027 (R1). For `BHP`, `CBA` and `WOW` tax year 2026 is the year Inland Revenue's tool confirmed, so the row is not an assumption.
 
-The seven points below are what this spec adds to that decision. Each states the recommendation, written into the rules above, and the alternative.
+The seven points below are what this spec adds to that decision. Each states the recommendation, written into the rules above, and the alternative. All seven were confirmed as recommended on 2026-12-07.
 
 1. **A seed adds the row of 2026 to an existing instrument that is exactly as a seed wrote it before** (R5). Recommended: without it the fix reaches only a new database. The VPS demo tenant and every Development database that exists are classified already, so under the rule of today (instrument-tax-attributes R24) a seed would leave them as they are; fif-report point 18 said so when it named this fix as its alternative. The test is exact on purpose: a seed completes a statement only when it can tell that a seed made it. Alternative A: no rule for an existing instrument; a developer recreates the local database and a person adds 18 rows on the VPS in the Back Office. Alternative B: add the row to every instrument that has the country of §5.1 and no row of tax year 2026, which also writes on an instrument a person classified from 2027 on purpose.
 2. **Two rows on every instrument, also where the row of 2027 adds nothing** (R1, §5.1). Recommended: it is the decision as worded, R5 only ever adds a row, and a new instrument ends with the same rows as a completed one. Alternative: for `Attributing` and `NotForeign` one row, for tax year 2026, which stands for the later years; R5 would then have to remove or move the row of 2027 on an existing instrument.
@@ -283,7 +283,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc changes in place when this spec is accepted, except the known issue, [deployment.md](../deployment.md) and the "landed" marks, which change with the code.
+Each doc was changed in place when this spec was accepted (2026-12-07), except the known issue, [deployment.md](../deployment.md) and the "landed" marks, which change with the code.
 
 | Doc | Change |
 | --- | --- |

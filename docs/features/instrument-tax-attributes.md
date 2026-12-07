@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-27
-last_updated: 2026-11-28
+last_updated: 2026-12-07
 related:
   - ../roadmaps/fif-roadmap.md
   - ../future-plans.md
@@ -24,6 +24,7 @@ related:
   - ../database-design.md
   - ../api-design.md
   - ../glossary.md
+  - demo-catalog-tax-years.md
 ---
 
 # Tax attributes of an Instrument
@@ -67,9 +68,9 @@ The rule that distinguishes this slice: a classification is a person's statement
 
 ### 1.1 Worked example: the demo catalog
 
-Roadmap T12 asks for a worked example before the spec. This is the demo catalog classified by hand for tax year 2027 (1 April 2026 to 31 March 2027). 2027 is the first tax year the Development price history can open: its opening value needs the close of 31 March 2026, and the history floor date is 2026-01-01.
+Roadmap T12 asks for a worked example before the spec. This is the demo catalog classified by hand for tax years 2026 (1 April 2025 to 31 March 2026) and 2027 (1 April 2026 to 31 March 2027), with the same treatment in both ([demo-catalog-tax-years.md](demo-catalog-tax-years.md) R1). Tax year 2026 is the earliest one a seed writes a Transaction in, and the only one a report can be asked for until 2 April 2027; 2027 is the first tax year the Development price history can open, since its opening value needs the close of 31 March 2026 and the history floor date is 2026-01-01.
 
-| Symbol | Issuer | `issuerCountry` | Treatment for 2027 | Why |
+| Symbol | Issuer | `issuerCountry` | Treatment for 2026 and 2027 | Why |
 | --- | --- | --- | --- | --- |
 | VTI | Vanguard Total Stock Market ETF | `US` | `Attributing` | A United States fund. A foreign unit trust is treated as a foreign company (S1 p.25) |
 | AAPL | Apple Inc. | `US` | `Attributing` | A foreign company, ordinary shares, no exemption |
@@ -77,7 +78,7 @@ Roadmap T12 asks for a worked example before the spec. This is the demo catalog 
 | AIA | Auckland International Airport | `NZ` | `NotForeign` | Resident in New Zealand, so not a foreign company (S1 p.24) |
 | FPH | Fisher & Paykel Healthcare | `NZ` | `NotForeign` | As AIA |
 | MEL | Meridian Energy | `NZ` | `NotForeign` | As AIA |
-| BHP | BHP Group | `AU` | `ExemptAsxListed` | Australian resident and on the official list of ASX (S1 p.7). Inland Revenue's tool, run by a person on 2026-11-27, showed the exemption for 1 April 2025 to 31 March 2026 (tax year 2026) only; 2027 is assumed from it (§11 point 9) |
+| BHP | BHP Group | `AU` | `ExemptAsxListed` | Australian resident and on the official list of ASX (S1 p.7). Inland Revenue's tool, run by a person on 2026-11-27, showed the exemption for 1 April 2025 to 31 March 2026 (tax year 2026) only. 2026 is checked; 2027 is assumed from it (§11 point 9) |
 | CBA | Commonwealth Bank of Australia | `AU` | `ExemptAsxListed` | As BHP |
 | WOW | Woolworths Group | `AU` | `ExemptAsxListed` | As BHP |
 | SAP | SAP SE | `DE` | `Attributing` | As AAPL |
@@ -90,12 +91,15 @@ Roadmap T12 asks for a worked example before the spec. This is the demo catalog 
 | 6758 | Sony Group | `JP` | `Attributing` | As AAPL |
 | 9984 | SoftBank Group | `JP` | `Attributing` | As AAPL |
 
-The countries come from general knowledge of each company. They were not checked against a company register; a person read the table and confirmed it on 2026-11-27 (§11 point 9). The same person ran Inland Revenue's tool for BHP, CBA and WOW on 2026-11-27. It showed each exempt for 1 April 2025 to 31 March 2026, which is tax year 2026, and gave no answer for tax year 2027. The seed still writes `ExemptAsxListed` for 2027, with a note that says it is assumed from 2026 (§5.1).
+The countries come from general knowledge of each company. They were not checked against a company register; a person read the table and confirmed it on 2026-11-27 (§11 point 9). The same person ran Inland Revenue's tool for BHP, CBA and WOW on 2026-11-27. It showed each exempt for 1 April 2025 to 31 March 2026, which is tax year 2026, and gave no answer for tax year 2027. The seed writes `ExemptAsxListed` for 2026 with a note that says a person checked it, and for 2027 with a note that says it is assumed from 2026 (§5.1).
 
-What the rows mean for other tax years (R10, R11):
+What the rows mean for other tax years (R10, R11). The first three lines are the rows the seeds write; the others are examples of R10 and R11:
 
 | Rows of the Instrument | 2026 | 2027 | 2028 | 2029 |
 | --- | --- | --- | --- | --- |
+| AAPL as seeded: `2026 Attributing`, `2027 Attributing` | `Attributing` | `Attributing` | `Attributing` | `Attributing` |
+| MEL as seeded: `2026 NotForeign`, `2027 NotForeign` | `NotForeign` | `NotForeign` | `NotForeign` | `NotForeign` |
+| BHP as seeded: `2026 ExemptAsxListed`, `2027 ExemptAsxListed` | `ExemptAsxListed` | `ExemptAsxListed` | not classified | not classified |
 | AAPL: `2027 Attributing` | not classified | `Attributing` | `Attributing` | `Attributing` |
 | BHP: `2027 ExemptAsxListed` | not classified | `ExemptAsxListed` | not classified | not classified |
 | BHP after a person checks 2028 too: `2027 ExemptAsxListed`, `2028 ExemptAsxListed` | not classified | `ExemptAsxListed` | `ExemptAsxListed` | not classified |
@@ -218,8 +222,8 @@ The threshold test counts a holding by its treatment for the tax year tested, wh
 
 | ID | Rule |
 | --- | --- |
-| R24 | **Demo catalog.** `DemoCatalog` gains the issuer country and one row for tax year 2027 for each of its 18 instruments, as §5.1 lists them. The demo seed writes them on an instrument it creates. On a demo catalog instrument that already exists it writes them only when the instrument has no tax attribute at all: no issuer country and no row. An instrument with either is left unchanged. This amends demo-tenant-seed R6, which today leaves an existing instrument untouched. The log line of demo-tenant-seed R12 gains the count: `instruments classified 18, already classified 0`. |
-| R25 | **`TestSeed`.** `TestSeed` writes the same for `demo` and `demo2`, by the same rule. Of its Development-only extras, `ACME.SIM` gets `US` and `2027 Attributing`, `KIWI.SIM` gets `NZ` and `2027 NotForeign`, and the disabled `NZD-CASH` gets nothing and stays not classified. The two simulated issuers do not exist; their attributes are fixtures so that a Custodial account in Development holds a classified Instrument of each kind. |
+| R24 | **Demo catalog.** `DemoCatalog` holds the issuer country and two rows, for tax years 2026 and 2027, for each of its 18 instruments, as §5.1 lists them ([demo-catalog-tax-years.md](demo-catalog-tax-years.md) R1 to R3). The demo seed writes them on an instrument it creates. On a demo catalog instrument that already exists it applies three cases ([demo-catalog-tax-years.md](demo-catalog-tax-years.md) R4 to R6): with no tax attribute at all (no issuer country and no row) it writes the country and both rows; with exactly what a seed wrote before (the country of §5.1 and one row, for tax year 2027, with the treatment and the note of §5.1) it adds the row of tax year 2026 and leaves the row of 2027 unchanged; anything else is left unchanged. This amends demo-tenant-seed R6, which otherwise leaves an existing instrument untouched. The log line of demo-tenant-seed R12 gains the counts: `instruments classified 18, tax year 2026 added 0, already classified 0`. |
+| R25 | **`TestSeed`.** `TestSeed` writes the same for `demo` and `demo2`, by the same rules. Of its Development-only extras, `ACME.SIM` gets `US` with `2026 Attributing` and `2027 Attributing`, `KIWI.SIM` gets `NZ` with `2026 NotForeign` and `2027 NotForeign`, and the disabled `NZD-CASH` gets nothing and stays not classified. The two simulated issuers do not exist; their attributes are fixtures so that a Custodial account in Development holds a classified Instrument of each kind. |
 
 ### 4.8 What the attributes mean for later items
 
@@ -280,20 +284,20 @@ Domain events: none.
 
 ### 5.1 Demo catalog tax attributes
 
-Every row is for tax year 2027. The table is that of §1.1 without the reasons.
+Each instrument has two rows, for tax years 2026 and 2027, with the same treatment ([demo-catalog-tax-years.md](demo-catalog-tax-years.md) §5.1). The table is that of §1.1 without the reasons.
 
-| Symbol | `issuerCountry` | Treatment | Note |
-| --- | --- | --- | --- |
-| VTI, AAPL, MSFT | `US` | `Attributing` | — |
-| AIA, FPH, MEL | `NZ` | `NotForeign` | — |
-| BHP, CBA, WOW | `AU` | `ExemptAsxListed` | `Assumed from tax year 2026: on 2026-11-27 Inland Revenue's FIF Australian listed share exemption tool showed the exemption for 1 April 2025 to 31 March 2026 only.` (§11 point 9) |
-| SAP | `DE` | `Attributing` | — |
-| AIR | `NL` | `Attributing` | — |
-| OR | `FR` | `Attributing` | — |
-| SHEL, HSBA, ULVR | `GB` | `Attributing` | — |
-| 7203, 6758, 9984 | `JP` | `Attributing` | — |
+| Symbol | `issuerCountry` | Treatment, tax years 2026 and 2027 | Note, 2026 | Note, 2027 |
+| --- | --- | --- | --- | --- |
+| VTI, AAPL, MSFT | `US` | `Attributing` | — | — |
+| AIA, FPH, MEL | `NZ` | `NotForeign` | — | — |
+| BHP, CBA, WOW | `AU` | `ExemptAsxListed` | `Checked on 2026-11-27 in Inland Revenue's FIF Australian listed share exemption tool: exempt for 1 April 2025 to 31 March 2026.` | `Assumed from tax year 2026: on 2026-11-27 Inland Revenue's FIF Australian listed share exemption tool showed the exemption for 1 April 2025 to 31 March 2026 only.` (§11 point 9) |
+| SAP | `DE` | `Attributing` | — | — |
+| AIR | `NL` | `Attributing` | — | — |
+| OR | `FR` | `Attributing` | — | — |
+| SHEL, HSBA, ULVR | `GB` | `Attributing` | — | — |
+| 7203, 6758, 9984 | `JP` | `Attributing` | — | — |
 
-The three ASX rows stand for tax year 2027 only (R10). For tax year 2028 the three Instruments are not classified until a person checks them again and adds a row. That is the rule working, not a gap in the seed. The 2027 rows are an assumption until the tool answers for that year; a person replaces their note, or the row, through the Back Office once it does.
+Of the six ASX rows, the three of tax year 2026 are checked: Inland Revenue's tool confirmed that year. The three of tax year 2027 are an assumption until the tool answers for that year; a person replaces their note, or the row, through the Back Office once it does. Each ASX row stands for its own tax year only (R10). For tax year 2028 the three Instruments are not classified until a person checks them again and adds a row. That is the rule working, not a gap in the seed.
 
 ---
 
@@ -472,7 +476,7 @@ Adviser Portal and Customer Portal: no change. Neither has an Instruments page, 
 | Domain.UnitTests | `Countries`: `NZ`, `AU`, `US`, `GB`, `DE`, `FR`, `NL` and `JP` are known; `UK`, `XX` and a lower-case code are not; every code is two upper-case letters and appears once; every entry has a name. `Instrument.SetTaxAttributes`: the country alone; rows with a country; every refusal of R9 and R12; a second call replaces, updates and removes rows by tax year; a row carries the Instrument's `TenantId`; no domain event. `Instrument.FifTreatmentFor`: every line of the second table of §1.1; a year before the first row; an exemption row ends what stood before it (R11); `ExemptOther` stands for one year |
 | Application.FunctionalTests (`Instruments/`) | `PUT /instruments/{id}/tax-attributes`: no Bearer → 401 not 302; Adviser → 403; Customer → 403; TenantAdmin and SystemAdmin → 204 and the item shows the country and the rows sorted by tax year; every 400 of §8.2; a tax year above the server's year plus 1; missing and stale `rowVersion`; the `rowVersion` moves when only a row changed; a disabled Instrument is accepted; the empty body of §8.1 clears everything. `POST /instruments` creates an Instrument with `issuerCountry` `null` and no rows; `PUT /instruments/{id}` with `issuerCountry` → 400, and a rename keeps the tax attributes. The Adviser reads both fields on the list and the item. `GET /countries`: 401 without Bearer; every role gets the list sorted by name. Two-tenant fixture: a TenantAdmin's PUT on another tenant's Instrument → 404 and nothing changes; a SystemAdmin's PUT on it → 204; the list of one tenant never shows another tenant's rows |
 | Infrastructure.IntegrationTests (`AppliedSchema/InstrumentsTaxAttributesSchemaTests.cs`) | `IssuerCountry` is nullable and refuses `nz` and `NZL`; a second row for one `(InstrumentId, TaxYear)` is refused; `Treatment` 0 and 6 are refused; `Treatment` 3 with no note is refused; a row whose `TenantId` is not its Instrument's is refused; existing Instruments have no country and no row after the script |
-| Infrastructure.IntegrationTests (the demo seed and `TestSeed` tests) | A new demo tenant gets the 18 instruments with the attributes of §5.1. An existing demo instrument with no tax attribute gets them; one with a country only, or with a row, is left unchanged; a second run changes nothing. `TestSeed`: `ACME.SIM` and `KIWI.SIM` as R25, `NZD-CASH` not classified. No instrument of another tenant is touched |
+| Infrastructure.IntegrationTests (the demo seed and `TestSeed` tests) | A new demo tenant gets the 18 instruments with the attributes of §5.1, two rows each. An existing demo instrument with no tax attribute gets them; one with only the row an earlier seed wrote gets the row of tax year 2026; one with a country only, another row or other rows is left unchanged; a second run changes nothing ([demo-catalog-tax-years.md](demo-catalog-tax-years.md) §10). `TestSeed`: `ACME.SIM` and `KIWI.SIM` as R25, `NZD-CASH` not classified. No instrument of another tenant is touched |
 | Back Office (component tests) | BO-I9 to BO-I12 |
 
 All of `Infrastructure.IntegrationTests` runs for this slice, because it adds a script.
@@ -493,7 +497,7 @@ No new ADR. [ADR 0010](../adr/0010-instrument-catalog.md) stays as written: the 
 | Reads | `issuerCountry` and `fifTreatments` on the instrument item; `GET /countries` |
 | Behaviour | Nothing reads the attributes in this slice. Later items ask `Instrument.FifTreatmentFor(taxYear)` |
 | Dividends | The tax source of a dividend is not checked against the issuer country |
-| Seeds | The demo catalog classified for tax year 2027; an existing demo instrument is classified only when it has no tax attribute |
+| Seeds | The demo catalog classified for tax years 2026 and 2027; an existing demo instrument is classified when it has no tax attribute, gets the row of 2026 when it is exactly as a seed wrote it before, and is otherwise left unchanged ([demo-catalog-tax-years.md](demo-catalog-tax-years.md)) |
 | Script | `0061_instrument_tax_attributes.sql` |
 | Permissions, problem codes, events, jobs, ports, settings | None added |
 
@@ -509,8 +513,8 @@ Each point states the recommendation, written into the rules above, and the alte
 6. **The country and the treatments must agree, as a 400** (R12). Recommended: the three rules follow from the definitions (a foreign company is one not resident in New Zealand; the ASX exemption needs an Australian resident), so a body that breaks one is a typing error, and a tax figure built on it would be wrong without a sign. Alternative: store what is sent and let the report flag it.
 7. **The tax source of a dividend is not checked against the issuer country** (R23). Recommended: a dividend records what a payer did, and on an External account every number is the caller's (external-income R4); the feed cannot be refused; existing dividends may already disagree; and the country may not be set. The tax report is where the two statements meet, so TR2 decides whether a disagreement is a flag. Alternative A: 400 on hand entry when the Instrument has a country that disagrees. Alternative B: a warning on the two entry forms of the Adviser Portal.
 8. **`GET /countries` for any authenticated caller** (R6). Recommended: the Back Office picker needs the names, the Back Office does not reference Domain, and the later report pages in the portals will need the same names. Alternative: no route; the Back Office takes the two letters in a text field and shows no name.
-9. **The demo classification of §1.1 and §5.1, for tax year 2027, after a person has checked it.** Recommended: accept the table once a person has looked up BHP, CBA and WOW in Inland Revenue's tool and has read the fifteen countries. The tool refused automated reads on 2026-11-27 (§14). Result, 2026-11-27: a person ran the tool by hand, and it showed the exemption for 1 April 2025 to 31 March 2026 only, which is tax year 2026. It gave no answer for the year that began on 1 April 2026. The three rows stay `ExemptAsxListed` for 2027, and their note says that they are assumed from 2026. Alternative: seed the three as not classified and classify them by hand in the Back Office.
-10. **The seeds classify an existing demo instrument that has no tax attribute** (R24). Recommended: the production demo tenant already has its 18 instruments, so a seed that only classifies what it creates would classify nothing there. The seed still never overwrites a statement a person made. Alternative: keep demo-tenant-seed R6 as it is and classify the production demo tenant by hand.
+9. **The demo classification of §1.1 and §5.1, for tax year 2027, after a person has checked it.** Recommended: accept the table once a person has looked up BHP, CBA and WOW in Inland Revenue's tool and has read the fifteen countries. The tool refused automated reads on 2026-11-27 (§14). Result, 2026-11-27: a person ran the tool by hand, and it showed the exemption for 1 April 2025 to 31 March 2026 only, which is tax year 2026. It gave no answer for the year that began on 1 April 2026. The three rows stay `ExemptAsxListed` for 2027, and their note says that they are assumed from 2026. Since [demo-catalog-tax-years.md](demo-catalog-tax-years.md) (2026-12-07) the seeds also write the checked year, 2026, with a note that says a person checked it. Alternative: seed the three as not classified and classify them by hand in the Back Office.
+10. **The seeds classify an existing demo instrument that has no tax attribute** (R24). Recommended: the production demo tenant already has its 18 instruments, so a seed that only classifies what it creates would classify nothing there. The seed still never overwrites a statement a person made. Since [demo-catalog-tax-years.md](demo-catalog-tax-years.md) (2026-12-07) a seed also adds the row of tax year 2026 to an instrument that is exactly as a seed wrote it before. Alternative: keep demo-tenant-seed R6 as it is and classify the production demo tenant by hand.
 11. **A tax year from 2008 to the server's calendar year plus 1** (R9). Recommended: bounds that catch a typing error without a clock rule in the schema. On 2026-11-27 the tax year in progress is 2027, so the upper bound allows it. Alternative: no upper bound, so that a treatment can be entered for a year that has not begun.
 12. **No domain event and no history of earlier classifications** (R20, §2 Out). Recommended: nothing subscribes, and a report keeps what it used (R28), so the question "what was this Instrument classified as when the report ran" is answered by the report. The audit columns say who wrote a row last. Alternative: an `InstrumentTaxAttributesChanged` event, or rows that are closed and never updated.
 13. **No portal page; a TenantAdmin classifies through the API** (§2 Out, §9). Recommended: the Adviser Portal has no Instruments page at all, and the first one is a slice of its own. Until then the person who classifies in practice is a SystemAdmin in the Back Office, as for a rename today. Alternative: an Instruments page in the Adviser Portal for the TenantAdmin in this slice.
@@ -587,3 +591,13 @@ Read on 2026-11-27. Codes are those of [fif-roadmap.md](../roadmaps/fif-roadmap.
 What follows from the two refusals: the meaning of each value in §4.3 is quoted from the guide, which is Inland Revenue's summary of the Act and not the Act. No rule of this slice computes anything from those meanings; they tell the classifier what a value states. The three ASX rows of the demo catalog are checked for tax year 2026 and assumed for 2027 (§11 point 9).
 
 ISO 3166-1 is the standard of the International Organization for Standardization for country codes. The list of R6 is taken from it when the slice is built; it was not read for this spec.
+
+---
+
+## History
+
+Earlier changes to this spec since its acceptance are in git.
+
+| Date | Spec | Rules touched |
+| --- | --- | --- |
+| 2026-12-07 | [demo-catalog-tax-years.md](demo-catalog-tax-years.md) | R24, R25, §1.1, §5.1, §10, §11 (lock row "Seeds", points 9 and 10) |

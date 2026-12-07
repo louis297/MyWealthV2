@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-28
-last_updated: 2026-12-02
+last_updated: 2026-12-07
 related:
   - ../roadmaps/fif-roadmap.md
   - ../future-plans.md
@@ -527,7 +527,7 @@ What a summary can be complete for, which the report does not check:
 
 - It needs no price, so the missing NZX and Tokyo prices do not matter ([known issue](../known-issues/eodhd-nz-jp-coverage.md)).
 - A payment on an Account that is not in NZD needs a stored rate of its day. The history floor date decides how far back rates go (market-data-history R1); in Development it is 2026-01-01, so a USD payment of 2025 has no rate and the summary of tax year 2026 is incomplete for it.
-- In the demo tenant the catalog is classified from tax year 2027. A summary of tax year 2026 lists every dividend under "Not classified" and is incomplete; its sums are there. A person can add a row for tax year 2026 to an Instrument in the Back Office.
+- In the demo tenant the catalog is classified for tax years 2026 and 2027 ([demo-catalog-tax-years.md](demo-catalog-tax-years.md)). A summary of tax year 2026 no longer lists a dividend of a seeded instrument under "Not classified". An instrument a person left without a row for tax year 2026 still is, and a person can add the row in the Back Office.
 - Tax year 2026 is the only one that can be asked for until 2 April 2027.
 
 The functional tests write their own Instruments, rates and Transactions and depend on none of this.
@@ -603,7 +603,7 @@ Confirmed on 2026-11-28, every one as recommended. Each point states the choice,
 17. **No box of a return is named** (R33). Recommended: the question and box numbers of the IR3 change from year to year, and naming one says where a figure goes, which is advice. The sentences name the return and the form, not a box. Alternative: print "Question 13", "Question 14" and "Question 17" beside the groups.
 18. **The FIF report keeps its own sums** (§2 Out). Recommended: it is accepted and landed, and its section 7 covers attributing and not classified holdings only. The two reports add up the same events, so they agree by construction. Alternative: `CustomerFifReport` reads its sums from `income`, a refactor of landed code.
 19. **One tax year form for two reports** (R34, R35). Recommended: the parameters are the same, and the form already exists in both portals. Alternative: a form of its own, in case the two reports later differ.
-20. **The demo seed grants the report and adds no demo data** (R36, §9.1). Recommended: as fif-report point 18. The cost: in the demo tenant a summary of tax year 2026 is incomplete, because the catalog is classified from tax year 2027. Alternative: the seeds also classify the demo catalog for tax year 2026, which changes instrument-tax-attributes R24.
+20. **The demo seed grants the report and adds no demo data** (R36, §9.1). Recommended: as fif-report point 18. The cost: in the demo tenant a summary of tax year 2026 is incomplete, because the catalog is classified from tax year 2027. Alternative: the seeds also classify the demo catalog for tax year 2026, which changes instrument-tax-attributes R24. This alternative was taken later by [demo-catalog-tax-years.md](demo-catalog-tax-years.md) (accepted 2026-12-07).
 
 ### Found while writing
 
@@ -698,3 +698,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [closed-tax-year.md](closed-tax-year.md) | R21: a later request can differ, by its R7 for a closed tax year. R24: the header line. R25: the two forms of statement 8 and their source. "Still open" |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R21: a rate added later no longer makes a closed tax year differ. R25: the closed form of statement 8 no longer names a rate |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R3: a `Fee` Transaction gives no item (note) |
+| 2026-12-07 | [demo-catalog-tax-years.md](demo-catalog-tax-years.md) | §9.1: the demo catalog is classified for tax years 2026 and 2027. Point 20: its alternative was taken |
