@@ -74,9 +74,11 @@ public static class DemoCatalog
 
     /// <summary>
     /// Demo-catalog-tax-years R4 to R8 (instrument-tax-attributes R24, R25): classifies an instrument of a seed's own
-    /// list for tax years 2026 and 2027. An instrument with no tax attribute gets the issuer country and both rows;
-    /// any other is left unchanged. Writes through <see cref="Instrument.SetTaxAttributes"/>; a row it adds gets
-    /// <paramref name="createdBy"/>.
+    /// list for tax years 2026 and 2027. An instrument with no tax attribute gets the issuer country and both rows (R4).
+    /// One whose tax attributes are exactly what a seed wrote before, the country and one row of tax year 2027 with the
+    /// treatment and the note given here, gets the row of 2026 and keeps its row of 2027 (R5). Any other is left
+    /// unchanged (R6). Writes through <see cref="Instrument.SetTaxAttributes"/>; a row it adds gets
+    /// <paramref name="createdBy"/> (R8).
     /// </summary>
     public static DemoClassification Classify(
         Instrument instrument,
@@ -87,13 +89,22 @@ public static class DemoCatalog
         int latestTaxYear,
         string createdBy)
     {
-        if (instrument.IssuerCountry is not null || instrument.FifTreatments.Count > 0)
+        if (instrument.IssuerCountry is null && instrument.FifTreatments.Count == 0)
         {
-            return DemoClassification.AlreadyClassified;
+            Write(instrument, issuerCountry, treatment, firstYearNote, note, latestTaxYear, createdBy);
+            return DemoClassification.Classified;
         }
 
-        Write(instrument, issuerCountry, treatment, firstYearNote, note, latestTaxYear, createdBy);
-        return DemoClassification.Classified;
+        if (instrument.IssuerCountry == issuerCountry
+            && instrument.FifTreatments is [{ TaxYear: TaxYear } row]
+            && row.Treatment == treatment
+            && row.Note == note)
+        {
+            Write(instrument, issuerCountry, treatment, firstYearNote, note, latestTaxYear, createdBy);
+            return DemoClassification.TaxYear2026Added;
+        }
+
+        return DemoClassification.AlreadyClassified;
     }
 
     private static void Write(

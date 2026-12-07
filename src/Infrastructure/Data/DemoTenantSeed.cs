@@ -12,7 +12,8 @@ namespace MyWealthV2.Infrastructure.Data;
 /// <summary>
 /// The demo seed (demo-tenant-seed R4–R12): creates the demo tenant, its demo catalog and its
 /// report grants when missing. Never changes an existing row, except that it classifies a demo catalog instrument
-/// with no tax attribute (instrument-tax-attributes R24). One transaction per run.
+/// with no tax attribute and adds the row of tax year 2026 to one as an earlier seed wrote it (instrument-tax-attributes
+/// R24, demo-catalog-tax-years R4 to R6). One transaction per run.
 /// The caller reloads the currency catalog first.
 /// </summary>
 public static class DemoTenantSeed
@@ -45,12 +46,13 @@ public static class DemoTenantSeed
         }, cancellationToken);
 
         logger.LogInformation(
-            "Demo seed: tenant {TenantCode} {TenantOutcome}; instruments {InstrumentsCreated} created, {InstrumentsExisting} existing; instruments classified {InstrumentsClassified}, already classified {InstrumentsAlreadyClassified}; reports {ReportsGranted} granted, {ReportsExisting} existing",
+            "Demo seed: tenant {TenantCode} {TenantOutcome}; instruments {InstrumentsCreated} created, {InstrumentsExisting} existing; instruments classified {InstrumentsClassified}, tax year 2026 added {InstrumentsTaxYear2026Added}, already classified {InstrumentsAlreadyClassified}; reports {ReportsGranted} granted, {ReportsExisting} existing",
             DemoCatalog.TenantCode,
             summary.TenantCreated ? "created" : "existing",
             summary.InstrumentsCreated,
             summary.InstrumentsExisting,
             summary.InstrumentsClassified,
+            summary.InstrumentsTaxYear2026Added,
             summary.InstrumentsAlreadyClassified,
             summary.ReportsGranted,
             summary.ReportsExisting);
@@ -92,6 +94,7 @@ public static class DemoTenantSeed
             .ToDictionary(row => row.Symbol, StringComparer.OrdinalIgnoreCase);
         var instrumentsCreated = 0;
         var instrumentsClassified = 0;
+        var instrumentsTaxYear2026Added = 0;
         foreach (var item in DemoCatalog.Instruments)
         {
             if (!existing.TryGetValue(item.Symbol, out var instrument))
@@ -102,12 +105,16 @@ public static class DemoTenantSeed
                 instrumentsCreated++;
             }
 
-            // Instrument-tax-attributes R24, demo-catalog-tax-years R4 to R6.
-            if (DemoCatalog.Classify(
-                    instrument, item.IssuerCountry, item.Treatment, item.FirstYearNote, item.Note, latestTaxYear, CreatedBy)
-                == DemoClassification.Classified)
+            // Instrument-tax-attributes R24, demo-catalog-tax-years R4 to R6, R11.
+            switch (DemoCatalog.Classify(
+                        instrument, item.IssuerCountry, item.Treatment, item.FirstYearNote, item.Note, latestTaxYear, CreatedBy))
             {
-                instrumentsClassified++;
+                case DemoClassification.Classified:
+                    instrumentsClassified++;
+                    break;
+                case DemoClassification.TaxYear2026Added:
+                    instrumentsTaxYear2026Added++;
+                    break;
             }
         }
 
@@ -150,7 +157,8 @@ public static class DemoTenantSeed
             instrumentsCreated,
             DemoCatalog.Instruments.Count - instrumentsCreated,
             instrumentsClassified,
-            DemoCatalog.Instruments.Count - instrumentsClassified,
+            instrumentsTaxYear2026Added,
+            DemoCatalog.Instruments.Count - instrumentsClassified - instrumentsTaxYear2026Added,
             reportsGranted,
             reportsExisting);
     }
@@ -164,6 +172,7 @@ public static class DemoTenantSeed
         int InstrumentsCreated,
         int InstrumentsExisting,
         int InstrumentsClassified,
+        int InstrumentsTaxYear2026Added,
         int InstrumentsAlreadyClassified,
         int ReportsGranted,
         int ReportsExisting);
