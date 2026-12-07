@@ -51,6 +51,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedMarketDataChecks.Run_WritesARateForEveryDayOfTheWindow_ForEachSeededPair();
         await RichSeedMarketDataChecks.Run_KeepsAPriceAlreadyStored(stored);
         await RichSeedMarketDataChecks.Run_MarksEveryPriceAndRateItWrote_WithTheSourceSeed(stored);
+        await RichSeedMarketDataChecks.Run_EndsEverySeriesWrittenInFull_OnTheRunDay();
 
         await RichSeedExternalChecks.Run_OpensThePlannedAccounts_AsTheirAdvisers();
         await RichSeedExternalChecks.Run_CreatesOneTransactionPerPlannedEntry_AndTheReversals();
@@ -86,7 +87,8 @@ public class RichSeedWholeRunTests : TestBase
         // R5 (tenants R17): demo2 is untouched.
         (await RichSeedPeopleChecks.EmailsOfAsync(DevelopmentIdentitySeeder.SecondTenantCode)).ShouldBe(demo2);
 
-        // R4: a second run finds the marker and writes nothing.
+        // R4, market-data-on-demand R1, R8: a second run on the same day finds the marker and tops up, and every series
+        // the full run wrote already ends on the run day, so it writes nothing.
         var before = await CountsAsync();
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await CountsAsync()).ShouldBe(before);
@@ -95,10 +97,11 @@ public class RichSeedWholeRunTests : TestBase
     internal static Task<RichSeedResult> RunAsync() =>
         RichSeedRunner.RunAsync(FunctionalTestSetup.WebApiServices, isDevelopment: true, Settings, CancellationToken.None);
 
-    private static async Task<(int People, int Accounts, int Transactions)> CountsAsync()
+    private static async Task<(int People, int Accounts, int Transactions, int Prices, int Rates)> CountsAsync()
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
-        return (await db.DomainUsers.CountAsync(), await db.Accounts.CountAsync(), await db.Transactions.CountAsync());
+        return (await db.DomainUsers.CountAsync(), await db.Accounts.CountAsync(), await db.Transactions.CountAsync(),
+            await db.InstrumentPrices.CountAsync(), await db.FxRates.CountAsync());
     }
 }

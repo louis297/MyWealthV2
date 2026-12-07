@@ -1,6 +1,6 @@
 ---
 title: "Known issue — gaps in the Development seed"
-status: open
+status: resolved
 language: en
 created: 2026-12-06
 updated: 2026-12-07
@@ -12,11 +12,12 @@ related:
   - ../features/demo-tenant-seed.md
   - ../features/rich-demo-seed.md
   - ../features/rich-seed-outside-development.md
+  - ../features/market-data-on-demand.md
 ---
 
 # Known issue: gaps in the Development seed
 
-**Status: open.** Found in manual testing on 2026-12-06. Gaps 1 and 2 were fixed on 2026-12-07. Gap 3 has a fix that is decided but not built. They affect Development and demo data only; no production rule is wrong.
+**Status: resolved.** Gaps 1 to 3 were found in manual testing on 2026-12-06; gap 4 was added on 2026-12-07. All four were fixed on 2026-12-07, gaps 3 and 4 by one spec, [market-data-on-demand](../features/market-data-on-demand.md). Gaps 1 to 3 affected Development and demo data only. Gap 4 was also seen on the VPS, on a new database. No production rule was wrong.
 
 ## 1. The simulator custodian starts with 40 VTI, the books with 30
 
@@ -68,11 +69,13 @@ The spec is [demo-catalog-tax-years](../features/demo-catalog-tax-years.md), acc
 
 ## 3. No fresh price for the real instruments without an EODHD key
 
+**Fixed on 2026-12-07** by [market-data-on-demand](../features/market-data-on-demand.md). A series the rich seed writes in full now ends on the run day, and a run of `webapi --seed-rich` on a seeded database is a top-up run: it continues every seed-fed price and rate series of tenant `demo` through the day of the run, in one transaction, and touches no series a job feeds. An order is accepted for four days after a top-up (its §1.2). `RichSeedTopUpTests.ARebalanceRefusedForAStalePriceBeforeTheTopUp_IsAcceptedAfterIt` holds the rebalance of the symptom below. A database seeded by `TestSeed` alone, without the rich seed, still has no recent price for the real instruments: the top-up does not run there (its §2 Out).
+
 ### Problem
 
 An order and a rebalance need a price at most 4 days old (`OrderRules.ReferencePriceMaxAgeDays`). In Development the simulator feeds prices only for `.SIM` instruments. With a placeholder `eodhd-api-key`, `instrument-price-sync` fails, so `VTI`, `AAPL` and the other real instruments have only the prices `TestSeed` writes, up to 2026-03-31.
 
-The rich seed fills each price series of tenant `demo` up to the day before its run (rich-seed-outside-development R12–R14), but it runs once: a second run ends with `Rich seed: already seeded`. Four days after the run the prices are stale again. A database seeded by `TestSeed` alone never has a recent price.
+The rich seed fills each price series of tenant `demo` up to the day before its run (rich-seed-outside-development R12–R14), but it runs once: a second run ends with `Rich seed: already seeded`. It writes weekdays only, so the prices are stale again four days after the last weekday before the run: an order is accepted for three more days after a run from Tuesday to Friday, and for one more day after a run on a Monday. A database seeded by `TestSeed` alone never has a recent price.
 
 ### Symptoms
 
@@ -84,9 +87,9 @@ The rich seed fills each price series of tenant `demo` up to the day before its 
 
 ### Workaround
 
-Use a real EODHD key, or run the rich seed and test orders and rebalances within four days of it.
+Start `seed-rich` again (`aspire resource seed-rich start`): the top-up run brings the prices up to date for four more days. A real EODHD key still works too.
 
-### Planned fix (direction decided, details not)
+### Fix (built 2026-12-07)
 
 Decided on 2026-12-06: the rich seed writes these prices relative to the run day, so that running it again brings the real instruments up to date. Points the spec must settle:
 
@@ -95,3 +98,35 @@ Decided on 2026-12-06: the rich seed writes these prices relative to the run day
 - Whether the run day itself (D), and not only D − 1, gets a row.
 
 This is a change to an accepted spec (rich-seed-outside-development) and needs its own docs step first. Relaxing the 4-day rule is not an option.
+
+The spec is [market-data-on-demand](../features/market-data-on-demand.md), accepted and landed on 2026-12-07. What it says on the three points:
+
+- A run that finds the marker is a top-up run: it writes prices and rates only, in one transaction, and needs no password and no backup (its R1, R6).
+- The top-up does not use the live rule. It continues a series whose latest stored row has the source `Seed`, and never writes after a row a job stored (its R2–R4). R12 stays as it is.
+- The run day gets a row, in the full run and in the top-up (its R8).
+
+## 4. Real prices and rate history arrive only with the next scheduled run
+
+**Fixed on 2026-12-07** by [market-data-on-demand](../features/market-data-on-demand.md). The operator command `worker --sync-market-data` (AppHost resource `sync-market-data`) runs the code of `fx-rate-sync`, `fx-rate-history-sync` and `instrument-price-sync` once, at once, by their own rules, logs which pairs and symbols are current and exits. The runbook runs it after the demo seed ([deployment.md](../deployment.md) §12 step 14), so the rich seed no longer waits for 12:00 UTC.
+
+Added on 2026-12-07. Not a gap of a seed: it is seen on any new database that jobs feed, the VPS after a rebuild and a Development database with a real EODHD key.
+
+### Problem
+
+`instrument-price-sync` runs once a day, at 12:00 UTC, and `fx-rate-history-sync` at 11:30 UTC. Nothing starts either one earlier. On a new database the demo catalog therefore has no price, and the pairs no rate history, until the next of those times, up to 24 hours later. `fx-rate-sync` runs every hour, so the latest rates are not part of the wait.
+
+### Symptoms
+
+| Symptom | Cause |
+| --- | --- |
+| After a rebuild of the VPS database and the demo seed, every instrument has no price until 12:00 UTC | The price job has not run since the instruments were created |
+| The rich seed cannot be run with real prices on the day of the rebuild (rich-seed-outside-development §8.1 step 1) | Same, and the rate history arrives at 11:30 UTC |
+| A rich seed that is run without the wait invents every price series, and the invented year stays | A row dated two or more days back is final (market-data-history R4), so the price job never replaces it |
+
+### Workaround
+
+Before the fix: wait for 12:00 UTC before the rich seed. Now: run `docker compose run --rm worker --sync-market-data` after the demo seed.
+
+### Fix (built 2026-12-07)
+
+[market-data-on-demand](../features/market-data-on-demand.md), accepted and landed on 2026-12-07, adds a command, `worker --sync-market-data`, that runs the code of the three jobs at once. It also answers the question raised with this gap, whether a new database could be filled with invented prices instead: it could, and its §1.1 lists the cost. The largest is the third symptom above. Decided on 2026-12-07: invented data is left aside. On the free plan of EODHD the command spends 18 of the 20 calls of a day, so it fits once a day.

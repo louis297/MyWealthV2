@@ -46,10 +46,16 @@ public static class RichSeed
 
         try
         {
-            // R4: once per database.
+            // R4: the full run once per database. Market-data-on-demand R1: a later run is a top-up run, which makes no
+            // check, reads no password and writes prices and rates only.
             if (await IsSeededAsync(services, cancellationToken))
             {
-                logger.LogInformation("Rich seed: already seeded");
+                step = "top-up";
+                settings ??= RichSeedSettings.From(services.GetRequiredService<IConfiguration>());
+                var topUp = await RichSeedTopUp.RunAsync(services, settings, cancellationToken);
+                logger.LogInformation(
+                    "Rich seed: already seeded. Top-up: {PriceSeries} price series, {PriceRows} rows; {RateSeries} rate series, {RateRows} rows",
+                    topUp.PriceSeries, topUp.PriceRows, topUp.RateSeries, topUp.RateRows);
                 return RichSeedResult.AlreadySeeded;
             }
 
@@ -88,7 +94,7 @@ public static class RichSeed
             var market = await RichSeedMarketStep.RunAsync(services, settings, window, cancellationToken);
             logger.LogInformation(
                 "Rich seed: prices and rates done, {From} to {To}; price series {LivePrices} live and {FullPrices} written in full; rate series {LiveRates} live and {FullRates} written in full",
-                window.From, window.To, market.LivePrices, market.FullPrices, market.LiveRates, market.FullRates);
+                window.From, window.RunDay, market.LivePrices, market.FullPrices, market.LiveRates, market.FullRates);
 
             step = "External accounts";
             var external = await RichSeedExternalStep.RunAsync(services, settings, window, people, directory, cancellationToken);
@@ -118,6 +124,12 @@ public static class RichSeed
 
             logger.LogInformation("Rich seed: done");
             return RichSeedResult.Seeded;
+        }
+        catch (Exception exception) when (step == "top-up")
+        {
+            // Market-data-on-demand R6: the rows of a top-up are written in one transaction, so a failure wrote nothing.
+            logger.LogError(exception, "Rich seed: top-up failed");
+            return RichSeedResult.Failed;
         }
         catch (Exception exception)
         {

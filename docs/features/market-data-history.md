@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-25
-last_updated: 2026-12-01
+last_updated: 2026-12-07
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -22,6 +22,7 @@ related:
   - ../database-design.md
   - ../api-design.md
   - ../glossary.md
+  - market-data-on-demand.md
 ---
 
 # Market data history
@@ -145,7 +146,7 @@ Amendment to [instrument-prices.md](instrument-prices.md) R5 and [fx-rates.md](f
 | --- | --- |
 | R4 | **Final.** A row of `InstrumentPrices` or `FxRates` is **final** when its `AsOfDate` is two or more days before the platform's UTC date. A final row is never updated or deleted. A missing row of such a date may be inserted. Such a row is still inserted when a Tenant has closed its date; it is then a late row for that Tenant's closed day, and a read as of that day leaves it out ([closed-day-market-data](closed-day-market-data.md) R4, R5). |
 | R5 | **Today and yesterday.** A row dated today or yesterday (UTC) may be updated: `Price` or `Rate`, `Source` and `FetchedAt` take the new values, as instrument-prices R5 and fx-rates R5 say today. So a price or rate of day `D` can still change on `D + 1`, and is fixed from `D + 2` on. |
-| R6 | **Every job follows it.** R4 and R5 hold for `instrument-price-sync`, `market-data-sync:{connection}`, `fx-rate-sync` and `fx-rate-history-sync`. A job that gets a value for a date whose row is final leaves the row as it is and writes no log line for it. A connection's run writes today's row only (simulated-instruments R10), so nothing changes for it. `TestSeed` and `webapi --seed-demo` are not jobs and are not bound by this rule. |
+| R6 | **Every job follows it.** R4 and R5 hold for `instrument-price-sync`, `market-data-sync:{connection}`, `fx-rate-sync` and `fx-rate-history-sync`. A job that gets a value for a date whose row is final leaves the row as it is and writes no log line for it. A connection's run writes today's row only (simulated-instruments R10), so nothing changes for it. `TestSeed` and `webapi --seed-demo` are not jobs and are not bound by this rule. The market data sync command `worker --sync-market-data` runs the code of three of these jobs and is bound by R4 and R5 as they are. The rich seed is not a job either; its top-up run only inserts rows after the latest row of a series and updates none ([market-data-on-demand.md](market-data-on-demand.md) R5, R10; accepted 2026-12-07, not landed). |
 | R7 | **The price is the unadjusted close** (roadmap Q2). `Price` is the `close` field of the EODHD bar, as today: the price as traded on that date, not adjusted for any later split or dividend. `adjusted_close` is never read or stored. A bar without a `date` or a `close`, or with a `close` that is not `> 0`, is skipped. |
 
 ### 4.3 Price history
@@ -393,3 +394,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [tax-year-events.md](tax-year-events.md) | R2: what the floor date must cover for a tax year |
 | 2026-11-28 | [tax-cost-threshold.md](tax-cost-threshold.md) | R2: what the floor date must cover for the tax cost |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R4: a row inserted later is a late row for a day closed before, and is still inserted. R22: narrowed for a closed day. §2 Out and "Still open" |
+| 2026-12-07 | [market-data-on-demand.md](market-data-on-demand.md) | R6: the market data sync command is bound by R4 and R5; a top-up run of the rich seed inserts and never updates |

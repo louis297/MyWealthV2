@@ -73,7 +73,8 @@ public static class RichSeedMarket
 
     /// <summary>
     /// Rich-seed-outside-development R12–R14: the rows the seed writes for one series. <paramref name="stored"/> holds the
-    /// stored rows in the seed window; <paramref name="opening"/> is the opening value, or null when there is none.
+    /// stored rows from the start of the seed window through the run day; <paramref name="opening"/> is the opening value,
+    /// or null when there is none.
     /// </summary>
     public static SeriesPlan PlanSeries(
         int seed,
@@ -104,14 +105,15 @@ public static class RichSeedMarket
             return new SeriesPlan(true, rows);
         }
 
-        // R14: any other series gets every day of the window without a row, from its opening value.
+        // R14: any other series gets every day of the window without a row, from its opening value, and the run day too
+        // (market-data-on-demand R8).
         if (opening is not { } value)
         {
             return new SeriesPlan(false, rows);
         }
 
-        var walk = Series(seed, key, window.From, window.To);
-        for (var day = window.From; day <= window.To; day = day.AddDays(1))
+        var walk = Series(seed, key, window.From, window.RunDay);
+        for (var day = window.From; day <= window.RunDay; day = day.AddDays(1))
         {
             if ((!weekdaysOnly || IsWeekday(day)) && !stored.ContainsKey(day))
             {
@@ -120,6 +122,34 @@ public static class RichSeedMarket
         }
 
         return new SeriesPlan(false, rows);
+    }
+
+    /// <summary>
+    /// Market-data-on-demand R2–R4: the rows a top-up writes for one series whose latest stored row is
+    /// <paramref name="latest"/>, through <paramref name="runDay"/>.
+    /// </summary>
+    public static IReadOnlyDictionary<DateOnly, decimal> PlanTopUp(
+        int seed, string key, LatestRow? latest, DateOnly runDay, bool weekdaysOnly, int decimals)
+    {
+        var rows = new Dictionary<DateOnly, decimal>();
+
+        // R4: a series with no row, or whose latest row a job wrote, is never topped up.
+        if (latest is not { } last || last.Source != Source || last.Day >= runDay)
+        {
+            return rows;
+        }
+
+        // R3: the factor of a day does not depend on the run day, so this continues the walk of the full run.
+        var factors = Series(seed, key, last.Day, runDay);
+        for (var day = last.Day.AddDays(1); day <= runDay; day = day.AddDays(1))
+        {
+            if (!weekdaysOnly || IsWeekday(day))
+            {
+                rows[day] = decimal.Round(last.Value * factors[day] / factors[last.Day], decimals, MidpointRounding.AwayFromZero);
+            }
+        }
+
+        return rows;
     }
 
     /// <summary>R11, R14: the opening value of a price series, the stored row of 2026-01-01, else the demo catalog's.</summary>
@@ -138,6 +168,9 @@ public static class RichSeedMarket
 
 /// <summary>The rows the seed writes for one series, and whether the series is live (rich-seed-outside-development R12).</summary>
 public sealed record SeriesPlan(bool Live, IReadOnlyDictionary<DateOnly, decimal> Rows);
+
+/// <summary>The latest stored row of a series: its day, its value and its source (market-data-on-demand R2).</summary>
+public readonly record struct LatestRow(DateOnly Day, decimal Value, string Source);
 
 /// <summary>How many series were live and how many were written in full (rich-seed-outside-development R18).</summary>
 public sealed record RichSeedMarketSummary(int LivePrices, int FullPrices, int LiveRates, int FullRates);
@@ -176,7 +209,7 @@ public static class RichSeedMarketStep
         foreach (var instrument in instruments)
         {
             var stored = await db.InstrumentPrices.AsNoTracking()
-                .Where(row => row.InstrumentId == instrument.Id && row.AsOfDate >= window.From && row.AsOfDate <= window.To)
+                .Where(row => row.InstrumentId == instrument.Id && row.AsOfDate >= window.From && row.AsOfDate <= window.RunDay)
                 .ToDictionaryAsync(row => row.AsOfDate, row => row.Price, cancellationToken);
             var plan = RichSeedMarket.PlanSeries(
                 settings.Seed, instrument.Symbol, window, stored, RichSeedMarket.OpeningPrice(instrument.Symbol, instrument.Opening),
@@ -218,10 +251,10 @@ public static class RichSeedMarketStep
         {
             var rows = await db.FxRates.AsNoTracking()
                 .Where(row => row.BaseCurrency == pair.BaseCurrency && row.QuoteCurrency == pair.QuoteCurrency
-                    && ((row.AsOfDate >= window.From && row.AsOfDate <= window.To) || row.AsOfDate == RichSeedMarket.OpeningDay))
+                    && ((row.AsOfDate >= window.From && row.AsOfDate <= window.RunDay) || row.AsOfDate == RichSeedMarket.OpeningDay))
                 .Select(row => new { row.AsOfDate, row.Rate })
                 .ToListAsync(cancellationToken);
-            var stored = rows.Where(row => row.AsOfDate >= window.From && row.AsOfDate <= window.To)
+            var stored = rows.Where(row => row.AsOfDate >= window.From && row.AsOfDate <= window.RunDay)
                 .ToDictionary(row => row.AsOfDate, row => row.Rate);
             var opening = rows.Where(row => row.AsOfDate == RichSeedMarket.OpeningDay).Select(row => (decimal?)row.Rate).FirstOrDefault();
             var plan = RichSeedMarket.PlanSeries(

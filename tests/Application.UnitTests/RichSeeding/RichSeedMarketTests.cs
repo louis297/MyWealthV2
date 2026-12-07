@@ -51,6 +51,103 @@ public class RichSeedMarketTests
     }
 }
 
+// market-data-on-demand R2–R4: a seed-fed series is continued from its latest row through the run day by the walk's
+// ratio; a series whose latest row has another source, and one with no row, get nothing.
+public class RichSeedTopUpPlanTests
+{
+    private const int Seed = 2026;
+
+    // A Friday ten days before the run day, a Monday.
+    private static readonly DateOnly Last = new(2026, 11, 27);
+    private static readonly DateOnly RunDay = new(2026, 12, 7);
+
+    [Test]
+    public void ASeedFedPriceSeries_IsContinuedThroughTheRunDay_OnWeekdaysOnly()
+    {
+        var rows = RichSeedMarket.PlanTopUp(Seed, "VTI", new LatestRow(Last, 250m, RichSeedMarket.Source), RunDay, weekdaysOnly: true, decimals: 2);
+
+        rows.Keys.Order().ShouldBe([
+            new DateOnly(2026, 11, 30), new DateOnly(2026, 12, 1), new DateOnly(2026, 12, 2), new DateOnly(2026, 12, 3),
+            new DateOnly(2026, 12, 4), new DateOnly(2026, 12, 7)
+        ]);
+    }
+
+    [Test]
+    public void EveryNewRow_IsTheLatestValueTimesTheWalksRatio()
+    {
+        var rows = RichSeedMarket.PlanTopUp(Seed, "VTI", new LatestRow(Last, 250m, RichSeedMarket.Source), RunDay, weekdaysOnly: true, decimals: 2);
+
+        rows.ShouldContainKey(new DateOnly(2026, 11, 30));
+        var last = RichSeedMarket.Factor(Seed, "VTI", Last);
+        foreach (var (day, value) in rows)
+        {
+            value.ShouldBe(decimal.Round(250m * RichSeedMarket.Factor(Seed, "VTI", day) / last, 2, MidpointRounding.AwayFromZero), day.ToString());
+        }
+
+        // The first new row is one weekend of the walk away from the latest one.
+        Math.Abs(rows[new DateOnly(2026, 11, 30)] / 250m - 1m).ShouldBeLessThan(0.15m);
+    }
+
+    [Test]
+    public void ASeedFedRateSeries_IsContinuedEveryDay_WithEightDecimals()
+    {
+        var rows = RichSeedMarket.PlanTopUp(Seed, "USD|NZD", new LatestRow(Last, 1.71234567m, RichSeedMarket.Source), RunDay, weekdaysOnly: false, decimals: 8);
+
+        rows.Keys.Order().ShouldBe(Enumerable.Range(1, 10).Select(offset => Last.AddDays(offset)));
+        var day = Last.AddDays(1);
+        rows[day].ShouldBe(decimal.Round(
+            1.71234567m * RichSeedMarket.Factor(Seed, "USD|NZD", day) / RichSeedMarket.Factor(Seed, "USD|NZD", Last), 8,
+            MidpointRounding.AwayFromZero));
+    }
+
+    [TestCase("EODHD")]
+    [TestCase("Frankfurter")]
+    [TestCase("Simulator")]
+    public void ASeriesWhoseLatestRowHasAnotherSource_GetsNothing(string source)
+    {
+        RichSeedMarket.PlanTopUp(Seed, "VTI", new LatestRow(Last, 250m, source), RunDay, weekdaysOnly: true, decimals: 2)
+            .ShouldBeEmpty();
+    }
+
+    [Test]
+    public void ASeriesWithNoRow_GetsNothing()
+    {
+        RichSeedMarket.PlanTopUp(Seed, "VTI", null, RunDay, weekdaysOnly: true, decimals: 2).ShouldBeEmpty();
+    }
+
+    [Test]
+    public void ALatestRowOnTheRunDay_GetsNothing()
+    {
+        RichSeedMarket.PlanTopUp(Seed, "USD|NZD", new LatestRow(RunDay, 1.7m, RichSeedMarket.Source), RunDay, weekdaysOnly: false, decimals: 8)
+            .ShouldBeEmpty();
+    }
+
+    [Test]
+    public void ALatestPriceOnTheFridayBeforeAWeekendRunDay_GetsNothing()
+    {
+        RichSeedMarket.PlanTopUp(Seed, "VTI", new LatestRow(new DateOnly(2026, 12, 4), 250m, RichSeedMarket.Source), new DateOnly(2026, 12, 6),
+                weekdaysOnly: true, decimals: 2)
+            .ShouldBeEmpty();
+    }
+
+    // R3: the top-up continues the walk of the full run without a step, up to rounding.
+    [Test]
+    public void ATopUp_ContinuesTheFullRunsWalk()
+    {
+        var fullRun = RichSeedMarket.PlanSeries(Seed, "VTI", new SeedWindow(Last), new Dictionary<DateOnly, decimal>(), 250m, weekdaysOnly: true, decimals: 2);
+        var latest = fullRun.Rows[Last];
+        var later = RichSeedMarket.PlanSeries(Seed, "VTI", new SeedWindow(RunDay), new Dictionary<DateOnly, decimal>(), 250m, weekdaysOnly: true, decimals: 2);
+
+        var rows = RichSeedMarket.PlanTopUp(Seed, "VTI", new LatestRow(Last, latest, RichSeedMarket.Source), RunDay, weekdaysOnly: true, decimals: 2);
+
+        rows.Count.ShouldBe(6);
+        foreach (var (day, value) in rows)
+        {
+            Math.Abs(value - later.Rows[day]).ShouldBeLessThanOrEqualTo(0.02m, day.ToString());
+        }
+    }
+}
+
 // rich-seed-outside-development R11–R14: which series are live, the backward walk of a live series ending on its first
 // row, the full walk of the others, and the opening value of a catalog instrument with no stored row.
 public class RichSeedSeriesPlanTests
@@ -118,8 +215,8 @@ public class RichSeedSeriesPlanTests
         var plan = Plan(Stored((kept, 99m)), opening: 100m);
 
         plan.Live.ShouldBeFalse();
-        var factors = RichSeedMarket.Series(Seed, "AAPL", Window.From, Window.To);
-        var weekdays = Days(Window.From, Window.To).Where(IsWeekday).Where(day => day != kept).ToList();
+        var factors = RichSeedMarket.Series(Seed, "AAPL", Window.From, Window.RunDay);
+        var weekdays = Days(Window.From, Window.RunDay).Where(IsWeekday).Where(day => day != kept).ToList();
         plan.Rows.Keys.Order().ShouldBe(weekdays);
         foreach (var day in weekdays)
         {
@@ -128,12 +225,39 @@ public class RichSeedSeriesPlanTests
     }
 
     [Test]
-    public void ARateSeries_IsWrittenForEveryDay()
+    public void ARateSeries_IsWrittenForEveryDay_ThroughTheRunDay()
     {
         var plan = RichSeedMarket.PlanSeries(Seed, "USD|NZD", Window, Stored(), 1.5m, weekdaysOnly: false, decimals: 8);
 
-        plan.Rows.Keys.Order().ShouldBe(Days(Window.From, Window.To));
+        plan.Rows.Keys.Order().ShouldBe(Days(Window.From, Window.RunDay));
         plan.Rows.Values.ShouldAllBe(rate => rate >= 0.9m && rate <= 2.1m);
+    }
+
+    // market-data-on-demand R8: a series written in full ends on the last weekday on or before the run day.
+    [TestCase("2026-12-07", "2026-12-07")] // Monday
+    [TestCase("2026-12-04", "2026-12-04")] // Friday
+    [TestCase("2026-12-05", "2026-12-04")] // Saturday
+    [TestCase("2026-12-06", "2026-12-04")] // Sunday
+    public void APriceSeriesWrittenInFull_EndsOnTheLastWeekdayOnOrBeforeTheRunDay(string runDay, string last)
+    {
+        var window = new SeedWindow(DateOnly.Parse(runDay));
+
+        var plan = RichSeedMarket.PlanSeries(Seed, "AAPL", window, Stored(), 100m, weekdaysOnly: true, decimals: 2);
+
+        plan.Rows.Keys.Max().ShouldBe(DateOnly.Parse(last));
+        plan.Rows.Keys.Min().ShouldBe(window.From.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday
+            ? Days(window.From, window.RunDay).First(IsWeekday)
+            : window.From);
+    }
+
+    // market-data-on-demand R8: a stored row on the run day is kept, not written again.
+    [Test]
+    public void AStoredRowOnTheRunDay_IsKept()
+    {
+        var plan = Plan(Stored((Window.RunDay, 99m)), opening: 100m);
+
+        plan.Rows.ShouldNotContainKey(Window.RunDay);
+        plan.Rows.Keys.Max().ShouldBe(Window.RunDay.AddDays(-1));
     }
 
     [Test]

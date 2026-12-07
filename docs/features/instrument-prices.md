@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-02
-last_updated: 2026-12-01
+last_updated: 2026-12-07
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -18,6 +18,7 @@ related:
   - fx-rates.md
   - buy-sell.md
   - net-worth.md
+  - market-data-on-demand.md
 ---
 
 # Instrument Prices
@@ -70,7 +71,7 @@ The worker fetches the latest EOD prices for instruments that are active in any 
 | ID | Rule |
 | --- | --- |
 | R1 | Source is EODHD (`https://eodhd.com/api`). Free plan: 20 API calls/day, 20/min. API key via Aspire parameter, not in git. Use the End-of-Day endpoint. Symbols use `SYMBOL.EXCHANGE` form (e.g. `AIA.NZ`, `AAPL.US`). EODHD is the source of every instrument that no market data connection serves. An instrument whose symbol ends with the symbol suffix of a configured market data connection (for example `.SIM`) is **served** by that connection and gets its prices from it, through the port `IMarketPrices` and the `worker` job `market-data-sync:{connection}` (queue `market`, every `PollMinutes` of the connection) (simulated-instruments R4, R7–R13). `Price` is the unadjusted `close` of the EODHD bar; `adjusted_close` is never read, and a bar without a date or a `close`, or with a `close` that is not `> 0`, is skipped. With `MarketDataHistory:FloorDate` set on `worker`, the daily call per symbol asks with `from` = the later of the floor date and today minus `Eodhd:HistoryDays` (default 360), and the job stores every bar of the answer on or after that date; without the setting it asks for the latest bar (market-data-history R1–R11). The rows of one symbol group are stored in one transaction; a failure at one symbol leaves the symbols already stored in place. |
-| R2 | Job runs **daily at 12:00 UTC** via Hangfire recurring job (`0 12 * * *`). Business logic lives in Application; the worker only hosts it. |
+| R2 | Job runs **daily at 12:00 UTC** via Hangfire recurring job (`0 12 * * *`). Business logic lives in Application; the worker only hosts it. The same code also runs once, at once, when an operator starts the market data sync command `worker --sync-market-data`, after the two rate jobs and by the same rules: the skip rule of R14, the history range, the request spacing and the final rule of R5 ([market-data-on-demand.md](market-data-on-demand.md) R9–R12; accepted 2026-12-07, not landed). Nothing else starts it outside its schedule. |
 | R3 | Store one price per instrument per as-of date for instruments that are **active** in at least one tenant. Job reads the union of active `Instruments` on every run. Inactive instruments are not fetched; existing rows stay. |
 | R4 | Price is in the instrument’s `QuoteCurrency`. Do not convert on write. Callers that need another currency use `IFxRate`. |
 | R5 | Upsert key is `(InstrumentId, AsOfDate)`. `AsOfDate` is the date the source returns (previous working day on weekends / holidays). On each successful run, if the `AsOfDate` already exists for the instrument, update `Price` and `FetchedAt`; if it is a new date, insert. A row written from a connection has `AsOfDate` = the platform's UTC date at the run, never the date the party sent, so a simulator clock that runs ahead cannot date a price in the platform's future (ADR 0021 rule 11); each run of the day replaces today's row, and `Source` is the adapter name (`Simulator`). A row whose `AsOfDate` is two or more days before the platform's UTC date is **final**: it is never updated or deleted, and a missing one may still be inserted. A row dated today or yesterday is updated as above. This holds for `instrument-price-sync` and for `market-data-sync:{connection}`; `TestSeed` and `webapi --seed-demo` are not bound by it. |
@@ -223,7 +224,7 @@ Obvious test values, not real market prices. Additional historical dates may be 
 
 Locked with the implementation:
 
-- Endpoint: `GET https://eodhd.com/api/eod/{SYMBOL.EXCHANGE}?api_token={key}&fmt=json`. One call per symbol returns the full history. The job takes the latest bar. Free plan limit is 20 calls/day; the daily run only calls when today's source date is missing (R14).
+- Endpoint: `GET https://eodhd.com/api/eod/{SYMBOL.EXCHANGE}?api_token={key}&fmt=json`. One call per symbol returns the full history. The job takes the latest bar. Free plan limit is 20 calls/day; the daily run only calls when today's source date is missing (R14). A run asks once per symbol group, 18 calls for the demo catalog, so a scheduled run and a run of the market data sync command do not both fit in one day of the free plan: the second is refused after two symbols and stores nothing more ([market-data-on-demand.md](market-data-on-demand.md) R12, §9.1).
 - `date` is `AsOfDate`. `close` is `Price`.
 - Seed symbols use `SYMBOL.EXCHANGE`: `AIA.NZ`, `FPH.NZ`, `MEL.NZ`, `BHP.AU`, `CBA.AU`, `WOW.AU`, `SAP.XETRA`, `AIR.PA`, `OR.PA`, `SHEL.LSE`, `HSBA.LSE`, `ULVR.LSE`, `7203.TSE`, `6758.TSE`, `9984.TSE`, `VTI.US`, `AAPL.US`, `MSFT.US`. Any other symbol is sent as stored (caller must supply the exchange suffix if required).
 - A per-symbol rejection (unknown symbol, or a source currency that is not the instrument quote currency) is logged and skipped. Other symbols in that run are still written. A transport failure (network, 401, 429, 5xx) logs and does not upsert.
@@ -250,3 +251,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R6: `storedBefore`, the read of a closed day. R7: the rows are stored whatever is closed |
 | 2026-12-04 | [rich-seed-outside-development.md](rich-seed-outside-development.md) | §6: the `Source` value `Seed` |
+| 2026-12-07 | [market-data-on-demand.md](market-data-on-demand.md) | R2: the market data sync command runs the job's code at once, by the same rules. §11: the calls of a day |
