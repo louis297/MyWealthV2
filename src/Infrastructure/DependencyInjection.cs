@@ -67,6 +67,7 @@ public static class DependencyInjection
         builder.Services.AddScoped<IInstrumentPriceStore>(sp => sp.GetRequiredService<InstrumentPriceStore>());
         builder.Services.AddScoped<IMarketData>(sp => sp.GetRequiredService<InstrumentPriceStore>());
         builder.Services.AddScoped<IActiveInstrumentCatalog, ActiveInstrumentCatalog>();
+        builder.Services.AddScoped<IMarketDataCoverage, MarketDataCoverage>();
         builder.Services.AddHttpClient<IInstrumentPriceSource, EodhdClient>(client =>
         {
             client.BaseAddress = new Uri("https://eodhd.com/api");

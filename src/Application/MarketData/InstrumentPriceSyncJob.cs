@@ -40,13 +40,7 @@ public sealed class InstrumentPriceSyncJob(
                 ? new MarketDataHistoryWindow(floor, today, history.HistoryDays)
                 : null;
 
-            var groups = active
-                .GroupBy(instrument => (
-                    Symbol: instrument.Symbol.Trim().ToUpperInvariant(),
-                    Quote: instrument.QuoteCurrency.Trim().ToUpperInvariant()))
-                .OrderBy(group => group.Key.Symbol, StringComparer.Ordinal)
-                .ThenBy(group => group.Key.Quote, StringComparer.Ordinal)
-                .ToList();
+            var groups = SymbolGroups(active);
 
             for (var index = 0; index < groups.Count; index++)
             {
@@ -97,4 +91,17 @@ public sealed class InstrumentPriceSyncJob(
             logger.LogError(exception, "Instrument price sync failed.");
         }
     }
+
+    /// <summary>
+    /// Instrument-prices R15: the symbol groups the job asks for, one call each, ordered by symbol and quote currency.
+    /// <paramref name="active"/> holds the active instruments no market data connection serves.
+    /// </summary>
+    public static List<IGrouping<(string Symbol, string Quote), ActiveInstrument>> SymbolGroups(IEnumerable<ActiveInstrument> active) =>
+        active
+            .GroupBy(instrument => (
+                Symbol: instrument.Symbol.Trim().ToUpperInvariant(),
+                Quote: instrument.QuoteCurrency.Trim().ToUpperInvariant()))
+            .OrderBy(group => group.Key.Symbol, StringComparer.Ordinal)
+            .ThenBy(group => group.Key.Quote, StringComparer.Ordinal)
+            .ToList();
 }
