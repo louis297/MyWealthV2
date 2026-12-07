@@ -124,6 +124,14 @@ public static class RichSeedMarket
         return new SeriesPlan(false, rows);
     }
 
+    /// <summary>
+    /// Market-data-on-demand R2–R4: the rows a top-up writes for one series whose latest stored row is
+    /// <paramref name="latest"/>, through <paramref name="runDay"/>.
+    /// </summary>
+    public static IReadOnlyDictionary<DateOnly, decimal> PlanTopUp(
+        int seed, string key, LatestRow? latest, DateOnly runDay, bool weekdaysOnly, int decimals) =>
+        new Dictionary<DateOnly, decimal>();
+
     /// <summary>R11, R14: the opening value of a price series, the stored row of 2026-01-01, else the demo catalog's.</summary>
     public static decimal? OpeningPrice(string symbol, decimal? storedOnOpeningDay) =>
         storedOnOpeningDay
@@ -140,6 +148,9 @@ public static class RichSeedMarket
 
 /// <summary>The rows the seed writes for one series, and whether the series is live (rich-seed-outside-development R12).</summary>
 public sealed record SeriesPlan(bool Live, IReadOnlyDictionary<DateOnly, decimal> Rows);
+
+/// <summary>The latest stored row of a series: its day, its value and its source (market-data-on-demand R2).</summary>
+public readonly record struct LatestRow(DateOnly Day, decimal Value, string Source);
 
 /// <summary>How many series were live and how many were written in full (rich-seed-outside-development R18).</summary>
 public sealed record RichSeedMarketSummary(int LivePrices, int FullPrices, int LiveRates, int FullRates);
