@@ -19,4 +19,23 @@ public static class CustomerReportScope
             throw new NotFoundException("Customer", customer.PublicId);
         }
     }
+
+    /// <summary>The Customer of the caller's Tenant, inside the caller's scope; otherwise 404.</summary>
+    public static async Task<User> EnsureCustomerAsync(
+        IApplicationDbContext db,
+        ReportCaller caller,
+        Guid customerId,
+        CancellationToken cancellationToken)
+    {
+        var customer = await db.Users.AsNoTracking()
+                           .SingleOrDefaultAsync(
+                               row => row.PublicId == customerId
+                                      && row.TenantId == caller.TenantId
+                                      && row.Role == UserRole.Customer,
+                               cancellationToken)
+                       ?? throw new NotFoundException("Customer", customerId);
+
+        Ensure(customer, caller.Role, caller.User);
+        return customer;
+    }
 }

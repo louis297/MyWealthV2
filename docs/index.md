@@ -15,6 +15,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
 | 2026-12-08 | [Architecture](architecture.md) | draft | . |
+| 2026-12-08 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-08 | [Future plans](future-plans.md) | note | . |
 | 2026-12-08 | [Documentation](README.md) | draft | . |
 | 2026-12-08 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
@@ -85,7 +86,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-06 | [Period close](features/period-close.md) | accepted | features |
 | 2026-12-06 | [Posting](features/posting.md) | accepted | features |
-| 2026-12-06 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-06 | [Split / Bonus / Scrip](features/split.md) | accepted | features |
 | 2026-12-06 | [Trade fees](features/trade-fees.md) | accepted | features |
 | 2026-12-06 | [Transaction create routes](features/transaction-create-routes.md) | accepted | features |

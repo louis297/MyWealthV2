@@ -31,12 +31,6 @@ using Microsoft.EntityFrameworkCore.Diagnostics;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.DependencyInjection.Extensions;
-using MyWealthV2.Application.Reports.AdviserBalances;
-using MyWealthV2.Application.Reports.BankReconciliation;
-using MyWealthV2.Application.Reports.CustomerPerformance;
-using MyWealthV2.Application.Reports.CustomerTransactions;
-using MyWealthV2.Application.Reports.Tax.CustomerFif;
-using MyWealthV2.Application.Reports.Tax.CustomerIncomeSummary;
 
 namespace Microsoft.Extensions.DependencyInjection;
 
@@ -117,14 +111,7 @@ public static class DependencyInjection
         builder.Services.Configure<ReportStorageOptions>(
             builder.Configuration.GetSection(ReportStorageOptions.SectionName));
         builder.Services.AddSingleton<IReportFileStore, ReportFileStore>();
-        builder.Services.AddScoped<IReportGenerator, CustomerTransactionsReportGenerator>();
-        builder.Services.AddScoped<IReportGenerator, AdviserBalancesReportGenerator>();
-        builder.Services.AddScoped<IReportGenerator, BankReconciliationReportGenerator>();
-        builder.Services.AddScoped<IReportGenerator, CustomerFifReportGenerator>();
-        builder.Services.AddScoped<IReportGenerator, CustomerIncomeSummaryReportGenerator>();
-        builder.Services.AddScoped<IReportGenerator, CustomerPerformanceReportGenerator>();
-        builder.Services.AddScoped<IReportGeneratorRegistry, ReportGeneratorRegistry>();
-        builder.Services.AddScoped<ReportJob>();
+        builder.Services.AddReports();
         builder.Services.AddScoped<IReconcileClientMoneyAccount, ReconcileClientMoneyAccount>();
         builder.Services.AddScoped<MyWealthV2.Application.CustodianReconciliations.IReconcileSafekeepingAccount, MyWealthV2.Application.CustodianReconciliations.ReconcileSafekeepingAccount>();
         builder.Services.AddScoped<BankReconciliationJob>();

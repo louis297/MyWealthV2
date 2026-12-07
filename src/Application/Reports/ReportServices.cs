@@ -1,0 +1,43 @@
+using Microsoft.Extensions.DependencyInjection;
+using MyWealthV2.Application.Reports.AdviserBalances;
+using MyWealthV2.Application.Reports.BankReconciliation;
+using MyWealthV2.Application.Reports.CustomerPerformance;
+using MyWealthV2.Application.Reports.CustomerTransactions;
+using MyWealthV2.Application.Reports.Tax.CustomerFif;
+using MyWealthV2.Application.Reports.Tax.CustomerIncomeSummary;
+
+namespace MyWealthV2.Application.Reports;
+
+/// <summary>
+/// The catalog reports and the report job. Each report registers its <see cref="IReportRequests"/> (webapi) and its
+/// <see cref="IReportGenerator"/> (worker). Called from the Infrastructure composition, which both hosts share: the
+/// worker does not call <c>AddApplicationServices</c>.
+/// </summary>
+public static class ReportServices
+{
+    public static IServiceCollection AddReports(this IServiceCollection services)
+    {
+        services.AddScoped<IReportRequests, CustomerTransactionsReportRequests>();
+        services.AddScoped<IReportGenerator, CustomerTransactionsReportGenerator>();
+
+        services.AddScoped<IReportRequests, AdviserBalancesReportRequests>();
+        services.AddScoped<IReportGenerator, AdviserBalancesReportGenerator>();
+
+        services.AddScoped<IReportRequests, BankReconciliationReportRequests>();
+        services.AddScoped<IReportGenerator, BankReconciliationReportGenerator>();
+
+        services.AddScoped<IReportRequests, CustomerFifReportRequests>();
+        services.AddScoped<IReportGenerator, CustomerFifReportGenerator>();
+
+        services.AddScoped<IReportRequests, CustomerIncomeSummaryReportRequests>();
+        services.AddScoped<IReportGenerator, CustomerIncomeSummaryReportGenerator>();
+
+        services.AddScoped<IReportRequests, CustomerPerformanceReportRequests>();
+        services.AddScoped<IReportGenerator, CustomerPerformanceReportGenerator>();
+
+        services.AddScoped<IReportRequestsRegistry, ReportRequestsRegistry>();
+        services.AddScoped<IReportGeneratorRegistry, ReportGeneratorRegistry>();
+        services.AddScoped<ReportJob>();
+        return services;
+    }
+}

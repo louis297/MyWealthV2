@@ -121,14 +121,8 @@ public static class ReportScheduleRules
     {
         var role = currentUser.Role ?? throw new UnauthorizedAccessException();
         var tenantId = currentUser.TenantId ?? throw new ForbiddenAccessException();
-        var customer = await db.Users.AsNoTracking()
-                           .SingleOrDefaultAsync(
-                               row => row.PublicId == customerId
-                                      && row.TenantId == tenantId
-                                      && row.Role == UserRole.Customer,
-                               cancellationToken)
-                       ?? throw new NotFoundException("Customer", customerId);
-        CustomerReportScope.Ensure(customer, role, currentUser);
+        await CustomerReportScope.EnsureCustomerAsync(
+            db, new ReportCaller(currentUser, tenantId, role), customerId, cancellationToken);
     }
 
     public static bool IsStandardCron(string cron)

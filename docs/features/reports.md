@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-10-12
-last_updated: 2026-12-06
+last_updated: 2026-12-08
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -264,25 +264,27 @@ Manual request and schedule create both use:
 
 Schedule create adds `cron` and `isActive` beside `parameters`, not inside it.
 
-**Registry.** At startup each concrete report registers an `IReportGenerator` against its `ReportId` (or a stable code that resolves to the catalog row):
+**Registry.** At startup each concrete report registers two parts against the stable code of its catalog row. The request side runs on `webapi` and the generator runs on `worker`:
 
 ```text
-ReportId → IReportGenerator
-  ValidateAndBind(JsonElement parameters) → typed parameters or validation error
-  CheckScope(bound, caller)             → 404 on out-of-scope
-  Generate(bound)                       → writes the result
+Code → IReportRequests   (webapi)
+  BindManualAsync(parameters, caller) → parameter snapshot (+ asOf), a 400 on a parameter, a 404 out of scope
+Code → IReportGenerator  (worker)
+  GenerateAsync(execution)            → the result
 ```
+
+A report's code lives in its own folder under `src/Application/Reports` ([../architecture.md](../architecture.md) §9), and `AddReports` registers both parts.
 
 Shared pipeline:
 
 1. Load catalog row by `reportId` (scope, allowed triggers).
 2. Coarse policy, TenantReport grant, allowed-trigger checks.
-3. Resolve `IReportGenerator` from the registry.
-4. `ValidateAndBind` then `CheckScope`.
+3. Resolve the report's `IReportRequests` from the registry. No entry is a 404.
+4. Bind the parameters and check the caller's scope.
 5. Persist `ReportSchedule` or `ReportExecution` with the parameter snapshot (JSON).
 6. A manual request enqueues Hangfire `ReportJob.Execute(executionId)`. Schedule create and update call `AddOrUpdate` with recurring job id = the schedule PublicId, including when `isActive` is false. Disable sets `IsActive` false and calls `RemoveIfExists`. Revoking a tenant grant calls `RemoveIfExists` for that tenant’s schedules of that report and leaves the rows. When the recurring job fires, it inserts a `ReportExecution` with `TriggerKind` Scheduled and enqueues the same `ReportJob.Execute(executionId)` path.
 
-The Hangfire job loads the execution, resolves the same generator by `reportId`, and calls `Generate` with the stored parameters. Adding a report means a new generator class, a registry entry, and a catalog row. The shared endpoint and the Hangfire entry point do not change.
+The Hangfire job loads the execution, resolves the report's generator by its code, and calls it with the stored parameters. Adding a report means a folder with its request side and its generator, their registration in `AddReports`, and a catalog row. The shared endpoint and the Hangfire entry point do not change.
 
 First phase may hard-code the two parameter forms in the Adviser Portal. A parameter schema on the catalog (for dynamic forms) is out of this slice.
 
@@ -539,7 +541,7 @@ No new ADR beyond [0017](../adr/0017-background-worker.md).
 | Grant | TenantReports row required **and** Report.IsActive to run. Tenant list is the active catalog with `granted`. Inactive rows are omitted. Granting an inactive catalog report is 404. No auto-grant for new tenants |
 | Catalog list | `GET /reports/catalog` (`tenants.manage`) returns every catalog row, including inactive. No `granted`. Not `GET /reports` |
 | Schedule / request | Must name ReportId; parameters are a free-form JSON object per report |
-| Generator | Registry: ReportId → IReportGenerator. Hangfire entry point is fixed (`Execute(executionId)`) |
+| Generator | Registry by catalog code: `IReportRequests` (bind and scope, webapi) and `IReportGenerator` (worker) per report (§7.1). Hangfire entry point is fixed (`Execute(executionId)`) |
 | Policies | `reports.customer.read/create`, `reports.book.read/create`, `reports.tenant.read/create` |
 | Roles | Customer: `reports.customer.read` and `reports.customer.create` (request for self only, R5). TenantAdmin: all six. Adviser: the Customer and Book four. SystemAdmin: none; catalog list, grant, and revoke use `tenants.manage` |
 | First reports | Customer Transactions Report + Adviser Balances Report. Later: Bank Reconciliation Report ([bank-reconciliation.md](bank-reconciliation.md)), FIF Report ([fif-report.md](fif-report.md)), Tax Year Income Summary ([income-summary.md](income-summary.md)), Performance Report ([performance-report.md](performance-report.md)) |
@@ -589,3 +591,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | §8.1: `reportName` on a schedule and on an execution |
 | 2026-12-05 | [../adviser-portal/adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md) | §9.3: a report that draws a chart uses one builder, `ReportChart`, and the rules of the chart look; its own spec sets the measures |
 | 2026-12-06 | [performance-report.md](performance-report.md) | Intro, §6, §6.1, §7.1, §9.2d, §9.3, §10, §12: a sixth report `customer-performance`, scope `Customer`, manual only, script `0073`, six demo grants; the first report that draws a chart, with `ReportChart` and its measures; the period form |
+| 2026-12-08 | [../architecture.md](../architecture.md) | §7.1, §12: the registry as built. Each report has a request side, `IReportRequests`, on `webapi` and a generator on `worker`, by catalog code. The pipeline resolves the request side and does not branch on a report code |
