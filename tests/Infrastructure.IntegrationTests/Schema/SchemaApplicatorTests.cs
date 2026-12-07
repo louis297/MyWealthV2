@@ -52,6 +52,9 @@ public class SchemaApplicatorTests
 
         public List<string> Applied { get; }
 
+        public Task<IAsyncDisposable> AcquireApplyLockAsync(CancellationToken cancellationToken) =>
+            Task.FromResult<IAsyncDisposable>(new NoLock());
+
         public Task<IReadOnlySet<string>> GetAppliedNamesAsync(CancellationToken cancellationToken) =>
             Task.FromResult<IReadOnlySet<string>>(Applied.ToHashSet(StringComparer.OrdinalIgnoreCase));
 
@@ -60,6 +63,11 @@ public class SchemaApplicatorTests
             Applied.Add(scriptName);
             return Task.CompletedTask;
         }
+    }
+
+    private sealed class NoLock : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
     }
 
     private sealed class FakeExecutor : ISqlBatchExecutor

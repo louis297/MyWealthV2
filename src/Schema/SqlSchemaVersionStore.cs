@@ -8,6 +8,14 @@ namespace MyWealthV2.Schema;
 /// </summary>
 public sealed class SqlSchemaVersionStore(string connectionString) : ISchemaVersionStore
 {
+    public Task<IAsyncDisposable> AcquireApplyLockAsync(CancellationToken cancellationToken) =>
+        Task.FromResult<IAsyncDisposable>(new NoLock());
+
+    private sealed class NoLock : IAsyncDisposable
+    {
+        public ValueTask DisposeAsync() => ValueTask.CompletedTask;
+    }
+
     public async Task<IReadOnlySet<string>> GetAppliedNamesAsync(CancellationToken cancellationToken)
     {
         await using var connection = new SqlConnection(connectionString);
