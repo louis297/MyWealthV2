@@ -215,7 +215,8 @@ public static class TestSeed
         decimal? Price,
         string? IssuerCountry = null,
         FifTreatment Treatment = FifTreatment.NotClassified,
-        string? Note = null);
+        string? Note = null,
+        string? FirstYearNote = null);
 
     private const string SimulatedSuffix = ".SIM";
     private const string SimulatorSource = "Simulator";
@@ -223,7 +224,8 @@ public static class TestSeed
     private static readonly SeedInstrument[] Catalog =
     [
         .. DemoCatalog.Instruments.Select(item => new SeedInstrument(
-            item.Symbol, item.Name, item.QuoteCurrency, true, item.OpeningPrice, item.IssuerCountry, item.Treatment, item.Note)),
+            item.Symbol, item.Name, item.QuoteCurrency, true, item.OpeningPrice, item.IssuerCountry, item.Treatment, item.Note,
+            item.FirstYearNote)),
         // Instrument-tax-attributes R25: the disabled row stays not classified.
         new("NZD-CASH", "Demo disabled cash proxy", "NZD", false, null),
 
@@ -378,8 +380,9 @@ public static class TestSeed
             var instrument = await EnsureInstrumentAsync(
                 db, tenantId, item.Symbol, item.Name, currency, item.Active, cancellationToken);
             if (item.IssuerCountry is { } country
-                && DemoCatalog.ClassifyIfUnclassified(
-                    instrument, country, item.Treatment, item.Note, InstrumentTaxYears.Latest(TimeProvider.System), CreatedBy))
+                && DemoCatalog.Classify(
+                    instrument, country, item.Treatment, item.FirstYearNote, item.Note, InstrumentTaxYears.Latest(TimeProvider.System),
+                    CreatedBy) != DemoClassification.AlreadyClassified)
             {
                 await db.SaveChangesAsync(cancellationToken);
             }

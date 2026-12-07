@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-18
-last_updated: 2026-11-27
+last_updated: 2026-12-07
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -355,7 +355,7 @@ Target: the existing Development demo tenant (Phase 1 people seed). CreatedBy = 
 
 Also seed table prices for VTI and AIA (not for the disabled row). Missing price on NZD-CASH is the empty-price case. Later expanded by [instrument-prices.md](instrument-prices.md).
 
-`TestSeed` also writes the tax attributes of the demo catalog ([demo-tenant-seed.md](demo-tenant-seed.md) §5.1), and `ACME.SIM` gets `US` with `2027 Attributing`, `KIWI.SIM` gets `NZ` with `2027 NotForeign`, and `NZD-CASH` gets none ([instrument-tax-attributes.md](instrument-tax-attributes.md) R25).
+`TestSeed` also writes the tax attributes of the demo catalog ([demo-tenant-seed.md](demo-tenant-seed.md) §5.1), and `ACME.SIM` gets `US` with `2026 Attributing` and `2027 Attributing`, `KIWI.SIM` gets `NZ` with `2026 NotForeign` and `2027 NotForeign`, and `NZD-CASH` gets none ([instrument-tax-attributes.md](instrument-tax-attributes.md) R25, [demo-catalog-tax-years.md](demo-catalog-tax-years.md) §5.1).
 
 Functional tests do **not** rely on these rows for isolation; they create their own instruments. One smoke test may assert the three symbols exist after TestAppHost start.
 
@@ -417,3 +417,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-25 | [market-data-history.md](market-data-history.md) | R25: the price read route |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
 | 2026-11-27 | [instrument-tax-attributes.md](instrument-tax-attributes.md) | Intro, §1, R26, R27, §5, §6.1, §8, §9.1, §11: the tax attributes of an Instrument |
+| 2026-12-07 | [demo-catalog-tax-years.md](demo-catalog-tax-years.md) | §9.1: `ACME.SIM` and `KIWI.SIM` are classified for tax years 2026 and 2027 |

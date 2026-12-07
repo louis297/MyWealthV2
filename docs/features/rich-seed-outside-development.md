@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-04
-last_updated: 2026-12-04
+last_updated: 2026-12-07
 related:
   - ../glossary.md
   - ../future-plans.md
@@ -109,7 +109,7 @@ The **seed base** is what the rich seed stands on. The platform side ensures it 
 | --- | --- |
 | R5 | **The demo seed first.** The platform side runs the demo seed as `webapi --seed-demo` does, with its own rules and in its own transaction ([demo-tenant-seed.md](demo-tenant-seed.md)). On a database without tenant `demo` this creates it with reporting currency `USD`. The operator does not have to run `--seed-demo` first. |
 | R6 | **People.** In tenant `demo`: TenantAdmin `tenant-admin@localhost` (`Tenant Admin`), TenantAdmin `tenant-admin-b@localhost` (`Tenant Admin B`), Adviser `adviser@localhost` (`Demo Adviser`), and Customer `customer@localhost` (`Demo Customer`) of that Adviser. Each is Active with a confirmed email and the password of R2, written with its identity row in one transaction, as `DevelopmentIdentitySeeder` writes a person. A person is missing when tenant `demo` has no person of that role and email. |
-| R7 | **Firm settings.** In tenant `demo`, as `TestSeed` writes them: an active client money account in USD and in NZD (`SIM-DEMO-USD`, `SIM-DEMO-NZD`, bank connection `simulator`) where the tenant has no active one of that currency; an active safekeeping account in USD and in NZD (`SIM-DEMO-CUSTODY-USD`, `SIM-DEMO-CUSTODY-NZD`, custodian connection `simulator`) by the same test; the advisory fee schedules in NZD and USD from 2026-01-01; the USD trade fee schedule from the day after its cut-off date; and the instruments `ACME.SIM` and `KIWI.SIM` with their tax attributes, when `webapi` has a market data connection named `simulator`. |
+| R7 | **Firm settings.** In tenant `demo`, as `TestSeed` writes them: an active client money account in USD and in NZD (`SIM-DEMO-USD`, `SIM-DEMO-NZD`, bank connection `simulator`) where the tenant has no active one of that currency; an active safekeeping account in USD and in NZD (`SIM-DEMO-CUSTODY-USD`, `SIM-DEMO-CUSTODY-NZD`, custodian connection `simulator`) by the same test; the advisory fee schedules in NZD and USD from 2026-01-01; the USD trade fee schedule from the day after its cut-off date; and the instruments `ACME.SIM` and `KIWI.SIM` with their tax attributes, those of [demo-catalog-tax-years.md](demo-catalog-tax-years.md) §5.1 (tax years 2026 and 2027), when `webapi` has a market data connection named `simulator`. The seed base runs only on a rich seed run that passes the marker check (R3), so on a database where the rich seed has already run the two instruments keep what they had, and a person adds the row of tax year 2026 in the Back Office when it is needed ([demo-catalog-tax-years.md](demo-catalog-tax-years.md) R10). |
 | R8 | **One definition.** The rows of R6 and R7 have one definition in Infrastructure, as the demo catalog has. On a Development start `DevelopmentIdentitySeeder` and `TestSeed` write them from it, with the Development password, so a Development database is the same as before this slice. |
 | R9 | **Nothing else.** The seed base writes no Account, Transaction, Holding, portfolio, price or rate. `TestSeed`'s other rows stay Development only: tenant `demo2`, the demo Customer's five Accounts and their Transactions, the portfolio, the nominated bank account, the tax profile, the interest rate schedules, `NZD-CASH`, and the prices and rates of 2026-01-01 to 2026-03-31. Outside Development the demo Customer therefore has no Account. |
 

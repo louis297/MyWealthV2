@@ -122,7 +122,8 @@ public static class SeedBase
                 await db.SaveChangesAsync(cancellationToken);
             }
 
-            if (DemoCatalog.ClassifyIfUnclassified(instrument, item.IssuerCountry, item.Treatment, null, latestTaxYear, CreatedBy))
+            if (DemoCatalog.Classify(instrument, item.IssuerCountry, item.Treatment, null, null, latestTaxYear, CreatedBy)
+                != DemoClassification.AlreadyClassified)
             {
                 await db.SaveChangesAsync(cancellationToken);
             }

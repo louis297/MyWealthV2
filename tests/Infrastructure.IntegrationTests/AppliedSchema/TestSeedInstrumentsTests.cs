@@ -87,33 +87,76 @@ public class TestSeedInstrumentsTests
                       + Catalog.Count(row => row.Price is not null && !row.Symbol.EndsWith(".SIM", StringComparison.Ordinal)) * HistoryWeekdays);
     }
 
-    // Instrument-tax-attributes R25: the demo catalog as §5.1, ACME.SIM and KIWI.SIM as fixtures, NZD-CASH not classified.
-    [Test]
-    public async Task Seed_ClassifiesTheCatalogAndTheSimulatedInstruments()
+    // Instrument-tax-attributes R25, demo-catalog-tax-years R1, R2, §5.1: the demo catalog, ACME.SIM and KIWI.SIM for tax
+    // years 2026 and 2027 in demo and demo2; NZD-CASH not classified.
+    [TestCase(DevelopmentIdentitySeeder.DemoTenantCode, DevelopmentIdentitySeeder.DemoTenantName)]
+    [TestCase(DevelopmentIdentitySeeder.SecondTenantCode, DevelopmentIdentitySeeder.SecondTenantName)]
+    public async Task Seed_ClassifiesTheCatalogAndTheSimulatedInstruments(string code, string name)
     {
         await using var db = OpenDb();
-        await EnsureDemoTenantAsync(db);
+        await EnsureTenantAsync(db, code, name);
         await TestSeed.SeedAsync(db, CancellationToken.None);
-        var first = await LoadTaxAttributesAsync(db);
-        var firstRows = await RowIdsAsync(db);
+        var first = await LoadTaxAttributesAsync(db, code);
+        var firstRows = await RowIdsAsync(db, code);
         await TestSeed.SeedAsync(db, CancellationToken.None);
 
-        (await LoadTaxAttributesAsync(db)).ShouldBe(first);
-        (await RowIdsAsync(db)).ShouldBe(firstRows);
+        (await LoadTaxAttributesAsync(db, code)).ShouldBe(first);
+        (await RowIdsAsync(db, code)).ShouldBe(firstRows);
         first.Count.ShouldBe(Catalog.Length);
-        first["VTI"].ShouldBe("US|2027 Attributing ");
-        first["AIA"].ShouldBe("NZ|2027 NotForeign ");
-        first["BHP"].ShouldBe("AU|2027 ExemptAsxListed Assumed from tax year 2026: on 2026-11-27 Inland Revenue's FIF Australian listed share exemption tool showed the exemption for 1 April 2025 to 31 March 2026 only.");
-        first["AIR"].ShouldBe("NL|2027 Attributing ");
-        first["ACME.SIM"].ShouldBe("US|2027 Attributing ");
-        first["KIWI.SIM"].ShouldBe("NZ|2027 NotForeign ");
+        first["VTI"].ShouldBe("US|2026 Attributing ,2027 Attributing ");
+        first["AIA"].ShouldBe("NZ|2026 NotForeign ,2027 NotForeign ");
+        first["BHP"].ShouldBe("AU|2026 ExemptAsxListed Checked on 2026-11-27 in Inland Revenue's FIF Australian listed share exemption tool: exempt for 1 April 2025 to 31 March 2026.,2027 ExemptAsxListed Assumed from tax year 2026: on 2026-11-27 Inland Revenue's FIF Australian listed share exemption tool showed the exemption for 1 April 2025 to 31 March 2026 only.");
+        first["AIR"].ShouldBe("NL|2026 Attributing ,2027 Attributing ");
+        first["ACME.SIM"].ShouldBe("US|2026 Attributing ,2027 Attributing ");
+        first["KIWI.SIM"].ShouldBe("NZ|2026 NotForeign ,2027 NotForeign ");
         first["NZD-CASH"].ShouldBe("|");
         first.Count(pair => pair.Value != "|").ShouldBe(Catalog.Length - 1);
     }
 
-    private static async Task<List<int>> RowIdsAsync(ApplicationDbContext db)
+    // Demo-catalog-tax-years R5, R7, R10: on a database TestSeed seeded before the slice, the next start adds the rows of
+    // tax year 2026 and keeps the rows of 2027; the start after it changes nothing.
+    [Test]
+    public async Task Seed_OnADatabaseSeededBeforeTheTaxYear2026Rows_AddsThem()
     {
-        var tenant = await db.Tenants.AsNoTracking().SingleAsync(row => row.Code == DevelopmentIdentitySeeder.DemoTenantCode);
+        const string code = DevelopmentIdentitySeeder.DemoTenantCode;
+        Dictionary<string, string> expected;
+        await using (var db = OpenDb())
+        {
+            await EnsureDemoTenantAsync(db);
+            await TestSeed.SeedAsync(db, CancellationToken.None);
+            expected = await LoadTaxAttributesAsync(db, code);
+            var tenant = await db.Tenants.AsNoTracking().SingleAsync(row => row.Code == code);
+            await db.InstrumentFifTreatments.Where(row => row.TenantId == tenant.Id && row.TaxYear == 2026).ExecuteDeleteAsync();
+        }
+
+        List<int> rowsOf2027;
+        await using (var db = OpenDb())
+        {
+            (await LoadTaxAttributesAsync(db, code))["VTI"].ShouldBe("US|2027 Attributing ");
+            rowsOf2027 = await RowIdsAsync(db, code);
+            await TestSeed.SeedAsync(db, CancellationToken.None);
+        }
+
+        List<int> rows;
+        await using (var db = OpenDb())
+        {
+            (await LoadTaxAttributesAsync(db, code)).ShouldBe(expected);
+            rows = await RowIdsAsync(db, code);
+            rowsOf2027.ShouldBeSubsetOf(rows);
+            rows.Count.ShouldBe(rowsOf2027.Count * 2);
+            await TestSeed.SeedAsync(db, CancellationToken.None);
+        }
+
+        await using (var db = OpenDb())
+        {
+            (await RowIdsAsync(db, code)).ShouldBe(rows);
+            (await LoadTaxAttributesAsync(db, code)).ShouldBe(expected);
+        }
+    }
+
+    private static async Task<List<int>> RowIdsAsync(ApplicationDbContext db, string code)
+    {
+        var tenant = await db.Tenants.AsNoTracking().SingleAsync(row => row.Code == code);
         return await db.InstrumentFifTreatments.AsNoTracking()
             .Where(row => row.TenantId == tenant.Id)
             .OrderBy(row => row.Id)
@@ -121,9 +164,9 @@ public class TestSeedInstrumentsTests
             .ToListAsync();
     }
 
-    private static async Task<Dictionary<string, string>> LoadTaxAttributesAsync(ApplicationDbContext db)
+    private static async Task<Dictionary<string, string>> LoadTaxAttributesAsync(ApplicationDbContext db, string code)
     {
-        var tenant = await db.Tenants.AsNoTracking().SingleAsync(row => row.Code == DevelopmentIdentitySeeder.DemoTenantCode);
+        var tenant = await db.Tenants.AsNoTracking().SingleAsync(row => row.Code == code);
         var instruments = await db.Instruments.AsNoTracking().Include(row => row.FifTreatments)
             .Where(row => row.TenantId == tenant.Id)
             .ToListAsync();
@@ -134,17 +177,17 @@ public class TestSeedInstrumentsTests
                 .Select(fif => $"{fif.TaxYear} {fif.Treatment} {fif.Note}")));
     }
 
-    private static async Task EnsureDemoTenantAsync(ApplicationDbContext db)
+    private static Task EnsureDemoTenantAsync(ApplicationDbContext db) =>
+        EnsureTenantAsync(db, DevelopmentIdentitySeeder.DemoTenantCode, DevelopmentIdentitySeeder.DemoTenantName);
+
+    private static async Task EnsureTenantAsync(ApplicationDbContext db, string code, string name)
     {
-        if (await db.Tenants.AnyAsync(row => row.Code == DevelopmentIdentitySeeder.DemoTenantCode))
+        if (await db.Tenants.AnyAsync(row => row.Code == code))
         {
             return;
         }
 
-        db.Tenants.Add(Tenant.Create(
-            DevelopmentIdentitySeeder.DemoTenantName,
-            DevelopmentIdentitySeeder.DemoTenantCode,
-            Currency.Create("NZD", "New Zealand Dollar", 2)));
+        db.Tenants.Add(Tenant.Create(name, code, Currency.Create("NZD", "New Zealand Dollar", 2)));
         await db.SaveChangesAsync();
     }
 

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-28
-last_updated: 2026-12-01
+last_updated: 2026-12-07
 related:
   - ../roadmaps/fif-roadmap.md
   - ../future-plans.md
@@ -564,7 +564,7 @@ The tax years a form offers are worked out in the browser from today's UTC date:
 What a report can be complete for is what the tax year read can be complete for (tax-year-events §9.1, tax-cost-threshold §9.1, fif-income §9.1), and the report checks none of it:
 
 - Tax year 2026 is the only one that can be asked for until 2 April 2027.
-- In the demo tenant the catalog is classified from tax year 2027. A report of tax year 2026 lists every holding as not classified: it is incomplete, and it has no totals. A person can add a row for tax year 2026 to an Instrument in the Back Office.
+- In the demo tenant the catalog is classified for tax years 2026 and 2027 ([demo-catalog-tax-years.md](demo-catalog-tax-years.md)). A report of tax year 2026 no longer lists a seeded instrument as not classified. An instrument a person left without a row for tax year 2026 still is, and a person can add the row in the Back Office.
 - In Development the history floor date is 2026-01-01, so a holding held on 31 March 2025 has no opening price in tax year 2026.
 - From tax year 2027 the threshold has no value until tax-cost-threshold R15 is amended. The report then says so and is incomplete.
 
@@ -633,7 +633,7 @@ Confirmed on 2026-11-28, every one as recommended. Each point states the choice,
 15. **One Customer per request, and no run over a Tenant** (R5). Recommended: the earlier specs asked the question and none needs the answer to be yes. A report is asked for once a year per Customer, and the walk is per Customer. Alternative: a Book-scoped or Tenant-scoped report that makes one PDF per Customer, which needs a queue of executions and a batch read of rates.
 16. **No page that shows the tax year on screen** (§2 Out). Recommended: the PDF is the report (roadmap Q16), and a page would need every label and sentence of §4.6 and §4.7 a second time, in TypeScript. Alternative: a "Tax" tab on the Customer page that shows the summary from the JSON read before a report is made.
 17. **The form offers every tax year that can be reported** (R27). Recommended: the server accepts each of them, and a cut-off would be a number with no source. The list is eighteen years long today. Alternative: the latest seven.
-18. **The demo seed grants the report and leaves the tax attributes alone** (R29, §9.1). Recommended: roadmap TR5 names the grant only. The cost: no report of the demo catalog can be complete before 2 April 2027, because the catalog is classified from tax year 2027. Alternative: the seeds also write rows for tax year 2026, which is the year a person checked in Inland Revenue's tool (instrument-tax-attributes point 9). That changes instrument-tax-attributes R24 and demo-tenant-seed R6, and it does not reach a demo tenant that is already classified.
+18. **The demo seed grants the report and leaves the tax attributes alone** (R29, §9.1). Recommended: roadmap TR5 names the grant only. The cost: no report of the demo catalog can be complete before 2 April 2027, because the catalog is classified from tax year 2027. Alternative: the seeds also write rows for tax year 2026, which is the year a person checked in Inland Revenue's tool (instrument-tax-attributes point 9). That changes instrument-tax-attributes R24 and demo-tenant-seed R6, and it does not reach a demo tenant that is already classified. This alternative was taken later by [demo-catalog-tax-years.md](demo-catalog-tax-years.md) (accepted 2026-12-07), which also adds the row of tax year 2026 to a demo tenant that an earlier seed classified.
 19. **The words of the PDF are part of the contract** (§4.4, §4.6, §4.7). Recommended: a tax document is read by people who will act on a sentence, so each sentence is reviewed once, here, and the tests assert it. Alternative: the spec fixes the sections and the figures, and the words are the implementer's.
 
 ### Found while writing
@@ -658,7 +658,6 @@ Still open, not this slice:
 - A data file beside the PDF, and a page that shows the tax year on screen
 - A report over every Customer of an Adviser or of a Tenant
 - The threshold of tax year 2027 and later (tax-cost-threshold R15)
-- The tax attributes of the demo catalog for tax year 2026
 - The foreign tax credit allowed, tax payable and the IR3 and IR1261 forms (roadmap §7)
 - Retention and purge of result files (reports, still open)
 - Ledger replay and period close (roadmap §1.2). Until then a stored report is the only record of what was reported. Period close exists ([period-close](period-close.md), accepted 2026-11-30): a backdated entry and a reverse no longer reach a closed tax year. Since [closed-tax-year](closed-tax-year.md) (accepted 2026-11-30) the header says whether the tax year is closed, and statement 7 has a second form for a closed one
@@ -725,3 +724,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [period-close.md](period-close.md) | "Still open": period close exists; the printed statement about a later run is unchanged until its follow-up. No rule changed |
 | 2026-11-30 | [closed-tax-year.md](closed-tax-year.md) | R9: the two fields come from the one read. R15: the header line. R16: the two forms of statement 7 and their source. §2 Out and "Still open" |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R16: the closed form of statement 7 no longer names a price or a rate |
+| 2026-12-07 | [demo-catalog-tax-years.md](demo-catalog-tax-years.md) | §9.1: the demo catalog is classified for tax years 2026 and 2027. Point 18 and "Still open": its alternative was taken |

@@ -3,7 +3,7 @@ title: Documentation
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-12-06
+updated: 2026-12-07
 ---
 
 # MyWealthV2 documentation
@@ -18,7 +18,7 @@ Coding and commit rules for agents belong in the repository-root `CLAUDE.md`, no
 
 ## Current work
 
-**Nothing is open** (2026-12-06). Every accepted spec has landed.
+**Nothing is open** (2026-12-07). Every accepted spec has landed. The last was [features/demo-catalog-tax-years.md](features/demo-catalog-tax-years.md), landed 2026-12-07.
 
 Phase numbers are no longer used ([function-plan.md](function-plan.md) §1). The work that is open at any time is the set of `accepted` specs that have not landed, and this section names it. "Phase 1", "Phase 2" and "Phase 3" in older docs are names of past periods; their contracts stay accepted. Do not reopen them.
 

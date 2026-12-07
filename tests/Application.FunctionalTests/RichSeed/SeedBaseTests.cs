@@ -70,7 +70,41 @@ public class SeedBaseTests : TestBase
             .ToListAsync();
         simulated.Select(row => (row.Symbol, row.QuoteCurrency.Trim(), row.IssuerCountry, row.IsActive))
             .ShouldBe([("ACME.SIM", "USD", "US", true), ("KIWI.SIM", "NZD", "NZ", true)], ignoreOrder: true);
-        simulated.ShouldAllBe(row => row.FifTreatments.Count == 1);
+        // Demo-catalog-tax-years R1: both tax years, with the same treatment.
+        simulated.Select(row => (row.Symbol, string.Join(",", row.FifTreatments.OrderBy(fif => fif.TaxYear).Select(fif => $"{fif.TaxYear} {fif.Treatment}"))))
+            .ShouldBe([("ACME.SIM", "2026 Attributing,2027 Attributing"), ("KIWI.SIM", "2026 NotForeign,2027 NotForeign")], ignoreOrder: true);
+    }
+
+    // Demo-catalog-tax-years R5, R10: the simulated instruments with only the row an earlier seed wrote get the row of
+    // tax year 2026, and the row of 2027 stays as it was.
+    [Test]
+    public async Task OnSimulatedInstrumentsAsAnEarlierSeedWroteThem_AddsTheRowOf2026()
+    {
+        await RunDemoSeedAsync();
+        await EnsureBaseAsync();
+        List<int> rowsOf2027;
+        using (var scope = FunctionalTestSetup.ScopeFactory.CreateScope())
+        {
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            var simulated = db.Instruments.Where(row => row.Symbol.EndsWith(".SIM")).Select(row => row.Id);
+            await db.InstrumentFifTreatments.Where(row => row.TaxYear == 2026 && simulated.Contains(row.InstrumentId)).ExecuteDeleteAsync();
+            rowsOf2027 = await db.InstrumentFifTreatments.Where(row => simulated.Contains(row.InstrumentId))
+                .OrderBy(row => row.Id).Select(row => row.Id).ToListAsync();
+        }
+
+        rowsOf2027.Count.ShouldBe(2);
+
+        await EnsureBaseAsync();
+
+        using var check = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var after = await check.ServiceProvider.GetRequiredService<ApplicationDbContext>().Instruments.AsNoTracking()
+            .Include(row => row.FifTreatments)
+            .Where(row => row.Symbol.EndsWith(".SIM"))
+            .ToListAsync();
+        after.Select(row => (row.Symbol, string.Join(",", row.FifTreatments.OrderBy(fif => fif.TaxYear).Select(fif => $"{fif.TaxYear} {fif.Treatment}"))))
+            .ShouldBe([("ACME.SIM", "2026 Attributing,2027 Attributing"), ("KIWI.SIM", "2026 NotForeign,2027 NotForeign")], ignoreOrder: true);
+        after.SelectMany(row => row.FifTreatments).Where(row => row.TaxYear == 2027).Select(row => row.Id).Order()
+            .ShouldBe(rowsOf2027);
     }
 
     [Test]
