@@ -340,29 +340,44 @@ foreach (var account in brokerBankAccounts)
         .WithEnvironment($"BrokerConnections__simulator__BankAccounts__{account[0]}__AccountName", account[2]);
 }
 
-var worker = builder.AddProject<Projects.Worker>(Services.Worker)
-    .WithReference(databaseServer)
-    .WaitFor(databaseServer)
-    .WithEnvironment("BankConnections__simulator__Adapter", "Simulator")
-    .WithEnvironment("BankConnections__simulator__BaseUrl", simulator.GetEndpoint("party"))
-    .WithEnvironment("BankConnections__simulator__ApiKey", simulatorPartyApiKey)
-    .WithEnvironment("BrokerConnections__simulator__Adapter", "Simulator")
-    .WithEnvironment("BrokerConnections__simulator__BaseUrl", simulator.GetEndpoint("party"))
-    .WithEnvironment("BrokerConnections__simulator__ApiKey", simulatorPartyApiKey)
-    .WithEnvironment("CustodianConnections__simulator__Adapter", "Simulator")
-    .WithEnvironment("CustodianConnections__simulator__BaseUrl", simulator.GetEndpoint("party"))
-    .WithEnvironment("CustodianConnections__simulator__ApiKey", simulatorPartyApiKey)
-    .WithEnvironment("MarketDataConnections__simulator__Adapter", "Simulator")
-    .WithEnvironment("MarketDataConnections__simulator__SymbolSuffix", ".SIM")
-    .WithEnvironment("MarketDataConnections__simulator__BaseUrl", simulator.GetEndpoint("party"))
-    .WithEnvironment("MarketDataConnections__simulator__ApiKey", simulatorPartyApiKey)
+// The database, connections and settings of worker; the running worker and the market data sync command share them.
+IResourceBuilder<ProjectResource> WithWorkerSettings(IResourceBuilder<ProjectResource> resource)
+{
+    resource
+        .WithReference(databaseServer)
+        .WaitFor(databaseServer)
+        .WithEnvironment("BankConnections__simulator__Adapter", "Simulator")
+        .WithEnvironment("BankConnections__simulator__BaseUrl", simulator.GetEndpoint("party"))
+        .WithEnvironment("BankConnections__simulator__ApiKey", simulatorPartyApiKey)
+        .WithEnvironment("BrokerConnections__simulator__Adapter", "Simulator")
+        .WithEnvironment("BrokerConnections__simulator__BaseUrl", simulator.GetEndpoint("party"))
+        .WithEnvironment("BrokerConnections__simulator__ApiKey", simulatorPartyApiKey)
+        .WithEnvironment("CustodianConnections__simulator__Adapter", "Simulator")
+        .WithEnvironment("CustodianConnections__simulator__BaseUrl", simulator.GetEndpoint("party"))
+        .WithEnvironment("CustodianConnections__simulator__ApiKey", simulatorPartyApiKey)
+        .WithEnvironment("MarketDataConnections__simulator__Adapter", "Simulator")
+        .WithEnvironment("MarketDataConnections__simulator__SymbolSuffix", ".SIM")
+        .WithEnvironment("MarketDataConnections__simulator__BaseUrl", simulator.GetEndpoint("party"))
+        .WithEnvironment("MarketDataConnections__simulator__ApiKey", simulatorPartyApiKey)
+        .WithAspNetCoreEnvironment()
+        .WithEnvironment("Reports__StorageRoot", reportsPath)
+        .WithEnvironment("Eodhd__ApiKey", eodhdApiKey)
+        // Market data history R1, §9.1: prices and rates are stored for every date from the floor date.
+        .WithEnvironment("MarketDataHistory__FloorDate", "2026-01-01");
+
+    // Trade-settlement R2, §9.1: worker creates and sends the settlement payments to the broker's bank accounts.
+    foreach (var account in brokerBankAccounts)
+    {
+        resource.WithEnvironment($"BrokerConnections__simulator__BankAccounts__{account[0]}__AccountNumber", account[1])
+            .WithEnvironment($"BrokerConnections__simulator__BankAccounts__{account[0]}__AccountName", account[2]);
+    }
+
+    return resource;
+}
+
+WithWorkerSettings(builder.AddProject<Projects.Worker>(Services.Worker))
     .WithExternalHttpEndpoints()
     .WithHttpHealthCheck("/health", endpointName: "http")
-    .WithAspNetCoreEnvironment()
-    .WithEnvironment("Reports__StorageRoot", reportsPath)
-    .WithEnvironment("Eodhd__ApiKey", eodhdApiKey)
-    // Market data history R1, §9.1: prices and rates are stored for every date from the floor date.
-    .WithEnvironment("MarketDataHistory__FloorDate", "2026-01-01")
     //.WithVolume("reports", "/data/reports", env: "Reports__StorageRoot")
     .WithUrlForEndpoint("http", url =>
     {
@@ -370,11 +385,11 @@ var worker = builder.AddProject<Projects.Worker>(Services.Worker)
         url.Url = "/hangfire";
     });
 
-// Trade-settlement R2, §9.1: worker creates and sends the settlement payments to the broker's bank accounts.
-foreach (var account in brokerBankAccounts)
-{
-    worker.WithEnvironment($"BrokerConnections__simulator__BankAccounts__{account[0]}__AccountNumber", account[1])
-        .WithEnvironment($"BrokerConnections__simulator__BankAccounts__{account[0]}__AccountName", account[2]);
-}
+// Market-data-on-demand R14, §8.1: the market data sync command. worker with --sync-market-data and the settings of the
+// running worker, started only by hand (dashboard or `aspire resource sync-market-data start`); it never listens and
+// exits when done.
+WithWorkerSettings(builder.AddProject<Projects.Worker>("sync-market-data", launchProfileName: null))
+    .WithArgs("--sync-market-data")
+    .WithExplicitStart();
 
 builder.Build().Run();
