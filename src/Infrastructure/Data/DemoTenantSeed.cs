@@ -102,9 +102,10 @@ public static class DemoTenantSeed
                 instrumentsCreated++;
             }
 
-            // Instrument-tax-attributes R24: a new instrument, or an existing one with no tax attribute at all.
-            if (DemoCatalog.ClassifyIfUnclassified(
-                    instrument, item.IssuerCountry, item.Treatment, item.Note, latestTaxYear, CreatedBy))
+            // Instrument-tax-attributes R24, demo-catalog-tax-years R4 to R6.
+            if (DemoCatalog.Classify(
+                    instrument, item.IssuerCountry, item.Treatment, item.FirstYearNote, item.Note, latestTaxYear, CreatedBy)
+                == DemoClassification.Classified)
             {
                 instrumentsClassified++;
             }

@@ -73,33 +73,10 @@ public static class DemoCatalog
     ];
 
     /// <summary>
-    /// Instrument-tax-attributes R24, R25: writes the issuer country and the tax year 2027 row on an instrument that
-    /// has no tax attribute at all, and returns true. An instrument with a country or a row is left unchanged.
-    /// </summary>
-    public static bool ClassifyIfUnclassified(
-        Instrument instrument,
-        string issuerCountry,
-        FifTreatment treatment,
-        string? note,
-        int latestTaxYear,
-        string createdBy)
-    {
-        if (instrument.IssuerCountry is not null || instrument.FifTreatments.Count > 0)
-        {
-            return false;
-        }
-
-        instrument.SetTaxAttributes(issuerCountry, [new FifTreatmentInput(TaxYear, treatment, note)], latestTaxYear);
-        foreach (var row in instrument.FifTreatments)
-        {
-            row.CreatedBy ??= createdBy;
-        }
-
-        return true;
-    }
-
-    /// <summary>
-    /// Demo-catalog-tax-years R4 to R8: classifies an instrument of a seed's own list for tax years 2026 and 2027.
+    /// Demo-catalog-tax-years R4 to R8 (instrument-tax-attributes R24, R25): classifies an instrument of a seed's own
+    /// list for tax years 2026 and 2027. An instrument with no tax attribute gets the issuer country and both rows;
+    /// any other is left unchanged. Writes through <see cref="Instrument.SetTaxAttributes"/>; a row it adds gets
+    /// <paramref name="createdBy"/>.
     /// </summary>
     public static DemoClassification Classify(
         Instrument instrument,
@@ -108,8 +85,35 @@ public static class DemoCatalog
         string? firstYearNote,
         string? note,
         int latestTaxYear,
-        string createdBy) =>
-        DemoClassification.AlreadyClassified;
+        string createdBy)
+    {
+        if (instrument.IssuerCountry is not null || instrument.FifTreatments.Count > 0)
+        {
+            return DemoClassification.AlreadyClassified;
+        }
+
+        Write(instrument, issuerCountry, treatment, firstYearNote, note, latestTaxYear, createdBy);
+        return DemoClassification.Classified;
+    }
+
+    private static void Write(
+        Instrument instrument,
+        string issuerCountry,
+        FifTreatment treatment,
+        string? firstYearNote,
+        string? note,
+        int latestTaxYear,
+        string createdBy)
+    {
+        instrument.SetTaxAttributes(
+            issuerCountry,
+            [new FifTreatmentInput(FirstTaxYear, treatment, firstYearNote), new FifTreatmentInput(TaxYear, treatment, note)],
+            latestTaxYear);
+        foreach (var row in instrument.FifTreatments)
+        {
+            row.CreatedBy ??= createdBy;
+        }
+    }
 }
 
 /// <summary>Demo-catalog-tax-years R4 to R6, R11: what a seed did to one instrument of its list.</summary>
