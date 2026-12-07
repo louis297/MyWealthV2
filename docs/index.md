@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2026-12-07
+updated: 2026-12-08
 ---
 
 # Docs index
@@ -14,6 +14,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-08 | [Future plans](future-plans.md) | note | . |
+| 2026-12-08 | [Documentation](README.md) | draft | . |
+| 2026-12-08 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-07 | [ADR 0008: Versioned SQL is the schema source of truth](adr/0008-schema-sql-as-source-of-truth.md) | accepted | adr |
 | 2026-12-07 | [Architecture](architecture.md) | draft | . |
 | 2026-12-07 | [Deployment](deployment.md) | accepted | . |
@@ -34,12 +37,10 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-07 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-07 | [Cost in NZD and the threshold test](features/tax-cost-threshold.md) | accepted | features |
 | 2026-12-07 | [Function plan](function-plan.md) | draft | . |
-| 2026-12-07 | [Future plans](future-plans.md) | note | . |
 | 2026-12-07 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-07 | [Known issue — gaps in the Development seed](known-issues/development-seed-gaps.md) | resolved | known-issues |
 | 2026-12-07 | [Known issues](known-issues/README.md) | draft | known-issues |
 | 2026-12-07 | [Known issue — two hosts run the schema applicator without a lock](known-issues/schema-applicator-two-hosts.md) | resolved | known-issues |
-| 2026-12-07 | [Documentation](README.md) | draft | . |
 | 2026-12-07 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
 | 2026-12-06 | [ADR 0015: Idempotency-Key on mutating creates](adr/0015-idempotency-keys.md) | accepted | adr |
 | 2026-12-06 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |

@@ -3,7 +3,7 @@ title: Future plans
 status: note
 language: en
 created: 2026-11-10
-updated: 2026-12-07
+updated: 2026-12-08
 related:
   - README.md
   - function-plan.md
@@ -12,6 +12,7 @@ related:
   - roadmaps/fif-roadmap.md
   - roadmaps/custodial-roadmap.md
   - roadmaps/ledger-replay-roadmap.md
+  - roadmaps/reports-roadmap.md
   - features/advisory-fee-collection.md
   - features/rebalances.md
   - features/fx-conversions.md
@@ -148,7 +149,7 @@ Left open by the business domain roadmap ([function-plan.md](function-plan.md) �
 - **Other standalone fees**, such as a platform administration fee deducted from Customer cash (§8), or a transfer or withdrawal fee.
 - **Whether individuals can deduct advisory fees.** Not part of FIF income under either method ([fif-roadmap.md](roadmaps/fif-roadmap.md) §7).
 - **Brokerage under the comparative value method.** Transaction fees are part of the cost for the $50,000 threshold (read 2026-11-27); how the comparative value method treats them is still to be read from the Act ([fif-roadmap.md](roadmaps/fif-roadmap.md) Q10).
-- **Content-type reports:** what a client statement must contain, adviser conduct duties. The roadmap put algorithmic topics first and left these for later.
+- **Content-type reports:** what a client statement must contain, adviser conduct duties. The roadmap put algorithmic topics first and left these for later. The reports are now planned in [reports-roadmap.md](roadmaps/reports-roadmap.md) (`note`, 2026-12-08): the Customer statement, the trade confirmation and the reports of the firm. Adviser conduct duties are not part of that plan and stay here.
 
 ---
 

@@ -1,0 +1,394 @@
+---
+title: Reports roadmap
+status: note
+language: en
+created: 2026-12-08
+updated: 2026-12-08
+related:
+  - ../future-plans.md
+  - ../function-plan.md
+  - performance-roadmap.md
+  - advisory-fee-roadmap.md
+  - valuation-roadmap.md
+  - fif-roadmap.md
+  - custodial-roadmap.md
+  - ../features/reports.md
+  - ../features/performance-report.md
+  - ../features/customer-performance.md
+  - ../features/account-performance.md
+  - ../features/valuation-history.md
+  - ../features/valuation-run.md
+  - ../features/closed-day-valuations.md
+  - ../features/cost-on-a-past-day.md
+  - ../features/custody-mode-grouping.md
+  - ../features/bank-reconciliation.md
+  - ../features/in-kind-transfers.md
+  - ../features/orders.md
+  - ../features/trade-fees.md
+  - ../features/advisory-fee-accrual.md
+  - ../features/advisory-fee-collection.md
+  - ../features/interest-run.md
+  - ../features/dividends.md
+  - ../features/income-summary.md
+  - ../features/fif-report.md
+  - ../features/transaction-source.md
+  - ../features/period-close.md
+  - ../features/adjustment-review.md
+  - ../features/rebalances.md
+  - ../features/outbox.md
+  - ../features/demo-tenant-seed.md
+  - ../features/rich-demo-seed.md
+  - ../adviser-portal/adviser-portal-reports.md
+  - ../adviser-portal/adviser-portal-chart-look.md
+  - ../customer-portal/customer-portal.md
+  - ../adr/0017-background-worker.md
+  - ../adr/0018-transactional-outbox.md
+---
+
+# Reports roadmap
+
+This document plans the next reports of the catalog: the documents a wealth firm sends to its Customers, and the reports the firm reads about itself. It opens the direction that [future-plans.md](../future-plans.md) §10 names "content-type reports" and that the business roadmap left for later ([function-plan.md](../function-plan.md) §8).
+
+The six reports of today are a list of Transactions, a list of balances, a bank reconciliation and three calculations (FIF income, the income of a tax year, returns). None of them is the document a Customer of a custodian expects by post or in a portal after every period, and none tells the firm how its business moved. This plan adds both kinds, and the three changes to the report pipeline they need.
+
+How to use this document:
+
+- It is a `note`, not a build contract. Each item in §6 needs its own discussion and Feature Spec before any work starts. Do not create tables, routes, catalog rows or handlers from this file.
+- Names in this file are working names. They become glossary terms only when a spec adopts them. Two need care: "statement" already means a bank statement in the glossary (Bank statement line, Statement balance), so this plan always says **Customer statement**; "contract note" already means the broker's reference on a fill (Execution detail), so the platform's own document is a **trade confirmation**.
+- The rules in §2 are a summary for planning, read on 2026-12-08 from the guidance in §11, not from the regulations. Each spec reads its rules again from the primary source and cites it. This file settles no rule, and no report of this plan claims to meet a regulation until its spec has read it.
+- The answers in §8 are recommendations. None is confirmed. The first spec that needs one writes it as a rule and may refine it.
+- The order in §9 is a recommendation. When an item gets a spec, or lands, update its row in §9.
+
+---
+
+## 1. Assessment
+
+### 1.1 What the six reports are, and what is missing
+
+| Report | What it is | Who reads it |
+| --- | --- | --- |
+| Customer Transactions Report | A table of the Transactions of a period, one row per leg account | A Customer, an Adviser |
+| Adviser Balances Report | A table of cash and holding lines of an Adviser's Customers, of now or of a past day, per currency | An Adviser, a TenantAdmin |
+| Bank Reconciliation Report | The print of one stored bank reconciliation | A TenantAdmin |
+| FIF Report | FIF income of one tax year under both methods | A Customer, for a tax return |
+| Tax Year Income Summary | Dividends and interest of one tax year with the tax taken | A Customer, for a tax return |
+| Performance Report | The returns of a period, with charts | A Customer, an Adviser |
+
+What a firm that holds its Customers' assets produces, and the catalog does not have:
+
+| Missing | Why it matters |
+| --- | --- |
+| A document that joins the parts for a Customer: what the firm held for them at the end of a period, every entry of the period, the fees in dollars, and how the value moved | It is the report a custodian owes each client for every period (§2). Today a Customer needs three reports and still has no list of holdings at a date |
+| A document per trade | A Customer who bought through the firm has the broker's reference on a portal row and nothing to keep |
+| Any report about the firm itself | Funds under management are a chart on the Dashboard. Fee income has no read across the Tenant. A TenantAdmin cannot hand a period's figures to a board or an auditor |
+| The reconciliation of securities on paper | The bank reconciliation has a report; the custodian reconciliation, its twin for client property, has pages only |
+| A report that arrives without a person asking | Three of the six are manual only, because a schedule cannot name a period (§1.2) |
+
+### 1.2 Is the project ready
+
+**Yes for every item, with three changes to the pipeline first or on the way.** What was checked on 2026-12-08, in the docs and in the code:
+
+| Need | State | Where |
+| --- | --- | --- |
+| A place for a new report | Exists. The catalog, the grant, the request pipeline, the worker job and six generators. A new report is a generator, a binder, a registry entry and a catalog row | reports §7.1; `src/Application/Reports/` |
+| The three scopes | Exist: `Customer`, `Book`, `Tenant`, each with its policy pair. A Tenant-scoped report is a TenantAdmin's | reports R4–R8; bank-reconciliation R22 |
+| What a Customer's Custodial accounts were worth at the start and the end of a period, and what moved between | Exists as one read: `startValue`, `endValue` and the amounts `moneyIn`, `moneyOut`, `withholdingTax`, `advisoryFees`, `tradeFees`, `income`, `foreignTax`, `gain`, `gainBeforeAdvisoryFees`, in the reporting currency | customer-performance R8, R17, R20 |
+| The holdings of a past day with price, value, cost and unrealised gain | Exist. A stored valuation per Custodial account and final day, with one line per holding | valuation-run R8–R11; cost-on-a-past-day |
+| Every cash entry with where it came from | Exists. A Transaction has a source kind and a source id; a deposit has its bank receipt detail, a payout its payment detail, a fill its execution detail | transaction-source; glossary "Bank receipt detail", "Execution detail" |
+| A fee that can be told by kind, with what it was worked out on | Exists. A fee detail per `Fee` leg, kind `Brokerage` or `Advisory`; an advisory fee charge keeps its period, what was collected and what was waived | trade-fees; advisory-fee-collection |
+| Tax taken, by kind | Exists. A tax detail per `Tax` leg: `Rwt`, `Nrwt`, `ForeignWithholding`, with rate and basis | interest-run R25; dividends R38 |
+| Funds under management for every past day, per currency and folded | Exists as a read | valuation-history R1–R13 |
+| A stored custodian reconciliation with its lines | Exists, daily and on request | in-kind-transfers R50–R59 |
+| A chart in a PDF | Exists. `ReportChart`, with the tick rules and the measures of a page | performance-report R29–R36 |
+| Something to look at in Development | Exists. The rich seed holds a year of history, with fees, interest and items in each workflow status | rich-demo-seed |
+
+What the plan has to add or work around. Each has a question in §8:
+
+| Gap | Effect | Question |
+| --- | --- | --- |
+| A schedule stores fixed parameters. A period ("the last quarter") cannot be named, so a scheduled report can only be a report of now | No Customer statement, performance report or fee report can run by itself | RP1, Q1 |
+| A schedule names one Customer | A firm with 500 Customers would keep 500 schedules to send statements | RP3, Q6 |
+| No code makes an execution from an event. The catalog accepts the trigger `event` and reports §2 lists an "event enqueue hook" in scope, but an execution is created in two places only, the request (`Manual`) and the recurring job (`Scheduled`) | A trade confirmation needs the hook built. reports.md and the code disagree on this point; it is reported here and not fixed | RP4, Q8 |
+| A Tenant has a name and nothing else a letterhead needs | A document for a Customer cannot say who the firm is, where it is or whom to ask | Q4 |
+| Output is PDF only | A report of the firm with hundreds of rows is read in a spreadsheet | Q13 |
+| No delivery. `IEmailSender` is a no-op and a Customer is not told that a report exists | A statement is on the Reports page of the Customer Portal for a Customer who looks | Q7 |
+| The past of an External account is stored for closed days only | A Customer statement can speak for External accounts on a closed day or not at all | Q3 |
+| A stored day is two days old, and a period of days is cut in UTC | A statement of a quarter can be made from the third day after it; its days are UTC days, not New Zealand days | Q2, Q1 |
+| No read of the firm's external flows, of fee income across the Tenant, or of tax withheld across the Tenant | RP5, RP6 and RP10 each start with a read | P1 |
+| Realised gain is "not a read" (glossary "Unrealised gain") | RP8 starts with a read, and with the question of what a restated cost does to a figure already reported | Q12 |
+| The platform keeps no history of which Adviser a Customer was assigned to | A figure "by Adviser" is by the Adviser of now | Q10 |
+| The portal forms are hard-coded per report | Each new report adds a form to one or both portals | Q14 |
+
+### 1.3 One feature or several
+
+**Several.** Seven items in an order, and five more that have no order yet. Reasons:
+
+1. **Three items change the pipeline and not a report**: the period of a schedule, a schedule for every Customer, and the event trigger. Each is small, and each is used by more than one report, so it is accepted by itself.
+2. **Each report has its own reader and its own rules.** The Customer statement is a question of content and of what a regulation asks. The reports of the firm are questions of what is added up and for whom.
+3. **An accepted spec is a build contract.** One spec for all of them would fix the pages of the last report before the first has been looked at on a page.
+4. **Most reports need a read first** (P1), and a read is reviewed against a worksheet, not against a page.
+
+### 1.4 Does it need tables or a run
+
+**Almost none.** A report is a read and a PDF, and the record of what was produced is the report execution with its file (reports §6.3). What the items may add:
+
+- RP1: nothing, or a field in the stored parameters of a schedule.
+- RP3: a record of one run over every Customer, if the firm must be able to show that a period's statements were all made (Q6).
+- RP4: nothing in the ledger. The link from a Transaction to its confirmation is the execution's stored parameters.
+- Q4: the firm's details on a Customer document, on the Tenant or in a table of its own.
+
+No report of this plan posts to the ledger, and none stores a figure.
+
+---
+
+## 2. The rules in short
+
+A planning summary. The last column names the source in §11. "Not read" means the plan has only the words of a guide about it.
+
+The model first: a Tenant with Custodial accounts holds Customers' cash in a client money account and their securities in a safekeeping account in the firm's or its nominee's name ([custodial-roadmap.md](custodial-roadmap.md)). In New Zealand that is a custodial service, a kind of client money or property service, and the firm is a custodian. Whether a real firm is one is a legal question this plan does not answer.
+
+| Topic | What the guide says | Source |
+| --- | --- | --- |
+| Reporting period | "Each period of 6 months, or any shorter period determined by the custodian" (regulation 229Q). The regulator encourages a quarter | S1 p. 8; S2 not read |
+| What a client report holds | The transactions that relate to the client's money and property in the period; "all entries made in a ledger of client money during the reporting period", each with references that identify the source or destination of the money so that it can be traced (regulation 229Q(1)(b)(ii)); the fees the custodian charged or deducted for holding the money or property (regulation 229Q(1)(d)), which the regulator expects in dollars with a total. The guide calls the report "a definitive and independent record of their holdings". The full list of regulation 229Q(1) was not read | S1 pp. 14, 15, 17; S2 not read |
+| A point in time | A report is based on a point in time, unless the client has an electronic facility that reports continuously | S1 p. 14 |
+| When and to whom | Not later than 20 working days after the last day of the reporting period, given or sent to the client's own address, which may be an electronic address (regulation 229Q(2)(b)). Not to the adviser or anyone in the chain of the transactions | S1 pp. 14–15 |
+| A portal in place of a sent report | A report may be posted to a secure website login when the client agrees, by a positive answer (regulation 229R(1)(b)), has been given access, and the information is there on a substantially continuous basis. A platform that is not the custodian's own needs controls so that no one involved in the transactions can change a report | S1 p. 16 |
+| Reconciliation | A custodian reconciles its records of client money and of client property and puts right every difference promptly and in full (regulation 229T). Records of client money are reconciled daily. Against the records of banks and other custodians: regular, preferably daily for a larger provider | S1 pp. 7, 17 |
+| Assurance | Within four months of the end of the accounting period an auditor reports whether the custodian's controls were designed to meet the control objectives and worked through the period (regulation 229U; the guide names the objectives in 229V(2) on one page and 229W(2) on another). The engagement covers client money and property against the client reports. A copy goes to the regulator within 20 working days, and to a client who asks within 10 | S1 pp. 12, 14 |
+| Records | Kept so that they can be audited or inspected (section 431ZE of the Act). The regulator expects at least 7 years | S1 p. 7 |
+| A report of a discretionary investment management service | Regulations 210 and 211 say what a licensed provider reports to a retail investor. Not read: the performance report left this open ([performance-report.md](../features/performance-report.md) §11) | S7 |
+| Tax withheld from interest | A payer sends Inland Revenue a report for each month it paid interest and withheld tax, by the 20th of the next month, and pays the tax by the same day; a payer that withholds less than $500 a month files and pays twice a year, by 20 April and 20 October. For each person: name, contact details, the amount and type of income, the tax withheld and its date, and, when held, the IRD number, the date of birth and the rate. No certificate is owed to a person who gave their IRD number; one is owed to a person who did not | S4 |
+| Tax withheld from dividends | A report by the 20th of the month after the payment, with the imputation credits, and the tax paid by the same day | S5 |
+
+What this means for the plan:
+
+- The Customer statement is not a nicer performance report. Its core is a list: every entry of client money with where it came from or went, what is held at the end, and the fees in dollars. The platform stores each of these.
+- A quarter is the natural period, and the last final day (two days) fits inside 20 working days with room.
+- The reconciliations that the regulation asks for exist as stored runs. A report of them is a print, as the Bank Reconciliation Report is.
+- An auditor tests client reports against the records. A statement must therefore be repeatable: the same parameters give the same figures (P7).
+- The platform does not store an IRD number or a date of birth ([function-plan.md](../function-plan.md) §7), so it cannot write the file a payer uploads. It can give the totals the firm files and pays from.
+
+---
+
+## 3. Where we start (2026-12-08)
+
+- Six catalog reports, all PDF, all built in code with QuestPDF. Three allow a schedule; a schedule runs with the parameters it was stored with.
+- A Customer requests their own Customer-scoped reports on the Reports page of the Customer Portal and downloads them there. An Adviser or TenantAdmin requests them on the Customer page, and Book-scoped and Tenant-scoped ones on `/reports`.
+- Executions and their files are kept; nothing purges them.
+- The portals hard-code one form per shape of parameters: three shapes on the Customer page, one per report on `/reports`.
+- No report is sent to anyone.
+
+---
+
+## 4. Target
+
+- A Customer gets a statement for every period without asking: what the firm holds for them, every entry, the fees, the movement of the value, in one document they can keep.
+- A Customer has a document for each trade the firm made for them.
+- A TenantAdmin can read how the funds under management moved over a period and what the firm earned in fees, for the firm and by Adviser.
+- A TenantAdmin can print both reconciliations.
+- A period's reports can be made by a schedule, for one Customer or for all.
+
+---
+
+## 5. Principles
+
+Working rules the plan assumes. Each is open to change in the spec that first needs it.
+
+| # | Principle | Why |
+| --- | --- | --- |
+| P1 | **A report prints reads.** A generator works out no figure of its own. A figure that no read has goes into a read first, with its own tests. | performance-roadmap M9. A PDF and a page that disagree cannot both be explained. |
+| P2 | **The past comes from stored valuations and the ledger.** Nothing is valued again. | valuation-roadmap H1, H6. The statement, the return and the fee of one day rest on one figure. |
+| P3 | **No invented number.** An incomplete day, a currency with no rate and a holding with no price are printed as what they are, and left out of a total that says so. | valuation-roadmap H5; performance-roadmap M4. |
+| P4 | **A document that speaks for the firm as custodian speaks of Custodial accounts.** An External account is named apart, with the words of the custody mode grouping. | The firm holds nothing of an External account and has checked none of its figures (custody-mode-grouping R10–R16). |
+| P5 | **A document says what it is and what it is not.** It claims to meet no regulation its spec has not read, and it is not tax advice. | The FIF report and the performance report do the same. |
+| P6 | **One report is one catalog row, one binder, one generator.** The pipeline changes only in RP1, RP3 and RP4. | reports §7.1. |
+| P7 | **Repeatable.** The same parameters give the same figures for Custodial accounts, and the execution with its file is the record of what was produced. | A stored day does not change (valuation-run R10; outside-date-booking R27). An auditor tests reports against records (§2). |
+| P8 | **One cut of time per report, named on the page.** A period of days is UTC days, as the valuations are; a tax year is cut in New Zealand time. | account-valuation R2; tax-year-events R3. A value and an entry cut differently do not add up. |
+| P9 | **Looked at on a page first.** Each PDF is drawn with seeded data before its measures and words are written as rules. | The method of PF3 ([performance-report.md](../features/performance-report.md)). |
+| P10 | **The seeds follow.** Each new report is granted to the demo tenant by `--seed-demo` and `TestSeed`, and the rich seed holds what it needs to show. | demo-tenant-seed; rich-demo-seed. |
+
+### 5.1 Worked example (illustration, not a contract)
+
+The movement of the value on a Customer statement, with the figures of the worked example of [performance-roadmap.md](performance-roadmap.md) §5.1: one Custodial account in NZD over four days.
+
+| Line | Amount | From |
+| --- | --- | --- |
+| Value at the start | 100,000.00 | `startValue` |
+| Paid in | + 50,000.00 | `amounts.moneyIn` |
+| Paid out | − 20,000.00 | `amounts.moneyOut` |
+| Investment result before advisory fees | + 4,002.20 | `amounts.gainBeforeAdvisoryFees` |
+| Advisory fees | − 120.00 | `amounts.advisoryFees` |
+| Value at the end | 133,882.20 | `endValue` |
+
+- The lines add up: 100,000.00 + 50,000.00 − 20,000.00 + 4,002.20 − 120.00 = 133,882.20. The generator checks this and prints the read; it does not form the result as a remainder (P1).
+- Every figure is a field of `GET /users/customers/{id}/performance` today. The statement needs no new calculation for this table.
+- What the statement adds beside it: the holdings of the last day from the stored valuations, every Transaction of the period with its source, and each fee with what it was worked out on.
+
+---
+
+## 6. Items
+
+RP1 to RP7 have an order (§9). RP8 to RP12 are candidates: each is worth a report, and none is needed by another item.
+
+### RP1. A period in a report schedule
+
+- **What:** a schedule may name a period relative to the day it runs (working values: the last month, the last quarter, the last half year, the last year, each a calendar period in UTC) in place of two dates. When the recurring job fires, the period becomes two dates in the stored parameters of the execution, so an execution is the same kind of record as one asked for by hand.
+- **Why first:** the Customer statement, the fee report and the report of funds under management are reports of a period. Without it each is manual only, as three reports are today.
+- **Changes:** how a binder binds a schedule (the three modes of valuation-history R16 already tell a request from a schedule from a stored snapshot); the snapshot of a schedule and of its executions; `customer-performance` and `customer-transactions` take the period, so that the change is proved on reports that exist; the schedule forms of both portals' specs.
+- **Depends on:** nothing.
+- **Also decide:** Q1; what a schedule does when it fires before its period can be read (the last final day is two days back: recommended, the execution fails with the reason, and the form proposes a day of the month from the 3rd on); whether `adviser-balances` takes "the last day of the last month" as its `date` (valuation-history "Still open"); whether a tax year is a relative period for the two tax reports (recommended: no, they stay manual).
+- **Amends:** reports (R13, §7.1, §8.1), valuation-history (R20, "Still open"), performance-report (R8), adviser-portal-reports, customer-portal.
+
+### RP2. The Customer statement
+
+- **What:** a catalog report of scope `Customer` (working code `customer-statement`): what the firm held for one Customer at the end of a period and everything that happened in it. Working sections: who the firm and the Customer are; the value at the start and the end and the movement between (§5.1); the holdings and the cash of each Custodial account on the last day, with price, value, cost and unrealised gain; every Transaction of the period with its date, type, amounts and source; the income of the period with the tax taken; the fees of the period by kind, in dollars, with a total; the returns of the period in one line, with a pointer to the Performance Report; what the document is and is not.
+- **Why its own item:** it is the report a custodian owes (§2), and the largest question of content in this plan.
+- **Changes:** the catalog row and its script; the binder (`customerId` and a period, by hand or from RP1); the generator, which prints the performance read, the stored valuations of the last day and the Transactions of the period (P1); the forms in both portals; the seeds (P10).
+- **Depends on:** nothing for a manual request. RP1 for a schedule.
+- **Also decide:** Q2 (the period and its cut), Q3 (External accounts), Q4 (the firm's details), Q5 (overlap with the Customer Transactions Report and the Performance Report); whether a statement is refused or made with a mark when its last day is incomplete (recommended: made, as the performance report is, with the reason on the first page); the entries of an account closed in the period; what "source" prints for each source kind, so that a deposit can be traced to its bank line and a payout to its payment; whether accrued and unpaid advisory fees are listed as information (they are not in a value: account-performance R12); paper size and whether a chart belongs on the first page.
+- **Reads before the spec:** regulation 229Q in full, and regulations 210 and 211 (§11). The legislation site refuses a fetch, so a person supplies the text.
+- **Worked example:** the statement of one Customer of the rich seed for one quarter, drawn on a page (P9), with every total checked against the performance read by hand.
+
+### RP3. A statement for every Customer
+
+- **What:** one instruction of a TenantAdmin that makes a Customer-scoped report for every Customer it applies to, by hand or on a schedule. It creates one execution per Customer, each the same record as a single request, so the Customer sees their own on their Reports page and nothing else changes for them.
+- **Why its own item:** a schedule names one Customer today (reports R8, R18). It changes who may create a schedule for whom, and it is the first place the platform makes hundreds of files at once.
+- **Depends on:** RP1 and RP2.
+- **Also decide:** Q6; which Customers are in a run (recommended: every Customer with a Custodial account that was open on a day of the period); how the worker spreads the jobs; what a TenantAdmin sees of a run (how many were made, which failed, a retry of the failed ones); whether the same instruction serves the Performance Report and the two tax reports (recommended: yes, the instruction names the report).
+- **Amends:** reports (R3, R8, schedules), adviser-portal-reports.
+
+### RP4. The trade confirmation
+
+- **What:** a catalog report of scope `Customer` (working code `customer-trade-confirmation`), made by the platform when a fill of an order is posted on a Custodial account: the Instrument, the side, the quantity and price, the trade date and the settlement date, the gross amount, the brokerage, the net amount, the broker's reference, and the account. It is the first report with the trigger `event`.
+- **Why its own item:** it builds the event path the reports spec named and the code does not have (§1.2), and it is a different kind of document: one page, many of them, never asked for.
+- **Changes:** the path from a posted fill to an execution (the outbox carries a domain event to the `worker`: ADR 0018); the trigger kind `Event` on an execution, and who it was triggered by; the generator; where a Customer and an Adviser find it (recommended: a link on the fill's row and on the transaction page, where the broker's reference is shown today, not in the report history).
+- **Depends on:** nothing. It can run beside RP2.
+- **Also decide:** Q8 (one per fill or one per order and trade date), Q9 (the lists of executions); what a broken trade does to a confirmation already made (recommended: a second document that says the trade was cancelled, never a changed file); whether a trade entered by hand on an External account ever has one (recommended: no, the firm did not make that trade); whether a dividend, an interest payment or a withdrawal later gets an advice of its own on the same path.
+- **Amends:** reports (§2 "event enqueue hook", R10, §7), orders, customer-portal (C34), adviser-portal-dashboard (D74).
+
+### RP5. Funds under management and their movement
+
+- **What:** a catalog report of scope `Tenant` (working code `funds-under-management`): for a period, the funds under management at the start and the end, what Customers paid in and took out, the advisory fees taken, and the investment result, folded into the reporting currency and per currency; the same by Adviser; the number of Customers and accounts at each end; the largest movements; a chart of the series.
+- **Why its own item:** it needs a read that does not exist, the external flows of every Custodial account of a scope over a period, which is the firm's side of what the performance read does for one Customer.
+- **Changes:** the read first (P1), as a route beside `GET /net-worth/funds-under-management` or as fields of it; the catalog row, the binder (a period, by hand or from RP1) and the generator; a form on `/reports`.
+- **Depends on:** RP1 for a schedule.
+- **Also decide:** Q10 (by Adviser), Q11 (Book scope); whether money moved between two Customers, or between two accounts of one, is a flow of the firm (recommended: neither is; only money that crossed the trust account or the safekeeping account); how long a period may be and what the read costs on a Tenant with many accounts; the days that are incomplete (valuation-history R7).
+
+### RP6. Fee income
+
+- **What:** a catalog report of scope `Tenant` (working code `fee-income`): for a period, the advisory fee accrued, billed, collected, waived and still unpaid, and the brokerage charged, per currency and folded, by Adviser and by Customer; the collected fees that are still in the trust account, which the bank reconciliation lists as known differences ([advisory-fee-roadmap.md](advisory-fee-roadmap.md) D9).
+- **Why its own item:** it is the firm's income, and the first read of fees across a Tenant. Charges and accruals are read per Account today.
+- **Changes:** the read first (P1); the catalog row, the binder and the generator; a form on `/reports`.
+- **Depends on:** RP1 for a schedule.
+- **Also decide:** whether a period is cut by the day a fee was collected or by the billing period of its charge (recommended: both columns, since a charge of March is collected in April); whether brokerage is the firm's income or an amount passed to the broker, which the trade fee spec does not say; Q10; GST, which stays out until it has its own item (future-plans §10).
+
+### RP7. The Custodian Reconciliation Report
+
+- **What:** a catalog report of scope `Tenant` (working code `custodian-reconciliation`): the print of one stored custodian reconciliation of one safekeeping account, the given run or the newest. The twin of the Bank Reconciliation Report (bank-reconciliation R22–R25).
+- **Why its own item:** it is small and waits for nothing. With it a TenantAdmin can file both reconciliations of a day (§2).
+- **Changes:** the catalog row, the binder (`safekeepingAccountId` and an optional run), the generator, a form on `/reports`.
+- **Depends on:** nothing. It can run at any point of the order.
+- **Also decide:** whether one report prints both reconciliations of a day together; whether a schedule a few minutes after the daily run is the way to file it every day, as for the bank side.
+
+### Candidates
+
+Not in the order. Each needs its own discussion before it gets a number in §9.
+
+| Item | What | Scope | What it needs first |
+| --- | --- | --- | --- |
+| RP8. Realised gains | Each sale and each transfer out of a period with its proceeds, the cost it released and the gain, by Instrument and in total | `Customer` | A read (realised gain is "not a read" today), and Q12: the cost of a releasing leg is restated in place on an External account (ADR 0022), so a figure already printed can change. New Zealand has no general tax on capital gains, so the report must say what it is for |
+| RP9. Work that waits | One page each morning of what waits for a person or has gone wrong: statement lines and custody movements in suspense, breaks of both reconciliations with their age, settlements that failed or are disputed, withdrawals and transfers waiting for approval, bank accounts waiting to be verified, rebalances that ended `Incomplete`, a ledger check that is not clean | `Tenant`, scheduled | Nothing but the lists that exist. It is a report of now, so it needs no RP1. To decide: whether a page of the Dashboard ("Waiting for someone") already answers it |
+| RP10. Tax withheld | The RWT and NRWT the platform took in a month from interest and dividends on Custodial accounts, by kind and rate, with a line per Customer: the totals the firm files and pays from (§2) | `Tenant` | A read across the Tenant. The platform cannot write the upload file: it stores no IRD number and no date of birth. To read first: S4, S5 and the payer's guides of S6, and who the payer of a dividend is when the firm passes it on |
+| RP11. Accounts against their portfolio | Each assigned account with the weight of each Instrument now, its target and the distance, and the date and result of its last rebalance | `Book` | A read of the weights of now for many accounts; a rebalance proposal works them out for one (rebalances R9). It stays a report: a rebalance triggered by drift is future-plans §2 |
+| RP12. Corrections by hand | The adjustments, the Reversals of hand entries, the backdated entries, the changes of the close date and the waived fees of a period, each with who asked and who approved | `Tenant` | Nothing but the records that exist. To decide: whether it is a report or a page |
+
+---
+
+## 7. What this plan leaves out
+
+| Item | Where it goes |
+| --- | --- |
+| Sending a report by email or post, and telling a Customer that one is ready | Not planned here (Q7). `IEmailSender` stays a no-op (function-plan §7: invitation and in-app notifications are not built) |
+| A record that a Customer agreed to read reports in the portal in place of receiving them | With delivery. §2 says the agreement must be a positive answer |
+| The assurance engagement, and any report written for an auditor | Not planned. P7 keeps the client reports testable |
+| A claim that a report meets regulation 229Q, 210 or 211 | Only in a spec that has read the regulation (P5) |
+| The file a payer uploads to Inland Revenue, a withholding certificate, paying the tax | Out, as in interest-run and income-summary. RP10 gives totals only |
+| A purge of old files, a retention period | Later. Nothing is purged today, which is on the safe side of "at least 7 years" |
+| A statement in the Customer's own currency or language | Not planned. Figures are in the Account's currency and the reporting currency |
+| A benchmark, risk figures, the return of an Adviser's Customers together | Left out by performance-roadmap §7; unchanged |
+| An External account's entries on a custodian's document | See Q3 |
+| A report builder, a report a Tenant defines for itself | Not planned. A report is code (reports §2) |
+| Households and joint accounts on one statement | Not built (function-plan §7) |
+
+---
+
+## 8. Questions and recommendations
+
+None is confirmed.
+
+| # | Question | Recommendation | Decided in |
+| --- | --- | --- | --- |
+| Q1 | How does a schedule name a period? | A named period in the parameters (`period`: `LastMonth`, `LastQuarter`, `LastHalfYear`, `LastYear`), calendar periods in UTC, turned into `from` and `to` when the job fires. The execution keeps the two dates, so its figures do not depend on when it is read again. Not a second cron, and not an offset in days | RP1 |
+| Q2 | What period does a Customer statement cover, and how is it cut? | Any period of days up to the last day the Customer is valued for, as the performance read takes it. The schedule offers a quarter first and a half year. Days are UTC days and the page says so (P8). A cut in New Zealand time would need valuations cut the same way | RP2 |
+| Q3 | Do External accounts appear on a Customer statement? | Not in its figures. A sentence names how many accounts are held elsewhere and that they are not part of the statement. A later version may list their stored valuation when the last day is a closed day | RP2 |
+| Q4 | Where do the firm's details on a Customer document come from? | A small set on the Tenant, written by a SystemAdmin with the tenant configuration: the name to print, an address, a contact line and one free line (for a registration number). Built with RP2 and read by every Customer document after it ("Once, not twice"). No logo in the first version | RP2 |
+| Q5 | Does the statement replace the Customer Transactions Report or the Performance Report? | No. The statement lists the entries and prints the returns in one line. The Transactions Report stays the free-range list, with External accounts. The Performance Report stays the detail of the returns. The three share their reads | RP2 |
+| Q6 | How does one instruction reach every Customer? | A Tenant-scoped instruction that names a Customer-scoped report and a period, and creates one ordinary execution per Customer. A record of the run keeps how many were made and which failed. Not one schedule per Customer made by the platform, which would leave hundreds of rows to edit | RP3 |
+| Q7 | Is a report delivered? | Not in this plan. A report is ready on the Customer's Reports page, and the document claims no more. Delivery is a direction of its own, with email and the Customer's agreement | — |
+| Q8 | One trade confirmation per fill or per order? | Per fill: a fill is one Transaction with one execution detail, and the Customer Portal already shows one row per fill. To check in the spec: the brokerage is charged once on the order's total gross (orders), so the spec must say what a fill's confirmation prints for it | RP4 |
+| Q9 | Do event-made executions fill the report history? | They are kept out of the default lists of executions and found from their Transaction. The lists take a filter for the trigger | RP4 |
+| Q10 | What does "by Adviser" mean for a past period? | The Adviser a Customer is assigned to when the report is made, said on the page, as the funds under management series does (valuation-history R4). A history of assignments is a later item | RP5, RP6 |
+| Q11 | Do RP5 and RP6 have a Book-scoped form for an Adviser? | Not in the first version. A report has one scope. An Adviser has the Dashboard chart and the Adviser Balances Report; a second catalog row can follow | RP5 |
+| Q12 | May a realised gain already printed change? | On a Custodial account it cannot once the day is not open. On an External account it can, after a backdated entry and a replay. The report prints when the ledger was read, as the FIF report does, and a closed period stops the change | RP8 |
+| Q13 | Does a report of the firm also come as a file of rows? | Yes, later, as a second format of the same execution (CSV first), decided when RP5 or RP6 is looked at on a page. A Customer document stays PDF only | RP5 or RP6 |
+| Q14 | Do the portals keep one hard-coded form per report? | Yes for the items in the order: each adds at most one new shape (a period on `/reports`). A parameter schema on the catalog is worth it when the candidates open | — |
+| Q15 | One spec per item? | Yes, and a portal spec only where a page changes beyond a form. RP1 and RP3 may share a spec if RP3 is written right after RP1 | — |
+
+---
+
+## 9. Recommended order and tracking
+
+Each step depends only on earlier steps.
+
+| Step | Item | Closes | Spec | Status |
+| --- | --- | --- | --- | --- |
+| 1 | RP1 a period in a report schedule | "A relative date in a report schedule" (valuation-history "Still open"); "A scheduled performance report" (performance-roadmap §7) | — | not started |
+| 2 | RP2 the Customer statement | "Content-type reports: what a client statement must contain" (future-plans §10); "Regulations 210 and 211 were not read" (performance-report §11), if its spec reads them | — | not started |
+| 3 | RP3 a statement for every Customer | — | — | not started |
+| 4 | RP4 the trade confirmation | "Event-triggered executions" (adviser-portal-reports "Still open"); "Concrete event bindings" (reports §2 Out) | — | not started |
+| 5 | RP5 funds under management and their movement | — | — | not started |
+| 6 | RP6 fee income | — | — | not started |
+| 7 | RP7 the Custodian Reconciliation Report | — | — | not started |
+
+RP4 can run beside steps 2 and 3. RP7 can run at any point. RP5 and RP6 can change places. The candidates RP8 to RP12 get a step when one is chosen.
+
+---
+
+## 10. Existing documents each item touches
+
+| Item | Documents |
+| --- | --- |
+| RP1 | reports, valuation-history, performance-report, adviser-portal-reports, customer-portal, api-design |
+| RP2 | reports, customer-performance (a reader), valuation-run (a reader), custody-mode-grouping, tenants (Q4), demo-tenant-seed, rich-demo-seed, adviser-portal-reports, customer-portal, function-plan §6, glossary |
+| RP3 | reports, adviser-portal-reports, domain-model, database-design |
+| RP4 | reports, orders, outbox, customer-portal, adviser-portal-dashboard, glossary |
+| RP5 | reports, valuation-history, account-performance (the table of external flows), adviser-portal-reports, function-plan §6 |
+| RP6 | reports, advisory-fee-collection, trade-fees, bank-reconciliation (the known differences), adviser-portal-reports, function-plan §6 |
+| RP7 | reports, in-kind-transfers, adviser-portal-reports, function-plan §6 |
+
+---
+
+## 11. Sources
+
+Found on 2026-12-08. S2 and S3 are the primary sources and were not read: the legislation site refuses a fetch, so a person supplies the text when a spec needs it. The summary in §2 comes from S1, S4 and S5.
+
+| # | Source | Read |
+| --- | --- | --- |
+| S1 | Financial Markets Authority, "Guide for providers of client money or property services", July 2024: <https://www.fma.govt.nz/assets/Guidance/Guide-for-providers-of-client-money-or-property-services.pdf> | Yes, the text of the PDF: "Bank account and custody reconciliations" (p. 7), "Reporting to clients" (p. 8) and the pages on custodians (pp. 12–17) |
+| S2 | Financial Markets Conduct Regulations 2014, regulations 229P to 229W (custodial services), and regulations 210 and 211 | No |
+| S3 | Financial Markets Conduct Act 2013, sections 431W and 431ZC to 431ZH | No |
+| S4 | Inland Revenue, "Payers of interest - reporting requirements" (last updated 28 May 2024): <https://www.ird.govt.nz/income-tax/withholding-taxes/resident-withholding-tax-rwt/payers/investment-income-reporting/reporting-requirements/payers-of-interest> | Yes |
+| S5 | Inland Revenue, "Payers of dividends - reporting requirements" (last updated 1 October 2026): <https://www.ird.govt.nz/income-tax/withholding-taxes/resident-withholding-tax-rwt/payers/investment-income-reporting/reporting-requirements/payers-of-dividends---reporting-requirements> | Yes |
+| S6 | Inland Revenue, the payer's guides IR283 (RWT on interest), IR284 (RWT on dividends) and IR291 (NRWT), and the "Investment Income Reporting File Upload Specification" | No. Found only |
+| S7 | Financial Markets Authority, "Discretionary investment management services": <https://www.fma.govt.nz/business/services/dims/> | Not again. It is S4 of [performance-roadmap.md](performance-roadmap.md) |
