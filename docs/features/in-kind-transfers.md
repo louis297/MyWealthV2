@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-24
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -71,7 +71,7 @@ Notes from landing:
 - D92: a suspense component links to `/custody-movements?status=Unmatched&instrumentId=<id>`, and an unbooked fills component links to the orders that need attention (`/orders?status=NeedsAttention`).
 - C41: the reserved sentence is "<n> reserved for a sale or a transfer" for a sell order as well.
 - BO30: the add form's submit button is "Add safekeeping account". A firm with no safekeeping account sees "No safekeeping accounts. Holdings of this firm are not checked against a custodian."
-- §9.1: TestSeed names the accounts "Simulator Custody" (custodian) and "<firm name> Nominees" (account name). The AppHost gives the two USD standing custodian accounts the positions VTI 40 and AAPL 20, the holdings of the seeded Custodial account.
+- §9.1: TestSeed names the accounts "Simulator Custody" (custodian) and "<firm name> Nominees" (account name). The AppHost gives the two USD standing custodian accounts the positions VTI 30 and AAPL 20, the holdings of the seeded Custodial account. Valuation run added a `Sell` of 10 VTI to that account, so the AppHost gave VTI 40 until 2026-12-07. The AppHost now reads the positions from `SeededCustodialHoldings` (`src/Shared`), and a test checks that they equal the net quantities of the Transactions `TestSeed` writes on that account.
 
 ---
 

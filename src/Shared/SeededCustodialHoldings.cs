@@ -7,5 +7,5 @@ namespace MyWealthV2.Shared;
 public static class SeededCustodialHoldings
 {
     /// <summary>The net quantity of each Instrument the seeded Transactions leave in the USD Custodial account.</summary>
-    public static IReadOnlyList<(string Symbol, decimal Quantity)> Usd { get; } = [("VTI", 40m), ("AAPL", 20m)];
+    public static IReadOnlyList<(string Symbol, decimal Quantity)> Usd { get; } = [("VTI", 30m), ("AAPL", 20m)];
 }
