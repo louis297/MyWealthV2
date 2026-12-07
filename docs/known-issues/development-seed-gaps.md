@@ -3,7 +3,7 @@ title: "Known issue — gaps in the Development seed"
 status: open
 language: en
 created: 2026-12-06
-updated: 2026-12-06
+updated: 2026-12-07
 related:
   - ../features/in-kind-transfers.md
   - ../features/valuation-run.md
@@ -15,9 +15,11 @@ related:
 
 # Known issue: gaps in the Development seed
 
-**Status: open.** Found in manual testing on 2026-12-06. Each gap below has a fix that is decided but not built. They affect Development and demo data only; no production rule is wrong.
+**Status: open.** Found in manual testing on 2026-12-06. Gap 1 was fixed on 2026-12-07. Gaps 2 and 3 have a fix that is decided but not built. They affect Development and demo data only; no production rule is wrong.
 
 ## 1. The simulator custodian starts with 40 VTI, the books with 30
+
+**Fixed on 2026-12-07.** The AppHost gives VTI 30 and AAPL 20. It reads them from `SeededCustodialHoldings` (`src/Shared/SeededCustodialHoldings.cs`), and `TestSeedAccountsTests.Seed_DemoCustodialNetQuantitiesEqualTheSeededCustodianPositions` checks that they equal the net quantities of the Transactions `TestSeed` writes on the demo Custodial account, so the two cannot drift again. In-kind transfers §9.1 (notes from landing) says VTI 30. A Development simulator database made before the fix keeps its VTI 40 position: the simulator books standing positions only when it opens the account, on a new world or after a reset (in-kind transfers R61). Use the workaround below on it once, or reset the simulator.
 
 ### Problem
 
@@ -35,7 +37,7 @@ Valuation run (landed 2026-11-26) added a `Sell` of 10 `VTI` to the demo Custodi
 
 Before the first reconciliation, post a movement on the simulator for each firm: `POST /control/custodian/movements` with `{ "accountNumber": "SIM-DEMO-CUSTODY-USD", "direction": "Out", "symbol": "VTI", "quantity": 10, "omitFromFeed": true }`, and the same for `SIM-DEMO2-CUSTODY-USD`.
 
-### Decided fix
+### Fix (built 2026-12-07)
 
 Change the code, not the spec: the AppHost gives VTI 30. The rule of in-kind transfers §9.1 stays, because a Development start that already shows a reconciliation difference hides real ones. Only the Development AppHost reads these values; the test hosts configure their own custodian accounts. Consider one definition of the seeded Custodial holdings that both `TestSeed` and the AppHost read, with a test that it equals the net quantities of the seeded Transactions, so the two cannot drift again.
 
