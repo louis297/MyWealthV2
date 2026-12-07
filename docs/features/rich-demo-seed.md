@@ -26,7 +26,7 @@ related:
 
 A developer runs two one-shot commands against the local Development databases to fill the demo tenant with a year of realistic data: `simulator --seed-rich` writes the outside parties' side, `webapi --seed-rich` writes the platform side. Both are explicit. The full run happens once per database; a later run of the platform side is a top-up run, which only continues the prices and rates the seed invented ([market-data-on-demand.md](market-data-on-demand.md)). They add no script, no route and no policy. The operator runs the same two commands on the VPS; what the seed needs there, and how it treats real prices, is [rich-seed-outside-development.md](rich-seed-outside-development.md).
 
-**Status is `accepted` (2026-12-02), landed 2026-12-03.** The rules that [rich-seed-outside-development.md](rich-seed-outside-development.md) changed on 2026-12-04 (§12) landed the same day. The top-up run of R4, which [market-data-on-demand.md](market-data-on-demand.md) added on 2026-12-07, is accepted and not landed: until it lands, a run that finds the marker writes nothing. The test databases are never touched: functional and integration tests keep building their own data (tenants R17).
+**Status is `accepted` (2026-12-02), landed 2026-12-03.** The rules that [rich-seed-outside-development.md](rich-seed-outside-development.md) changed on 2026-12-04 (§12) landed the same day. The top-up run of R4, which [market-data-on-demand.md](market-data-on-demand.md) added on 2026-12-07, landed the same day. The test databases are never touched: functional and integration tests keep building their own data (tenants R17).
 
 ---
 

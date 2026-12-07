@@ -1,6 +1,6 @@
 ---
 title: "Known issue — gaps in the Development seed"
-status: open
+status: resolved
 language: en
 created: 2026-12-06
 updated: 2026-12-07
@@ -17,7 +17,7 @@ related:
 
 # Known issue: gaps in the Development seed
 
-**Status: open.** Gaps 1 to 3 were found in manual testing on 2026-12-06; gap 4 was added on 2026-12-07. Gaps 1 and 2 were fixed on 2026-12-07. Gaps 3 and 4 have one spec, [market-data-on-demand](../features/market-data-on-demand.md), accepted on 2026-12-07 and not built. Gaps 1 to 3 affect Development and demo data only. Gap 4 is also seen on the VPS, on a new database. No production rule is wrong.
+**Status: resolved.** Gaps 1 to 3 were found in manual testing on 2026-12-06; gap 4 was added on 2026-12-07. All four were fixed on 2026-12-07, gaps 3 and 4 by one spec, [market-data-on-demand](../features/market-data-on-demand.md). Gaps 1 to 3 affected Development and demo data only. Gap 4 was also seen on the VPS, on a new database. No production rule was wrong.
 
 ## 1. The simulator custodian starts with 40 VTI, the books with 30
 
@@ -69,6 +69,8 @@ The spec is [demo-catalog-tax-years](../features/demo-catalog-tax-years.md), acc
 
 ## 3. No fresh price for the real instruments without an EODHD key
 
+**Fixed on 2026-12-07** by [market-data-on-demand](../features/market-data-on-demand.md). A series the rich seed writes in full now ends on the run day, and a run of `webapi --seed-rich` on a seeded database is a top-up run: it continues every seed-fed price and rate series of tenant `demo` through the day of the run, in one transaction, and touches no series a job feeds. An order is accepted for four days after a top-up (its §1.2). `RichSeedTopUpTests.ARebalanceRefusedForAStalePriceBeforeTheTopUp_IsAcceptedAfterIt` holds the rebalance of the symptom below. A database seeded by `TestSeed` alone, without the rich seed, still has no recent price for the real instruments: the top-up does not run there (its §2 Out).
+
 ### Problem
 
 An order and a rebalance need a price at most 4 days old (`OrderRules.ReferencePriceMaxAgeDays`). In Development the simulator feeds prices only for `.SIM` instruments. With a placeholder `eodhd-api-key`, `instrument-price-sync` fails, so `VTI`, `AAPL` and the other real instruments have only the prices `TestSeed` writes, up to 2026-03-31.
@@ -85,9 +87,9 @@ The rich seed fills each price series of tenant `demo` up to the day before its 
 
 ### Workaround
 
-Use a real EODHD key, or run the rich seed and test orders and rebalances in the days right after it.
+Start `seed-rich` again (`aspire resource seed-rich start`): the top-up run brings the prices up to date for four more days. A real EODHD key still works too.
 
-### Planned fix (spec accepted, not built)
+### Fix (built 2026-12-07)
 
 Decided on 2026-12-06: the rich seed writes these prices relative to the run day, so that running it again brings the real instruments up to date. Points the spec must settle:
 
@@ -97,13 +99,15 @@ Decided on 2026-12-06: the rich seed writes these prices relative to the run day
 
 This is a change to an accepted spec (rich-seed-outside-development) and needs its own docs step first. Relaxing the 4-day rule is not an option.
 
-The spec is [market-data-on-demand](../features/market-data-on-demand.md), accepted on 2026-12-07. What it says on the three points:
+The spec is [market-data-on-demand](../features/market-data-on-demand.md), accepted and landed on 2026-12-07. What it says on the three points:
 
 - A run that finds the marker is a top-up run: it writes prices and rates only, in one transaction, and needs no password and no backup (its R1, R6).
 - The top-up does not use the live rule. It continues a series whose latest stored row has the source `Seed`, and never writes after a row a job stored (its R2–R4). R12 stays as it is.
 - The run day gets a row, in the full run and in the top-up (its R8).
 
 ## 4. Real prices and rate history arrive only with the next scheduled run
+
+**Fixed on 2026-12-07** by [market-data-on-demand](../features/market-data-on-demand.md). The operator command `worker --sync-market-data` (AppHost resource `sync-market-data`) runs the code of `fx-rate-sync`, `fx-rate-history-sync` and `instrument-price-sync` once, at once, by their own rules, logs which pairs and symbols are current and exits. The runbook runs it after the demo seed ([deployment.md](../deployment.md) §12 step 14), so the rich seed no longer waits for 12:00 UTC.
 
 Added on 2026-12-07. Not a gap of a seed: it is seen on any new database that jobs feed, the VPS after a rebuild and a Development database with a real EODHD key.
 
@@ -121,8 +125,8 @@ Added on 2026-12-07. Not a gap of a seed: it is seen on any new database that jo
 
 ### Workaround
 
-Wait for 12:00 UTC before the rich seed, as [deployment.md](../deployment.md) §12 step 15 says.
+Before the fix: wait for 12:00 UTC before the rich seed. Now: run `docker compose run --rm worker --sync-market-data` after the demo seed.
 
-### Planned fix (spec accepted, not built)
+### Fix (built 2026-12-07)
 
-[market-data-on-demand](../features/market-data-on-demand.md), accepted on 2026-12-07, adds a command, `worker --sync-market-data`, that runs the code of the three jobs at once. It also answers the question raised with this gap, whether a new database could be filled with invented prices instead: it could, and its §1.1 lists the cost. The largest is the third symptom above. Decided on 2026-12-07: invented data is left aside. On the free plan of EODHD the command spends 18 of the 20 calls of a day, so it fits once a day.
+[market-data-on-demand](../features/market-data-on-demand.md), accepted and landed on 2026-12-07, adds a command, `worker --sync-market-data`, that runs the code of the three jobs at once. It also answers the question raised with this gap, whether a new database could be filled with invented prices instead: it could, and its §1.1 lists the cost. The largest is the third symptom above. Decided on 2026-12-07: invented data is left aside. On the free plan of EODHD the command spends 18 of the 20 calls of a day, so it fits once a day.

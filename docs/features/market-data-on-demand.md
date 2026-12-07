@@ -25,7 +25,7 @@ related:
 
 Two commands that a person starts bring the stored prices and rates up to date without a wait. A second run of `webapi --seed-rich` tops up the series the rich seed invented. A new command, `worker --sync-market-data`, runs the three sync jobs at once and exits. It is the fix of gaps 3 and 4 of [known-issues/development-seed-gaps.md](../known-issues/development-seed-gaps.md). It adds no script, no route, no policy and no page.
 
-**Status is `accepted` (2026-12-07), not landed.** The direction of gap 3 was decided on 2026-12-06 (the known issue, "Planned fix"). Gap 4 was raised on 2026-12-07 with one question: can a new database be filled with invented prices and rates, and at what cost. §1.1 answers it; the decision of 2026-12-07 is to leave invented data aside and store the real data at once. The twelve points of §11 were confirmed on 2026-12-07, every one as recommended, and are written into the rules. The changes to the docs listed in §12 were made when it was accepted, except those that change with the code.
+**Status is `accepted` (2026-12-07), landed 2026-12-07.** The direction of gap 3 was decided on 2026-12-06 (the known issue, "Planned fix"). Gap 4 was raised on 2026-12-07 with one question: can a new database be filled with invented prices and rates, and at what cost. §1.1 answers it; the decision of 2026-12-07 is to leave invented data aside and store the real data at once. The twelve points of §11 were confirmed on 2026-12-07, every one as recommended, and are written into the rules. The changes to the docs listed in §12 were made when it was accepted; those that change with the code were made when it landed.
 
 ---
 
@@ -288,7 +288,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-07), except [deployment.md](../deployment.md), the "fixed" marks of the known issue and the "landed" marks, which change with the code. Until then each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-07), except [deployment.md](../deployment.md), the "fixed" marks of the known issue and the "landed" marks, which changed with the code (landed 2026-12-07). With gaps 3 and 4 fixed, every gap of the known issue is fixed, so its status is `resolved`.
 
 | Doc | Change |
 | --- | --- |
@@ -318,3 +318,13 @@ Each is one behaviour: a red commit, then a green commit. The tree compiles afte
 4. `SyncMarketDataNow`: the three parts, the result and the exit code (R10–R12)
 5. The `worker` argument (R9, R13); the AppHost resource (R14; wiring, no test)
 6. The landing commit, after the full suite: this spec marked landed with "Found while building", the known issue, the indexes and [deployment.md](../deployment.md)
+
+### Found while building
+
+- **The top-up test does not move the clock.** The services of the rich seed read the platform clock in their own scopes, so a whole full run under a clock ten days back is not possible in the functional tests. `RichSeedTopUpTests` builds what such a run leaves for the prices and rates instead: the market step of the rich seed with the seed window of ten days ago, and the marker. `RichSeedWholeRunTests` checks the run day of R8 on a real full run, and that a second run on the same day writes no price or rate.
+- **Story 1 is tested as a rebalance.** The demo Custodial account of the Development seed is assigned to "Demo Growth", so an order placed by hand is refused there ("This account is assigned to a portfolio"). A rebalance takes the same price check (orders R10), and is refused with `stale_price` before the top-up and proposed after it.
+- **The symbol groups are one list.** The command counts the symbol groups of R11 with the grouping of the price job (`InstrumentPriceSyncJob.SymbolGroups`), so the two cannot differ. A group is current when every instrument of it has a current row: the price job writes one group's rows together.
+- **`fx-rate-sync` never fails as a job.** It logs its own failures and returns, so Hangfire never reports it failed. Of the rate parts, only a failed base of `fx-rate-history-sync` gives exit code 1. A part that throws for any other reason is logged and also counts as failed.
+- **The empty list.** When every symbol is current, the line of R11 ends with `no current price: none`.
+- **The log of the full run** names the run day as the end of the prices and rates it wrote (`prices and rates done, {From} to {D}`), since R8 writes that day.
+- **One set of settings in the AppHost.** The resource `sync-market-data` and the running `worker` take their database, connections, `Eodhd__ApiKey` and history floor date from one place in `src/AppHost/Program.cs`, so the command always runs with the configuration of the running `worker` (R10, R14).

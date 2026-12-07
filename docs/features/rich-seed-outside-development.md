@@ -26,7 +26,7 @@ related:
 
 The operator runs the rich seed on the VPS: `simulator --seed-rich`, then `webapi --seed-rich`. The demo tenant of the showcase then holds the same year of data a developer sees locally. Every person the seed creates signs in with one password that only the operator knows, so the data is for the owner to look at and to show, not for visitors.
 
-**Status is `accepted` (2026-12-04), landed 2026-12-04.** It changes rules of [rich-demo-seed.md](rich-demo-seed.md), which stays the owner of what the rich seed writes; this spec owns what is needed for the seed to run where `TestSeed` and `DevelopmentIdentitySeeder` do not. The rules that [market-data-on-demand.md](market-data-on-demand.md) changed on 2026-12-07 (§14) are accepted and not landed: the top-up run, the row of the run day and the market data sync command of §8.1 do not exist until it lands.
+**Status is `accepted` (2026-12-04), landed 2026-12-04.** It changes rules of [rich-demo-seed.md](rich-demo-seed.md), which stays the owner of what the rich seed writes; this spec owns what is needed for the seed to run where `TestSeed` and `DevelopmentIdentitySeeder` do not. The rules that [market-data-on-demand.md](market-data-on-demand.md) changed on 2026-12-07 (§14), the top-up run, the row of the run day and the market data sync command of §8.1, landed the same day.
 
 ---
 
