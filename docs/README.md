@@ -18,7 +18,7 @@ Coding and commit rules for agents belong in the repository-root `CLAUDE.md`, no
 
 ## Current work
 
-**Nothing is open** (2026-12-07). Every accepted spec has landed. The last was [features/demo-catalog-tax-years.md](features/demo-catalog-tax-years.md), landed 2026-12-07.
+**Open** (2026-12-07): [features/market-data-on-demand.md](features/market-data-on-demand.md), accepted 2026-12-07 and not landed. It is the fix of gaps 3 and 4 of [known-issues/development-seed-gaps.md](known-issues/development-seed-gaps.md): a second run of the rich seed tops up the prices and rates it invented, and `worker --sync-market-data` stores the real prices and the rate history of a new database at once. Every other accepted spec has landed; the last was [features/demo-catalog-tax-years.md](features/demo-catalog-tax-years.md), landed 2026-12-07.
 
 Phase numbers are no longer used ([function-plan.md](function-plan.md) §1). The work that is open at any time is the set of `accepted` specs that have not landed, and this section names it. "Phase 1", "Phase 2" and "Phase 3" in older docs are names of past periods; their contracts stay accepted. Do not reopen them.
 

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-02
-last_updated: 2026-12-01
+last_updated: 2026-12-07
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -15,6 +15,7 @@ related:
   - ../adr/0017-background-worker.md
   - ../adr/0019-fx-rate-source-and-refresh.md
   - currencies.md
+  - market-data-on-demand.md
 ---
 
 # FX Rates
@@ -67,11 +68,11 @@ The worker fetches the latest Frankfurter rates every hour and stores directed p
 | ID | Rule |
 | --- | --- |
 | R1 | Source is Frankfurter (`https://api.frankfurter.dev`). No API key. |
-| R2 | Job runs hourly via Hangfire recurring job, schedule in **UTC**. Business logic lives in Application; the worker only hosts it. |
+| R2 | Job runs hourly via Hangfire recurring job, schedule in **UTC**. Business logic lives in Application; the worker only hosts it. The same code also runs once, at once, as the first part of the market data sync command `worker --sync-market-data`, by the same rules ([market-data-on-demand.md](market-data-on-demand.md) R9–R11; accepted 2026-12-07, not landed). |
 | R3 | Store directed pairs among the **active** currencies in the platform catalog. Seed set is NZD, AUD, USD, EUR, GBP, JPY. Job reads `ICurrencyCatalog` active codes on every run. |
 | R4 | Because Frankfurter supports arbitrary base + symbols and the pair count is small (6 currencies → 30 directed pairs), the job fetches the actual pair rates from the source. Do not derive from a single base in memory. Relative-to-USD is only a fallback if a future source cannot supply pairs. |
 | R5 | Upsert key is `(BaseCurrency, QuoteCurrency, AsOfDate)`. `AsOfDate` is the date the source returns (previous working day on weekends / holidays). On each successful run, if the `AsOfDate` already exists for a pair, update `Rate` and `FetchedAt`; if it is a new date, insert. Keep both columns. A row whose `AsOfDate` is two or more days before the platform's UTC date is **final**: it is never updated or deleted, and a missing one may still be inserted. A row dated today or yesterday is updated as above. This holds for both jobs (market-data-history R4–R6). |
-| R5a | **History.** A second `worker` job, `fx-rate-history-sync` on queue `fx`, daily at 11:30 UTC with no automatic retries, asks Frankfurter once per active base for the range from `MarketDataHistory:FloorDate` to yesterday (`/v2/rates?base=X&quotes=…&from=…&to=…`) and stores every record, with the platform time read for each base just before its rows are stored ([closed-day-market-data](closed-day-market-data.md) R9). Frankfurter answers a rate for every calendar day, so weekends have rows of their own. With no floor date set the job ends at once. The hourly `fx-rate-sync` keeps its schedule, its skip rule and its request (market-data-history R12–R16). |
+| R5a | **History.** A second `worker` job, `fx-rate-history-sync` on queue `fx`, daily at 11:30 UTC with no automatic retries, asks Frankfurter once per active base for the range from `MarketDataHistory:FloorDate` to yesterday (`/v2/rates?base=X&quotes=…&from=…&to=…`) and stores every record, with the platform time read for each base just before its rows are stored ([closed-day-market-data](closed-day-market-data.md) R9). Frankfurter answers a rate for every calendar day, so weekends have rows of their own. With no floor date set the job ends at once. The hourly `fx-rate-sync` keeps its schedule, its skip rule and its request (market-data-history R12–R16). The market data sync command runs the code of this job too, once, after `fx-rate-sync` and before the price job, so a new database has its rate history without waiting for 11:30 UTC ([market-data-on-demand.md](market-data-on-demand.md) R10). |
 | R6 | Same currency → `IFxRate` returns 1. No row is required. |
 | R7 | Missing cross pair (no row at all for that pair) → throw `FxRateNotFoundException`. Never return 1. Callers do not catch and substitute. A valuation catches it and marks the line `NoRate`, with no value and no number in its place ([account-valuation](account-valuation.md) R14). An FX fold catches it in the same way: the currency's fold line is `NoRate` and the folded total leaves it out ([valuation-history](valuation-history.md) R10, R11). A read as of a closed day of a Tenant passes `storedBefore`, the instant the day is closed since, to `GetRateDetailAsync`, and takes the newest row that is not late for that day; when none is left it throws in the same way ([closed-day-market-data](closed-day-market-data.md) R5). |
 | R8 | Rates are platform data. No `TenantId`. The rows stay shared: a row is stored whatever any Tenant has closed, and each Tenant reads it by its own close date ([closed-day-market-data](closed-day-market-data.md) R2, R6). |
@@ -236,3 +237,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-26 | [valuation-history.md](valuation-history.md) | Out and R7: the net-worth FX fold, which catches a missing pair as a valuation does |
 | 2026-12-01 | [closed-day-market-data.md](closed-day-market-data.md) | R5a: the time of each base. R7: `storedBefore`, the read of a closed day. R8: the rows stay shared |
 | 2026-12-04 | [rich-seed-outside-development.md](rich-seed-outside-development.md) | §6: the `Source` value `Seed` |
+| 2026-12-07 | [market-data-on-demand.md](market-data-on-demand.md) | R2, R5a: the market data sync command runs the code of both rate jobs at once, by the same rules |

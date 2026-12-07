@@ -19,6 +19,7 @@ related:
   - ../known-issues/eodhd-nz-jp-coverage.md
   - instrument-tax-attributes.md
   - demo-catalog-tax-years.md
+  - market-data-on-demand.md
 ---
 
 # Demo tenant seed
@@ -160,7 +161,7 @@ Locally: `dotnet run --project src/Web -- --seed-demo`, with the same connection
 
 [deployment.md](../deployment.md) §12 gains a step after the smoke tenant step, landed with the code: run the demo seed once. Running it is optional for the deploy; the smoke test does not depend on the demo tenant.
 
-Prices and rates arrive on their own: the instrument-price job on its next daily run (12:00 UTC), and the FX job on its next hourly run. Net worth in `USD` needs both for non-USD instruments.
+Prices and rates arrive on their own: the instrument-price job on its next daily run (12:00 UTC), the FX job on its next hourly run, and the rate history on its next daily run (11:30 UTC). An operator who does not want to wait runs the market data sync command after the demo seed, `docker compose run --rm worker --sync-market-data`, which runs the code of the three jobs at once ([market-data-on-demand.md](market-data-on-demand.md) R9–R11, R15; accepted 2026-12-07, not landed). Net worth in `USD` needs both for non-USD instruments.
 
 ---
 
@@ -227,3 +228,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-04 | [rich-seed-outside-development.md](rich-seed-outside-development.md) | §2 Out, R5: the rich seed adds people and client money accounts in any environment. R13, §5.1: the opening prices in the catalog; the simulated instruments as rows of the seed base |
 | 2026-12-06 | [performance-report.md](performance-report.md) | §1, R8, R12, §10: the seed also grants `customer-performance`; six grants |
 | 2026-12-07 | [demo-catalog-tax-years.md](demo-catalog-tax-years.md) | §1, §2, R6, R12, R13, §5.1, §10, §11 (Catalog; Reports corrected to the six grants of R8): tax years 2026 and 2027, and the row of 2026 added to an instrument as an earlier seed wrote it |
+| 2026-12-07 | [market-data-on-demand.md](market-data-on-demand.md) | §9: the market data sync command after the demo seed, in place of the wait for the scheduled runs |

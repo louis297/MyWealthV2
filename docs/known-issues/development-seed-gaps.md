@@ -17,7 +17,7 @@ related:
 
 # Known issue: gaps in the Development seed
 
-**Status: open.** Gaps 1 to 3 were found in manual testing on 2026-12-06; gap 4 was added on 2026-12-07. Gaps 1 and 2 were fixed on 2026-12-07. Gaps 3 and 4 have one spec in review, [market-data-on-demand](../features/market-data-on-demand.md), and nothing built. Gaps 1 to 3 affect Development and demo data only. Gap 4 is also seen on the VPS, on a new database. No production rule is wrong.
+**Status: open.** Gaps 1 to 3 were found in manual testing on 2026-12-06; gap 4 was added on 2026-12-07. Gaps 1 and 2 were fixed on 2026-12-07. Gaps 3 and 4 have one spec, [market-data-on-demand](../features/market-data-on-demand.md), accepted on 2026-12-07 and not built. Gaps 1 to 3 affect Development and demo data only. Gap 4 is also seen on the VPS, on a new database. No production rule is wrong.
 
 ## 1. The simulator custodian starts with 40 VTI, the books with 30
 
@@ -87,7 +87,7 @@ The rich seed fills each price series of tenant `demo` up to the day before its 
 
 Use a real EODHD key, or run the rich seed and test orders and rebalances in the days right after it.
 
-### Planned fix (direction decided, spec in review)
+### Planned fix (spec accepted, not built)
 
 Decided on 2026-12-06: the rich seed writes these prices relative to the run day, so that running it again brings the real instruments up to date. Points the spec must settle:
 
@@ -97,7 +97,7 @@ Decided on 2026-12-06: the rich seed writes these prices relative to the run day
 
 This is a change to an accepted spec (rich-seed-outside-development) and needs its own docs step first. Relaxing the 4-day rule is not an option.
 
-The spec is [market-data-on-demand](../features/market-data-on-demand.md), in review since 2026-12-07. What it proposes for the three points:
+The spec is [market-data-on-demand](../features/market-data-on-demand.md), accepted on 2026-12-07. What it says on the three points:
 
 - A run that finds the marker is a top-up run: it writes prices and rates only, in one transaction, and needs no password and no backup (its R1, R6).
 - The top-up does not use the live rule. It continues a series whose latest stored row has the source `Seed`, and never writes after a row a job stored (its R2–R4). R12 stays as it is.
@@ -123,6 +123,6 @@ Added on 2026-12-07. Not a gap of a seed: it is seen on any new database that jo
 
 Wait for 12:00 UTC before the rich seed, as [deployment.md](../deployment.md) §12 step 15 says.
 
-### Planned fix (spec in review)
+### Planned fix (spec accepted, not built)
 
-[market-data-on-demand](../features/market-data-on-demand.md) proposes a command, `worker --sync-market-data`, that runs the code of the three jobs at once. It also answers the question raised with this gap, whether a new database could be filled with invented prices instead: it could, and its §1.1 lists the cost. The largest is the third symptom above. On the free plan of EODHD the command spends 18 of the 20 calls of a day, so it fits once a day.
+[market-data-on-demand](../features/market-data-on-demand.md), accepted on 2026-12-07, adds a command, `worker --sync-market-data`, that runs the code of the three jobs at once. It also answers the question raised with this gap, whether a new database could be filled with invented prices instead: it could, and its §1.1 lists the cost. The largest is the third symptom above. Decided on 2026-12-07: invented data is left aside. On the free plan of EODHD the command spends 18 of the 20 calls of a day, so it fits once a day.

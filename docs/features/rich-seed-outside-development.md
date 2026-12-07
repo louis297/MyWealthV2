@@ -18,13 +18,15 @@ related:
   - fx-rates.md
   - ../known-issues/hosted-login-lockout.md
   - ../known-issues/eodhd-nz-jp-coverage.md
+  - market-data-on-demand.md
+  - demo-catalog-tax-years.md
 ---
 
 # Rich seed outside Development
 
 The operator runs the rich seed on the VPS: `simulator --seed-rich`, then `webapi --seed-rich`. The demo tenant of the showcase then holds the same year of data a developer sees locally. Every person the seed creates signs in with one password that only the operator knows, so the data is for the owner to look at and to show, not for visitors.
 
-**Status is `accepted` (2026-12-04), landed 2026-12-04.** It changes rules of [rich-demo-seed.md](rich-demo-seed.md), which stays the owner of what the rich seed writes; this spec owns what is needed for the seed to run where `TestSeed` and `DevelopmentIdentitySeeder` do not.
+**Status is `accepted` (2026-12-04), landed 2026-12-04.** It changes rules of [rich-demo-seed.md](rich-demo-seed.md), which stays the owner of what the rich seed writes; this spec owns what is needed for the seed to run where `TestSeed` and `DevelopmentIdentitySeeder` do not. The rules that [market-data-on-demand.md](market-data-on-demand.md) changed on 2026-12-07 (§14) are accepted and not landed: the top-up run, the row of the run day and the market data sync command of §8.1 do not exist until it lands.
 
 ---
 
@@ -36,7 +38,7 @@ This slice makes four changes:
 
 1. **Any environment.** Both commands run where they are started. Outside Development the platform side needs a password from configuration, and gives it to every person it creates.
 2. **Seed base.** The platform side first ensures what it stands on: it runs the demo seed, then adds the four people and the firm settings where they are missing. In Development they exist already, so this step writes nothing there.
-3. **Real prices stay real.** A price or rate series that the worker's jobs keep up to date gets no invented row among its real ones. The seed only continues it backwards to the start of the seed window. A series nobody feeds (the NZD and JPY instruments, and every series in a Development database without the jobs) is written as today.
+3. **Real prices stay real.** A price or rate series that the worker's jobs keep up to date gets no invented row among its real ones. The seed only continues it backwards to the start of the seed window. A series nobody feeds (the NZD and JPY instruments, and every series in a Development database without the jobs) is written from its opening value through the run day, and a later run of the platform side continues it (the top-up run, [market-data-on-demand.md](market-data-on-demand.md) §4.1).
 4. **Checked before it writes.** The platform side checks what it needs before its first write, because a run that fails half-way cannot be undone on the VPS except by restoring a backup.
 
 It adds no script, no route, no policy and no reset. The visitors' demo ([future-plans.md](../future-plans.md) §6) stays open.
@@ -88,7 +90,7 @@ It adds no script, no route, no policy and no reset. The visitors' demo ([future
 | --- | --- |
 | R1 | **Any environment.** `webapi --seed-rich` and `simulator --seed-rich` run in every environment. The argument is the only switch. Nothing runs either command automatically: not host start-up, not the AppHost on start, not `deploy.sh`, not the deploy workflow (rich-demo-seed R3 stays). The order stays: the simulator side first, then the platform side (rich-demo-seed R5). |
 | R2 | **Password.** Every person the platform side creates, in the seed base (R6) and in the rich seed (rich-demo-seed R9, R10), gets the password in `RichSeed:Password`. In Development an unset key means the Development password of `DevelopmentIdentitySeeder`. Outside Development the key must be set and must pass the Identity password rules, as a bootstrap password does ([identity-auth.md](identity-auth.md) §4.6). The value never reaches a log or an exception; a failed rule is named by its code. The password of a person who already exists is not changed. |
-| R3 | **Checked before the first write.** After the marker check of rich-demo-seed R4, which still ends a second run with `Rich seed: already seeded` and code 0, the platform side checks the list below. When a check fails it logs `Rich seed:` and what is missing, writes nothing and exits with code 1. It reports every failed check of one run, not only the first. |
+| R3 | **Checked before the first write.** The marker check of rich-demo-seed R4 comes first. A run that finds the marker is a top-up run: it makes none of the checks below, reads no password and writes prices and rates only ([market-data-on-demand.md](market-data-on-demand.md) R1). A run that does not find it, the full run, checks the list below. When a check fails it logs `Rich seed:` and what is missing, writes nothing and exits with code 1. It reports every failed check of one run, not only the first. |
 | R4 | **Order on the platform side.** The checks of R3, then the demo seed (R5), the people and firm settings of the seed base (R6, R7), then the steps of the rich seed in their order. |
 
 The checks of R3:
@@ -128,11 +130,11 @@ These rules replace rich-demo-seed R22. A **series** is the stored prices of one
 | R11 | **Opening price.** Each instrument of the demo catalog has an opening price, the value `TestSeed` writes for it on 2026-01-01 today (§5.1). The demo catalog is the one definition of it. The demo seed still writes no price (demo-tenant-seed R9). |
 | R12 | **Live series.** A series is **live** when, before the seed writes, it has a stored row dated in the last seven days of the seed window (`D − 7` to `D − 1`). A job is feeding it. |
 | R13 | **A live series is continued backwards only.** Let `first` be its earliest stored row in the seed window. The seed writes the days of the window before `first`, each as `first value × factor(day) ÷ factor(first day)`, with the factor of the generator's walk (rich-demo-seed R6). The series therefore meets its first real row without a step. The seed writes nothing after `first`: a day without a row, such as a market holiday, stays without one, and every read takes the latest earlier row as on any tenant (instrument-prices R6). |
-| R14 | **Any other series is written as today.** Every day of the seed window without a row gets `opening value × factor(day)`: weekdays for a price, every day for a rate. The opening value is the stored row of 2026-01-01; for a demo catalog instrument without one it is the opening price of R11. A series with neither gets no row. The walk stays within 40 % of the opening value. |
+| R14 | **Any other series is written in full.** Every day from the start of the seed window through the run day `D` without a row gets `opening value × factor(day)`: weekdays for a price, every day for a rate. The run day is included so that the latest row is the last weekday on or before `D` ([market-data-on-demand.md](market-data-on-demand.md) R8); every other date of the seed stays inside the seed window. The opening value is the stored row of 2026-01-01; for a demo catalog instrument without one it is the opening price of R11. A series with neither gets no row. The walk stays within 40 % of the opening value. |
 | R15 | **Which series.** Prices: every active instrument of tenant `demo`. Rates: every directed pair that has a stored row. |
 | R16 | **Source.** Every price and rate the rich seed writes carries the source `Seed`, in every environment. A page or a report that shows the source of a price then shows that the seed made it. A later run of a job that stores the same day replaces the row and its source, as it does for any row. |
 | R17 | **The price of a planned trade.** A trade the seed plans on an External account (rich-demo-seed R16) is priced at the instrument's stored price on or before the day of the trade, read after the prices of R13 and R14 are written. A trade on a live series is then priced at the real price of its day. The instruments the plan chooses from are the active instruments of the demo catalog. |
-| R18 | **Log.** The platform side logs how many series were live and how many it wrote in full, for prices and for rates. An operator who sees no live price series has run the seed before the price job stored its history. |
+| R18 | **Log.** The platform side logs how many series were live and how many it wrote in full, for prices and for rates. An operator who sees no live price series has run the seed before the price job stored its history. A top-up run logs its own line instead: the series it continued and the rows it wrote ([market-data-on-demand.md](market-data-on-demand.md) R7). |
 
 ### 4.5 The simulator side
 
@@ -144,7 +146,7 @@ These rules replace rich-demo-seed R22. A **series** is the stored prices of one
 
 | ID | Rule |
 | --- | --- |
-| R20 | **No way back but a backup.** The platform side still writes through many commands, each in its own transaction, so a run that fails after R3 can leave part of its data (rich-demo-seed R4), and nothing deletes it. Outside Development the operator backs up `MyWealthDbV2` and `MyWealthSimulatorDb` before the run and restores both when it fails ([deployment.md](../deployment.md) §12). The failure log says `restore the backup taken before the run, or recreate a local database`. The same restore is the only way to remove the rich seed later, and it also removes everything written since the backup. |
+| R20 | **No way back but a backup.** The platform side still writes through many commands, each in its own transaction, so a run that fails after R3 can leave part of its data (rich-demo-seed R4), and nothing deletes it. Outside Development the operator backs up `MyWealthDbV2` and `MyWealthSimulatorDb` before the run and restores both when it fails ([deployment.md](../deployment.md) §12). The failure log says `restore the backup taken before the run, or recreate a local database`. The same restore is the only way to remove the rich seed later, and it also removes everything written since the backup. A top-up run writes its rows in one transaction, so it needs no backup ([market-data-on-demand.md](market-data-on-demand.md) R6). |
 
 ---
 
@@ -191,7 +193,7 @@ None. No route, no policy.
 
 From `/opt/mywealth`, after a deploy that went green, with `COMPOSE_PROFILES=simulator` in `.env`:
 
-1. Wait until the price job and the FX jobs have stored their history: one run of each after the first deploy (12:00 UTC and 11:30 UTC).
+1. Store the real prices and the rate history first. After the demo seed, run `docker compose run --rm worker --sync-market-data` and read its last line: `prices current for 12 of 18 symbols` is the whole of what EODHD covers ([market-data-on-demand.md](market-data-on-demand.md) R9–R11, R15). Without the command, wait for one scheduled run of the price job (12:00 UTC) and of the rate history job (11:30 UTC).
 2. Back up `MyWealthDbV2` and `MyWealthSimulatorDb` (R20).
 3. Set `RICH_SEED_PASSWORD` in `.env`. Keep it in the password manager.
 4. Run the two commands:
@@ -208,7 +210,9 @@ docker compose run --rm webapi --seed-rich
 
 The orders, payments and pulls the seed starts reach their later statuses when `worker` next runs (rich-demo-seed R5). With the simulator profile off they wait.
 
-Locally nothing changes: the two AppHost resources of rich-demo-seed §8.1.
+On a later day, `docker compose run --rm webapi --seed-rich` is a top-up run: it continues the NZD and JPY prices through that day and touches no real series. It needs no `RICH_SEED_PASSWORD` and no backup ([market-data-on-demand.md](market-data-on-demand.md) §4.1).
+
+Locally the two AppHost resources of rich-demo-seed §8.1 stay; starting `seed-rich` again is the top-up run.
 
 ---
 
@@ -217,7 +221,7 @@ Locally nothing changes: the two AppHost resources of rich-demo-seed §8.1.
 - **The emails are in this repository.** Only the password is secret. Anyone can lock a seeded person out for five minutes at a time with five wrong passwords ([known-issues/hosted-login-lockout.md](../known-issues/hosted-login-lockout.md)).
 - **One password for every seeded person.** A person who signs in can change their own password; nothing changes it back.
 - **The data ages.** The history ends on `D − 1`. The worker's daily runs carry the Custodial accounts on; the External accounts get no new entries.
-- **NZD and JPY prices end on `D − 1`.** No job feeds them, so those six instruments keep their last invented price, and their value stays flat from the run day.
+- **NZD and JPY prices end on the last run.** No job feeds them. The full run writes them through `D`, and each top-up run continues them through its own run day ([market-data-on-demand.md](market-data-on-demand.md) R3). Between two runs those six instruments keep their last invented price and their value stays flat; four days after the last row an order for one is refused.
 - **A year in production is not one seed number.** The plans are deterministic for a database in a given state (rich-demo-seed R6), and the stored real prices are part of that state. Two runs on two days, or on two servers, differ.
 - **How long a run takes on the VPS is not measured.** A whole run takes minutes on a development machine; the VPS has 2 vCPUs and SQL Server Express.
 
@@ -231,6 +235,7 @@ Locally nothing changes: the two AppHost resources of rich-demo-seed §8.1.
 | `tests/Application.FunctionalTests/RichSeed/` | R3: each check, one at a time, on a database that fails it: code 1, the log names it, no row written. R5–R9: the seed base on an empty database, on a Development database (nothing written) and on a database where the operator added a client money account by hand (kept, none added) |
 | `tests/Application.FunctionalTests/ShowcaseSeed/ShowcaseSeedWholeRunTests.cs` | The whole run of §10.1 |
 | `tests/Simulator.Tests/Seeding/SimulatorRichSeedTests.cs` | R1: a run outside Development writes what a Development run writes. R19: a missing standing account or instrument, nothing written |
+| [market-data-on-demand.md](market-data-on-demand.md) §10 | The top-up run, and the last row of a series written in full on the run day (R14) |
 | Existing rich seed tests | Still pass. The whole run in Development is unchanged apart from the source `Seed` and the prices of the planned trades from 2026-01-01 to 2026-03-31 |
 
 ### 10.1 The whole run on a production-shaped database
@@ -293,10 +298,10 @@ No new ADR.
 | Switch | The argument `--seed-rich` only. No environment check and no separate "enabled" key |
 | Who can sign in | Whoever knows `RichSeed:Password`. One password for every seeded person, the TenantAdmins included |
 | What it stands on | The seed base, ensured by the platform side itself; the operator runs no other seed first |
-| Real prices | Kept. A series with a row in the last seven days of the seed window is live, and gets rows only before its first real row |
+| Real prices | Kept. A series with a row in the last seven days of the seed window is live, and gets rows only before its first real row. A top-up run never writes after a row a job stored |
 | Invented rows | Marked with the source `Seed`, in every environment |
 | Simulator accounts | The account numbers and symbols named in R19. A simulator whose standing accounts have other numbers fails the check; the seed does not read them from the simulator's settings |
-| Undo | A backup taken before the run |
+| Undo | A backup taken before the full run. A top-up run needs none |
 | The production-shaped run | Only in a full run of Application.FunctionalTests (§10.1) |
 | Scripts / policy | None |
 
@@ -317,5 +322,16 @@ Still open, not this slice ([future-plans.md](../future-plans.md) §6):
 - **The demo Customer moved.** `customer@localhost` was written by `TestSeed`, outside a transaction. It is now one of the people of the seed base, which `DevelopmentIdentitySeeder` writes for the demo firm, with its identity row in one transaction (R6, R8). A Development database has the same people; the demo Customer's `CreatedBy` is empty now, as for the other seeded people.
 - **The two simulated instruments.** In Development `TestSeed` still writes `ACME.SIM` and `KIWI.SIM` for both firms with a price on 2026-01-01. The seed base writes them only when `webapi` has the market data connection `simulator` (R7) and writes no price for them (R9). Outside Development they then have a price only when the simulator market feeds them, and the rich seed continues that live series backwards; no plan of the rich seed trades them.
 - **Reporting currency.** A Development start creates tenant `demo` with reporting currency `NZD`, the demo seed with `USD` (R5). The rich seed does not change an existing tenant, so the two stay as they were.
-- **Real prices need the demo tenant first.** The price job prices the active instruments that exist, so on a database without tenant `demo` it stores none, and the seed, which runs the demo seed itself (R5), then finds no live price series and invents every price (R14, R18). For real prices the operator runs `webapi --seed-demo` and lets the price job run once before step 1 of §8.1 ends. [deployment.md](../deployment.md) §12 step 15 says so.
+- **Real prices need the demo tenant first.** The price job prices the active instruments that exist, so on a database without tenant `demo` it stores none, and the seed, which runs the demo seed itself (R5), then finds no live price series and invents every price (R14, R18). For real prices the operator runs `webapi --seed-demo` and then stores the prices, with the market data sync command or by letting the price job run once, before step 2 of §8.1 ([market-data-on-demand.md](market-data-on-demand.md) R15). [deployment.md](../deployment.md) §12 step 15 says so.
 - **The environment of the simulator side.** `simulator --seed-rich` still receives whether it runs in Development, as the platform side does, and no longer reads it (R1).
+
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/rich-seed-outside-development.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-07 | [demo-catalog-tax-years.md](demo-catalog-tax-years.md) | R7: the tax attributes of the two simulated instruments for tax years 2026 and 2027, and a database where the rich seed has already run |
+| 2026-12-07 | [market-data-on-demand.md](market-data-on-demand.md) | §1, R3, R14, R18, R20, §8.1, §9, §10, §13, "Found while building": a run on a seeded database is a top-up run; a series written in full ends on the run day; the market data sync command before the full run |

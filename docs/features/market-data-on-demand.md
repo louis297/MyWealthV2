@@ -1,6 +1,6 @@
 ---
 title: Market data on demand
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-07
@@ -25,7 +25,7 @@ related:
 
 Two commands that a person starts bring the stored prices and rates up to date without a wait. A second run of `webapi --seed-rich` tops up the series the rich seed invented. A new command, `worker --sync-market-data`, runs the three sync jobs at once and exits. It is the fix of gaps 3 and 4 of [known-issues/development-seed-gaps.md](../known-issues/development-seed-gaps.md). It adds no script, no route, no policy and no page.
 
-**Status is `review`.** The direction of gap 3 was decided on 2026-12-06 (the known issue, "Planned fix"). Gap 4 was raised on 2026-12-07 with one question: can a new database be filled with invented prices and rates, and at what cost. §1.1 answers it, and this spec proposes the real data instead. What is proposed is listed under "Points to confirm" in §11. It is not a build contract, and no rule of another doc changes until it is accepted (§12).
+**Status is `accepted` (2026-12-07), not landed.** The direction of gap 3 was decided on 2026-12-06 (the known issue, "Planned fix"). Gap 4 was raised on 2026-12-07 with one question: can a new database be filled with invented prices and rates, and at what cost. §1.1 answers it; the decision of 2026-12-07 is to leave invented data aside and store the real data at once. The twelve points of §11 were confirmed on 2026-12-07, every one as recommended, and are written into the rules. The changes to the docs listed in §12 were made when it was accepted, except those that change with the code.
 
 ---
 
@@ -47,7 +47,7 @@ Two things are stale or missing today, for two reasons.
 
 ### 1.1 Invented prices on a new database: what they cost
 
-A new database could be given invented prices and rates at once. Nothing new is needed for it: a full run of the rich seed on a database where no job has stored a price already invents every series from the opening prices of the demo catalog ([rich-seed-outside-development.md](rich-seed-outside-development.md) R14, "Found while building"). This spec does not build more of it, because of what it costs on a database that a job will feed later:
+A new database could be given invented prices and rates at once. Nothing new is needed for it: a full run of the rich seed on a database where no job has stored a price already invents every series from the opening prices of the demo catalog ([rich-seed-outside-development.md](rich-seed-outside-development.md) R14, "Found while building"). This slice does not build more of it (decided on 2026-12-07), because of what it costs on a database that a job will feed later:
 
 | Cost | Why |
 | --- | --- |
@@ -57,7 +57,7 @@ A new database could be given invented prices and rates at once. Nothing new is 
 | The showcase loses its real prices | "The value chart of an account that holds Apple follows Apple's real prices" (rich-seed-outside-development story 3) is no longer true |
 | The only way back is another new database | Nothing deletes a final row |
 
-Making an invented row replaceable would need an exception to the final rule, and would still leave the stored valuations and the late rows of closed days ([closed-day-market-data.md](closed-day-market-data.md) R4). It is not proposed.
+Making an invented row replaceable would need an exception to the final rule, and would still leave the stored valuations and the late rows of closed days ([closed-day-market-data.md](closed-day-market-data.md) R4). It is not built either.
 
 The real data costs EODHD calls instead: one run of the price job asks once per symbol, 18 calls for the demo catalog, and the free plan gives 20 a day (§9.1).
 
@@ -236,7 +236,7 @@ No cross-tenant test: the slice adds no route and reads no id from a caller.
 
 ## 11. Locked in this spec
 
-No new ADR. Nothing here is locked until the spec is accepted; the table is what acceptance would lock.
+No new ADR.
 
 | Item | Lock |
 | --- | --- |
@@ -249,11 +249,11 @@ No new ADR. Nothing here is locked until the spec is accepted; the table is what
 | Started by | A person. Neither command runs by itself |
 | Scripts / policy / routes | None |
 
-### Points to confirm
+### Points confirmed
 
 Decided on 2026-12-06 and not open: running the rich seed again brings the invented prices up to date, and the 4-day rule of an order is not relaxed.
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twelve were confirmed as recommended on 2026-12-07.
 
 1. **Real data on a new database, not invented data** (§1.1, R9–R12). Recommended: the wait is removed by running the jobs' own code at once, and every stored row stays real. Alternative: invented rows at the reset. It costs what §1.1 lists, and the largest cost cannot be undone: the invented year is final, so the real history never arrives.
 2. **The second run of `webapi --seed-rich` is the top-up** (R1). Recommended: it is the decision as worded, and the AppHost resource and the VPS command exist already. Alternative A: a command of its own, `webapi --seed-prices`, which could also serve a database where the rich seed has not run. Alternative B: a daily job that continues the seed-fed series, so that no stored day is ever incomplete; it puts a job that invents prices into `worker` in every environment.
@@ -288,20 +288,20 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc changes in place when this spec is accepted, except the known issue, [deployment.md](../deployment.md) and the "landed" marks, which change with the code. The glossary rows of the three new terms and the pointer in the known issue are made with this spec, marked as in review.
+Each doc was changed in place when this spec was accepted (2026-12-07), except [deployment.md](../deployment.md), the "fixed" marks of the known issue and the "landed" marks, which change with the code. Until then each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
 | [rich-demo-seed.md](rich-demo-seed.md) | Intro, §2: "idempotent" becomes "the full run once; a later run tops up the prices and rates". Story 5. R4: a run that finds the marker runs the top-up (R1 here). §8.1: starting `seed-rich` again. §10, §11. History row |
-| [rich-seed-outside-development.md](rich-seed-outside-development.md) | R3: the marker check ends in the top-up, which makes no check. R14: through the run day (R8 here). R18: the log of the top-up. R20: a top-up needs no backup. §8.1 step 1: the market data sync command in place of the wait. §9: the NZD and JPY prices end on the last top-up. §13: the lock rows "Real prices" and "Undo". "Found while building": the order of R15 here. A History section |
+| [rich-seed-outside-development.md](rich-seed-outside-development.md) | §1: a series nobody feeds is continued by a later run. R3: the marker check ends in the top-up, which makes no check. R14: through the run day (R8 here). R18: the log of the top-up. R20: a top-up needs no backup. §8.1 step 1: the market data sync command in place of the wait. §9: the NZD and JPY prices end on the last top-up. §13: the lock rows "Real prices" and "Undo". "Found while building": the order of R15 here. A History section |
 | [instrument-prices.md](instrument-prices.md) | R2: the command also runs the job's code, by the same rules. §11: the calls of a day. History row |
 | [fx-rates.md](fx-rates.md) | R2, R5a: the same for the two rate jobs. History row |
 | [market-data-history.md](market-data-history.md) | R6: the command is bound by R4 and R5; a top-up of the rich seed inserts and never updates. History row |
-| [demo-tenant-seed.md](demo-tenant-seed.md) | R9: prices arrive with the next price run or with the command. History row |
+| [demo-tenant-seed.md](demo-tenant-seed.md) | §9: prices and the rate history arrive with the next scheduled runs or with the command. History row |
 | [glossary.md](../glossary.md) | *Top-up run*, *Seed-fed series*, *Market data sync command*: accepted. *Rich seed*: "Runs once per database" becomes "its full run once per database; a later run is a top-up run". *Live series*: contrast with *Seed-fed series* |
 | [features/README.md](README.md) | The row of this spec: accepted |
 | [README.md](../README.md) | "Current work" names this spec while it is accepted and not landed |
-| [known-issues/development-seed-gaps.md](../known-issues/development-seed-gaps.md), [known-issues/README.md](../known-issues/README.md) | With the code: gaps 3 and 4 marked fixed with the date; the workaround of gap 3 becomes "start `seed-rich` again" |
+| [known-issues/development-seed-gaps.md](../known-issues/development-seed-gaps.md), [known-issues/README.md](../known-issues/README.md) | At acceptance: the spec is named as accepted and not built. With the code: gaps 3 and 4 marked fixed with the date; the workaround of gap 3 becomes "start `seed-rich` again" |
 | [deployment.md](../deployment.md) | With the code. §5: the command. §12 step 14: the command after the demo seed. Step 15: no wait; the top-up later, without password or backup |
 
 No change to [domain-model.md](../domain-model.md), [database-design.md](../database-design.md), [api-design.md](../api-design.md), [orders.md](orders.md), the roadmaps, the portal specs or `CLAUDE.md`.

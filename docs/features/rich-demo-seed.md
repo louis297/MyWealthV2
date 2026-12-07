@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-02
-last_updated: 2026-12-06
+last_updated: 2026-12-07
 related:
   - ../glossary.md
   - ../future-plans.md
@@ -19,13 +19,14 @@ related:
   - tenants.md
   - ../adr/0021-outside-parties-behind-ports.md
   - transaction-create-routes.md
+  - market-data-on-demand.md
 ---
 
 # Rich demo seed
 
-A developer runs two one-shot commands against the local Development databases to fill the demo tenant with a year of realistic data: `simulator --seed-rich` writes the outside parties' side, `webapi --seed-rich` writes the platform side. Both are explicit and idempotent. They add no script, no route and no policy. The operator runs the same two commands on the VPS; what the seed needs there, and how it treats real prices, is [rich-seed-outside-development.md](rich-seed-outside-development.md).
+A developer runs two one-shot commands against the local Development databases to fill the demo tenant with a year of realistic data: `simulator --seed-rich` writes the outside parties' side, `webapi --seed-rich` writes the platform side. Both are explicit. The full run happens once per database; a later run of the platform side is a top-up run, which only continues the prices and rates the seed invented ([market-data-on-demand.md](market-data-on-demand.md)). They add no script, no route and no policy. The operator runs the same two commands on the VPS; what the seed needs there, and how it treats real prices, is [rich-seed-outside-development.md](rich-seed-outside-development.md).
 
-**Status is `accepted` (2026-12-02), landed 2026-12-03.** The rules that [rich-seed-outside-development.md](rich-seed-outside-development.md) changed on 2026-12-04 (§12) landed the same day. The test databases are never touched: functional and integration tests keep building their own data (tenants R17).
+**Status is `accepted` (2026-12-02), landed 2026-12-03.** The rules that [rich-seed-outside-development.md](rich-seed-outside-development.md) changed on 2026-12-04 (§12) landed the same day. The top-up run of R4, which [market-data-on-demand.md](market-data-on-demand.md) added on 2026-12-07, is accepted and not landed: until it lands, a run that finds the marker writes nothing. The test databases are never touched: functional and integration tests keep building their own data (tenants R17).
 
 ---
 
@@ -69,7 +70,7 @@ The rule that distinguishes this slice: the rich seed produces data only through
 2. As a developer, the funds under management chart and each account's value chart show a year of movement in both the Adviser Portal and the Customer Portal.
 3. As a developer, I see what the pages do with long names, names with diacritics or CJK characters, amounts in the billions, a balance of 0 and an amount in JPY.
 4. As a developer, two screenshots taken on two fresh databases on the same day show the same data, so a before-and-after comparison shows only the design change.
-5. As a developer, I start the seed twice by mistake and nothing changes the second time.
+5. As a developer, I start the seed twice by mistake and the second run adds no person, Account or Transaction. On the same day it writes nothing at all; on a later day it writes only the prices and rates of the days since (R4).
 
 ---
 
@@ -82,7 +83,7 @@ The rule that distinguishes this slice: the rich seed produces data only through
 | R1 | **Commands.** `webapi` runs the platform side only when its first argument is exactly `--seed-rich`; `simulator` runs the outside parties' side only when its first argument is exactly `--seed-rich`. Each builds its host services, runs its schema applicator as start-up does, checks what it needs before its first write (rich-seed-outside-development R3, R19), runs the seed, then exits with code 0 on success and 1 on failure. Neither listens on a port. |
 | R2 | Removed 2026-12-04 (rich-seed-outside-development R1): the commands run in any environment. |
 | R3 | **Nothing runs it automatically.** Not host start-up, not the AppHost on start, not a script or workflow. The two AppHost resources start only when a person starts them. |
-| R4 | **Once per database.** Each command first looks for its marker: on the platform the Adviser `rich-adviser-1@localhost` in tenant `demo`, in the simulator the marker of §4.7. When the marker exists it logs `Rich seed: already seeded` and exits with code 0, writing nothing. The platform side writes through many commands, each in its own transaction, so a failed run can leave part of its data; the log then says so and names the step, and a developer recreates the local database before running it again. Outside Development the operator restores the backup taken before the run (rich-seed-outside-development R20). |
+| R4 | **Once per database.** Each command first looks for its marker: on the platform the Adviser `rich-adviser-1@localhost` in tenant `demo`, in the simulator the marker of §4.7. When the simulator side finds its marker it logs `Rich seed: already seeded` and exits with code 0, writing nothing. When the platform side finds its marker, nothing of the seed runs again. It runs the **top-up run** instead: it continues every seed-fed price and rate series through the run day in one transaction, writes nothing else, logs `Rich seed: already seeded. Top-up: …` with its counts and exits with code 0 ([market-data-on-demand.md](market-data-on-demand.md) R1–R7). The first run on a database is the **full run**. The platform side of the full run writes through many commands, each in its own transaction, so a failed run can leave part of its data; the log then says so and names the step, and a developer recreates the local database before running it again. Outside Development the operator restores the backup taken before the run (rich-seed-outside-development R20). |
 | R5 | **Order.** The simulator side runs first, then the platform side. Neither reads the other's database (ADR 0021 rules 2, 21, 22). The platform side does not wait for the worker: orders, payments and pulls reach their later statuses when the worker next runs, usually within minutes (§9). The valuation, interest and advisory fee runs do not wait for the worker either: the seed starts them itself (R30). |
 
 ### 4.2 Determinism and time
@@ -177,6 +178,8 @@ aspire resource simulator-seed-rich start
 aspire resource seed-rich start
 ```
 
+Starting `seed-rich` again on a later day is the top-up run (R4): it brings the invented prices up to date, so that an order is accepted again ([market-data-on-demand.md](market-data-on-demand.md) §1.2).
+
 Each resource is the host's own project with the argument `--seed-rich`, the same references and connection strings as the running host, and explicit start. Because each starts after the running hosts have applied their schema scripts, it does not race them.
 
 ---
@@ -216,10 +219,11 @@ Tenant `demo2` keeps its sparse data for the empty states.
 | --- | --- |
 | `tests/Application.UnitTests/Hosting/RichSeedArgumentTests.cs` | R1 for `webapi` |
 | `tests/Application.UnitTests/RichSeeding/` | R6–R8 (generator, window, settings), R9–R13 (people plan), R14–R18 (External plan, with an independent walk of its balances), the price and rate walk, R26 (close date) |
-| `tests/Application.FunctionalTests/RichSeed/RichSeedRunTests.cs` | R4: nothing when the marker exists |
+| `tests/Application.FunctionalTests/RichSeed/RichSeedRunTests.cs` | R4: nothing of the seed runs when the marker exists |
 | `tests/Application.FunctionalTests/RichSeed/RichSeedWholeRunTests.cs` | One run at a small scale, then the checks of the `*Checks` classes of the folder for R4–R30, and a second run that writes nothing |
 | `tests/Simulator.Tests/Seeding/SimulatorRichSeedTests.cs` | R1, R27–R29 |
 | [rich-seed-outside-development.md](rich-seed-outside-development.md) §10 | The rules that spec owns, and the whole run on a production-shaped database |
+| [market-data-on-demand.md](market-data-on-demand.md) §10 | The top-up run of R4 and the row of the run day |
 
 The platform side is tested in Application.FunctionalTests, not in Infrastructure.IntegrationTests: it sends the application commands through the full pipeline (validation, authorization, the current user, Identity), which only the functional host builds. Each test seeds the demo firm and `TestSeed` itself before the run, as webapi does on a Development start; no other functional test relies on that data (tenants R17). A whole run takes minutes, so the checks share one run.
 
@@ -236,6 +240,7 @@ No new ADR.
 | Tenant | `demo`; `demo2` untouched |
 | Method | Commands wherever a command accepts the data; rows as `TestSeed` writes them for the past of Custodial accounts, past schedules, prices and rates |
 | Determinism | Seed number and run day decide every choice |
+| Once per database | The full run. A later run of the platform side is a top-up run: prices and rates only |
 | Scripts / policy | None |
 
 Still open, not this slice:
@@ -260,3 +265,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-12-04 | [rich-seed-outside-development.md](rich-seed-outside-development.md) | Intro, §2 Out, §10, §11: the seed runs in any environment. R1: the checks. R2: removed. R4: the restore outside Development. R10: the password. R16: the price of a planned trade. R21: the schedules of the seed base. R22: removed. R30: the SystemAdmin of the runs |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R15: the entries of External accounts go through the create command of their family; the seeded rows do not change |
+| 2026-12-07 | [market-data-on-demand.md](market-data-on-demand.md) | Intro, story 5, R4, §8.1, §10, §11: a run of the platform side on a seeded database is a top-up run |
