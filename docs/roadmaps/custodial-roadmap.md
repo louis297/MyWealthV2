@@ -3,7 +3,7 @@ title: Custodial accounts roadmap
 status: note
 language: en
 created: 2026-11-19
-updated: 2026-11-30
+updated: 2026-12-07
 related:
   - ../future-plans.md
   - fif-roadmap.md
@@ -16,6 +16,8 @@ related:
   - ../features/external-caller-numbers.md
   - ../features/custody-mode-grouping.md
   - ../known-issues/custodial-account-gaps.md
+  - ../known-issues/development-seed-gaps.md
+  - ../known-issues/detail-pages-hang-on-404.md
   - ../features/posting.md
   - ../features/portfolios.md
   - ../features/trade-fees.md
@@ -50,7 +52,7 @@ related:
 
 # Custodial accounts roadmap
 
-**Status on 2026-11-25:** steps 0 to 15 and step 17 of §13 have landed. The target of §2 holds: the second person's approval of an adjustment (X1) landed with [adjustment-review.md](../features/adjustment-review.md). What comes next, and where each remaining item goes, is in §13.1.
+**Status on 2026-12-07:** every step of §13 is done. Steps 0 to 15 and step 17 landed by 2026-11-25; the target of §2 holds since the second person's approval of an adjustment (X1) landed with [adjustment-review.md](../features/adjustment-review.md). Step 16, the end-to-end run across all outside parties, was done by hand and accepted on 2026-12-07; it had no spec, and the scenario library was not built. Where each remaining item goes is in §13.1. This plan is complete.
 
 When this plan was written (2026-11-19), the five custody mode slices of [future-plans.md](../future-plans.md) §9 had landed. A Custodial account could be opened, the manual entry matrix refused the hand-entered types that write a position or a balance, the server set `bookedAt`, and the read side showed funds under management. A Custodial account was still a hand-entered account, only with fewer types: deposits and withdrawals were typed in, trades were filled at once at the server's price, and some writes did not exist yet.
 
@@ -503,7 +505,7 @@ Each step depends only on earlier steps. "Closes" names the matrix cell or known
 | 13 | T2 migration batch | S1 (no change) | "No opening balance" | [migration-batches](../features/migration-batches.md) | accepted 2026-11-24, landed 2026-11-24 |
 | 14 | T1 in-kind transfer, T3 custodian reconciliation | S3; S2 and S4 (deliveries and corporate actions at the custodian) | "Existing positions cannot be moved in" | [in-kind-transfers](../features/in-kind-transfers.md) | accepted 2026-11-24, landed 2026-11-24 |
 | 15 | C2 dividends, C3 reinvestment | S4 issuer dividends; S3 (dividend payments and elections) | `Dividend` reserved | [dividends](../features/dividends.md) | accepted 2026-11-24, landed 2026-11-25 (with roadmap step 2, for Custodial accounts) |
-| 16 | An end-to-end run across all parties; the scenario library of S0 | every party | — | — | next; not specified |
+| 16 | An end-to-end run across all parties; the scenario library of S0 | every party | — | — (run by hand) | accepted 2026-12-07 after a manual end-to-end run; the gaps it found are in [development-seed-gaps](../known-issues/development-seed-gaps.md) and [detail-pages-hang-on-404](../known-issues/detail-pages-hang-on-404.md); the scenario library is not built (§13.1) |
 | 17 | X1 adjustment review | — | The second person's approval of target 2 | [adjustment-review](../features/adjustment-review.md) | accepted and landed 2026-11-25 |
 | parked | O4 order aggregation, O5 FX through an outside party | S2 | — | — | not planned (§13.1) |
 | moved | X2 replay, X3 period close | — | "History cannot be entered" (X2) | — | with [future-plans.md](../future-plans.md) §1 (§13.1); planned in [ledger-replay-roadmap.md](ledger-replay-roadmap.md); X3 accepted as [period-close](../features/period-close.md) (2026-11-30); LR7 accepted for the flows as [outside-date-booking](../features/outside-date-booking.md) (2026-11-30), "History cannot be entered" stays for history |
@@ -516,14 +518,14 @@ Every flow of the plan has landed. Of the five conditions of §2, four held afte
 
 | Item | Answer | Why |
 | --- | --- | --- |
-| Step 16: an end-to-end run and the scenario library | Next, before any new flow | Each step was tested with in-memory fakes of the ports (P9). The paths that cross steps through the simulator process are the least tested: a deposit, an order, its settlement, a dividend, interest, a withdrawal and a closure on one account, ending with a bank reconciliation and a custodian reconciliation that both agree. Every spec from S0 on put the scenario library off (§11); a named scenario now has steps across four parties to combine, which is the condition [simulator.md](../features/simulator.md) §11 point 7 set for it. The demo tenant also has no client money account and no safekeeping account ([demo-tenant-seed.md](../features/demo-tenant-seed.md)), so the showcase cannot open a Custodial account until SystemAdmin adds them. |
+| Step 16: an end-to-end run and the scenario library | Run by hand and accepted 2026-12-07. The scenario library is not built and stays with [future-plans.md](../future-plans.md) §12 | The run was a manual test across every party, not a named scenario. The gaps it found are recorded as known issues: gaps in the Development seed ([development-seed-gaps](../known-issues/development-seed-gaps.md)) and Adviser Portal pages that hang on a 404 ([detail-pages-hang-on-404](../known-issues/detail-pages-hang-on-404.md)). Why it was planned: each step was tested with in-memory fakes of the ports (P9). The paths that cross steps through the simulator process are the least tested: a deposit, an order, its settlement, a dividend, interest, a withdrawal and a closure on one account, ending with a bank reconciliation and a custodian reconciliation that both agree. Every spec from S0 on put the scenario library off (§11); a named scenario now has steps across four parties to combine, which is the condition [simulator.md](../features/simulator.md) §11 point 7 set for it. The demo tenant also has no client money account and no safekeeping account ([demo-tenant-seed.md](../features/demo-tenant-seed.md)), so the showcase cannot open a Custodial account until SystemAdmin adds them. |
 | Step 17: X1 adjustment review | Landed 2026-11-25 | It completes condition 2. §10 called it large because it added the first status on a Transaction, which balances, holdings and reports would then have to ignore. Since §10 was written, three flows have put a second person's approval on a record of their own, before any Transaction exists: withdrawals, migration batches and in-kind transfers. [adjustment-review.md](../features/adjustment-review.md) follows that pattern and amends [posting.md](../features/posting.md) §1 and D3. |
 | O4 order aggregation and allocation | Parked | Nothing depends on it. It changes orders, trade settlement and the custodian reconciliation together. Open it only as a topic of its own. |
 | O5 FX through an outside party | Parked | Nothing depends on it, and §8 already calls it low priority. A Custodial `FxConversion` stays a hand entry at the reference rate, and the known difference `FxConversions` of B7. |
 | X2 replay, X3 period close | Moved out of this plan | They are not about Custodial accounts only. Replay is what booking at an outside date (D2), backdating and tax lots need, so it opens when the business roadmap needs a write in the past ([future-plans.md](../future-plans.md) §1). Step 6, the FIF report, does not: it reads the Transactions in order and writes nothing ([fif-roadmap.md](fif-roadmap.md) §1.2, decided 2026-11-27). X3 follows X2. Both are planned in [ledger-replay-roadmap.md](ledger-replay-roadmap.md) (`note`, 2026-11-29). X3 is accepted as [period-close](../features/period-close.md) (2026-11-30). Booking at an outside date is accepted for the flows as [outside-date-booking](../features/outside-date-booking.md) (2026-11-30). |
 | X4 third-party payments | Unchanged | Refused (D14). No plan. |
 
-After steps 16 and 17 this plan is complete, and work returns to the business roadmap of [future-plans.md](../future-plans.md) §1. Step 2 is complete: income on External accounts landed 2026-11-27 with [external-income.md](../features/external-income.md). Next is step 3, historical valuation, which has its own plan: [valuation-roadmap.md](valuation-roadmap.md).
+With steps 16 and 17 done, this plan is complete, and work returns to the business roadmap of [future-plans.md](../future-plans.md) §1. Step 2 is complete: income on External accounts landed 2026-11-27 with [external-income.md](../features/external-income.md). Next is step 3, historical valuation, which has its own plan: [valuation-roadmap.md](valuation-roadmap.md).
 
 One row of the known issue stays open: history cannot be entered on a Custodial account. The simulator's clock does not close it, because the platform keeps the real clock (D9) and books at processing time (D2). X2 is what closes it.
 

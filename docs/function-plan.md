@@ -3,7 +3,7 @@ title: Function plan
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-12-06
+updated: 2026-12-07
 related:
   - README.md
   - glossary.md
@@ -144,7 +144,7 @@ One domain, built in slices. Item numbers stay, because other docs cite them.
 | 7 | Net-worth read model: `GET /net-worth` and `GET /users/customers/{id}/net-worth` | [features/net-worth.md](features/net-worth.md) | 2026-10-12 |
 | 8 | Portfolios: model portfolios with a base currency and target weights. While an account is assigned, manual security trades are rejected. One Active assignment per Brokerage or Other account. A rebalance is a proposal confirmed by a person and traded through orders | [features/portfolios.md](features/portfolios.md), [features/rebalances.md](features/rebalances.md) | 2026-11-02 |
 | 9 | Custody modes: every Account is `External` (assets held elsewhere, the platform records them) or `Custodial` (assets held and traded by the platform). The mode is on the Account, set at open and immutable. Five slices | [ADR 0020](adr/0020-account-custody-mode.md); [features/account-custody-mode.md](features/account-custody-mode.md), [features/custody-modes.md](features/custody-modes.md), [features/tenant-custody-modes.md](features/tenant-custody-modes.md), [features/external-caller-numbers.md](features/external-caller-numbers.md), [features/custody-mode-grouping.md](features/custody-mode-grouping.md) | 2026-11-17 to 2026-11-19 |
-| 10 | Custodial flows: each step replaces a hand entry on a Custodial account with a flow. The outside parties are behind ports and driven by the simulator ([ADR 0021](adr/0021-outside-parties-behind-ports.md)) | [custodial-roadmap.md](roadmaps/custodial-roadmap.md); its §13 lists each step with its spec | 2026-11-19 to 2026-11-25 (steps 1 to 15 and 17) |
+| 10 | Custodial flows: each step replaces a hand entry on a Custodial account with a flow. The outside parties are behind ports and driven by the simulator ([ADR 0021](adr/0021-outside-parties-behind-ports.md)) | [custodial-roadmap.md](roadmaps/custodial-roadmap.md); its §13 lists each step with its spec | 2026-11-19 to 2026-11-25 (steps 1 to 15 and 17); step 16, the end-to-end run, by hand, accepted 2026-12-07 |
 | 11 | Ledger replay and period close: the ledger check and replay, backdated entries, reverse in any order, the cost on a past day, period close, booking on the outside date, then the follow-ups and pages | [ledger-replay-roadmap.md](roadmaps/ledger-replay-roadmap.md) (LR1 to LR7 and its §10.3 steps 1 to 8) | 2026-11-29 to 2026-12-01 |
 | 12 | Type-specific create routes: every hand-entered type has its own `POST /transactions/{action}` route; `POST /transactions` is removed | [features/transaction-create-routes.md](features/transaction-create-routes.md) | 2026-12-06 |
 | 13 | Leg accounts, internal transfers between two Accounts of one Customer, and FX conversions | [features/leg-accounts.md](features/leg-accounts.md), [features/internal-transfers.md](features/internal-transfers.md), [features/fx-conversions.md](features/fx-conversions.md) | 2026-11-10 to 2026-11-11 |

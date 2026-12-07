@@ -3,7 +3,7 @@ title: Future plans
 status: note
 language: en
 created: 2026-11-10
-updated: 2026-12-06
+updated: 2026-12-07
 related:
   - README.md
   - function-plan.md
@@ -166,7 +166,7 @@ Today: a conversion between two Accounts of one Customer is built ([features/fx-
 
 Left open by the custodial roadmap and the ledger replay roadmap ([function-plan.md](function-plan.md) §5 items 10 and 11).
 
-- An end-to-end run across all outside parties, and the scenario library of the simulator ([custodial-roadmap.md](roadmaps/custodial-roadmap.md) step 16, not specified).
+- The scenario library of the simulator. Step 16 of [custodial-roadmap.md](roadmaps/custodial-roadmap.md), the end-to-end run across all outside parties, was done by hand and accepted on 2026-12-07; no named scenario was built.
 - Order aggregation and allocation (O4) and FX through an outside party (O5). Both are parked: nothing depends on them.
 - History on a Custodial account, and the other server follow-ups of ledger replay, each when something needs it ([ledger-replay-roadmap.md](roadmaps/ledger-replay-roadmap.md) §10.1).
 - Real custody and bank connections behind the ports that the simulator drives today.
