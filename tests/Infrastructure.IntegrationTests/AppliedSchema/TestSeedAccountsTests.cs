@@ -4,6 +4,7 @@ using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ValueObjects;
 using MyWealthV2.Infrastructure.Data;
 using MyWealthV2.Infrastructure.Identity;
+using MyWealthV2.Shared;
 using NUnit.Framework;
 using Shouldly;
 
@@ -159,6 +160,37 @@ public class TestSeedAccountsTests
         var aaplHolding = holdings.Single(row => row.InstrumentId == aapl.Id);
         aaplHolding.Quantity.ShouldBe(20m);
         aaplHolding.CostAmount.ShouldBe(3600m);
+    }
+
+    /// <summary>
+    /// In-kind transfers R61, §9.1: the positions the AppHost gives the simulator custodian are the net quantities of
+    /// the Transactions TestSeed writes on the demo Custodial account, so the first reconciliation agrees.
+    /// </summary>
+    [Test]
+    public async Task Seed_DemoCustodialNetQuantitiesEqualTheSeededCustodianPositions()
+    {
+        await using var db = OpenDb();
+        var tenant = await EnsureDemoTenantAsync(db);
+        var adviser = await EnsurePersonAsync(
+            db, tenant, UserRole.Adviser, "Demo Adviser", DevelopmentIdentitySeeder.AdviserEmail);
+        await EnsurePersonAsync(
+            db, tenant, UserRole.Customer, "Demo Customer", "customer@localhost", adviser.Id);
+        await TestSeed.SeedAsync(db, CancellationToken.None);
+
+        var account = await db.Accounts.SingleAsync(
+            row => row.TenantId == tenant.Id && row.Name == "Demo custodial brokerage");
+        var net = await (
+                from leg in db.TransactionSecurityLegs
+                join instrument in db.Instruments on leg.InstrumentId equals instrument.Id
+                where leg.AccountId == account.Id
+                group leg by instrument.Symbol
+                into bySymbol
+                select new { Symbol = bySymbol.Key, Quantity = bySymbol.Sum(row => row.Quantity) })
+            .Where(row => row.Quantity != 0m)
+            .ToListAsync();
+
+        net.Select(row => (row.Symbol, row.Quantity)).OrderBy(row => row.Symbol)
+            .ShouldBe(SeededCustodialHoldings.Usd.OrderBy(row => row.Symbol));
     }
 
     /// <summary>Transaction source R6: every Transaction the seed builds has kind <c>Seed</c> and no source id.</summary>
