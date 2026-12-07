@@ -10,6 +10,8 @@ updated: 2026-12-07
 
 This folder is the design source of truth for MyWealthV2.
 
+To find a doc, start at [index.md](index.md): every doc, newest first, with its status and folder.
+
 Write English only. Use the terms in [glossary.md](glossary.md). If a new word appears in a spec, add it to the glossary in the same change. Do not add a parallel Chinese draft tree or `v2draft/` pointers.
 
 Coding and commit rules for agents belong in the repository-root `CLAUDE.md`, not here.
@@ -148,4 +150,5 @@ Examples: [features/custody-modes.md](features/custody-modes.md) for a Feature S
 - File names are kebab-case. Specs: `features/<name>.md`. ADRs: `adr/NNNN-short-title.md`. Adviser Portal specs: `adviser-portal/<name>.md`. Customer Portal specs: `customer-portal/<name>.md`. Back Office specs: `backoffice/<name>.md`.
 - Host codes live in [glossary.md](glossary.md). Resource specs stay unprefixed (`accounts.md`). A BFF spec is `features/bff-<portal>.md` (`bff-adviser-portal.md`). Do not rename an accepted spec to add a prefix.
 - Do not create empty spec files for work that has not opened.
+- [index.md](index.md) is generated from the front matter. When a docs change adds a doc, removes one, or changes a `title`, `status` or `updated` / `last_updated`, run `node docs/_tools/build-index.mjs` and commit `index.md` in the same change. Do not edit it by hand.
 - Do not use the word "phase" for work, and do not number work by phase. Name work by its roadmap, its item and its Feature Spec. "Phase 1" to "Phase 3" stay in older docs only as names of past periods ([function-plan.md](function-plan.md) §1).
