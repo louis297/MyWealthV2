@@ -7,6 +7,7 @@ using MyWealthV2.Application.Broker;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.ValueObjects;
 using MyWealthV2.Infrastructure.Broker;
 using MyWealthV2.Infrastructure.Currencies;
 using MyWealthV2.Infrastructure.Data;
@@ -40,7 +41,7 @@ public class DemoTenantSeedTests
     }
 
     [Test]
-    public async Task EmptyDatabase_CreatesTheTenantTheCatalogAndSixGrants()
+    public async Task EmptyDatabase_CreatesTheTenantTheCatalogAndSevenGrants()
     {
         await using var provider = BuildProvider();
 
@@ -55,6 +56,7 @@ public class DemoTenantSeedTests
         tenant.IsActive.ShouldBeTrue();
         tenant.CreatedBy.ShouldBe("system");
         tenant.AllowedCustodyModes.ShouldBe([CustodyMode.External, CustodyMode.Custodial]);
+        tenant.FirmDetails.ShouldBe(DemoFirmDetails);
 
         var instruments = await db.Instruments.AsNoTracking()
             .Where(row => row.TenantId == tenant.Id)
@@ -65,7 +67,7 @@ public class DemoTenantSeedTests
                 .OrderBy(row => row.Symbol, StringComparer.Ordinal));
         instruments.ShouldAllBe(row => row.CreatedBy == "system");
 
-        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-transactions"]);
+        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-transactions"]);
     }
 
     // Demo-catalog-tax-years R1, R2, R4, §5.1: each instrument of the demo catalog is classified for tax years 2026
@@ -157,7 +159,7 @@ public class DemoTenantSeedTests
         (await RowsOf2027Async()).ShouldBe(rowsOf2027);
         (await TaxAttributesAsync(provider, "other")).ShouldBe(["VTI|US|2027 Attributing |someone"]);
         _logs.Entries.ShouldContain(entry => entry.Level == LogLevel.Information
-            && entry.Message == "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 16, already classified 2; reports 0 granted, 6 existing");
+            && entry.Message == "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 16, already classified 2; reports 0 granted, 7 existing; firm details kept");
     }
 
     // Demo-catalog-tax-years R5, R7, R11: the whole demo tenant as the earlier seed wrote it, then a second run.
@@ -184,9 +186,9 @@ public class DemoTenantSeedTests
             .ToList();
         summaries.Count.ShouldBe(3);
         summaries[1].ShouldBe(
-            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 18, already classified 0; reports 0 granted, 6 existing");
+            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 18, already classified 0; reports 0 granted, 7 existing; firm details kept");
         summaries[2].ShouldBe(
-            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; reports 0 granted, 6 existing");
+            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; reports 0 granted, 7 existing; firm details kept");
     }
 
     // Orders §9.1: the demo tenant this run creates gets the broker connection `simulator` when the host has it.
@@ -262,11 +264,43 @@ public class DemoTenantSeedTests
         vti.CreatedBy.ShouldBe("someone");
         (await db.Instruments.CountAsync(row => row.TenantId == tenant.Id)).ShouldBe(ExpectedCatalog.Length);
 
-        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-transactions"]);
+        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-transactions"]);
         _logs.Entries.ShouldContain(entry => entry.Level == LogLevel.Warning && entry.Message.Contains("disabled"));
     }
 
     // Income-summary R36, performance-report R39: a demo tenant that lacks one grant gets it and keeps the others.
+    // Customer-statement R37: firm details a person has set are left as they are.
+    [Test]
+    public async Task DemoTenantWithFirmDetailsSetByAPerson_KeepsThem()
+    {
+        await using var provider = BuildProvider();
+        await RunAsync(provider);
+        await _database.ExecuteAsync("UPDATE [Tenants] SET [FirmAddress] = NULL, [FirmContact] = NULL, [FirmNote] = NULL, [FirmName] = N'Set by hand' WHERE [Code] = N'demo';");
+
+        await RunAsync(provider);
+
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.Tenants.AsNoTracking().SingleAsync(row => row.Code == "demo")).FirmDetails
+            .ShouldBe(new FirmDetails("Set by hand", null, null, null));
+    }
+
+    // Customer-statement R37: a demo tenant with no firm detail gets the demo firm's.
+    [Test]
+    public async Task DemoTenantWithNoFirmDetails_GetsThoseOfTheDemoFirm()
+    {
+        await using var provider = BuildProvider();
+        await RunAsync(provider);
+        await _database.ExecuteAsync("UPDATE [Tenants] SET [FirmName] = NULL, [FirmAddress] = NULL, [FirmContact] = NULL, [FirmNote] = NULL WHERE [Code] = N'demo';");
+
+        await RunAsync(provider);
+
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.Tenants.AsNoTracking().SingleAsync(row => row.Code == "demo")).FirmDetails.ShouldBe(DemoFirmDetails);
+        _logs.Entries.Last(entry => entry.Message.StartsWith("Demo seed: tenant")).Message.ShouldEndWith("; firm details set");
+    }
+
     [Test]
     public async Task DemoTenantWithoutOneGrant_GetsItAndKeepsTheOthers()
     {
@@ -281,12 +315,12 @@ public class DemoTenantSeedTests
         await RunAsync(provider);
 
         var after = await GrantIdsAsync(provider);
-        after.Keys.ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-transactions"]);
+        after.Keys.ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-transactions"]);
         foreach (var (code, id) in before)
             after[code].ShouldBe(id);
         before.Keys.ShouldNotContain("customer-income-summary");
         _logs.Entries.ShouldContain(entry =>
-            entry.Level == LogLevel.Information && entry.Message.EndsWith("reports 1 granted, 5 existing"));
+            entry.Level == LogLevel.Information && entry.Message.EndsWith("reports 1 granted, 6 existing; firm details kept"));
     }
 
     [Test]
@@ -301,7 +335,7 @@ public class DemoTenantSeedTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var tenant = (await db.Tenants.AsNoTracking().Where(row => row.Code == "demo").ToListAsync())
             .ShouldHaveSingleItem();
-        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-transactions"]);
+        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-transactions"]);
         _logs.Entries.ShouldContain(entry =>
             entry.Level == LogLevel.Warning && entry.Message.Contains("adviser-balances"));
     }
@@ -361,10 +395,17 @@ public class DemoTenantSeedTests
             .ToList();
         summaries.Count.ShouldBe(2);
         summaries[0].ShouldBe(
-            "Demo seed: tenant demo created; instruments 18 created, 0 existing; instruments classified 18, tax year 2026 added 0, already classified 0; reports 6 granted, 0 existing");
+            "Demo seed: tenant demo created; instruments 18 created, 0 existing; instruments classified 18, tax year 2026 added 0, already classified 0; reports 7 granted, 0 existing; firm details set");
         summaries[1].ShouldBe(
-            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; reports 0 granted, 6 existing");
+            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; reports 0 granted, 7 existing; firm details kept");
     }
+
+    /// <summary>Customer-statement R37: the firm details the demo seed sets.</summary>
+    private static readonly FirmDetails DemoFirmDetails = new(
+        null,
+        "1 Example Street\nWellington 6011\nNew Zealand",
+        "Questions about this document: statements@demo.example",
+        "Demo firm. Not a real provider.");
 
     private static readonly (string Symbol, string Name, string Quote)[] ExpectedCatalog =
     [

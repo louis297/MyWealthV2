@@ -8,7 +8,7 @@ namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 public class ReportsSchemaTests
 {
     [Test]
-    public async Task Apply_SeedsSixReportsAndNoTenantGrants()
+    public async Task Apply_SeedsSevenReportsAndNoTenantGrants()
     {
         var rows = await QueryReports();
 
@@ -50,6 +50,14 @@ public class ReportsSchemaTests
                 "customer-performance",
                 "Performance Report",
                 "The returns of one customer over a period of days: the time-weighted and the money-weighted return of the accounts held on the platform, together and one by one, after and before the advisory fee, with charts.",
+                "Customer",
+                """["manual","scheduled"]""",
+                true),
+            (
+                Guid.Parse("9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77"),
+                "customer-statement",
+                "Customer Statement",
+                "What the firm held for one customer on the platform at the end of a period and everything that happened in it: the value at the start and the end, the holdings and the cash, every entry with its source, the income, the tax and the fees.",
                 "Customer",
                 """["manual","scheduled"]""",
                 true),
@@ -103,6 +111,19 @@ public class ReportsSchemaTests
         await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(path));
 
         (await db.Reports.CountAsync(row => row.Code == "customer-performance")).ShouldBe(1);
+    }
+
+    // Customer-statement R1: script 0076 inserts the row only when no row has the code.
+    [Test]
+    public async Task CustomerStatementScript_RunAgain_LeavesOneRow()
+    {
+        var path = Path.Combine(ScratchSchemaDatabase.SchemaDirectory(), "0076_customer_statement.sql");
+        File.Exists(path).ShouldBeTrue();
+        await using var db = OpenDb();
+
+        await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(path));
+
+        (await db.Reports.CountAsync(row => row.Code == "customer-statement")).ShouldBe(1);
     }
 
     private const string ScheduledScript = "0074_performance_report_scheduled.sql";
