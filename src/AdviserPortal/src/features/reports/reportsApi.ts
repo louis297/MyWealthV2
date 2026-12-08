@@ -37,6 +37,14 @@ export type ReportCatalogItem = {
   allowedTriggers: string[];
 };
 
+/** report-batches R32: a report that takes a batch, and whether it is on for the Customer. */
+export type CustomerAutomaticReport = {
+  reportId: string;
+  reportName: string;
+  enabled: boolean;
+  chosen: boolean;
+};
+
 export const reportsApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getReports: builder.query<ReportCatalogItem[], { scope: ReportScope }>({
@@ -106,6 +114,18 @@ export const reportsApi = api.injectEndpoints({
       }),
       invalidatesTags: ["Report"],
     }),
+    getCustomerAutomaticReports: builder.query<CustomerAutomaticReport[], string>({
+      query: (customerId) => `/users/customers/${encodeURIComponent(customerId)}/automatic-reports`,
+      providesTags: ["AutomaticReport"],
+    }),
+    setCustomerAutomaticReport: builder.mutation<void, { customerId: string; reportId: string; enabled: boolean }>({
+      query: ({ customerId, reportId, enabled }) => ({
+        url: `/users/customers/${encodeURIComponent(customerId)}/automatic-reports/${encodeURIComponent(reportId)}`,
+        method: "PUT",
+        body: { enabled },
+      }),
+      invalidatesTags: ["AutomaticReport"],
+    }),
     disableReportSchedule: builder.mutation<void, string>({
       query: (id) => ({
         url: `/reports/schedules/${id}/disable`,
@@ -124,4 +144,6 @@ export const {
   useCreateReportScheduleMutation,
   useUpdateReportScheduleMutation,
   useDisableReportScheduleMutation,
+  useGetCustomerAutomaticReportsQuery,
+  useSetCustomerAutomaticReportMutation,
 } = reportsApi;

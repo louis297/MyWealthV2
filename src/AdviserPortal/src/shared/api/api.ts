@@ -43,7 +43,7 @@ const baseQuery: BaseQueryFn<string | FetchArgs, unknown, FetchBaseQueryError> =
 export const api = createApi({
   reducerPath: "api",
   baseQuery,
-  tagTypes: ["Me", "Tenant", "Customer", "Adviser", "NetWorth", "Account", "Transaction", "Report", "Portfolio", "FeeSchedule", "StatementLine", "NominatedBankAccount", "Withdrawal", "BankReconciliation", "TaxProfile", "InterestRateSchedule", "CorporateAction", "Order", "TradeSettlement", "Rebalance", "MigrationBatch", "InKindTransfer", "CustodyMovement", "CustodianReconciliation", "AdjustmentRequest", "CloseDateChange", "AdvisoryFeeSchedule", "AdvisoryFeeRun", "AdvisoryFeeCharge"],
+  tagTypes: ["Me", "Tenant", "Customer", "Adviser", "NetWorth", "Account", "Transaction", "Report", "Portfolio", "FeeSchedule", "StatementLine", "NominatedBankAccount", "Withdrawal", "BankReconciliation", "TaxProfile", "InterestRateSchedule", "CorporateAction", "Order", "TradeSettlement", "Rebalance", "MigrationBatch", "InKindTransfer", "CustodyMovement", "CustodianReconciliation", "AdjustmentRequest", "CloseDateChange", "AdvisoryFeeSchedule", "AdvisoryFeeRun", "AdvisoryFeeCharge", "AutomaticReport"],
   endpoints: (builder) => ({
     getMe: builder.query<CurrentUser, void>({
       query: () => "/users/me",
