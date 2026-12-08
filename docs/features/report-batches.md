@@ -35,13 +35,13 @@ Item **RP3** of [reports-roadmap.md](../roadmaps/reports-roadmap.md), step 3 of 
 
 A Customer-scoped report is asked for, and scheduled, for one Customer ([reports.md](reports.md) R8; [customer-statement.md](customer-statement.md) R3). A firm with 500 Customers that owes each of them a statement for every quarter would keep 500 schedules, and nobody at the firm could say whether the statements of a quarter were all made.
 
-This slice adds the **report batch**: one instruction of a TenantAdmin that makes one Customer-scoped report for every Customer it applies to, asked for by hand or made by a schedule. A batch creates one execution per Customer. Each is the record a single request makes, so the Customer finds their report on their Reports page, their Adviser finds it on the Customer page, and nothing changes for either. The batch keeps which Customers it covered and which report was made for each, so a TenantAdmin sees how many were made, which failed and why, and has the failed ones made again.
+This slice adds the **report batch**: one instruction of a TenantAdmin that makes one Customer-scoped report for every Customer it applies to, asked for by hand or made by a schedule. It applies to a Customer only when the report is turned on for that Customer as an **automatic report**, and it is off for every Customer until a person turns it on (§4.7). A batch creates one execution per Customer. Each is the record a single request makes, so the Customer finds their report on their Reports page, their Adviser finds it on the Customer page, and nothing changes for either. The batch keeps which Customers it covered and which report was made for each, so a TenantAdmin sees how many were made, which failed and why, and has the failed ones made again.
 
 Two reports take a batch in this slice: the Customer Statement and the Performance Report.
 
-New: the tables `ReportBatches` and `ReportBatchItems`, the column `ReportSchedules.EveryCustomer` and the column `ReportExecutions.FailureKind` (one script); the routes `POST /reports/batches`, `GET /reports/batches`, `GET /reports/batches/{id}`, `GET /reports/batches/{id}/items` and `POST /reports/batches/{id}/retry`; `everyCustomer` on a schedule and on the report item of `GET /reports`; one `worker` job per batch; the tab "Batches" and the page of a batch in the Adviser Portal. No permission, problem code, domain event, catalog row, setting, queue or AppHost resource. No change to the Customer Portal, the Back Office, a PDF or a seed.
+New: the tables `ReportBatches`, `ReportBatchItems` and `CustomerAutomaticReports`, the column `ReportSchedules.EveryCustomer` and the column `ReportExecutions.FailureKind` (one script); the routes `POST /reports/batches`, `GET /reports/batches`, `GET /reports/batches/{id}`, `GET /reports/batches/{id}/items` and `POST /reports/batches/{id}/retry`, and `GET /users/customers/{id}/automatic-reports` with `PUT /users/customers/{id}/automatic-reports/{reportId}`; `everyCustomer` on a schedule and on the report item of `GET /reports`; one `worker` job per batch; in the Adviser Portal the tab "Batches", the page of a batch, and the section "Automatic reports" of a Customer. The rich seed turns the Customer Statement on for one Customer and stores one schedule. No permission, problem code, domain event, catalog row, setting, queue or AppHost resource. No change to the Customer Portal, the Back Office or a PDF.
 
-**Status is `review`.** It is not a build contract. The nineteen points of §11 wait for confirmation. The docs listed in §12 change when it is accepted.
+**Status is `review`.** It is not a build contract. One thing is decided: a report is made for a Customer by a batch only when it is turned on for that Customer, and it is off by default (the user, 2026-12-08; §11 "Decided"). The twenty-three points of §11 wait for confirmation. The docs listed in §12 change when it is accepted.
 
 ---
 
@@ -50,6 +50,7 @@ New: the tables `ReportBatches` and `ReportBatchItems`, the column `ReportSchedu
 | | Today | After this slice |
 | --- | --- | --- |
 | A report for every Customer of the firm | One request, or one schedule, per Customer | One **report batch**: one execution per Customer it applies to (R3, R7, R8) |
+| Which Customers get one | — | Those the report is turned on for, one by one, and who had an account held on the platform in the period. Off for everyone until turned on (R7, R31–R35) |
 | By a schedule | A schedule names one Customer | A schedule may be for every Customer: each run makes a batch (R18–R21) |
 | Who may | An Adviser or a TenantAdmin, per Customer | A batch and a schedule for every Customer: a TenantAdmin only (R1) |
 | What the Customer sees | Their execution in their History | The same. An execution of a batch is the execution of a request (R2) |
@@ -62,7 +63,7 @@ The rule that distinguishes this slice: a batch adds a record above the executio
 
 ### 1.1 Worked example
 
-All days are UTC days. A Tenant has seven Customers. On 2026-12-20 a TenantAdmin stores a schedule of the Customer Statement for every Customer:
+All days are UTC days. A Tenant has eight Customers. A TenantAdmin has turned the Customer Statement on as an automatic report for seven of them, A to G, on each one's Customer page; for H nobody has (R31, R32). On 2026-12-20 the TenantAdmin stores a schedule of the Customer Statement for every Customer:
 
 ```json
 {
@@ -85,6 +86,7 @@ On 2027-01-03 at 09:00 the recurring job fires. The run day is 2027-01-03, so th
 | E | External accounts only | No |
 | F | A Custodial account whose closure completed on 2026-08-30 | No: nothing was held in the quarter |
 | G | A Custodial account opened on 2027-01-02 | No: it was opened after the quarter |
+| H | A Custodial account, open through the quarter. The Customer Statement is not turned on | No: the report is off for H |
 
 The job stores four executions, each with `{ customerId, from: "2026-10-01", to: "2026-12-31" }`, trigger `Scheduled` and the schedule, and four items. It then makes the four reports one after another.
 
@@ -104,6 +106,7 @@ What the example shows:
 
 - **One instruction, one record.** The firm keeps one schedule. Each quarter has one batch, which says which Customers it covered.
 - **The Customers are worked out, not listed.** B joined in the quarter and is in; C left in it and gets a last statement; E, F and G have nothing the firm held in the quarter.
+- **Nothing is made for a Customer nobody turned it on for.** H holds assets on the platform and gets no statement from the batch. A person can still ask for H's statement by hand, or turn the report on before the next quarter.
 - **A failure is a record, with its reason.** D's failed execution stays. The retry is a new execution, by a person.
 - **Nothing is new for the Customer.** A, B, C and D each see what a single request would have shown them.
 
@@ -113,11 +116,12 @@ What the example shows:
 
 **In**
 
-- Domain: `ReportBatch` and `ReportBatchItem`; `EveryCustomer` on `ReportSchedule`; `FailureKind` on `ReportExecution`.
-- Application: the batch side of a report's request side, for `customer-statement` and `customer-performance`; the Customers of a batch; the command of a batch by hand and of a retry; the three reads; the batch job; a schedule for every Customer on the schedule commands, the schedule list and the recurring job; `everyCustomer` on the report item.
-- Database: one script for the two tables and the two columns.
-- HTTP: the five routes of §8; `everyCustomer` on `POST /reports/schedules`, `PUT /reports/schedules/{id}`, `GET /reports/schedules` and `GET /reports`.
-- Adviser Portal: for a TenantAdmin on `/reports`, the reports that take a batch with the batch form, the schedules for every Customer, the tab "Batches" and the page of a batch.
+- Domain: `ReportBatch` and `ReportBatchItem`; `CustomerAutomaticReport` and the default of an automatic report; `EveryCustomer` on `ReportSchedule`; `FailureKind` on `ReportExecution`.
+- Application: the batch side of a report's request side, for `customer-statement` and `customer-performance`; the Customers of a batch; the command of a batch by hand and of a retry; the three reads; the batch job; a schedule for every Customer on the schedule commands, the schedule list and the recurring job; `everyCustomer` on the report item; the read and the write of a Customer's automatic reports.
+- Database: one script for the three tables and the two columns.
+- HTTP: the seven routes of §8; `everyCustomer` on `POST /reports/schedules`, `PUT /reports/schedules/{id}`, `GET /reports/schedules` and `GET /reports`.
+- Adviser Portal: for a TenantAdmin on `/reports`, the reports that take a batch with the batch form, the schedules for every Customer, the tab "Batches" and the page of a batch; on the Customer page, the section "Automatic reports".
+- Infrastructure: the rich seed turns the Customer Statement on for one Customer and stores one schedule for every Customer (R36).
 - Tests: §10, with the cross-tenant 404 of a batch and a two-tenant test that a batch makes no execution for another Tenant's Customer.
 
 **Out**
@@ -128,7 +132,10 @@ What the example shows:
 - A batch for the Customers of one Adviser, or for a set of Customers a person picks. A batch is for the Tenant.
 - A batch asked for or read by an Adviser.
 - One file of all the reports of a batch, and a download of several at once.
-- A list of the Customers a batch left out, with the reason.
+- A list of the Customers a batch left out, with the reason, and a list of the Customers a report is turned on for.
+- A report turned on by default, for the platform or for one Tenant, and a way to turn a report on for many Customers at once (R31, point 23). Both wait until a firm uses the platform in production.
+- The trade confirmation and any other report made by an event. Each follows the automatic reports of a Customer by its own spec (R35; roadmap RP4).
+- A Customer who turns a report on or off for themselves, and how a Customer chose to receive reports (roadmap F1).
 - More than one report of a batch generated at a time (R10, point 9).
 - The reason of a failed execution on `GET /reports/executions` and in the History of the portals (R17).
 - A notice to anyone that a batch has failures. The tab "Batches" shows it to a TenantAdmin who looks.
@@ -148,7 +155,9 @@ What the example shows:
 5. As a Customer I find my statement as before. I cannot tell whether it was made for me alone or with everyone's.
 6. As an Adviser I find the statement of my Customer on the Customer page as before. I cannot make a batch.
 7. As an auditor I read the batch of a period: the Customers it covered, the execution of each with its file, and every execution that failed before one succeeded.
-8. As the platform I make the reports of a batch one after another, so that a report a person asks for by hand does not wait behind hundreds of others.
+8. As a TenantAdmin I turn the Customer Statement on for one Customer, so that the firm's schedule makes a statement for that Customer and for nobody I did not choose.
+9. As an operator of a platform that is not in production I know that no schedule fills the disk with a file per Customer per quarter, because every report is off until someone turns it on.
+10. As the platform I make the reports of a batch one after another, so that a report a person asks for by hand does not wait behind hundreds of others.
 
 ---
 
@@ -169,7 +178,7 @@ What the example shows:
 | R4 | **Which reports.** A report takes a batch when its request side has a **batch side** (§7). In this slice: `customer-statement` and `customer-performance`. The report item of `GET /reports` gains `everyCustomer`, `true` for these two and `false` for every other. A batch, or a schedule for every Customer, of a report with no batch side → 404, as a schedule of a report with no schedule side is (reports §7.1). The report must also be active, granted to the Tenant and allow the trigger: `manual` for a batch by hand, `scheduled` for a schedule; otherwise 404 (reports R3). |
 | R5 | **Parameters of a batch by hand.** `POST /reports/batches` takes `{ "reportId": "uuid", "parameters": { "from": "2026-10-01", "to": "2026-12-31" } }`. For both reports `from` and `to` are required days (`yyyy-MM-dd`), both in the period: 400 `errors.from`, `from is required.`; 400 `errors.to`, `to is required.` They are checked with the platform's clock as the report's own request checks them, with its messages: `to` or `from` after the last final day, `from` after `to`, more than 3,660 days (customer-statement R5, performance-report R10). `customerId` → 400 `errors.customerId`, `A batch names no customer.` `period` → 400 `errors.period`, `period is for a schedule.` (report-schedule-period R8). Any other field → 400 `errors.parameters`, `unknown field.`; a value of the wrong type → 400 `errors.parameters`, `parameters are not valid.` (reports §6.2). The stored snapshot of the batch is `{ from, to }`. |
 | R6 | **The last day must be stored.** After the checks of R5, a batch by hand is refused when no valuation run of the Tenant that has ended has a through date on or after `to` (valuation-run R13): 400 `errors.to`, `The accounts of the firm are not valued through {to} yet.` Without it a batch asked for in the hours before the daily valuation run would fail for every Customer. The check reads the runs and no account. A Customer whose own accounts are not valued through `to` is not found here: their execution fails with its reason (R8). |
-| R7 | **The Customers of a batch.** Every Customer of the Tenant, whatever their status, who has at least one Custodial account that is **expected** on at least one day from `from` to `to` (valuation-history R6): its first day is on or before `to`, and, for a Closed account, the day its latest closure completed is on or after `from`. These are the accounts the performance of a Customer counts (customer-performance R2, R3), with the custody mode of each account as it is when the batch starts. A Customer with External accounts only, one whose Custodial accounts were all closed before `from`, and one whose first Custodial account was opened after `to` are not in the batch. The Customers are worked out once, when the batch starts (R9), and do not change afterwards. A batch that no Customer is in is stored, with no item. |
+| R7 | **The Customers of a batch.** Every Customer of the Tenant, whatever their status, for whom the report of the batch is turned on as an automatic report when the batch starts (R31), and who has at least one Custodial account that is **expected** on at least one day from `from` to `to` (valuation-history R6): its first day is on or before `to`, and, for a Closed account, the day its latest closure completed is on or after `from`. These are the accounts the performance of a Customer counts (customer-performance R2, R3), with the custody mode of each account as it is when the batch starts. A Customer the report is off for, a Customer with External accounts only, one whose Custodial accounts were all closed before `from`, and one whose first Custodial account was opened after `to` are not in the batch. It holds for a batch by hand and for a batch of a schedule alike. The Customers are worked out once, when the batch starts (R9), and do not change afterwards. A batch that no Customer is in is stored, with no item. |
 | R8 | **One execution per Customer.** For each Customer of the batch the start stores one execution of the report with the snapshot a request for that Customer would store: `{ customerId, from, to }`. A batch by hand: `TriggerKind` `Manual` and the TenantAdmin as the person who triggered it. A batch of a schedule: `TriggerKind` `Scheduled`, its schedule, and no person. The start makes no check against a Customer: the checks a request makes at the form (customer-statement R6, performance-report R11) are made by the generator at the job, as for a scheduled run (customer-statement R9, report-schedule-period R21). An execution whose period cannot be read for its Customer is `Failed` with its message, and no file is written. |
 | R9 | **Started once.** The start is one transaction: the executions of R8, one item per Customer, and the start time of the batch. Either all of it is stored or none. A start that runs again for a batch that has started stores nothing. `(batch, Customer)` is unique. |
 | R10 | **One after another.** The `worker` runs one job per batch, on the queue `reports`. The job starts the batch when it has not started (R9), then generates the executions of its items one at a time, in the order the Customers were created, each as `ReportJob.Execute` generates the execution of a request. It ends when no item's execution is `Queued` or `Running`. A failure of one execution is stored on that execution and does not stop the job. Only one job runs for a batch at a time: a second one for the same batch ends at once. When the `worker` stops while the job runs, the job goes on, when it is run again, with the executions that are `Queued` or were left `Running`. A batch therefore takes one worker however many Customers it has, and a report asked for by hand does not wait behind it. |
@@ -206,15 +215,26 @@ What the example shows:
 
 ### 4.6 The Adviser Portal
 
-The page contract is [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), new rows D121 to D124 (§12). Everything here is for a TenantAdmin. An Adviser sees none of it, and their `/reports` is the one of today.
+The page contract is [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), new rows D121 to D125 (§12). Everything here is for a TenantAdmin. An Adviser sees none of it, and their `/reports` is the one of today. The section of a Customer page is R34.
 
 | ID | Rule |
 | --- | --- |
-| R26 | **The reports that take a batch.** On `/reports`, the Reports tab also reads `GET /reports?scope=Customer` and lists the reports whose `everyCustomer` is `true`, after the Book-scoped and the Tenant-scoped ones, with "Every customer" in the column **For**. The column is then always shown. |
-| R27 | **The batch form.** "Run" of such a report shows, for both reports, the select "Period" of the statement form with the line of dates under it (adviser-portal-reports D120): "Last quarter" (selected), "Last half year", "Last month", "Last year" and "Choose dates", always sent as `from` and `to`. Above the button: "One {report name} is made for every customer who had an account held on the platform in this period. Each customer finds theirs on their Reports page." Generate sends `POST /reports/batches` with `{ reportId, parameters: { from, to } }`. On 202 the batch is shown under the form: the name of the report, its status as a status badge, "{succeeded} of {customers} made" with ", {failed} failed" when above 0, and a link "Open batch" to its page. It is read again every 5 seconds while its status is `Queued` or `Running`, and not after the form is left. A 400 is shown at the form with the server's message. |
-| R28 | **The schedules.** For a TenantAdmin the Schedules tab also reads `GET /reports/schedules?scope=Customer&everyCustomer=true` and shows those schedules in the same table, with "Every customer" in the column **For**. "New schedule" offers each report that has `everyCustomer` and allows `scheduled` as "{report name}, for every customer". Its form is the period form of D119, with no Customer: the select "Period" ("Last quarter" selected for `customer-statement`, "Last month" for `customer-performance`), "Run on day" from 3 to 28, the time, and Active. It sends `everyCustomer: true` and `parameters: { period }`. Edit and "Disable schedule" as for any schedule; edit sends no `everyCustomer`. The Schedules of a Customer page do not show these schedules (R20). |
+| R26 | **The reports that take a batch.** On `/reports`, the Reports tab also reads `GET /reports?scope=Customer` and lists the reports whose `everyCustomer` is `true`, after the Book-scoped and the Tenant-scoped ones, with "Customers who have it on" in the column **For**. The column is then always shown. |
+| R27 | **The batch form.** "Run" of such a report shows, for both reports, the select "Period" of the statement form with the line of dates under it (adviser-portal-reports D120): "Last quarter" (selected), "Last half year", "Last month", "Last year" and "Choose dates", always sent as `from` and `to`. Above the button: "One {report name} is made for each customer who has it turned on under Automatic reports and had an account held on the platform in this period. Each customer finds theirs on their Reports page." Generate sends `POST /reports/batches` with `{ reportId, parameters: { from, to } }`. On 202 the batch is shown under the form: the name of the report, its status as a status badge, "{succeeded} of {customers} made" with ", {failed} failed" when above 0, and a link "Open batch" to its page. It is read again every 5 seconds while its status is `Queued` or `Running`, and not after the form is left. A 400 is shown at the form with the server's message. |
+| R28 | **The schedules.** For a TenantAdmin the Schedules tab also reads `GET /reports/schedules?scope=Customer&everyCustomer=true` and shows those schedules in the same table, with "Customers who have it on" in the column **For**. "New schedule" offers each report that has `everyCustomer` and allows `scheduled` as "{report name}, for the customers who have it on". Its form is the period form of D119, with no Customer: the select "Period" ("Last quarter" selected for `customer-statement`, "Last month" for `customer-performance`), "Run on day" from 3 to 28, the time, and Active. It sends `everyCustomer: true` and `parameters: { period }`. Edit and "Disable schedule" as for any schedule; edit sends no `everyCustomer`. The Schedules of a Customer page do not show these schedules (R20). |
 | R29 | **The tab "Batches".** `/reports` gains a fourth page tab, "Batches", at `/reports/batches`, shown to a TenantAdmin only. It is a table from `GET /reports/batches`, paged, with a select "Report" that adds `reportId`: Report (`reportName`), Period ("{from} to {to}"), Trigger, Created, Customers, Made (`succeeded`), Failed, and Status as a status badge: "Waiting" (`Queued`), "Running", "Completed", "Completed with failures", "Could not start" (`Failed`). A row opens the page of its batch. Empty: "No batches yet." |
 | R30 | **The page of a batch**, `/reports/batches/:id`. A header with the name of the report, the period, the trigger, who asked for it or "By a schedule", when, the status and the five counts. A button "Retry failed ({failed})" when the status is `CompletedWithFailures`, and "Start again" when it is `Failed`; each calls the retry route, and a 400 is shown at the button with the server's message. Under it a table of the items from `GET /reports/batches/{id}/items`, paged, with a select "Status" (All, Failed, Waiting, Running, Made) that adds `status`: Customer (the name, a link to `/customers/:id/reports`), Status as a status badge, Reason (`failureReason`; "The report could not be made." for a `Failed` item with none), and Download for a `Succeeded` item. The page reads the batch and the items again every 5 seconds while the status is `Queued` or `Running`, and stops when the page is left. A batch of another Tenant or an unknown id shows the portal's not-found page. |
+
+### 4.7 The automatic reports of a Customer
+
+| ID | Rule |
+| --- | --- |
+| R31 | **Automatic report.** For each Customer and each report that takes a batch (R4), the Tenant keeps whether the platform makes that report for that Customer without a person asking for that Customer by name. It is **on** or **off**. A stored **choice** says which; with no choice the **default** holds, and the default is off. So no batch makes a report for a Customer until a person has turned that report on for that Customer. The default is one value in Domain. A choice outlives a change of the default: when a later decision turns a report on by default, a Customer it was turned off for stays off. |
+| R32 | **Read and written.** `GET /users/customers/{id}/automatic-reports` takes `reports.customer.read` with the scope of a Customer-scoped report (reports R8): a TenantAdmin for any Customer of the Tenant, an Adviser for an assigned Customer, a Customer for themselves; any other id → 404. It returns one item per report that is active, granted to the Tenant and takes a batch, ordered by name: `reportId`, `reportName`, `enabled` (on or off, by R31) and `chosen` (`true` when a choice is stored). `PUT /users/customers/{id}/automatic-reports/{reportId}` with `{ "enabled": true }` or `false` takes `reports.tenant.create`, so only a TenantAdmin writes it; it stores the choice and answers 204, also when the stored choice already has that value. No `enabled`, or one that is no boolean → 400 `errors.enabled`. A Customer of another Tenant or a missing one, and a report that is unknown, not active, not granted or takes no batch → 404. A choice is stored whatever the status of the Customer. Nothing removes a choice. |
+| R33 | **When it counts.** A choice is read when a batch starts (R7, R9). Turning a report on adds the Customer to no batch that has started, and turning it off removes them from none and stops no execution. It changes nothing that a person asks for by name: a request for one Customer and a schedule for one Customer do not read it (R2). Revoking the grant of the report leaves the choices as they are, as it leaves the schedules. |
+| R34 | **Adviser Portal, the Customer page.** The Reports tab of a Customer gains a section "Automatic reports", after Reports and before Schedules, from the read of R32, shown when it has at least one item: one row per report with its name, "Made for this customer when the firm makes it for its customers.", and a switch with the label "On" or "Off". A TenantAdmin changes the switch, which sends the PUT; a failure is shown at the row and the switch goes back. For an Adviser the switch is shown and cannot be changed, with "Set by an administrator of the firm." The Customer Portal shows nothing of it. |
+| R35 | **Later reports follow it.** A report that the platform makes for a Customer by an event, or by any other instruction that does not name the Customer, reads the same choices by its own spec, with the same default. The first is the trade confirmation (roadmap RP4). The rule is about volume: a report of this kind is made again and again without anyone asking, so it is made for the Customers a person chose. |
+| R36 | **The rich seed.** After its Custodial accounts exist, the rich seed turns `customer-statement` on for one Customer, the Customer of its first Custodial account (rich-demo-seed R19), and stores one schedule of the Customer Statement for every Customer with `LastQuarter`, on the 3rd at 09:00 UTC, active, both as the demo TenantAdmin through the commands. A database the rich seed has already run on gets neither: a person turns the report on in the portal. `TestSeed` and `webapi --seed-demo` do not change. |
 
 Policies: none added.
 
@@ -227,6 +247,8 @@ Policies: none added.
 | `ReportBatch` | entity (new) | Tenant, report, parameters snapshot, trigger kind, the person or the schedule, `StartedAt`, the failure of its start. `Queue` creates it; `MarkStarted`, `FailStart`, `ClearStartFailure` |
 | `ReportBatchItem` | entity (new) | Batch, Customer, the execution it names now. `Create`; `Replace(execution)` for a retry |
 | `ReportBatchStatus` | enum (new) | `Queued`, `Running`, `Completed`, `CompletedWithFailures`, `Failed`, with the one function that reads it from the batch and the counts (R11). No clock, no store |
+| `CustomerAutomaticReport` | entity (new) | Tenant, Customer, report, `Enabled`. One per Customer and report; `Set(enabled)` |
+| `AutomaticReports.DefaultEnabled` | constant (new) | `false` (R31). `AutomaticReports.IsOn(choice)` gives the choice, or the default when there is none |
 | `ReportSchedule` | entity (changed) | Gains `EveryCustomer`, set when it is created and never changed |
 | `ReportExecution` | entity (changed) | Gains `FailureKind` (`Refused`, `Faulted`, or none). `Fail` takes the kind |
 | `Report`, `TenantReport` | entity | Unchanged |
@@ -236,6 +258,8 @@ Invariants:
 - A batch has at most one item per Customer, and an execution is named by at most one item.
 - An item, its batch, its Customer and its execution are of one Tenant.
 - The Customers of a batch are fixed when it starts.
+- A Customer and a report have at most one choice. With no choice the report is off.
+- No batch makes an execution for a Customer the report is off for when it starts.
 - A batch has a schedule if and only if its trigger kind is `Scheduled`, and a person if and only if it is `Manual`.
 - An execution has a failure kind only when it is `Failed`.
 - The counts of a batch add up to its number of items.
@@ -254,6 +278,7 @@ Update [domain-model.md](../domain-model.md) in the same change.
 | --- | --- | --- |
 | `ReportBatches` | add. `Id`, `PublicId`, `TenantId`, `ReportId`, `ScheduleId NULL`, `TriggerKind nvarchar(20)`, `ParametersJson nvarchar(max)`, `TriggeredByUserId NULL`, `StartedAt NULL`, `StartFailedAt NULL`, `StartError nvarchar(2000) NULL`. RowVersion + audit | `PublicId` unique. Unique `(TenantId, Id)`. FK `ReportId` → `Reports`; `(TenantId, ScheduleId)` → `ReportSchedules`; `(TenantId, TriggeredByUserId)` → `Users`. CHECK `TriggerKind` in `Manual`, `Scheduled`; CHECK a schedule if and only if `Scheduled`, and a person if and only if `Manual`; CHECK a start failure only while `StartedAt` is null. Index `(TenantId, Created)` |
 | `ReportBatchItems` | add. `Id bigint`, `TenantId`, `BatchId`, `CustomerId`, `ExecutionId` | Unique `(BatchId, CustomerId)`. Unique `(ExecutionId)`. FK `(TenantId, BatchId)` → `ReportBatches`; `(TenantId, CustomerId)` → `Users`; `(TenantId, ExecutionId)` → `ReportExecutions`. No FK cascades |
+| `CustomerAutomaticReports` | add. `Id`, `TenantId`, `CustomerId`, `ReportId`, `Enabled bit NOT NULL`. RowVersion + audit. No row means the default | Unique `(TenantId, CustomerId, ReportId)`. FK `(TenantId, CustomerId)` → `Users`; `ReportId` → `Reports`. No FK cascades |
 | `ReportSchedules` | alter. Add `EveryCustomer bit NOT NULL DEFAULT 0`. Existing rows are for one Customer | — |
 | `ReportExecutions` | alter. Add `FailureKind nvarchar(20) NULL`. Existing rows get `NULL` | CHECK `FailureKind` in `Refused`, `Faulted`; CHECK a failure kind only when `Status` is `Failed`. Unique `(TenantId, Id)` when the table has none, for the composite key of the items |
 
@@ -269,7 +294,10 @@ Update [database-design.md](../database-design.md) in the same change. Do not ad
 | --- | --- | --- | --- |
 | Port | `IBatchReportRequests` (new, beside `IScheduledReportRequests`) | — | The batch side of a report's request side. `BindBatch(parameters, today)` → the snapshot of a batch (R5). `BindBatchSchedule(parameters)` → the stored parameters of a schedule for every Customer (R18). `BatchRunSnapshot(scheduleParameters, runDay)` → the snapshot of the batch of a run (R21). `ExecutionSnapshot(batchSnapshot, customerId)` → the snapshot of one execution (R8). It reads no store |
 | Service | `CustomerStatementReportRequests`, `CustomerPerformanceReportRequests` (changed) | — | Each becomes `IBatchReportRequests`, with its binder. A request and a schedule for one Customer do not change |
-| Service | `BatchCustomers` (new) | The Customers of a Tenant for two days | R7. One query over the Customers, their Custodial accounts and the account closures. It names the Tenant itself, so that a `worker` job can call it |
+| Service | `BatchCustomers` (new) | The Customers of a Tenant for a report and two days | R7. One query over the Customers, their choices for the report, their Custodial accounts and the account closures. It names the Tenant itself, so that a `worker` job can call it |
+| Query | `GetCustomerAutomaticReports` (new) | list | R32: the scope of a Customer-scoped report; the reports that are active, granted and take a batch |
+| Command | `SetCustomerAutomaticReport` (new) | — | R32: `reports.tenant.create`; stores or changes the choice |
+| Seed | The rich seed (changed) | — | R36 |
 | Command | `RequestReportBatch` (new) | batch id | R1, R4, R5, R6; stores the batch and queues its job |
 | Command | `RetryReportBatch` (new) | — | R1, R13 |
 | Query | `GetReportBatches`, `GetReportBatch`, `GetReportBatchItems` (new) | paged / item / paged | R1, R11, R16, R23–R25 |
@@ -289,6 +317,7 @@ Where each rule lives:
 | --- | --- |
 | The parameters of a batch and of its schedule (R5, R18) | The binder of each report, through `IBatchReportRequests` |
 | Which Customers (R7) | `BatchCustomers` |
+| On or off, and the default (R31) | `AutomaticReports.IsOn` in Domain, called by `BatchCustomers` and by the read of R32 |
 | The start, the order, the resume (R8–R10, R12) | `ReportBatchRunner` |
 | The status and the counts (R11) | `ReportBatchStatus` in Domain, called by the three reads and by `RetryReportBatch` |
 | Who may, and the 404s (R1, R4) | The commands and the queries |
@@ -304,6 +333,8 @@ Where each rule lives:
 | GET | `/reports/batches/{id}` | `reports.tenant.read` | 200 item (R24) | 401 / 403 / 404 |
 | GET | `/reports/batches/{id}/items` | `reports.tenant.read` | 200 list envelope (R25) | 400 / 401 / 403 / 404 |
 | POST | `/reports/batches/{id}/retry` | `reports.tenant.create` | 202, no body (R13) | 400 / 401 / 403 / 404 |
+| GET | `/users/customers/{id}/automatic-reports` | `reports.customer.read`, in the Customer's scope | 200 array (R32) | 401 / 403 / 404 |
+| PUT | `/users/customers/{id}/automatic-reports/{reportId}` | `reports.tenant.create` | 204 (R32) | 400 / 401 / 403 / 404 |
 | POST | `/reports/schedules` | by report scope; with `everyCustomer` `true` also `reports.tenant.create` | 201 `{ "id" }` (R18) | 400 / 403 / 404 |
 | PUT | `/reports/schedules/{id}` | as the stored schedule | 204 (R19) | 400 / 403 / 404 / 409 |
 | POST | `/reports/schedules/{id}/disable` | as the stored schedule | 204 (R19) | 403 / 404 |
@@ -313,7 +344,7 @@ Where each rule lives:
 
 List envelope: `{ items, page, pageSize, totalCount }`; page default 1, pageSize default 20 max 100.
 
-Both BFFs proxy the prefix `/reports` already. The Customer Portal calls none of the new routes.
+Both BFFs proxy the prefixes `/reports` and `/users` already. The Customer Portal calls none of the new routes.
 
 ### 8.1 Bodies
 
@@ -394,6 +425,17 @@ A schedule for every Customer is the body of §1.1. As an item of `GET /reports/
 }
 ```
 
+The automatic reports of a Customer, `GET /users/customers/{id}/automatic-reports`, after the Customer Statement was turned on:
+
+```json
+[
+  { "reportId": "9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77", "reportName": "Customer Statement", "enabled": true, "chosen": true },
+  { "reportId": "2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66", "reportName": "Performance Report", "enabled": false, "chosen": false }
+]
+```
+
+`PUT /users/customers/{id}/automatic-reports/{reportId}` sends `{ "enabled": true }`.
+
 ### 8.2 Errors
 
 All refusals are ordinary validation (400 with `errors`). No `code` or `target` of [api-design.md](../api-design.md) §4.1 is added.
@@ -418,8 +460,12 @@ All refusals are ordinary validation (400 with `errors`). No `code` or `target` 
 | A schedule for every Customer with no `period`; with `from` or `to`; with a wrong name | 400 `errors.period` |
 | A PUT that changes `everyCustomer` | 400 `errors.everyCustomer`, `A schedule stays for one customer or for every customer.` |
 | `status` of the items that is no status; `everyCustomer` of the schedule list that is no boolean | 400 |
+| An Adviser or a Customer on the PUT of an automatic report | 403 |
+| The automatic reports of a Customer of another Tenant, of an unassigned Customer for an Adviser, of another Customer for a Customer; a missing id | 404 |
+| The PUT for a report that is unknown, not active, not granted or takes no batch | 404 |
+| The PUT with no `enabled`, or one that is no boolean | 400 `errors.enabled` |
 
-A Customer whose report cannot be made is not an error of the batch: the batch is accepted, that execution is `Failed`, and the item says why (R8, R16).
+A Customer whose report cannot be made is not an error of the batch: the batch is accepted, that execution is `Failed`, and the item says why (R8, R16). A batch that no Customer has the report turned on for is not an error either: it is stored with no item and is `Completed`.
 
 Keep the resource catalog in [api-design.md](../api-design.md) pointing here for these rules.
 
@@ -433,14 +479,15 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 | Adviser Portal | `/reports/schedules`, TenantAdmin | The schedules for every Customer and their form (R28). Contract: D122 |
 | Adviser Portal | `/reports/batches`, TenantAdmin | The tab "Batches" (R29). Contract: D123 |
 | Adviser Portal | `/reports/batches/:id`, TenantAdmin | The page of a batch (R30). Contract: D124 |
-| Adviser Portal | Customer page, Reports tab | None. The execution of a batch is in the Customer's History like any other |
+| Adviser Portal | Customer page, Reports tab | The section "Automatic reports" (R34). Contract: D125. The execution of a batch is in the Customer's History like any other |
 | Customer Portal | — | None |
 | Back Office | — | None |
 
 ### 9.1 Seeds and hosting
 
-- No change to `webapi --seed-demo`, `TestSeed` or the rich seed: no report is added, so the grants are the seven of today, and the rich seed gets no schedule, as it got none with a period (report-schedule-period, point 17).
-- The script of §6 runs with the schema applicator on the next start of `webapi` or `worker`. Every stored schedule is for one Customer, and no stored execution has a failure kind.
+- No change to `webapi --seed-demo` or `TestSeed`: no report is added, so the grants are the seven of today.
+- The rich seed turns the Customer Statement on for one Customer and stores one schedule for every Customer (R36). A new demo database then makes one statement after each quarter by itself, and no more. The rich seed runs once per database, so the demo on the VPS gets it only when a person turns the report on and stores the schedule in the portal.
+- The script of §6 runs with the schema applicator on the next start of `webapi` or `worker`. Every stored schedule is for one Customer, no stored execution has a failure kind, and no Customer has a choice, so every report is off for everyone.
 - No setting, no queue and no AppHost resource. The batch job runs on the queue `reports`, which `worker` serves today.
 
 ---
@@ -453,7 +500,9 @@ Suggested layout; the tests are the executable form of §4. The feature partitio
 | --- | --- | --- |
 | Domain.UnitTests | `Entities/ReportBatchTests`, `Reports/ReportBatchStatusTests` | R11: each status from the start state and the counts, a batch with no item, the counts adding up; R12: a start failure and its clearing; `EveryCustomer` on a schedule is kept by `Revise`; `Fail` with each kind, and no kind on an execution that is not `Failed` (R15) |
 | Application.UnitTests | `Reports/CustomerStatement/`, `Reports/CustomerPerformance/` (the binder tests) | R5, R18: the parameters of a batch and each 400 with its message; the snapshot of a batch, of its schedule, of a run and of one execution; `customerId` and `period` refused on a batch; a request and a schedule for one Customer unchanged |
-| Application.FunctionalTests | `Reports/Batches/BatchCustomersTests` | R7: the seven Customers of §1.1; a disabled Customer is in; an account closed on `from` and one opened on `to` are in; an account made Custodial after the period |
+| Domain.UnitTests | `Reports/AutomaticReportsTests` | R31: no choice is off; a choice of on and of off; the choice wins over the default |
+| Application.FunctionalTests | `Reports/Batches/BatchCustomersTests` | R7: the eight Customers of §1.1; with no choice stored nobody is in; a Customer turned on and off again is not in; the choice of another report does not count; a disabled Customer is in; an account closed on `from` and one opened on `to` are in; an account made Custodial after the period |
+| Application.FunctionalTests | `Reports/Batches/CustomerAutomaticReportsTests` | R32, R33: the read lists the reports that take a batch, all off at first; the PUT turns one on and the read shows `enabled` and `chosen`; a second PUT with the same value is 204; each 400 and 404; an Adviser reads an assigned Customer and gets 403 on the PUT and 404 on an unassigned one; a Customer reads their own; the two-tenant fixture: another Tenant's Customer → 404 on both routes; a request and a schedule for one Customer are made with the report off; turning it on after a batch has started adds no item |
 | Application.FunctionalTests | `Reports/Batches/RequestReportBatchTests` | R1, R4–R6: 202 and the stored batch; each 400 of §8.2 with its message; the refusal of R6 with a fixed clock, and its acceptance after a run; a report with no batch side, not granted, not active → 404; no Bearer → 401 not 302; an Adviser, a Customer and a SystemAdmin → 403 |
 | Application.FunctionalTests | `Reports/Batches/RunReportBatchTests` | R8–R12: one execution per Customer with the snapshot and the trigger of a request; a second run of the job stores nothing; the job resumes after an execution left `Running`; one failed execution does not stop the others; a start that fails leaves no execution and the status `Failed`; a batch with no Customer is `Completed`; each execution is seen by its Customer and by the assigned Adviser, and downloads; the generation writes nothing but files and statuses |
 | Application.FunctionalTests | `Reports/Batches/GetReportBatchesTests` | R11, R16, R23–R25: the item and the counts at each moment of §1.1; the filters; the reason of a `Refused` item and none for a `Faulted` one; the two-tenant fixture: another Tenant's batch → 404 on the three `{id}` routes and on retry, it is not in the list, and a batch of one Tenant makes no execution for a Customer of the other |
@@ -461,6 +510,8 @@ Suggested layout; the tests are the executable form of §4. The feature partitio
 | Application.FunctionalTests | `Reports/Batches/ScheduleEveryCustomerTests` | R18–R22: 201 and the item of the list; each 400; an Adviser → 403 on create, update and disable; the list of an Adviser has none; the filter; `customerId` leaves them off; a run with a fixed clock makes a batch with the dates of the quarter, `Scheduled`, and its executions; a run on the 1st makes a batch whose executions are `Failed` with their reason; a schedule for one Customer runs as before |
 | Application.FunctionalTests | `Reports/` (the existing tests of `ReportJob`) | R15: `Refused` for a refusal and `Faulted` for an exception, for a request by hand too |
 | Infrastructure.IntegrationTests | All of it (the change touches `database/schema/`); `AppliedSchema/ReportBatchesSchemaTests` | The two tables with their keys and CHECKs, the tenant composite keys, the two columns and their defaults on rows that exist; the batch job in the tenant scope, and a second job for one batch ending at once |
+| Where the rich seed is tested (rich-demo-seed §10) | The rich seed tests | R36: one choice, on, for the Customer of the first Custodial account; one schedule for every Customer; a second run adds neither |
+| Adviser Portal | Customer page tests | R34: the section and its rows; a TenantAdmin's switch sends the PUT; an Adviser's switch cannot be changed; no section when the read is empty |
 | Adviser Portal | `features/reports/` | R26–R30: a TenantAdmin sees the two reports with "Every customer" and an Adviser does not; the batch form sends `from` and `to` to `/reports/batches`; the batch under the form and its polling; the schedule form sends `everyCustomer` and `period`; the tab "Batches" for a TenantAdmin only; the page of a batch with its counts, the filter, the reason, "Retry failed" and "Start again", and a 400 at the button |
 
 No Simulator.Tests: the simulator does not change. The new functional fixtures are `[Parallelizable]`.
@@ -479,15 +530,20 @@ No new ADR. The batch job follows [ADR 0017](../adr/0017-background-worker.md): 
 | Who | A TenantAdmin, by the Tenant policies of reports. No new permission |
 | Reports | `customer-statement` and `customer-performance` |
 | Parameters | `{ from, to }`, both required, on a batch; `{ period }` on a schedule for every Customer |
-| Customers | Those with a Custodial account expected on a day of the period, fixed at the start |
+| Customers | Those the report is turned on for and who have a Custodial account expected on a day of the period, fixed at the start |
+| Automatic reports | A choice per Customer and report, on or off; with none, off. Written by a TenantAdmin |
 | Executions | One per Customer, the record of a request; no check against a Customer at the start |
 | The job | One per batch, one report after another |
 | Status | Read from the executions, not stored |
 | Retry | By a person; a new execution for each failed item |
 | The reason | The message of a refusal, on the items of a batch only |
 | A schedule for every Customer | `everyCustomer` on the schedule, set once |
-| Script | One: two tables, two columns |
+| Script | One: three tables, two columns |
 | Permissions, problem codes, events, catalog rows, settings, queues | None |
+
+### Decided
+
+- **A report is made for a Customer by a batch only when it is turned on for that Customer, and it is off by default** (R7, R31; the user, 2026-12-08). The reason is volume: a schedule for every Customer makes a file per Customer per period for as long as it runs, and the platform has no production use that needs that yet. The default becomes on when it has. Until then one Customer with a report turned on is enough to show the function. The same holds for every later report that the platform makes in numbers without anyone asking, the trade confirmation first (R35). Points 20 to 23 are how this spec wrote the decision down; they wait for confirmation like the others.
 
 ### Points waiting for confirmation
 
@@ -498,7 +554,7 @@ Each point states the recommendation, written into the rules above, and the alte
 3. **A TenantAdmin only, by the Tenant policies** (R1). Recommended: the roadmap calls it "one instruction of a TenantAdmin", and the two policies exist. An Adviser keeps a request and a schedule per Customer. Alternative: an Adviser may make a batch for their own Customers, which needs a second selection rule and a rule for who sees whose batch.
 4. **Two reports now: the Customer Statement and the Performance Report. The two tax reports later** (R4; roadmap RP3 "Also decide"). Recommended: the instruction names the report, as the roadmap asks, and a report joins by getting a batch side. The two reports of a period share one rule for who is in a batch. Who should get a FIF Report or an income summary is a tax question: a FIF Report for every Customer puts one in front of a Customer who holds no foreign share, and choosing only those with something to report needs the tax year read of each Customer before the batch starts. The roadmap recommends all four at once; this narrows it. Alternative: the two tax reports in this slice, for every Customer with an account, or for those whose tax year read has a row.
 5. **Both dates are required on a batch, for the Performance Report too** (R5). Recommended: a batch names its period, so every Customer's report covers the same days and the selection of R7 has two dates to work with. A request for one Customer keeps its optional dates. Alternative: optional dates, with "the first day" and "the last valued day" of each Customer.
-6. **The Customers: a Custodial account expected on a day of the period, whatever the status of the Customer, fixed at the start** (R7; roadmap RP3 "Also decide"). Recommended: it is the set the report has something to say for, and it is one query. A disabled Customer is in: the firm still held their assets, and staff can read the file. Alternative: only Customers who can sign in; or every Customer, with a failed execution for each one who has no Custodial account.
+6. **The Customers: the report turned on, and a Custodial account expected on a day of the period, whatever the status of the Customer, fixed at the start** (R7; roadmap RP3 "Also decide"). Recommended: of the Customers a person chose (Decided, above), it is the set the report has something to say for, and it is one query. A disabled Customer is in: the firm still held their assets, and staff can read the file. Alternative: only Customers who can sign in; or every Customer, with a failed execution for each one who has no Custodial account.
 7. **No check against a Customer at the start; a report that cannot be made is a failed execution with its reason** (R8). Recommended: it is what a scheduled run does today, and it keeps the start to one query and one transaction. The reason is on the item (R16). Alternative: check each Customer at the start with `CustomerPerformance.PeriodAsync` and store a "skipped" item with the refusal, which is a third outcome and several queries per Customer.
 8. **A batch by hand is refused when the Tenant is not valued through its last day** (R6). Recommended: the last final day moves at 00:00 UTC and the valuation run stores it at 13:00 UTC. In those hours, which are the afternoon in New Zealand, the form offers a quarter that no Customer can be read for yet. One check of the valuation runs turns hundreds of failed executions into one message at the form. Alternative: no check, as for a schedule.
 9. **One job per batch, one report after another** (R10; roadmap RP3 "how the worker spreads the jobs"). Recommended: it does not spread them. A batch takes one worker, so everything else `worker` does goes on beside it, and no setting, queue or second Hangfire server is needed. A job that is run twice makes nothing twice, because there is no second job per execution to lose or repeat. The cost is time: a batch of 500 takes 500 times one report. Alternative: one Hangfire job per execution on a queue of its own, served by a second Hangfire server in `worker` with a small fixed number of workers; faster, with a setting, and with a gap between storing the executions and queueing their jobs that needs a rule.
@@ -506,14 +562,19 @@ Each point states the recommendation, written into the rules above, and the alte
 11. **A retry is asked for by a person, makes a new execution, and only when nothing of the batch is running** (R13). Recommended: an execution that has ended does not change (report-schedule-period R19), so the failed one stays as a record, and a second job never meets a first one. The Customers stay those of the start. Alternative: the platform tries a failed report again by itself; or a retry puts the failed execution back to `Queued`.
 12. **The failure kind, and the reason on a batch item only** (R15–R17). Recommended: a TenantAdmin who sees "9 failed" needs to know whether to wait for a valuation, to look at a ledger, or to call the operator. A refusal is worded by the platform for a caller, so it can be shown; the message of an exception cannot. One column tells them apart. This answers, for one route, the open point "Showing why an execution failed" of report-schedule-period. Alternative: no reason, and a retry in the dark; or the stored message as it is, exceptions included, since only a TenantAdmin reads a batch.
 13. **`everyCustomer` on the schedule, beside `parameters`** (R18). Recommended: the cron, the recurring job, the edit, the disable and what a revoked grant does are those of a schedule, and the roadmap lists "schedules" under what RP3 amends. The flag is beside the parameters because it says for whom, which the pipeline checks once for every report, not what, which each report binds. Alternative: a resource of its own, `/reports/batch-schedules`, with its own table and cron handling; or a value inside `parameters` that each binder has to know.
-14. **A schedule for every Customer is listed for a TenantAdmin only, and does not look at schedules for one Customer** (R14, R20). Recommended: it is the firm's. A Customer with their own schedule and the firm's gets two reports of a quarter, which harms nothing. Alternative: show it, read only, on every Customer page; or leave a Customer who has their own schedule out of a batch.
+14. **A schedule for every Customer is listed for a TenantAdmin only, and does not look at schedules for one Customer** (R14, R20). Recommended: it is the firm's. A Customer with their own schedule who also has the report turned on gets two reports of a quarter, which harms nothing; an Adviser sees on the Customer page whether the report is on (R34). Alternative: show the schedule itself, read only, on every Customer page; or leave a Customer who has their own schedule out of a batch.
 15. **A second batch of the same period is allowed** (R14). Recommended: as two requests by hand. The form disables its button while a request is in flight and then shows the batch. Alternative: refuse a batch while one of the same report and period has not ended.
 16. **A scheduled batch that comes too early is made, and fails** (R21). Recommended: the rule of report-schedule-period for one Customer (point 11 there): a failed execution is a record that the run happened and why. One retry makes them all once the days are stored. Alternative: the job checks R6 and makes no batch, which leaves no trace of the run.
 17. **The portal work is in this spec and in adviser-portal-reports, with no portal spec of its own** (§4.6; roadmap Q15). Recommended: a tab and one page, beside the three tabs that file owns. Alternative: `adviser-portal/adviser-portal-report-batches.md`.
-18. **No seed change** (§9.1). Recommended: no report is added, and a batch is made in a minute by hand on the rich seed when one wants to look at it. Alternative: the rich seed stores one batch of the last quarter.
+18. **The rich seed turns the Customer Statement on for one Customer and stores one schedule** (R36; roadmap P10). Recommended: a new demo database then shows the function by itself, with one statement per quarter, which is the volume the decision above asks for. A database that exists is not touched. Alternative: no seed change, and a person turns the report on in the portal; or `TestSeed` does the same in Development.
 19. **The last period of a Customer who leaves is not made here** (§2 Out; roadmap F2). Recommended: that Customer is in the batch of the period they left in, and their statement ends each account on the day it was closed (customer-statement R12). A statement made on the day of the closure needs a rule for when a Customer stops being a client, and belongs with F1. Alternative: a trigger on the last account closure, in this slice.
 
-One glossary term is new: **Report batch**, in [glossary.md](../glossary.md) as "In review".
+20. **A choice per Customer and per report, stored as on or off, with a default** (R31). Recommended: per report, because a quarterly statement and a confirmation for every trade differ a hundred times in volume, and a firm may want one and not the other. Stored as on or off, and not as a row that means on, so that turning the default on later is a change of one value and no stored choice changes its meaning. Alternative: one switch per Customer for every automatic report; or a row only for "on", which has to be turned round when the default changes.
+21. **A batch by hand follows the choices too** (R7). Recommended: one rule for who is in a batch, however it was started. A batch by hand is then "make now what the schedule would make", and it cannot make hundreds of files on a platform where one Customer was chosen. A person who wants the report of a Customer it is off for asks for it by name. Alternative: only a schedule reads the choices, and a batch by hand is for every Customer with an account, since a person asked for it.
+22. **A TenantAdmin writes a choice; an Adviser and the Customer read it** (R32, R34). Recommended: a batch is the firm's instruction, so who is in it is the firm's decision, and the policy exists. An Adviser sees the switch, so they know whether a schedule of their own would double the firm's. Alternative: an Adviser writes it for an assigned Customer; or the Customer turns it on for themselves, which belongs with how a Customer receives reports (roadmap F1).
+23. **The default is one value in code, off, with no setting** (R31). Recommended: nobody needs to change it yet, and where it will be set, for the platform or per Tenant, is better decided when a firm needs it. The stored choices do not depend on that. Alternative: a setting per Tenant now, written by a SystemAdmin with the tenant configuration.
+
+Two glossary terms are new: **Report batch** and **Automatic report**, in [glossary.md](../glossary.md) as "In review".
 
 ### Found while writing
 
@@ -527,6 +588,8 @@ One glossary term is new: **Report batch**, in [glossary.md](../glossary.md) as 
 - **Regulation 229Q(2)(b) gives 20 working days** (roadmap §2). A schedule on the 3rd leaves the time for a retry. The platform does not say that a batch is late, or that a period has no batch: that is roadmap F1.
 - **A Customer who leaves gets a last statement with the batch of that period**, and none after it (§1.1, Customer C). It is made after the period has ended, not on the day they left (roadmap F2).
 - **adviser-portal-reports still says the Customer has no portal client** ("Current slice", Out, and the role matrix), which [customer-portal.md](../customer-portal/customer-portal.md) replaced. Not changed here.
+- **"Every customer" is no longer every Customer.** The flag `everyCustomer` and the words "for every Customer" in this spec mean every Customer the batch applies to (R7). The pages say "Customers who have it on". The flag keeps its name: with the default turned on one day, it is close to what it says.
+- **With the report off for everyone, a schedule for every Customer makes an empty batch each period.** It is stored, has no item and is `Completed`. That is the record that the schedule ran and found nobody.
 - **The time of one statement is not known.** No test measures it. §10 asks for it before the landing, because point 9 rests on it.
 
 Still open, not this slice:
@@ -534,6 +597,9 @@ Still open, not this slice:
 - Delivery, the notice to a Customer, the record of how a Customer receives reports, and a list of reports that are due (roadmap F1)
 - The report of a Customer's last period, made on the day they stop being a client (roadmap F2)
 - A batch of the two tax reports, and who is in it
+- A report turned on by default, where that is set, and turning a report on for many Customers at once
+- A list of the Customers a report is turned on for
+- The trade confirmation and other reports made by an event, behind the same choices (roadmap RP4)
 - A batch for one Adviser's Customers or for a chosen set
 - More than one report of a batch at a time
 - The reason of a failure on the lists of executions, and for a Customer
@@ -550,21 +616,23 @@ The plan. Each doc is changed in place when this spec is accepted, except the ro
 
 | Doc | Change |
 | --- | --- |
-| [reports-roadmap.md](../roadmaps/reports-roadmap.md) | §9 row 3: accepted. §8: Q6 confirmed, with the rule ids. RP3: its spec and what it decided beyond its lines, the two tax reports left out among them. §1.2: the row "A schedule names one Customer". F1 and F2: what a batch gives them |
-| [reports.md](reports.md) | Intro and §1: the report batch. §2: In. R3 and R8: a TenantAdmin may also target every Customer, by a batch. A new rule R19 that points here. §5, §6: the two entities, the two tables and the two columns. §7 and §7.1: the batch side of the registry, the commands and the queries, the batch job; step 6: a schedule for every Customer makes a batch. §8, §8.1: the five routes; `everyCustomer` on a schedule item and on a report item. §12: "Schedules" and "Triggers in phase". "Still open": overlapping runs. History row |
+| [reports-roadmap.md](../roadmaps/reports-roadmap.md) | §9 row 3: accepted. §8: Q6 confirmed, with the rule ids. RP3: its spec and what it decided beyond its lines, the two tax reports left out and the automatic reports among them. P11 and RP4: the rule ids of the automatic reports. §1.2: the row "A schedule names one Customer". F1 and F2: what a batch gives them |
+| [reports.md](reports.md) | Intro and §1: the report batch. §2: In. R3 and R8: a TenantAdmin may also target the Customers a report is turned on for, by a batch. A new rule R19, the report batch, and a new rule R20, the automatic reports of a Customer, that point here. §5, §6: the two entities, the two tables and the two columns. §7 and §7.1: the batch side of the registry, the commands and the queries, the batch job; step 6: a schedule for every Customer makes a batch. §8, §8.1: the five routes; `everyCustomer` on a schedule item and on a report item. §12: "Schedules" and "Triggers in phase". "Still open": overlapping runs. History row |
 | [report-schedule-period.md](report-schedule-period.md) | R24: the failure kind is stored with the message. §2 Out and "Still open": "One instruction for every Customer" is this spec; "Showing why an execution failed" is answered for a batch item. History row |
 | [customer-statement.md](customer-statement.md) | R3 and §2 Out: a statement for every Customer is a report batch. "Still open": the line goes. History row |
 | [performance-report.md](performance-report.md) | R8: the report takes a batch, with two required dates. History row |
 | [customer-performance.md](customer-performance.md) | R3: the Customers of a batch count the same accounts on the same days. History row |
 | [valuation-run.md](valuation-run.md) | R13: a batch by hand reads the through date of the runs that have ended (R6 here). History row |
-| [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | Routes: `/reports/batches` and `/reports/batches/:id`. API calls: the five routes and the two `everyCustomer` reads. Role matrix: a batch. A new section "Report batches" with D121 to D124 and its tests. Page structure: the fourth tab. "Still open". History row |
+| [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | Routes: `/reports/batches` and `/reports/batches/:id`. API calls: the five batch routes, the two `everyCustomer` reads and the two routes of the automatic reports. Role matrix: a batch, and the switch of an automatic report. A new section "Report batches" with D121 to D125 and its tests; D125 is the section "Automatic reports" of the Customer page. Page structure: the fourth tab. "Still open". History row |
 | [adviser-portal-page-structure.md](../adviser-portal/adviser-portal-page-structure.md) | PS19, PS25: a fourth tab on `/reports` for a TenantAdmin, and "Every customer" in the column **For** |
-| [customer-portal.md](../customer-portal/customer-portal.md) | None. Checked at acceptance: a Customer's History lists executions and knows no batch |
-| [api-design.md](../api-design.md) | §7.8: the five routes, `everyCustomer` on a schedule and on a report item, the 400 cases. Change log |
-| [domain-model.md](../domain-model.md) | `ReportBatch`, `ReportBatchItem`, `ReportBatchStatus`; `EveryCustomer`; `FailureKind`. Change log |
-| [database-design.md](../database-design.md) | The script; the two tables; the two columns. Change log |
+| [customer-portal.md](../customer-portal/customer-portal.md) | None. Checked at acceptance: a Customer's History lists executions and knows no batch, and no page shows an automatic report |
+| [customers.md](customers.md) | The two routes under `/users/customers/{id}/automatic-reports` point here. History row |
+| [rich-demo-seed.md](rich-demo-seed.md) | A new rule: one automatic report and one schedule for every Customer (R36 here). §9. History row |
+| [api-design.md](../api-design.md) | §7.8: the five batch routes, `everyCustomer` on a schedule and on a report item, the 400 cases. §7.4: the two routes of the automatic reports. Change log |
+| [domain-model.md](../domain-model.md) | `ReportBatch`, `ReportBatchItem`, `ReportBatchStatus`; `CustomerAutomaticReport` and the default; `EveryCustomer`; `FailureKind`. Change log |
+| [database-design.md](../database-design.md) | The script; the three tables; the two columns. Change log |
 | [architecture.md](../architecture.md) | §9: the batch side of a report's folder, and the batch job among the jobs of `worker` |
-| [glossary.md](../glossary.md) | "Report batch": accepted. "ReportSchedule": for one Customer or for every Customer. "Migration batch": not a report batch |
+| [glossary.md](../glossary.md) | "Report batch" and "Automatic report": accepted. "ReportSchedule": for one Customer or for every Customer. "Migration batch": not a report batch |
 | [features/README.md](README.md), [future-plans.md](../future-plans.md) §10, [README.md](../README.md) | Status: RP3 accepted. "Current work" of the README names this spec |
 | [function-plan.md](../function-plan.md) §6 | With the code: a report for every Customer, by hand or on a schedule |
 
@@ -577,15 +645,18 @@ Removed when the slice lands. The repository builds after each commit. Agents sp
 1. The failure kind of an execution (R15).
 2. The script; `ReportBatch`, `ReportBatchItem` and `ReportBatchStatus` in Domain; `EveryCustomer` on a schedule (R3, R11, §6).
 3. The batch side of the Customer Statement: the parameters and the snapshots (R5, R8).
-4. The Customers of a batch (R7).
-5. `POST /reports/batches`: access, the 404s, the refusal of R6, the stored batch (R1, R4–R6).
-6. The batch job: the start, one after another, the resume, a start that fails (R8–R10, R12).
-7. The three reads: status, counts, items and the reason (R11, R16, R23–R25), with the cross-tenant 404.
-8. Retry (R13).
-9. A schedule for every Customer: create, change, disable, list (R18–R20, R22).
-10. The run of a schedule for every Customer (R21).
-11. The batch side of the Performance Report, and `everyCustomer` on `GET /reports` (R4).
-12. Adviser Portal: the reports that take a batch and the batch form (R26, R27).
-13. Adviser Portal: the schedules for every Customer (R28).
-14. Adviser Portal: the tab "Batches" and the page of a batch (R29, R30).
-15. Landing: the time of one statement noted (§10); this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.
+4. The automatic reports of a Customer: the default, the choice, the read and the write, with the cross-tenant 404 (R31–R33).
+5. The Customers of a batch (R7).
+6. `POST /reports/batches`: access, the 404s, the refusal of R6, the stored batch (R1, R4–R6).
+7. The batch job: the start, one after another, the resume, a start that fails (R8–R10, R12).
+8. The three reads: status, counts, items and the reason (R11, R16, R23–R25), with the cross-tenant 404.
+9. Retry (R13).
+10. A schedule for every Customer: create, change, disable, list (R18–R20, R22).
+11. The run of a schedule for every Customer (R21).
+12. The batch side of the Performance Report, and `everyCustomer` on `GET /reports` (R4).
+13. The rich seed: one automatic report and one schedule (R36).
+14. Adviser Portal: the section "Automatic reports" of a Customer (R34).
+15. Adviser Portal: the reports that take a batch and the batch form (R26, R27).
+16. Adviser Portal: the schedules for every Customer (R28).
+17. Adviser Portal: the tab "Batches" and the page of a batch (R29, R30).
+18. Landing: the time of one statement noted (§10); this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.

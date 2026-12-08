@@ -210,6 +210,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 | P8 | **One cut of time per report, named on the page.** A period of days is UTC days, as the valuations are; a tax year is cut in New Zealand time. | account-valuation R2; tax-year-events R3. A value and an entry cut differently do not add up. |
 | P9 | **Looked at on a page first.** Each PDF is drawn with seeded data before its measures and words are written as rules. | The method of PF3 ([performance-report.md](../features/performance-report.md)). |
 | P10 | **The seeds follow.** Each new report is granted to the demo tenant by `--seed-demo` and `TestSeed`, and the rich seed holds what it needs to show. | demo-tenant-seed; rich-demo-seed. |
+| P11 | **A report nobody asked for is off until it is turned on.** A report that the platform makes for a Customer in numbers, without a person asking for that Customer by name (a batch over the Customers of a firm, a document per event), is made only for a Customer it was turned on for. It is off by default, per Customer and report, until a firm uses the platform in production. Decided by the user on 2026-12-08; written as rules by the spec of RP3 ([features/report-batches.md](../features/report-batches.md) R31–R35, in review). | A schedule over every Customer, or a confirmation per fill, makes files for as long as it runs. A platform that is not in production needs one Customer to show the function, not all of them. |
 
 ### 5.1 Worked example (illustration, not a contract)
 
@@ -269,7 +270,7 @@ RP1 to RP7 have an order (§9). RP8 to RP12 are candidates: each is worth a repo
 - **Why its own item:** it builds the event path the reports spec named and the code does not have (§1.2), and it is a different kind of document: one page, many of them, never asked for.
 - **Changes:** the path from a posted fill to an execution (the outbox carries a domain event to the `worker`: ADR 0018); the trigger kind `Event` on an execution, and who it was triggered by; the generator; where a Customer and an Adviser find it (recommended: a link on the fill's row and on the transaction page, where the broker's reference is shown today, not in the report history).
 - **Depends on:** nothing. It can run beside RP2.
-- **Also decide:** Q8 (one per fill or one per order and trade date), Q9 (the lists of executions); what a broken trade does to a confirmation already made (recommended: a second document that says the trade was cancelled, never a changed file); whether a trade entered by hand on an External account ever has one (recommended: no, the firm did not make that trade); whether a dividend, an interest payment or a withdrawal later gets an advice of its own on the same path.
+- **Also decide:** that a confirmation is made only for a Customer the report is turned on for (P11; the automatic reports of the spec of RP3); Q8 (one per fill or one per order and trade date), Q9 (the lists of executions); what a broken trade does to a confirmation already made (recommended: a second document that says the trade was cancelled, never a changed file); whether a trade entered by hand on an External account ever has one (recommended: no, the firm did not make that trade); whether a dividend, an interest payment or a withdrawal later gets an advice of its own on the same path.
 - **Amends:** reports (§2 "event enqueue hook", R10, §7), orders, customer-portal (C34), adviser-portal-dashboard (D74).
 
 ### RP5. Funds under management and their movement
@@ -373,7 +374,7 @@ Each step depends only on earlier steps.
 | --- | --- | --- | --- | --- |
 | 1 | RP1 a period in a report schedule | "A relative date in a report schedule" (valuation-history "Still open"); "A scheduled performance report" (performance-roadmap §7) | [features/report-schedule-period.md](../features/report-schedule-period.md) | landed 2026-12-08 |
 | 2 | RP2 the Customer statement | "Content-type reports: what a client statement must contain" (future-plans §10); "Regulations 210 and 211 were not read" (performance-report §11): read for its spec, and the annual report they ask for is F5 | [features/customer-statement.md](../features/customer-statement.md) | landed 2026-12-08. Regulations 229Q, 210 and 211 read after the acceptance; the gaps are F1 to F6 |
-| 3 | RP3 a statement for every Customer | — | [features/report-batches.md](../features/report-batches.md) | spec in review (2026-12-08). It narrows one line of RP3: the two tax reports take no batch yet |
+| 3 | RP3 a statement for every Customer | — | [features/report-batches.md](../features/report-batches.md) | spec in review (2026-12-08). It narrows one line of RP3: the two tax reports take no batch yet. By P11 a batch reaches only the Customers the report is turned on for |
 | 4 | RP4 the trade confirmation | "Event-triggered executions" (adviser-portal-reports "Still open"); "Concrete event bindings" (reports §2 Out) | — | not started |
 | 5 | RP5 funds under management and their movement | — | — | not started |
 | 6 | RP6 fee income | — | — | not started |
