@@ -18,4 +18,7 @@ public sealed class ReportScheduleDto
     public required bool IsActive { get; init; }
 
     public required string RowVersion { get; init; }
+
+    /// <summary>Report-batches R20: a schedule for every Customer.</summary>
+    public required bool EveryCustomer { get; init; }
 }

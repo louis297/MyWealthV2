@@ -22,6 +22,9 @@ public class UpdateReportScheduleCommand : IRequest
     public bool? IsActive { get; set; }
 
     public string? RowVersion { get; set; }
+
+    /// <summary>Report-batches R19: may be left out; a value that differs from the stored one is refused.</summary>
+    public bool? EveryCustomer { get; set; }
 }
 
 public class UpdateReportScheduleCommandHandler(

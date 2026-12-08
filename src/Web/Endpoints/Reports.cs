@@ -96,9 +96,10 @@ public class Reports : IEndpointGroup
     public static async Task<Ok<IReadOnlyList<ReportScheduleDto>>> GetSchedules(
         ISender sender,
         string? scope = null,
-        Guid? customerId = null)
+        Guid? customerId = null,
+        bool? everyCustomer = null)
     {
-        var result = await sender.Send(new GetReportSchedulesQuery(scope, customerId));
+        var result = await sender.Send(new GetReportSchedulesQuery(scope, customerId, everyCustomer));
         return TypedResults.Ok(result);
     }
 

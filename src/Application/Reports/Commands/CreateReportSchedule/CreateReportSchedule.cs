@@ -16,6 +16,9 @@ public class CreateReportScheduleCommand : IRequest<Guid>
     public string? Cron { get; set; }
 
     public bool? IsActive { get; set; }
+
+    /// <summary>Report-batches R18: true for a schedule for every Customer; omitted or false for one Customer.</summary>
+    public bool? EveryCustomer { get; set; }
 }
 
 public class CreateReportScheduleCommandHandler(
