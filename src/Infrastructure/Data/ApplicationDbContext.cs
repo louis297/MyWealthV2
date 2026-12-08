@@ -188,6 +188,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<ReportBatchItem> ReportBatchItems => Set<ReportBatchItem>();
 
+    public DbSet<CustomerAutomaticReport> CustomerAutomaticReports => Set<CustomerAutomaticReport>();
+
     public DbSet<UserToken> UserTokenSeams => Set<UserToken>();
 
     public DbSet<OutboxMessage> OutboxMessages => Set<OutboxMessage>();

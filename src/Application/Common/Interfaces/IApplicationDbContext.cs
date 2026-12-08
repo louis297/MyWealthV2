@@ -142,6 +142,8 @@ public interface IApplicationDbContext
 
     DbSet<ReportBatchItem> ReportBatchItems { get; }
 
+    DbSet<CustomerAutomaticReport> CustomerAutomaticReports { get; }
+
     Task<int> SaveChangesAsync(CancellationToken cancellationToken);
 
     /// <summary>Marks a tracked entity as changed, so the next save writes its row and moves its rowVersion.</summary>

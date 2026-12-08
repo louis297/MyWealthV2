@@ -4,6 +4,9 @@ using MyWealthV2.Application.NetWorth;
 using MyWealthV2.Application.NetWorth.Queries.GetCustomerNetWorth;
 using MyWealthV2.Application.Performance;
 using MyWealthV2.Application.Performance.Queries.GetCustomerPerformance;
+using MyWealthV2.Application.Reports;
+using MyWealthV2.Application.Reports.Commands.SetCustomerAutomaticReport;
+using MyWealthV2.Application.Reports.Queries.GetCustomerAutomaticReports;
 using MyWealthV2.Application.TaxYears;
 using MyWealthV2.Application.TaxYears.Queries.GetCustomerTaxYear;
 using MyWealthV2.Application.Users;
@@ -40,6 +43,31 @@ public class Customers : IEndpointGroup
         groupBuilder.MapPut(UpdateCustomer, "{id}").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(DisableCustomer, "{id}/disable").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(EnableCustomer, "{id}/enable").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapGet(GetCustomerAutomaticReports, "{id}/automatic-reports").RequireAuthorization(Policies.ReportsCustomerRead);
+        groupBuilder.MapPut(SetCustomerAutomaticReport, "{id}/automatic-reports/{reportId}")
+            .RequireAuthorization(Policies.ReportsTenantCreate);
+    }
+
+    [EndpointSummary("List a customer's automatic reports")]
+    [EndpointDescription("Returns each active, granted report that takes a batch, ordered by name, with whether it is on for the Customer and whether a choice is stored (report-batches R32).")]
+    public static async Task<Ok<IReadOnlyList<CustomerAutomaticReportDto>>> GetCustomerAutomaticReports(ISender sender, Guid id)
+    {
+        var items = await sender.Send(new GetCustomerAutomaticReportsQuery(id));
+        return TypedResults.Ok(items);
+    }
+
+    [EndpointSummary("Turn an automatic report on or off for a customer")]
+    [EndpointDescription("Stores the choice { enabled } of one report for one Customer. TenantAdmin only (report-batches R32).")]
+    public static async Task<NoContent> SetCustomerAutomaticReport(
+        ISender sender,
+        Guid id,
+        Guid reportId,
+        SetCustomerAutomaticReportCommand command)
+    {
+        command.CustomerId = id;
+        command.ReportId = reportId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
     }
 
     [EndpointSummary("List customers")]
