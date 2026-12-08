@@ -91,8 +91,8 @@ public class ReportBatchParametersTests
         ShouldRefuse("""{"from":"2027-01-01","to":"2026-12-31"}""", "from",
             "from must be on or before 2026-12-31, the last day whose prices are final.");
         ShouldRefuse("""{"from":"2026-12-01","to":"2026-11-30"}""", "from", "from must be on or before to.");
-        Bind("""{"from":"2016-12-25","to":"2026-12-31"}""").From.ShouldBe(new DateOnly(2016, 12, 25));
-        ShouldRefuse("""{"from":"2016-12-24","to":"2026-12-31"}""", "from", "A period covers at most 3,660 days.");
+        Bind("""{"from":"2016-12-24","to":"2026-12-31"}""").From.ShouldBe(new DateOnly(2016, 12, 24));
+        ShouldRefuse("""{"from":"2016-12-23","to":"2026-12-31"}""", "from", "A period covers at most 3,660 days.");
     }
 
     [Test]
