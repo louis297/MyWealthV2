@@ -97,7 +97,7 @@ public class GetReportCatalogTests : TestBase
             income.GetProperty("allowedTriggers").EnumerateArray().Select(trigger => trigger.GetString())
                 .ShouldBe(["manual"]);
 
-            // Performance-report R6.
+            // Performance-report R6; report-schedule-period R13: manual and scheduled.
             var performance = items[4];
             performance.GetProperty("id").GetGuid().ShouldBe(Guid.Parse("2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66"));
             performance.GetProperty("name").GetString().ShouldBe("Performance Report");
@@ -106,7 +106,7 @@ public class GetReportCatalogTests : TestBase
             performance.GetProperty("scope").GetString().ShouldBe("Customer");
             performance.GetProperty("isActive").GetBoolean().ShouldBeTrue();
             performance.GetProperty("allowedTriggers").EnumerateArray().Select(trigger => trigger.GetString())
-                .ShouldBe(["manual"]);
+                .ShouldBe(["manual", "scheduled"]);
 
             var customer = items[5];
             customer.GetProperty("id").GetGuid().ShouldBe(CustomerTransactionsId);
