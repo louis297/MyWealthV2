@@ -1,4 +1,5 @@
 import type { StatusTone } from "@/components/portal";
+import { isSchedulePeriod, type SchedulePeriod } from "@/features/reports/cron";
 
 /** adviser-portal-page-pass "Tones": a run is at work until it has succeeded or failed. */
 export function reportExecutionStatusTone(status: string): StatusTone {
@@ -46,7 +47,29 @@ export function reportFor(scope: string): string {
   return scope === "Tenant" ? "The firm" : "An adviser's book";
 }
 
-/** D119: the parameters of a schedule in words, a schedule period by its name. */
-export function scheduleParametersSummary(_code: string | undefined, _parameters: Record<string, unknown>): string | null {
-  return null;
+/** D119: the name of each schedule period in the form and in the table. */
+export const schedulePeriodLabels: Record<SchedulePeriod, string> = {
+  LastMonth: "Last month",
+  LastQuarter: "Last quarter",
+  LastHalfYear: "Last half year",
+  LastYear: "Last year",
+};
+
+/** D119: the balances of the Adviser Balances Report at the end of a schedule period. */
+export function balancesAtEndOf(period: SchedulePeriod): string {
+  return `At the end of ${schedulePeriodLabels[period].toLowerCase()}`;
+}
+
+/**
+ * D119: the parameters of a schedule in words. A schedule period is its name, and for the Adviser Balances Report the
+ * balances at its end; a schedule with no period reads as a run does.
+ */
+export function scheduleParametersSummary(code: string | undefined, parameters: Record<string, unknown>): string | null {
+  if ("period" in parameters) {
+    if (!isSchedulePeriod(parameters.period)) {
+      return null;
+    }
+    return code === "adviser-balances" ? balancesAtEndOf(parameters.period) : schedulePeriodLabels[parameters.period];
+  }
+  return parametersSummary(parameters);
 }

@@ -6,9 +6,26 @@ import { SelectItem } from "@/components/ui/select";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetAdvisersQuery } from "@/features/advisers/advisersApi";
 import { ClientMoneyAccountField } from "@/features/reports/BankReconciliationGenerate";
-import { fromCron, humaniseCron, toCron, type CronPreset } from "@/features/reports/cron";
+import {
+  fromCron,
+  fromPeriodCron,
+  humaniseCron,
+  isSchedulePeriod,
+  schedulePeriods,
+  schedulePeriodUnits,
+  toCron,
+  toPeriodCron,
+  type CronPreset,
+  type SchedulePeriod,
+} from "@/features/reports/cron";
 import { hasFirmReport } from "@/features/reports/reportCatalog";
-import { parametersSummary, reportFor, reportScheduleStatus } from "@/features/reports/reportLabels";
+import {
+  balancesAtEndOf,
+  reportFor,
+  reportScheduleStatus,
+  scheduleParametersSummary,
+  schedulePeriodLabels,
+} from "@/features/reports/reportLabels";
 import {
   useCreateReportScheduleMutation,
   useDisableReportScheduleMutation,
@@ -20,6 +37,7 @@ import {
   type ReportScope,
 } from "@/features/reports/reportsApi";
 import { roles } from "@/features/session/roles";
+import { problemMessages } from "@/features/statementLines/statementLineLabels";
 
 function isStatus(error: unknown, status: number) {
   return typeof error === "object" && error !== null && "status" in error && error.status === status;
@@ -28,6 +46,15 @@ function isStatus(error: unknown, status: number) {
 function allowsScheduled(report: ReportCatalogItem | undefined) {
   return report?.allowedTriggers.includes("scheduled") ?? false;
 }
+
+/** D119: the reports of a Customer whose schedule names a schedule period and no dates. */
+const periodReportCodes = ["customer-transactions", "customer-performance"];
+
+/** D119: the days of the month a schedule period may run on; on the 3rd the last day of a period has final prices. */
+const runDays = Array.from({ length: 26 }, (_, index) => index + 3);
+
+/** D119: "At the time it runs" in the select Balances, which sends no period. */
+const balancesNow = "now";
 
 /** The form that is open under the table: a new schedule, or the schedule of a row. */
 type OpenForm = { kind: "new" } | { kind: "edit"; schedule: ReportSchedule };
@@ -137,7 +164,12 @@ export function ReportSchedules({
                         <TableCell>{reportFor(reports.find((report) => report.id === item.reportId)?.scope ?? scope)}</TableCell>
                       ) : null}
                       <TableCell>{humaniseCron(item.cron)}</TableCell>
-                      <TableCell>{parametersSummary(item.parameters) ?? ""}</TableCell>
+                      <TableCell>
+                        {scheduleParametersSummary(
+                          reports.find((report) => report.id === item.reportId)?.code,
+                          item.parameters,
+                        ) ?? ""}
+                      </TableCell>
                       <TableCell>
                         <StatusBadge status={status.status} tone={status.tone} />
                       </TableCell>
@@ -192,7 +224,10 @@ export function ReportSchedules({
   );
 }
 
-/** The form of a schedule: the report (chosen for a new schedule, named for a row), its fields, the frequency. */
+/**
+ * The form of a schedule: the report (chosen for a new schedule, named for a row), its fields, the frequency. A report
+ * that takes a schedule period has the period and the day it runs on in place of dates and frequency (D119).
+ */
 function ScheduleForm({
   reports,
   scope,
@@ -212,24 +247,39 @@ function ScheduleForm({
 }) {
   const parameters = editing?.parameters ?? {};
   const parsed = editing ? fromCron(editing.cron) : null;
+  const parsedPeriod = editing ? fromPeriodCron(editing.cron) : null;
+  const storedPeriod = isSchedulePeriod(parameters.period) ? parameters.period : null;
   const [reportId, setReportId] = useState(editing?.reportId ?? (reports.length === 1 ? reports[0].id : ""));
-  const [from, setFrom] = useState(typeof parameters.from === "string" ? parameters.from : "");
-  const [to, setTo] = useState(typeof parameters.to === "string" ? parameters.to : "");
+  const [period, setPeriod] = useState<SchedulePeriod>(storedPeriod ?? "LastMonth");
+  const [balances, setBalances] = useState<string>(storedPeriod ?? balancesNow);
+  const [day, setDay] = useState(
+    parsedPeriod && parsedPeriod.day >= runDays[0] && parsedPeriod.day <= runDays[runDays.length - 1] ? parsedPeriod.day : runDays[0],
+  );
   const [includeClosedAccounts, setIncludeClosedAccounts] = useState(parameters.includeClosedAccounts === true);
   const [adviserId, setAdviserId] = useState(typeof parameters.adviserId === "string" ? parameters.adviserId : "");
   const [clientMoneyAccountId, setClientMoneyAccountId] = useState(
     typeof parameters.clientMoneyAccountId === "string" ? parameters.clientMoneyAccountId : "",
   );
   const [preset, setPreset] = useState<CronPreset>(parsed?.preset ?? "daily");
-  const [time, setTime] = useState(parsed?.time ?? "09:00");
+  const [time, setTime] = useState(parsed?.time ?? parsedPeriod?.time ?? "09:00");
   const [isActive, setIsActive] = useState(editing?.isActive ?? true);
   const [messages, setMessages] = useState<string[]>([]);
   const [createSchedule, { isLoading: isCreating }] = useCreateReportScheduleMutation();
   const [updateSchedule, { isLoading: isUpdating }] = useUpdateReportScheduleMutation();
   const report = reports.find((item) => item.id === reportId);
-  const customerReport = report?.code === "customer-transactions";
+  const periodReport = periodReportCodes.includes(report?.code ?? "");
   const bankReport = report?.code === "bank-reconciliation";
-  const needsAdviser = report?.code === "adviser-balances" && role === roles.tenantAdmin;
+  const performanceReport = report?.code === "customer-performance";
+  const balancesReport = report?.code === "adviser-balances";
+  const needsAdviser = balancesReport && role === roles.tenantAdmin;
+  // D119: the period of the schedule, if it names one; "At the time it runs" of the balances names none.
+  const chosenPeriod: SchedulePeriod | null = periodReport ? period : isSchedulePeriod(balances) && balancesReport ? balances : null;
+  const pastBalances = balancesReport && chosenPeriod !== null;
+  // D119: a Customer Transactions schedule with two dates is saved with the period of the form.
+  const storedDates =
+    editing && typeof parameters.from === "string" && typeof parameters.to === "string" && !storedPeriod
+      ? { from: parameters.from, to: parameters.to }
+      : null;
   const { data: advisers } = useGetAdvisersQuery({ page: 1, pageSize: 100, enabledOnly: true }, { skip: !needsAdviser });
   const blocked =
     !report || (needsAdviser && adviserId === "" && editing === null) || (bankReport && clientMoneyAccountId === "");
@@ -240,20 +290,22 @@ function ScheduleForm({
     if (!report || blocked) {
       return;
     }
-    if (customerReport && to < from) {
-      setMessages(["To must be on or after from."]);
-      return;
-    }
 
     // D52: the bank reconciliation report asks for the client money account and sends no reconciliationId.
+    // D119: a Customer report sends its period and no dates; the balances at the end of a period send it too.
+    const closedAccounts = pastBalances ? false : includeClosedAccounts;
     const sent: ReportParameters = bankReport
       ? { clientMoneyAccountId }
-      : customerReport
-        ? { customerId, from, to, includeClosedAccounts }
-        : needsAdviser
-          ? { adviserId, includeClosedAccounts }
-          : { includeClosedAccounts };
-    const cron = toCron(preset, time);
+      : performanceReport
+        ? { customerId, period }
+        : periodReport
+          ? { customerId, period, includeClosedAccounts }
+          : {
+              ...(needsAdviser ? { adviserId } : {}),
+              includeClosedAccounts: closedAccounts,
+              ...(chosenPeriod ? { period: chosenPeriod } : {}),
+            };
+    const cron = chosenPeriod ? toPeriodCron(chosenPeriod, day, time) : toCron(preset, time);
 
     try {
       if (editing) {
@@ -274,7 +326,16 @@ function ScheduleForm({
         setMessages(["This row changed. Reload and try again."]);
         return;
       }
-      setMessages(error instanceof Error ? [error.message] : ["Schedules could not be loaded."]);
+      // R30: a 400 is shown with the server's message.
+      const problems = problemMessages(error);
+      const serverMessages = [...Object.values(problems.fields).flat(), ...problems.messages];
+      setMessages(
+        serverMessages.length > 0
+          ? serverMessages
+          : error instanceof Error
+            ? [error.message]
+            : ["Schedules could not be loaded."],
+      );
     }
   }
 
@@ -301,27 +362,45 @@ function ScheduleForm({
           ))}
         </SelectField>
       )}
-      {customerReport ? (
+      {periodReport ? (
         <>
-          <TextField
-            id={fieldId("from")}
-            width="short"
-            label="From"
-            type="date"
-            value={from}
-            onChange={(event) => setFrom(event.target.value)}
-            required
-          />
-          <TextField
-            id={fieldId("to")}
-            width="short"
-            label="To"
-            type="date"
-            value={to}
-            onChange={(event) => setTo(event.target.value)}
-            required
-          />
+          <SelectField
+            id={fieldId("period")}
+            label="Period"
+            value={period}
+            onChange={(event) => setPeriod(event.target.value as SchedulePeriod)}
+          >
+            {schedulePeriods.map((item) => (
+              <SelectItem key={item} value={item}>
+                {schedulePeriodLabels[item]}
+              </SelectItem>
+            ))}
+          </SelectField>
+          <Muted>
+            Each run covers the calendar {schedulePeriodUnits[period]} before the day it runs. Days are UTC days.
+          </Muted>
+          {storedDates ? (
+            <Muted>
+              This schedule reports {storedDates.from} to {storedDates.to} on every run. Saving replaces the dates with the
+              period.
+            </Muted>
+          ) : null}
         </>
+      ) : null}
+      {balancesReport ? (
+        <SelectField
+          id={fieldId("balances")}
+          label="Balances"
+          value={balances}
+          onChange={(event) => setBalances(event.target.value)}
+        >
+          <SelectItem value={balancesNow}>At the time it runs</SelectItem>
+          {schedulePeriods.map((item) => (
+            <SelectItem key={item} value={item}>
+              {balancesAtEndOf(item)}
+            </SelectItem>
+          ))}
+        </SelectField>
       ) : null}
       {needsAdviser ? (
         <SelectField
@@ -347,22 +426,49 @@ function ScheduleForm({
             value={clientMoneyAccountId}
             onChange={setClientMoneyAccountId}
           />
-        ) : (
-          <CheckField checked={includeClosedAccounts} onChange={(event) => setIncludeClosedAccounts(event.target.checked)}>
-            Include closed accounts
-          </CheckField>
+        ) : performanceReport ? null : (
+          <>
+            <CheckField
+              checked={pastBalances ? false : includeClosedAccounts}
+              disabled={pastBalances}
+              onChange={(event) => setIncludeClosedAccounts(event.target.checked)}
+            >
+              Include closed accounts
+            </CheckField>
+            {pastBalances ? (
+              <Muted>A report for a past date includes every account that held cash or holdings that day.</Muted>
+            ) : null}
+          </>
         )
       ) : null}
-      <SelectField
-        id={fieldId("frequency")}
-        label="Frequency"
-        value={preset}
-        onChange={(event) => setPreset(event.target.value as CronPreset)}
-      >
-        <SelectItem value="daily">Daily</SelectItem>
-        <SelectItem value="weekly">Weekly</SelectItem>
-        <SelectItem value="monthly">Monthly</SelectItem>
-      </SelectField>
+      {chosenPeriod ? (
+        <>
+          <SelectField
+            id={fieldId("run-day")}
+            label="Run on day"
+            value={String(day)}
+            onChange={(event) => setDay(Number(event.target.value))}
+          >
+            {runDays.map((item) => (
+              <SelectItem key={item} value={String(item)}>
+                {String(item)}
+              </SelectItem>
+            ))}
+          </SelectField>
+          <Muted>The day of the month after the period ends. A period can be reported from the 3rd day, when its prices are final.</Muted>
+        </>
+      ) : (
+        <SelectField
+          id={fieldId("frequency")}
+          label="Frequency"
+          value={preset}
+          onChange={(event) => setPreset(event.target.value as CronPreset)}
+        >
+          <SelectItem value="daily">Daily</SelectItem>
+          <SelectItem value="weekly">Weekly</SelectItem>
+          <SelectItem value="monthly">Monthly</SelectItem>
+        </SelectField>
+      )}
       <TextField
         id={fieldId("time")}
         width="short"
