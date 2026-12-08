@@ -41,6 +41,11 @@ public class ReportBatchItem
         }
 
         Execution = execution;
-        ExecutionId = execution.Id;
+
+        // A new execution gets its id when it is saved with the item.
+        if (execution.Id != 0)
+        {
+            ExecutionId = execution.Id;
+        }
     }
 }
