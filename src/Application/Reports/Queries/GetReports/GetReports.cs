@@ -10,7 +10,7 @@ namespace MyWealthV2.Application.Reports.Queries.GetReports;
 [Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead)]
 public record GetReportsQuery(string? Scope) : IRequest<IReadOnlyList<ReportCatalogDto>>;
 
-public class GetReportsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
+public class GetReportsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser, IReportRequestsRegistry registry)
     : IRequestHandler<GetReportsQuery, IReadOnlyList<ReportCatalogDto>>
 {
     public async Task<IReadOnlyList<ReportCatalogDto>> Handle(
@@ -44,7 +44,7 @@ public class GetReportsQueryHandler(IApplicationDbContext db, ICurrentUser curre
             Function = row.Function,
             Scope = row.Scope,
             AllowedTriggers = TenantReportGrantDto.ParseTriggers(row.AllowedTriggers),
-            EveryCustomer = false
+            EveryCustomer = registry.FindBatch(row.Code) is not null
         }).ToList();
     }
 
