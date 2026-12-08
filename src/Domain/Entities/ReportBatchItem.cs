@@ -26,11 +26,21 @@ public class ReportBatchItem
 
     public static ReportBatchItem Create(int tenantId, int batchId, int customerId, ReportExecution execution)
     {
-        throw new NotImplementedException();
+        var item = new ReportBatchItem { TenantId = tenantId, BatchId = batchId, CustomerId = customerId };
+        item.Replace(execution);
+        return item;
     }
 
+    /// <summary>R13: the item names the new execution of a retry. The execution it named before is not changed.</summary>
     public void Replace(ReportExecution execution)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(execution);
+        if (execution.TenantId != TenantId)
+        {
+            throw new ArgumentException("The execution of an item is of the Tenant of its batch.", nameof(execution));
+        }
+
+        Execution = execution;
+        ExecutionId = execution.Id;
     }
 }

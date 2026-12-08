@@ -18,7 +18,21 @@ public sealed record ReportBatchCounts(int Queued, int Running, int Succeeded, i
     /// <summary>Counts <paramref name="executionStatuses"/>, one per item.</summary>
     public static ReportBatchCounts Of(IEnumerable<string> executionStatuses)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(executionStatuses);
+        int queued = 0, running = 0, succeeded = 0, failed = 0;
+        foreach (var status in executionStatuses)
+        {
+            switch (status)
+            {
+                case "Queued": queued++; break;
+                case "Running": running++; break;
+                case "Succeeded": succeeded++; break;
+                case "Failed": failed++; break;
+                default: throw new ArgumentException($"Unknown execution status '{status}'.", nameof(executionStatuses));
+            }
+        }
+
+        return new ReportBatchCounts(queued, running, succeeded, failed);
     }
 }
 
@@ -27,6 +41,17 @@ public static class ReportBatchStatuses
     /// <summary>R11: the status of a batch from its start state and the counts of its items.</summary>
     public static ReportBatchStatus Of(bool started, bool startFailed, ReportBatchCounts counts)
     {
-        throw new NotImplementedException();
+        ArgumentNullException.ThrowIfNull(counts);
+        if (!started)
+        {
+            return startFailed ? ReportBatchStatus.Failed : ReportBatchStatus.Queued;
+        }
+
+        if (counts.Queued + counts.Running > 0)
+        {
+            return ReportBatchStatus.Running;
+        }
+
+        return counts.Failed > 0 ? ReportBatchStatus.CompletedWithFailures : ReportBatchStatus.Completed;
     }
 }

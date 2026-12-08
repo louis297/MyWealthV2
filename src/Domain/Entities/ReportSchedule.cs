@@ -37,7 +37,8 @@ public class ReportSchedule : BaseAuditableEntity
             ReportId = reportId,
             ParametersJson = parametersJson,
             IsActive = isActive,
-            Cron = cron
+            Cron = cron,
+            EveryCustomer = everyCustomer
         };
 
     public void Revise(string parametersJson, bool isActive, string cron)
