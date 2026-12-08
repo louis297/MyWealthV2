@@ -2060,13 +2060,13 @@ describe("ReportsPage the tab Batches and the page of a batch (D123, D124)", () 
     renderReports(user(), served, `/reports/batches/${batchId}`);
 
     await settle(0);
-    expect(screen.getByText("Running")).toBeInTheDocument();
+    expect(screen.getByText("Running", { selector: "[data-tone]" })).toBeInTheDocument();
     expect(polls()).toBe(1);
     await settle(5000);
     expect(polls()).toBe(2);
     await settle(5000);
     expect(polls()).toBe(3);
-    expect(screen.getByText("Completed")).toBeInTheDocument();
+    expect(screen.getByText("Completed", { selector: "[data-tone]" })).toBeInTheDocument();
     await settle(20000);
     expect(polls()).toBe(3);
   });

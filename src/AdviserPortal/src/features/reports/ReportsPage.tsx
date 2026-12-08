@@ -25,6 +25,7 @@ type ReportsState = {
  * components, with the three views as page tabs, each a route. The header stays above the tabs.
  */
 export function ReportsPage() {
+  const role = useAppSelector((state) => state.session.currentUser?.role);
   const [selectedId, setSelectedId] = useState("");
   const [queued, setQueued] = useState<QueuedReport | null>(null);
   const state: ReportsState = { selectedId, setSelectedId, queued, setQueued };
@@ -38,6 +39,8 @@ export function ReportsPage() {
           { to: "/reports", label: "Reports", end: true },
           { to: "/reports/schedules", label: "Schedules" },
           { to: "/reports/history", label: "History" },
+          // D123: the batches are a TenantAdmin's.
+          ...(role === roles.tenantAdmin ? [{ to: "/reports/batches", label: "Batches" }] : []),
         ]}
       />
       <Outlet context={state} />

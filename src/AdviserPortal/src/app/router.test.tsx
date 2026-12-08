@@ -499,7 +499,10 @@ describe("app routes", () => {
     renderApp(user(), "/reports/batches");
 
     expect(await screen.findByRole("heading", { name: "Reports" })).toBeInTheDocument();
-    expect(await screen.findByRole("table", { name: "Batches" }).catch(() => screen.findByText("No batches yet."))).toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "Reports pages" })).getByRole("link", { name: "Batches" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
   });
 
