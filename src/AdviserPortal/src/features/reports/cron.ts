@@ -48,3 +48,16 @@ export function humaniseCron(cron: string): string {
   }
   return cron;
 }
+
+/** D119: the four schedule periods, as `parameters.period` names them. */
+export type SchedulePeriod = "LastMonth" | "LastQuarter" | "LastHalfYear" | "LastYear";
+
+/** D119: the cron of a schedule period, run on `day` of the month after the period ends. */
+export function toPeriodCron(_period: SchedulePeriod, _day: number, _time: string): string {
+  return "";
+}
+
+/** D119: the period, the day and the time of one of the four crons of a schedule period, or null. */
+export function fromPeriodCron(_cron: string): { period: SchedulePeriod; day: number; time: string } | null {
+  return null;
+}

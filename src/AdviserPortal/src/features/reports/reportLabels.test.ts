@@ -1,5 +1,10 @@
 import { describe, expect, it } from "vitest";
-import { parametersSummary, reportExecutionStatusTone, reportScheduleStatus } from "@/features/reports/reportLabels";
+import {
+  parametersSummary,
+  reportExecutionStatusTone,
+  reportScheduleStatus,
+  scheduleParametersSummary,
+} from "@/features/reports/reportLabels";
 
 describe("reportExecutionStatusTone (adviser-portal-page-pass PP2)", () => {
   it.each([
@@ -37,5 +42,28 @@ describe("parametersSummary of the Performance Report (D116)", () => {
       "2026-01-01 to 2026-03-31",
     );
     expect(parametersSummary({ adviserId: "a" })).toBeNull();
+  });
+});
+
+describe("scheduleParametersSummary of a schedule period (D119)", () => {
+  it.each([
+    ["customer-transactions", "LastMonth", "Last month"],
+    ["customer-performance", "LastQuarter", "Last quarter"],
+    ["customer-performance", "LastHalfYear", "Last half year"],
+    ["customer-transactions", "LastYear", "Last year"],
+    ["adviser-balances", "LastMonth", "At the end of last month"],
+    ["adviser-balances", "LastQuarter", "At the end of last quarter"],
+    ["adviser-balances", "LastHalfYear", "At the end of last half year"],
+    ["adviser-balances", "LastYear", "At the end of last year"],
+  ])("reads a schedule of %s with %s as %s", (code, period, summary) => {
+    expect(scheduleParametersSummary(code, { customerId: "c", period })).toBe(summary);
+  });
+
+  it("reads a schedule with no period as a run is read", () => {
+    expect(scheduleParametersSummary("customer-transactions", { customerId: "c", from: "2026-01-01", to: "2026-03-31" })).toBe(
+      "2026-01-01 to 2026-03-31",
+    );
+    expect(scheduleParametersSummary("adviser-balances", { adviserId: "a", includeClosedAccounts: false })).toBeNull();
+    expect(scheduleParametersSummary(undefined, { customerId: "c", period: "LastWeek" })).toBeNull();
   });
 });

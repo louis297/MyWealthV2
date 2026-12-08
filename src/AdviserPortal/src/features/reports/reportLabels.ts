@@ -45,3 +45,8 @@ export function parametersSummary(parameters: Record<string, unknown>): string |
 export function reportFor(scope: string): string {
   return scope === "Tenant" ? "The firm" : "An adviser's book";
 }
+
+/** D119: the parameters of a schedule in words, a schedule period by its name. */
+export function scheduleParametersSummary(_code: string | undefined, _parameters: Record<string, unknown>): string | null {
+  return null;
+}
