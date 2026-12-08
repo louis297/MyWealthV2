@@ -52,7 +52,7 @@ It has four parts. The catalog gains the report, with its parameters, its schedu
 
 New: catalog report `customer-statement` (one row, one script); four columns on `Tenants` (one script), `firmDetails` on the tenant item and on `POST /tenants` and `PUT /tenants/{id}`; the field `amounts.fees` on `GET /accounts/{id}/performance` and `GET /users/customers/{id}/performance`; the Application types of §7; the seventh grant and the firm details of the demo tenant; a form in each portal and a group on the tenant page of the Back Office. No route, table, permission, problem code, domain event, `TransactionType`, port, job or setting. No write to the ledger. No simulator change.
 
-**Status is `accepted` (2026-12-08), not landed.** It is a build contract. The twenty-two points of §11 were confirmed as recommended on 2026-12-08. The docs listed in §12 were changed with the acceptance.
+**Status is `accepted` (2026-12-08), not landed.** It is a build contract. The twenty-two points of §11 were confirmed as recommended on 2026-12-08, and points 23 to 26, added when the regulations were read, were confirmed the same day. The docs listed in §12 were changed with the acceptance.
 
 Two things the roadmap asks for before this spec were not done when it was accepted (point 1):
 
@@ -594,7 +594,7 @@ Each point states the recommendation, written into the rules above, and the alte
 
 ### Points added when the regulations were read
 
-Added on 2026-12-08, after the acceptance, when the text of regulations 229Q, 210 and 211 was read (S2). The user asked for what belongs to this slice to be written into it and the rest into the roadmap. Each states the decision and the alternative. They were not confirmed one by one.
+Added on 2026-12-08, after the acceptance, when the text of regulations 229Q, 210 and 211 was read (S2). The user asked for what belongs to this slice to be written into it and the rest into the roadmap. Each states the decision and the alternative. The user confirmed all four on 2026-12-08.
 
 23. **The quantity held after each security entry, carried by the generator and checked** (R11, R19; regulation 229Q(1)(a)(iii)). Decided: the regulation asks for the balance of a class of products after each transaction, and no read gives it. The generator starts from the stored quantity of the opening day and adds the legs in order, and a third check proves the result against the stored quantity of the closing day, as the cash entries are checked against the closing balance. It is the one figure the generator forms, and it is a count of legs it already prints. Alternative: a new read of holdings after each Transaction (roadmap P1 in full), which is a route and its tests for one column; or no column, and no 229Q report.
 24. **The custodian of the securities from the Tenant's safekeeping accounts** (R10, R17; regulation 229Q(1)(c)(ii)). Decided: a holding belongs to the safekeeping account of its Instrument's quote currency, which names the custodian, so one line per currency says who holds the securities. The name is the one of the active account when the statement is made, as the firm details are (R13). Alternative: the name per holding line, which repeats it; or a custodian name per Tenant, which a firm with two custodians cannot use.
