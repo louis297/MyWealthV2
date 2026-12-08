@@ -12,8 +12,10 @@ public sealed class HangfireReportScheduler(IBackgroundJobClient jobs, IRecurrin
         jobs.Enqueue<ReportJob>("reports", job => job.Execute(executionId));
     }
 
-    public void EnqueueBatch(Guid batchId) =>
-        throw new NotImplementedException("The batch job is queued from report-batches R10.");
+    public void EnqueueBatch(Guid batchId)
+    {
+        jobs.Enqueue<ReportBatchJob>("reports", job => job.Run(batchId, CancellationToken.None));
+    }
 
     public void AddOrUpdateRecurring(Guid scheduleId, string cron)
     {

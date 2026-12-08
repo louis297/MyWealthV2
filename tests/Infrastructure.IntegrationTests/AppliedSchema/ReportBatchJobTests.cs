@@ -1,5 +1,6 @@
 using Hangfire;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.ValueObjects;
@@ -43,10 +44,12 @@ public class ReportBatchJobTests
             UPDATE [Accounts] SET [CustodyMode] = 1, [DepositReference] = '{{references[1]}}', [Created] = '2026-01-10' WHERE [Id] = @b_brokerage;
             INSERT INTO [CustomerAutomaticReports] ([TenantId], [CustomerId], [ReportId], [Enabled], [Created], [CreatedBy])
             VALUES (@a_tenant, @a_customer, @report, 1, SYSDATETIMEOFFSET(), N'test'), (@b_tenant, @b_customer, @report, 1, SYSDATETIMEOFFSET(), N'test');
+            UPDATE [Users] SET [LastModified] = SYSDATETIMEOFFSET() WHERE [LastModified] IS NULL;
             DECLARE @batch uniqueidentifier = NEWID();
             INSERT INTO [ReportBatches]
-                ([PublicId], [TenantId], [ReportId], [TriggerKind], [ParametersJson], [TriggeredByUserId], [Created], [CreatedBy])
-            VALUES (@batch, @a_tenant, @report, N'Manual', N'{"from":"2026-10-01","to":"2026-12-31"}', @a_adviser, SYSDATETIMEOFFSET(), N'test');
+                ([PublicId], [TenantId], [ReportId], [TriggerKind], [ParametersJson], [TriggeredByUserId], [Created], [CreatedBy], [LastModified])
+            VALUES (@batch, @a_tenant, @report, N'Manual', N'{"from":"2026-10-01","to":"2026-12-31"}', @a_adviser, SYSDATETIMEOFFSET(), N'test',
+                    SYSDATETIMEOFFSET());
             SELECT @batch;
             """)).Single()[0];
         using var host = WorkerHost(db.ConnectionString);
@@ -83,6 +86,30 @@ public class ReportBatchJobTests
         builder.Configuration[$"ConnectionStrings:{Services.Database}"] = connectionString;
         builder.AddInfrastructureServices();
         builder.Services.AddScoped<IUser, SystemUser>();
+
+        // The job queues nothing here. Resolving the Hangfire scheduler would set Hangfire's global storage to this
+        // database for the tests that run after it.
+        builder.Services.RemoveAll<IReportScheduler>();
+        builder.Services.AddSingleton<IReportScheduler, NoScheduler>();
         return builder.Build();
+    }
+
+    private sealed class NoScheduler : IReportScheduler
+    {
+        public void Enqueue(Guid executionId)
+        {
+        }
+
+        public void EnqueueBatch(Guid batchId)
+        {
+        }
+
+        public void AddOrUpdateRecurring(Guid scheduleId, string cron)
+        {
+        }
+
+        public void RemoveRecurring(Guid scheduleId)
+        {
+        }
     }
 }

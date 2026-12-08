@@ -113,6 +113,7 @@ public static class DependencyInjection
         builder.Services.AddSingleton<IReportFileStore, ReportFileStore>();
         builder.Services.AddReports();
         builder.Services.AddScoped<MyWealthV2.Infrastructure.Reports.ReportBatchJob>();
+        builder.Services.TryAddSingleton(_ => new SqlRunLock(connectionString));
         builder.Services.AddScoped<IReconcileClientMoneyAccount, ReconcileClientMoneyAccount>();
         builder.Services.AddScoped<MyWealthV2.Application.CustodianReconciliations.IReconcileSafekeepingAccount, MyWealthV2.Application.CustodianReconciliations.ReconcileSafekeepingAccount>();
         builder.Services.AddScoped<BankReconciliationJob>();
