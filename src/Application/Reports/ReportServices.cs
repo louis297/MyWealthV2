@@ -2,6 +2,7 @@ using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.Reports.AdviserBalances;
 using MyWealthV2.Application.Reports.BankReconciliation;
 using MyWealthV2.Application.Reports.CustomerPerformance;
+using MyWealthV2.Application.Reports.CustomerStatement;
 using MyWealthV2.Application.Reports.CustomerTransactions;
 using MyWealthV2.Application.Reports.Tax.CustomerFif;
 using MyWealthV2.Application.Reports.Tax.CustomerIncomeSummary;
@@ -34,6 +35,8 @@ public static class ReportServices
 
         services.AddScoped<IReportRequests, CustomerPerformanceReportRequests>();
         services.AddScoped<IReportGenerator, CustomerPerformanceReportGenerator>();
+
+        services.AddScoped<IReportRequests, CustomerStatementReportRequests>();
 
         services.AddScoped<IReportRequestsRegistry, ReportRequestsRegistry>();
         services.AddScoped<IReportGeneratorRegistry, ReportGeneratorRegistry>();
