@@ -2788,3 +2788,115 @@ describe("CustomerDetailPage Customer Statement (D120)", () => {
     ]);
   });
 });
+
+describe("CustomerDetailPage Automatic reports (D125)", () => {
+  const statementId = "9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77";
+  const performanceId = "2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66";
+  const automatic = [
+    { reportId: statementId, reportName: "Customer Statement", enabled: false, chosen: false },
+    { reportId: performanceId, reportName: "Performance Report", enabled: true, chosen: true },
+  ];
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function serve(items: unknown, put?: (url: string, body: string | undefined) => Response) {
+    return (url: string, method: string, body: string | undefined) => {
+      if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
+        return json(customer);
+      }
+      if (url.endsWith(`/users/customers/${customerId}/automatic-reports`) && method === "GET") {
+        return json(items);
+      }
+      if (url.includes("/automatic-reports/") && method === "PUT") {
+        return put ? put(url, body) : json(null, 204);
+      }
+      if (url.includes("/api/accounts") && method === "GET") {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (url.includes("/reports/executions") && method === "GET") {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (url.includes("/reports/schedules") && method === "GET") {
+        return json([]);
+      }
+      if (url.includes("/api/reports") && method === "GET") {
+        return json([customerTransactions]);
+      }
+      return new Response("", { status: 404 });
+    };
+  }
+
+  function row(name: string) {
+    return screen.getByRole("row", { name: new RegExp(name) });
+  }
+
+  it("lists each report with its note and its switch, after Reports and before Schedules", async () => {
+    renderReports(user(), serve(automatic));
+
+    expect(await screen.findByRole("heading", { name: "Automatic reports" })).toBeInTheDocument();
+    const headings = screen.getAllByRole("heading").map((heading) => heading.textContent);
+    expect(headings.indexOf("Automatic reports")).toBeGreaterThan(headings.indexOf("Reports"));
+    expect(headings.indexOf("Automatic reports")).toBeLessThan(headings.indexOf("Schedules"));
+    const statement = row("Customer Statement");
+    expect(within(statement).getByText("Made for this customer when the firm makes it for its customers.")).toBeInTheDocument();
+    expect(within(statement).getByRole("switch")).not.toBeChecked();
+    expect(within(statement).getByText("Off")).toBeInTheDocument();
+    expect(within(row("Performance Report")).getByRole("switch")).toBeChecked();
+    expect(within(row("Performance Report")).getByText("On")).toBeInTheDocument();
+  });
+
+  it("lets a TenantAdmin turn a report on, which sends the PUT", async () => {
+    const { fetchMock } = renderReports(user(), serve(automatic));
+
+    await screen.findByRole("heading", { name: "Automatic reports" });
+    fireEvent.click(within(row("Customer Statement")).getByRole("switch"));
+
+    await waitFor(() => expect(within(row("Customer Statement")).getByText("On")).toBeInTheDocument());
+    const put = fetchMock.mock.calls
+      .map(([input]) => input)
+      .find((input): input is Request => input instanceof Request && input.method === "PUT");
+    expect(put!.url).toContain(`/api/users/customers/${customerId}/automatic-reports/${statementId}`);
+    expect(JSON.parse(await put!.clone().text())).toEqual({ enabled: true });
+  });
+
+  it("shows a failure at the row and puts the switch back", async () => {
+    renderReports(
+      user(),
+      serve(automatic, () => json({ errors: { Report: ["The report is not available."] } }, 400)),
+    );
+
+    await screen.findByRole("heading", { name: "Automatic reports" });
+    fireEvent.click(within(row("Customer Statement")).getByRole("switch"));
+
+    expect(await within(row("Customer Statement")).findByText("The report is not available.")).toBeInTheDocument();
+    expect(within(row("Customer Statement")).getByRole("switch")).not.toBeChecked();
+    expect(within(row("Customer Statement")).getByText("Off")).toBeInTheDocument();
+  });
+
+  it("shows an Adviser the switch, which cannot be changed", async () => {
+    const { fetchMock } = renderReports(user({ role: "adviser", adviserId }), serve(automatic));
+
+    await screen.findByRole("heading", { name: "Automatic reports" });
+    const statement = row("Customer Statement");
+    expect(within(statement).getByRole("switch")).toHaveAttribute("aria-disabled", "true");
+    expect(screen.getByText("Set by an administrator of the firm.")).toBeInTheDocument();
+    fireEvent.click(within(statement).getByRole("switch"));
+    expect(within(row("Customer Statement")).getByText("Off")).toBeInTheDocument();
+    expect(
+      fetchMock.mock.calls.some(([input]) => input instanceof Request && input.method === "PUT"),
+    ).toBe(false);
+  });
+
+  it("shows no section when no report takes a batch", async () => {
+    renderReports(user(), serve([]));
+
+    expect(await screen.findByRole("heading", { name: "Schedules" })).toBeInTheDocument();
+    expect(screen.queryByRole("heading", { name: "Automatic reports" })).not.toBeInTheDocument();
+  });
+});
