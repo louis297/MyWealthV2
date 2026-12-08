@@ -40,4 +40,17 @@ public class ReportScheduleTests
         schedule.Cron.ShouldBe("15 8 * * 1");
         schedule.ParametersJson.ShouldBe("""{"customerId":"5a9d3c70-2e84-4b1f-8c36-7f1e0a9d5b22"}""");
     }
+
+    // Report-batches R18, R19: a schedule for one Customer by default; for every Customer when created so, kept by Revise.
+    [Test]
+    public void EveryCustomer_IsSetOnCreate_AndKeptByRevise()
+    {
+        ReportSchedule.Create(4, 9, "{}", true, "0 9 3 1,4,7,10 *").EveryCustomer.ShouldBeFalse();
+
+        var schedule = ReportSchedule.Create(4, 9, """{"period":"LastQuarter"}""", true, "0 9 3 1,4,7,10 *", everyCustomer: true);
+        schedule.EveryCustomer.ShouldBeTrue();
+
+        schedule.Revise("""{"period":"LastMonth"}""", isActive: false, cron: "0 9 3 * *");
+        schedule.EveryCustomer.ShouldBeTrue();
+    }
 }

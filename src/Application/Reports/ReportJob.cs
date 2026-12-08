@@ -2,6 +2,8 @@ using System.Text.Json;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Reports;
+using MyWealthV2.Domain.Valuations;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.Reports;
@@ -12,7 +14,8 @@ public sealed class ReportJob(
     IReportRequestsRegistry registry,
     IReportFileStore files,
     IReportScheduler scheduler,
-    ITenantIdAccessor tenantIds)
+    ITenantIdAccessor tenantIds,
+    TimeProvider time)
 {
     public async Task Execute(Guid executionId)
     {
@@ -33,7 +36,7 @@ public sealed class ReportJob(
         var generator = generators.Find(report.Code);
         if (generator is null)
         {
-            execution.Fail("Report generator is not available.");
+            execution.Fail("Report generator is not available.", ReportFailureKinds.Faulted);
             await db.SaveChangesAsync(CancellationToken.None);
             return;
         }
@@ -65,7 +68,7 @@ public sealed class ReportJob(
                 }
             }
 
-            execution.Fail(FailureMessage(exception));
+            execution.Fail(FailureMessage(exception), FailureKind(exception));
             await db.SaveChangesAsync(CancellationToken.None);
         }
     }
@@ -78,6 +81,11 @@ public sealed class ReportJob(
         exception is ValidationException validation && validation.Errors.Count > 0
             ? string.Join(" ", validation.Errors.Values.SelectMany(messages => messages))
             : exception.Message;
+
+    /// <summary>Report-batches R15: a refusal is <c>Refused</c>, so its message can be shown; anything else is
+    /// <c>Faulted</c>.</summary>
+    private static string FailureKind(Exception exception) =>
+        exception is ValidationException ? ReportFailureKinds.Refused : ReportFailureKinds.Faulted;
 
     public async Task RunScheduled(Guid scheduleId)
     {
@@ -114,6 +122,13 @@ public sealed class ReportJob(
             return;
         }
 
+        // Report-batches R21: a schedule for every Customer makes a batch of the days of its period, and its job.
+        if (schedule.EveryCustomer)
+        {
+            await QueueBatchAsync(schedule, report);
+            return;
+        }
+
         ScheduledRun? run;
         try
         {
@@ -146,5 +161,40 @@ public sealed class ReportJob(
         db.ReportExecutions.Add(execution);
         await db.SaveChangesAsync(CancellationToken.None);
         scheduler.Enqueue(execution.PublicId);
+    }
+
+    /// <summary>
+    /// Report-batches R21: the batch of a run of a schedule for every Customer, with the days of the schedule period
+    /// before the run day. No check of the valuation runs and none against a Customer: an execution that cannot be made
+    /// fails with its reason, and a person retries the batch.
+    /// </summary>
+    private async Task QueueBatchAsync(ReportSchedule schedule, Report report)
+    {
+        var requests = registry.FindBatch(report.Code);
+        if (requests is null)
+        {
+            return;
+        }
+
+        ReportBatchBinding run;
+        try
+        {
+            var parameters = JsonSerializer.Deserialize<JsonElement>(schedule.ParametersJson);
+            run = requests.BatchRunSnapshot(parameters, LedgerDay.Of(time.GetUtcNow()));
+        }
+        catch (ValidationException)
+        {
+            return;
+        }
+        catch (JsonException)
+        {
+            return;
+        }
+
+        var batch = ReportBatch.Queue(schedule.TenantId, report.Id, "Scheduled", run.SnapshotJson, triggeredByUserId: null, schedule.Id);
+        batch.CreatedBy = "system";
+        db.ReportBatches.Add(batch);
+        await db.SaveChangesAsync(CancellationToken.None);
+        scheduler.EnqueueBatch(batch.PublicId);
     }
 }

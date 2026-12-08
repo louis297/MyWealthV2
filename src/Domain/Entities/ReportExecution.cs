@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.Reports;
+
 namespace MyWealthV2.Domain.Entities;
 
 public class ReportExecution : BaseAuditableEntity
@@ -27,6 +29,9 @@ public class ReportExecution : BaseAuditableEntity
     public string? ResultStorageKey { get; private set; }
 
     public string? ErrorMessage { get; private set; }
+
+    /// <summary>Report-batches R15: <c>Refused</c> or <c>Faulted</c> on a Failed execution; null on any other.</summary>
+    public string? FailureKind { get; private set; }
 
     public byte[] RowVersion { get; private set; } = null!;
 
@@ -60,6 +65,7 @@ public class ReportExecution : BaseAuditableEntity
 
         Status = "Running";
         ErrorMessage = null;
+        FailureKind = null;
     }
 
     public void Succeed(string resultStorageKey)
@@ -67,12 +73,20 @@ public class ReportExecution : BaseAuditableEntity
         Status = "Succeeded";
         ResultStorageKey = resultStorageKey;
         ErrorMessage = null;
+        FailureKind = null;
     }
 
-    public void Fail(string errorMessage)
+    /// <summary>Report-batches R15: stores the message and the kind of the failure.</summary>
+    public void Fail(string errorMessage, string failureKind)
     {
+        if (failureKind is not (ReportFailureKinds.Refused or ReportFailureKinds.Faulted))
+        {
+            throw new ArgumentException($"Unknown failure kind '{failureKind}'.", nameof(failureKind));
+        }
+
         Status = "Failed";
         ResultStorageKey = null;
+        FailureKind = failureKind;
         var message = errorMessage ?? string.Empty;
         ErrorMessage = message.Length <= 2000 ? message : message[..2000];
     }

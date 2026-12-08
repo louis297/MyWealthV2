@@ -47,6 +47,35 @@ export function reportFor(scope: string): string {
   return scope === "Tenant" ? "The firm" : "An adviser's book";
 }
 
+/** D121, D122: whom a report of a list or a schedule is for; a report that takes a batch is for the customers who have
+ * it on. */
+export function reportForItem(item: { scope: string; everyCustomer?: boolean }): string {
+  return item.scope === "Customer" && item.everyCustomer ? "Customers who have it on" : reportFor(item.scope);
+}
+
+/** D123: the status of a report batch, as its badge says it, with its tone. */
+export function reportBatchStatus(status: string): { status: string; tone: StatusTone } {
+  switch (status) {
+    case "Queued":
+      return { status: "Waiting", tone: "progress" };
+    case "Running":
+      return { status: "Running", tone: "progress" };
+    case "Completed":
+      return { status: "Completed", tone: "done" };
+    case "CompletedWithFailures":
+      return { status: "Completed with failures", tone: "attention" };
+    case "Failed":
+      return { status: "Could not start", tone: "failed" };
+    default:
+      return { status, tone: "neutral" };
+  }
+}
+
+/** D121, D124: whether a batch is still to be read again. */
+export function isBatchActive(status: string | undefined): boolean {
+  return status === "Queued" || status === "Running";
+}
+
 /** D119: the name of each schedule period in the form and in the table. */
 export const schedulePeriodLabels: Record<SchedulePeriod, string> = {
   LastMonth: "Last month",

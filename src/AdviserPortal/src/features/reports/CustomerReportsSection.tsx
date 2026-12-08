@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { useAppSelector } from "@/app/hooks";
 import type { QueuedReport } from "@/features/reports/QueuedRun";
+import { CustomerAutomaticReports } from "@/features/reports/CustomerAutomaticReports";
 import { CustomerFifGenerate } from "@/features/reports/CustomerFifGenerate";
 import { CustomerPerformanceGenerate } from "@/features/reports/CustomerPerformanceGenerate";
 import { CustomerStatementGenerate } from "@/features/reports/CustomerStatementGenerate";
@@ -44,10 +45,10 @@ export function CustomerReportsSection({ customerId }: { customerId: string }) {
         );
       }}
     >
+      <CustomerAutomaticReports customerId={customerId} role={role} />
       <ReportSchedules
         reports={reports}
         scope="Customer"
-       
         customerId={customerId}
         role={role}
       />

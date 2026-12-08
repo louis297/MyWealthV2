@@ -20,10 +20,13 @@ internal static class FixedClockReportJob
         var generators = services.GetServices<IReportGenerator>()
             .Select(item => (IReportGenerator)WithClock(services, item.GetType(), clock))
             .ToList();
-        return ActivatorUtilities.CreateInstance<ReportJob>(
-            services,
+        object[] arguments =
+        [
             (IReportRequestsRegistry)new ReportRequestsRegistry(requests),
-            (IReportGeneratorRegistry)new ReportGeneratorRegistry(generators));
+            (IReportGeneratorRegistry)new ReportGeneratorRegistry(generators)
+        ];
+        return ActivatorUtilities.CreateInstance<ReportJob>(
+            services, TakesClock(typeof(ReportJob)) ? [.. arguments, (TimeProvider)clock] : arguments);
     }
 
     /// <summary>Runs the scheduled job of <paramref name="scheduleId"/> on the moment <paramref name="utcNow"/>.</summary>
@@ -40,14 +43,14 @@ internal static class FixedClockReportJob
         await Create(scope.ServiceProvider, utcNow).Execute(executionId);
     }
 
-    private static object WithClock(IServiceProvider services, Type type, TimeProvider clock)
-    {
-        var takesClock = type.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
-            .Any(constructor => constructor.GetParameters().Any(parameter => parameter.ParameterType == typeof(TimeProvider)));
-        return takesClock
+    private static object WithClock(IServiceProvider services, Type type, TimeProvider clock) =>
+        TakesClock(type)
             ? ActivatorUtilities.CreateInstance(services, type, clock)
             : ActivatorUtilities.CreateInstance(services, type);
-    }
+
+    private static bool TakesClock(Type type) =>
+        type.GetConstructors(BindingFlags.Public | BindingFlags.Instance)
+            .Any(constructor => constructor.GetParameters().Any(parameter => parameter.ParameterType == typeof(TimeProvider)));
 
     private sealed class FixedClock(DateTimeOffset utcNow) : TimeProvider
     {

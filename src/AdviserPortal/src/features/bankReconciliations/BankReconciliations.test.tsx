@@ -410,7 +410,8 @@ describe("The reports of the firm in the tabs of /reports (D52, adviser-portal-p
         return json(scope === "Tenant" ? tenantReports : [balancesReport]);
       }
       if (request.method === "GET" && p === "/reports/schedules") {
-        return json(scope === "Tenant" ? [firmSchedule] : [bookSchedule]);
+        // D122: this firm has no schedule for every customer.
+        return json(scope === "Tenant" ? [firmSchedule] : scope === "Book" ? [bookSchedule] : []);
       }
       if (request.method === "GET" && p === "/reports/executions") {
         return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });

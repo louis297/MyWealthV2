@@ -65,6 +65,25 @@ public interface IScheduledReportRequests : IReportRequests
         CancellationToken cancellationToken);
 }
 
+/// <summary>
+/// The batch side of a report (docs/features/report-batches.md R4, §7): a report that has one takes a report batch and a
+/// schedule for every Customer. It reads no store.
+/// </summary>
+public interface IBatchReportRequests : IScheduledReportRequests
+{
+    /// <summary>R5: the parameters of a batch by hand; <paramref name="today"/> is the platform's UTC date.</summary>
+    ReportBatchBinding BindBatch(JsonElement parameters, DateOnly today);
+
+    /// <summary>R18: the stored parameters of a schedule for every Customer.</summary>
+    string BindBatchSchedule(JsonElement parameters);
+
+    /// <summary>R21: the snapshot of the batch of a run of a schedule for every Customer on <paramref name="runDay"/>.</summary>
+    ReportBatchBinding BatchRunSnapshot(JsonElement scheduleParameters, DateOnly runDay);
+
+    /// <summary>R8: the snapshot of the execution of one Customer of a batch.</summary>
+    string ExecutionSnapshot(string batchSnapshotJson, Guid customerId);
+}
+
 /// <summary>A run of a schedule: the parameter snapshot its execution stores, and its <c>asOf</c> if the report has one.</summary>
 public sealed record ScheduledRun(string SnapshotJson, DateTimeOffset? AsOf = null);
 
@@ -76,6 +95,9 @@ public interface IReportRequestsRegistry
     IReportRequests? Find(string code);
 
     IScheduledReportRequests? FindScheduled(string code);
+
+    /// <summary>Report-batches R4: the batch side of a report, or null when the report takes no batch.</summary>
+    IBatchReportRequests? FindBatch(string code);
 }
 
 public sealed class ReportRequestsRegistry(IEnumerable<IReportRequests> requests) : IReportRequestsRegistry
@@ -84,4 +106,6 @@ public sealed class ReportRequestsRegistry(IEnumerable<IReportRequests> requests
         requests.FirstOrDefault(item => string.Equals(item.Code, code, StringComparison.Ordinal));
 
     public IScheduledReportRequests? FindScheduled(string code) => Find(code) as IScheduledReportRequests;
+
+    public IBatchReportRequests? FindBatch(string code) => Find(code) as IBatchReportRequests;
 }

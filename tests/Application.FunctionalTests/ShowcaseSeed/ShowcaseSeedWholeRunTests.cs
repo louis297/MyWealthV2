@@ -73,6 +73,7 @@ public class ShowcaseSeedWholeRunTests : TestBase
         await RichSeedFirmWorkChecks.Run_LeavesMigrationBatchesDraftSubmittedAndCancelled();
         await RichSeedFirmWorkChecks.Run_LeavesACorporateActionAnnouncedByHand_AndOneCancelled();
         await RichSeedFirmWorkChecks.Run_RequestsThreeReports_AndSchedulesOne();
+        await RichSeedFirmWorkChecks.Run_TurnsTheStatementOnForOneCustomer_AndSchedulesItForEveryCustomer();
         await RichSeedFirmWorkChecks.Run_ClosesACustodialAccountWithAnAccountClosure();
         await RichSeedFirmWorkChecks.Run_ReconcilesEachClientMoneyAndSafekeepingAccount();
 

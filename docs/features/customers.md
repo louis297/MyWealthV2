@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-14
-last_updated: 2026-12-05
+last_updated: 2026-12-09
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -301,6 +301,8 @@ Ordinary validation (missing field, email format, short password, Adviser assign
 
 Keep [api-design.md](../api-design.md) §7.4 pointing here for Customer field rules.
 
+The automatic reports of a Customer are a sub-resource of another spec: `GET /users/customers/{id}/automatic-reports` and `PUT /users/customers/{id}/automatic-reports/{reportId}` ([report-batches.md](report-batches.md) R32; accepted 2026-12-08, landed 2026-12-09). They change no field of a Customer.
+
 ---
 
 ## 9. UI
@@ -370,3 +372,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-27 | [external-income.md](external-income.md) | The tax profile decides withholding on Custodial accounts only |
 | 2026-11-28 | [tax-year-events.md](tax-year-events.md) | §8: the tax year read under `/users/customers/{customerId}` |
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | §8: the performance read under `/users/customers/{id}` |
+| 2026-12-08 | [report-batches.md](report-batches.md) | §8: the automatic reports under `/users/customers/{id}`. Accepted, not landed |

@@ -5,7 +5,7 @@ import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { QueuedRun, type QueuedReport } from "@/features/reports/QueuedRun";
 import { hasFirmReport, useReportCatalog } from "@/features/reports/reportCatalog";
-import { reportFor } from "@/features/reports/reportLabels";
+import { reportForItem } from "@/features/reports/reportLabels";
 import type { ReportCatalogItem, ReportScope } from "@/features/reports/reportsApi";
 
 export function ReportParametersUnavailable() {
@@ -35,6 +35,7 @@ export function ReportCatalog({
   queued,
   historyTo,
   withFirm,
+  withBatches,
   children,
 }: {
   scope: ReportScope;
@@ -52,9 +53,11 @@ export function ReportCatalog({
   historyTo: string;
   /** The reports of the firm too, with the column For (PS25). */
   withFirm?: boolean;
+  /** The reports that take a batch too, last, with the column For (D121). */
+  withBatches?: boolean;
   children?: ReactNode;
 }) {
-  const { data, isLoading, isError, refetch } = useReportCatalog(scope, withFirm);
+  const { data, isLoading, isError, refetch } = useReportCatalog(scope, withFirm, withBatches);
   const forColumn = hasFirmReport(data);
   const Title = title ?? "h2";
   const titleClass = title === "h1" ? "text-lg font-semibold tracking-tight" : "text-base font-medium";
@@ -98,7 +101,7 @@ export function ReportCatalog({
                     <TableRow key={item.id} data-state={item.id === selectedId ? "selected" : undefined}>
                       <TableCell className="font-medium">{item.name}</TableCell>
                       <TableCell className="whitespace-normal text-muted-foreground">{item.function}</TableCell>
-                      {forColumn ? <TableCell>{reportFor(item.scope)}</TableCell> : null}
+                      {forColumn ? <TableCell>{reportForItem(item)}</TableCell> : null}
                       <TableCell className="text-right">
                         <Button type="button" variant="outline" size="sm" onClick={() => onSelectedId(item.id)}>
                           Run

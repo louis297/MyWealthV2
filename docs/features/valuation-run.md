@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-12-08
+last_updated: 2026-12-09
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -182,7 +182,7 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R13 | **A run.** One execution for one Tenant and one through date `D`. For each Account of the Tenant (R2), in `Id` order, it values the account through `D` (R6); an External account through its last day (closed-day-valuations R11). The run is stored: Tenant, through date, trigger (`Scheduled`, `Manual`), the person (none for `Scheduled`), start and end time, and four counts: `accountsProcessed` (the accounts that had at least one day to value, a failed one included), `accountsFailed`, `daysValued` (stored valuations) and `daysIncomplete` (of those, the ones with `complete` `false`). A stored run never changes after it ends. It reads local tables only and calls no outside party. Each stored valuation names the run that stored it. |
+| R13 | **A run.** One execution for one Tenant and one through date `D`. For each Account of the Tenant (R2), in `Id` order, it values the account through `D` (R6); an External account through its last day (closed-day-valuations R11). The run is stored: Tenant, through date, trigger (`Scheduled`, `Manual`), the person (none for `Scheduled`), start and end time, and four counts: `accountsProcessed` (the accounts that had at least one day to value, a failed one included), `accountsFailed`, `daysValued` (stored valuations) and `daysIncomplete` (of those, the ones with `complete` `false`). A stored run never changes after it ends. It reads local tables only and calls no outside party. Each stored valuation names the run that stored it. A report batch asked for by hand reads the through dates of the runs of the Tenant that have ended, and is refused when none reaches its last day ([report-batches.md](report-batches.md) R6; accepted 2026-12-08, landed 2026-12-09). |
 | R14 | **Daily job.** `worker` registers the recurring job `valuation-run` on a new queue `valuation`, daily at 13:00 UTC (cron `0 13 * * *`), after `instrument-price-sync` at 12:00. It starts one run with trigger `Scheduled` and `D` = the last final day for every Tenant that has at least one Custodial account, or a close date and at least one External account (closed-day-valuations R12), in `Id` order, a disabled Tenant included. A failure of one Tenant's run is logged and does not stop the others; a job in which any run failed, or any account failed, is reported to Hangfire as failed after every Tenant was tried. No automatic Hangfire retries: R6 makes the next day's run the retry. |
 | R15 | **Manual run** (roadmap H8, as interest-run R32). `POST /valuation-runs` with `{ tenantId, throughDate }` (`valuation-runs.start`) runs R13 at once on `webapi` with trigger `Manual` and the caller as the person, and answers 201 `{ id }` with `Location` on the item route. An unknown tenant → 404; a disabled one is allowed. `throughDate` missing or not a date → 400 `errors.ThroughDate`; after the last final day → 400 `errors.ThroughDate` (`A valuation can be stored only for a day whose prices and rates are final.`). There is no option that allows a later date, in any environment. No `Idempotency-Key`: a repeat finds every account valued and stores a run with zero counts. |
 | R16 | **The first run after the deploy** values every day of every Custodial account since it was opened. A day before the first stored price of an Instrument (the history floor date, market-data-history R2) stores that line as `NoPrice` and the day as incomplete, like any other read of such a day. |
@@ -573,3 +573,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-05 | [account-performance.md](account-performance.md) | R25: the performance of an account is a third reader; it uses a complete day only (note) |
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | R25: the performance of a Customer is a fourth reader. R26: it reads the sum of a day for one Customer (note) |
 | 2026-12-08 | [customer-statement.md](customer-statement.md) | R25: the Customer statement is a reader of the stored valuation of two days per account, with its lines (note). Accepted, not landed |
+| 2026-12-08 | [report-batches.md](report-batches.md) | R13: a report batch by hand is a reader of the runs' through dates (note). Accepted, not landed |

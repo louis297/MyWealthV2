@@ -18,10 +18,11 @@ import {
   type CronPreset,
   type SchedulePeriod,
 } from "@/features/reports/cron";
-import { hasFirmReport } from "@/features/reports/reportCatalog";
+import { hasFirmReport, takesBatch } from "@/features/reports/reportCatalog";
 import {
   balancesAtEndOf,
   reportFor,
+  reportForItem,
   reportScheduleStatus,
   scheduleParametersSummary,
   schedulePeriodLabels,
@@ -78,6 +79,7 @@ export function ReportSchedules({
   customerId,
   role,
   withFirm = false,
+  withBatches = false,
 }: {
   reports: ReportCatalogItem[];
   scope: ReportScope;
@@ -85,16 +87,21 @@ export function ReportSchedules({
   role: string;
   /** The schedules of the firm too, with the column For (PS25). */
   withFirm?: boolean;
+  /** The schedules for every Customer too, with the column For (D122). */
+  withBatches?: boolean;
 }) {
   const own = useGetReportSchedulesQuery({ scope, customerId });
   const firm = useGetReportSchedulesQuery({ scope: "Tenant" }, { skip: !withFirm });
+  const everyCustomer = useGetReportSchedulesQuery({ scope: "Customer", everyCustomer: true }, { skip: !withBatches });
   const schedules = {
-    data: own.data ? [...own.data, ...(withFirm ? (firm.data ?? []) : [])] : undefined,
+    data: own.data
+      ? [...own.data, ...(withFirm ? (firm.data ?? []) : []), ...(withBatches ? (everyCustomer.data ?? []) : [])]
+      : undefined,
     isLoading: own.isLoading,
     isError: own.isError,
     refetch: own.refetch,
   };
-  const forColumn = withFirm && hasFirmReport(reports);
+  const forColumn = (withFirm || withBatches) && hasFirmReport(reports);
   const [filterId, setFilterId] = useState("");
   const [open, setOpen] = useState<OpenForm | null>(null);
   const [saved, setSaved] = useState(false);
@@ -169,7 +176,11 @@ export function ReportSchedules({
                     <TableRow key={item.id}>
                       <TableCell>{item.reportName}</TableCell>
                       {forColumn ? (
-                        <TableCell>{reportFor(reports.find((report) => report.id === item.reportId)?.scope ?? scope)}</TableCell>
+                        <TableCell>
+                          {item.everyCustomer
+                            ? reportForItem({ scope: "Customer", everyCustomer: true })
+                            : reportFor(reports.find((report) => report.id === item.reportId)?.scope ?? scope)}
+                        </TableCell>
                       ) : null}
                       <TableCell>{humaniseCron(item.cron)}</TableCell>
                       <TableCell>
@@ -277,9 +288,11 @@ function ScheduleForm({
   const [createSchedule, { isLoading: isCreating }] = useCreateReportScheduleMutation();
   const [updateSchedule, { isLoading: isUpdating }] = useUpdateReportScheduleMutation();
   const report = reports.find((item) => item.id === reportId);
-  const periodReport = periodReportCodes.includes(report?.code ?? "");
+  // D122: a report for the customers who have it on is scheduled for every Customer, with its period and no Customer.
+  const forEveryCustomer = editing ? editing.everyCustomer === true : report !== undefined && takesBatch(report);
+  const periodReport = forEveryCustomer || periodReportCodes.includes(report?.code ?? "");
   const bankReport = report?.code === "bank-reconciliation";
-  const periodOnlyReport = periodOnlyReportCodes.includes(report?.code ?? "");
+  const periodOnlyReport = forEveryCustomer || periodOnlyReportCodes.includes(report?.code ?? "");
   const balancesReport = report?.code === "adviser-balances";
   const needsAdviser = balancesReport && role === roles.tenantAdmin;
   // D119: the period of the schedule, if it names one; "At the time it runs" of the balances names none.
@@ -306,7 +319,9 @@ function ScheduleForm({
     const closedAccounts = pastBalances ? false : includeClosedAccounts;
     const sent: ReportParameters = bankReport
       ? { clientMoneyAccountId }
-      : periodOnlyReport
+      : forEveryCustomer
+        ? { period }
+        : periodOnlyReport
         ? { customerId, period }
         : periodReport
           ? { customerId, period, includeClosedAccounts }
@@ -328,7 +343,13 @@ function ScheduleForm({
           rowVersion: editing.rowVersion,
         }).unwrap();
       } else {
-        await createSchedule({ reportId: report.id, parameters: sent, cron, isActive }).unwrap();
+        await createSchedule({
+          reportId: report.id,
+          ...(forEveryCustomer ? { everyCustomer: true } : {}),
+          parameters: sent,
+          cron,
+          isActive,
+        }).unwrap();
       }
       onSaved();
     } catch (error: unknown) {
@@ -373,7 +394,7 @@ function ScheduleForm({
           <SelectItem value="">Select a report</SelectItem>
           {reports.map((item) => (
             <SelectItem key={item.id} value={item.id}>
-              {item.name}
+              {takesBatch(item) ? `${item.name}, for the customers who have it on` : item.name}
             </SelectItem>
           ))}
         </SelectField>

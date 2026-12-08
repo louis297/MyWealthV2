@@ -15,6 +15,7 @@ public class ReportExecutionConfiguration : IEntityTypeConfiguration<ReportExecu
         builder.Property(execution => execution.ParametersJson).IsRequired();
         builder.Property(execution => execution.ResultStorageKey).HasMaxLength(500);
         builder.Property(execution => execution.ErrorMessage).HasMaxLength(2000);
+        builder.Property(execution => execution.FailureKind).HasMaxLength(20);
         builder.Property(execution => execution.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(execution => execution.RowVersion).IsRowVersion();
         builder.HasIndex(execution => execution.PublicId).IsUnique();

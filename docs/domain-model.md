@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-08
+updated: 2026-12-09
 related:
   - README.md
   - glossary.md
@@ -921,6 +921,9 @@ Field rules: [features/reports.md](features/reports.md). Not landed.
 | `TenantReport` | Entity | Grant. TenantId + ReportId. Presence of the row configures the report for that tenant. |
 | `ReportSchedule` | Entity | Recurring definition. ReportId + TenantId + ParametersJson. IsActive. Cron. ParametersJson may name a `SchedulePeriod` in `period` in place of dates. |
 | `SchedulePeriod`, `SchedulePeriods` | Enum, static | `LastMonth`, `LastQuarter`, `LastHalfYear`, `LastYear`. `SchedulePeriods.Resolve(period, runDay)` → the first and the last day of the latest whole calendar period that ended before `runDay`; quarters start on 1 January, 1 April, 1 July and 1 October, half years on 1 January and 1 July. UTC days. Reads no clock and no store ([features/report-schedule-period.md](features/report-schedule-period.md) R3–R7; landed 2026-12-08). |
+| `ReportBatch`, `ReportBatchItem`, `ReportBatchStatus` | Entity, entity, enum | Accepted 2026-12-08, landed 2026-12-09 ([features/report-batches.md](features/report-batches.md) §5). One instruction that makes one Customer-scoped report per Customer: the report, the parameters without a Customer, the trigger, the person or the schedule, the start. One item per Customer names the execution made for them; an execution does not name its batch. The status (`Queued`, `Running`, `Completed`, `CompletedWithFailures`, `Failed`) is read from the start and the executions, never stored. |
+| `CustomerAutomaticReport`, `AutomaticReports` | Entity, static | Accepted 2026-12-08, landed 2026-12-09 ([features/report-batches.md](features/report-batches.md) R31). Whether a report is on or off for a Customer; `AutomaticReports.DefaultEnabled` is `false` and holds where no choice is stored. |
+| `ReportSchedule.EveryCustomer`, `ReportExecution.FailureKind` | Members | Accepted 2026-12-08, landed 2026-12-09. A schedule is for one Customer or for every Customer, set once. A `Failed` execution is `Refused` or `Faulted`. |
 | `ReportExecution` | Entity | One run. ReportId, optional ScheduleId, TriggerKind, Status, ParametersJson, AsOf (nullable), TriggeredByUserId, ResultStorageKey, ErrorMessage. |
 
 Invariants:
@@ -961,3 +964,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-06 | The months of a period and the contributed value of a day (§8.30): `ReturnMonth`, `ReturnMonths.Of`, `AccountReturn.Months`, `ReturnDayResult.Contributed`. No entity or event ([features/performance-report.md](features/performance-report.md)) |
 | 2026-12-08 | A period in a report schedule (§11): `SchedulePeriod`, `SchedulePeriods.Resolve`; an execution holds dates only. Accepted, not landed. No entity or event ([features/report-schedule-period.md](features/report-schedule-period.md)) |
 | 2026-12-08 | Customer statement (§4.1, §8.30, §11): `FirmDetails` on `Tenant` with `SetFirmDetails`; `Fees` on the amounts of `AccountReturn`; a seventh catalog row `customer-statement`, scope `Customer`, manual and scheduled, no `asOf`. Accepted, not landed. No entity or event ([features/customer-statement.md](features/customer-statement.md)) |
+| 2026-12-08 | Report batches (§11): `ReportBatch`, `ReportBatchItem`, `ReportBatchStatus`; `CustomerAutomaticReport` with the default off; `EveryCustomer` on a schedule; `FailureKind` on an execution. Accepted, not landed. No event ([features/report-batches.md](features/report-batches.md)) |

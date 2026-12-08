@@ -10,11 +10,13 @@ namespace MyWealthV2.Application.Reports.CustomerPerformance;
 /// <summary>
 /// The request and schedule side of the Performance Report: a Customer inside the caller's scope. A schedule names a
 /// schedule period, and each run is the report of its two days (docs/features/report-schedule-period.md R13, R14, R17).
+/// Its batch side is the one of <see cref="ReportBatchParameters"/>, with both days required
+/// (docs/features/report-batches.md R4, R5).
 /// </summary>
 public sealed class CustomerPerformanceReportRequests(
     IApplicationDbContext db,
     TimeProvider time,
-    ICustomerPerformance performance) : IScheduledReportRequests
+    ICustomerPerformance performance) : IBatchReportRequests
 {
     public string Code => CustomerPerformanceBinder.Code;
 
@@ -82,4 +84,14 @@ public sealed class CustomerPerformanceReportRequests(
             ? new ScheduledRun(CustomerPerformanceBinder.RunSnapshot(binding, LedgerDay.Of(time.GetUtcNow())))
             : null;
     }
+
+    public ReportBatchBinding BindBatch(JsonElement parameters, DateOnly today) => ReportBatchParameters.Bind(parameters, today);
+
+    public string BindBatchSchedule(JsonElement parameters) => ReportBatchParameters.BindSchedule(parameters);
+
+    public ReportBatchBinding BatchRunSnapshot(JsonElement scheduleParameters, DateOnly runDay) =>
+        ReportBatchParameters.RunSnapshot(scheduleParameters, runDay);
+
+    public string ExecutionSnapshot(string batchSnapshotJson, Guid customerId) =>
+        ReportBatchParameters.ExecutionSnapshot(batchSnapshotJson, customerId);
 }

@@ -10,6 +10,7 @@ using MyWealthV2.Application.CustodianReconciliations;
 using MyWealthV2.Application.MigrationBatches.Commands;
 using MyWealthV2.Application.Reports.Commands.CreateReportSchedule;
 using MyWealthV2.Application.Reports.Commands.RequestReport;
+using MyWealthV2.Application.Reports.Commands.SetCustomerAutomaticReport;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Infrastructure.Identity;
 
@@ -29,6 +30,7 @@ public static class RichSeedFirmWork
         SeedWindow window,
         PeoplePlan people,
         RichSeedPeopleDirectory directory,
+        IReadOnlyList<RichSeedCustodial.OpenedAccount> custodial,
         CancellationToken cancellationToken)
     {
         var actor = services.GetRequiredService<IRichSeedActor>();
@@ -154,6 +156,24 @@ public static class RichSeedFirmWork
             ReportId = balancesReport,
             Parameters = JsonSerializer.SerializeToElement(new { adviserId = adviser }),
             Cron = "0 18 * * 5",
+            IsActive = true
+        }, cancellationToken);
+
+        // R31 (report-batches R36): the statement turned on for the Customer of the first Custodial account, and one
+        // schedule of it for every Customer, so that a new demo database makes one statement after each quarter.
+        var statementReport = await ReportAsync(services, DemoCatalog.CustomerStatementReportCode, cancellationToken);
+        await actor.SendAsync(tenantAdmin, new SetCustomerAutomaticReportCommand
+        {
+            CustomerId = directory[custodial[0].CustomerEmail],
+            ReportId = statementReport,
+            Enabled = JsonSerializer.SerializeToElement(true)
+        }, cancellationToken);
+        await actor.SendAsync(tenantAdmin, new CreateReportScheduleCommand
+        {
+            ReportId = statementReport,
+            EveryCustomer = true,
+            Parameters = JsonSerializer.SerializeToElement(new { period = "LastQuarter" }),
+            Cron = "0 9 3 1,4,7,10 *",
             IsActive = true
         }, cancellationToken);
 

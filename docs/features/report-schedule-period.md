@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-08
-last_updated: 2026-12-08
+last_updated: 2026-12-09
 related:
   - ../roadmaps/reports-roadmap.md
   - ../roadmaps/performance-roadmap.md
@@ -122,10 +122,10 @@ A Customer Transactions Report with the same period and the cron of the first ro
 - A period that is not a calendar period before the run day: the last 12 months, this year so far, the last week, a number of days.
 - A tax year as a schedule period. The FIF Report and the Tax Year Income Summary stay manual only (fif-report R4, income-summary R17).
 - A period cut in New Zealand time (roadmap P8, Q2).
-- One instruction for every Customer (roadmap RP3). A schedule still names one Customer (reports R8).
+- One instruction for every Customer (roadmap RP3). It is the report batch of [report-batches.md](report-batches.md) (accepted 2026-12-08, landed 2026-12-09); a schedule of this spec names one Customer (reports R8).
 - The Customer statement and the reports of the firm (roadmap RP2, RP5, RP6). Each takes the period by this spec when it is written. The Customer statement does: a schedule of it takes `customerId` and `period` ([customer-statement.md](customer-statement.md) R8, landed 2026-12-08).
 - A second try of a run that failed, and a run made up for a day the `worker` was down.
-- Showing why an execution failed. The reason is stored (R24) and no route returns it.
+- Showing why an execution failed. The reason is stored (R24) and no route of this spec returns it; the items of a report batch return the message of a refusal ([report-batches.md](report-batches.md) R16).
 - A schedule in the Customer Portal. A Customer has none (reports R5).
 - The Bank Reconciliation Report. It prints one stored run and has no period.
 - A time zone for the cron. It stays UTC (adviser-portal-reports, "Cron presets").
@@ -198,7 +198,7 @@ A Customer Transactions Report with the same period and the cron of the first ro
 | R21 | **Performance Report.** The job checks nothing about the period. The generator binds the execution with the clock of its moment and reads the period, as it does for a request by hand (performance-report R10, R12). When the last day of the period is after the last final day, or after the day the Customer is valued through, or the Customer has no performance to read, the execution is `Failed` and no file is written (§1.1, example 3). A period that starts before the Customer's first day is not refused: the read takes it from the first day (customer-performance R5). |
 | R22 | **Adviser Balances Report.** The generator refuses a `date` after the last final day of the moment it runs: the execution is `Failed` with `A report for a past date can be made up to the day before yesterday (UTC).` A request by hand is never refused by this check, because its `date` was checked at the request and the last final day only moves forward. A day that is final and not stored yet is reported as today: "Not valued yet" (valuation-history R17). |
 | R23 | **Customer Transactions Report.** A run does not wait for the last final day. The report reads the ledger as it stands when the job runs. A Transaction booked into the period after that ([backdated-entries.md](backdated-entries.md), [outside-date-booking.md](outside-date-booking.md)) is in no file already made. |
-| R24 | **The reason is stored, and not shown.** When a generator ends with a refusal, a validation failure of a binder or of a read, the `ErrorMessage` of the execution is the messages of that refusal, joined by a space. Today it is the fixed text `One or more validation failures have occurred.`, whatever was refused. It holds for every report and every trigger. Any other failure stores its message as today. No route returns `ErrorMessage` (reports §8.1), unchanged: the History shows the status `Failed`. |
+| R24 | **The reason is stored, and not shown.** When a generator ends with a refusal, a validation failure of a binder or of a read, the `ErrorMessage` of the execution is the messages of that refusal, joined by a space. Today it is the fixed text `One or more validation failures have occurred.`, whatever was refused. It holds for every report and every trigger. Any other failure stores its message as today. No route returns `ErrorMessage` (reports §8.1), unchanged: the History shows the status `Failed`. A `Failed` execution also stores a failure kind, `Refused` for a refusal and `Faulted` for anything else, and the item of a report batch returns the message of a refusal ([report-batches.md](report-batches.md) R15, R16; accepted 2026-12-08, landed 2026-12-09). |
 
 ### 4.7 The Adviser Portal
 
@@ -448,11 +448,10 @@ Still open, not this slice:
 
 - A request by hand that names a period
 - A period that is not a whole calendar period: the last 12 months, this year so far
-- Showing why an execution failed
+- Showing why an execution failed, on the lists of executions (the items of a report batch show a refusal: report-batches R16)
 - A second try of a failed run, and a run for a day the `worker` missed
 - A tax year as a schedule period
 - A period cut in New Zealand time
-- One instruction for every Customer (roadmap RP3)
 - A time zone for the cron
 
 ---
@@ -521,3 +520,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-08 | [customer-statement.md](customer-statement.md) | R16, §2 Out: the Customer statement takes a schedule period. Accepted, not landed |
+| 2026-12-08 | [report-batches.md](report-batches.md) | R24: the failure kind. §2 Out and "Still open": one instruction for every Customer is the report batch; a refusal is shown on a batch item. Accepted, not landed |

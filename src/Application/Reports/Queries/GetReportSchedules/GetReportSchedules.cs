@@ -10,7 +10,8 @@ using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationE
 namespace MyWealthV2.Application.Reports.Queries.GetReportSchedules;
 
 [Authorize(Policy = Policies.ReportsCustomerRead + "," + Policies.ReportsBookRead + "," + Policies.ReportsTenantRead)]
-public record GetReportSchedulesQuery(string? Scope, Guid? CustomerId = null) : IRequest<IReadOnlyList<ReportScheduleDto>>;
+public record GetReportSchedulesQuery(string? Scope, Guid? CustomerId = null, bool? EveryCustomer = null)
+    : IRequest<IReadOnlyList<ReportScheduleDto>>;
 
 public class GetReportSchedulesQueryHandler(
     IApplicationDbContext db,
@@ -30,6 +31,7 @@ public class GetReportSchedulesQueryHandler(
             from schedule in db.ReportSchedules.AsNoTracking()
             join report in db.Reports.AsNoTracking() on schedule.ReportId equals report.Id
             where schedule.TenantId == tenantId && scopes.Contains(report.Scope)
+                  && (request.EveryCustomer == null || schedule.EveryCustomer == request.EveryCustomer)
             orderby schedule.Created, schedule.Id
             select new
             {
@@ -40,7 +42,8 @@ public class GetReportSchedulesQueryHandler(
                 schedule.ParametersJson,
                 schedule.Cron,
                 schedule.IsActive,
-                schedule.RowVersion
+                schedule.RowVersion,
+                schedule.EveryCustomer
             }).ToListAsync(cancellationToken);
 
         var customerAdvisers = await db.Users.AsNoTracking()
@@ -52,12 +55,16 @@ public class GetReportSchedulesQueryHandler(
         foreach (var row in rows)
         {
             var parameters = JsonSerializer.Deserialize<JsonElement>(row.ParametersJson);
-            var visible = registry.FindScheduled(row.Code) is { } requests
-                ? requests.IsScheduleVisible(parameters, caller, customerAdvisers)
-                : role != UserRole.Customer;
+            // Report-batches R20: a schedule for every Customer is the firm's, listed for a TenantAdmin only.
+            var visible = row.EveryCustomer
+                ? RolePermissions.Has(role, Policies.ReportsTenantRead)
+                : registry.FindScheduled(row.Code) is { } requests
+                    ? requests.IsScheduleVisible(parameters, caller, customerAdvisers)
+                    : role != UserRole.Customer;
             if (visible)
             {
-                items.Add(ToDto(row.PublicId, row.ReportPublicId, row.ReportName, parameters, row.Cron, row.IsActive, row.RowVersion));
+                items.Add(ToDto(row.PublicId, row.ReportPublicId, row.ReportName, parameters, row.Cron, row.IsActive, row.RowVersion,
+                    row.EveryCustomer));
             }
         }
 
@@ -76,7 +83,8 @@ public class GetReportSchedulesQueryHandler(
         JsonElement parameters,
         string cron,
         bool isActive,
-        byte[] rowVersion) =>
+        byte[] rowVersion,
+        bool everyCustomer) =>
         new()
         {
             Id = id,
@@ -85,7 +93,8 @@ public class GetReportSchedulesQueryHandler(
             Parameters = parameters,
             Cron = cron,
             IsActive = isActive,
-            RowVersion = Convert.ToBase64String(rowVersion ?? [])
+            RowVersion = Convert.ToBase64String(rowVersion ?? []),
+            EveryCustomer = everyCustomer
         };
 
     private static IReadOnlyList<string> ReadableScopes(UserRole role, string? scope)

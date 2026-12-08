@@ -40,7 +40,8 @@ public class ReportJobTenantScopeTests
             new ReportRequestsRegistry([]),
             new NoFileStore(),
             new NoScheduler(),
-            accessor);
+            accessor,
+            TimeProvider.System);
 
         await job.Execute(execution.PublicId);
 
@@ -65,7 +66,8 @@ public class ReportJobTenantScopeTests
             new ReportRequestsRegistry([]),
             new NoFileStore(),
             new NoScheduler(),
-            accessor);
+            accessor,
+            TimeProvider.System);
 
         await job.RunScheduled(schedule.PublicId);
 
@@ -101,7 +103,8 @@ public class ReportJobTenantScopeTests
             new ReportRequestsRegistry([new CustomerTransactionsReportRequests(db, clock)]),
             new NoFileStore(),
             new NoScheduler(),
-            accessor);
+            accessor,
+            TimeProvider.System);
 
         await job.RunScheduled(schedule.PublicId);
 
@@ -170,6 +173,10 @@ public class ReportJobTenantScopeTests
     private sealed class NoScheduler : IReportScheduler
     {
         public void Enqueue(Guid executionId)
+        {
+        }
+
+        public void EnqueueBatch(Guid batchId)
         {
         }
 

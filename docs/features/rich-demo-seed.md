@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-02
-last_updated: 2026-12-07
+last_updated: 2026-12-09
 related:
   - ../glossary.md
   - ../future-plans.md
@@ -140,6 +140,7 @@ The rule that distinguishes this slice: the rich seed produces data only through
 | R27 | **What it writes.** In the simulator's own database only, through the control routes' own handlers as the actor `Rich seed`: on each demo trust account (`SIM-DEMO-USD`, `SIM-DEMO-NZD`) four receipts with references that match no Account (they become unmatched statement lines), one of them delivered twice, a fifth that is recalled, a bank charge and the bank's interest; on each demo safekeeping account two movements in from a counterparty that no transfer names (they stay unmatched custody movements); and on the simulated instruments two corporate actions announced and one cancelled. Value dates fall in the last 30 days of the simulator clock. An ex-date must be after the simulator day, so the first announcement has tomorrow's ex-date and becomes effective on the next simulator day. |
 | R28 | **Marker.** The simulator side records its run in the control log, action `RichSeed`, with the world id as its detail. A run in a world whose log already has that entry writes nothing (R4). A reset starts a new world, and the control log is kept, so the seed can run again after one. |
 | R29 | **No platform data.** The simulator side knows only the simulator's own standing accounts and instruments. It never uses an Account's deposit reference or any other platform value. |
+| R31 | **One automatic report and one schedule.** Accepted 2026-12-08, landed 2026-12-09 ([report-batches.md](report-batches.md) R36). After the Custodial accounts of R19 exist, the seed turns `customer-statement` on as an automatic report for the Customer of the first of them, and stores one schedule of the Customer Statement for every Customer, with `LastQuarter`, on the 3rd at 09:00 UTC, active, both as the demo TenantAdmin through the commands. No other Customer has a report turned on, so each quarter makes one statement. A database the seed has already run on gets neither. |
 
 ---
 
@@ -206,7 +207,9 @@ What the data is for: the page each part fills. Pages not listed are forms, whic
 | Interest rates, Interest runs; Fees, Advisory fee runs | Past schedules (R21); one manual run of each kind that stores the past days (R30), then the worker's daily runs |
 | Account closure | A new, empty Custodial account closed with `RequestAccountClosure`, so a closure run exists; the other Custodial accounts hold open requests and rebalances |
 | Period close, Ledger check, Ledger replay records | A closed period (R26), a clean ledger check (R23), replay records (R18) |
-| Reports | Three reports requested, one schedule |
+| Reports | Three reports requested, one schedule; the Customer Statement turned on for the Customer of the first Custodial account, with one schedule of it for every Customer (R31), which makes one statement after each quarter |
+| Reports, Batches | The batches of that schedule, one per quarter once the worker runs it; none on the day of the seed |
+| Customer, Reports tab | "Automatic reports": the Customer Statement on for the Customer of the first Custodial account, off for the others |
 | Customer Portal Accounts, Account, Reports, Profile | The same data, seen as `rich-customer-01@localhost` |
 
 Tenant `demo2` keeps its sparse data for the empty states.
@@ -220,7 +223,7 @@ Tenant `demo2` keeps its sparse data for the empty states.
 | `tests/Application.UnitTests/Hosting/RichSeedArgumentTests.cs` | R1 for `webapi` |
 | `tests/Application.UnitTests/RichSeeding/` | R6–R8 (generator, window, settings), R9–R13 (people plan), R14–R18 (External plan, with an independent walk of its balances), the price and rate walk, R26 (close date) |
 | `tests/Application.FunctionalTests/RichSeed/RichSeedRunTests.cs` | R4: nothing of the seed runs when the marker exists |
-| `tests/Application.FunctionalTests/RichSeed/RichSeedWholeRunTests.cs` | One run at a small scale, then the checks of the `*Checks` classes of the folder for R4–R30, and a second run that writes nothing |
+| `tests/Application.FunctionalTests/RichSeed/RichSeedWholeRunTests.cs` | One run at a small scale, then the checks of the `*Checks` classes of the folder for R4–R31, and a second run that writes nothing; R31 is checked again after it |
 | `tests/Simulator.Tests/Seeding/SimulatorRichSeedTests.cs` | R1, R27–R29 |
 | [rich-seed-outside-development.md](rich-seed-outside-development.md) §10 | The rules that spec owns, and the whole run on a production-shaped database |
 | [market-data-on-demand.md](market-data-on-demand.md) §10 | The top-up run of R4 and the row of the run day |
@@ -266,3 +269,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-04 | [rich-seed-outside-development.md](rich-seed-outside-development.md) | Intro, §2 Out, §10, §11: the seed runs in any environment. R1: the checks. R2: removed. R4: the restore outside Development. R10: the password. R16: the price of a planned trade. R21: the schedules of the seed base. R22: removed. R30: the SystemAdmin of the runs |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R15: the entries of External accounts go through the create command of their family; the seeded rows do not change |
 | 2026-12-07 | [market-data-on-demand.md](market-data-on-demand.md) | Intro, story 5, R4, §8.1, §10, §11: a run of the platform side on a seeded database is a top-up run |
+| 2026-12-08 | [report-batches.md](report-batches.md) | R31: one automatic report and one schedule for every Customer. Accepted, not landed; §9 and §10 change with the code |

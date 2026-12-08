@@ -115,7 +115,7 @@ public static class RichSeed
             logger.LogInformation("Rich seed: portfolios, rebalances and orders done");
 
             step = "firm work";
-            await RichSeedFirmWork.RunAsync(services, settings, window, people, directory, cancellationToken);
+            await RichSeedFirmWork.RunAsync(services, settings, window, people, directory, custodial, cancellationToken);
             logger.LogInformation("Rich seed: migration batches, corporate actions, reports, an account closure and reconciliations done");
 
             step = "close and runs";

@@ -47,6 +47,7 @@ import { CreatePortfolioPage } from "@/features/portfolios/CreatePortfolioPage";
 import { PortfolioDetailPage } from "@/features/portfolios/PortfolioDetailPage";
 import { PortfolioEditPage } from "@/features/portfolios/PortfolioEditPage";
 import { PortfoliosListPage } from "@/features/portfolios/PortfoliosListPage";
+import { ReportBatchPage, ReportsBatchesTab } from "@/features/reports/ReportBatches";
 import { ReportsHistoryTab, ReportsPage, ReportsRunTab, ReportsSchedulesTab } from "@/features/reports/ReportsPage";
 import { CreateAdjustmentPage } from "@/features/transactions/CreateAdjustmentPage";
 import { CreateFxConversionPage } from "@/features/transactions/CreateFxConversionPage";
@@ -122,7 +123,17 @@ export const appRoutes: RouteObject[] = [
                   { index: true, element: <ReportsRunTab /> },
                   { path: "schedules", element: <ReportsSchedulesTab /> },
                   { path: "history", element: <ReportsHistoryTab /> },
+                  {
+                    path: "batches",
+                    element: <RoleGate allow={[roles.tenantAdmin]} />,
+                    children: [{ index: true, element: <ReportsBatchesTab /> }],
+                  },
                 ],
+              },
+              {
+                path: "batches/:id",
+                element: <RoleGate allow={[roles.tenantAdmin]} />,
+                children: [{ index: true, element: <ReportBatchPage /> }],
               },
             ],
           },

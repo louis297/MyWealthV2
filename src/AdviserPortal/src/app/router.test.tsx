@@ -494,6 +494,27 @@ describe("app routes", () => {
     expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
   });
 
+  // D123, D124: the batches are a TenantAdmin's.
+  it("lets TenantAdmin open /reports/batches", async () => {
+    renderApp(user(), "/reports/batches");
+
+    expect(await screen.findByRole("heading", { name: "Reports" })).toBeInTheDocument();
+    expect(within(screen.getByRole("navigation", { name: "Reports pages" })).getByRole("link", { name: "Batches" })).toHaveAttribute(
+      "aria-current",
+      "page",
+    );
+    expect(screen.queryByRole("heading", { name: "Forbidden" })).not.toBeInTheDocument();
+  });
+
+  it.each([["/reports/batches"], ["/reports/batches/b0b0b0b0-0000-4000-8000-000000000001"]])(
+    "sends an Adviser on %s to /forbidden",
+    async (path) => {
+      renderApp(user({ role: "adviser", name: "Sam Reed" }), path);
+
+      expect(await screen.findByRole("heading", { name: "Forbidden" })).toBeInTheDocument();
+    },
+  );
+
   it("sends SystemAdmin on /reports to /forbidden", async () => {
     renderApp(
       user({

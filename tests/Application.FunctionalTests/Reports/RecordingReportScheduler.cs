@@ -10,7 +10,11 @@ public sealed class RecordingReportScheduler : IReportScheduler
 
     public List<Guid> Removed { get; } = [];
 
+    public List<Guid> EnqueuedBatches { get; } = [];
+
     public void Enqueue(Guid executionId) => Enqueued.Add(executionId);
+
+    public void EnqueueBatch(Guid batchId) => EnqueuedBatches.Add(batchId);
 
     public void AddOrUpdateRecurring(Guid scheduleId, string cron) => Recurring.Add((scheduleId, cron));
 
@@ -21,5 +25,6 @@ public sealed class RecordingReportScheduler : IReportScheduler
         Enqueued.Clear();
         Recurring.Clear();
         Removed.Clear();
+        EnqueuedBatches.Clear();
     }
 }

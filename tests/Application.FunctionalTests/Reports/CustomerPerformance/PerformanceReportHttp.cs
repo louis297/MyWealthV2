@@ -46,6 +46,17 @@ internal static class PerformanceReportHttp
         return (row.TriggerKind, row.Status, row.AsOf, row.ParametersJson, row.ResultStorageKey, row.ErrorMessage);
     }
 
+    /// <summary>Report-batches R15: the stored kind of the failure of an execution.</summary>
+    public static async Task<string?> ReadFailureKindAsync(Guid executionId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.ReportExecutions.IgnoreQueryFilters().AsNoTracking()
+            .Where(execution => execution.PublicId == executionId)
+            .Select(execution => execution.FailureKind)
+            .SingleAsync();
+    }
+
     /// <summary>The last final day of the platform's clock (valuation-run R4).</summary>
     public static DateOnly LastFinalDay => DateOnly.FromDateTime(DateTime.UtcNow).AddDays(-2);
 }

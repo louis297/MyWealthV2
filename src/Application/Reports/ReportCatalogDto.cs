@@ -13,4 +13,7 @@ public sealed class ReportCatalogDto
     public required string Scope { get; init; }
 
     public required IReadOnlyList<string> AllowedTriggers { get; init; }
+
+    /// <summary>Report-batches R4: the report takes a batch and a schedule for every Customer.</summary>
+    public required bool EveryCustomer { get; init; }
 }

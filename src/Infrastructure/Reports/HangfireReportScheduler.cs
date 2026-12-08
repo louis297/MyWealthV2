@@ -12,6 +12,11 @@ public sealed class HangfireReportScheduler(IBackgroundJobClient jobs, IRecurrin
         jobs.Enqueue<ReportJob>("reports", job => job.Execute(executionId));
     }
 
+    public void EnqueueBatch(Guid batchId)
+    {
+        jobs.Enqueue<ReportBatchJob>("reports", job => job.Run(batchId, CancellationToken.None));
+    }
+
     public void AddOrUpdateRecurring(Guid scheduleId, string cron)
     {
         recurring.AddOrUpdate<ReportJob>(
