@@ -207,7 +207,9 @@ What the data is for: the page each part fills. Pages not listed are forms, whic
 | Interest rates, Interest runs; Fees, Advisory fee runs | Past schedules (R21); one manual run of each kind that stores the past days (R30), then the worker's daily runs |
 | Account closure | A new, empty Custodial account closed with `RequestAccountClosure`, so a closure run exists; the other Custodial accounts hold open requests and rebalances |
 | Period close, Ledger check, Ledger replay records | A closed period (R26), a clean ledger check (R23), replay records (R18) |
-| Reports | Three reports requested, one schedule |
+| Reports | Three reports requested, one schedule; the Customer Statement turned on for the Customer of the first Custodial account, with one schedule of it for every Customer (R31), which makes one statement after each quarter |
+| Reports, Batches | The batches of that schedule, one per quarter once the worker runs it; none on the day of the seed |
+| Customer, Reports tab | "Automatic reports": the Customer Statement on for the Customer of the first Custodial account, off for the others |
 | Customer Portal Accounts, Account, Reports, Profile | The same data, seen as `rich-customer-01@localhost` |
 
 Tenant `demo2` keeps its sparse data for the empty states.
@@ -221,7 +223,7 @@ Tenant `demo2` keeps its sparse data for the empty states.
 | `tests/Application.UnitTests/Hosting/RichSeedArgumentTests.cs` | R1 for `webapi` |
 | `tests/Application.UnitTests/RichSeeding/` | R6–R8 (generator, window, settings), R9–R13 (people plan), R14–R18 (External plan, with an independent walk of its balances), the price and rate walk, R26 (close date) |
 | `tests/Application.FunctionalTests/RichSeed/RichSeedRunTests.cs` | R4: nothing of the seed runs when the marker exists |
-| `tests/Application.FunctionalTests/RichSeed/RichSeedWholeRunTests.cs` | One run at a small scale, then the checks of the `*Checks` classes of the folder for R4–R30, and a second run that writes nothing |
+| `tests/Application.FunctionalTests/RichSeed/RichSeedWholeRunTests.cs` | One run at a small scale, then the checks of the `*Checks` classes of the folder for R4–R31, and a second run that writes nothing; R31 is checked again after it |
 | `tests/Simulator.Tests/Seeding/SimulatorRichSeedTests.cs` | R1, R27–R29 |
 | [rich-seed-outside-development.md](rich-seed-outside-development.md) §10 | The rules that spec owns, and the whole run on a production-shaped database |
 | [market-data-on-demand.md](market-data-on-demand.md) §10 | The top-up run of R4 and the row of the run day |
