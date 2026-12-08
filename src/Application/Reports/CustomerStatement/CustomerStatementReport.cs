@@ -92,8 +92,8 @@ public static class CustomerStatementReport
             new($"3. What we hold for you at the end of {Day(snapshot.To)}", Holdings()),
             new("4. Cash entries", CashEntries()),
             new("5. Security entries", SecurityEntries()),
-            new("6. Income and tax", []),
-            new("7. Fees", [])
+            new("6. Income and tax", Income()),
+            new("7. Fees", Fees())
         ];
 
         /// <summary>R15: six lines of the read that add up, and what is under them.</summary>
@@ -331,6 +331,137 @@ public static class CustomerStatementReport
                 : [new StatementTable(["Date", "Ref", "Account", "Entry", "Instrument", "Quantity", "Held after", "What"], rows)];
         }
 
+        /// <summary>R20: a row per interest payment and dividend, and per Reversal of one, then three sums of the read.</summary>
+        private List<StatementBlock> Income()
+        {
+            var rows = new List<IReadOnlyList<string>>();
+            foreach (var transaction in Transactions)
+            {
+                var original = Original(transaction);
+                var income = original ?? transaction;
+                if (income.Type is not ("Interest" or "Dividend"))
+                {
+                    continue;
+                }
+
+                foreach (var account in sources.Accounts)
+                {
+                    var legs = transaction.Cash.Where(leg => leg.AccountId == account.Id).ToList();
+                    if (legs.FirstOrDefault(leg => leg.Role == "Principal") is not { } principal)
+                    {
+                        continue;
+                    }
+
+                    var what = income.Type == "Interest"
+                        ? "Interest" + (income.Interest is { } interest ? $" for {interest.PeriodFrom} to {interest.PeriodTo} ({interest.Days} days)" : "")
+                        : "Dividend" + (income.Dividend is { } dividend
+                            ? $" {dividend.Instrument.Symbol}: {Plain(dividend.Quantity)}"
+                              + (dividend.AmountPerShare is { } perShare ? $" at {Plain(perShare)} {dividend.Currency} per share" : "")
+                            : "");
+                    if (original is not null)
+                    {
+                        what = $"Reversal of {Reference(original.Id)}, {Day(DayOf(original))}: {what}";
+                    }
+
+                    var taxes = legs.Where(leg => leg.Role == "Tax" && leg.Tax is not null)
+                        .Select(leg => $"{TaxLabel(leg.Tax!.Kind)} {Plain(leg.Tax.RatePercent)} %: {Amount(-leg.Amount, account.Currency)}");
+                    var reinvestment = legs.FirstOrDefault(leg => leg.Role == "Reinvestment");
+                    var credit = transaction.Dividend is { ImputationCredit: > 0m } withCredit ? Amount(withCredit.ImputationCredit, account.Currency) : "";
+                    var reinvested = reinvestment is not null && transaction.Dividend is { ReinvestedQuantity: { } quantity } shares
+                        ? $"{Amount(-reinvestment.Amount, account.Currency)} for {Plain(quantity)} {shares.Instrument.Symbol}"
+                        : "";
+                    rows.Add([Day(DayOf(transaction)), account.Name, what, Amount(principal.Amount, account.Currency), string.Join("; ", taxes), credit, reinvested]);
+                }
+            }
+
+            var blocks = new List<StatementBlock>();
+            if (rows.Count == 0)
+            {
+                blocks.Add(new StatementText("No income was paid in this period."));
+            }
+            else
+            {
+                var amounts = result.Amounts;
+                blocks.Add(new StatementTable(["Date", "Account", "What", "Income before tax", "Tax", "Imputation credit", "Reinvested"], rows));
+                blocks.Add(new StatementTable(["", "Amount"],
+                [
+                    ["Income received, before tax", Amount(amounts.Income)],
+                    ["Tax withheld for you (RWT and NRWT)", Amount(amounts.WithholdingTax)],
+                    ["Tax kept by other countries", Amount(amounts.ForeignTax)]
+                ]));
+            }
+
+            blocks.Add(new StatementText("This is not a tax statement. The Tax Year Income Summary has the income of a tax year."));
+            return blocks;
+        }
+
+        /// <summary>R21: a row per fee leg, and per Reversal of one, then the three sums of the read.</summary>
+        private List<StatementBlock> Fees()
+        {
+            var rows = new List<IReadOnlyList<string>>();
+            foreach (var transaction in Transactions)
+            {
+                var original = Original(transaction);
+                foreach (var account in sources.Accounts)
+                {
+                    foreach (var leg in transaction.Cash.Where(leg => leg.AccountId == account.Id && leg.Role == "Fee" && leg.Fee is not null))
+                    {
+                        var fee = leg.Fee!;
+                        var charged = ChargedOn(original ?? transaction, fee.Kind, account.Id);
+                        if (original is not null)
+                        {
+                            charged = $"Reversal of {Reference(original.Id)}, {Day(DayOf(original))}: {charged}";
+                        }
+
+                        rows.Add(
+                        [
+                            Day(DayOf(transaction)), account.Name, fee.Kind == "Advisory" ? "Advisory fee" : "Brokerage", charged,
+                            Coded(fee.BasisAmount, fee.Currency), Amount(-leg.Amount, account.Currency)
+                        ]);
+                    }
+                }
+            }
+
+            var blocks = new List<StatementBlock>();
+            if (rows.Count == 0)
+            {
+                blocks.Add(new StatementText("No fee was charged in this period."));
+            }
+            else
+            {
+                var amounts = result.Amounts;
+                blocks.Add(new StatementTable(["Date", "Account", "Fee", "Charged on", "Worked out on", "Amount"], rows));
+                blocks.Add(new StatementTable(["", "Amount"],
+                [
+                    ["Advisory fees", Amount(amounts.AdvisoryFees)],
+                    ["Brokerage", Amount(amounts.TradeFees)],
+                    ["Total fees", Amount(amounts.Fees)]
+                ]));
+            }
+
+            blocks.Add(new StatementText(
+                "A fee in another currency is counted in the totals at the exchange rate of its day. An advisory fee is charged for a calendar month after it has ended."));
+            return blocks;
+        }
+
+        /// <summary>R21: what a fee was charged on: the trade for brokerage, the days of the charge for an advisory fee.</summary>
+        private static string ChargedOn(TransactionDto transaction, string kind, Guid accountId)
+        {
+            if (kind == "Advisory")
+            {
+                return transaction.AdvisoryFee is { } charge ? $"{charge.PeriodFrom} to {charge.PeriodTo} ({charge.Days} days)" : "";
+            }
+
+            var security = transaction.Security.FirstOrDefault(row => row.AccountId == accountId) ?? transaction.Security.FirstOrDefault();
+            return security is null ? transaction.Type : $"{transaction.Type} {Plain(Math.Abs(security.Quantity))} {security.Symbol}";
+        }
+
+        /// <summary>The Transaction a Reversal of the period reverses, when the sources have it.</summary>
+        private TransactionDto? Original(TransactionDto transaction) =>
+            transaction.Type == "Reversal" && transaction.OriginalTransactionId is { } id && sources.Originals.TryGetValue(id, out var original)
+                ? original
+                : null;
+
         /// <summary>R19: the quantity of the Instrument on the opening day, 0 with no opening day, none when the stored
         /// valuation of the opening day is missing.</summary>
         private static decimal? OpeningQuantity(StatementAccount account, Guid instrumentId) =>
@@ -508,6 +639,13 @@ public static class CustomerStatementReport
 
         public static Leg Of(TransactionSecurityDto leg) => new("Security", leg.AccountId, leg.Quantity, leg.InstrumentId, null, null);
     }
+
+    private static string TaxLabel(string kind) => kind switch
+    {
+        "Rwt" => "RWT",
+        "Nrwt" => "NRWT",
+        _ => "Foreign tax"
+    };
 
     /// <summary>R18: the order of the legs of one Transaction.</summary>
     private static int RoleOrder(string role) => role switch
