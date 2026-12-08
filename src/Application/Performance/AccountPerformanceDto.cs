@@ -20,7 +20,8 @@ public sealed record AccountPerformanceDto(
     IReadOnlyList<PerformanceFlowDto> Flows,
     IReadOnlyList<PerformanceDayDto> Days);
 
-/// <summary>R23: the amounts of the period as positive sums, in the Account's currency.</summary>
+/// <summary>R23: the amounts of the period as positive sums, in the Account's currency. `fees` is advisory fees plus trade fees
+/// (customer-statement R28).</summary>
 public sealed record PerformanceAmountsDto(
     decimal? MoneyIn,
     decimal? MoneyOut,

@@ -18,7 +18,8 @@ public sealed record TimeWeightedReturn(
 
 /// <summary>The amounts of the period as positive sums (R23). An amount that needs a value that is not there is none:
 /// for an account only a security flow can lack one, for a Customer any leg in a currency not folded on its day
-/// (customer-performance R17).</summary>
+/// (customer-performance R17). <see cref="Fees"/> is the advisory fees and the trade fees together, none when either
+/// is none (customer-statement R28).</summary>
 public sealed record ReturnAmounts(
     decimal? MoneyIn,
     decimal? MoneyOut,
@@ -282,18 +283,19 @@ public sealed record AccountReturn(
             ? null
             : -legs.Where(flow => flow.Effect == LegEffect.WithholdingTax && flow.Amount < 0m).Sum(flow => flow.Amount!.Value);
         var advisoryFees = -Signed(legs, LegEffect.AdvisoryFee);
+        var tradeFees = -Signed(legs, LegEffect.TradeFee);
         var gain = endValue - startValue - moneyIn + moneyOut;
         return new ReturnAmounts(
             moneyIn,
             moneyOut,
             withholdingTax,
             advisoryFees,
-            -Signed(legs, LegEffect.TradeFee),
+            tradeFees,
             Signed(legs, LegEffect.Income),
             -Signed(legs, LegEffect.ForeignTax),
             gain,
             gain + advisoryFees,
-            null);
+            advisoryFees + tradeFees);
     }
 
     /// <summary>The signed sum of the legs of <paramref name="effect"/>; none when one of them has no value
