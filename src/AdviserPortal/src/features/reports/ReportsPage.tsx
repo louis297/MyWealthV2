@@ -86,8 +86,8 @@ export function ReportsRunTab() {
 export function ReportsSchedulesTab() {
   const role = useAppSelector((state) => state.session.currentUser?.role);
   const withFirm = canManageBankReconciliations(role);
-  const { data: reports = [] } = useReportCatalog("Book", withFirm);
-  return <ReportSchedules reports={reports} scope="Book" role={role ?? ""} withFirm={withFirm} />;
+  const { data: reports = [] } = useReportCatalog("Book", withFirm, withFirm);
+  return <ReportSchedules reports={reports} scope="Book" role={role ?? ""} withFirm={withFirm} withBatches={withFirm} />;
 }
 
 /** PS19: the tab History of `/reports`. */

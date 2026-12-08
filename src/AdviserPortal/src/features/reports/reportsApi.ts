@@ -14,6 +14,8 @@ export type ReportSchedule = {
   cron: string;
   isActive: boolean;
   rowVersion: string;
+  /** report-batches R20: a schedule for every Customer. */
+  everyCustomer?: boolean;
 };
 
 export type ReportExecution = {
@@ -110,15 +112,17 @@ export const reportsApi = api.injectEndpoints({
       },
       providesTags: ["Report"],
     }),
-    getReportSchedules: builder.query<ReportSchedule[], { scope: ReportScope; customerId?: string }>({
-      // reports R18: the schedules of one Customer, on the customer page.
-      query: ({ scope, customerId }) =>
-        `/reports/schedules?scope=${encodeURIComponent(scope)}${customerId ? `&customerId=${encodeURIComponent(customerId)}` : ""}`,
+    getReportSchedules: builder.query<ReportSchedule[], { scope: ReportScope; customerId?: string; everyCustomer?: boolean }>({
+      // reports R18: the schedules of one Customer, on the customer page; report-batches R20: those for every Customer.
+      query: ({ scope, customerId, everyCustomer }) =>
+        `/reports/schedules?scope=${encodeURIComponent(scope)}${customerId ? `&customerId=${encodeURIComponent(customerId)}` : ""}${
+          everyCustomer ? "&everyCustomer=true" : ""
+        }`,
       providesTags: ["Report"],
     }),
     createReportSchedule: builder.mutation<
       { id: string },
-      { reportId: string; parameters: ReportParameters; cron: string; isActive: boolean }
+      { reportId: string; everyCustomer?: boolean; parameters: ReportParameters; cron: string; isActive: boolean }
     >({
       query: (body) => ({
         url: "/reports/schedules",
