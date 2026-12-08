@@ -28,9 +28,17 @@ public class DisableReportScheduleCommandHandler(
             .Select(row => row.PublicId)
             .SingleAsync(cancellationToken);
 
-        var (_, requests, caller) = await ReportScheduleRules.EnsureAvailableAsync(
+        var scheduled = await ReportScheduleRules.EnsureAvailableAsync(
             db, currentUser, registry, reportId, cancellationToken);
-        await requests.EnsureScheduleInScopeAsync(schedule, caller, cancellationToken);
+        if (schedule.EveryCustomer)
+        {
+            // Report-batches R19: a schedule for every Customer names no Customer to check the scope of.
+            ReportScheduleRules.EnsureEveryCustomer(scheduled, registry);
+        }
+        else
+        {
+            await scheduled.Requests.EnsureScheduleInScopeAsync(schedule, scheduled.Caller, cancellationToken);
+        }
 
         schedule.Disable();
         await db.SaveChangesAsync(cancellationToken);

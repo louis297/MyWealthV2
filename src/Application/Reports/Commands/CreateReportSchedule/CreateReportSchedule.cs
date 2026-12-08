@@ -32,16 +32,22 @@ public class CreateReportScheduleCommandHandler(
     {
         ReportScheduleRules.EnsureShape(request.ReportId, request.Parameters, request.Cron, request.IsActive);
         var tenantId = currentUser.TenantId ?? throw new ForbiddenAccessException();
-        var (report, requests, caller) = await ReportScheduleRules.EnsureAvailableAsync(
+        var scheduled = await ReportScheduleRules.EnsureAvailableAsync(
             db, currentUser, registry, request.ReportId, cancellationToken);
-        var snapshotJson = await requests.BindScheduleAsync(request.Parameters, existing: null, caller, cancellationToken);
+        var everyCustomer = request.EveryCustomer == true;
+
+        // Report-batches R18: a schedule for every Customer binds { period } on the batch side of the report.
+        var snapshotJson = everyCustomer
+            ? ReportScheduleRules.EnsureEveryCustomer(scheduled, registry).BindBatchSchedule(request.Parameters)
+            : await scheduled.Requests.BindScheduleAsync(request.Parameters, existing: null, scheduled.Caller, cancellationToken);
 
         var schedule = ReportSchedule.Create(
             tenantId,
-            report.Id,
+            scheduled.Report.Id,
             snapshotJson,
             request.IsActive ?? false,
-            request.Cron ?? string.Empty);
+            request.Cron ?? string.Empty,
+            everyCustomer);
         db.ReportSchedules.Add(schedule);
         await db.SaveChangesAsync(cancellationToken);
         scheduler.AddOrUpdateRecurring(schedule.PublicId, schedule.Cron);

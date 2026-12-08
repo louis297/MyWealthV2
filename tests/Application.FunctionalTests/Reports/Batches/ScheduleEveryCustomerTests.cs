@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.FunctionalTests.Accounts;
 using MyWealthV2.Application.FunctionalTests.CorporateActions;
+using MyWealthV2.Application.FunctionalTests.Performance;
 using MyWealthV2.Application.FunctionalTests.Tenants;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Infrastructure.Data;
@@ -29,6 +30,7 @@ public class ScheduleEveryCustomerTests : TestBase
     {
         var (tenant, adviser, customer, tokens) = await AccountHttp.SignInTenantAdmin();
         await GrantAsync(tenant.PublicId, StatementId);
+        await CustomerPerformanceDb.OpenCustodialAsync(tokens.AccessToken, customer.PublicId, "NZD", CustomerPerformanceDb.Jun(15));
         return new North(tenant.Id, tenant.PublicId, tokens.AccessToken, (await TestApp.IssueAccessTokenAsync(adviser)).AccessToken,
             customer.PublicId);
     }
@@ -94,9 +96,12 @@ public class ScheduleEveryCustomerTests : TestBase
         foreach (var everyCustomer in new bool?[] { null, false })
         {
             var response = await CreateAsync(north.Admin, new { customerId = north.Customer, period = "LastQuarter" }, everyCustomer);
-            response.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-            (await CorporateActionHttp.ErrorsAsync(response)).Keys.ShouldBe(["customerId"]);
+            response.StatusCode.ShouldBe(HttpStatusCode.Created, await response.Content.ReadAsStringAsync());
         }
+
+        (await ListAsync(north.Admin, "?scope=Customer")).Select(item => item.GetProperty("everyCustomer").GetBoolean()).ShouldBe([false, false]);
+        var noCustomer = await CorporateActionHttp.ErrorsAsync(await CreateAsync(north.Admin, new { period = "LastQuarter" }, everyCustomer: false));
+        noCustomer.Keys.ShouldBe(["customerId"]);
     }
 
     // R4, R18: a report with no batch side.

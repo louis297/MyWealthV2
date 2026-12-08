@@ -51,20 +51,30 @@ public class UpdateReportScheduleCommandHandler(
                                cancellationToken)
                        ?? throw new NotFoundException("ReportSchedule", request.Id);
 
+        // Report-batches R19: a schedule stays for one Customer or for every Customer.
+        if (request.EveryCustomer is { } everyCustomer && everyCustomer != schedule.EveryCustomer)
+        {
+            throw new ValidationException([
+                new ValidationFailure("everyCustomer", "A schedule stays for one customer or for every customer.")
+            ]);
+        }
+
         var expected = Convert.ToBase64String(schedule.RowVersion ?? []);
         if (!string.Equals(expected, request.RowVersion, StringComparison.Ordinal))
         {
             throw new ConcurrencyException();
         }
 
-        var (report, requests, caller) = await ReportScheduleRules.EnsureAvailableAsync(
+        var scheduled = await ReportScheduleRules.EnsureAvailableAsync(
             db, currentUser, registry, request.ReportId, cancellationToken);
-        if (report.Id != schedule.ReportId)
+        if (scheduled.Report.Id != schedule.ReportId)
         {
             throw new NotFoundException("Report", request.ReportId);
         }
 
-        var snapshotJson = await requests.BindScheduleAsync(request.Parameters, schedule, caller, cancellationToken);
+        var snapshotJson = schedule.EveryCustomer
+            ? ReportScheduleRules.EnsureEveryCustomer(scheduled, registry).BindBatchSchedule(request.Parameters)
+            : await scheduled.Requests.BindScheduleAsync(request.Parameters, schedule, scheduled.Caller, cancellationToken);
 
         schedule.Revise(snapshotJson, request.IsActive!.Value, request.Cron!);
         await db.SaveChangesAsync(cancellationToken);
