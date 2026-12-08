@@ -76,6 +76,7 @@ public class RunScheduledCustomerPerformanceTests : TestBase
         row.Parameters.ShouldBe($$"""{"customerId":"{{world.Customer.PublicId}}","from":"2026-07-01","to":"2026-07-31"}""");
         (row.Status, row.ResultKey).ShouldBe(("Failed", null));
         row.ErrorMessage.ShouldBe("A return can be read only up to the last day the Customer is valued for.");
+        (await ReadFailureKindAsync(executionId)).ShouldBe("Refused");
     }
 
     [Test]

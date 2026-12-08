@@ -89,6 +89,8 @@ public class GenerateCustomerStatementTests : TestBase
 
         var row = await PerformanceReportHttp.ReadExecutionAsync(executionId);
         (row.Status, row.ResultKey, row.ErrorMessage).ShouldBe(("Failed", null, "The figures of this statement do not add up: the cash of N1."));
+        // Report-batches R15: an exception of the generator is Faulted, also for a request by hand.
+        (await PerformanceReportHttp.ReadFailureKindAsync(executionId)).ShouldBe("Faulted");
         File.Exists(PathOf(world.Tenant.PublicId, executionId)).ShouldBeFalse();
     }
 
@@ -104,6 +106,8 @@ public class GenerateCustomerStatementTests : TestBase
         var row = await PerformanceReportHttp.ReadExecutionAsync(executionId);
         (row.Status, row.ResultKey, row.ErrorMessage)
             .ShouldBe(("Failed", null, "A return can be read only up to the last day the Customer is valued for."));
+        // Report-batches R15: a refusal of the read is Refused, also for a request by hand.
+        (await PerformanceReportHttp.ReadFailureKindAsync(executionId)).ShouldBe("Refused");
         File.Exists(PathOf(world.Tenant.PublicId, executionId)).ShouldBeFalse();
     }
 

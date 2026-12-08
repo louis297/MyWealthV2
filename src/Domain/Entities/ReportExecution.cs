@@ -28,6 +28,9 @@ public class ReportExecution : BaseAuditableEntity
 
     public string? ErrorMessage { get; private set; }
 
+    /// <summary>Report-batches R15: <c>Refused</c> or <c>Faulted</c> on a Failed execution; null on any other.</summary>
+    public string? FailureKind { get; private set; }
+
     public byte[] RowVersion { get; private set; } = null!;
 
     public static ReportExecution Queue(
@@ -68,6 +71,8 @@ public class ReportExecution : BaseAuditableEntity
         ResultStorageKey = resultStorageKey;
         ErrorMessage = null;
     }
+
+    public void Fail(string errorMessage, string failureKind) => Fail(errorMessage);
 
     public void Fail(string errorMessage)
     {
