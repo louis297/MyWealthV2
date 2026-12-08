@@ -81,6 +81,7 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedFirmWorkChecks.Run_LeavesMigrationBatchesDraftSubmittedAndCancelled();
         await RichSeedFirmWorkChecks.Run_LeavesACorporateActionAnnouncedByHand_AndOneCancelled();
         await RichSeedFirmWorkChecks.Run_RequestsThreeReports_AndSchedulesOne();
+        await RichSeedFirmWorkChecks.Run_TurnsTheStatementOnForOneCustomer_AndSchedulesItForEveryCustomer();
         await RichSeedFirmWorkChecks.Run_ClosesACustodialAccountWithAnAccountClosure();
         await RichSeedFirmWorkChecks.Run_ReconcilesEachClientMoneyAndSafekeepingAccount();
 
@@ -92,6 +93,7 @@ public class RichSeedWholeRunTests : TestBase
         var before = await CountsAsync();
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await CountsAsync()).ShouldBe(before);
+        await RichSeedFirmWorkChecks.Run_TurnsTheStatementOnForOneCustomer_AndSchedulesItForEveryCustomer();
     }
 
     internal static Task<RichSeedResult> RunAsync() =>

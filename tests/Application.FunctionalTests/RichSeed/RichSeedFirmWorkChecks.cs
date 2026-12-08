@@ -41,6 +41,34 @@ internal static class RichSeedFirmWorkChecks
         (await db.ReportSchedules.AsNoTracking().CountAsync(row => Demo(db).Contains(row.TenantId))).ShouldBeGreaterThanOrEqualTo(1);
     }
 
+    // rich-demo-seed R31 (report-batches R36): the statement turned on for the Customer of the first Custodial account,
+    // and one schedule of the statement for every Customer, both by the demo TenantAdmin.
+    internal static async Task Run_TurnsTheStatementOnForOneCustomer_AndSchedulesItForEveryCustomer()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var tenantAdmin = await db.DomainUsers.AsNoTracking()
+            .Where(person => person.Email == DevelopmentIdentitySeeder.TenantAdminEmail && Demo(db).Contains(person.TenantId!.Value))
+            .Select(person => person.IdentityUserId)
+            .SingleAsync();
+        var statement = await db.Reports.AsNoTracking().Where(row => row.Code == "customer-statement").Select(row => row.Id).SingleAsync();
+        var firstCustomer = await db.Accounts.AsNoTracking()
+            .Where(account => Demo(db).Contains(account.TenantId) && account.CustodyMode == CustodyMode.Custodial
+                              && db.DomainUsers.Any(person => person.Id == account.CustomerId && person.Email.StartsWith("rich-customer-")))
+            .OrderBy(account => account.Id)
+            .Select(account => account.CustomerId)
+            .FirstAsync();
+
+        var choices = await db.CustomerAutomaticReports.AsNoTracking().Where(row => Demo(db).Contains(row.TenantId)).ToListAsync();
+        choices.Select(row => (row.CustomerId, row.ReportId, row.Enabled, row.CreatedBy)).ShouldBe([(firstCustomer, statement, true, tenantAdmin)]);
+
+        var schedules = await db.ReportSchedules.AsNoTracking()
+            .Where(row => Demo(db).Contains(row.TenantId) && row.EveryCustomer)
+            .ToListAsync();
+        schedules.Select(row => (row.ReportId, row.ParametersJson, row.Cron, row.IsActive, row.CreatedBy))
+            .ShouldBe([(statement, """{"period":"LastQuarter"}""", "0 9 3 1,4,7,10 *", true, tenantAdmin)]);
+    }
+
     internal static async Task Run_ClosesACustodialAccountWithAnAccountClosure()
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
