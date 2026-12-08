@@ -1,6 +1,8 @@
 using System.Globalization;
 using MyWealthV2.Application.Performance;
 using MyWealthV2.Application.Reports.Charts;
+using MyWealthV2.Application.Transactions;
+using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Performance;
 using MyWealthV2.Domain.Valuations;
 
@@ -88,8 +90,8 @@ public static class CustomerStatementReport
             new("1. Summary", Summary()),
             new("2. About this statement", About()),
             new($"3. What we hold for you at the end of {Day(snapshot.To)}", Holdings()),
-            new("4. Cash entries", []),
-            new("5. Security entries", []),
+            new("4. Cash entries", CashEntries()),
+            new("5. Security entries", SecurityEntries()),
             new("6. Income and tax", []),
             new("7. Fees", [])
         ];
@@ -266,6 +268,218 @@ public static class CustomerStatementReport
             return blocks;
         }
 
+        /// <summary>The Transactions of the period in the order of their <c>bookedAt</c>, then as the sources give them.</summary>
+        private IEnumerable<TransactionDto> Transactions => sources.Transactions.OrderBy(transaction => transaction.BookedAt);
+
+        /// <summary>R18: one line per cash leg on the account, between an opening and a closing balance.</summary>
+        private List<StatementBlock> CashEntries()
+        {
+            var blocks = new List<StatementBlock>();
+            foreach (var account in sources.Accounts)
+            {
+                blocks.Add(new StatementText($"{account.Name} ({account.Currency})", Heading: true));
+                var rows = new List<IReadOnlyList<string>>
+                {
+                    account.OpeningDay is { } openingDay
+                        ? new[] { "", "", $"Opening balance ({Day(openingDay)})", "", Balance(account.Opening?.Cash, account.Currency) }
+                        : new[] { "", "", "Opening balance", $"Opened {Day(account.FirstDay)}", Balance(0m, account.Currency) }
+                };
+                var legs = CashLegs(account.Id).ToList();
+                foreach (var (transaction, leg) in legs)
+                {
+                    var (label, text) = Describe(transaction, Leg.Of(leg));
+                    rows.Add([Day(DayOf(transaction)), Reference(transaction.Id), label, text, Balance(leg.Amount, account.Currency)]);
+                }
+
+                if (legs.Count == 0)
+                {
+                    rows.Add(["", "", "No entries in this period.", "", ""]);
+                }
+
+                rows.Add(["", "", $"Closing balance ({Day(account.ClosingDay)})", "", Balance(account.Closing?.Cash, account.Currency)]);
+                blocks.Add(new StatementTable(["Date", "Ref", "Entry", "What", $"Amount ({account.Currency})"], rows));
+            }
+
+            return blocks;
+        }
+
+        /// <summary>R19: one line per security leg on an account of the statement, with the quantity held after it.</summary>
+        private List<StatementBlock> SecurityEntries()
+        {
+            var held = new Dictionary<(Guid Account, Guid Instrument), decimal?>();
+            var rows = new List<IReadOnlyList<string>>();
+            foreach (var (transaction, leg, account) in SecurityLegs())
+            {
+                var key = (account.Id, leg.InstrumentId);
+                if (!held.TryGetValue(key, out var before))
+                {
+                    before = OpeningQuantity(account, leg.InstrumentId);
+                }
+
+                var after = before + leg.Quantity;
+                held[key] = after;
+                var (label, text) = Describe(transaction, Leg.Of(leg));
+                rows.Add(
+                [
+                    Day(DayOf(transaction)), Reference(transaction.Id), account.Name, label, $"{leg.Symbol} {leg.InstrumentName}",
+                    Plain(leg.Quantity), after is { } quantity ? Plain(quantity) : NotAvailable, text
+                ]);
+            }
+
+            return rows.Count == 0
+                ? [new StatementText("No securities came in or went out in this period.")]
+                : [new StatementTable(["Date", "Ref", "Account", "Entry", "Instrument", "Quantity", "Held after", "What"], rows)];
+        }
+
+        /// <summary>R19: the quantity of the Instrument on the opening day, 0 with no opening day, none when the stored
+        /// valuation of the opening day is missing.</summary>
+        private static decimal? OpeningQuantity(StatementAccount account, Guid instrumentId) =>
+            account.OpeningDay is null ? 0m
+            : account.Opening is not { } opening ? null
+            : opening.Lines.Where(line => line.InstrumentId == instrumentId).Sum(line => line.LedgerQuantity);
+
+        private IEnumerable<(TransactionDto Transaction, TransactionCashDto Leg)> CashLegs(Guid accountId) =>
+            Transactions.SelectMany(transaction => transaction.Cash
+                .Where(leg => leg.AccountId == accountId)
+                .OrderBy(leg => RoleOrder(leg.Role))
+                .Select(leg => (transaction, leg)));
+
+        private IEnumerable<(TransactionDto Transaction, TransactionSecurityDto Leg, StatementAccount Account)> SecurityLegs() =>
+            Transactions.SelectMany(transaction => sources.Accounts.SelectMany(account => transaction.Security
+                .Where(leg => leg.AccountId == account.Id)
+                .Select(leg => (transaction, leg, account))));
+
+        /// <summary>R22, R24: the label and the text of a leg, by the table "Entries".</summary>
+        private (string Label, string Text) Describe(TransactionDto transaction, Leg leg)
+        {
+            if (transaction.Type == "Reversal")
+            {
+                return ("Reversal", ReversalText(transaction, leg));
+            }
+
+            if (leg.Role == "Fee" && leg.Fee is { } fee)
+            {
+                return fee.Kind == "Advisory"
+                    ? ("Advisory fee", $"Charged by {Firm}"
+                                       + (transaction.AdvisoryFee is { } charge
+                                           ? $" for {charge.PeriodFrom} to {charge.PeriodTo} ({charge.Days} days)"
+                                           : "")
+                                       + $", worked out on an average value of {Coded(fee.BasisAmount, fee.Currency)}")
+                    : ("Brokerage", $"Charged by {Firm}, worked out on {Coded(fee.BasisAmount, fee.Currency)}");
+            }
+
+            if (leg.Role == "Tax" && leg.Tax is { } tax)
+            {
+                var basis = $"{Plain(tax.RatePercent)} % on {Coded(tax.BasisAmount, tax.Currency)}";
+                return tax.Kind switch
+                {
+                    "Rwt" => ("RWT", $"Withheld for Inland Revenue: {basis}"),
+                    "Nrwt" => ("NRWT", $"Withheld for Inland Revenue: {basis}"),
+                    _ => ("Foreign tax", $"Withheld by the paying country: {basis}")
+                };
+            }
+
+            if (transaction.Type == "Dividend" && (leg.Role is "Reinvestment" or "Security") && transaction.Dividend is { } reinvested)
+            {
+                return ("Dividend reinvested", Join(" at ",
+                    reinvested.ReinvestedQuantity is { } quantity ? $"{Plain(quantity)} {reinvested.Instrument.Symbol}" : reinvested.Instrument.Symbol,
+                    reinvested.ReinvestmentPrice is { } price ? Plain(price) : null));
+            }
+
+            switch (transaction.Type)
+            {
+                case "Buy" or "Sell":
+                    return (transaction.Type, TradeText(transaction, leg));
+                case "TransferIn" when transaction.BankReceipt is { } receipt:
+                    return ("Deposit", Join(", ",
+                        receipt.PayerName is { } payer ? $"From {payer}" : null,
+                        receipt.PayerAccount is { } payerAccount ? $"account {payerAccount}" : null,
+                        receipt.Reference is { } reference ? $"reference \"{reference}\"" : null,
+                        $"value date {receipt.ValueDate}"));
+                case "TransferOut" when transaction.Payment is { } payment:
+                    return ("Payment", Join(", ",
+                        payment.PayeeName is { } payee ? $"To {payee}" : null,
+                        payment.PayeeAccount is { } payeeAccount ? $"account {payeeAccount}" : null,
+                        payment.Reference is { } sent ? $"reference \"{sent}\"" : null,
+                        $"value date {payment.ValueDate}"));
+                case "Interest" when leg.Role == "Principal":
+                    return ("Interest", $"Paid by {Firm}"
+                                        + (transaction.Interest is { } interest
+                                            ? $" for {interest.PeriodFrom} to {interest.PeriodTo} ({interest.Days} days)"
+                                            : ""));
+                case "Dividend" when leg.Role == "Principal" && transaction.Dividend is { } dividend:
+                    return ("Dividend", $"{dividend.Instrument.Symbol}: {Plain(dividend.Quantity)}"
+                                        + (dividend.AmountPerShare is { } perShare ? $" at {Plain(perShare)} {dividend.Currency} per share" : "")
+                                        + (dividend.PaymentDate is { } paid ? $", paid {paid}" : ""));
+                case "InternalTransfer" when OtherCashLeg(transaction, leg) is { } other:
+                    return ("Transfer", leg.Amount < 0m ? $"To {other.AccountName}" : $"From {other.AccountName}");
+                case "FxConversion" when OtherCashLeg(transaction, leg) is { } other && transaction.Fx is { } fx:
+                    return ("Currency exchange",
+                        $"{(leg.Amount < 0m ? "To" : "From")} {other.AccountName}: {Coded(Math.Abs(other.Amount), other.Currency)} at {Plain(fx.Rate)} {fx.QuoteCurrency} per {fx.BaseCurrency}");
+                case "Split" or "Bonus" or "Scrip" when transaction.CorporateAction is { } action:
+                    return (transaction.Type switch { "Bonus" => "Bonus issue", "Scrip" => "Scrip issue", _ => "Split" },
+                        $"{action.RatioNew} for {action.RatioHeld}, ex-date {action.ExDate}");
+                case "StockIn" or "StockOut" when transaction.InKindTransfer is { } transfer:
+                    return (transaction.Type == "StockIn" ? "Transfer in" : "Transfer out",
+                        $"{(transaction.Type == "StockIn" ? "From" : "To")} {transfer.CounterpartyName}, account {transfer.CounterpartyAccount}, settled {transfer.SettlementDate}, custodian reference {transfer.CustodianReference}");
+                case "Opening" or "OpeningHoldings" when transaction.Migration is { } migration:
+                    return ("Opening balance", $"From {migration.PreviousProvider}, as at {migration.AsOfDate}");
+                case "CloseOut" when leg.Role == "Principal":
+                    return ("Account closure", "Remainder written off when the account was closed");
+                case "Adjustment":
+                    var reason = transaction.Adjustment is { } adjustment && Enum.TryParse<AdjustmentReason>(adjustment.Reason, out var parsed)
+                        ? AdjustmentReasonLabels.For(parsed)
+                        : transaction.Adjustment?.Reason;
+                    return ("Adjustment", Join(": ", reason, transaction.Memo));
+                default:
+                    return (transaction.Type, transaction.Memo ?? "");
+            }
+        }
+
+        /// <summary>R22: a Buy or a Sell, with its execution detail when it has one.</summary>
+        private static string TradeText(TransactionDto transaction, Leg leg)
+        {
+            var security = transaction.Security.FirstOrDefault(row => row.AccountId == leg.AccountId) ?? transaction.Security.FirstOrDefault();
+            var what = security is null ? "" : $"{Plain(Math.Abs(security.Quantity))} {security.Symbol}";
+            if (transaction.Execution is not { } execution)
+            {
+                return Join(" ", what, transaction.Memo);
+            }
+
+            return Join(", ",
+                $"{what} at {Plain(execution.Price)}",
+                $"trade date {execution.TradeDate}",
+                $"settlement date {execution.SettlementDate}",
+                execution.BrokerReference is { } broker ? $"broker reference {broker}" : null);
+        }
+
+        /// <summary>R24: a Reversal names the reference and the date of its original, and the text of the leg it reverses.</summary>
+        private string ReversalText(TransactionDto reversal, Leg leg)
+        {
+            if (reversal.OriginalTransactionId is not { } originalId)
+            {
+                return reversal.Memo ?? "";
+            }
+
+            if (!sources.Originals.TryGetValue(originalId, out var original))
+            {
+                return $"Of {Reference(originalId)}";
+            }
+
+            var originalLeg = leg.Role == "Security"
+                ? original.Security.Where(row => row.AccountId == leg.AccountId && row.InstrumentId == leg.InstrumentId).Select(Leg.Of).FirstOrDefault()
+                : original.Cash.Where(row => row.AccountId == leg.AccountId && row.Role == leg.Role).Select(Leg.Of).FirstOrDefault();
+            var text = originalLeg is null ? "" : $": {Describe(original, originalLeg).Text}";
+            return $"Of {Reference(original.Id)}, {Day(DayOf(original))}{text}";
+        }
+
+        private static TransactionCashDto? OtherCashLeg(TransactionDto transaction, Leg leg) =>
+            transaction.Cash.FirstOrDefault(row => row.Role == "Principal" && row.AccountId != leg.AccountId);
+
+        /// <summary>An amount in the account's currency, as the balance column prints it: no code.</summary>
+        private string Balance(decimal? value, string currency) =>
+            value is { } amount ? ReportChart.AmountText(amount, PlacesOf(currency)) : NotAvailable;
+
         private int PlacesOf(string currency) => sources.DecimalPlaces.TryGetValue(currency, out var places) ? places : 2;
 
         /// <summary>R14: an amount in the reporting currency, grouped, with its decimal places and no code.</summary>
@@ -280,6 +494,40 @@ public static class CustomerStatementReport
         /// <summary>An amount with its currency's decimal places and its code, whatever the currency.</summary>
         private string Coded(decimal amount, string currency) => $"{ReportChart.AmountText(amount, PlacesOf(currency))} {currency}";
     }
+
+    /// <summary>A cash or a security leg, as the table "Entries" reads it. A security leg has the role "Security".</summary>
+    private sealed record Leg(
+        string Role,
+        Guid AccountId,
+        decimal Amount,
+        Guid? InstrumentId,
+        TransactionFeeDto? Fee,
+        TransactionTaxDto? Tax)
+    {
+        public static Leg Of(TransactionCashDto leg) => new(leg.Role, leg.AccountId, leg.Amount, null, leg.Fee, leg.Tax);
+
+        public static Leg Of(TransactionSecurityDto leg) => new("Security", leg.AccountId, leg.Quantity, leg.InstrumentId, null, null);
+    }
+
+    /// <summary>R18: the order of the legs of one Transaction.</summary>
+    private static int RoleOrder(string role) => role switch
+    {
+        "Principal" => 0,
+        "Reinvestment" => 1,
+        "Fee" => 2,
+        "Tax" => 3,
+        _ => 4
+    };
+
+    /// <summary>R23: the first 8 characters of the PublicId of a Transaction.</summary>
+    private static string Reference(Guid transactionId) => transactionId.ToString("D")[..8];
+
+    /// <summary>R7: the UTC date of a Transaction's <c>bookedAt</c>.</summary>
+    private static DateOnly DayOf(TransactionDto transaction) => DateOnly.FromDateTime(transaction.BookedAt.UtcDateTime);
+
+    /// <summary>R22: the parts of a text that are given, joined; a part that is null is left out with its words.</summary>
+    private static string Join(string separator, params string?[] parts) =>
+        string.Join(separator, parts.Where(part => !string.IsNullOrEmpty(part)));
 
     /// <summary>§4.4: the label of the status of a stored line.</summary>
     private static string StatusLabel(ValuationLineStatus status) => status switch
