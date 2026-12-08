@@ -14,10 +14,18 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-08 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
+| 2026-12-08 | [API design](api-design.md) | accepted | . |
 | 2026-12-08 | [Architecture](architecture.md) | draft | . |
+| 2026-12-08 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
+| 2026-12-08 | [Database design](database-design.md) | draft | . |
+| 2026-12-08 | [Domain model](domain-model.md) | accepted | . |
+| 2026-12-08 | [Customer performance](features/customer-performance.md) | accepted | features |
+| 2026-12-08 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-08 | [Feature Specs](features/README.md) | draft | features |
-| 2026-12-08 | [A period in a report schedule](features/report-schedule-period.md) | review | features |
+| 2026-12-08 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
 | 2026-12-08 | [Reports](features/reports.md) | accepted | features |
+| 2026-12-08 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-08 | [Future plans](future-plans.md) | note | . |
 | 2026-12-08 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-08 | [Documentation](README.md) | draft | . |
@@ -50,17 +58,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Performance pages](adviser-portal/adviser-portal-performance.md) | accepted | adviser-portal |
-| 2026-12-06 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Valuation of a day](adviser-portal/adviser-portal-valuation-of-a-day.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Visual language](adviser-portal/adviser-portal-visual-language.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal](adviser-portal/README.md) | review | adviser-portal |
-| 2026-12-06 | [API design](api-design.md) | accepted | . |
 | 2026-12-06 | [Customer Portal — Look](customer-portal/customer-portal-look.md) | accepted | customer-portal |
 | 2026-12-06 | [Customer Portal — Performance pages](customer-portal/customer-portal-performance.md) | accepted | customer-portal |
-| 2026-12-06 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2026-12-06 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
-| 2026-12-06 | [Database design](database-design.md) | draft | . |
-| 2026-12-06 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-06 | [Account closure](features/account-closure.md) | accepted | features |
 | 2026-12-06 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-06 | [Adjustment review](features/adjustment-review.md) | accepted | features |
@@ -73,7 +76,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Corporate actions](features/corporate-actions.md) | accepted | features |
 | 2026-12-06 | [Cross-currency trades](features/cross-currency-trades.md) | draft | features |
 | 2026-12-06 | [Custody modes](features/custody-modes.md) | accepted | features |
-| 2026-12-06 | [Customer performance](features/customer-performance.md) | accepted | features |
 | 2026-12-06 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
 | 2026-12-06 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-06 | [Caller numbers on External accounts](features/external-caller-numbers.md) | accepted | features |
@@ -84,14 +86,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Internal transfers](features/internal-transfers.md) | accepted | features |
 | 2026-12-06 | [Migration batches](features/migration-batches.md) | accepted | features |
 | 2026-12-06 | [Orders and settlement](features/orders.md) | accepted | features |
-| 2026-12-06 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-06 | [Period close](features/period-close.md) | accepted | features |
 | 2026-12-06 | [Posting](features/posting.md) | accepted | features |
 | 2026-12-06 | [Split / Bonus / Scrip](features/split.md) | accepted | features |
 | 2026-12-06 | [Trade fees](features/trade-fees.md) | accepted | features |
 | 2026-12-06 | [Transaction create routes](features/transaction-create-routes.md) | accepted | features |
 | 2026-12-06 | [Transaction source](features/transaction-source.md) | accepted | features |
-| 2026-12-06 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-06 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2026-12-06 | [Fix - Reversal order, cash decimal places and future bookedAt](fixes/ledger-write-guards.md) | accepted | fixes |
 | 2026-12-06 | [Fix - UTC instants on the wire, in storage and for business dates](fixes/utc-instants.md) | accepted | fixes |

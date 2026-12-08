@@ -3,7 +3,7 @@ title: Customer Portal
 status: accepted
 language: en
 created: 2026-11-02
-updated: 2026-12-06
+updated: 2026-12-08
 related:
   - README.md
   - ../adviser-portal/frontend-conventions.md
@@ -496,7 +496,7 @@ Page scope, field bindings and the Adviser's words: [adviser-portal-outside-date
 
 ### Performance Report
 
-Field rules: [performance-report](../features/performance-report.md) R9–R11, R38 (report `customer-performance`, `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`, manual only). No new BFF prefix: the existing `/reports` routes. The form reads nothing.
+Field rules: [performance-report](../features/performance-report.md) R9–R11, R38 (report `customer-performance`, `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`). No new BFF prefix: the existing `/reports` routes. The form reads nothing. Staff may schedule the report for a Customer ([report-schedule-period](../features/report-schedule-period.md), accepted 2026-12-08, not landed): a Customer has no schedule, and a scheduled run is in their History with its two dates like a run they asked for (C7).
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
@@ -567,3 +567,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-05 | [customer-portal-look](customer-portal-look.md) | Current slice and Routes, `/dashboard`: the net worth card and the tables. C2: no group label. C4: the tables of C79–C81. C13, C16: the columns of the accounts list. C14, C15: the two lines of the card. C22, C24, C32, C39: status badges with their tone. C23, C33, C55, C56: the amounts by `formatMoney`. C45: the chart under the card. C46: the key figure. Look (C68–C87). Still open: the value of a top holding is shown |
 | 2026-12-06 | [performance-report](../features/performance-report.md) | Reports page (field bindings): the period form. Performance Report (C88). Still open: three forms |
 | 2026-12-06 | [customer-portal-performance](customer-portal-performance.md) | Current slice, Routes: the return on the Dashboard and on the account page. API calls used by the portal: the two performance reads, and the valuations call of an account held elsewhere. Valuation history: the calls. C45: the performance read, four periods, "Your return". C47: the section "Value and return". C59: the sentence. Performance pages (C89–C98) |
+| 2026-12-08 | [report-schedule-period](../features/report-schedule-period.md) | Performance Report: staff may schedule the report; a Customer has no schedule and finds a scheduled run in their History. No page changes. Accepted, not landed |

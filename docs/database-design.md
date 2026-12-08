@@ -3,7 +3,7 @@ title: Database design
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-06
+updated: 2026-12-08
 related:
   - README.md
   - glossary.md
@@ -404,6 +404,7 @@ Beyond PK / unique constraints already listed:
 0071_advisory_fee_collection.sql            -- AdvisoryFeeCharges; the charge of an accrual and of a fee detail; the run's counts; type, source kind, fee kind and item kind checks widened
 0072_advisory_fee_at_closure.sql            -- AdvisoryFeeRuns.AccountId (trigger 2 only) and CK_AdvisoryFeeRuns_Trigger 0-2; AccountClosures.AdvisoryFeeCollected, AdvisoryFeeWaived + CHECKs
 0073_performance_report.sql                 -- report customer-performance (one Reports row, manual only); no table, column or index
+0074_performance_report_scheduled.sql       -- not written yet (accepted 2026-12-08): AllowedTriggers of customer-performance gains "scheduled" where the row still reads ["manual"]
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -854,6 +855,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-12-02 | `0071` | Advisory fee collection (§11.25): `AdvisoryFeeCharges`, the charge of an accrual and of a fee detail, the run's counts, the widened type, source kind, fee kind and reconciliation item kind checks ([features/advisory-fee-collection.md](features/advisory-fee-collection.md)) |
 | 2026-12-02 | `0072` | Advisory fee at account closure (§11.13, §11.25): `AdvisoryFeeRuns.AccountId` with the trigger `AccountClosure` (2); `AccountClosures.AdvisoryFeeCollected` and `AdvisoryFeeWaived` ([features/advisory-fee-at-closure.md](features/advisory-fee-at-closure.md)) |
 | 2026-12-06 | `0073` | Performance report (§14): the catalog row `customer-performance`; six demo grants ([features/performance-report.md](features/performance-report.md) §6) |
+| 2026-12-08 | `0074`, not written yet | A period in a report schedule (§14): `AllowedTriggers` of `customer-performance` becomes `["manual","scheduled"]` where it still reads `["manual"]`; `ReportSchedules.ParametersJson` may hold `period`. No table, column or index. Accepted, not landed; the number is the next free one when it is built ([features/report-schedule-period.md](features/report-schedule-period.md) §6) |
 
 ---
 
@@ -865,7 +867,7 @@ Script `0019_reports.sql`. Field rules: [features/reports.md](features/reports.m
 | --- | --- |
 | `Reports` | Platform catalog. No TenantId and no audit. `PublicId` unique, `Code` nvarchar(64) unique, `Name` nvarchar(200), `Function` nvarchar(500), `Scope` nvarchar(20) check `Customer` \| `Book` \| `Tenant` (`Tenant` from `0045`), `AllowedTriggers` nvarchar(200) JSON array, `IsActive` bit default 1. Seed `customer-transactions` (`8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11`) and `adviser-balances` (`5a9d3c70-2e84-4b1f-8c36-7f1e0a9d5b22`), both `["manual","scheduled"]`. `0045` adds `bank-reconciliation` (`3e7b9d14-6c2a-4f58-b0e1-9a4d2c7f8e33`, `Tenant`, `["manual","scheduled"]`) and `0062` adds `customer-fif` (`7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44`, `Customer`, `["manual"]`; [features/fif-report.md](features/fif-report.md) R1) and `0073` adds `customer-performance` (`2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`, `Customer`, `["manual"]`; [features/performance-report.md](features/performance-report.md) R6), and `0063` adds `customer-income-summary` (`4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55`, `Customer`, `["manual"]`; [features/income-summary.md](features/income-summary.md) R15), each when no row has the code. |
 | `TenantReports` | `TenantId` + `ReportId` unique. Presence = configured for that tenant. No auto-grant. No audit. Development / TestAppHost `TestSeed` and `webapi --seed-demo` grant the six seeded reports to the demo tenant. Idempotent on that pair. |
-| `ReportSchedules` | `PublicId` unique, `ReportId`, `TenantId`, `ParametersJson` nvarchar(max), `IsActive`, `Cron` nvarchar(100). Index `(TenantId, ReportId)`. RowVersion + audit. |
+| `ReportSchedules` | `PublicId` unique, `ReportId`, `TenantId`, `ParametersJson` nvarchar(max), `IsActive`, `Cron` nvarchar(100). Index `(TenantId, ReportId)`. RowVersion + audit. `ParametersJson` may name a schedule period in `period`; the execution of a run holds dates ([features/report-schedule-period.md](features/report-schedule-period.md), accepted 2026-12-08, not landed). |
 | `ReportExecutions` | `PublicId` unique, `ReportId`, `ScheduleId` nullable, `TenantId`, `TriggerKind` nvarchar(20) check `Manual` \| `Scheduled` \| `Event`, `Status` nvarchar(20) check `Queued` \| `Running` \| `Succeeded` \| `Failed`, `ParametersJson` nvarchar(max), `AsOf` nullable, `TriggeredByUserId` nullable, `ResultStorageKey` nvarchar(500) nullable, `ErrorMessage` nvarchar(2000) nullable. Index `(TenantId, ReportId)`. RowVersion + audit. FKs do not cascade. |
 
 `ResultStorageKey` is the relative file key `{tenantPublicId}/{executionPublicId}.pdf`. PDF bytes live on the Aspire-mounted volume shared by `worker` and `webapi`, not in SQL.

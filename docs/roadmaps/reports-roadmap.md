@@ -13,6 +13,7 @@ related:
   - fif-roadmap.md
   - custodial-roadmap.md
   - ../features/reports.md
+  - ../features/report-schedule-period.md
   - ../features/performance-report.md
   - ../features/customer-performance.md
   - ../features/account-performance.md
@@ -56,7 +57,7 @@ How to use this document:
 - It is a `note`, not a build contract. Each item in §6 needs its own discussion and Feature Spec before any work starts. Do not create tables, routes, catalog rows or handlers from this file.
 - Names in this file are working names. They become glossary terms only when a spec adopts them. Two need care: "statement" already means a bank statement in the glossary (Bank statement line, Statement balance), so this plan always says **Customer statement**; "contract note" already means the broker's reference on a fill (Execution detail), so the platform's own document is a **trade confirmation**.
 - The rules in §2 are a summary for planning, read on 2026-12-08 from the guidance in §11, not from the regulations. Each spec reads its rules again from the primary source and cites it. This file settles no rule, and no report of this plan claims to meet a regulation until its spec has read it.
-- The answers in §8 are recommendations. None is confirmed. The first spec that needs one writes it as a rule and may refine it.
+- The answers in §8 are recommendations. One is confirmed: Q1, by the spec of RP1 (2026-12-08). The first spec that needs another writes it as a rule and may refine it.
 - The order in §9 is a recommendation. When an item gets a spec, or lands, update its row in §9.
 
 ---
@@ -106,7 +107,7 @@ What the plan has to add or work around. Each has a question in §8:
 
 | Gap | Effect | Question |
 | --- | --- | --- |
-| A schedule stores fixed parameters. A period ("the last quarter") cannot be named, so a scheduled report can only be a report of now | No Customer statement, performance report or fee report can run by itself | RP1, Q1 |
+| A schedule stores fixed parameters. A period ("the last quarter") cannot be named, so a scheduled report can only be a report of now | No Customer statement, performance report or fee report can run by itself. Closed by the spec of RP1, [features/report-schedule-period.md](../features/report-schedule-period.md) (accepted 2026-12-08, not landed) | RP1, Q1 |
 | A schedule names one Customer | A firm with 500 Customers would keep 500 schedules to send statements | RP3, Q6 |
 | No code makes an execution from an event. The catalog accepts the trigger `event` and reports §2 lists an "event enqueue hook" in scope, but an execution is created in two places only, the request (`Manual`) and the recurring job (`Scheduled`) | A trade confirmation needs the hook built. reports.md and the code disagree on this point; it is reported here and not fixed | RP4, Q8 |
 | A Tenant has a name and nothing else a letterhead needs | A document for a Customer cannot say who the firm is, where it is or whom to ask | Q4 |
@@ -239,6 +240,7 @@ RP1 to RP7 have an order (§9). RP8 to RP12 are candidates: each is worth a repo
 - **Depends on:** nothing.
 - **Also decide:** Q1; what a schedule does when it fires before its period can be read (the last final day is two days back: recommended, the execution fails with the reason, and the form proposes a day of the month from the 3rd on); whether `adviser-balances` takes "the last day of the last month" as its `date` (valuation-history "Still open"); whether a tax year is a relative period for the two tax reports (recommended: no, they stay manual).
 - **Amends:** reports (R13, §7.1, §8.1), valuation-history (R20, "Still open"), performance-report (R8), adviser-portal-reports, customer-portal.
+- **Spec:** [features/report-schedule-period.md](../features/report-schedule-period.md), accepted 2026-12-08, not landed. What it decided beyond the lines above: the period is the latest whole calendar period before the day the job runs, not before the last final day; `period` is a parameter of a schedule only; `adviser-balances` takes it as the end of the period's last day; the two tax reports stay manual; a run that comes before its period can be read is a `Failed` execution, and a refusal at the job stores its own message; `to` of the Customer Transactions Report becomes its last day. The Customer Portal has no schedule form, so only the Adviser Portal changes.
 
 ### RP2. The Customer statement
 
@@ -325,11 +327,11 @@ Not in the order. Each needs its own discussion before it gets a number in §9.
 
 ## 8. Questions and recommendations
 
-None is confirmed.
+Q1 is confirmed. No other is.
 
 | # | Question | Recommendation | Decided in |
 | --- | --- | --- | --- |
-| Q1 | How does a schedule name a period? | A named period in the parameters (`period`: `LastMonth`, `LastQuarter`, `LastHalfYear`, `LastYear`), calendar periods in UTC, turned into `from` and `to` when the job fires. The execution keeps the two dates, so its figures do not depend on when it is read again. Not a second cron, and not an offset in days | RP1 |
+| Q1 | How does a schedule name a period? Confirmed 2026-12-08 ([features/report-schedule-period.md](../features/report-schedule-period.md) R3–R7, R17) | A named period in the parameters (`period`: `LastMonth`, `LastQuarter`, `LastHalfYear`, `LastYear`), calendar periods in UTC, turned into `from` and `to` when the job fires. The execution keeps the two dates, so its figures do not depend on when it is read again. Not a second cron, and not an offset in days | RP1 |
 | Q2 | What period does a Customer statement cover, and how is it cut? | Any period of days up to the last day the Customer is valued for, as the performance read takes it. The schedule offers a quarter first and a half year. Days are UTC days and the page says so (P8). A cut in New Zealand time would need valuations cut the same way | RP2 |
 | Q3 | Do External accounts appear on a Customer statement? | Not in its figures. A sentence names how many accounts are held elsewhere and that they are not part of the statement. A later version may list their stored valuation when the last day is a closed day | RP2 |
 | Q4 | Where do the firm's details on a Customer document come from? | A small set on the Tenant, written by a SystemAdmin with the tenant configuration: the name to print, an address, a contact line and one free line (for a registration number). Built with RP2 and read by every Customer document after it ("Once, not twice"). No logo in the first version | RP2 |
@@ -353,7 +355,7 @@ Each step depends only on earlier steps.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
-| 1 | RP1 a period in a report schedule | "A relative date in a report schedule" (valuation-history "Still open"); "A scheduled performance report" (performance-roadmap §7) | [features/report-schedule-period.md](../features/report-schedule-period.md) | spec in review (2026-12-08) |
+| 1 | RP1 a period in a report schedule | "A relative date in a report schedule" (valuation-history "Still open"); "A scheduled performance report" (performance-roadmap §7) | [features/report-schedule-period.md](../features/report-schedule-period.md) | accepted 2026-12-08, not landed |
 | 2 | RP2 the Customer statement | "Content-type reports: what a client statement must contain" (future-plans §10); "Regulations 210 and 211 were not read" (performance-report §11), if its spec reads them | — | not started |
 | 3 | RP3 a statement for every Customer | — | — | not started |
 | 4 | RP4 the trade confirmation | "Event-triggered executions" (adviser-portal-reports "Still open"); "Concrete event bindings" (reports §2 Out) | — | not started |

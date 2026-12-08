@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-06
+updated: 2026-12-08
 related:
   - README.md
   - glossary.md
@@ -918,7 +918,8 @@ Field rules: [features/reports.md](features/reports.md). Not landed.
 | --- | --- | --- |
 | `Report` | Entity (platform catalog) | No TenantId. PublicId + stable Code. Name, Function, Scope (`Customer` \| `Book` \| `Tenant`, nvarchar; `Tenant` from [features/bank-reconciliation.md](features/bank-reconciliation.md)), AllowedTriggers (nvarchar), IsActive. |
 | `TenantReport` | Entity | Grant. TenantId + ReportId. Presence of the row configures the report for that tenant. |
-| `ReportSchedule` | Entity | Recurring definition. ReportId + TenantId + ParametersJson. IsActive. Cron. |
+| `ReportSchedule` | Entity | Recurring definition. ReportId + TenantId + ParametersJson. IsActive. Cron. ParametersJson may name a `SchedulePeriod` in `period` in place of dates. |
+| `SchedulePeriod`, `SchedulePeriods` | Enum, static | `LastMonth`, `LastQuarter`, `LastHalfYear`, `LastYear`. `SchedulePeriods.Resolve(period, runDay)` → the first and the last day of the latest whole calendar period that ended before `runDay`; quarters start on 1 January, 1 April, 1 July and 1 October, half years on 1 January and 1 July. UTC days. Reads no clock and no store ([features/report-schedule-period.md](features/report-schedule-period.md) R3–R7; accepted 2026-12-08, not landed). |
 | `ReportExecution` | Entity | One run. ReportId, optional ScheduleId, TriggerKind, Status, ParametersJson, AsOf (nullable), TriggeredByUserId, ResultStorageKey, ErrorMessage. |
 
 Invariants:
@@ -930,6 +931,7 @@ Invariants:
 - Scope selects the policy pair (`reports.customer.*`, `reports.book.*` or `reports.tenant.*`).
 - AllowedTriggers gates manual / scheduled / event.
 - A schedule and an execution each reference exactly one Report.
+- An execution holds dates and never a schedule period: the recurring job turns the period of its schedule into the dates of that run ([features/report-schedule-period.md](features/report-schedule-period.md) R17, R18; accepted 2026-12-08, not landed).
 - ParametersJson is a bound snapshot (max 8 KB, known fields only).
 - ResultStorageKey is a relative key (`{tenantPublicId}/{executionPublicId}.pdf`) or null. Absolute paths are not stored.
 - Adviser Balances `asOf` is server-set when the execution is created. Not a client field. The FIF Report and the Tax Year Income Summary have no `asOf`.
@@ -956,3 +958,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-05 | Performance of an account (§8.30): `LegEffects`, `AccountReturn`, `MoneyWeightedRate` and their values ([features/account-performance.md](features/account-performance.md)) |
 | 2026-12-05 | Performance of a Customer (§8.30, §8.22): `LegEffect.Internal`, `LegEffects.ForCustomer`, `FxFold.ValueOf`; `AccountReturn.Compute` on folded inputs ([features/customer-performance.md](features/customer-performance.md)) |
 | 2026-12-06 | The months of a period and the contributed value of a day (§8.30): `ReturnMonth`, `ReturnMonths.Of`, `AccountReturn.Months`, `ReturnDayResult.Contributed`. No entity or event ([features/performance-report.md](features/performance-report.md)) |
+| 2026-12-08 | A period in a report schedule (§11): `SchedulePeriod`, `SchedulePeriods.Resolve`; an execution holds dates only. Accepted, not landed. No entity or event ([features/report-schedule-period.md](features/report-schedule-period.md)) |

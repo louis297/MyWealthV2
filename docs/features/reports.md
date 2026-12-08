@@ -23,6 +23,7 @@ related:
   - fif-report.md
   - income-summary.md
   - performance-report.md
+  - report-schedule-period.md
 ---
 
 # Reports
@@ -36,7 +37,9 @@ First phase ships two reports and both UI entry points:
 
 Both support manual trigger and editable recurring schedules in the first phase. Event plumbing is present; concrete events are not locked.
 
-Later slices add a third and a fourth report: the **Bank Reconciliation Report** (`Tenant` scope, [bank-reconciliation.md](bank-reconciliation.md)) and the **FIF Report** (`Customer` scope, manual only, [fif-report.md](fif-report.md)), the FIF figures of one Customer for one New Zealand tax year, surfaced on the Customer page and on the Customer Portal's Reports page. A fifth, the **Tax Year Income Summary** (`Customer` scope, manual only, [income-summary.md](income-summary.md)), lists the dividends and interest of one Customer for one tax year, in NZD, with the tax taken, through the same two entry points. A sixth, the **Performance Report** (`Customer` scope, manual only, [performance-report.md](performance-report.md)), prints the returns of one Customer over a period of days, with charts, through the same two entry points. It is the first report that draws a chart.
+Later slices add a third and a fourth report: the **Bank Reconciliation Report** (`Tenant` scope, [bank-reconciliation.md](bank-reconciliation.md)) and the **FIF Report** (`Customer` scope, manual only, [fif-report.md](fif-report.md)), the FIF figures of one Customer for one New Zealand tax year, surfaced on the Customer page and on the Customer Portal's Reports page. A fifth, the **Tax Year Income Summary** (`Customer` scope, manual only, [income-summary.md](income-summary.md)), lists the dividends and interest of one Customer for one tax year, in NZD, with the tax taken, through the same two entry points. A sixth, the **Performance Report** (`Customer` scope, [performance-report.md](performance-report.md)), prints the returns of one Customer over a period of days, with charts, through the same two entry points. It is the first report that draws a chart.
+
+A schedule may name a **schedule period** in place of dates, the last month, quarter, half year or year, which becomes two dates on each execution ([report-schedule-period.md](report-schedule-period.md); accepted 2026-12-08, not landed). With it the Performance Report can be scheduled.
 
 **Status is `accepted`.** Implementation follows this file.
 
@@ -67,7 +70,7 @@ A shared request pipeline checks the coarse policy, the tenant grant, and allowe
 - Catalog IsActive write: SystemAdmin may set `Reports.IsActive`. Setting it to false cascades a revoke of every `TenantReports` row for that report (Hangfire recurring jobs removed; schedule and execution rows stay). Setting it back to true does not restore any grants. The report then reappears on each tenant grant list as not granted.
 - Platform catalog read: `GET /reports/catalog` (`tenants.manage`) returns every catalog row, including inactive. It is not `GET /reports`.
 - Catalog AllowedTriggers write: SystemAdmin may set `Reports.AllowedTriggers`. Removing `"scheduled"` disables every existing schedule for that report (sets `ReportSchedule.IsActive` false and removes the Hangfire job) but leaves the rows and does not revoke grants. Adding `"scheduled"` does not re-enable those schedules.
-- `ReportSchedule`: must name `ReportId`; carries the parameters the report requires; editable (cron, active flag).
+- `ReportSchedule`: must name `ReportId`; carries the parameters the report requires, which may name a schedule period in place of dates ([report-schedule-period.md](report-schedule-period.md) R3, R10); editable (cron, active flag).
 - `ReportExecution`: one run (manual, scheduled, or event).
 - Shared pipeline: policy → grant → allowed trigger → report-specific parameter + scope checks → persist → enqueue.
 - Manual trigger and editable recurring schedules for both reports.
@@ -88,7 +91,7 @@ A shared request pipeline checks the coarse policy, the tenant grant, and allowe
 **Out**
 
 - Per-report policies finer than the scope pairs (customer / book / tenant).
-- Historical as-of snapshots. The Adviser Balances Report for the end of a past day (`date`) is [valuation-history.md](valuation-history.md) R16–R20; a relative date in a schedule stays out.
+- Historical as-of snapshots. The Adviser Balances Report for the end of a past day (`date`) is [valuation-history.md](valuation-history.md) R16–R20; a relative date in a schedule is the schedule period of [report-schedule-period.md](report-schedule-period.md).
 - FX fold.
 - Live vendor prices.
 - Email delivery of results.
@@ -128,8 +131,8 @@ Note: the Customer's client is the Customer Portal (client `customer-portal`). T
 | R10 | All trigger paths for a given report call the same generation service. |
 | R11 | A schedule change updates the Hangfire recurring job before the next fire. |
 | R12 | Only succeeded executions expose a download. |
-| R13 | Customer Transactions Report: `customerId` + `from` + `to` required; `includeClosedAccounts` defaults false; reversals marked and placed next to the original. |
-| R14 | Adviser Balances Report: server sets `asOf` at job creation; zero-balance accounts omitted; holdings with quantity ≤ 0 omitted; `includeClosedAccounts` defaults false; subtotals required; Adviser may omit `adviserId`, other roles may not. An optional `date` (manual requests only) makes it the report of the end of that past day ([valuation-history.md](valuation-history.md) R16–R20). |
+| R13 | Customer Transactions Report: `customerId` + `from` + `to` required; `includeClosedAccounts` defaults false; reversals marked and placed next to the original. `to` is the last day of the report. A schedule may send `period` in place of `from` and `to`, and a request may not ([report-schedule-period.md](report-schedule-period.md) R8, R11, R12; accepted 2026-12-08, not landed). |
+| R14 | Adviser Balances Report: server sets `asOf` at job creation; zero-balance accounts omitted; holdings with quantity ≤ 0 omitted; `includeClosedAccounts` defaults false; subtotals required; Adviser may omit `adviserId`, other roles may not. An optional `date` (manual requests only) makes it the report of the end of that past day ([valuation-history.md](valuation-history.md) R16–R20). A schedule may send `period`: each run is then the report of the end of the last day of that period ([report-schedule-period.md](report-schedule-period.md) R15; accepted 2026-12-08, not landed). |
 | R15 | Catalog `IsActive` may be written by SystemAdmin (`tenants.manage`). Transition to false revokes every `TenantReports` row for that report (Hangfire jobs removed; `ReportSchedule` and `ReportExecution` rows stay; schedule `IsActive` is unchanged). Transition to true restores no grants. |
 | R16 | Catalog `AllowedTriggers` may be written by SystemAdmin (`tenants.manage`). Removing `"scheduled"` disables every existing schedule for that report (IsActive false + Hangfire RemoveIfExists) but leaves the rows and does not revoke grants. Adding `"scheduled"` does not re-enable those schedules. |
 | R17 | `GET /tenants/{tenantId}/reports` returns active catalog rows only. Granting a platform-inactive report is 404 and inserts no row. `GET /reports/catalog` returns every catalog row, including inactive, and has no `granted` field. |
@@ -185,7 +188,7 @@ These are ordinary `nvarchar` columns on `Reports`, not extra tables and not int
 
 - `Scope`: `"Customer"`, `"Book"` or `"Tenant"` (`CK_Reports_Scope`; `Tenant` from script `0045`). Selects which policy pair applies (`reports.customer.*`, `reports.book.*` or `reports.tenant.*`) and which parameter set the generator expects. A `Tenant` report runs across the whole Tenant.
 - `AllowedTriggers`: which of manual / scheduled / event this report accepts. Stored as a JSON array, for example `["manual","scheduled"]`. The pipeline rejects a trigger the report does not allow.
-- Seeded codes: `customer-transactions` (PublicId `8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11`, scope `Customer`), `adviser-balances` (PublicId `5a9d3c70-2e84-4b1f-8c36-7f1e0a9d5b22`, scope `Book`) `bank-reconciliation` (PublicId `3e7b9d14-6c2a-4f58-b0e1-9a4d2c7f8e33`, scope `Tenant`), `customer-fif` (PublicId `7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44`, scope `Customer`, script `0062`), `customer-income-summary` (PublicId `4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55`, scope `Customer`, script `0063`) and `customer-performance` (PublicId `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`, scope `Customer`, script `0073`). The first three allow `manual` and `scheduled`; `customer-fif`, `customer-income-summary` and `customer-performance` allow `manual` only ([fif-report.md](fif-report.md) R4, [income-summary.md](income-summary.md) R17, [performance-report.md](performance-report.md) R8).
+- Seeded codes: `customer-transactions` (PublicId `8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11`, scope `Customer`), `adviser-balances` (PublicId `5a9d3c70-2e84-4b1f-8c36-7f1e0a9d5b22`, scope `Book`) `bank-reconciliation` (PublicId `3e7b9d14-6c2a-4f58-b0e1-9a4d2c7f8e33`, scope `Tenant`), `customer-fif` (PublicId `7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44`, scope `Customer`, script `0062`), `customer-income-summary` (PublicId `4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55`, scope `Customer`, script `0063`) and `customer-performance` (PublicId `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`, scope `Customer`, script `0073`). The first three allow `manual` and `scheduled`; `customer-fif` and `customer-income-summary` allow `manual` only ([fif-report.md](fif-report.md) R4, [income-summary.md](income-summary.md) R17). `customer-performance` was seeded with `manual` only; a script adds `scheduled` to a row that still reads `["manual"]` ([report-schedule-period.md](report-schedule-period.md) R13, §6; accepted 2026-12-08, not landed).
 - Grants: `webapi --seed-demo` and `TestSeed` grant the six reports to the demo tenant; `--seed-demo` does it in any environment, does not grant a platform-inactive report, and is idempotent on `(TenantId, ReportId)` ([demo-tenant-seed.md](demo-tenant-seed.md)). Other tenants are not auto-granted.
 
 No separate lookup table in this phase.
@@ -255,14 +258,16 @@ Manual request and schedule create both use:
 
 `parameters` is a free-form JSON object. Its contents are defined by the report:
 
-- Customer Transactions Report: `{ "customerId": "uuid", "from": "2026-01-01", "to": "2026-03-31", "includeClosedAccounts": false }`
-- Adviser Balances Report: `{ "adviserId": "uuid", "includeClosedAccounts": false }` (Adviser may omit `adviserId`), or with `"date": "2026-03-11"` for the end of a past day on a manual request ([valuation-history.md](valuation-history.md) R16). The snapshot keeps `date` only when it was sent
+- Customer Transactions Report: `{ "customerId": "uuid", "from": "2026-01-01", "to": "2026-03-31", "includeClosedAccounts": false }`. A schedule may send `"period": "LastMonth"` in place of `from` and `to` ([report-schedule-period.md](report-schedule-period.md) R11)
+- Adviser Balances Report: `{ "adviserId": "uuid", "includeClosedAccounts": false }` (Adviser may omit `adviserId`), or with `"date": "2026-03-11"` for the end of a past day on a manual request ([valuation-history.md](valuation-history.md) R16). The snapshot keeps `date` only when it was sent. A schedule may send `"period"` for the end of the last day of a schedule period ([report-schedule-period.md](report-schedule-period.md) R15)
 - Bank Reconciliation Report: `{ "clientMoneyAccountId": "uuid", "reconciliationId": "uuid" }` (`reconciliationId` optional; [bank-reconciliation.md](bank-reconciliation.md) R22–R25)
 - FIF Report: `{ "customerId": "uuid", "taxYear": 2026 }`, both required; `taxYear` a JSON whole number of a tax year that can be reported ([fif-report.md](fif-report.md) R6, R7). No `asOf`
 - Tax Year Income Summary: `{ "customerId": "uuid", "taxYear": 2026 }`, with the checks of the FIF Report ([income-summary.md](income-summary.md) R18). No `asOf`
-- Performance Report: `{ "customerId": "uuid", "from": "2026-01-01", "to": "2026-03-31" }`, `from` and `to` optional days; a period that cannot be read is refused at the request ([performance-report.md](performance-report.md) R9–R11). The snapshot keeps a date only when it was sent. No `asOf`
+- Performance Report: `{ "customerId": "uuid", "from": "2026-01-01", "to": "2026-03-31" }`, `from` and `to` optional days; a period that cannot be read is refused at the request ([performance-report.md](performance-report.md) R9–R11). The snapshot keeps a date only when it was sent. No `asOf`. A schedule takes `{ "customerId": "uuid", "period": "LastQuarter" }` and no date ([report-schedule-period.md](report-schedule-period.md) R14)
 
 Schedule create adds `cron` and `isActive` beside `parameters`, not inside it.
+
+`period` is a schedule period: `LastMonth`, `LastQuarter`, `LastHalfYear` or `LastYear`, the latest whole calendar period of UTC days that ended before the day the schedule runs. It is a parameter of a schedule only, for the three reports above; on a request it is a 400. When the recurring job fires, the report's schedule side turns it into the dates of the execution, whose snapshot has the shape of a request and no `period` ([report-schedule-period.md](report-schedule-period.md) R3–R10, R17; accepted 2026-12-08, not landed).
 
 **Registry.** At startup each concrete report registers two parts against the stable code of its catalog row. The request side runs on `webapi` and the generator runs on `worker`:
 
@@ -273,7 +278,7 @@ Code → IReportRequests   (webapi)
     BindScheduleAsync(parameters, existing, caller) → parameter snapshot of a schedule on create or update
     EnsureScheduleInScopeAsync(schedule, caller)    → a 404 out of scope, before disable
     IsScheduleVisible(parameters, caller, …)        → whether the schedule list shows it
-    PrepareScheduledRunAsync(parameters, tenantId)  → the run (+ asOf), or none when the subject is gone (worker)
+    PrepareScheduledRunAsync(parameters, tenantId)  → the run: the parameter snapshot of its execution (+ asOf), or none when the subject is gone (worker)
 Code → IReportGenerator  (worker)
   GenerateAsync(execution)                  → the result
 ```
@@ -287,9 +292,9 @@ Shared pipeline:
 3. Resolve the report's `IReportRequests` (a schedule: `IScheduledReportRequests`) from the registry. No entry is a 404.
 4. Bind the parameters and check the caller's scope.
 5. Persist `ReportSchedule` or `ReportExecution` with the parameter snapshot (JSON).
-6. A manual request enqueues Hangfire `ReportJob.Execute(executionId)`. Schedule create and update call `AddOrUpdate` with recurring job id = the schedule PublicId, including when `isActive` is false. Disable sets `IsActive` false and calls `RemoveIfExists`. Revoking a tenant grant calls `RemoveIfExists` for that tenant’s schedules of that report and leaves the rows. When the recurring job fires, it inserts a `ReportExecution` with `TriggerKind` Scheduled and enqueues the same `ReportJob.Execute(executionId)` path.
+6. A manual request enqueues Hangfire `ReportJob.Execute(executionId)`. Schedule create and update call `AddOrUpdate` with recurring job id = the schedule PublicId, including when `isActive` is false. Disable sets `IsActive` false and calls `RemoveIfExists`. Revoking a tenant grant calls `RemoveIfExists` for that tenant’s schedules of that report and leaves the rows. When the recurring job fires, it inserts a `ReportExecution` with `TriggerKind` Scheduled and enqueues the same `ReportJob.Execute(executionId)` path. The execution stores the parameter snapshot that the report's schedule side gives the job: the schedule's parameters as they are, or, for a schedule with a schedule period, the dates of that run ([report-schedule-period.md](report-schedule-period.md) R2, R17; accepted 2026-12-08, not landed; until it lands the job copies the schedule's parameters).
 
-The Hangfire job loads the execution, resolves the report's generator by its code, and calls it with the stored parameters. Adding a report means a folder with its request side and its generator, their registration in `AddReports`, and a catalog row. The shared endpoint and the Hangfire entry point do not change.
+The Hangfire job loads the execution, resolves the report's generator by its code, and calls it with the stored parameters. When the generator ends with a refusal, a validation failure, the execution's `ErrorMessage` is the messages of that refusal ([report-schedule-period.md](report-schedule-period.md) R24; accepted 2026-12-08, not landed; until it lands the stored text is `One or more validation failures have occurred.`). Adding a report means a folder with its request side and its generator, their registration in `AddReports`, and a catalog row. The shared endpoint and the Hangfire entry point do not change.
 
 First phase may hard-code the two parameter forms in the Adviser Portal. A parameter schema on the catalog (for dynamic forms) is out of this slice.
 
@@ -366,6 +371,8 @@ Adviser Balances (manual request):
 }
 ```
 
+A schedule of the same report with a schedule period sends `"period": "LastMonth"` in place of `from` and `to`, with a cron that fits it, for example `0 9 3 * *` ([report-schedule-period.md](report-schedule-period.md) §8.1).
+
 Manual request omits `cron` / `isActive`. A schedule create or update requires both, beside `parameters`. `cron` is a 5-field expression, at most 100 characters. `isActive` is a boolean. PUT also sends `rowVersion` from the list item; a missing token is 400 and a stale token is 409. Disable sends no body.
 
 `GET /reports/schedules` returns an array. Optional `scope` is `Customer` or `Book`, same rule as `GET /reports`. Each item is:
@@ -382,7 +389,7 @@ Manual request omits `cron` / `isActive`. A schedule create or update requires b
 }
 ```
 
-`parameters` is the stored snapshot object. `reportName` is the `Name` of the report as stored at the read, whether or not the report is still active or granted to the tenant ([names-not-ids](../fixes/names-not-ids.md) S3); the same holds for `reportName` on an execution. Active and disabled schedules are both listed. There is no DELETE. Optional `customerId` keeps the schedules whose `parameters.customerId` is that Customer, inside what the caller can see; an id the caller cannot see gives an empty list, and a value that is not a GUID is 400 (R18).
+`parameters` is the stored snapshot object; it has `period` when the schedule names a schedule period ([report-schedule-period.md](report-schedule-period.md) R10). `reportName` is the `Name` of the report as stored at the read, whether or not the report is still active or granted to the tenant ([names-not-ids](../fixes/names-not-ids.md) S3); the same holds for `reportName` on an execution. Active and disabled schedules are both listed. There is no DELETE. Optional `customerId` keeps the schedules whose `parameters.customerId` is that Customer, inside what the caller can see; an id the caller cannot see gives an empty list, and a value that is not a GUID is 400 (R18).
 
 `GET /reports/executions` returns `{ items, page, pageSize, totalCount }`. `page` defaults to 1. `pageSize` defaults to 20 and the maximum is 100. A `page` or `pageSize` outside 1..100 is 400. Optional `scope` is `Customer` or `Book`, the same rule as `GET /reports`. Optional `reportId` filters to one report after the caller scope filter; `totalCount` counts the filtered set. Optional `customerId` keeps the executions whose snapshot `customerId` is that Customer, after the caller scope filter and before paging; an id the caller cannot see gives an empty list, and a value that is not a GUID is 400 (R18). Sort is `created` descending, then id descending. A page past the end returns an empty `items` array and the same `totalCount`. Revoking a grant leaves the execution rows on this list.
 
@@ -428,11 +435,12 @@ Parameters:
 | `customerId` | yes | PublicId |
 | `from` | yes | Date. No “all history” option. No max span in this phase |
 | `to` | yes | Date |
+| `period` | a schedule only | In place of `from` and `to`: a schedule period ([report-schedule-period.md](report-schedule-period.md) R11). On a request → 400 `period` |
 | `includeClosedAccounts` | no | Default `false`. When false, transactions on Closed accounts are omitted |
 
 Rules:
 
-- Filter on `bookedAt`: `from` ≤ `bookedAt` < `to` (`from` and `to` are UTC days, [utc-instants](../fixes/utc-instants.md)).
+- Filter on `bookedAt`: a Transaction is listed when the UTC date of its `bookedAt` is on or after `from` and on or before `to`, so `to` is the last day of the report and `from` equal to `to` is one day (`from` and `to` are UTC days, [utc-instants](../fixes/utc-instants.md); [report-schedule-period.md](report-schedule-period.md) R12, accepted 2026-12-08, not landed). Until it lands the report ends at 00:00 UTC of `to` and leaves that day out.
 - Include all transaction types in range. A `Fee` Transaction of the advisory fee run prints like any type: its Fee column is the `Fee` leg ([advisory-fee-collection.md](advisory-fee-collection.md) R32).
 - Reversals are marked (type or flag) and listed immediately after their original transaction.
 - One row per leg account of the Customer: a transaction appears in each of the Customer's accounts it books into, with that account's cash and security legs. The closed-account filter and the reversal-after-original ordering apply per account row (leg-accounts R20).
@@ -454,6 +462,7 @@ Parameters:
 | `adviserId` | Adviser: no (defaults to self). TenantAdmin / SystemAdmin: yes | Omit → 400 for non-Adviser |
 | `includeClosedAccounts` | no | Default `false`. `true` with `date` → 400 `includeClosedAccounts` |
 | `date` | no | `yyyy-MM-dd`, up to the last final day (today minus two days, UTC). Manual requests only: refused on a schedule (400 `date`). Not set: the report of now ([valuation-history.md](valuation-history.md) R16–R20) |
+| `period` | no | A schedule only: a schedule period, reported as the end of its last day. With `includeClosedAccounts` `true` → 400 `includeClosedAccounts`. On a request → 400 `period` ([report-schedule-period.md](report-schedule-period.md) R15) |
 
 Rules:
 
@@ -482,7 +491,7 @@ Scope: `Customer`, manual only. Parameters `{ customerId, taxYear }`. It prints 
 
 ### 9.2d Performance Report
 
-Scope: `Customer`, manual only. Parameters `{ customerId, from?, to? }`. It prints the performance of one Customer over a period of days as read once ([customer-performance.md](customer-performance.md)): the time-weighted and the money-weighted return of the Custodial accounts together, after and before the advisory fee, the amounts, the return of each month, the return of each account, every external flow, the fees, every exchange rate used and every day, with three charts on its first page, A4 landscape, with a footer on every page. A return that has no figure is printed as not available with its reason, and the execution still succeeds. Field rules, sections, words and the measures of the charts: [performance-report.md](performance-report.md) §4.
+Scope: `Customer`, manual and scheduled. Parameters `{ customerId, from?, to? }`; a schedule sends `{ customerId, period }` ([report-schedule-period.md](report-schedule-period.md) R13, R14; accepted 2026-12-08, not landed). It prints the performance of one Customer over a period of days as read once ([customer-performance.md](customer-performance.md)): the time-weighted and the money-weighted return of the Custodial accounts together, after and before the advisory fee, the amounts, the return of each month, the return of each account, every external flow, the fees, every exchange rate used and every day, with three charts on its first page, A4 landscape, with a footer on every page. A return that has no figure is printed as not available with its reason, and the execution still succeeds. Field rules, sections, words and the measures of the charts: [performance-report.md](performance-report.md) §4.
 
 ### 9.3 PDF
 
@@ -556,7 +565,8 @@ No new ADR beyond [0017](../adr/0017-background-worker.md).
 | asOf | Server-set on Adviser Balances when the execution is created. Not a client parameter |
 | Schedules | Multiple active schedules allowed. Disable only (no hard delete). Recurring job id = Schedule.PublicId |
 | Errors | Bad parameters 400. Unknown report / not granted / out of scope 404. Policy fail 403 |
-| Triggers in phase | Manual + scheduled for the first three; manual only for the FIF Report, the Tax Year Income Summary and the Performance Report; event plumbing only |
+| Triggers in phase | Manual + scheduled for the first three and, by [report-schedule-period.md](report-schedule-period.md), for the Performance Report; manual only for the FIF Report and the Tax Year Income Summary; event plumbing only |
+| Schedule period | A schedule may name `LastMonth`, `LastQuarter`, `LastHalfYear` or `LastYear` in `parameters.period`; the execution holds dates only ([report-schedule-period.md](report-schedule-period.md)) |
 | UI | Customer page section + Reports tab |
 
 Still open:
@@ -597,3 +607,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-05 | [../adviser-portal/adviser-portal-chart-look.md](../adviser-portal/adviser-portal-chart-look.md) | §9.3: a report that draws a chart uses one builder, `ReportChart`, and the rules of the chart look; its own spec sets the measures |
 | 2026-12-06 | [performance-report.md](performance-report.md) | Intro, §6, §6.1, §7.1, §9.2d, §9.3, §10, §12: a sixth report `customer-performance`, scope `Customer`, manual only, script `0073`, six demo grants; the first report that draws a chart, with `ReportChart` and its measures; the period form |
 | 2026-12-08 | [../architecture.md](../architecture.md) | §7.1, §12: the registry as built. Each report has a request side, `IReportRequests`, on `webapi` and a generator on `worker`, by catalog code; a report that can be scheduled also has `IScheduledReportRequests`. The pipeline, the schedule commands, the schedule list and the recurring job resolve them and do not branch on a report code |
+| 2026-12-08 | [report-schedule-period.md](report-schedule-period.md) | Intro, §2, R13, R14, §6.1, §7.1, §8.1, §9.1, §9.2, §9.2d, §12: a schedule period in `parameters.period` of a schedule; the run stores the snapshot of its report; `to` of the Customer Transactions Report is its last day; the Performance Report can be scheduled; a refusal at the job stores its messages. Accepted, not landed |

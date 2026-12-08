@@ -3,7 +3,7 @@ title: Adviser Portal — Reports
 status: accepted
 language: en
 created: 2026-10-14
-updated: 2026-12-06
+updated: 2026-12-08
 related:
   - adviser-portal.md
   - adviser-portal-dashboard.md
@@ -19,6 +19,7 @@ related:
   - ../features/fif-report.md
   - ../features/income-summary.md
   - ../features/performance-report.md
+  - ../features/report-schedule-period.md
 ---
 
 # Adviser Portal — Reports
@@ -42,7 +43,8 @@ Backend prerequisites (landed):
   - Bank reconciliation: `3e7b9d14-6c2a-4f58-b0e1-9a4d2c7f8e33` (code `bank-reconciliation`, scope `Tenant`).
   - FIF Report: `7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44` (code `customer-fif`, scope `Customer`, manual only).
   - Tax Year Income Summary: `4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55` (code `customer-income-summary`, scope `Customer`, manual only).
-  - Performance Report: `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66` (code `customer-performance`, scope `Customer`, manual only).
+  - Performance Report: `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66` (code `customer-performance`, scope `Customer`; manual only until [report-schedule-period](../features/report-schedule-period.md) lands, then manual and scheduled).
+- Not landed: `parameters.period` on a schedule of `customer-transactions`, `customer-performance` and `adviser-balances` ([report-schedule-period](../features/report-schedule-period.md), accepted 2026-12-08, not landed). [A period in a schedule](#a-period-in-a-schedule) waits for it.
 
 ---
 
@@ -64,7 +66,7 @@ Backend prerequisites (landed):
 - Customer Portal (Customer has `reports.customer.read` but no portal client).
 - Raw cron string editor.
 - Email delivery of the PDF.
-- FX fold, live vendor prices. A relative date in a schedule. The Adviser Balances Report for a past date is [Adviser Balances for a past date](#adviser-balances-for-a-past-date).
+- FX fold, live vendor prices. A schedule names a period by [A period in a schedule](#a-period-in-a-schedule). The Adviser Balances Report for a past date is [Adviser Balances for a past date](#adviser-balances-for-a-past-date).
 - Event-triggered executions in the UI (plumbing exists on the backend; no concrete events are bound).
 - SystemAdmin reports screens.
 - Parameter schema driven dynamic forms (first phase hard-codes the two known parameter shapes; the list of reports still switches on the code of the report chosen / PublicId).
@@ -165,7 +167,7 @@ On 202: under the form, which keeps its button, the run that was queued: the nam
 
 - A table from `GET /reports/schedules?scope=Customer&customerId=<page customer>` (reports R18; page structure PS24): Report (the row's `reportName`, which a report the firm no longer has keeps; [names-not-ids](../fixes/names-not-ids.md) S3), Frequency (the cron, humanised from the preset), Parameters, Status ("Active" or "Inactive", a status badge), and Edit and "Disable schedule" (page structure PS21). The page does not filter the list by Customer itself.
 - A select "Report" filters the table (the same Customer-scoped reports, plus All). It does nothing else.
-- **"New schedule"** opens the form under the table: the report, from those whose `allowedTriggers` includes `"scheduled"`, then the same parameter fields as Generate now, plus frequency / time / active (see Cron presets). When no report of the list can be scheduled, the button is not shown.
+- **"New schedule"** opens the form under the table: the report, from those whose `allowedTriggers` includes `"scheduled"`, then the same parameter fields as Generate now, plus frequency / time / active (see Cron presets). A report that takes a schedule period has the period form in place of its date fields and of the frequency (D119). When no report of the list can be scheduled, the button is not shown.
 - Edit opens the same form for the row, headed by the row's `reportName`, and sends `PUT` with the same shape plus `rowVersion` from the list item. Disable calls the disable endpoint. No hard delete.
 - A schedule of a report that no longer allows scheduled is shown with "Disable schedule" only.
 
@@ -226,6 +228,17 @@ The portal never shows a free-text cron field. Map presets to a 5-field expressi
 | Monthly | 1st of the month at 09:00 | `0 9 1 * *` |
 
 Weekly day-of-week is fixed to Monday in this phase (no day picker). Monthly is fixed to the 1st. Help text: “Times are sent as chosen. The server interprets the schedule in UTC.”
+
+A schedule with a schedule period does not use these presets (D119). Its cron follows the period, with the day chosen in "Run on day" (3 to 28) and the time:
+
+| Period | Example (day 3, 09:00) | Cron | Frequency cell |
+| --- | --- | --- | --- |
+| Last month | the 3rd of every month | `0 9 3 * *` | day 3 of each month at 09:00 |
+| Last quarter | the 3rd of January, April, July and October | `0 9 3 1,4,7,10 *` | day 3 of each quarter at 09:00 |
+| Last half year | the 3rd of January and July | `0 9 3 1,7 *` | day 3 of each half year at 09:00 |
+| Last year | the 3rd of January | `0 9 3 1 *` | day 3 of each year at 09:00 |
+
+The day starts at 3 because the last day of a period is stored two days after it, at 13:00 UTC; a run before that fails ([report-schedule-period](../features/report-schedule-period.md) R21, R22).
 
 ---
 
@@ -315,11 +328,11 @@ Field rules: [income-summary](../features/income-summary.md) R18, R34 (report `c
 
 ### Performance Report
 
-Field rules: [performance-report](../features/performance-report.md) R9–R11, R37 (report `customer-performance`, `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`, scope `Customer`, manual only). Calls: the existing `POST /reports/request`; no new route or BFF prefix, and the form reads nothing. Tests: the period form appears for the report's code; with a fixed clock, the dates each choice sends and the line under the select; "Choose dates" offers no date after the last final day; no schedule form; the History summary of each form of the snapshot; a 400 message at the form.
+Field rules: [performance-report](../features/performance-report.md) R9–R11, R37 (report `customer-performance`, `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`, scope `Customer`; its schedule is D119). Calls: the existing `POST /reports/request`; no new route or BFF prefix, and the form reads nothing. Tests: the period form appears for the report's code; with a fixed clock, the dates each choice sends and the line under the select; "Choose dates" offers no date after the last final day; no schedule form; the History summary of each form of the snapshot; a 400 message at the form.
 
 | ID | Behaviour |
 | --- | --- |
-| D116 | Customer page, Reports tab: when "Run" of `customer-performance` is chosen, the generate form is the period form: a select "Period" and, under it, a line with the dates the choice sends. With `D` the last final day (today less two days, UTC), the choices are "Last 12 months", which is selected (`from` the day after `D` less 12 months, no `to`); "This year so far" (`from` 1 January of the year of `D`, no `to`); "Last month" (the first and the last day of the latest calendar month whose last day is on or before `D`); "Last quarter" (the same for a calendar quarter); "Since the first day" (no date); and "Choose dates", which shows two date inputs, "From" and "To", both required, with no date after `D` offered. The line reads "<from> to <to>", "<from> to the last valued day" or "The first valued day to the last valued day". Generate sends `{ reportId, parameters: { customerId: <page customer> } }` with `from` and `to` each only when the choice has it. No schedule form, because the report does not allow `scheduled`. A 400 is shown at the form with the server's message (for example a Customer with no account held on the platform, or a `to` after the last day the Customer is valued for). History shows the period in the parameters summary: "<from> to <to>", "From <from>", or "Since the first day" for a snapshot with no date. |
+| D116 | Customer page, Reports tab: when "Run" of `customer-performance` is chosen, the generate form is the period form: a select "Period" and, under it, a line with the dates the choice sends. With `D` the last final day (today less two days, UTC), the choices are "Last 12 months", which is selected (`from` the day after `D` less 12 months, no `to`); "This year so far" (`from` 1 January of the year of `D`, no `to`); "Last month" (the first and the last day of the latest calendar month whose last day is on or before `D`); "Last quarter" (the same for a calendar quarter); "Since the first day" (no date); and "Choose dates", which shows two date inputs, "From" and "To", both required, with no date after `D` offered. The line reads "<from> to <to>", "<from> to the last valued day" or "The first valued day to the last valued day". Generate sends `{ reportId, parameters: { customerId: <page customer> } }` with `from` and `to` each only when the choice has it. No schedule form while the report does not allow `scheduled`; when it does, its schedule form is the period form of D119. A 400 is shown at the form with the server's message (for example a Customer with no account held on the platform, or a `to` after the last day the Customer is valued for). History shows the period in the parameters summary: "<from> to <to>", "From <from>", or "Since the first day" for a snapshot with no date. |
 
 ### Closed tax year
 
@@ -331,7 +344,15 @@ Field rules: [valuation-history](../features/valuation-history.md) R16–R20 (th
 
 | ID | Behaviour |
 | --- | --- |
-| D110 | Reports tab, Adviser Balances generate form: an optional "Balances at the end of" date input, empty by default (empty = now), with no date after today minus two days (UTC) offered. While a date is set, "Include closed accounts" is unchecked and disabled, with "A report for a past date includes every account that held cash or holdings that day." `parameters.date` is sent only when set. The schedule form has no date input. A 400 on `date` is shown at the input. History shows "At the end of <date>" in the parameters summary when the snapshot has `date`. |
+| D110 | Reports tab, Adviser Balances generate form: an optional "Balances at the end of" date input, empty by default (empty = now), with no date after today minus two days (UTC) offered. While a date is set, "Include closed accounts" is unchecked and disabled, with "A report for a past date includes every account that held cash or holdings that day." `parameters.date` is sent only when set. The schedule form has no date input; it has the select "Balances" of D119. A 400 on `date` is shown at the input. History shows "At the end of <date>" in the parameters summary when the snapshot has `date`. |
+
+### A period in a schedule
+
+Field rules: [report-schedule-period](../features/report-schedule-period.md) R3, R4, R8–R15, R25–R30 (accepted 2026-12-08, not landed). Calls: the existing `POST /reports/schedules`, `PUT /reports/schedules/{id}` and `GET /reports/schedules`; no new route or BFF prefix, and the form reads nothing. Tests: for the two Customer-scoped reports, the body with `period` and no dates, the cron of each period and day, and the two lines; "New schedule" offers the Performance Report; edit of a schedule with two dates shows its line; the select "Balances" and the disabled checkbox; the Frequency and Parameters cells.
+
+| ID | Behaviour |
+| --- | --- |
+| D119 | The schedule form of a report that takes a schedule period. **Customer page**, `customer-transactions` and `customer-performance`: the form has no From and no To. It has a select "Period" with "Last month" (selected), "Last quarter", "Last half year" and "Last year", sent as `parameters.period` (`LastMonth`, `LastQuarter`, `LastHalfYear`, `LastYear`), and under it "Each run covers the calendar {month, quarter, half year, year} before the day it runs. Days are UTC days." The other fields of the report stay (Include closed accounts for `customer-transactions`). The select "Frequency" is replaced by a select "Run on day", 3 to 28, with 3 selected, and under it "The day of the month after the period ends. A period can be reported from the 3rd day, when its prices are final." The time input and the help text on UTC stay. The cron follows the period (see Cron presets). "New schedule" offers the Performance Report by the rule of R5, because its `allowedTriggers` has `"scheduled"`. Edit of a schedule with `period` opens the form with its values; a day outside 3 to 28 is shown as 3. Edit of a Customer Transactions schedule that has two dates opens the same form with "Last month" selected and the line "This schedule reports {from} to {to} on every run. Saving replaces the dates with the period."; the form sends no `from` and no `to`. **`/reports`**, `adviser-balances`: the schedule form gains a select "Balances" with "At the time it runs" (selected), "At the end of last month", "At the end of last quarter", "At the end of last half year" and "At the end of last year". The first sends no `period`, and the form is the one of today. Any other sends `period`, replaces "Frequency" by "Run on day" as above, and unchecks and disables "Include closed accounts" with the sentence of D110. **The table of schedules**: Frequency reads "day {day} of each month at {time}", "day {day} of each quarter at {time}", "day {day} of each half year at {time}" or "day {day} of each year at {time}" for the four crons of a period; Parameters reads "Last month", "Last quarter", "Last half year" or "Last year" for a Customer-scoped schedule with `period`, and "At the end of last month" and so on for `adviser-balances`. A 400 is shown at the form with the server's message (R10). History does not change: a scheduled run has two dates, or a `date`, like a run asked for by hand. |
 
 ---
 
@@ -369,3 +390,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Current slice, Routes, API calls, Page structure, Polling, States, Role matrix, R1–R3, R5, R6, R8, R9, D52, D114, D115, Tests, Still open: three views in both places (PS19); the reports as a list with "Run" (PS20); Schedules and History as tables, and "New schedule" (PS21, PS22); the run under the form (PS23); the runs and schedules of one Customer by `customerId` (PS24, reports R18); the firm reports in the tabs (PS25); the tabs as routes on the shared page components (PS26) |
 | 2026-12-04 | [names-not-ids](../fixes/names-not-ids.md) | Customer page, Schedules and History: the Report cell, and the heading of the schedule form in edit, are the row's `reportName` |
 | 2026-12-06 | [performance-report](../features/performance-report.md) | Backend prerequisites: six seeded reports and the Performance Report PublicId. Performance Report (D116). Still open: three shapes of form on the Customer page |
+| 2026-12-08 | [report-schedule-period](../features/report-schedule-period.md) | A period in a schedule (D119). Backend prerequisites, Current slice Out, Schedules, Cron presets, D110, D116: the period form of a schedule, its crons and the select "Balances". Accepted, not landed |

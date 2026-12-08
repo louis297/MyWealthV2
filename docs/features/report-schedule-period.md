@@ -1,6 +1,6 @@
 ---
 title: "A period in a report schedule"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-08
@@ -37,7 +37,7 @@ This slice lets a schedule name a **schedule period** in place of dates: the las
 
 New: the parameter `period` on a schedule of three reports; `SchedulePeriod` in Domain; a schedule side for the Performance Report; one script that lets its catalog row be scheduled; the period form of a schedule in the Adviser Portal. Changed: a run stores the snapshot its report gives it, not the schedule's parameters; `to` of the Customer Transactions Report becomes the last day of the report (R12); a refusal at the job stores its own message (R24). No route, table, column, permission, problem code, domain event, port, job or setting.
 
-**Status is `review` (2026-12-08).** It is not a build contract. The seventeen points of §11 wait for confirmation. The docs listed in §12 are changed when it is accepted.
+**Status is `accepted` (2026-12-08), not landed.** The seventeen points of §11 were confirmed as recommended on 2026-12-08. The docs listed in §12 were changed with the acceptance.
 
 ---
 
@@ -409,9 +409,9 @@ No new ADR.
 | Script | One, for the allowed triggers of `customer-performance` |
 | Routes, tables, columns, permissions, problem codes, events, ports, jobs, settings | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All seventeen were confirmed as recommended on 2026-12-08.
 
 1. **A name in the parameters, four names** (R3; roadmap Q1). Recommended: `period` beside the other parameters, as the roadmap recommends. The four are what a firm reports by, and a quarter and a half year are what the guide for custodians names (roadmap §2). Alternative: an offset in days, which cannot say "a month"; or a second cron for the start of the period.
 2. **The calendar period before the run day, not before the last final day** (R4). Recommended: a schedule on the 1st that silently reported the month before last would be read as the report of last month. The run day gives one answer that a person can predict, and a run that comes too early fails (point 11). Alternative: the latest calendar period whose last day is on or before the last final day, as the choices of the report form count (performance-report R37). A run on the 1st then makes the report of the period before.
@@ -431,7 +431,7 @@ Each point states the recommendation, written into the rules above, and the alte
 16. **Calendar half years and calendar years; no tax year** (R4; roadmap RP1 "Also decide"). Recommended: the quarters of a calendar year are also the quarters of a New Zealand tax year, so `LastQuarter` serves both. The two tax reports stay manual: a tax year is cut in New Zealand time and is asked for once. Alternative: a fifth name `LastTaxYear`; or half years that start on 1 April and 1 October.
 17. **The rich seed gets no schedule with a period** (§9.1). Recommended: the rich seed runs once per database, so a new schedule would reach only new databases, and a schedule makes its first report after the next period ends. Alternative: the rich seed adds one quarterly Performance Report schedule, with a change to rich-demo-seed §9.
 
-One glossary term is new: **Schedule period**. It is in [glossary.md](../glossary.md) as "In review".
+One glossary term is new: **Schedule period**, in [glossary.md](../glossary.md).
 
 ### Found while writing
 
@@ -459,23 +459,24 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted.
+Each doc was changed in place when this spec was accepted (2026-12-08), except the rows marked "with the code", which change at the landing. Until then each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
-| [reports-roadmap.md](../roadmaps/reports-roadmap.md) | §9 row 1: accepted. Q1: confirmed, with the rule ids. §1.2: the first row of the gaps |
-| [reports.md](reports.md) | R13: `period` on a schedule, and `to` as the last day. R14: `period` on a schedule. §2: the schedule carries parameters or a schedule period; Out: "a relative date in a schedule" points here. §6.1: `customer-performance` allows `manual` and `scheduled`. §7.1: `period` in the parameters of the three reports; `PrepareScheduledRunAsync` returns the snapshot of the run; step 6: the job stores that snapshot, and a refusal at the job stores its messages (R24). §8.1: the schedule item with `period`; the example with a period. §9.1: the filter of R12 here. §9.2: `period` in the table. §9.2d and §12: the triggers of the Performance Report. History row |
-| [performance-report.md](performance-report.md) | R8: manual and scheduled, a schedule by a period, one Customer per schedule; no event trigger. R9: `period` on a schedule, refused on a request. R12: a scheduled execution, and the stored reason of a refused period. §2 Out, point 6 and "Still open": the schedule is this spec. §7, §8, §8.2: the schedule is no longer a 404. History row |
+| [reports-roadmap.md](../roadmaps/reports-roadmap.md) | §9 row 1: accepted. Q1: confirmed, with the rule ids. §1.2: the first row of the gaps. RP1: its spec and what it decided |
+| [reports.md](reports.md) | Intro. R13: `period` on a schedule, and `to` as the last day. R14: `period` on a schedule. §2: the schedule carries parameters or a schedule period; Out: "a relative date in a schedule" points here. §6.1: `customer-performance` allows `manual` and `scheduled`. §7.1: `period` in the parameters of the three reports; `PrepareScheduledRunAsync` returns the snapshot of the run; step 6: the job stores that snapshot, and a refusal at the job stores its messages (R24). §8.1: the schedule item with `period`; the example with a period. §9.1: the filter of R12 here. §9.2: `period` in the table. §9.2d and §12: the triggers of the Performance Report. History row |
+| [performance-report.md](performance-report.md) | R8: manual and scheduled, a schedule by a period, one Customer per schedule; no event trigger. R9: `period` on a schedule, refused on a request. R12: a scheduled execution, and the stored reason of a refused period. §2 Out and "Still open": the schedule is this spec. §7, §8, §8.2: the schedule is no longer a 404. History row |
 | [valuation-history.md](valuation-history.md) | R16: `period` refused on a request. R20: a schedule takes `period` and no `date`, with the new message; the generator's check of R22 here. §2 Out, point 8 and "Still open": the relative date is this spec. History row |
 | [customer-performance.md](customer-performance.md) | §7: the schedule side of the report as a caller of `PeriodAsync`. History row |
-| [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | Backend prerequisites: the triggers of the Performance Report. Out: "A relative date in a schedule" goes. Schedules: the period form. Cron presets: the four crons of R26 and their texts. A new section "A period in a schedule" with D119, and its tests. D110, D116: the schedule form. "Still open". History row |
+| [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | Backend prerequisites: the triggers of the Performance Report. Out: "A relative date in a schedule" goes. Schedules: the period form. Cron presets: the four crons of R26 and their texts. A new section "A period in a schedule" with D119, and its tests. D110, D116: the schedule form. History row |
 | [customer-portal.md](../customer-portal/customer-portal.md) | Performance Report: "manual only" becomes "scheduled by staff"; C88 keeps "No schedule controls". History row |
 | [api-design.md](../api-design.md) | §7: `parameters.period` on a schedule; the Performance Report can be scheduled; `to` of the Customer Transactions Report. Change log |
 | [domain-model.md](../domain-model.md) | `SchedulePeriod` and `SchedulePeriods.Resolve`. Change log |
 | [database-design.md](../database-design.md) | The script of §6 |
 | [glossary.md](../glossary.md) | "Schedule period": accepted. "ReportSchedule": parameters or a schedule period |
-| [architecture.md](../architecture.md) | None expected; checked on accept |
-| [features/README.md](README.md), [future-plans.md](../future-plans.md) §10, [README.md](../README.md) | Status: RP1 accepted |
+| [architecture.md](../architecture.md) | None. Checked at acceptance: it names no rule of a schedule's run |
+| [features/README.md](README.md), [future-plans.md](../future-plans.md) §10, [README.md](../README.md) | Status: RP1 accepted. "Current work" of the README names this spec |
+| [function-plan.md](../function-plan.md) §6 | With the code: the Performance Report can be scheduled; a schedule can name a period |
 
 ---
 

@@ -4,12 +4,13 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-05
-last_updated: 2026-12-06
+last_updated: 2026-12-08
 related:
   - ../roadmaps/performance-roadmap.md
   - ../future-plans.md
   - account-performance.md
   - customer-performance.md
+  - report-schedule-period.md
   - reports.md
   - fif-report.md
   - income-summary.md
@@ -128,8 +129,8 @@ What the example shows:
 
 - The returns on a page of a portal, and the flows on the account chart: roadmap PF4, [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) for the Adviser Portal and [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) for the Customer Portal
 - A report of one account. The report is of a Customer, with each account beside the total (R22)
-- A schedule and an event trigger (R8). A schedule needs a relative date (roadmap §7)
-- A period the server knows by a name. The server takes two dates (R9); the names are the form's (R37)
+- An event trigger (R8). A schedule is [report-schedule-period.md](report-schedule-period.md) (accepted 2026-12-08, not landed)
+- A period a request names. A request takes two dates (R9); the names are the form's (R37). A schedule names a schedule period ([report-schedule-period.md](report-schedule-period.md))
 - A chart of an account, of a holding or of a currency, a second series on a chart, and a benchmark (roadmap §7)
 - A money-weighted return of a month (R2)
 - External accounts, the return of an Adviser's book, a return after the Customer's own tax, risk figures (roadmap §7)
@@ -173,16 +174,16 @@ What the example shows:
 | --- | --- |
 | R6 | **Catalog row.** Report `customer-performance` (PublicId `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`), name "Performance Report", function "The returns of one customer over a period of days: the time-weighted and the money-weighted return of the accounts held on the platform, together and one by one, after and before the advisory fee, with charts.", scope `Customer`, allowed triggers `["manual"]`, active. Script `0073` inserts it when no row has the code. A SystemAdmin grants it per Tenant like any report (reports R3); a new Tenant is not granted it. |
 | R7 | **Access** (roadmap Q14). No new permission. As fif-report R2 and R3: `reports.customer.create` to request and `reports.customer.read` to list and download; a TenantAdmin for any Customer of the Tenant, an Adviser for an assigned Customer, a Customer for themselves; any other `customerId`, a Customer of another Tenant, a missing one, a report that is not granted or not active → 404; missing / dead Bearer → 401, never 302; a SystemAdmin → 403. An execution is seen as every Customer-scoped execution is (reports §8.1). The Customer gets the same PDF as staff, with the figures before the advisory fee too. |
-| R8 | **Manual only, one Customer per request** (roadmap Q17). As fif-report R4 and R5: no schedule and no event trigger; a schedule that names the report → 404, also when a SystemAdmin has added `"scheduled"` to the catalog row; no run over every Customer of a Tenant or of an Adviser. A schedule has no relative date (reports, Out), and a schedule with two fixed dates would make the same report again. |
+| R8 | **Manual and scheduled, one Customer per request or schedule** (roadmap Q17; [report-schedule-period.md](report-schedule-period.md) R13, R14, accepted 2026-12-08, not landed). No event trigger, and no run over every Customer of a Tenant or of an Adviser. A schedule names a schedule period, `{ customerId, period }`, and no date: a schedule with two fixed dates would make the same report again. Each run of it is an execution with two dates, the same record as a request. Until that spec lands the report is manual only and a schedule that names it → 404. |
 
 ### 4.3 Parameters and the period
 
 | ID | Rule |
 | --- | --- |
-| R9 | **Parameters.** `{ "customerId": "uuid", "from": "2026-01-01", "to": "2026-03-31" }`. `customerId` is required (400 `errors.customerId`, `customerId is required.`). `from` and `to` are optional days, `yyyy-MM-dd`, inclusive, with the meaning of customer-performance R5. A value that is not a date, or of another type → 400 `errors.parameters`, `parameters are not valid.` Any other field → 400 `errors.parameters`, `unknown field.` (reports §6.2). The stored snapshot is `{ customerId }` with `from` and `to` each only when it was sent. The server knows no named period. |
+| R9 | **Parameters.** `{ "customerId": "uuid", "from": "2026-01-01", "to": "2026-03-31" }`. `customerId` is required (400 `errors.customerId`, `customerId is required.`). `from` and `to` are optional days, `yyyy-MM-dd`, inclusive, with the meaning of customer-performance R5. A value that is not a date, or of another type → 400 `errors.parameters`, `parameters are not valid.` Any other field → 400 `errors.parameters`, `unknown field.` (reports §6.2). The stored snapshot is `{ customerId }` with `from` and `to` each only when it was sent. A request names no period: `period` → 400 `errors.period`, `period is for a schedule.` A schedule takes `customerId` and `period` and no date ([report-schedule-period.md](report-schedule-period.md) R8, R14; accepted 2026-12-08, not landed). |
 | R10 | **Checked with the clock.** At the request, with the platform's clock: the **last final day** is today less two days, UTC (valuation-run R4). `to` after it → 400 `errors.to`, `to must be on or before {day}, the last day whose prices are final.` `from` after it → 400 `errors.from`, `from must be on or before {day}, the last day whose prices are final.` `from` after `to` → 400 `errors.from`, `from must be on or before to.` Both sent and more than 3,660 days → 400 `errors.from`, `A period covers at most 3,660 days.` |
 | R11 | **Checked against the Customer.** After the scope check of R7, so that a caller who may not read the Customer gets 404 and learns nothing, the request checks the period as the read would (customer-performance R2, R4, R5), from the Customer's accounts and the first and the last stored day of each, and reads no day. A Customer with no Custodial account → 400 `errors.customerId`, `A performance report is made for a customer with an account held on the platform.` A Customer whose Custodial accounts are not valued yet → 400 `errors.customerId`, `The accounts of this customer have not been valued yet.` `to` after the Customer's `valuedThrough`, or before the first day; `from` after `to` or after `valuedThrough`; a period of more than 3,660 days → 400 on `errors.to` or `errors.from` with the message of customer-performance R5. A `from` before the first day is not refused: the read takes it as the first day. A refusal here is a message at the form; the same refusal in the worker would be a `Failed` execution, and the list shows no error text (reports §8.1). |
-| R12 | **The period of the report.** The generator reads the performance of the Customer with the `from` and the `to` of the snapshot. A date that was not sent has the default of the read at that time: the first day, and the Customer's `valuedThrough` when the worker runs. The period of the PDF is the `from` and the `to` of the read, which can start later than the `from` asked for (customer-performance R5). The PDF prints both (R18). When the read refuses the period after all, or the Customer has no performance to read, the execution is `Failed` and no file is written. |
+| R12 | **The period of the report.** The generator reads the performance of the Customer with the `from` and the `to` of the snapshot. A date that was not sent has the default of the read at that time: the first day, and the Customer's `valuedThrough` when the worker runs. The period of the PDF is the `from` and the `to` of the read, which can start later than the `from` asked for (customer-performance R5). The PDF prints both (R18). When the read refuses the period after all, or the Customer has no performance to read, the execution is `Failed` and no file is written. That is also what a scheduled run that comes before its period can be read ends in, and the execution's `ErrorMessage` then holds the message of the refusal ([report-schedule-period.md](report-schedule-period.md) R21, R24; accepted 2026-12-08, not landed). |
 
 ### 4.4 Generation
 
@@ -373,7 +374,7 @@ The generator reads what `CustomerPerformance` reads (customer-performance §6),
 | Static | `CustomerPerformanceReport` (new) | `Build(read, names, snapshot, generatedAt, readAt)` → the content of the PDF as plain records: the header, the nine sections, the three charts as what `ReportChart` is given, and the sentences and labels of §4.5 and §4.8. No I/O. The one place the words of the report are chosen and the one place the return to date of a day is formed (R14) |
 | Static | `CustomerPerformancePdf` (new) | `Render(content)` → the PDF bytes, with QuestPDF and `ReportChart`. Layout only |
 | Service | `CustomerPerformanceReportGenerator` (new) | `IReportGenerator` for the code: R12 and R13, then `Build` and `Render`. Registered beside the other generators |
-| Command | `CreateReportSchedule`, `UpdateReportSchedule`; job `ReportJob.RunScheduled` | No change. Each names the report codes that can be scheduled, and the new code is not among them (R8) |
+| Command | `CreateReportSchedule`, `UpdateReportSchedule`; job `ReportJob.RunScheduled` | No change in this slice: the report has no schedule side, so a schedule that names it is a 404 (R8). [report-schedule-period.md](report-schedule-period.md) §7 gives it one (accepted 2026-12-08, not landed) |
 | Seed | `DemoCatalog.ReportCodes` | Gains `customer-performance` (R39) |
 
 Where each rule lives:
@@ -398,7 +399,7 @@ No new route.
 | GET | `/accounts/{id}/performance` | `accounts.read` | 200, the item with `months` and `days[].contributed` | as account-performance §8 |
 | GET | `/users/customers/{id}/performance` | `accounts.read` | 200, the item with `months` and `days[].contributed` | as customer-performance §8 |
 | POST | `/reports/request` | `reports.customer.create` | 202 `{ "id" }` | 400 / 401 / 403 / 404 |
-| POST | `/reports/schedules` | `reports.customer.create` | — | 404 for this report (R8) |
+| POST | `/reports/schedules` | `reports.customer.create` | 201 `{ "id" }` with `{ customerId, period }` ([report-schedule-period.md](report-schedule-period.md) R14; accepted 2026-12-08, not landed) | 400 / 403 / 404. Until that spec lands: 404 for this report (R8) |
 | GET | `/reports/executions`, `/reports/executions/{id}` | `reports.customer.read` | 200, `parameters` `{ customerId, from?, to? }`, no `asOf` | as reports §8 |
 | GET | `/reports/executions/{id}/download` | `reports.customer.read` | 200 `application/pdf` | 403 / 404 / 409 |
 
@@ -459,7 +460,7 @@ All refusals are ordinary validation (400 with `errors`, no problem `code`).
 | `to` or `from` after the last final day; `from` after `to`; more than 3,660 days | 400 `errors.to` / `errors.from` (R10) |
 | A Customer with no Custodial account, or not valued yet | 400 `errors.customerId` (R11) |
 | `to` after the Customer's `valuedThrough` or before the first day; `from` after `valuedThrough` | 400 `errors.to` / `errors.from` (R11) |
-| A schedule that names the report | 404 |
+| A schedule that names the report | 404 until [report-schedule-period.md](report-schedule-period.md) lands; then its §8.2 |
 
 A period that starts or ends on an incomplete day, a flow with no value and a rate with no solution are not errors: the request is accepted and the report says so (R16).
 
@@ -607,7 +608,7 @@ Still open, not this slice:
 - Regulations 210 and 211, read by a person, before a firm uses this report as the report they ask for
 - The words of the statements, read by a person who advises clients
 - The pages, and the words for net and gross there (roadmap PF4): closed by [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) and [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) (accepted 2026-12-06), which take the words of this report
-- A schedule, with a relative date (roadmap §7)
+- A schedule, with a relative date (roadmap §7): closed by [report-schedule-period.md](report-schedule-period.md) (accepted 2026-12-08, not landed)
 - A period by tax year, as a choice of the form
 - A second series or a chart per account, a benchmark, risk figures (roadmap §7)
 - A data file beside the PDF
@@ -684,3 +685,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-06 | [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md), [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) | §2 Out, §9 and "Still open": the pages of the two portals |
+| 2026-12-08 | [report-schedule-period.md](report-schedule-period.md) | R8: manual and scheduled, a schedule by a schedule period. R9: `period` refused on a request. R12: a scheduled run that cannot be read, and the stored reason. §2 Out, §7, §8, §8.2 and "Still open": the schedule. Accepted, not landed |
