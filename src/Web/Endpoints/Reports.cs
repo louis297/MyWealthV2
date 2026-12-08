@@ -4,6 +4,7 @@ using MyWealthV2.Application.Reports;
 using MyWealthV2.Application.Reports.Commands.CreateReportSchedule;
 using MyWealthV2.Application.Reports.Commands.DisableReportSchedule;
 using MyWealthV2.Application.Reports.Commands.RequestReport;
+using MyWealthV2.Application.Reports.Commands.RequestReportBatch;
 using MyWealthV2.Application.Reports.Commands.UpdateReportCatalog;
 using MyWealthV2.Application.Reports.Commands.UpdateReportSchedule;
 using MyWealthV2.Application.Reports.Queries.DownloadReportResult;
@@ -51,6 +52,7 @@ public class Reports : IEndpointGroup
         groupBuilder.MapPut(UpdateSchedule, "schedules/{id}").RequireAuthorization(CreateReports);
         groupBuilder.MapPost(DisableSchedule, "schedules/{id}/disable").RequireAuthorization(CreateReports);
         groupBuilder.MapPost(RequestReport, "request").RequireAuthorization(CreateReports);
+        groupBuilder.MapPost(RequestBatch, "batches").RequireAuthorization(Policies.ReportsTenantCreate);
         groupBuilder.MapGet(GetExecutions, "executions").RequireAuthorization(ReadReports);
         groupBuilder.MapGet(GetExecution, "executions/{id}").RequireAuthorization(ReadReports);
         groupBuilder.MapGet(DownloadReport, "executions/{id}/download").RequireAuthorization(ReadReports);
@@ -128,6 +130,14 @@ public class Reports : IEndpointGroup
     {
         var id = await sender.Send(command);
         return TypedResults.Accepted($"/reports/executions/{id}", new { id });
+    }
+
+    [EndpointSummary("Request a report batch")]
+    [EndpointDescription("Queues one Customer-scoped report for every Customer it is turned on for, with { from, to }. TenantAdmin only. Returns the batch id (report-batches R1, R4-R6).")]
+    public static async Task<IResult> RequestBatch(ISender sender, RequestReportBatchCommand command)
+    {
+        var id = await sender.Send(command);
+        return TypedResults.Accepted($"/reports/batches/{id}", new { id });
     }
 
     [EndpointSummary("List report executions")]

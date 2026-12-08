@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.FunctionalTests.Reports.CustomerPerformance;
 using MyWealthV2.Application.FunctionalTests.Tenants;
+using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Infrastructure.Data;
 
@@ -49,6 +50,35 @@ internal static class BatchHttp
     {
         var response = await SetAutomaticReportAsync(token, customerId, reportId, new { enabled });
         response.StatusCode.ShouldBe(HttpStatusCode.NoContent, await response.Content.ReadAsStringAsync());
+    }
+
+    public static Task<HttpResponseMessage> RequestBatchAsync(string? token, Guid reportId, object parameters) =>
+        TenantHttp.Send(HttpMethod.Post, "/reports/batches", token, new { reportId, parameters });
+
+    /// <summary>The id of the batch a request stored, asserted 202.</summary>
+    public static async Task<Guid> QueueBatchAsync(string token, Guid reportId, object parameters)
+    {
+        var response = await RequestBatchAsync(token, reportId, parameters);
+        var content = await response.Content.ReadAsStringAsync();
+        response.StatusCode.ShouldBe(HttpStatusCode.Accepted, content);
+        using var json = JsonDocument.Parse(content);
+        return json.RootElement.GetProperty("id").GetGuid();
+    }
+
+    /// <summary>The stored row of a batch.</summary>
+    public static async Task<ReportBatch> ReadBatchAsync(Guid batchId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.ReportBatches.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.PublicId == batchId);
+    }
+
+    /// <summary>The internal id of a person.</summary>
+    public static async Task<int> PersonIdAsync(string email)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.DomainUsers.IgnoreQueryFilters().AsNoTracking().Where(row => row.Email == email).Select(row => row.Id).SingleAsync();
     }
 
     /// <summary>Disables a Customer in the store; a disabled Customer is still a Customer of the Tenant.</summary>

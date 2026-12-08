@@ -173,6 +173,10 @@ public class ReportJobTenantScopeTests
         {
         }
 
+        public void EnqueueBatch(Guid batchId)
+        {
+        }
+
         public void AddOrUpdateRecurring(Guid scheduleId, string cron)
         {
         }
