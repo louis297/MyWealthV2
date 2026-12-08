@@ -54,6 +54,28 @@ public class RequestCustomerStatementAccessTests : TestBase
     }
 
     [Test]
+    public async Task TheTenantAdminTheAssignedAdviserAndTheCustomer_DownloadTheSamePdf()
+    {
+        var world = await StatementWorld.CreateAsync();
+        var tokens = new[]
+        {
+            world.Token,
+            (await TestApp.IssueAccessTokenAsync(world.Adviser)).AccessToken,
+            (await TestApp.IssueAccessTokenAsync(world.Customer)).AccessToken
+        };
+        var executionId = await QueueAsync((await TestApp.IssueAccessTokenAsync(world.Customer)).AccessToken, Quarter(world.Customer.PublicId));
+        await FixedClockReportJob.ExecuteAsync(executionId, new DateTimeOffset(2026, 12, 8, 1, 15, 0, TimeSpan.Zero));
+
+        foreach (var token in tokens)
+        {
+            var download = await TenantHttp.Send(HttpMethod.Get, $"/reports/executions/{executionId}/download", token);
+            download.StatusCode.ShouldBe(HttpStatusCode.OK);
+            download.Content.Headers.ContentType!.MediaType.ShouldBe("application/pdf");
+            (await download.Content.ReadAsByteArrayAsync()).Take(4).ShouldBe("%PDF"u8.ToArray());
+        }
+    }
+
+    [Test]
     public async Task AnUnassignedAdviserAnotherCustomerAndAnUnknownId_Are404()
     {
         var world = await WorldAsync();
