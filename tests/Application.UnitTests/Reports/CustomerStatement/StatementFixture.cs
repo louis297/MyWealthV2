@@ -199,7 +199,7 @@ internal static class StatementFixture
     public static TransactionFeeDto Fee(string kind, decimal basis, decimal amount, string currency) =>
         new() { Kind = kind, BasisAmount = basis, Amount = amount, Currency = currency };
 
-    public static TransactionTaxDto Tax(string kind, decimal rate, decimal basis, decimal amount, string currency) =>
+    public static TransactionTaxDto TaxDetail(string kind, decimal rate, decimal basis, decimal amount, string currency) =>
         new() { Kind = kind, RatePercent = rate, BasisAmount = basis, Amount = amount, Currency = currency };
 
     public static TransactionExecutionDto Execution(decimal price, string tradeDate, string settlementDate, string? brokerReference) =>
