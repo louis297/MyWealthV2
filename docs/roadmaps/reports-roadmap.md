@@ -15,6 +15,7 @@ related:
   - ../features/reports.md
   - ../features/report-schedule-period.md
   - ../features/customer-statement.md
+  - ../features/report-batches.md
   - ../features/performance-report.md
   - ../features/customer-performance.md
   - ../features/account-performance.md
@@ -372,7 +373,7 @@ Each step depends only on earlier steps.
 | --- | --- | --- | --- | --- |
 | 1 | RP1 a period in a report schedule | "A relative date in a report schedule" (valuation-history "Still open"); "A scheduled performance report" (performance-roadmap §7) | [features/report-schedule-period.md](../features/report-schedule-period.md) | landed 2026-12-08 |
 | 2 | RP2 the Customer statement | "Content-type reports: what a client statement must contain" (future-plans §10); "Regulations 210 and 211 were not read" (performance-report §11): read for its spec, and the annual report they ask for is F5 | [features/customer-statement.md](../features/customer-statement.md) | landed 2026-12-08. Regulations 229Q, 210 and 211 read after the acceptance; the gaps are F1 to F6 |
-| 3 | RP3 a statement for every Customer | — | — | not started |
+| 3 | RP3 a statement for every Customer | — | [features/report-batches.md](../features/report-batches.md) | spec in review (2026-12-08). It narrows one line of RP3: the two tax reports take no batch yet |
 | 4 | RP4 the trade confirmation | "Event-triggered executions" (adviser-portal-reports "Still open"); "Concrete event bindings" (reports §2 Out) | — | not started |
 | 5 | RP5 funds under management and their movement | — | — | not started |
 | 6 | RP6 fee income | — | — | not started |

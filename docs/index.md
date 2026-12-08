@@ -30,6 +30,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-08 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-08 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-08 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-08 | [Report batches](features/report-batches.md) | review | features |
 | 2026-12-08 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
 | 2026-12-08 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-08 | [Tenants](features/tenants.md) | accepted | features |
