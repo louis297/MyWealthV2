@@ -515,6 +515,9 @@ $RECYCLE.BIN/
 # Local operator docs (not committed)
 local_docs/
 
+# Local copies of legislation and official source material (not committed)
+laws/
+
 # SPA builds copied in by the deploy workflow (docs/deployment.md §4)
 src/BffAdviserPortal/wwwroot/
 src/BffCustomerPortal/wwwroot/
