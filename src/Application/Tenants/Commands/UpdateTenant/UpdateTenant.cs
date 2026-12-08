@@ -23,6 +23,9 @@ public class UpdateTenantCommand : IRequest
     /// <summary>Orders R3: a broker connection configured on this host. Omitted or null leaves it as it is.</summary>
     public string? BrokerConnection { get; init; }
 
+    /// <summary>Customer-statement R30: omitted or null leaves the four as they are; sent, it replaces all four.</summary>
+    public FirmDetailsInput? FirmDetails { get; init; }
+
     public string? RowVersion { get; init; }
 
     public string? Code { get; init; }

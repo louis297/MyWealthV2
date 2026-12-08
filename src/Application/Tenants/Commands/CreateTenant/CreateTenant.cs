@@ -22,6 +22,9 @@ public class CreateTenantCommand : IRequest<Guid>
 
     /// <summary>Orders R3: a broker connection configured on this host, or none.</summary>
     public string? BrokerConnection { get; init; }
+
+    /// <summary>Customer-statement R30: the firm details, or none.</summary>
+    public FirmDetailsInput? FirmDetails { get; init; }
 }
 
 public class CreateTenantCommandValidator : AbstractValidator<CreateTenantCommand>
