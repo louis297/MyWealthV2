@@ -1,6 +1,6 @@
 ---
 title: "Report batches"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-08
@@ -41,7 +41,7 @@ Two reports take a batch in this slice: the Customer Statement and the Performan
 
 New: the tables `ReportBatches`, `ReportBatchItems` and `CustomerAutomaticReports`, the column `ReportSchedules.EveryCustomer` and the column `ReportExecutions.FailureKind` (one script); the routes `POST /reports/batches`, `GET /reports/batches`, `GET /reports/batches/{id}`, `GET /reports/batches/{id}/items` and `POST /reports/batches/{id}/retry`, and `GET /users/customers/{id}/automatic-reports` with `PUT /users/customers/{id}/automatic-reports/{reportId}`; `everyCustomer` on a schedule and on the report item of `GET /reports`; one `worker` job per batch; in the Adviser Portal the tab "Batches", the page of a batch, and the section "Automatic reports" of a Customer. The rich seed turns the Customer Statement on for one Customer and stores one schedule. No permission, problem code, domain event, catalog row, setting, queue or AppHost resource. No change to the Customer Portal, the Back Office or a PDF.
 
-**Status is `review`.** It is not a build contract. One thing is decided: a report is made for a Customer by a batch only when it is turned on for that Customer, and it is off by default (the user, 2026-12-08; §11 "Decided"). The twenty-three points of §11 wait for confirmation. The docs listed in §12 change when it is accepted.
+**Status is `accepted` (2026-12-08).** It is a build contract and has not landed. One thing was decided before the acceptance: a report is made for a Customer by a batch only when it is turned on for that Customer, and it is off by default (the user, 2026-12-08; §11 "Decided"). The twenty-three points of §11 were confirmed as recommended on 2026-12-08. The docs listed in §12 were changed with the acceptance, except those that change with the code.
 
 ---
 
@@ -543,11 +543,11 @@ No new ADR. The batch job follows [ADR 0017](../adr/0017-background-worker.md): 
 
 ### Decided
 
-- **A report is made for a Customer by a batch only when it is turned on for that Customer, and it is off by default** (R7, R31; the user, 2026-12-08). The reason is volume: a schedule for every Customer makes a file per Customer per period for as long as it runs, and the platform has no production use that needs that yet. The default becomes on when it has. Until then one Customer with a report turned on is enough to show the function. The same holds for every later report that the platform makes in numbers without anyone asking, the trade confirmation first (R35). Points 20 to 23 are how this spec wrote the decision down; they wait for confirmation like the others.
+- **A report is made for a Customer by a batch only when it is turned on for that Customer, and it is off by default** (R7, R31; the user, 2026-12-08). The reason is volume: a schedule for every Customer makes a file per Customer per period for as long as it runs, and the platform has no production use that needs that yet. The default becomes on when it has. Until then one Customer with a report turned on is enough to show the function. The same holds for every later report that the platform makes in numbers without anyone asking, the trade confirmation first (R35). Points 20 to 23 are how this spec wrote the decision down.
 
-### Points waiting for confirmation
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-three were confirmed as recommended on 2026-12-08.
 
 1. **A batch is a record of its own, with one execution per Customer** (R3, R8; roadmap Q6). Recommended: as the roadmap. One row to keep and one place to read whether a period's reports were made. Alternative: the platform makes one schedule per Customer, which leaves hundreds of rows to change and no record of a period.
 2. **The name "report batch"** (R3). Recommended: the glossary has "Migration batch" for a set made by one instruction, and "run" already means a valuation run, an interest run, an execution in the portal and the run day of a schedule. Alternative: "report run".
@@ -574,7 +574,7 @@ Each point states the recommendation, written into the rules above, and the alte
 22. **A TenantAdmin writes a choice; an Adviser and the Customer read it** (R32, R34). Recommended: a batch is the firm's instruction, so who is in it is the firm's decision, and the policy exists. An Adviser sees the switch, so they know whether a schedule of their own would double the firm's. Alternative: an Adviser writes it for an assigned Customer; or the Customer turns it on for themselves, which belongs with how a Customer receives reports (roadmap F1).
 23. **The default is one value in code, off, with no setting** (R31). Recommended: nobody needs to change it yet, and where it will be set, for the platform or per Tenant, is better decided when a firm needs it. The stored choices do not depend on that. Alternative: a setting per Tenant now, written by a SystemAdmin with the tenant configuration.
 
-Two glossary terms are new: **Report batch** and **Automatic report**, in [glossary.md](../glossary.md) as "In review".
+Two glossary terms are new: **Report batch** and **Automatic report**, in [glossary.md](../glossary.md).
 
 ### Found while writing
 
@@ -612,7 +612,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted, except the rows marked "with the code".
+Each doc was changed in place when this spec was accepted (2026-12-08), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
@@ -625,15 +625,15 @@ The plan. Each doc is changed in place when this spec is accepted, except the ro
 | [valuation-run.md](valuation-run.md) | R13: a batch by hand reads the through date of the runs that have ended (R6 here). History row |
 | [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | Routes: `/reports/batches` and `/reports/batches/:id`. API calls: the five batch routes, the two `everyCustomer` reads and the two routes of the automatic reports. Role matrix: a batch, and the switch of an automatic report. A new section "Report batches" with D121 to D125 and its tests; D125 is the section "Automatic reports" of the Customer page. Page structure: the fourth tab. "Still open". History row |
 | [adviser-portal-page-structure.md](../adviser-portal/adviser-portal-page-structure.md) | PS19, PS25: a fourth tab on `/reports` for a TenantAdmin, and "Every customer" in the column **For** |
-| [customer-portal.md](../customer-portal/customer-portal.md) | None. Checked at acceptance: a Customer's History lists executions and knows no batch, and no page shows an automatic report |
+| [customer-portal.md](../customer-portal/customer-portal.md) | None. Checked at acceptance (2026-12-08): a Customer's History lists executions and knows no batch, and no page shows an automatic report |
 | [customers.md](customers.md) | The two routes under `/users/customers/{id}/automatic-reports` point here. History row |
-| [rich-demo-seed.md](rich-demo-seed.md) | A new rule: one automatic report and one schedule for every Customer (R36 here). §9. History row |
+| [rich-demo-seed.md](rich-demo-seed.md) | A new rule R31: one automatic report and one schedule for every Customer (R36 here). History row. With the code: §9 and §10 |
 | [api-design.md](../api-design.md) | §7.8: the five batch routes, `everyCustomer` on a schedule and on a report item, the 400 cases. §7.4: the two routes of the automatic reports. Change log |
 | [domain-model.md](../domain-model.md) | `ReportBatch`, `ReportBatchItem`, `ReportBatchStatus`; `CustomerAutomaticReport` and the default; `EveryCustomer`; `FailureKind`. Change log |
 | [database-design.md](../database-design.md) | The script; the three tables; the two columns. Change log |
 | [architecture.md](../architecture.md) | §9: the batch side of a report's folder, and the batch job among the jobs of `worker` |
 | [glossary.md](../glossary.md) | "Report batch" and "Automatic report": accepted. "ReportSchedule": for one Customer or for every Customer. "Migration batch": not a report batch |
-| [features/README.md](README.md), [future-plans.md](../future-plans.md) §10, [README.md](../README.md) | Status: RP3 accepted. "Current work" of the README names this spec |
+| [features/README.md](README.md), [future-plans.md](../future-plans.md) §10, [README.md](../README.md), [index.md](../index.md) | Status: RP3 accepted. "Current work" of the README names this spec |
 | [function-plan.md](../function-plan.md) §6 | With the code: a report for every Customer, by hand or on a schedule |
 
 ---

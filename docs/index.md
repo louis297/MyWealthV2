@@ -14,6 +14,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-08 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-08 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-08 | [API design](api-design.md) | accepted | . |
 | 2026-12-08 | [Architecture](architecture.md) | draft | . |
@@ -27,12 +28,14 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-08 | [Grouping by custody mode](features/custody-mode-grouping.md) | accepted | features |
 | 2026-12-08 | [Customer performance](features/customer-performance.md) | accepted | features |
 | 2026-12-08 | [Customer statement](features/customer-statement.md) | accepted | features |
+| 2026-12-08 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-08 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-08 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-08 | [Feature Specs](features/README.md) | draft | features |
-| 2026-12-08 | [Report batches](features/report-batches.md) | review | features |
+| 2026-12-08 | [Report batches](features/report-batches.md) | accepted | features |
 | 2026-12-08 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
 | 2026-12-08 | [Reports](features/reports.md) | accepted | features |
+| 2026-12-08 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-08 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-08 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-08 | [Valuation run](features/valuation-run.md) | accepted | features |
@@ -54,7 +57,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-07 | [Instruments](features/instruments.md) | accepted | features |
 | 2026-12-07 | [Market data history](features/market-data-history.md) | accepted | features |
 | 2026-12-07 | [Market data on demand](features/market-data-on-demand.md) | accepted | features |
-| 2026-12-07 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-07 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-07 | [Cost in NZD and the threshold test](features/tax-cost-threshold.md) | accepted | features |
 | 2026-12-07 | [Known issue — gaps in the Development seed](known-issues/development-seed-gaps.md) | resolved | known-issues |
@@ -64,7 +66,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Stored days of an External account](adviser-portal/adviser-portal-closed-day-valuations.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
-| 2026-12-06 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Performance pages](adviser-portal/adviser-portal-performance.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Valuation of a day](adviser-portal/adviser-portal-valuation-of-a-day.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Visual language](adviser-portal/adviser-portal-visual-language.md) | accepted | adviser-portal |
@@ -108,7 +109,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-05 | [Frontend conventions](adviser-portal/frontend-conventions.md) | review | adviser-portal |
 | 2026-12-05 | [Account valuation](features/account-valuation.md) | accepted | features |
 | 2026-12-05 | [Accounts](features/accounts.md) | accepted | features |
-| 2026-12-05 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-05 | [Fold of the net-worth breakdowns](features/net-worth-breakdown-fold.md) | accepted | features |
 | 2026-12-05 | [Net worth](features/net-worth.md) | accepted | features |
 | 2026-12-05 | [Known issue — EODHD does not cover NZX or Tokyo](known-issues/eodhd-nz-jp-coverage.md) | open | known-issues |

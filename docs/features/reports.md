@@ -25,6 +25,7 @@ related:
   - performance-report.md
   - report-schedule-period.md
   - customer-statement.md
+  - report-batches.md
 ---
 
 # Reports
@@ -43,6 +44,8 @@ Later slices add a third and a fourth report: the **Bank Reconciliation Report**
 A schedule may name a **schedule period** in place of dates, the last month, quarter, half year or year, which becomes two dates on each execution ([report-schedule-period.md](report-schedule-period.md); landed 2026-12-08). With it the Performance Report can be scheduled.
 
 A seventh report, the **Customer Statement** (`Customer` scope, manual and scheduled, [customer-statement.md](customer-statement.md), landed 2026-12-08), prints what the firm held for one Customer on the platform at the end of a period and everything that happened in it, through the same two entry points. Its header prints the firm details of the Tenant.
+
+A **report batch** makes one Customer-scoped report for each Customer it is turned on for, by hand or by a schedule for every Customer, with one execution per Customer ([report-batches.md](report-batches.md); accepted 2026-12-08, not landed). It is the firm's instruction: a TenantAdmin makes and reads it.
 
 **Status is `accepted`.** Implementation follows this file.
 
@@ -124,12 +127,12 @@ Note: the Customer's client is the Customer Portal (client `customer-portal`). T
 | --- | --- |
 | R1 | Missing / dead Bearer → 401, never 302. Policy fail → 403. |
 | R2 | Path `{id}` and JSON `id` are PublicId. Internal ints never appear. |
-| R3 | A schedule or manual request must name a ReportId. The report must exist, be granted to the tenant, and allow the requested trigger. Otherwise 404. |
+| R3 | A schedule or manual request must name a ReportId. The report must exist, be granted to the tenant, and allow the requested trigger. Otherwise 404. A report batch names a ReportId by the same rule, and the report must take a batch ([report-batches.md](report-batches.md) R4; accepted 2026-12-08, not landed). |
 | R4 | Coarse policy is required before report-specific checks: Customer-scoped mutations need `reports.customer.create`; Book-scoped mutations need `reports.book.create`. Reads follow the same split. Tenant-scoped mutations need `reports.tenant.create`. The `scope` filter of `GET /reports`, `GET /reports/schedules` and `GET /reports/executions` takes `Customer`, `Book` and `Tenant`. |
 | R5 | Customer role has `reports.customer.read` and `reports.customer.create`. A Customer may read executions targeted at self, and `POST /reports/request` succeeds only when `parameters.customerId` is the caller (else 404). `POST /reports/schedules` and the other schedule verbs stay 403 for a Customer, and so do Book-scoped and Tenant-scoped routes ([../customer-portal/customer-portal.md](../customer-portal/customer-portal.md)). |
 | R6 | TenantAdmin and Adviser have the four Customer and Book policies. Only TenantAdmin holds `reports.tenant.read` and `reports.tenant.create`: Adviser and Customer → 403 on a Tenant-scoped request, schedule or execution, and a Tenant-scoped execution is visible to every TenantAdmin of the Tenant (bank-reconciliation R22–R25). SystemAdmin has none of the `reports.*` policies and cannot call `GET /reports`, request, schedule, or download. Listing the catalog for a tenant, granting, and revoking use `tenants.manage`. |
 | R7 | Adviser on a Book-scoped report may only target self. TenantAdmin may target any Adviser in the same tenant. Cross-tenant or unknown → 404. |
-| R8 | Adviser on a Customer-scoped report may only target an assigned Customer. TenantAdmin may target any Customer in the tenant. Customer (read) only self. |
+| R8 | Adviser on a Customer-scoped report may only target an assigned Customer. TenantAdmin may target any Customer in the tenant. Customer (read) only self. A TenantAdmin may also target the Customers a report is turned on for, with one instruction, by a report batch (R19). |
 | R9 | Each report declares its required parameters and performs its own scope validation after the shared pipeline. |
 | R10 | All trigger paths for a given report call the same generation service. |
 | R11 | A schedule change updates the Hangfire recurring job before the next fire. |
@@ -140,6 +143,8 @@ Note: the Customer's client is the Customer Portal (client `customer-portal`). T
 | R16 | Catalog `AllowedTriggers` may be written by SystemAdmin (`tenants.manage`). Removing `"scheduled"` disables every existing schedule for that report (IsActive false + Hangfire RemoveIfExists) but leaves the rows and does not revoke grants. Adding `"scheduled"` does not re-enable those schedules. |
 | R17 | `GET /tenants/{tenantId}/reports` returns active catalog rows only. Granting a platform-inactive report is 404 and inserts no row. `GET /reports/catalog` returns every catalog row, including inactive, and has no `granted` field. |
 | R18 | `GET /reports/executions` and `GET /reports/schedules` take an optional `customerId`, the PublicId of a Customer. With it the list keeps the rows whose stored `parameters.customerId` is that id, and no other: a row of a Book-scoped or Tenant-scoped report has none and is left off. It is a filter inside what the caller can see (R5, R6, R8), applied before paging, and `totalCount` counts the filtered set. It joins `scope` and `reportId`. An id the caller cannot see (another Tenant's Customer, for an Adviser a Customer that is not assigned, for a Customer another Customer), and an id that is no Customer, give an empty list with 200: the id is a filter of a list, not a resource, so there is no 404 and no 403. A value that is not a GUID is 400. A caller that sends no `customerId` gets the list as before ([../adviser-portal/adviser-portal-page-structure.md](../adviser-portal/adviser-portal-page-structure.md), "Server part"). |
+| R19 | **Report batch.** Accepted 2026-12-08, not landed: [report-batches.md](report-batches.md). One instruction of a TenantAdmin (`reports.tenant.create`, `reports.tenant.read`) makes one Customer-scoped report for every Customer it applies to: `POST /reports/batches` with `{ reportId, parameters: { from, to } }`, or each run of a schedule stored with `everyCustomer` `true` and `parameters` `{ period }`. It stores one execution per Customer, each the record of a request (R10), and one item per Customer that names it; one `worker` job per batch generates them one after another. `GET /reports/batches`, `/{id}` and `/{id}/items` give the status, the counts and, for a refusal, the reason; `POST /reports/batches/{id}/retry` makes a new execution for each one that failed. A `Failed` execution stores a failure kind, `Refused` or `Faulted`. `customer-statement` and `customer-performance` take a batch. Rules: [report-batches.md](report-batches.md) R1–R30. |
+| R20 | **Automatic reports of a Customer.** Accepted 2026-12-08, not landed: [report-batches.md](report-batches.md) R31–R36. Per Customer and report that takes a batch, a choice of on or off, written by a TenantAdmin (`PUT /users/customers/{id}/automatic-reports/{reportId}`) and read in the Customer's scope (`GET /users/customers/{id}/automatic-reports`); with no choice the report is off. A batch makes a report only for a Customer it is on for when the batch starts. A request and a schedule that name the Customer do not read it. |
 
 ---
 
@@ -151,6 +156,8 @@ Note: the Customer's client is the Customer Portal (client `customer-portal`). T
 | TenantReport | entity | Grant: TenantId + ReportId. Presence of the row is the tenant configuration. |
 | ReportSchedule | entity | Recurring definition. References ReportId. Stores the parameter set the report requires (e.g. customerId or adviserId). |
 | ReportExecution | entity | One run. References ReportId (and optionally ScheduleId). TriggerKind, Status, result reference. |
+| ReportBatch, ReportBatchItem | entity | One instruction for many Customers, and the execution made for each ([report-batches.md](report-batches.md) §5; accepted 2026-12-08, not landed). |
+| CustomerAutomaticReport | entity | Whether a report is on or off for a Customer ([report-batches.md](report-batches.md) R31; accepted 2026-12-08, not landed). |
 
 Invariants:
 
@@ -178,6 +185,7 @@ Update [domain-model.md](../domain-model.md) when accepted.
 | TenantReports | add | TenantId + ReportId unique. Presence = configured for that tenant |
 | ReportSchedules | add | ReportId, TenantId, ParametersJson (max 8 KB), IsActive, Cron. RowVersion + audit |
 | ReportExecutions | add | ReportId, ScheduleId (nullable), TenantId, TriggerKind, Status, ParametersJson, AsOf (nullable), TriggeredByUserId, ResultStorageKey, ErrorMessage. RowVersion + audit |
+| ReportBatches, ReportBatchItems, CustomerAutomaticReports | add | [report-batches.md](report-batches.md) §6, one script (accepted 2026-12-08, not landed). It also adds `ReportSchedules.EveryCustomer` and `ReportExecutions.FailureKind` |
 
 Script: `database/schema/0019_reports.sql`.
 
@@ -243,6 +251,9 @@ Shared pipeline then report-specific strategy.
 | Query | GetReportExecutions | paged | Policy + caller scope |
 | Query | DownloadReportResult | file | Succeeded + same scope rules |
 | Internal | EnqueueFromEvent | — | Grant; allows event; report-specific scope |
+| Command | RequestReportBatch / RetryReportBatch | batch id / — | `reports.tenant.create`; [report-batches.md](report-batches.md) R1, R4–R6, R13 (accepted 2026-12-08, not landed) |
+| Query | GetReportBatches / GetReportBatch / GetReportBatchItems | paged / item / paged | `reports.tenant.read`; [report-batches.md](report-batches.md) R23–R25 |
+| Query / Command | GetCustomerAutomaticReports / SetCustomerAutomaticReport | list / — | [report-batches.md](report-batches.md) R32 |
 
 Generation is resolved by ReportId. Worker calls the same Application service.
 
@@ -269,7 +280,7 @@ Manual request and schedule create both use:
 - Performance Report: `{ "customerId": "uuid", "from": "2026-01-01", "to": "2026-03-31" }`, `from` and `to` optional days; a period that cannot be read is refused at the request ([performance-report.md](performance-report.md) R9–R11). The snapshot keeps a date only when it was sent. No `asOf`. A schedule takes `{ "customerId": "uuid", "period": "LastQuarter" }` and no date ([report-schedule-period.md](report-schedule-period.md) R14)
 - Customer Statement: `{ "customerId": "uuid", "from": "2026-04-01", "to": "2026-06-30" }`, all three required; a period that cannot be read is refused at the request. No `asOf`. A schedule takes `{ "customerId": "uuid", "period": "LastQuarter" }` and no date ([customer-statement.md](customer-statement.md) R4–R8, landed 2026-12-08)
 
-Schedule create adds `cron` and `isActive` beside `parameters`, not inside it.
+Schedule create adds `cron` and `isActive` beside `parameters`, not inside it, and may add `everyCustomer`, a boolean: `true` makes it a schedule for every Customer, whose `parameters` are `{ "period": "LastQuarter" }` with no `customerId`, for a TenantAdmin only. An item of `GET /reports/schedules` and of `GET /reports` carries `everyCustomer` ([report-batches.md](report-batches.md) R4, R18–R20; accepted 2026-12-08, not landed).
 
 `period` is a schedule period: `LastMonth`, `LastQuarter`, `LastHalfYear` or `LastYear`, the latest whole calendar period of UTC days that ended before the day the schedule runs. It is a parameter of a schedule only, for the three reports above; on a request it is a 400. When the recurring job fires, the report's schedule side turns it into the dates of the execution, whose snapshot has the shape of a request and no `period` ([report-schedule-period.md](report-schedule-period.md) R3–R10, R17; landed 2026-12-08).
 
@@ -287,7 +298,7 @@ Code → IReportGenerator  (worker)
   GenerateAsync(execution)                  → the result
 ```
 
-A report's code lives in its own folder under `src/Application/Reports` ([../architecture.md](../architecture.md) §9), and `AddReports` registers both parts. A report without `IScheduledReportRequests` cannot be scheduled, whatever its catalog row allows: a schedule request for it is a 404 and the recurring job queues nothing.
+A report's code lives in its own folder under `src/Application/Reports` ([../architecture.md](../architecture.md) §9), and `AddReports` registers both parts. A report without `IScheduledReportRequests` cannot be scheduled, whatever its catalog row allows: a schedule request for it is a 404 and the recurring job queues nothing. A report that takes a batch has a third part, `IBatchReportRequests`, the batch side; a batch or a schedule for every Customer of a report without it is a 404 ([report-batches.md](report-batches.md) R4, §7; accepted 2026-12-08, not landed).
 
 Shared pipeline:
 
@@ -296,7 +307,7 @@ Shared pipeline:
 3. Resolve the report's `IReportRequests` (a schedule: `IScheduledReportRequests`) from the registry. No entry is a 404.
 4. Bind the parameters and check the caller's scope.
 5. Persist `ReportSchedule` or `ReportExecution` with the parameter snapshot (JSON).
-6. A manual request enqueues Hangfire `ReportJob.Execute(executionId)`. Schedule create and update call `AddOrUpdate` with recurring job id = the schedule PublicId, including when `isActive` is false. Disable sets `IsActive` false and calls `RemoveIfExists`. Revoking a tenant grant calls `RemoveIfExists` for that tenant’s schedules of that report and leaves the rows. When the recurring job fires, it inserts a `ReportExecution` with `TriggerKind` Scheduled and enqueues the same `ReportJob.Execute(executionId)` path. The execution stores the parameter snapshot that the report's schedule side gives the job: the schedule's parameters as they are, or, for a schedule with a schedule period, the dates of that run ([report-schedule-period.md](report-schedule-period.md) R2, R17; landed 2026-12-08).
+6. A manual request enqueues Hangfire `ReportJob.Execute(executionId)`. Schedule create and update call `AddOrUpdate` with recurring job id = the schedule PublicId, including when `isActive` is false. Disable sets `IsActive` false and calls `RemoveIfExists`. Revoking a tenant grant calls `RemoveIfExists` for that tenant’s schedules of that report and leaves the rows. When the recurring job fires, it inserts a `ReportExecution` with `TriggerKind` Scheduled and enqueues the same `ReportJob.Execute(executionId)` path. The execution stores the parameter snapshot that the report's schedule side gives the job: the schedule's parameters as they are, or, for a schedule with a schedule period, the dates of that run ([report-schedule-period.md](report-schedule-period.md) R2, R17; landed 2026-12-08). For a schedule for every Customer it inserts a report batch with the dates of that run and queues the batch job, which inserts the executions ([report-batches.md](report-batches.md) R21; accepted 2026-12-08, not landed).
 
 The Hangfire job loads the execution, resolves the report's generator by its code, and calls it with the stored parameters. When the generator ends with a refusal, a validation failure, the execution's `ErrorMessage` is the messages of that refusal ([report-schedule-period.md](report-schedule-period.md) R24; landed 2026-12-08). Adding a report means a folder with its request side and its generator, their registration in `AddReports`, and a catalog row. The shared endpoint and the Hangfire entry point do not change.
 
@@ -322,6 +333,9 @@ First phase may hard-code the two parameter forms in the Adviser Portal. A param
 | GET | `/reports/executions` | by scope of the listed reports | 200 paged list. Optional `customerId`: R18 | 400 / 401 / 403 |
 | GET | `/reports/executions/{id}` | by that execution’s report scope | 200 | 403 / 404 |
 | GET | `/reports/executions/{id}/download` | by that execution’s report scope | 200 file | 403 / 404 / 409 |
+| POST | `/reports/batches` | `reports.tenant.create` | 202 `{ "id" }` of the batch ([report-batches.md](report-batches.md) R5, R6; accepted 2026-12-08, not landed) | 400 / 401 / 403 / 404 |
+| GET | `/reports/batches`, `/reports/batches/{id}`, `/reports/batches/{id}/items` | `reports.tenant.read` | 200 ([report-batches.md](report-batches.md) R23–R25) | 400 / 401 / 403 / 404 |
+| POST | `/reports/batches/{id}/retry` | `reports.tenant.create` | 202 ([report-batches.md](report-batches.md) R13) | 400 / 401 / 403 / 404 |
 
 Customer calling a Book-scoped route or a create route → 403.  
 SystemAdmin has none of the four `reports.*` policies and cannot call `GET /reports`, request, schedule, or download.
@@ -571,10 +585,11 @@ No new ADR beyond [0017](../adr/0017-background-worker.md).
 | Result storage | Aspire-mounted volume shared by worker and webapi. `ResultStorageKey` stores relative key including file name: `{tenantPublicId}/{executionPublicId}.pdf` |
 | Parameters | JSON, max 8 KB, known fields only |
 | asOf | Server-set on Adviser Balances when the execution is created. Not a client parameter |
-| Schedules | Multiple active schedules allowed. Disable only (no hard delete). Recurring job id = Schedule.PublicId |
+| Schedules | Multiple active schedules allowed. Disable only (no hard delete). Recurring job id = Schedule.PublicId A schedule is for one Customer, or, with `everyCustomer`, for every Customer the report is turned on for ([report-batches.md](report-batches.md)) |
 | Errors | Bad parameters 400. Unknown report / not granted / out of scope 404. Policy fail 403 |
 | Triggers in phase | Manual + scheduled for the first three and, by [report-schedule-period.md](report-schedule-period.md), for the Performance Report; manual only for the FIF Report and the Tax Year Income Summary; manual and scheduled, by a schedule period, for the Customer Statement ([customer-statement.md](customer-statement.md), landed 2026-12-08); event plumbing only |
 | Schedule period | A schedule may name `LastMonth`, `LastQuarter`, `LastHalfYear` or `LastYear` in `parameters.period`; the execution holds dates only ([report-schedule-period.md](report-schedule-period.md)) |
+| Report batch | One execution per Customer the report is turned on for, from one instruction of a TenantAdmin; off for every Customer until turned on ([report-batches.md](report-batches.md); accepted 2026-12-08, not landed) |
 | UI | Customer page section + Reports tab |
 
 Still open:
@@ -617,3 +632,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-08 | [../architecture.md](../architecture.md) | §7.1, §12: the registry as built. Each report has a request side, `IReportRequests`, on `webapi` and a generator on `worker`, by catalog code; a report that can be scheduled also has `IScheduledReportRequests`. The pipeline, the schedule commands, the schedule list and the recurring job resolve them and do not branch on a report code |
 | 2026-12-08 | [report-schedule-period.md](report-schedule-period.md) | Intro, §2, R13, R14, §6.1, §7.1, §8.1, §9.1, §9.2, §9.2d, §12: a schedule period in `parameters.period` of a schedule; the run stores the snapshot of its report; `to` of the Customer Transactions Report is its last day; the Performance Report can be scheduled; a refusal at the job stores its messages. Accepted, not landed |
 | 2026-12-08 | [customer-statement.md](customer-statement.md) | Intro, §6, §6.1, §7.1, §9.2e, §10, §12: a seventh report `customer-statement`, scope `Customer`, manual with two required dates and scheduled by a schedule period; seven demo grants; the statement form. Accepted, not landed |
+| 2026-12-08 | [report-batches.md](report-batches.md) | Intro, R3, R8, new R19 and R20, §5, §6, §7, §7.1, §8, §12: the report batch, a schedule for every Customer, the failure kind of an execution and the automatic reports of a Customer. Accepted, not landed |

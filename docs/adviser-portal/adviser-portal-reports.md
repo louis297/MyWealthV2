@@ -20,6 +20,7 @@ related:
   - ../features/income-summary.md
   - ../features/performance-report.md
   - ../features/report-schedule-period.md
+  - ../features/report-batches.md
 ---
 
 # Adviser Portal — Reports
@@ -82,6 +83,8 @@ Backend prerequisites (landed):
 | `/reports` | TenantAdmin, Adviser | Shell nav item. The Reports tab: the list of Book-scoped reports, and of Tenant-scoped ones for a TenantAdmin, and the form of the one chosen. |
 | `/reports/schedules` | TenantAdmin, Adviser | The Schedules tab. |
 | `/reports/history` | TenantAdmin, Adviser | The History tab. |
+| `/reports/batches` | TenantAdmin | The Batches tab (D123). Accepted 2026-12-08, not landed. |
+| `/reports/batches/:id` | TenantAdmin | The page of a report batch (D124). Accepted 2026-12-08, not landed. |
 | `/` | TenantAdmin, Adviser | Unchanged (Dashboard). Reports is a peer nav item, not the default home. |
 
 SystemAdmin still has no workspace and receives none of the report policies. Customer role has no portal client. Unassigned or other-tenant customer id on `/customers/:id` remains 404 (existing rule).
@@ -111,6 +114,13 @@ All routes are under `/api`. Policy is enforced by the backend; the portal only 
 | `GET /reports/executions/{id}` | Poll / detail | Single execution. |
 | `GET /reports/executions/{id}/download` | Download | 200 `application/pdf` only when `Succeeded`. |
 | `GET /tenants/by-code/{code}` | Customer page, the tax year form | Read again when the form is shown, for `closedThrough`: the mark of a closed tax year ([adviser-portal-closed-tax-year](adviser-portal-closed-tax-year.md) TY1). |
+| `GET /reports?scope=Customer` | Reports tab of `/reports`, TenantAdmin | The reports whose `everyCustomer` is `true` (D121). |
+| `POST /reports/batches` | Generate now of a batch | Body: `{ reportId, parameters: { from, to } }`. 202 `{ id }` of the batch (D121). |
+| `GET /reports/schedules?scope=Customer&everyCustomer=true` | Schedules tab, TenantAdmin | The schedules for every Customer (D122). |
+| `GET /reports/batches?reportId=&page=&pageSize=` | Batches tab | Paged (D123). |
+| `GET /reports/batches/{id}`, `GET /reports/batches/{id}/items?status=&page=&pageSize=` | The page of a batch, and the batch under the form | Polled every 5 seconds while `Queued` or `Running` (D121, D124). |
+| `POST /reports/batches/{id}/retry` | "Retry failed", "Start again" | 202 (D124). |
+| `GET /users/customers/{id}/automatic-reports`, `PUT /users/customers/{id}/automatic-reports/{reportId}` | Customer page, Reports tab | The section "Automatic reports" (D125). |
 
 Error mapping the portal must surface:
 
@@ -184,7 +194,7 @@ Shell nav item labelled “Reports”. Visible to TenantAdmin and Adviser. Syste
 
 **Header.** “Reports”, on the shared page components (page structure PS26). The header stays above the tabs.
 
-**Tabs.** Page tabs, each a route: Reports (`/reports`), Schedules (`/reports/schedules`) and History (`/reports/history`). A reload stays on the tab. Nothing is cleared by leaving a tab: each tab keeps its own state.
+**Tabs.** Page tabs, each a route: Reports (`/reports`), Schedules (`/reports/schedules`) and History (`/reports/history`). A reload stays on the tab. Nothing is cleared by leaving a tab: each tab keeps its own state. A TenantAdmin has a fourth, Batches (`/reports/batches`), accepted 2026-12-08 and not landed (D123).
 
 **Reports tab.**
 
@@ -280,6 +290,8 @@ Use the existing portal empty / error patterns. Do not invent a second toast lib
 | Generate / schedule Customer-scoped | yes (assigned) | yes | no | no |
 | Generate / schedule Book-scoped | yes (self only; no adviser picker) | yes (must pick Adviser) | no | no |
 | Download Succeeded PDF | yes (in scope) | yes | no | no |
+| Make, read and retry a report batch; a schedule for every Customer (D121–D124) | no | yes | no | no |
+| Turn an automatic report on or off for a Customer (D125) | reads it (assigned customers) | yes | no | no |
 | Manage catalog / grants | no | no | Back Office and Scalar | no |
 
 ---
@@ -365,6 +377,20 @@ Accepted and landed 2026-12-08. Field rules: [customer-statement](../features/cu
 
 ---
 
+### Report batches
+
+Accepted 2026-12-08, not landed. Field rules: [report-batches](../features/report-batches.md) R1–R36. Calls: the rows added to "API calls used by the portal"; no new BFF prefix (`/reports` and `/users` are proxied). Everything but D125 is for a TenantAdmin; an Adviser's `/reports` does not change. Tests: a TenantAdmin sees the two reports with "Customers who have it on" and an Adviser does not; the batch form sends `from` and `to` to `/reports/batches`; the batch under the form and its polling; the schedule form sends `everyCustomer` and `period`; the tab Batches for a TenantAdmin only; the page of a batch with its counts, the filter, the reason, "Retry failed" and "Start again", and a 400 at the button; the section "Automatic reports", its switch for a TenantAdmin and for an Adviser.
+
+| ID | Behaviour |
+| --- | --- |
+| D121 | **The reports that take a batch, and the batch form.** On `/reports`, the Reports tab of a TenantAdmin also reads `GET /reports?scope=Customer` and lists the reports whose `everyCustomer` is `true`, after the Book-scoped and the Tenant-scoped ones, with "Customers who have it on" in the column **For**, which is then always shown. "Run" of such a report shows the select "Period" of the statement form with the line of dates under it (D120): "Last quarter" (selected), "Last half year", "Last month", "Last year" and "Choose dates", always sent as `from` and `to`. Above the button: "One {report name} is made for each customer who has it turned on under Automatic reports and had an account held on the platform in this period. Each customer finds theirs on their Reports page." Generate sends `POST /reports/batches` with `{ reportId, parameters: { from, to } }`. On 202 the batch is shown under the form: the name of the report, its status as a status badge, "{succeeded} of {customers} made" with ", {failed} failed" when above 0, and a link "Open batch". It is read again every 5 seconds while its status is `Queued` or `Running`, and not after the form is left. A 400 is shown at the form with the server's message (report-batches R26, R27). |
+| D122 | **The schedules for every Customer.** For a TenantAdmin the Schedules tab also reads `GET /reports/schedules?scope=Customer&everyCustomer=true` and shows those schedules in the same table, with "Customers who have it on" in the column **For**. "New schedule" offers each report that has `everyCustomer` and allows `scheduled` as "{report name}, for the customers who have it on". Its form is the period form of D119 with no Customer: the select "Period" ("Last quarter" selected for `customer-statement`, "Last month" for `customer-performance`), "Run on day" from 3 to 28, the time, and Active. It sends `everyCustomer: true` and `parameters: { period }`. Edit and "Disable schedule" as for any schedule; edit sends no `everyCustomer`. The Schedules of a Customer page do not show these schedules (report-batches R28). |
+| D123 | **The tab "Batches".** `/reports` has a fourth page tab, "Batches", at `/reports/batches`, shown to a TenantAdmin only. A table from `GET /reports/batches`, paged, with a select "Report" that adds `reportId`: Report (`reportName`), Period ("{from} to {to}"), Trigger, Created, Customers, Made (`succeeded`), Failed, and Status as a status badge: "Waiting" (`Queued`), "Running", "Completed", "Completed with failures", "Could not start" (`Failed`). A row opens the page of its batch. Empty: "No batches yet." (report-batches R29). |
+| D124 | **The page of a batch**, `/reports/batches/:id`. A header with the name of the report, the period, the trigger, who asked for it or "By a schedule", when, the status and the five counts. A button "Retry failed ({failed})" when the status is `CompletedWithFailures`, and "Start again" when it is `Failed`; each calls `POST /reports/batches/{id}/retry`, and a 400 is shown at the button with the server's message. Under it a table of the items from `GET /reports/batches/{id}/items`, paged, with a select "Status" (All, Failed, Waiting, Running, Made) that adds `status`: Customer (the name, a link to `/customers/:id/reports`), Status as a status badge, Reason (`failureReason`; "The report could not be made." for a `Failed` item with none), and Download for a `Succeeded` item. The page reads the batch and the items again every 5 seconds while the status is `Queued` or `Running`, and stops when the page is left. A batch of another Tenant or an unknown id shows the portal's not-found page (report-batches R30). |
+| D125 | **The section "Automatic reports" of a Customer.** Customer page, Reports tab, after Reports and before Schedules, from `GET /users/customers/{id}/automatic-reports`, shown when it has at least one item: one row per report with its name, "Made for this customer when the firm makes it for its customers.", and a switch with the label "On" or "Off". A TenantAdmin changes the switch, which sends `PUT /users/customers/{id}/automatic-reports/{reportId}` with `{ enabled }`; a failure is shown at the row and the switch goes back. For an Adviser the switch is shown and cannot be changed, with "Set by an administrator of the firm." Every report is off until a TenantAdmin turns it on (report-batches R31, R34). |
+
+---
+
 ## Tests
 
 Portal tests assert routes, role visibility, that the Reports tab of a Customer calls `scope=Customer` with `customerId` on the schedules and the executions, that the Reports page calls `scope=Book`, that "Run" of a report shows its hard-coded parameter form and the run under it after a 202, that Generate and Schedule send the documented body shapes, that "New schedule" opens the form and offers no report whose `allowedTriggers` omits `"scheduled"`, that Schedules and History are tables, that History defaults to all reports and the report filter adds `reportId`, that the Adviser picker is present only for TenantAdmin, and that Download is offered only for `Succeeded`. On `/reports`, tests also assert that Reports, Schedules and History are page tabs with a route each, and the column and the filter **For** of a TenantAdmin. The Reports tab of a Customer keeps the three views as sections. Do not re-prove backend isolation, PDF content, or Hangfire behaviour here.
@@ -401,3 +427,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-06 | [performance-report](../features/performance-report.md) | Backend prerequisites: six seeded reports and the Performance Report PublicId. Performance Report (D116). Still open: three shapes of form on the Customer page |
 | 2026-12-08 | [report-schedule-period](../features/report-schedule-period.md) | A period in a schedule (D119). Backend prerequisites, Current slice Out, Schedules, Cron presets, D110, D116: the period form of a schedule, its crons and the select "Balances". Accepted, not landed |
 | 2026-12-08 | [customer-statement](../features/customer-statement.md) | Customer Statement (D120). Backend prerequisites: seven seeded reports and the Customer Statement PublicId. D119: "Last quarter" selected for the report. Still open: a fourth shape of form. Accepted, not landed |
+| 2026-12-08 | [report-batches](../features/report-batches.md) | Report batches (D121–D125). Routes, API calls, the tabs of `/reports`, Role matrix: the batch form, the schedules for every Customer, the tab Batches, the page of a batch and the section "Automatic reports" of a Customer. Accepted, not landed |
