@@ -1,6 +1,7 @@
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Events;
 using MyWealthV2.Domain.Exceptions;
+using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Domain.Entities;
 
@@ -33,6 +34,21 @@ public class Tenant : BaseAuditableEntity
     /// <summary>Period-close R4: the close date of the Tenant, or none.</summary>
     public DateOnly? ClosedThrough { get; private set; }
 
+    /// <summary>Customer-statement R29: the name a document prints for the firm, or none.</summary>
+    public string? FirmName { get; private set; }
+
+    /// <summary>Customer-statement R29: the address a document prints, lines separated by a line feed, or none.</summary>
+    public string? FirmAddress { get; private set; }
+
+    /// <summary>Customer-statement R29: the contact line a document prints, or none.</summary>
+    public string? FirmContact { get; private set; }
+
+    /// <summary>Customer-statement R29: one free line a document prints, or none.</summary>
+    public string? FirmNote { get; private set; }
+
+    /// <summary>Customer-statement R29: the four firm details together.</summary>
+    public FirmDetails FirmDetails => new(FirmName, FirmAddress, FirmContact, FirmNote);
+
     public byte[] RowVersion { get; private set; } = null!;
 
     public static Tenant Create(string name, string code, Currency reportingCurrency, Guid? publicId = null)
@@ -61,6 +77,11 @@ public class Tenant : BaseAuditableEntity
         }
 
         Name = name;
+    }
+
+    /// <summary>Customer-statement R30: replaces all four firm details. No event.</summary>
+    public void SetFirmDetails(FirmDetails details)
+    {
     }
 
     public void SetReportingCurrency(Currency currency)
