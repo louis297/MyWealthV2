@@ -43,6 +43,7 @@ public static class ReportServices
         services.AddScoped<IReportRequestsRegistry, ReportRequestsRegistry>();
         services.AddScoped<IReportGeneratorRegistry, ReportGeneratorRegistry>();
         services.AddScoped<ReportJob>();
+        services.AddScoped<BatchCustomers>();
         return services;
     }
 }
