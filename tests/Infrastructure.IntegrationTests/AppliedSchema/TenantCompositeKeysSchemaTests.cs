@@ -10,6 +10,8 @@ public class TenantCompositeKeysSchemaTests
 {
     private const string TenantCompositeKeysScript = "0028_tenant_composite_keys.sql";
 
+    private const string EmptyJson = "{}";
+
     /// <summary>
     /// One case per tenant composite FK. <c>{p}</c> is the prefix of the tenant that owns the parent row;
     /// the child row always belongs to tenant <c>a</c>.
@@ -788,6 +790,19 @@ public class TenantCompositeKeysSchemaTests
             INSERT INTO [ReportExecutions] ([PublicId], [ReportId], [TenantId], [TriggerKind], [Status], [ParametersJson], [TriggeredByUserId], [Created], [CreatedBy])
             VALUES (NEWID(), @report, @a_tenant, N'Manual', N'Queued', N'{}', @{p}_adviser, SYSDATETIMEOFFSET(), N'test');
             """),
+        ("FK_ReportBatches_ReportSchedules_TenantId_ScheduleId", "ReportSchedules",
+            ReportBatchRow(schedule: "@{p}_schedule", triggeredBy: "NULL")),
+        ("FK_ReportBatches_Users_TenantId_TriggeredByUserId", "Users", ReportBatchRow(triggeredBy: "@{p}_adviser")),
+        ("FK_ReportBatchItems_ReportBatches_TenantId_BatchId", "ReportBatches",
+            ReportBatchRow(tenant: "@{p}_tenant", triggeredBy: "@{p}_adviser") + ReportExecutionRow() + ReportBatchItemRow()),
+        ("FK_ReportBatchItems_Users_TenantId_CustomerId", "Users",
+            ReportBatchRow() + ReportExecutionRow() + ReportBatchItemRow(customer: "@{p}_customer")),
+        ("FK_ReportBatchItems_ReportExecutions_TenantId_ExecutionId", "ReportExecutions",
+            ReportBatchRow() + ReportExecutionRow(tenant: "@{p}_tenant") + ReportBatchItemRow()),
+        ("FK_CustomerAutomaticReports_Users_TenantId_CustomerId", "Users", """
+            INSERT INTO [CustomerAutomaticReports] ([TenantId], [CustomerId], [ReportId], [Enabled], [Created], [CreatedBy])
+            VALUES (@a_tenant, @{p}_customer, @report, 1, SYSDATETIMEOFFSET(), N'test');
+            """),
         ("FK_AdjustmentRequests_Accounts_TenantId_AccountId", "Accounts", AdjustmentRequestRow(account: "@{p}_brokerage")),
         ("FK_AdjustmentRequests_Instruments_TenantId_InstrumentId", "Instruments",
             AdjustmentRequestRow(instrument: "@{p}_instrument")),
@@ -976,6 +991,32 @@ public class TenantCompositeKeysSchemaTests
 
         """;
 
+    /// <summary>A report batch in <c>@rbatch</c> (script 0077): Manual with a person, or Scheduled with a schedule.</summary>
+    private static string ReportBatchRow(
+        string tenant = "@a_tenant", string schedule = "NULL", string triggeredBy = "@a_adviser") => $"""
+        INSERT INTO [ReportBatches]
+            ([PublicId], [TenantId], [ReportId], [ScheduleId], [TriggerKind], [ParametersJson], [TriggeredByUserId], [Created], [CreatedBy])
+        VALUES (NEWID(), {tenant}, @report, {schedule}, {(schedule == "NULL" ? "N'Manual'" : "N'Scheduled'")}, N'{EmptyJson}', {triggeredBy},
+                SYSDATETIMEOFFSET(), N'test');
+        DECLARE @rbatch int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>A queued report execution in <c>@rexecution</c>.</summary>
+    private static string ReportExecutionRow(string tenant = "@a_tenant") => $"""
+        INSERT INTO [ReportExecutions] ([PublicId], [ReportId], [TenantId], [TriggerKind], [Status], [ParametersJson], [Created], [CreatedBy])
+        VALUES (NEWID(), @report, {tenant}, N'Scheduled', N'Queued', N'{EmptyJson}', SYSDATETIMEOFFSET(), N'test');
+        DECLARE @rexecution int = SCOPE_IDENTITY();
+
+        """;
+
+    /// <summary>An item of tenant <c>a</c> on <c>@rbatch</c> naming <c>@rexecution</c> (script 0077).</summary>
+    private static string ReportBatchItemRow(string customer = "@a_customer") => $"""
+        INSERT INTO [ReportBatchItems] ([TenantId], [BatchId], [CustomerId], [ExecutionId])
+        VALUES (@a_tenant, @rbatch, {customer}, @rexecution);
+
+        """;
+
     /// <summary>An adjustment request of tenant <c>a</c> (script 0058); one argument names a row of the other tenant.</summary>
     private static string AdjustmentRequestRow(
         string account = "@a_brokerage",
@@ -1018,7 +1059,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>
