@@ -387,21 +387,6 @@ function ScheduleForm({
           ) : null}
         </>
       ) : null}
-      {balancesReport ? (
-        <SelectField
-          id={fieldId("balances")}
-          label="Balances"
-          value={balances}
-          onChange={(event) => setBalances(event.target.value)}
-        >
-          <SelectItem value={balancesNow}>At the time it runs</SelectItem>
-          {schedulePeriods.map((item) => (
-            <SelectItem key={item} value={item}>
-              {balancesAtEndOf(item)}
-            </SelectItem>
-          ))}
-        </SelectField>
-      ) : null}
       {needsAdviser ? (
         <SelectField
           id={fieldId("adviser")}
@@ -415,6 +400,21 @@ function ScheduleForm({
           {advisers?.items.map((adviser) => (
             <SelectItem key={adviser.id} value={adviser.id}>
               {adviser.name}
+            </SelectItem>
+          ))}
+        </SelectField>
+      ) : null}
+      {balancesReport ? (
+        <SelectField
+          id={fieldId("balances")}
+          label="Balances"
+          value={balances}
+          onChange={(event) => setBalances(event.target.value)}
+        >
+          <SelectItem value={balancesNow}>At the time it runs</SelectItem>
+          {schedulePeriods.map((item) => (
+            <SelectItem key={item} value={item}>
+              {balancesAtEndOf(item)}
             </SelectItem>
           ))}
         </SelectField>
