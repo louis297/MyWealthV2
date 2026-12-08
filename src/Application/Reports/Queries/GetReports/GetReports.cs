@@ -43,7 +43,8 @@ public class GetReportsQueryHandler(IApplicationDbContext db, ICurrentUser curre
             Name = row.Name,
             Function = row.Function,
             Scope = row.Scope,
-            AllowedTriggers = TenantReportGrantDto.ParseTriggers(row.AllowedTriggers)
+            AllowedTriggers = TenantReportGrantDto.ParseTriggers(row.AllowedTriggers),
+            EveryCustomer = false
         }).ToList();
     }
 

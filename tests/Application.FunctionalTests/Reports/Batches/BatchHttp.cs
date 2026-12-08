@@ -20,6 +20,8 @@ internal static class BatchHttp
 
     public static readonly Guid TransactionsId = Guid.Parse("8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11");
 
+    public static readonly Guid AdviserBalancesId = Guid.Parse("5a9d3c70-2e84-4b1f-8c36-7f1e0a9d5b22");
+
     /// <summary>A SystemAdmin grants <paramref name="reportId"/> to the Tenant.</summary>
     public static Task GrantAsync(Guid tenantId, Guid reportId) => PerformanceReportHttp.GrantAsync(tenantId, reportId);
 
