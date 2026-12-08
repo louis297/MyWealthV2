@@ -45,6 +45,7 @@ public class UpdateTenantCommandValidator : AbstractValidator<UpdateTenantComman
         RuleFor(command => command.AllowedCustodyModes)
             .MustBeAllowedCustodyModes()
             .When(command => command.AllowedCustodyModes is not null);
+        RuleFor(command => command.FirmDetails).MustBeFirmDetails();
     }
 }
 
@@ -108,6 +109,12 @@ public class UpdateTenantCommandHandler(IApplicationDbContext db, ICurrencyCatal
         {
             BrokerConnectionRule.Ensure(brokerConnections, request.BrokerConnection);
             tenant.SetBrokerConnection(request.BrokerConnection);
+        }
+
+        // Customer-statement R30: omitted or null leaves the four as they are; sent, it replaces all four.
+        if (request.FirmDetails is not null)
+        {
+            tenant.SetFirmDetails(FirmDetailsRule.ToFirmDetails(request.FirmDetails));
         }
 
         await db.SaveChangesAsync(cancellationToken);

@@ -29,6 +29,10 @@ public static class FirmDetailsRule
     public static IRuleBuilderOptionsConditions<T, FirmDetailsInput?> MustBeFirmDetails<T>(this IRuleBuilder<T, FirmDetailsInput?> rule) =>
         rule.Custom((input, context) =>
         {
+            if (input is not null && FirmDetails.Refusal(input.Name, input.Address, input.Contact, input.Note) is { } refusal)
+            {
+                context.AddFailure(refusal);
+            }
         });
 
     public static FirmDetails ToFirmDetails(FirmDetailsInput input) =>

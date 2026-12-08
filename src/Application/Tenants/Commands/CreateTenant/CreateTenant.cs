@@ -45,6 +45,7 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
             .WithMessage("Code must be 2 to 50 characters in [a-z0-9-].");
         RuleFor(command => command.ReportingCurrency).NotEmpty();
         RuleFor(command => command.AllowedCustodyModes).MustBeAllowedCustodyModes();
+        RuleFor(command => command.FirmDetails).MustBeFirmDetails();
     }
 }
 
@@ -86,6 +87,11 @@ public class CreateTenantCommandHandler(IApplicationDbContext db, ICurrencyCatal
         if (request.BrokerConnection is not null)
         {
             tenant.SetBrokerConnection(request.BrokerConnection);
+        }
+
+        if (request.FirmDetails is not null)
+        {
+            tenant.SetFirmDetails(FirmDetailsRule.ToFirmDetails(request.FirmDetails));
         }
 
         db.Tenants.Add(tenant);
