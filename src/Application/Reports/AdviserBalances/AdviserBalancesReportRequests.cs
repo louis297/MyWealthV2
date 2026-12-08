@@ -84,6 +84,6 @@ public sealed class AdviserBalancesReportRequests(IApplicationDbContext db, Time
                    && row.TenantId == tenantId
                    && row.Role == UserRole.Adviser,
             cancellationToken);
-        return adviserExists ? new ScheduledRun(time.GetUtcNow()) : null;
+        return adviserExists ? new ScheduledRun(parameters.GetRawText(), time.GetUtcNow()) : null;
     }
 }

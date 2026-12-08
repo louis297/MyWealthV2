@@ -1,6 +1,7 @@
 using Microsoft.EntityFrameworkCore;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Reports;
+using MyWealthV2.Application.Reports.CustomerTransactions;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Infrastructure.Data;
 using NUnit.Framework;
@@ -72,6 +73,45 @@ public class ReportJobTenantScopeTests
         accessor.TenantId.ShouldBe(tenantA.Id);
     }
 
+    /// <summary>Report-schedule-period R17: a run of a schedule with a schedule period, in the schedule's Tenant, stores
+    /// the dates of its run day.</summary>
+    [Test]
+    public async Task RunScheduled_WithASchedulePeriod_StoresTheDatesOfTheRun_InTheScheduleTenant()
+    {
+        var accessor = new TenantIdAccessor();
+        await using var db = OpenDb(accessor);
+        var (tenantA, _) = await TwoTenantFixture.InsertAsync(db);
+        var (_, _, customer, _) = await TwoTenantFixture.InsertTwoAdvisersWithCustomersAsync(db, tenantA);
+        var report = await db.Reports.SingleAsync(row => row.Code == "customer-transactions");
+        db.TenantReports.Add(TenantReport.Grant(tenantA.Id, report.Id));
+        var schedule = ReportSchedule.Create(
+            tenantA.Id,
+            report.Id,
+            $$"""{"customerId":"{{customer.PublicId}}","period":"LastQuarter","includeClosedAccounts":false}""",
+            isActive: true,
+            cron: "0 9 3 1,4,7,10 *");
+        schedule.CreatedBy = "test";
+        db.ReportSchedules.Add(schedule);
+        await db.SaveChangesAsync();
+        var clock = new FixedClock(new DateTimeOffset(2027, 1, 3, 9, 0, 0, TimeSpan.Zero));
+
+        var job = new ReportJob(
+            db,
+            new SingleRegistry(new UnusedGenerator()),
+            new ReportRequestsRegistry([new CustomerTransactionsReportRequests(db, clock)]),
+            new NoFileStore(),
+            new NoScheduler(),
+            accessor);
+
+        await job.RunScheduled(schedule.PublicId);
+
+        var execution = await db.ReportExecutions.AsNoTracking().SingleAsync(row => row.ScheduleId == schedule.Id);
+        execution.TenantId.ShouldBe(tenantA.Id);
+        execution.TriggerKind.ShouldBe("Scheduled");
+        execution.ParametersJson.ShouldBe(
+            $$"""{"customerId":"{{customer.PublicId}}","from":"2026-10-01","to":"2026-12-31","includeClosedAccounts":false}""");
+    }
+
     private static ApplicationDbContext OpenDb(TenantIdAccessor accessor)
     {
         var options = new DbContextOptionsBuilder<ApplicationDbContext>()
@@ -120,6 +160,11 @@ public class ReportJobTenantScopeTests
 
         public Task<byte[]?> ReadAsync(string relativeKey, CancellationToken cancellationToken) =>
             Task.FromResult<byte[]?>(null);
+    }
+
+    private sealed class FixedClock(DateTimeOffset utcNow) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => utcNow;
     }
 
     private sealed class NoScheduler : IReportScheduler

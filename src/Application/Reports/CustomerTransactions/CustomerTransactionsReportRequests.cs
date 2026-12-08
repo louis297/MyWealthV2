@@ -2,13 +2,17 @@ using System.Text.Json;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Valuations;
 
 namespace MyWealthV2.Application.Reports.CustomerTransactions;
 
 /// <summary>The request and schedule side of the Customer Transactions Report: a Customer inside the caller's scope.</summary>
-public sealed class CustomerTransactionsReportRequests(IApplicationDbContext db) : IScheduledReportRequests
+public sealed class CustomerTransactionsReportRequests(IApplicationDbContext db, TimeProvider time) : IScheduledReportRequests
 {
     public string Code => CustomerTransactionsBinder.Code;
+
+    /// <summary>Report-schedule-period R5: the platform's UTC date when the job creates the execution.</summary>
+    private DateOnly RunDay => LedgerDay.Of(time.GetUtcNow());
 
     public async Task<ReportRequestBinding> BindManualAsync(
         JsonElement parameters,
@@ -60,6 +64,6 @@ public sealed class CustomerTransactionsReportRequests(IApplicationDbContext db)
                    && row.TenantId == tenantId
                    && row.Role == UserRole.Customer,
             cancellationToken);
-        return customerExists ? new ScheduledRun() : null;
+        return customerExists ? new ScheduledRun(parameters.GetRawText()) : null;
     }
 }
