@@ -250,6 +250,12 @@ public static class TestSeed
         }
 
         await EnsureReportGrantsAsync(db, tenant.Id, cancellationToken);
+        // Customer-statement R37: the demo tenant gets the demo firm details when it has none.
+        if (tenant.Code == DemoCatalog.TenantCode && DemoCatalog.EnsureFirmDetails(tenant))
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+
         await EnsureCatalogAsync(db, tenant.Id, cancellationToken);
         await SeedBase.EnsureClientMoneyAccountsAsync(db, tenant, cancellationToken);
         await SeedBase.EnsureSafekeepingAccountsAsync(db, tenant, cancellationToken);

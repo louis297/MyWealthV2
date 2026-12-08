@@ -108,7 +108,18 @@ public class GetReportCatalogTests : TestBase
             performance.GetProperty("allowedTriggers").EnumerateArray().Select(trigger => trigger.GetString())
                 .ShouldBe(["manual", "scheduled"]);
 
-            var customer = items[5];
+            // Customer-statement R1: manual and scheduled.
+            var statement = items[5];
+            statement.GetProperty("id").GetGuid().ShouldBe(Guid.Parse("9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77"));
+            statement.GetProperty("name").GetString().ShouldBe("Customer Statement");
+            statement.GetProperty("function").GetString().ShouldBe(
+                "What the firm held for one customer on the platform at the end of a period and everything that happened in it: the value at the start and the end, the holdings and the cash, every entry with its source, the income, the tax and the fees.");
+            statement.GetProperty("scope").GetString().ShouldBe("Customer");
+            statement.GetProperty("isActive").GetBoolean().ShouldBeTrue();
+            statement.GetProperty("allowedTriggers").EnumerateArray().Select(trigger => trigger.GetString())
+                .ShouldBe(["manual", "scheduled"]);
+
+            var customer = items[6];
             customer.GetProperty("id").GetGuid().ShouldBe(CustomerTransactionsId);
             customer.GetProperty("isActive").GetBoolean().ShouldBeFalse();
             customer.GetProperty("scope").GetString().ShouldBe("Customer");
