@@ -1499,3 +1499,201 @@ describe("ReportsPage the balances at the end of a schedule period (D119)", () =
     expect(form.getByLabelText("Include closed accounts")).toBeDisabled();
   });
 });
+
+describe("ReportsPage the reports that take a batch, and the batch form (D121)", () => {
+  const batchId = "b0b0b0b0-0000-4000-8000-000000000001";
+  const statement = {
+    id: "9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77",
+    code: "customer-statement",
+    name: "Customer Statement",
+    function: "What the firm held for one customer on the platform at the end of a period.",
+    scope: "Customer",
+    allowedTriggers: ["manual", "scheduled"],
+    everyCustomer: true,
+  };
+  const performance = {
+    id: "2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66",
+    code: "customer-performance",
+    name: "Performance Report",
+    function: "The returns of one customer over a period of days.",
+    scope: "Customer",
+    allowedTriggers: ["manual", "scheduled"],
+    everyCustomer: true,
+  };
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  function batch(status: string, counts: [number, number, number, number, number]) {
+    const [customers, queued, running, succeeded, failed] = counts;
+    return {
+      id: batchId,
+      reportId: statement.id,
+      reportName: statement.name,
+      parameters: { from: "2026-07-01", to: "2026-09-30" },
+      triggerKind: "Manual",
+      triggeredBy: { id: "11111111-1111-1111-1111-111111111111", name: "Pat Admin" },
+      scheduleId: null,
+      created: "2026-12-06T10:00:00Z",
+      startedAt: status === "Queued" ? null : "2026-12-06T10:00:01Z",
+      status,
+      customers,
+      queued,
+      running,
+      succeeded,
+      failed,
+    };
+  }
+
+  function serve(batchOfPoll: (poll: number) => unknown = () => batch("Queued", [0, 0, 0, 0, 0]), post?: () => Response) {
+    let polls = 0;
+    const served = (url: string, method: string) => {
+      const parsed = new URL(url, "http://localhost");
+      if (method === "GET" && parsed.pathname === "/api/reports") {
+        const scope = parsed.searchParams.get("scope");
+        return json(scope === "Book" ? [adviserBalances] : scope === "Customer" ? [customerTransactions, statement, performance] : []);
+      }
+      if (method === "POST" && parsed.pathname === "/api/reports/batches") {
+        return post ? post() : json({ id: batchId }, 202);
+      }
+      if (method === "GET" && parsed.pathname === `/api/reports/batches/${batchId}`) {
+        polls += 1;
+        return json(batchOfPoll(polls));
+      }
+      return new Response("", { status: 404 });
+    };
+    return { served, polls: () => polls };
+  }
+
+  // Sunday 6 December 2026 in UTC: the last final day is Friday 4 December.
+  function atSixDecember() {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+  }
+
+  async function sentBody(fetchMock: ReturnType<typeof vi.fn>) {
+    const request = fetchMock.mock.calls
+      .map(([input]) => input)
+      .find((input): input is Request => input instanceof Request && input.url.includes("/reports/batches") && input.method === "POST");
+    return JSON.parse(await request!.clone().text());
+  }
+
+  it("lists the reports that take a batch for a TenantAdmin, after the others, for the customers who have it on", async () => {
+    renderReports(user(), serve().served);
+
+    expect(await reportRows()).toEqual([
+      ["Adviser Balances", adviserBalances.function, "An adviser's book", "Run"],
+      ["Customer Statement", statement.function, "Customers who have it on", "Run"],
+      ["Performance Report", performance.function, "Customers who have it on", "Run"],
+    ]);
+  });
+
+  it("does not list them for an Adviser, nor read the reports of a customer", async () => {
+    const { fetchMock } = renderReports(user({ role: "adviser", adviserId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" }), serve().served);
+
+    expect(await reportRows()).toEqual([["Adviser Balances", adviserBalances.function, "Run"]]);
+    const urls = fetchMock.mock.calls.map(([input]) => (input instanceof Request ? input.url : String(input)));
+    expect(urls.some((url) => url.includes("scope=Customer"))).toBe(false);
+  });
+
+  it.each([["Customer Statement"], ["Performance Report"]])(
+    "%s: selects Last quarter, says who gets one, and sends the two days to /reports/batches",
+    async (name) => {
+      atSixDecember();
+      const { fetchMock } = renderReports(user(), serve().served);
+
+      await runReport(name);
+      expect(await screen.findByLabelText("Period")).toHaveTextContent("Last quarter");
+      const form = generateForm();
+      expect(within(form).getByText("2026-07-01 to 2026-09-30")).toBeInTheDocument();
+      expect(
+        within(form).getByText(
+          `One ${name} is made for each customer who has it turned on under Automatic reports and had an account held on the platform in this period. Each customer finds theirs on their Reports page.`,
+        ),
+      ).toBeInTheDocument();
+      fireEvent.click(within(form).getByRole("button", { name: "Generate now" }));
+
+      expect(await screen.findByRole("region", { name: "Batch" })).toBeInTheDocument();
+      expect(await sentBody(fetchMock)).toEqual({
+        reportId: name === "Customer Statement" ? statement.id : performance.id,
+        parameters: { from: "2026-07-01", to: "2026-09-30" },
+      });
+    },
+  );
+
+  it("sends the dates chosen", async () => {
+    atSixDecember();
+    const { fetchMock } = renderReports(user(), serve().served);
+
+    await runReport("Customer Statement");
+    await chooseOption("Period", "Choose dates");
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-10-01" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-11-30" } });
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByRole("region", { name: "Batch" })).toBeInTheDocument();
+    expect((await sentBody(fetchMock)).parameters).toEqual({ from: "2026-10-01", to: "2026-11-30" });
+  });
+
+  it("shows the batch under the form and reads it every 5 seconds while it waits or runs", async () => {
+    const { served, polls } = serve((poll) =>
+      poll === 1
+        ? batch("Queued", [0, 0, 0, 0, 0])
+        : poll === 2
+          ? batch("Running", [4, 3, 1, 0, 0])
+          : batch("CompletedWithFailures", [4, 0, 0, 3, 1]),
+    );
+    renderReports(user(), served);
+
+    await runReport("Customer Statement");
+    vi.useFakeTimers();
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(0);
+    });
+
+    const region = screen.getByRole("region", { name: "Batch" });
+    expect(within(region).getByText("Customer Statement")).toBeInTheDocument();
+    expect(within(region).getByText("Waiting")).toBeInTheDocument();
+    expect(within(region).getByText("0 of 0 made")).toBeInTheDocument();
+    expect(within(region).getByRole("link", { name: "Open batch" })).toHaveAttribute("href", `/reports/batches/${batchId}`);
+    expect(generateForm().compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(polls()).toBe(2);
+    expect(within(region).getByText("Running")).toBeInTheDocument();
+    expect(within(region).getByText("0 of 4 made")).toBeInTheDocument();
+
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(5000);
+    });
+    expect(within(region).getByText("Completed with failures")).toBeInTheDocument();
+    expect(within(region).getByText("3 of 4 made, 1 failed")).toBeInTheDocument();
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(20000);
+    });
+    expect(polls()).toBe(3);
+  });
+
+  it("shows a 400 at the form with the server's message", async () => {
+    renderReports(
+      user(),
+      serve(undefined, () => json({ errors: { to: ["The accounts of the firm are not valued through 2026-09-30 yet."] } }, 400)).served,
+    );
+
+    await runReport("Customer Statement");
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByText("The accounts of the firm are not valued through 2026-09-30 yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Batch" })).not.toBeInTheDocument();
+  });
+});
