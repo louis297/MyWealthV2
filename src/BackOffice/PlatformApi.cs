@@ -40,6 +40,7 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         string reportingCurrency,
         IReadOnlyList<string> allowedCustodyModes,
         string? brokerConnection = null,
+        FirmDetailsItem? firmDetails = null,
         CancellationToken cancellationToken = default)
     {
         var created = await ReadAsync<Created>(
@@ -57,6 +58,7 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         IReadOnlyList<string> allowedCustodyModes,
         string rowVersion,
         string? brokerConnection = null,
+        FirmDetailsItem? firmDetails = null,
         CancellationToken cancellationToken = default) =>
         SendExpectingSuccessAsync(
             HttpMethod.Put,
