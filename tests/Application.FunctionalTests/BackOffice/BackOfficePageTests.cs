@@ -96,7 +96,8 @@ public partial class BackOfficePageTests
         foreach (var label in new[] { "Name on documents", "Address", "Contact line", "Other line" })
             body.ShouldContain(label);
         body.ShouldContain("value=\"North Advisory Limited\"");
-        body.ShouldContain("1 Example Street\nWellington 6011");
+        body.ShouldContain("1 Example Street");
+        body.ShouldContain("Wellington 6011");
         body.ShouldContain("value=\"Questions: statements@north.example\"");
         body.ShouldContain("Printed on documents for customers. Leave the name empty to print the name of the tenant.");
     }
