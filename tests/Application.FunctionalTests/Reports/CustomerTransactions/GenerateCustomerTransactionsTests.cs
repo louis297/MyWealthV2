@@ -100,6 +100,52 @@ public class GenerateCustomerTransactionsTests : TestBase
         juneAt.ShouldBeGreaterThan(openingAt);
     }
 
+    /// <summary>Report-schedule-period R12 (§1.1, example 4): <c>to</c> is the last day of the report, so a report of
+    /// one day lists the Transactions of that day.</summary>
+    [Test]
+    public async Task AReportOfOneDay_ListsTheTransactionsOfThatDay()
+    {
+        var tenant = await TestApp.CreateTenantAsync("Firm Day", "firm-day");
+        await TestApp.CreatePersonAsync(
+            UserRole.TenantAdmin, "Tess", "tess@firm-day", "Password1!", tenant.Id);
+        var adviser = await TestApp.CreatePersonAsync(
+            UserRole.Adviser, "Ann", "ann@firm-day", "Password1!", tenant.Id);
+        var customer = await TestApp.CreatePersonAsync(
+            UserRole.Customer, "Cee Day", "cee@firm-day", "Password1!", tenant.Id, adviser.Id);
+        await GrantAsync(tenant.PublicId);
+        var admin = await FunctionalTestSetup.Oidc.SignInAsync("tess@firm-day", "Password1!", "firm-day");
+        var everyday = await OpenAccountAsync(admin.AccessToken, customer.PublicId, "Everyday", "Bank");
+        (await PostCashAsync(admin.AccessToken, everyday, 7.00m, "2025-12-31T02:00:00Z", "new-years-eve"))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
+        (await PostCashAsync(admin.AccessToken, everyday, 8.00m, "2026-01-01T00:00:00Z", "new-years-day"))
+            .StatusCode.ShouldBe(HttpStatusCode.Created);
+
+        var created = await TenantHttp.Send(
+            HttpMethod.Post,
+            "/reports/request",
+            admin.AccessToken,
+            new
+            {
+                reportId = CustomerTransactionsId,
+                parameters = new { customerId = customer.PublicId, from = "2025-12-31", to = "2025-12-31" }
+            });
+        created.StatusCode.ShouldBe(HttpStatusCode.Accepted);
+        using var json = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
+        var executionId = json.RootElement.GetProperty("id").GetGuid();
+
+        await using var scope = FunctionalTestSetup.WebApiServices.CreateAsyncScope();
+        await scope.ServiceProvider.GetRequiredService<ReportJob>().Execute(executionId);
+
+        var row = await ReadExecutionAsync(executionId);
+        row.Status.ShouldBe("Succeeded", row.ErrorMessage);
+        var path = Path.Combine(ReportStoragePaths.Root, tenant.PublicId.ToString("D"), $"{executionId:D}.pdf");
+        var text = ReadPdf(await File.ReadAllBytesAsync(path));
+        text.ShouldContain("From: 2025-12-31");
+        text.ShouldContain("To: 2025-12-31");
+        text.ShouldContain("new-years-eve");
+        text.ShouldNotContain("new-years-day");
+    }
+
     [Test]
     public async Task Execute_WhenParametersDoNotBind_FailsWithoutAFile()
     {
@@ -443,11 +489,12 @@ public class GenerateCustomerTransactionsTests : TestBase
         close.StatusCode.ShouldBe(HttpStatusCode.NoContent);
     }
 
-    private static async Task<(string Status, string? ResultStorageKey)> ReadExecutionAsync(Guid executionId)
+    private static async Task<(string Status, string? ResultStorageKey, string? ErrorMessage)> ReadExecutionAsync(
+        Guid executionId)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var row = await db.ReportExecutions.AsNoTracking().SingleAsync(execution => execution.PublicId == executionId);
-        return (row.Status, row.ResultStorageKey);
+        return (row.Status, row.ResultStorageKey, row.ErrorMessage);
     }
 }

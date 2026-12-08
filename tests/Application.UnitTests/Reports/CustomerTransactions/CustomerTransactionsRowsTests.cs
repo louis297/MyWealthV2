@@ -1,3 +1,4 @@
+using System.Globalization;
 using MyWealthV2.Application.Reports;
 using NUnit.Framework;
 using Shouldly;
@@ -7,8 +8,9 @@ namespace MyWealthV2.Application.UnitTests.Reports.CustomerTransactions;
 
 public class CustomerTransactionsRowsTests
 {
+    /// <summary>Report-schedule-period R12: <c>to</c> is the last day of the report, in UTC days.</summary>
     [Test]
-    public void Select_IncludesBookedAtInHalfOpenUtcDay()
+    public void Select_IncludesEveryUtcDayFromFromThroughTo()
     {
         var from = new DateOnly(2026, 1, 1);
         var to = new DateOnly(2026, 1, 3);
@@ -17,13 +19,31 @@ public class CustomerTransactionsRowsTests
             Row(1, new DateTimeOffset(2026, 1, 1, 0, 0, 0, TimeSpan.Zero), memo: "start"),
             Row(2, new DateTimeOffset(2026, 1, 2, 23, 59, 59, TimeSpan.Zero), memo: "end-of-second"),
             Row(3, new DateTimeOffset(2026, 1, 3, 0, 0, 0, TimeSpan.Zero), memo: "to-day"),
+            Row(6, new DateTimeOffset(2026, 1, 3, 23, 59, 59, TimeSpan.Zero).AddTicks(9_999_999), memo: "last-tick-of-to"),
+            Row(7, new DateTimeOffset(2026, 1, 4, 0, 0, 0, TimeSpan.Zero), memo: "day-after-to"),
             Row(4, new DateTimeOffset(2026, 1, 1, 8, 0, 0, TimeSpan.FromHours(13)), memo: "previous-utc-day"),
             Row(5, new DateTimeOffset(2025, 12, 31, 23, 59, 59, TimeSpan.Zero), memo: "before")
         };
 
         var selected = CustomerTransactionsRows.Select(rows, from, to, includeClosedAccounts: false);
 
-        selected.Select(row => row.Memo).ShouldBe(["start", "end-of-second"]);
+        selected.Select(row => row.Memo).ShouldBe(["start", "end-of-second", "to-day", "last-tick-of-to"]);
+    }
+
+    /// <summary>Report-schedule-period §1.1, example 4: one Transaction booked at 2026-12-31T02:00:00Z.</summary>
+    [TestCase("2026-12-01", "2026-12-31", true)]
+    [TestCase("2026-12-31", "2026-12-31", true)]
+    [TestCase("2026-12-01", "2027-01-01", true)]
+    [TestCase("2027-01-01", "2027-01-01", false)]
+    [TestCase("2026-12-01", "2026-12-30", false)]
+    public void Select_Example4_ToIsTheLastDayReported(string from, string to, bool listed)
+    {
+        var rows = new[] { Row(1, new DateTimeOffset(2026, 12, 31, 2, 0, 0, TimeSpan.Zero), memo: "booked") };
+
+        var selected = CustomerTransactionsRows.Select(
+            rows, DateOnly.Parse(from, CultureInfo.InvariantCulture), DateOnly.Parse(to, CultureInfo.InvariantCulture), includeClosedAccounts: false);
+
+        selected.Count.ShouldBe(listed ? 1 : 0);
     }
 
     [Test]
