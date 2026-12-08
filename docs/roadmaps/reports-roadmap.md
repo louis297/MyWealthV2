@@ -14,6 +14,7 @@ related:
   - custodial-roadmap.md
   - ../features/reports.md
   - ../features/report-schedule-period.md
+  - ../features/customer-statement.md
   - ../features/performance-report.md
   - ../features/customer-performance.md
   - ../features/account-performance.md
@@ -356,7 +357,7 @@ Each step depends only on earlier steps.
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
 | 1 | RP1 a period in a report schedule | "A relative date in a report schedule" (valuation-history "Still open"); "A scheduled performance report" (performance-roadmap §7) | [features/report-schedule-period.md](../features/report-schedule-period.md) | landed 2026-12-08 |
-| 2 | RP2 the Customer statement | "Content-type reports: what a client statement must contain" (future-plans §10); "Regulations 210 and 211 were not read" (performance-report §11), if its spec reads them | — | not started |
+| 2 | RP2 the Customer statement | "Content-type reports: what a client statement must contain" (future-plans §10); "Regulations 210 and 211 were not read" (performance-report §11), if its spec reads them | [features/customer-statement.md](../features/customer-statement.md) | spec in review (2026-12-08). Regulations 229Q, 210 and 211 not read |
 | 3 | RP3 a statement for every Customer | — | — | not started |
 | 4 | RP4 the trade confirmation | "Event-triggered executions" (adviser-portal-reports "Still open"); "Concrete event bindings" (reports §2 Out) | — | not started |
 | 5 | RP5 funds under management and their movement | — | — | not started |

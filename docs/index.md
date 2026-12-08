@@ -21,6 +21,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-08 | [Database design](database-design.md) | draft | . |
 | 2026-12-08 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-08 | [Customer performance](features/customer-performance.md) | accepted | features |
+| 2026-12-08 | [Customer statement](features/customer-statement.md) | review | features |
 | 2026-12-08 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-08 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-08 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
