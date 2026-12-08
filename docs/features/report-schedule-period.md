@@ -37,7 +37,7 @@ This slice lets a schedule name a **schedule period** in place of dates: the las
 
 New: the parameter `period` on a schedule of three reports; `SchedulePeriod` in Domain; a schedule side for the Performance Report; one script that lets its catalog row be scheduled; the period form of a schedule in the Adviser Portal. Changed: a run stores the snapshot its report gives it, not the schedule's parameters; `to` of the Customer Transactions Report becomes the last day of the report (R12); a refusal at the job stores its own message (R24). No route, table, column, permission, problem code, domain event, port, job or setting.
 
-**Status is `accepted` (2026-12-08), not landed.** The seventeen points of §11 were confirmed as recommended on 2026-12-08. The docs listed in §12 were changed with the acceptance.
+**Status is `accepted` (2026-12-08), landed 2026-12-08.** The seventeen points of §11 were confirmed as recommended on 2026-12-08. The docs listed in §12 were changed with the acceptance; those that change with the code were changed when it landed.
 
 ---
 
@@ -459,7 +459,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-08), except the rows marked "with the code", which change at the landing. Until then each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-08), except the rows marked "with the code", which changed when it landed (2026-12-08). Each changed rule now says that it landed.
 
 | Doc | Change |
 | --- | --- |
@@ -480,16 +480,34 @@ Each doc was changed in place when this spec was accepted (2026-12-08), except t
 
 ---
 
-## 13. Suggested commits
+## 13. Where it lives
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
+Landed 2026-12-08 in eight behaviours, each a red and a green commit, and one change of the form's order after it was looked at in a browser.
 
-1. `SchedulePeriods.Resolve` (R4; example 1).
-2. `to` of the Customer Transactions Report is its last day (R12; example 4).
-3. `period` on a Customer Transactions schedule: the binder, the snapshot of the schedule, the refusal on a request (R8–R11).
-4. A run stores the snapshot of its report; the Customer Transactions run of a schedule period (R2, R17–R20, R23).
-5. A refusal at the job stores its messages (R24).
-6. The Performance Report can be scheduled: the script, the schedule side, the run and the failed run (R13, R14, R21).
-7. The Adviser Balances Report: `period` on a schedule, the run, the generator's check (R15, R22).
-8. The Adviser Portal: the period form, the select "Balances", the cells of the table (R25–R30).
-9. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.
+| Part | Code | Tests |
+| --- | --- | --- |
+| The days of a period (R3, R4, R7) | `src/Domain/Reports/SchedulePeriod.cs`, `SchedulePeriods.cs` | `tests/Domain.UnitTests/Reports/SchedulePeriodsTests.cs` |
+| `period` and its messages (R8, R9) | `src/Application/Reports/SchedulePeriodParameter.cs` | The binder tests below |
+| The snapshot of a run (R2, R17) and the stored reason (R24) | `ScheduledRun` in `src/Application/Reports/IReportRequests.cs`; `ReportJob.RunScheduled` and `ReportJob.Execute` | `Reports/RunScheduledReportTests`, `Reports/CustomerTransactions/GenerateCustomerTransactionsTests`; `tests/Infrastructure.IntegrationTests/Data/ReportJobTenantScopeTests.cs` |
+| Customer Transactions Report (R11, R12, R23) | `CustomerTransactionsBinder` (`Bind`, `BindSchedule`, `RunSnapshot`), `CustomerTransactionsRows`, `CustomerTransactionsReportRequests` | Unit `CustomerTransactionsBinderTests`, `CustomerTransactionsRowsTests`; functional `CustomerTransactionsSchedulePeriodTests`, `RunScheduledCustomerTransactionsPeriodTests` |
+| Performance Report (R13, R14, R21) | `database/schema/0074_performance_report_scheduled.sql`; `CustomerPerformanceBinder` (`BindSchedule`, `RunSnapshot`, `EnsureSchedulable`), `CustomerPerformanceReportRequests` as `IScheduledReportRequests` | Unit `CustomerPerformanceBinderTests`; functional `ScheduleCustomerPerformanceTests`, `RunScheduledCustomerPerformanceTests`, `RequestCustomerPerformanceTests`, `GetReportCatalogTests`; integration `AppliedSchema/ReportsSchemaTests` |
+| Adviser Balances Report (R15, R22) | `AdviserBalancesBinder` (`period` in each mode, `RunSnapshot`), `AdviserBalancesReportRequests`, `AdviserBalancesReportGenerator` | Unit `AdviserBalancesBinderTests`; functional `AdviserBalancesSchedulePeriodTests`, `AdviserBalancesDateTests` |
+| The shared visibility of a Customer schedule (R1) | `CustomerReportScope.IsScheduleVisible` | `ScheduleCustomerPerformanceTests` |
+| Adviser Portal (R25–R30, D119) | `src/AdviserPortal/src/features/reports/ReportSchedules.tsx`, `cron.ts`, `reportLabels.ts` | `cron.test.ts`, `reportLabels.test.ts`, `ReportsPage.test.tsx`, `customers/CustomerDetailPage.test.tsx` |
+| A run at a chosen moment, in tests | `tests/Application.FunctionalTests/Reports/FixedClockReportJob.cs` | — |
+
+The Adviser Portal forms were looked at in a browser at 1,440 px in both themes, with the calls answered from fixtures, not by the backend. Full suite green before the landing: 9,938 .NET tests (Smoke.Tests not run: they need a running AppHost) and 1,953 Adviser Portal tests.
+
+### Found while building
+
+- **The job reads no clock.** The run day comes from the `TimeProvider` of each report's schedule side, which already read it for `asOf`. A test that names the run day builds the job with `FixedClockReportJob`: the schedule sides and generators of the catalog with a fixed clock, and the rest of the job from the test host.
+- **A schedule without a period is stored as it is.** Its schedule side returns the stored JSON text (`GetRawText`), so the execution's parameters are the schedule's, byte for byte (R2), for every report, the Bank Reconciliation Report too.
+- **A schedule of a report with no schedule side was listed to every Adviser.** `GET /reports/schedules` shows such a row to any caller who is not a Customer. The Performance Report now has a schedule side, and its schedules are seen as those of the Customer Transactions Report are: the visibility moved to `CustomerReportScope.IsScheduleVisible`, which both call.
+- **A stored Adviser Balances schedule is bound as a snapshot.** The scope check of a stored schedule (`AdviserReportScope.EnsureSnapshotAsync`) binds its parameters in snapshot mode, so that mode takes `period` as it was stored; the run binds the same way.
+- **`period` on a request of the Performance Report** was an unknown field (`parameters`, `unknown field.`); it is now refused at `period` (R8), and the test of performance-report R9 says so.
+- **The functional tests keep their own copy of the catalog rows.** `FunctionalTestSetup` writes the six catalog rows after each reset, so the triggers of the script of §6 are written there too.
+- **The rule of performance-report R8 had its own test**, that a schedule of the report is a 404 even after `"scheduled"` is added to the row. It was replaced by the schedule tests of R13 and R14.
+- **A 400 at the schedule form was shown as "Schedules could not be loaded."** The form showed the message of an `Error`, and the portal's API layer gives a problem object, not an `Error`. The form now shows the messages of the problem (R30).
+- **The form of today runs "Monthly" on the 1st** (`m h 1 * *`). The period form reads that cron as day 1 and shows it as 3 (R27); the table keeps "1st of the month" for it (R29).
+- **On `/reports` the select "Balances" follows the Adviser.** A TenantAdmin picks the Adviser first, then which balances; seen in the browser look.
+- **Example 3 in the functional world.** The world of customer-performance is valued from 15 June to 5 July 2026, so the three rows of example 3 are runs of `LastMonth` on 1 July (`to must be on or before 2026-06-29, …`), on 3 August (`A return can be read only up to the last day the Customer is valued for.`) and on 3 July (`Succeeded`).

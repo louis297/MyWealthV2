@@ -107,7 +107,7 @@ What the plan has to add or work around. Each has a question in §8:
 
 | Gap | Effect | Question |
 | --- | --- | --- |
-| A schedule stores fixed parameters. A period ("the last quarter") cannot be named, so a scheduled report can only be a report of now | No Customer statement, performance report or fee report can run by itself. Closed by the spec of RP1, [features/report-schedule-period.md](../features/report-schedule-period.md) (accepted 2026-12-08, not landed) | RP1, Q1 |
+| A schedule stores fixed parameters. A period ("the last quarter") cannot be named, so a scheduled report can only be a report of now | No Customer statement, performance report or fee report can run by itself. Closed by the spec of RP1, [features/report-schedule-period.md](../features/report-schedule-period.md) (landed 2026-12-08) | RP1, Q1 |
 | A schedule names one Customer | A firm with 500 Customers would keep 500 schedules to send statements | RP3, Q6 |
 | No code makes an execution from an event. The catalog accepts the trigger `event` and reports §2 lists an "event enqueue hook" in scope, but an execution is created in two places only, the request (`Manual`) and the recurring job (`Scheduled`) | A trade confirmation needs the hook built. reports.md and the code disagree on this point; it is reported here and not fixed | RP4, Q8 |
 | A Tenant has a name and nothing else a letterhead needs | A document for a Customer cannot say who the firm is, where it is or whom to ask | Q4 |
@@ -240,7 +240,7 @@ RP1 to RP7 have an order (§9). RP8 to RP12 are candidates: each is worth a repo
 - **Depends on:** nothing.
 - **Also decide:** Q1; what a schedule does when it fires before its period can be read (the last final day is two days back: recommended, the execution fails with the reason, and the form proposes a day of the month from the 3rd on); whether `adviser-balances` takes "the last day of the last month" as its `date` (valuation-history "Still open"); whether a tax year is a relative period for the two tax reports (recommended: no, they stay manual).
 - **Amends:** reports (R13, §7.1, §8.1), valuation-history (R20, "Still open"), performance-report (R8), adviser-portal-reports, customer-portal.
-- **Spec:** [features/report-schedule-period.md](../features/report-schedule-period.md), accepted 2026-12-08, not landed. What it decided beyond the lines above: the period is the latest whole calendar period before the day the job runs, not before the last final day; `period` is a parameter of a schedule only; `adviser-balances` takes it as the end of the period's last day; the two tax reports stay manual; a run that comes before its period can be read is a `Failed` execution, and a refusal at the job stores its own message; `to` of the Customer Transactions Report becomes its last day. The Customer Portal has no schedule form, so only the Adviser Portal changes.
+- **Spec:** [features/report-schedule-period.md](../features/report-schedule-period.md), landed 2026-12-08. What it decided beyond the lines above: the period is the latest whole calendar period before the day the job runs, not before the last final day; `period` is a parameter of a schedule only; `adviser-balances` takes it as the end of the period's last day; the two tax reports stay manual; a run that comes before its period can be read is a `Failed` execution, and a refusal at the job stores its own message; `to` of the Customer Transactions Report becomes its last day. The Customer Portal has no schedule form, so only the Adviser Portal changes.
 
 ### RP2. The Customer statement
 
@@ -355,7 +355,7 @@ Each step depends only on earlier steps.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
-| 1 | RP1 a period in a report schedule | "A relative date in a report schedule" (valuation-history "Still open"); "A scheduled performance report" (performance-roadmap §7) | [features/report-schedule-period.md](../features/report-schedule-period.md) | accepted 2026-12-08, not landed |
+| 1 | RP1 a period in a report schedule | "A relative date in a report schedule" (valuation-history "Still open"); "A scheduled performance report" (performance-roadmap §7) | [features/report-schedule-period.md](../features/report-schedule-period.md) | landed 2026-12-08 |
 | 2 | RP2 the Customer statement | "Content-type reports: what a client statement must contain" (future-plans §10); "Regulations 210 and 211 were not read" (performance-report §11), if its spec reads them | — | not started |
 | 3 | RP3 a statement for every Customer | — | — | not started |
 | 4 | RP4 the trade confirmation | "Event-triggered executions" (adviser-portal-reports "Still open"); "Concrete event bindings" (reports §2 Out) | — | not started |

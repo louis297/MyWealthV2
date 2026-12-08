@@ -43,8 +43,8 @@ Backend prerequisites (landed):
   - Bank reconciliation: `3e7b9d14-6c2a-4f58-b0e1-9a4d2c7f8e33` (code `bank-reconciliation`, scope `Tenant`).
   - FIF Report: `7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44` (code `customer-fif`, scope `Customer`, manual only).
   - Tax Year Income Summary: `4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55` (code `customer-income-summary`, scope `Customer`, manual only).
-  - Performance Report: `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66` (code `customer-performance`, scope `Customer`; manual only until [report-schedule-period](../features/report-schedule-period.md) lands, then manual and scheduled).
-- Not landed: `parameters.period` on a schedule of `customer-transactions`, `customer-performance` and `adviser-balances` ([report-schedule-period](../features/report-schedule-period.md), accepted 2026-12-08, not landed). [A period in a schedule](#a-period-in-a-schedule) waits for it.
+  - Performance Report: `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66` (code `customer-performance`, scope `Customer`; manual and scheduled since [report-schedule-period](../features/report-schedule-period.md) landed).
+- `parameters.period` on a schedule of `customer-transactions`, `customer-performance` and `adviser-balances` ([report-schedule-period](../features/report-schedule-period.md), landed 2026-12-08), for [A period in a schedule](#a-period-in-a-schedule).
 
 ---
 
@@ -348,7 +348,7 @@ Field rules: [valuation-history](../features/valuation-history.md) R16–R20 (th
 
 ### A period in a schedule
 
-Field rules: [report-schedule-period](../features/report-schedule-period.md) R3, R4, R8–R15, R25–R30 (accepted 2026-12-08, not landed). Calls: the existing `POST /reports/schedules`, `PUT /reports/schedules/{id}` and `GET /reports/schedules`; no new route or BFF prefix, and the form reads nothing. Tests: for the two Customer-scoped reports, the body with `period` and no dates, the cron of each period and day, and the two lines; "New schedule" offers the Performance Report; edit of a schedule with two dates shows its line; the select "Balances" and the disabled checkbox; the Frequency and Parameters cells.
+Field rules: [report-schedule-period](../features/report-schedule-period.md) R3, R4, R8–R15, R25–R30 (landed 2026-12-08). Calls: the existing `POST /reports/schedules`, `PUT /reports/schedules/{id}` and `GET /reports/schedules`; no new route or BFF prefix, and the form reads nothing. Tests: for the two Customer-scoped reports, the body with `period` and no dates, the cron of each period and day, and the two lines; "New schedule" offers the Performance Report; edit of a schedule with two dates shows its line; the select "Balances" and the disabled checkbox; the Frequency and Parameters cells.
 
 | ID | Behaviour |
 | --- | --- |

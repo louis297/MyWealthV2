@@ -919,7 +919,7 @@ Field rules: [features/reports.md](features/reports.md). Not landed.
 | `Report` | Entity (platform catalog) | No TenantId. PublicId + stable Code. Name, Function, Scope (`Customer` \| `Book` \| `Tenant`, nvarchar; `Tenant` from [features/bank-reconciliation.md](features/bank-reconciliation.md)), AllowedTriggers (nvarchar), IsActive. |
 | `TenantReport` | Entity | Grant. TenantId + ReportId. Presence of the row configures the report for that tenant. |
 | `ReportSchedule` | Entity | Recurring definition. ReportId + TenantId + ParametersJson. IsActive. Cron. ParametersJson may name a `SchedulePeriod` in `period` in place of dates. |
-| `SchedulePeriod`, `SchedulePeriods` | Enum, static | `LastMonth`, `LastQuarter`, `LastHalfYear`, `LastYear`. `SchedulePeriods.Resolve(period, runDay)` → the first and the last day of the latest whole calendar period that ended before `runDay`; quarters start on 1 January, 1 April, 1 July and 1 October, half years on 1 January and 1 July. UTC days. Reads no clock and no store ([features/report-schedule-period.md](features/report-schedule-period.md) R3–R7; accepted 2026-12-08, not landed). |
+| `SchedulePeriod`, `SchedulePeriods` | Enum, static | `LastMonth`, `LastQuarter`, `LastHalfYear`, `LastYear`. `SchedulePeriods.Resolve(period, runDay)` → the first and the last day of the latest whole calendar period that ended before `runDay`; quarters start on 1 January, 1 April, 1 July and 1 October, half years on 1 January and 1 July. UTC days. Reads no clock and no store ([features/report-schedule-period.md](features/report-schedule-period.md) R3–R7; landed 2026-12-08). |
 | `ReportExecution` | Entity | One run. ReportId, optional ScheduleId, TriggerKind, Status, ParametersJson, AsOf (nullable), TriggeredByUserId, ResultStorageKey, ErrorMessage. |
 
 Invariants:
@@ -931,7 +931,7 @@ Invariants:
 - Scope selects the policy pair (`reports.customer.*`, `reports.book.*` or `reports.tenant.*`).
 - AllowedTriggers gates manual / scheduled / event.
 - A schedule and an execution each reference exactly one Report.
-- An execution holds dates and never a schedule period: the recurring job turns the period of its schedule into the dates of that run ([features/report-schedule-period.md](features/report-schedule-period.md) R17, R18; accepted 2026-12-08, not landed).
+- An execution holds dates and never a schedule period: the recurring job turns the period of its schedule into the dates of that run ([features/report-schedule-period.md](features/report-schedule-period.md) R17, R18; landed 2026-12-08).
 - ParametersJson is a bound snapshot (max 8 KB, known fields only).
 - ResultStorageKey is a relative key (`{tenantPublicId}/{executionPublicId}.pdf`) or null. Absolute paths are not stored.
 - Adviser Balances `asOf` is server-set when the execution is created. Not a client field. The FIF Report and the Tax Year Income Summary have no `asOf`.

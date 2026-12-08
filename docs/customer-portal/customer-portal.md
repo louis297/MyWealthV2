@@ -496,7 +496,7 @@ Page scope, field bindings and the Adviser's words: [adviser-portal-outside-date
 
 ### Performance Report
 
-Field rules: [performance-report](../features/performance-report.md) R9–R11, R38 (report `customer-performance`, `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`). No new BFF prefix: the existing `/reports` routes. The form reads nothing. Staff may schedule the report for a Customer ([report-schedule-period](../features/report-schedule-period.md), accepted 2026-12-08, not landed): a Customer has no schedule, and a scheduled run is in their History with its two dates like a run they asked for (C7).
+Field rules: [performance-report](../features/performance-report.md) R9–R11, R38 (report `customer-performance`, `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`). No new BFF prefix: the existing `/reports` routes. The form reads nothing. Staff may schedule the report for a Customer ([report-schedule-period](../features/report-schedule-period.md), landed 2026-12-08): a Customer has no schedule, and a scheduled run is in their History with its two dates like a run they asked for (C7).
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |
