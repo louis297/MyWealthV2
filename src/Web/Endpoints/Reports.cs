@@ -5,6 +5,7 @@ using MyWealthV2.Application.Reports.Commands.CreateReportSchedule;
 using MyWealthV2.Application.Reports.Commands.DisableReportSchedule;
 using MyWealthV2.Application.Reports.Commands.RequestReport;
 using MyWealthV2.Application.Reports.Commands.RequestReportBatch;
+using MyWealthV2.Application.Reports.Commands.RetryReportBatch;
 using MyWealthV2.Application.Reports.Commands.UpdateReportCatalog;
 using MyWealthV2.Application.Reports.Commands.UpdateReportSchedule;
 using MyWealthV2.Application.Reports.Queries.DownloadReportResult;
@@ -57,6 +58,7 @@ public class Reports : IEndpointGroup
         groupBuilder.MapGet(GetBatches, "batches").RequireAuthorization(Policies.ReportsTenantRead);
         groupBuilder.MapGet(GetBatch, "batches/{id}").RequireAuthorization(Policies.ReportsTenantRead);
         groupBuilder.MapGet(GetBatchItems, "batches/{id}/items").RequireAuthorization(Policies.ReportsTenantRead);
+        groupBuilder.MapPost(RetryBatch, "batches/{id}/retry").RequireAuthorization(Policies.ReportsTenantCreate);
         groupBuilder.MapGet(GetExecutions, "executions").RequireAuthorization(ReadReports);
         groupBuilder.MapGet(GetExecution, "executions/{id}").RequireAuthorization(ReadReports);
         groupBuilder.MapGet(DownloadReport, "executions/{id}/download").RequireAuthorization(ReadReports);
@@ -175,6 +177,14 @@ public class Reports : IEndpointGroup
     {
         var result = await sender.Send(new GetReportBatchItemsQuery(id, page, pageSize, status));
         return TypedResults.Ok(result);
+    }
+
+    [EndpointSummary("Retry a report batch")]
+    [EndpointDescription("Makes the failed reports of an ended batch again, as new executions, or starts again a batch whose start failed (report-batches R13).")]
+    public static async Task<IResult> RetryBatch(ISender sender, Guid id)
+    {
+        await sender.Send(new RetryReportBatchCommand(id));
+        return TypedResults.Accepted((string?)null);
     }
 
     [EndpointSummary("List report executions")]

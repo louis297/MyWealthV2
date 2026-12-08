@@ -15,7 +15,7 @@ namespace MyWealthV2.Application.FunctionalTests.Reports.Batches;
 /// of the Customers, with a Custodial account opened on 20 June and valued through 4 July only, so that her statement of
 /// 15 June to 5 July is refused. The statement is turned on for both.
 /// </summary>
-internal sealed record BatchWorld(CustomerPerformanceWorld World, User Ava, int AdminId)
+internal sealed record BatchWorld(CustomerPerformanceWorld World, User Ava, Guid AvaAccount, int AdminId)
 {
     public const string Period = """{"from":"2026-06-15","to":"2026-07-05"}""";
 
@@ -39,7 +39,7 @@ internal sealed record BatchWorld(CustomerPerformanceWorld World, User Ava, int 
         await TurnAsync(world.Token, world.Customer.PublicId, StatementId, enabled: true);
         await TurnAsync(world.Token, ava.PublicId, StatementId, enabled: true);
         await MakeLatestAsync(world.Customer.PublicId);
-        return new BatchWorld(world, ava, await PersonIdAsync("tess@north.example"));
+        return new BatchWorld(world, ava, account, await PersonIdAsync("tess@north.example"));
     }
 
     /// <summary>Makes the Customer the last one created, so that the Customers of a batch come in a known order.</summary>

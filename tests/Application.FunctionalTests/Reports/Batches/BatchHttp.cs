@@ -91,6 +91,19 @@ internal static class BatchHttp
         (batch.GetProperty("status").GetString()!, batch.GetProperty("customers").GetInt32(), batch.GetProperty("queued").GetInt32(),
             batch.GetProperty("running").GetInt32(), batch.GetProperty("succeeded").GetInt32(), batch.GetProperty("failed").GetInt32());
 
+    public static Task<HttpResponseMessage> RetryAsync(string? token, Guid batchId) =>
+        TenantHttp.Send(HttpMethod.Post, $"/reports/batches/{batchId}/retry", token);
+
+    /// <summary>Sets the stored status of an execution, as a job in progress would leave it.</summary>
+    public static async Task SetExecutionStatusAsync(Guid executionId, string status)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE [ReportExecutions] SET [Status] = {status}, [FailureKind] = NULL WHERE [PublicId] = {executionId};
+            """);
+    }
+
     /// <summary>Stores a batch as a request or a schedule run would, without its job.</summary>
     public static async Task<Guid> StoreBatchAsync(
         int tenantId, Guid reportId, string parametersJson, int? personId, int? scheduleId = null)
