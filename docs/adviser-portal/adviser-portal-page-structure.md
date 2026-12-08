@@ -3,7 +3,7 @@ title: Adviser Portal — Page structure
 status: accepted
 language: en
 created: 2026-12-04
-updated: 2026-12-08
+updated: 2026-12-09
 related:
   - README.md
   - adviser-portal.md
@@ -301,13 +301,13 @@ One form for the three places that show reports: `/reports` for the reports of a
 
 | ID | Rule |
 | --- | --- |
-| PS19 | **Three views**, with the same components in each place: **Reports** (what can be run, and the form of the one chosen), **Schedules**, **History**. On `/reports` they are three page tabs. On the customer page they are three sections of the Reports tab, in this order, because a tab holds no tabs (PS7). For a TenantAdmin `/reports` has a fourth tab, Batches ([adviser-portal-reports](adviser-portal-reports.md) D123; accepted 2026-12-08, not landed). |
+| PS19 | **Three views**, with the same components in each place: **Reports** (what can be run, and the form of the one chosen), **Schedules**, **History**. On `/reports` they are three page tabs. On the customer page they are three sections of the Reports tab, in this order, because a tab holds no tabs (PS7). For a TenantAdmin `/reports` has a fourth tab, Batches ([adviser-portal-reports](adviser-portal-reports.md) D123; accepted 2026-12-08, landed 2026-12-09). |
 | PS20 | **Reports is a list, not a select.** Each report the user can run is a row: its name, what it shows (`function`), and "Run". "Run" shows the form of that report under the list, with the report named above it. A report whose form the portal does not know shows the sentence of today. |
 | PS21 | **Schedules is a table**: Report, Frequency, Parameters, Status ("Active" or "Inactive", a status badge), and Edit and "Disable schedule" as today. A select "Report" filters it and does nothing else. A button **"New schedule"** opens the form: the report, from those that can be scheduled, then the fields of today. Edit opens the same form for the row. |
 | PS22 | **History is a table** with the columns the contract names: Report, Status, Trigger, Created, Parameters, As of, and Download for a run that succeeded. A select "Report" filters it. It keeps its pager. |
 | PS23 | **A run that was just queued is shown where it was queued.** Under the form, in place of "Report queued": the name of the report, the status of the run, read every 2 seconds as today, Download when it has succeeded, and a link to History. |
 | PS24 | **On the customer page, History is the history of that Customer, and Schedules the schedules of that Customer.** Both read with the Customer as a filter: `GET /reports/executions?scope=Customer&customerId=` and `GET /reports/schedules?scope=Customer&customerId=` (reports R18, "Server part"). The page no longer filters the schedules itself. |
-| PS25 | **On `/reports`, the reports of the firm are in the tabs.** For a TenantAdmin of a firm with a report of scope `Tenant`: the list of PS20 has the reports of both scopes, each with "An adviser's book" or "The firm" in a column **For**. Schedules is one table with the same column. History has a filter **For**, with "An adviser's book" first, because the runs are read by scope and are paged. The block "Firm reports" goes. The Customer-scoped reports that take a report batch, and the schedules for every Customer, are in the same list and table with "Customers who have it on" in the column **For** (D121, D122; accepted 2026-12-08, not landed). |
+| PS25 | **On `/reports`, the reports of the firm are in the tabs.** For a TenantAdmin of a firm with a report of scope `Tenant`: the list of PS20 has the reports of both scopes, each with "An adviser's book" or "The firm" in a column **For**. Schedules is one table with the same column. History has a filter **For**, with "An adviser's book" first, because the runs are read by scope and are paged. The block "Firm reports" goes. The Customer-scoped reports that take a report batch, and the schedules for every Customer, are in the same list and table with "Customers who have it on" in the column **For** (D121, D122; accepted 2026-12-08, landed 2026-12-09). |
 | PS26 | The Reports page is on the shared page components: `Page`, `PageHeading`, the page tabs. The rule "leaving a tab clears the choice" goes with the shared state it was written for. |
 
 ---

@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2026-12-08
+updated: 2026-12-09
 ---
 
 # Docs index
@@ -14,37 +14,37 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
-| 2026-12-08 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
-| 2026-12-08 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
-| 2026-12-08 | [API design](api-design.md) | accepted | . |
-| 2026-12-08 | [Architecture](architecture.md) | draft | . |
+| 2026-12-09 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
+| 2026-12-09 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
+| 2026-12-09 | [API design](api-design.md) | accepted | . |
+| 2026-12-09 | [Architecture](architecture.md) | draft | . |
+| 2026-12-09 | [Database design](database-design.md) | draft | . |
+| 2026-12-09 | [Domain model](domain-model.md) | accepted | . |
+| 2026-12-09 | [Customer performance](features/customer-performance.md) | accepted | features |
+| 2026-12-09 | [Customer statement](features/customer-statement.md) | accepted | features |
+| 2026-12-09 | [Customers](features/customers.md) | accepted | features |
+| 2026-12-09 | [Performance report](features/performance-report.md) | accepted | features |
+| 2026-12-09 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-09 | [Report batches](features/report-batches.md) | accepted | features |
+| 2026-12-09 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
+| 2026-12-09 | [Reports](features/reports.md) | accepted | features |
+| 2026-12-09 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
+| 2026-12-09 | [Valuation run](features/valuation-run.md) | accepted | features |
+| 2026-12-09 | [Function plan](function-plan.md) | draft | . |
+| 2026-12-09 | [Future plans](future-plans.md) | note | . |
+| 2026-12-09 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-09 | [Documentation](README.md) | draft | . |
+| 2026-12-09 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-08 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
 | 2026-12-08 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
-| 2026-12-08 | [Database design](database-design.md) | draft | . |
 | 2026-12-08 | [Deployment](deployment.md) | accepted | . |
-| 2026-12-08 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-08 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-08 | [Cost on a past day](features/cost-on-a-past-day.md) | accepted | features |
 | 2026-12-08 | [Grouping by custody mode](features/custody-mode-grouping.md) | accepted | features |
-| 2026-12-08 | [Customer performance](features/customer-performance.md) | accepted | features |
-| 2026-12-08 | [Customer statement](features/customer-statement.md) | accepted | features |
-| 2026-12-08 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-08 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
-| 2026-12-08 | [Performance report](features/performance-report.md) | accepted | features |
-| 2026-12-08 | [Feature Specs](features/README.md) | draft | features |
-| 2026-12-08 | [Report batches](features/report-batches.md) | accepted | features |
-| 2026-12-08 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
-| 2026-12-08 | [Reports](features/reports.md) | accepted | features |
-| 2026-12-08 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-08 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-08 | [Valuation history](features/valuation-history.md) | accepted | features |
-| 2026-12-08 | [Valuation run](features/valuation-run.md) | accepted | features |
-| 2026-12-08 | [Function plan](function-plan.md) | draft | . |
-| 2026-12-08 | [Future plans](future-plans.md) | note | . |
-| 2026-12-08 | [Glossary](glossary.md) | accepted | . |
-| 2026-12-08 | [Documentation](README.md) | draft | . |
 | 2026-12-08 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
-| 2026-12-08 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-07 | [ADR 0008: Versioned SQL is the schema source of truth](adr/0008-schema-sql-as-source-of-truth.md) | accepted | adr |
 | 2026-12-07 | [Tax years of the demo catalog](features/demo-catalog-tax-years.md) | accepted | features |
 | 2026-12-07 | [FIF income: FDR, the quick sale adjustment and CV](features/fif-income.md) | accepted | features |

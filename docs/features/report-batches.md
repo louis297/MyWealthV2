@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-08
-last_updated: 2026-12-08
+last_updated: 2026-12-09
 related:
   - ../roadmaps/reports-roadmap.md
   - ../future-plans.md
@@ -41,7 +41,7 @@ Two reports take a batch in this slice: the Customer Statement and the Performan
 
 New: the tables `ReportBatches`, `ReportBatchItems` and `CustomerAutomaticReports`, the column `ReportSchedules.EveryCustomer` and the column `ReportExecutions.FailureKind` (one script); the routes `POST /reports/batches`, `GET /reports/batches`, `GET /reports/batches/{id}`, `GET /reports/batches/{id}/items` and `POST /reports/batches/{id}/retry`, and `GET /users/customers/{id}/automatic-reports` with `PUT /users/customers/{id}/automatic-reports/{reportId}`; `everyCustomer` on a schedule and on the report item of `GET /reports`; one `worker` job per batch; in the Adviser Portal the tab "Batches", the page of a batch, and the section "Automatic reports" of a Customer. The rich seed turns the Customer Statement on for one Customer and stores one schedule. No permission, problem code, domain event, catalog row, setting, queue or AppHost resource. No change to the Customer Portal, the Back Office or a PDF.
 
-**Status is `accepted` (2026-12-08).** It is a build contract and has not landed. One thing was decided before the acceptance: a report is made for a Customer by a batch only when it is turned on for that Customer, and it is off by default (the user, 2026-12-08; §11 "Decided"). The twenty-three points of §11 were confirmed as recommended on 2026-12-08. The docs listed in §12 were changed with the acceptance, except those that change with the code.
+**Status is `accepted` (2026-12-08), landed 2026-12-09.** It is a build contract. Where the code and its tests are: §13. One thing was decided before the acceptance: a report is made for a Customer by a batch only when it is turned on for that Customer, and it is off by default (the user, 2026-12-08; §11 "Decided"). The twenty-three points of §11 were confirmed as recommended on 2026-12-08. The docs listed in §12 were changed with the acceptance, except those that change with the code.
 
 ---
 
@@ -516,7 +516,7 @@ Suggested layout; the tests are the executable form of §4. The feature partitio
 
 No Simulator.Tests: the simulator does not change. The new functional fixtures are `[Parallelizable]`.
 
-Not asserted by a test: how long a batch takes. Before the slice lands, a batch of the Customer Statement is run for the Customers of the rich seed and the time of one report is noted in this spec.
+Not asserted by a test: how long a batch takes. Before the slice landed, a batch of the Customer Statement was run by hand on a rich-seed database, for the two Customers it was turned on for: the batch job took 3.1 seconds in the Hangfire dashboard (0.3 seconds in the queue before it), so about 1.5 seconds per statement, the start of the batch included. A batch of 500 Customers then takes about 13 minutes on one worker, which point 9 accepts.
 
 ---
 
@@ -590,7 +590,14 @@ Two glossary terms are new: **Report batch** and **Automatic report**, in [gloss
 - **adviser-portal-reports still says the Customer has no portal client** ("Current slice", Out, and the role matrix), which [customer-portal.md](../customer-portal/customer-portal.md) replaced. Not changed here.
 - **"Every customer" is no longer every Customer.** The flag `everyCustomer` and the words "for every Customer" in this spec mean every Customer the batch applies to (R7). The pages say "Customers who have it on". The flag keeps its name: with the default turned on one day, it is close to what it says.
 - **With the report off for everyone, a schedule for every Customer makes an empty batch each period.** It is stored, has no item and is `Completed`. That is the record that the schedule ran and found nobody.
-- **The time of one statement is not known.** No test measures it. §10 asks for it before the landing, because point 9 rests on it.
+- **The time of one statement was not known when the spec was written.** It was measured before the landing: about 1.5 seconds (§10).
+
+### Found while building
+
+- **The Reports tab of a TenantAdmin now reads `GET /reports?scope=Customer`** (R26). An older portal test said that `/reports` never reads the customer scope; it now says what D121 asks.
+- **A start that fails is recorded in a scope of its own.** The executions and items of the start are not saved, so the batch's failure (R12) is written by a second unit of work, after the first is dropped.
+- **A test host that resolves the Hangfire scheduler sets Hangfire's global storage** for the tests that run after it. The integration test of the batch job replaces the scheduler, which it does not need.
+- **The demo database the rich seed had already filled got neither the automatic report nor the schedule** (R36). The run of §10 turned the statement on by hand, on the Customer page.
 
 Still open, not this slice:
 
@@ -612,7 +619,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-08), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-08), except the rows marked "with the code", which changed at the landing (2026-12-09). Each changed rule now says that it landed.
 
 | Doc | Change |
 | --- | --- |
@@ -638,25 +645,18 @@ Each doc was changed in place when this spec was accepted (2026-12-08), except t
 
 ---
 
-## 13. Suggested commits
+## 13. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
+| Part | Code | Tests |
+| --- | --- | --- |
+| Script (§6) | `database/schema/0077_report_batches.sql`; EF `ReportBatchConfiguration.cs`, `ReportBatchItemConfiguration.cs`, `CustomerAutomaticReportConfiguration.cs` | `tests/Infrastructure.IntegrationTests/AppliedSchema/ReportBatchesSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs`, `ReportsSchemaTests.cs` |
+| Failure kind (R15) | `src/Domain/Entities/ReportExecution.cs`, `src/Domain/Reports/ReportFailureKinds.cs`, `src/Application/Reports/ReportJob.cs` | `tests/Domain.UnitTests/Entities/ReportExecutionTests.cs`; functional `Reports/CustomerStatement/GenerateCustomerStatementTests.cs`, `Reports/CustomerPerformance/RunScheduledCustomerPerformanceTests.cs` |
+| Batch, item, status (R3, R11, R12) | `src/Domain/Entities/ReportBatch.cs`, `ReportBatchItem.cs`, `src/Domain/Reports/ReportBatchStatus.cs` | `tests/Domain.UnitTests/Entities/ReportBatchTests.cs`, `Reports/ReportBatchStatusTests.cs` |
+| Parameters and batch side (R4, R5, R8, R18, R21) | `src/Application/Reports/ReportBatchParameters.cs`, `IReportRequests.cs` (`IBatchReportRequests`), the two `*ReportRequests.cs` | `tests/Application.UnitTests/Reports/ReportBatchParametersTests.cs`; functional `Reports/Batches/PerformanceReportBatchTests.cs` |
+| Automatic reports (R31–R33) | `src/Domain/Entities/CustomerAutomaticReport.cs`, `src/Domain/Reports/AutomaticReports.cs`; `Reports/Queries/GetCustomerAutomaticReports`, `Reports/Commands/SetCustomerAutomaticReport`; `src/Web/Endpoints/Customers.cs` | `tests/Domain.UnitTests/Reports/AutomaticReportsTests.cs`; functional `Reports/Batches/CustomerAutomaticReportsTests.cs` |
+| Customers of a batch (R7) | `src/Application/Reports/BatchCustomers.cs` | functional `Reports/Batches/BatchCustomersTests.cs` |
+| Request, job, reads, retry (R1, R6, R8–R14, R16, R23–R25) | `Reports/Commands/RequestReportBatch`, `RetryReportBatch`; `Reports/Queries/GetReportBatches`; `src/Application/Reports/ReportBatchRunner.cs`; `src/Infrastructure/Reports/ReportBatchJob.cs`, `HangfireReportScheduler.cs`; `src/Web/Endpoints/Reports.cs` | functional `Reports/Batches/RequestReportBatchTests.cs`, `RunReportBatchTests.cs`, `GetReportBatchesTests.cs`, `RetryReportBatchTests.cs` (world `BatchWorld.cs`, calls `BatchHttp.cs`); integration `AppliedSchema/ReportBatchJobTests.cs`, `Reports/HangfireReportSchedulerTests.cs` |
+| Schedule for every Customer (R18–R22) | `CreateReportSchedule`, `UpdateReportSchedule`, `DisableReportSchedule`, `GetReportSchedules`, `ReportScheduleRules.cs`, `ReportJob.RunScheduled` | functional `Reports/Batches/ScheduleEveryCustomerTests.cs` |
+| Rich seed (R36) | `src/Infrastructure/Data/RichSeeding/RichSeedFirmWork.cs` | `tests/Application.FunctionalTests/RichSeed/RichSeedFirmWorkChecks.cs` (whole run and ShowcaseSeed) |
+| Adviser Portal (R26–R30, R34) | `src/AdviserPortal/src/features/reports/CustomerAutomaticReports.tsx`, `ReportBatchGenerate.tsx`, `ReportBatches.tsx`, `ReportSchedules.tsx`, `ReportsPage.tsx`, `reportCatalog.ts`, `reportLabels.ts`, `reportsApi.ts`; `src/components/ui/switch.tsx`; `src/app/router.tsx` | `src/features/reports/ReportsPage.test.tsx` (D121–D124), `src/features/customers/CustomerDetailPage.test.tsx` (D125), `src/app/router.test.tsx` |
 
-1. The failure kind of an execution (R15).
-2. The script; `ReportBatch`, `ReportBatchItem` and `ReportBatchStatus` in Domain; `EveryCustomer` on a schedule (R3, R11, §6).
-3. The batch side of the Customer Statement: the parameters and the snapshots (R5, R8).
-4. The automatic reports of a Customer: the default, the choice, the read and the write, with the cross-tenant 404 (R31–R33).
-5. The Customers of a batch (R7).
-6. `POST /reports/batches`: access, the 404s, the refusal of R6, the stored batch (R1, R4–R6).
-7. The batch job: the start, one after another, the resume, a start that fails (R8–R10, R12).
-8. The three reads: status, counts, items and the reason (R11, R16, R23–R25), with the cross-tenant 404.
-9. Retry (R13).
-10. A schedule for every Customer: create, change, disable, list (R18–R20, R22).
-11. The run of a schedule for every Customer (R21).
-12. The batch side of the Performance Report, and `everyCustomer` on `GET /reports` (R4).
-13. The rich seed: one automatic report and one schedule (R36).
-14. Adviser Portal: the section "Automatic reports" of a Customer (R34).
-15. Adviser Portal: the reports that take a batch and the batch form (R26, R27).
-16. Adviser Portal: the schedules for every Customer (R28).
-17. Adviser Portal: the tab "Batches" and the page of a batch (R29, R30).
-18. Landing: the time of one statement noted (§10); this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.

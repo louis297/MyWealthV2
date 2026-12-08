@@ -3,7 +3,7 @@ title: Database design
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-08
+updated: 2026-12-09
 related:
   - README.md
   - glossary.md
@@ -861,7 +861,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-12-06 | `0073` | Performance report (§14): the catalog row `customer-performance`; six demo grants ([features/performance-report.md](features/performance-report.md) §6) |
 | 2026-12-08 | `0074` | A period in a report schedule (§14): `AllowedTriggers` of `customer-performance` becomes `["manual","scheduled"]` where it still reads `["manual"]`; `ReportSchedules.ParametersJson` may hold `period`. No table, column or index. Accepted, not landed; the number is the next free one when it is built ([features/report-schedule-period.md](features/report-schedule-period.md) §6) |
 | 2026-12-08 | `0075`, `0076`, not written yet | Customer statement (§6.5, §14): four nullable columns on `Tenants` for the firm details; the catalog row `customer-statement`; seven demo grants. No table or index. Accepted, not landed; the numbers are the next free ones when it is built ([features/customer-statement.md](features/customer-statement.md) §6) |
-| 2026-12-08 | `0077`, not written yet | Report batches (§14): tables `ReportBatches`, `ReportBatchItems` and `CustomerAutomaticReports`; `ReportSchedules.EveryCustomer bit NOT NULL DEFAULT 0`; `ReportExecutions.FailureKind nvarchar(20) NULL`. Accepted, not landed; the number is the next free one when it is built ([features/report-batches.md](features/report-batches.md) §6) |
+| 2026-12-08 | `0077` | Report batches (§14): tables `ReportBatches`, `ReportBatchItems` and `CustomerAutomaticReports`; `ReportSchedules.EveryCustomer bit NOT NULL DEFAULT 0`; `ReportExecutions.FailureKind nvarchar(20) NULL`. Accepted, not landed; the number is the next free one when it is built ([features/report-batches.md](features/report-batches.md) §6) |
 
 ---
 
@@ -875,10 +875,10 @@ Script `0019_reports.sql`. Field rules: [features/reports.md](features/reports.m
 | `TenantReports` | `TenantId` + `ReportId` unique. Presence = configured for that tenant. No auto-grant. No audit. Development / TestAppHost `TestSeed` and `webapi --seed-demo` grant the seven seeded reports to the demo tenant, the seventh `customer-statement` ([features/customer-statement.md](features/customer-statement.md) R37, landed 2026-12-08). Idempotent on that pair. |
 | `ReportSchedules` | `PublicId` unique, `ReportId`, `TenantId`, `ParametersJson` nvarchar(max), `IsActive`, `Cron` nvarchar(100). Index `(TenantId, ReportId)`. RowVersion + audit. `ParametersJson` may name a schedule period in `period`; the execution of a run holds dates ([features/report-schedule-period.md](features/report-schedule-period.md), landed 2026-12-08). |
 | `ReportExecutions` | `PublicId` unique, `ReportId`, `ScheduleId` nullable, `TenantId`, `TriggerKind` nvarchar(20) check `Manual` \| `Scheduled` \| `Event`, `Status` nvarchar(20) check `Queued` \| `Running` \| `Succeeded` \| `Failed`, `ParametersJson` nvarchar(max), `AsOf` nullable, `TriggeredByUserId` nullable, `ResultStorageKey` nvarchar(500) nullable, `ErrorMessage` nvarchar(2000) nullable. Index `(TenantId, ReportId)`. RowVersion + audit. FKs do not cascade. |
-| `ReportBatches` | Accepted 2026-12-08, not landed ([features/report-batches.md](features/report-batches.md) §6). `PublicId` unique, `TenantId`, `ReportId`, `ScheduleId` nullable, `TriggerKind` check `Manual` \| `Scheduled`, `ParametersJson`, `TriggeredByUserId` nullable, `StartedAt`, `StartFailedAt`, `StartError` nullable. A schedule if and only if `Scheduled`, a person if and only if `Manual`. Composite tenant keys. RowVersion + audit. |
-| `ReportBatchItems` | Accepted 2026-12-08, not landed. `TenantId`, `BatchId`, `CustomerId`, `ExecutionId`. Unique `(BatchId, CustomerId)` and `(ExecutionId)`. Composite tenant keys to the batch, the Customer and the execution. |
+| `ReportBatches` | Accepted 2026-12-08, landed 2026-12-09 ([features/report-batches.md](features/report-batches.md) §6). `PublicId` unique, `TenantId`, `ReportId`, `ScheduleId` nullable, `TriggerKind` check `Manual` \| `Scheduled`, `ParametersJson`, `TriggeredByUserId` nullable, `StartedAt`, `StartFailedAt`, `StartError` nullable. A schedule if and only if `Scheduled`, a person if and only if `Manual`. Composite tenant keys. RowVersion + audit. |
+| `ReportBatchItems` | Accepted 2026-12-08, landed 2026-12-09. `TenantId`, `BatchId`, `CustomerId`, `ExecutionId`. Unique `(BatchId, CustomerId)` and `(ExecutionId)`. Composite tenant keys to the batch, the Customer and the execution. |
 | `CustomerAutomaticReports` | Accepted 2026-12-08, not landed. `TenantId`, `CustomerId`, `ReportId`, `Enabled bit`. Unique `(TenantId, CustomerId, ReportId)`. No row means off. RowVersion + audit. |
-| `ReportSchedules.EveryCustomer`, `ReportExecutions.FailureKind` | Accepted 2026-12-08, not landed. `bit NOT NULL DEFAULT 0`; `nvarchar(20) NULL`, check `Refused` \| `Faulted`, set only when `Status` is `Failed`. |
+| `ReportSchedules.EveryCustomer`, `ReportExecutions.FailureKind` | Accepted 2026-12-08, landed 2026-12-09. `bit NOT NULL DEFAULT 0`; `nvarchar(20) NULL`, check `Refused` \| `Faulted`, set only when `Status` is `Failed`. |
 
 `ResultStorageKey` is the relative file key `{tenantPublicId}/{executionPublicId}.pdf`. PDF bytes live on the Aspire-mounted volume shared by `worker` and `webapi`, not in SQL.
 

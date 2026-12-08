@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-08
-last_updated: 2026-12-08
+last_updated: 2026-12-09
 related:
   - ../roadmaps/reports-roadmap.md
   - ../roadmaps/performance-roadmap.md
@@ -150,7 +150,7 @@ What the example shows:
 
 **Out**
 
-- One instruction that makes a statement for every Customer: roadmap RP3, the report batch of [report-batches.md](report-batches.md) (accepted 2026-12-08, not landed). A schedule of this spec names one Customer (R3)
+- One instruction that makes a statement for every Customer: roadmap RP3, the report batch of [report-batches.md](report-batches.md) (accepted 2026-12-08, landed 2026-12-09). A schedule of this spec names one Customer (R3)
 - Sending a statement by email or post, telling a Customer that one is ready, and a record that a Customer agreed to read statements in the portal: roadmap Q7, §7
 - A claim that the statement is the report regulation 229Q, 210 or 211 asks for (R27). What it still lacks for one is in §4.8 and in reports roadmap F1 to F6
 - The figures of External accounts (R16, R27; roadmap Q3)
@@ -188,7 +188,7 @@ What the example shows:
 | --- | --- |
 | R1 | **Catalog row.** Report `customer-statement` (PublicId `9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77`), name "Customer Statement", function "What the firm held for one customer on the platform at the end of a period and everything that happened in it: the value at the start and the end, the holdings and the cash, every entry with its source, the income, the tax and the fees.", scope `Customer`, allowed triggers `["manual","scheduled"]`, active. The script of §6 inserts it when no row has the code. A SystemAdmin grants it per Tenant like any report (reports R3); a new Tenant is not granted it. |
 | R2 | **Access.** No new permission. As performance-report R7: `reports.customer.create` to request and to schedule, `reports.customer.read` to list and download; a TenantAdmin for any Customer of the Tenant, an Adviser for an assigned Customer, a Customer for themselves by request only (reports R5); any other `customerId`, a Customer of another Tenant, a missing one, a report that is not granted or not active → 404, not 403; missing / dead Bearer → 401, never 302; a SystemAdmin → 403. Ids are PublicId. An execution is seen as every Customer-scoped execution is (reports §8.1). The Customer gets the same PDF as staff. |
-| R3 | **Manual and scheduled, one Customer per request or schedule.** No event trigger, and no run over every Customer of a Tenant or of an Adviser (roadmap RP3). A request by hand names two dates (R4). A schedule names a schedule period (R8). Each run of a schedule is an execution with two dates, the same record as a request ([report-schedule-period.md](report-schedule-period.md) R17, R18). One instruction for the Customers the statement is turned on for is a report batch, which makes one such execution per Customer ([report-batches.md](report-batches.md); accepted 2026-12-08, not landed). |
+| R3 | **Manual and scheduled, one Customer per request or schedule.** No event trigger, and no run over every Customer of a Tenant or of an Adviser (roadmap RP3). A request by hand names two dates (R4). A schedule names a schedule period (R8). Each run of a schedule is an execution with two dates, the same record as a request ([report-schedule-period.md](report-schedule-period.md) R17, R18). One instruction for the Customers the statement is turned on for is a report batch, which makes one such execution per Customer ([report-batches.md](report-batches.md); accepted 2026-12-08, landed 2026-12-09). |
 
 ### 4.2 Parameters and the period
 

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-05
-last_updated: 2026-12-08
+last_updated: 2026-12-09
 related:
   - ../roadmaps/performance-roadmap.md
   - ../future-plans.md
@@ -206,7 +206,7 @@ What the example shows:
 | ID | Rule |
 | --- | --- |
 | R2 | **The accounts** (roadmap Q1). The Custodial accounts of the Customer, whatever the status of the Account or of the Customer (valuation-history R4). An External account is never counted, also not for its stored closed days. A Customer with no Custodial account answers 200 with `status` `NoCustodialAccount` and no figure. A Customer whose Custodial accounts have no day of R4 answers 200 with `status` `NotValued` and no figure, whatever the dates. Any other answer has `status` `Ok`. |
-| R3 | **Expected accounts.** An account of R2 is **expected** on a day by valuation-history R6: from its first day and, for a Closed account, through the day its latest closure completed. So an account opened inside the period is in the total from its first day, and an account closed inside the period through the day it was closed. `accounts` on a day is the number of accounts expected on it. The Customers of a report batch are found by the same accounts on the same days ([report-batches.md](report-batches.md) R7; accepted 2026-12-08, not landed). |
+| R3 | **Expected accounts.** An account of R2 is **expected** on a day by valuation-history R6: from its first day and, for a Closed account, through the day its latest closure completed. So an account opened inside the period is in the total from its first day, and an account closed inside the period through the day it was closed. `accounts` on a day is the number of accounts expected on it. The Customers of a report batch are found by the same accounts on the same days ([report-batches.md](report-batches.md) R7; accepted 2026-12-08, landed 2026-12-09). |
 | R4 | **First day and valued through.** The **first day** of the Customer is the earliest day one of its accounts has a stored valuation for. The Customer is **valued through** the latest day that at least one of its accounts has a stored valuation for and on which no expected account lacks one. That is the `valuedThrough` of its Open accounts when the run stored them all; the earlier day when the run failed on one of them; and, when every account is Closed, the day the last one was closed. |
 | R5 | **The period.** As account-performance R3, with the first day and the `valuedThrough` of the Customer. `from` and `to` are days (`yyyy-MM-dd`), inclusive. `to` defaults to `valuedThrough`. `to` after `valuedThrough` → 400 `errors.To` (`A return can be read only up to the last day the Customer is valued for.`). `to` before the first day → 400 `errors.To`. `from` defaults to the first day, and a `from` before the first day is read as the first day. `from` after `to` → 400 `errors.From`. Not a date → 400 `errors.From` / `errors.To`. More than 3,660 days → 400 `errors.From` (`A period covers at most 3,660 days.`). Then, when the opening value is 0 (R8) and the day `from` has no money in, the period starts at the first day in it that has money in. The answer's `from` is the day the period starts; `dayCount` is the number of days from it to `to`. |
 

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-05
-last_updated: 2026-12-08
+last_updated: 2026-12-09
 related:
   - ../roadmaps/performance-roadmap.md
   - ../future-plans.md
@@ -174,7 +174,7 @@ What the example shows:
 | --- | --- |
 | R6 | **Catalog row.** Report `customer-performance` (PublicId `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`), name "Performance Report", function "The returns of one customer over a period of days: the time-weighted and the money-weighted return of the accounts held on the platform, together and one by one, after and before the advisory fee, with charts.", scope `Customer`, allowed triggers `["manual"]`, active. Script `0073` inserts it when no row has the code. A SystemAdmin grants it per Tenant like any report (reports R3); a new Tenant is not granted it. |
 | R7 | **Access** (roadmap Q14). No new permission. As fif-report R2 and R3: `reports.customer.create` to request and `reports.customer.read` to list and download; a TenantAdmin for any Customer of the Tenant, an Adviser for an assigned Customer, a Customer for themselves; any other `customerId`, a Customer of another Tenant, a missing one, a report that is not granted or not active → 404; missing / dead Bearer → 401, never 302; a SystemAdmin → 403. An execution is seen as every Customer-scoped execution is (reports §8.1). The Customer gets the same PDF as staff, with the figures before the advisory fee too. |
-| R8 | **Manual and scheduled, one Customer per request or schedule** (roadmap Q17; [report-schedule-period.md](report-schedule-period.md) R13, R14, landed 2026-12-08). No event trigger, and no run over every Customer of a Tenant or of an Adviser. A schedule names a schedule period, `{ customerId, period }`, and no date: a schedule with two fixed dates would make the same report again. Each run of it is an execution with two dates, the same record as a request. Until that spec lands the report is manual only and a schedule that names it → 404. The report takes a report batch, with two required dates, for the Customers it is turned on for ([report-batches.md](report-batches.md) R4, R5; accepted 2026-12-08, not landed). |
+| R8 | **Manual and scheduled, one Customer per request or schedule** (roadmap Q17; [report-schedule-period.md](report-schedule-period.md) R13, R14, landed 2026-12-08). No event trigger, and no run over every Customer of a Tenant or of an Adviser. A schedule names a schedule period, `{ customerId, period }`, and no date: a schedule with two fixed dates would make the same report again. Each run of it is an execution with two dates, the same record as a request. Until that spec lands the report is manual only and a schedule that names it → 404. The report takes a report batch, with two required dates, for the Customers it is turned on for ([report-batches.md](report-batches.md) R4, R5; accepted 2026-12-08, landed 2026-12-09). |
 
 ### 4.3 Parameters and the period
 

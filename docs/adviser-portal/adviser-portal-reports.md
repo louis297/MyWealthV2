@@ -3,7 +3,7 @@ title: Adviser Portal — Reports
 status: accepted
 language: en
 created: 2026-10-14
-updated: 2026-12-08
+updated: 2026-12-09
 related:
   - adviser-portal.md
   - adviser-portal-dashboard.md
@@ -83,8 +83,8 @@ Backend prerequisites (landed):
 | `/reports` | TenantAdmin, Adviser | Shell nav item. The Reports tab: the list of Book-scoped reports, and of Tenant-scoped ones for a TenantAdmin, and the form of the one chosen. |
 | `/reports/schedules` | TenantAdmin, Adviser | The Schedules tab. |
 | `/reports/history` | TenantAdmin, Adviser | The History tab. |
-| `/reports/batches` | TenantAdmin | The Batches tab (D123). Accepted 2026-12-08, not landed. |
-| `/reports/batches/:id` | TenantAdmin | The page of a report batch (D124). Accepted 2026-12-08, not landed. |
+| `/reports/batches` | TenantAdmin | The Batches tab (D123). Accepted 2026-12-08, landed 2026-12-09. |
+| `/reports/batches/:id` | TenantAdmin | The page of a report batch (D124). Accepted 2026-12-08, landed 2026-12-09. |
 | `/` | TenantAdmin, Adviser | Unchanged (Dashboard). Reports is a peer nav item, not the default home. |
 
 SystemAdmin still has no workspace and receives none of the report policies. Customer role has no portal client. Unassigned or other-tenant customer id on `/customers/:id` remains 404 (existing rule).
@@ -194,7 +194,7 @@ Shell nav item labelled “Reports”. Visible to TenantAdmin and Adviser. Syste
 
 **Header.** “Reports”, on the shared page components (page structure PS26). The header stays above the tabs.
 
-**Tabs.** Page tabs, each a route: Reports (`/reports`), Schedules (`/reports/schedules`) and History (`/reports/history`). A reload stays on the tab. Nothing is cleared by leaving a tab: each tab keeps its own state. A TenantAdmin has a fourth, Batches (`/reports/batches`), accepted 2026-12-08 and not landed (D123).
+**Tabs.** Page tabs, each a route: Reports (`/reports`), Schedules (`/reports/schedules`) and History (`/reports/history`). A reload stays on the tab. Nothing is cleared by leaving a tab: each tab keeps its own state. A TenantAdmin has a fourth, Batches (`/reports/batches`), landed 2026-12-09 (D123).
 
 **Reports tab.**
 
@@ -379,7 +379,7 @@ Accepted and landed 2026-12-08. Field rules: [customer-statement](../features/cu
 
 ### Report batches
 
-Accepted 2026-12-08, not landed. Field rules: [report-batches](../features/report-batches.md) R1–R36. Calls: the rows added to "API calls used by the portal"; no new BFF prefix (`/reports` and `/users` are proxied). Everything but D125 is for a TenantAdmin; an Adviser's `/reports` does not change. Tests: a TenantAdmin sees the two reports with "Customers who have it on" and an Adviser does not; the batch form sends `from` and `to` to `/reports/batches`; the batch under the form and its polling; the schedule form sends `everyCustomer` and `period`; the tab Batches for a TenantAdmin only; the page of a batch with its counts, the filter, the reason, "Retry failed" and "Start again", and a 400 at the button; the section "Automatic reports", its switch for a TenantAdmin and for an Adviser.
+Accepted 2026-12-08, landed 2026-12-09. Field rules: [report-batches](../features/report-batches.md) R1–R36. Calls: the rows added to "API calls used by the portal"; no new BFF prefix (`/reports` and `/users` are proxied). Everything but D125 is for a TenantAdmin; an Adviser's `/reports` does not change. Tests: a TenantAdmin sees the two reports with "Customers who have it on" and an Adviser does not; the batch form sends `from` and `to` to `/reports/batches`; the batch under the form and its polling; the schedule form sends `everyCustomer` and `period`; the tab Batches for a TenantAdmin only; the page of a batch with its counts, the filter, the reason, "Retry failed" and "Start again", and a 400 at the button; the section "Automatic reports", its switch for a TenantAdmin and for an Adviser.
 
 | ID | Behaviour |
 | --- | --- |

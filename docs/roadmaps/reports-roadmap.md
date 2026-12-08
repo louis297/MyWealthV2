@@ -3,7 +3,7 @@ title: Reports roadmap
 status: note
 language: en
 created: 2026-12-08
-updated: 2026-12-08
+updated: 2026-12-09
 related:
   - ../future-plans.md
   - ../function-plan.md
@@ -110,7 +110,7 @@ What the plan has to add or work around. Each has a question in §8:
 | Gap | Effect | Question |
 | --- | --- | --- |
 | A schedule stores fixed parameters. A period ("the last quarter") cannot be named, so a scheduled report can only be a report of now | No Customer statement, performance report or fee report can run by itself. Closed by the spec of RP1, [features/report-schedule-period.md](../features/report-schedule-period.md) (landed 2026-12-08) | RP1, Q1 |
-| A schedule names one Customer | A firm with 500 Customers would keep 500 schedules to send statements. Closed by the spec of RP3, the report batch ([features/report-batches.md](../features/report-batches.md), accepted 2026-12-08, not landed) | RP3, Q6 |
+| A schedule names one Customer | A firm with 500 Customers would keep 500 schedules to send statements. Closed by the spec of RP3, the report batch ([features/report-batches.md](../features/report-batches.md), accepted 2026-12-08, landed 2026-12-09) | RP3, Q6 |
 | No code makes an execution from an event. The catalog accepts the trigger `event` and reports §2 lists an "event enqueue hook" in scope, but an execution is created in two places only, the request (`Manual`) and the recurring job (`Scheduled`) | A trade confirmation needs the hook built. reports.md and the code disagree on this point; it is reported here and not fixed | RP4, Q8 |
 | A Tenant has a name and nothing else a letterhead needs | A document for a Customer cannot say who the firm is, where it is or whom to ask. Closed by the spec of RP2: the firm details of a Tenant ([features/customer-statement.md](../features/customer-statement.md) R29–R32, landed 2026-12-08) | Q4 |
 | Output is PDF only | A report of the firm with hundreds of rows is read in a spreadsheet | Q13 |
@@ -263,7 +263,7 @@ RP1 to RP7 have an order (§9). RP8 to RP12 are candidates: each is worth a repo
 - **Depends on:** RP1 and RP2.
 - **Also decide:** Q6; which Customers are in a run (recommended: every Customer with a Custodial account that was open on a day of the period); how the worker spreads the jobs; what a TenantAdmin sees of a run (how many were made, which failed, a retry of the failed ones); whether the same instruction serves the Performance Report and the two tax reports (recommended: yes, the instruction names the report).
 - **Amends:** reports (R3, R8, schedules), adviser-portal-reports.
-- **Spec:** [features/report-batches.md](../features/report-batches.md), accepted 2026-12-08, not landed. What it decided beyond the lines above: the instruction is a **report batch**, a record with one item per Customer that names the execution made for them; a TenantAdmin only, by the Tenant policies; a batch names two dates and a schedule for every Customer a schedule period (`everyCustomer` on the schedule); a report is made only for a Customer it is turned on for, off by default (P11), and of those for the ones with a Custodial account expected on a day of the period; the start checks no Customer, so a report that cannot be made is a failed execution with its reason, and a batch by hand is refused when the Tenant is not valued through its last day; the `worker` does not spread the jobs: one job per batch makes its reports one after another; a retry by a person makes a new execution for each failed one; an execution stores a failure kind, and the message of a refusal is shown on a batch item. It narrows one line: the Customer Statement and the Performance Report take a batch, and the two tax reports do not yet, because who should get one is a tax question.
+- **Spec:** [features/report-batches.md](../features/report-batches.md), accepted 2026-12-08, landed 2026-12-09. What it decided beyond the lines above: the instruction is a **report batch**, a record with one item per Customer that names the execution made for them; a TenantAdmin only, by the Tenant policies; a batch names two dates and a schedule for every Customer a schedule period (`everyCustomer` on the schedule); a report is made only for a Customer it is turned on for, off by default (P11), and of those for the ones with a Custodial account expected on a day of the period; the start checks no Customer, so a report that cannot be made is a failed execution with its reason, and a batch by hand is refused when the Tenant is not valued through its last day; the `worker` does not spread the jobs: one job per batch makes its reports one after another; a retry by a person makes a new execution for each failed one; an execution stores a failure kind, and the message of a refusal is shown on a batch item. It narrows one line: the Customer Statement and the Performance Report take a batch, and the two tax reports do not yet, because who should get one is a tax question.
 
 ### RP4. The trade confirmation
 
@@ -375,7 +375,7 @@ Each step depends only on earlier steps.
 | --- | --- | --- | --- | --- |
 | 1 | RP1 a period in a report schedule | "A relative date in a report schedule" (valuation-history "Still open"); "A scheduled performance report" (performance-roadmap §7) | [features/report-schedule-period.md](../features/report-schedule-period.md) | landed 2026-12-08 |
 | 2 | RP2 the Customer statement | "Content-type reports: what a client statement must contain" (future-plans §10); "Regulations 210 and 211 were not read" (performance-report §11): read for its spec, and the annual report they ask for is F5 | [features/customer-statement.md](../features/customer-statement.md) | landed 2026-12-08. Regulations 229Q, 210 and 211 read after the acceptance; the gaps are F1 to F6 |
-| 3 | RP3 a statement for every Customer | — | [features/report-batches.md](../features/report-batches.md) | accepted 2026-12-08, not landed. It narrows one line of RP3: the two tax reports take no batch yet. By P11 a batch reaches only the Customers the report is turned on for |
+| 3 | RP3 a statement for every Customer | — | [features/report-batches.md](../features/report-batches.md) | accepted 2026-12-08, landed 2026-12-09. It narrows one line of RP3: the two tax reports take no batch yet. By P11 a batch reaches only the Customers the report is turned on for |
 | 4 | RP4 the trade confirmation | "Event-triggered executions" (adviser-portal-reports "Still open"); "Concrete event bindings" (reports §2 Out) | — | not started |
 | 5 | RP5 funds under management and their movement | — | — | not started |
 | 6 | RP6 fee income | — | — | not started |
