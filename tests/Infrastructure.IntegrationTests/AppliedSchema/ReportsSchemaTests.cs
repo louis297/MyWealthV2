@@ -51,7 +51,7 @@ public class ReportsSchemaTests
                 "Performance Report",
                 "The returns of one customer over a period of days: the time-weighted and the money-weighted return of the accounts held on the platform, together and one by one, after and before the advisory fee, with charts.",
                 "Customer",
-                """["manual"]""",
+                """["manual","scheduled"]""",
                 true),
             (
                 Guid.Parse("8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11"),
@@ -104,6 +104,52 @@ public class ReportsSchemaTests
 
         (await db.Reports.CountAsync(row => row.Code == "customer-performance")).ShouldBe(1);
     }
+
+    private const string ScheduledScript = "0074_performance_report_scheduled.sql";
+
+    // Report-schedule-period R13, §6: script 0074 lets the Performance Report be scheduled.
+    [Test]
+    public async Task PerformanceReportScheduledScript_AddsScheduled_ToARowThatStillReadsManual()
+    {
+        await using var db = await ScratchSchemaDatabase.CreateAsync("PerformanceScheduled");
+        await db.ApplyBeforeAsync(ScheduledScript);
+
+        await db.ApplyAllAsync();
+
+        (await PerformanceTriggersAsync(db)).ShouldBe("""["manual","scheduled"]""");
+    }
+
+    // Report-schedule-period §6, point 8: a row a SystemAdmin has changed is left as it is.
+    [TestCase("""["scheduled"]""")]
+    [TestCase("""["manual","event"]""")]
+    public async Task PerformanceReportScheduledScript_LeavesAChangedRowAlone(string changed)
+    {
+        await using var db = await ScratchSchemaDatabase.CreateAsync("PerformanceScheduledChanged");
+        await db.ApplyBeforeAsync(ScheduledScript);
+        await db.ExecuteAsync(
+            $"UPDATE [Reports] SET [AllowedTriggers] = N'{changed}' WHERE [Code] = N'customer-performance'");
+
+        await db.ApplyAllAsync();
+
+        (await PerformanceTriggersAsync(db)).ShouldBe(changed);
+    }
+
+    [Test]
+    public async Task PerformanceReportScheduledScript_RunAgain_ChangesNothing()
+    {
+        var path = Path.Combine(ScratchSchemaDatabase.SchemaDirectory(), ScheduledScript);
+        File.Exists(path).ShouldBeTrue();
+        await using var db = OpenDb();
+
+        await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(path));
+
+        (await db.Reports.SingleAsync(row => row.Code == "customer-performance")).AllowedTriggers
+            .ShouldBe("""["manual","scheduled"]""");
+    }
+
+    private static async Task<string> PerformanceTriggersAsync(ScratchSchemaDatabase db) =>
+        (string)(await db.ReadAsync("SELECT [AllowedTriggers] FROM [Reports] WHERE [Code] = N'customer-performance'"))
+            .Single()[0];
 
     [Test]
     public async Task Apply_CreatesReportsWithoutTenantOrAudit()

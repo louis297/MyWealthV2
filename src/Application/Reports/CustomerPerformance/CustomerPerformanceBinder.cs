@@ -3,6 +3,7 @@ using System.Text.Json;
 using System.Text.Json.Serialization;
 using FluentValidation.Results;
 using MyWealthV2.Application.Performance;
+using MyWealthV2.Domain.Reports;
 using MyWealthV2.Domain.Valuations;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -66,6 +67,20 @@ public static class CustomerPerformanceBinder
     }
 
     /// <summary>
+    /// Report-schedule-period R14: the parameters of a schedule, <c>customerId</c> and a schedule period, both required.
+    /// The snapshot is <c>{ customerId, period }</c>.
+    /// </summary>
+    public static CustomerPerformanceScheduleBinding BindSchedule(JsonElement parameters) =>
+        throw new NotImplementedException();
+
+    /// <summary>
+    /// Report-schedule-period R17: the snapshot of a run of <paramref name="schedule"/> on <paramref name="runDay"/>,
+    /// <c>{ customerId, from, to }</c> with the first and the last day of the period.
+    /// </summary>
+    public static string RunSnapshot(CustomerPerformanceScheduleBinding schedule, DateOnly runDay) =>
+        throw new NotImplementedException();
+
+    /// <summary>
     /// R11: the period checked against the Customer. A Customer with no Custodial account or not valued yet is refused at
     /// <c>customerId</c>; a period the read refuses, at <c>from</c> or <c>to</c> with the message of the read.
     /// </summary>
@@ -102,3 +117,6 @@ public static class CustomerPerformanceBinder
 
 /// <summary>The bound parameters of the performance report and the snapshot that the execution stores.</summary>
 public sealed record CustomerPerformanceBinding(Guid CustomerId, DateOnly? From, DateOnly? To, string SnapshotJson);
+
+/// <summary>The bound parameters of a Performance Report schedule and the snapshot that the schedule stores.</summary>
+public sealed record CustomerPerformanceScheduleBinding(Guid CustomerId, SchedulePeriod Period, string SnapshotJson);
