@@ -6,7 +6,7 @@ namespace MyWealthV2.Domain.Reports;
 /// </summary>
 public static class AutomaticReports
 {
-    public const bool DefaultEnabled = true;
+    public const bool DefaultEnabled = false;
 
-    public static bool IsOn(bool? choice) => throw new NotImplementedException();
+    public static bool IsOn(bool? choice) => choice ?? DefaultEnabled;
 }

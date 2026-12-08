@@ -21,7 +21,7 @@ public class CustomerAutomaticReport : BaseAuditableEntity
     public byte[] RowVersion { get; private set; } = null!;
 
     public static CustomerAutomaticReport Create(int tenantId, int customerId, int reportId, bool enabled) =>
-        throw new NotImplementedException();
+        new() { TenantId = tenantId, CustomerId = customerId, ReportId = reportId, Enabled = enabled };
 
-    public void Set(bool enabled) => throw new NotImplementedException();
+    public void Set(bool enabled) => Enabled = enabled;
 }

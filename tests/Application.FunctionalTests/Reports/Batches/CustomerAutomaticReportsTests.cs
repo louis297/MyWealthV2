@@ -113,7 +113,8 @@ public class CustomerAutomaticReportsTests : TestBase
     {
         var north = await NorthAsync();
         await TurnAsync(north.Admin, north.Customer, StatementId, enabled: true);
-        var other = await TestApp.CreatePersonAsync(UserRole.Customer, "Dee", "dee@north.example", "Password1!", north.TenantId);
+        var bea = await TestApp.CreatePersonAsync(UserRole.Adviser, "Bea", "bea@north.example", "Password1!", north.TenantId);
+        var other = await TestApp.CreatePersonAsync(UserRole.Customer, "Dee", "dee@north.example", "Password1!", north.TenantId, bea.Id);
 
         foreach (var token in new[] { north.Adviser, north.CustomerToken })
         {

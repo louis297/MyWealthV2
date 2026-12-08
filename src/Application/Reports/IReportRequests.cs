@@ -107,5 +107,5 @@ public sealed class ReportRequestsRegistry(IEnumerable<IReportRequests> requests
 
     public IScheduledReportRequests? FindScheduled(string code) => Find(code) as IScheduledReportRequests;
 
-    public IBatchReportRequests? FindBatch(string code) => null;
+    public IBatchReportRequests? FindBatch(string code) => Find(code) as IBatchReportRequests;
 }

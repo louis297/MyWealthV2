@@ -9,12 +9,13 @@ namespace MyWealthV2.Application.Reports.CustomerStatement;
 
 /// <summary>
 /// The request and schedule side of the Customer Statement (docs/features/customer-statement.md R2, R6, R8): a Customer
-/// inside the caller's scope, and the period checked against the Customer.
+/// inside the caller's scope, and the period checked against the Customer. Its batch side is the one of
+/// <see cref="ReportBatchParameters"/> (docs/features/report-batches.md R4, R5).
 /// </summary>
 public sealed class CustomerStatementReportRequests(
     IApplicationDbContext db,
     TimeProvider time,
-    ICustomerPerformance performance) : IScheduledReportRequests
+    ICustomerPerformance performance) : IBatchReportRequests
 {
     public string Code => CustomerStatementBinder.Code;
 
@@ -70,4 +71,14 @@ public sealed class CustomerStatementReportRequests(
             ? new ScheduledRun(CustomerStatementBinder.RunSnapshot(binding, LedgerDay.Of(time.GetUtcNow())))
             : null;
     }
+
+    public ReportBatchBinding BindBatch(JsonElement parameters, DateOnly today) => ReportBatchParameters.Bind(parameters, today);
+
+    public string BindBatchSchedule(JsonElement parameters) => ReportBatchParameters.BindSchedule(parameters);
+
+    public ReportBatchBinding BatchRunSnapshot(JsonElement scheduleParameters, DateOnly runDay) =>
+        ReportBatchParameters.RunSnapshot(scheduleParameters, runDay);
+
+    public string ExecutionSnapshot(string batchSnapshotJson, Guid customerId) =>
+        ReportBatchParameters.ExecutionSnapshot(batchSnapshotJson, customerId);
 }
