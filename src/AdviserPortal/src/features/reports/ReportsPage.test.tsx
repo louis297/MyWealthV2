@@ -111,7 +111,7 @@ describe("ReportsPage", () => {
     vi.stubGlobal("fetch", vi.fn());
   });
 
-  it("lists book-scoped reports and does not request customer scope", async () => {
+  it("lists book-scoped reports, and of the customer scope only the reports that take a batch (D121)", async () => {
     const { fetchMock } = renderReports(user(), (url, method) => {
       if (url.includes("/api/reports") && method === "GET") {
         const scope = new URL(url).searchParams.get("scope");
@@ -142,11 +142,13 @@ describe("ReportsPage", () => {
     expect(url.searchParams.get("scope")).toBe("Book");
     expect(request!.headers.get("Authorization")).toBeNull();
     expect(request!.credentials).toBe("include");
+    // D121: a TenantAdmin reads the customer scope for the reports that take a batch; Customer Transactions takes none.
     const scopes = fetchMock.mock.calls.map(([input]) => {
       const raw = input instanceof Request ? input.url : String(input);
       return new URL(raw, "http://localhost:3000").searchParams.get("scope");
     });
-    expect(scopes).not.toContain("Customer");
+    expect(scopes).toContain("Customer");
+    expect(screen.queryByText(customerTransactions.function)).not.toBeInTheDocument();
   });
 
   it("shows an empty book report list", async () => {
@@ -1578,6 +1580,18 @@ describe("ReportsPage the reports that take a batch, and the batch form (D121)",
     vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
   }
 
+  /** Moves the clock on by `ms`, then lets the read that fired reach the page. */
+  async function settle(ms: number) {
+    await act(async () => {
+      await vi.advanceTimersByTimeAsync(ms);
+    });
+    for (let tick = 0; tick < 5; tick += 1) {
+      await act(async () => {
+        await vi.advanceTimersByTimeAsync(0);
+      });
+    }
+  }
+
   async function sentBody(fetchMock: ReturnType<typeof vi.fn>) {
     const request = fetchMock.mock.calls
       .map(([input]) => input)
@@ -1655,9 +1669,8 @@ describe("ReportsPage the reports that take a batch, and the batch form (D121)",
     await runReport("Customer Statement");
     vi.useFakeTimers();
     fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(0);
-    });
+    // The request, then the first read of the batch.
+    await settle(0);
 
     const region = screen.getByRole("region", { name: "Batch" });
     expect(within(region).getByText("Customer Statement")).toBeInTheDocument();
@@ -1666,21 +1679,15 @@ describe("ReportsPage the reports that take a batch, and the batch form (D121)",
     expect(within(region).getByRole("link", { name: "Open batch" })).toHaveAttribute("href", `/reports/batches/${batchId}`);
     expect(generateForm().compareDocumentPosition(region) & Node.DOCUMENT_POSITION_FOLLOWING).toBeTruthy();
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000);
-    });
+    await settle(5000);
     expect(polls()).toBe(2);
     expect(within(region).getByText("Running")).toBeInTheDocument();
     expect(within(region).getByText("0 of 4 made")).toBeInTheDocument();
 
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(5000);
-    });
+    await settle(5000);
     expect(within(region).getByText("Completed with failures")).toBeInTheDocument();
     expect(within(region).getByText("3 of 4 made, 1 failed")).toBeInTheDocument();
-    await act(async () => {
-      await vi.advanceTimersByTimeAsync(20000);
-    });
+    await settle(20000);
     expect(polls()).toBe(3);
   });
 

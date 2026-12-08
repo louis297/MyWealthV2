@@ -5,10 +5,11 @@ import { Page, PageHeading, PageTabs } from "@/components/portal";
 import { AdviserBalancesGenerate } from "@/features/reports/AdviserBalancesGenerate";
 import { BankReconciliationGenerate } from "@/features/reports/BankReconciliationGenerate";
 import type { QueuedReport } from "@/features/reports/QueuedRun";
+import { ReportBatchGenerate } from "@/features/reports/ReportBatchGenerate";
 import { ReportCatalog, ReportParametersUnavailable } from "@/features/reports/ReportCatalog";
 import { ReportHistory } from "@/features/reports/ReportHistory";
 import { ReportSchedules } from "@/features/reports/ReportSchedules";
-import { useReportCatalog } from "@/features/reports/reportCatalog";
+import { takesBatch, useReportCatalog } from "@/features/reports/reportCatalog";
 import { canManageBankReconciliations, roles } from "@/features/session/roles";
 
 /** What the tabs of `/reports` keep while the user is on another tab (PS26): the report chosen and the run queued. */
@@ -49,6 +50,7 @@ export function ReportsRunTab() {
   const role = useAppSelector((state) => state.session.currentUser?.role);
   const { selectedId, setSelectedId, queued, setQueued } = useOutletContext<ReportsState>();
   const canGenerate = role === roles.adviser || role === roles.tenantAdmin;
+  const withFirm = canManageBankReconciliations(role);
 
   return (
     <ReportCatalog
@@ -58,9 +60,15 @@ export function ReportsRunTab() {
       onSelectedId={setSelectedId}
       queued={queued}
       historyTo="/reports/history"
-      withFirm={canManageBankReconciliations(role)}
+      withFirm={withFirm}
+      withBatches={withFirm}
       renderSelected={(item) => {
         const onQueued = (id: string) => setQueued({ id, reportId: item.id });
+        // D121: a report for the customers who have it on is made by a batch.
+        if (takesBatch(item)) {
+          return <ReportBatchGenerate key={item.id} reportId={item.id} reportName={item.name} />;
+        }
+
         // D52: the bank reconciliation report of the firm asks for the client money account.
         return item.code === "adviser-balances" && canGenerate && role ? (
           <AdviserBalancesGenerate reportId={item.id} role={role} onQueued={onQueued} />

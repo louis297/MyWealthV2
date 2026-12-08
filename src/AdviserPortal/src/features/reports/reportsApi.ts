@@ -35,6 +35,37 @@ export type ReportCatalogItem = {
   function: string;
   scope: string;
   allowedTriggers: string[];
+  /** report-batches R4: the report takes a batch and a schedule for every Customer. */
+  everyCustomer?: boolean;
+};
+
+/** report-batches R11, R23: a batch, with its status and its counts read from its executions. */
+export type ReportBatch = {
+  id: string;
+  reportId: string;
+  reportName: string;
+  parameters: ReportParameters;
+  triggerKind: string;
+  triggeredBy: { id: string; name: string } | null;
+  scheduleId: string | null;
+  created: string;
+  startedAt: string | null;
+  status: string;
+  customers: number;
+  queued: number;
+  running: number;
+  succeeded: number;
+  failed: number;
+};
+
+/** report-batches R25: one Customer of a batch and the execution its item names. */
+export type ReportBatchItem = {
+  customerId: string;
+  customerName: string;
+  executionId: string;
+  status: string;
+  failureKind: string | null;
+  failureReason: string | null;
 };
 
 /** report-batches R32: a report that takes a batch, and whether it is on for the Customer. */
@@ -114,6 +145,49 @@ export const reportsApi = api.injectEndpoints({
       }),
       invalidatesTags: ["Report"],
     }),
+    requestReportBatch: builder.mutation<{ id: string }, { reportId: string; parameters: ReportParameters }>({
+      query: (body) => ({
+        url: "/reports/batches",
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: ["ReportBatch"],
+    }),
+    getReportBatches: builder.query<PagedList<ReportBatch>, { page: number; reportId?: string }>({
+      query: ({ page, reportId }) => {
+        const params = new URLSearchParams();
+        params.set("page", String(page));
+        params.set("pageSize", "20");
+        if (reportId) {
+          params.set("reportId", reportId);
+        }
+        return `/reports/batches?${params.toString()}`;
+      },
+      providesTags: ["ReportBatch"],
+    }),
+    getReportBatch: builder.query<ReportBatch, string>({
+      query: (id) => `/reports/batches/${encodeURIComponent(id)}`,
+      providesTags: ["ReportBatch"],
+    }),
+    getReportBatchItems: builder.query<PagedList<ReportBatchItem>, { id: string; page: number; status?: string }>({
+      query: ({ id, page, status }) => {
+        const params = new URLSearchParams();
+        params.set("page", String(page));
+        params.set("pageSize", "20");
+        if (status) {
+          params.set("status", status);
+        }
+        return `/reports/batches/${encodeURIComponent(id)}/items?${params.toString()}`;
+      },
+      providesTags: ["ReportBatch"],
+    }),
+    retryReportBatch: builder.mutation<void, string>({
+      query: (id) => ({
+        url: `/reports/batches/${encodeURIComponent(id)}/retry`,
+        method: "POST",
+      }),
+      invalidatesTags: ["ReportBatch"],
+    }),
     getCustomerAutomaticReports: builder.query<CustomerAutomaticReport[], string>({
       query: (customerId) => `/users/customers/${encodeURIComponent(customerId)}/automatic-reports`,
       providesTags: ["AutomaticReport"],
@@ -144,6 +218,11 @@ export const {
   useCreateReportScheduleMutation,
   useUpdateReportScheduleMutation,
   useDisableReportScheduleMutation,
+  useRequestReportBatchMutation,
+  useGetReportBatchesQuery,
+  useGetReportBatchQuery,
+  useGetReportBatchItemsQuery,
+  useRetryReportBatchMutation,
   useGetCustomerAutomaticReportsQuery,
   useSetCustomerAutomaticReportMutation,
 } = reportsApi;

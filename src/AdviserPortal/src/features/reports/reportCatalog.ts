@@ -2,18 +2,30 @@ import { useGetReportsQuery, type ReportCatalogItem, type ReportScope } from "@/
 
 /**
  * The reports a place lists: those of its scope and, with `withFirm` (a TenantAdmin on `/reports`), those of the firm
- * after them (adviser-portal-page-structure PS25). The reports of the firm are read only with `withFirm`.
+ * after them (adviser-portal-page-structure PS25). With `withBatches` too, the Customer-scoped reports that take a batch
+ * come last (D121). The reports of the firm are read only with `withFirm`, those that take a batch only with
+ * `withBatches`.
  */
-export function useReportCatalog(scope: ReportScope, withFirm = false) {
+export function useReportCatalog(scope: ReportScope, withFirm = false, withBatches = false) {
   const own = useGetReportsQuery({ scope });
   const firm = useGetReportsQuery({ scope: "Tenant" }, { skip: !withFirm });
+  const batches = useGetReportsQuery({ scope: "Customer" }, { skip: !withBatches });
   const data: ReportCatalogItem[] | undefined = own.data
-    ? [...own.data, ...(withFirm ? (firm.data ?? []).filter((item) => item.scope === "Tenant") : [])]
+    ? [
+        ...own.data,
+        ...(withFirm ? (firm.data ?? []).filter((item) => item.scope === "Tenant") : []),
+        ...(withBatches ? (batches.data ?? []).filter(takesBatch) : []),
+      ]
     : undefined;
   return { data, isLoading: own.isLoading, isError: own.isError, refetch: own.refetch };
 }
 
-/** PS25: whether a list has a report of the firm, and so the column For. */
+/** D121: a Customer-scoped report that takes a batch, made for the customers who have it on. */
+export function takesBatch(item: ReportCatalogItem): boolean {
+  return item.scope === "Customer" && item.everyCustomer === true;
+}
+
+/** PS25, D121: whether a list has a report of the firm or one that takes a batch, and so the column For. */
 export function hasFirmReport(reports: ReportCatalogItem[] | undefined): boolean {
-  return (reports ?? []).some((item) => item.scope === "Tenant");
+  return (reports ?? []).some((item) => item.scope === "Tenant" || takesBatch(item));
 }
