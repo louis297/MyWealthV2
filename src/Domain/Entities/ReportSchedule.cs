@@ -18,6 +18,9 @@ public class ReportSchedule : BaseAuditableEntity
 
     public string Cron { get; private set; } = string.Empty;
 
+    /// <summary>Report-batches R18: a schedule for every Customer, each run of which makes a batch. Set once.</summary>
+    public bool EveryCustomer { get; private set; }
+
     public byte[] RowVersion { get; private set; } = null!;
 
     public static ReportSchedule Create(
@@ -25,7 +28,8 @@ public class ReportSchedule : BaseAuditableEntity
         int reportId,
         string parametersJson,
         bool isActive,
-        string cron) =>
+        string cron,
+        bool everyCustomer = false) =>
         new()
         {
             PublicId = Guid.NewGuid(),
