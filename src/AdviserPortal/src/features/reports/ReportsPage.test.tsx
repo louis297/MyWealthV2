@@ -1704,3 +1704,126 @@ describe("ReportsPage the reports that take a batch, and the batch form (D121)",
     expect(screen.queryByRole("region", { name: "Batch" })).not.toBeInTheDocument();
   });
 });
+
+describe("ReportsPage the schedules for every customer (D122)", () => {
+  const statement = {
+    id: "9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77",
+    code: "customer-statement",
+    name: "Customer Statement",
+    function: "What the firm held for one customer on the platform at the end of a period.",
+    scope: "Customer",
+    allowedTriggers: ["manual", "scheduled"],
+    everyCustomer: true,
+  };
+  const performance = {
+    id: "2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66",
+    code: "customer-performance",
+    name: "Performance Report",
+    function: "The returns of one customer over a period of days.",
+    scope: "Customer",
+    allowedTriggers: ["manual", "scheduled"],
+    everyCustomer: true,
+  };
+  const everySchedule = {
+    id: "5c5c5c5c-0000-4000-8000-000000000001",
+    reportId: statement.id,
+    reportName: statement.name,
+    parameters: { period: "LastQuarter" },
+    cron: "0 9 3 1,4,7,10 *",
+    isActive: true,
+    rowVersion: "AAAAAAAAB9E=",
+    everyCustomer: true,
+  };
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function serve(me: CurrentUser) {
+    return renderReports(
+      me,
+      (url, method) => {
+        const parsed = new URL(url, "http://localhost");
+        if (method === "GET" && parsed.pathname === "/api/reports") {
+          const scope = parsed.searchParams.get("scope");
+          return json(scope === "Book" ? [adviserBalances] : scope === "Customer" ? [customerTransactions, statement, performance] : []);
+        }
+        if (method === "GET" && parsed.pathname === "/api/reports/schedules") {
+          return json(parsed.searchParams.get("everyCustomer") === "true" ? [everySchedule] : []);
+        }
+        if (parsed.pathname.startsWith("/api/reports/schedules") && (method === "POST" || method === "PUT")) {
+          return method === "POST" ? json({ id: "ssssssss-ssss-ssss-ssss-ssssssssssss" }, 201) : new Response(null, { status: 204 });
+        }
+        return new Response("", { status: 404 });
+      },
+      "/reports/schedules",
+    );
+  }
+
+  async function sent(fetchMock: ReturnType<typeof vi.fn>, method: string) {
+    const request = fetchMock.mock.calls
+      .map(([input]) => input)
+      .find((input): input is Request => input instanceof Request && input.method === method);
+    return JSON.parse(await request!.clone().text()) as unknown;
+  }
+
+  it("lists the schedules for every customer to a TenantAdmin, for the customers who have it on", async () => {
+    const { fetchMock } = serve(user());
+
+    const table = await screen.findByRole("table", { name: "Schedules" });
+    const row = within(table).getByRole("row", { name: /Customer Statement/ });
+    expect(within(row).getByText("Customers who have it on")).toBeInTheDocument();
+    expect(within(row).getByText("Last quarter")).toBeInTheDocument();
+    const urls = fetchMock.mock.calls.map(([input]) => (input instanceof Request ? input.url : String(input)));
+    expect(urls.some((url) => url.includes("/reports/schedules?scope=Customer&everyCustomer=true"))).toBe(true);
+  });
+
+  it("does not read them for an Adviser", async () => {
+    const { fetchMock } = serve(user({ role: "adviser", adviserId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" }));
+
+    expect(await screen.findByText("No schedules.")).toBeInTheDocument();
+    const urls = fetchMock.mock.calls.map(([input]) => (input instanceof Request ? input.url : String(input)));
+    expect(urls.some((url) => url.includes("everyCustomer"))).toBe(false);
+  });
+
+  it.each([
+    ["Customer Statement", statement.id, "Last quarter", "LastQuarter", "0 9 3 1,4,7,10 *"],
+    ["Performance Report", performance.id, "Last month", "LastMonth", "0 9 3 * *"],
+  ])("offers %s for the customers who have it on, and sends everyCustomer and the period", async (name, reportId, label, period, cron) => {
+    const { fetchMock } = serve(user());
+
+    const form = within(await newSchedule(`${name}, for the customers who have it on`));
+    expect(form.getByLabelText("Period")).toHaveTextContent(label);
+    expect(form.getByLabelText("Run on day")).toHaveTextContent("3");
+    expect(form.queryByLabelText("Include closed accounts")).not.toBeInTheDocument();
+    expect(form.queryByLabelText("Customer")).not.toBeInTheDocument();
+    fireEvent.click(form.getByRole("button", { name: "Create schedule" }));
+
+    expect(await screen.findByText("Schedule saved")).toBeInTheDocument();
+    expect(await sent(fetchMock, "POST")).toEqual({ reportId, everyCustomer: true, parameters: { period }, cron, isActive: true });
+  });
+
+  it("edits one as any schedule, and sends no everyCustomer", async () => {
+    const { fetchMock } = serve(user());
+
+    const table = await screen.findByRole("table", { name: "Schedules" });
+    fireEvent.click(within(within(table).getByRole("row", { name: /Customer Statement/ })).getByRole("button", { name: "Edit" }));
+    const form = within((await screen.findByRole("button", { name: "Save schedule" })).closest("form") as HTMLElement);
+    await chooseOption("Period", "Last half year", form);
+    fireEvent.click(form.getByRole("button", { name: "Save schedule" }));
+
+    expect(await screen.findByText("Schedule saved")).toBeInTheDocument();
+    expect(await sent(fetchMock, "PUT")).toEqual({
+      reportId: statement.id,
+      parameters: { period: "LastHalfYear" },
+      cron: "0 9 3 1,7 *",
+      isActive: true,
+      rowVersion: everySchedule.rowVersion,
+    });
+  });
+});
