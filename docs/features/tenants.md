@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-13
-last_updated: 2026-11-27
+last_updated: 2026-12-08
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -114,6 +114,7 @@ Settings and sub-resources added by later specs. Disable and enable touch none o
 | R21 | **Safekeeping accounts.** Sub-resource `/tenants/{tenantId}/safekeeping-accounts` (`tenants.manage`, SystemAdmin only): one active per currency, never edited, each naming a custodian connection. `GET /custodian-connections` lists the configured connections. Field rules: [in-kind-transfers.md](in-kind-transfers.md) R2–R7. |
 | R22 | **Ledger check.** `GET /tenants/{tenantId}/ledger-check` (`ledger-check.read`: a SystemAdmin, and a TenantAdmin of that Tenant, [tenant-admin-ledger-reads](tenant-admin-ledger-reads.md)): a read of the Tenant's holdings and Accounts whose walk disagrees with the stored figures. A TenantAdmin with the id of another Tenant → 404. It stores nothing and repairs nothing. Field rules: [ledger-check.md](ledger-check.md) R1, R24–R27. |
 | R23 | **Close date.** The item carries `closedThrough`, the close date of the Tenant as `yyyy-MM-dd`, or `null` for none ([period-close](period-close.md) R4, R29). It is read on `GET /tenants/by-code/{code}`, `GET /tenants/{id}` and `GET /tenants` with their access as it is (R1, R1a). `POST /tenants` and `PUT /tenants/{id}` do not take it; only `POST /period-close/changes` changes it (period-close R8), so changing it gives the Tenant a new `rowVersion`. `Tenant.ClosedThrough`; `Create` sets none. Script `0067_period_close.sql` adds the column, `NULL` on every existing row. |
+| R24 | **Firm details** (accepted 2026-12-08, not landed). The item carries `firmDetails`: `{ name, address, contact, note }`, each a string or `null`, the lines a document for a Customer prints about the firm. It is read on `GET /tenants/by-code/{code}`, `GET /tenants/{id}` and `GET /tenants` with their access as it is (R1, R1a). `POST /tenants` and `PUT /tenants/{id}` take an optional `firmDetails`; omitted or `null` on PUT leaves the four texts unchanged, and when it is sent it replaces all four, a member that is omitted, `null` or blank clearing its text. `name` at most 200 characters, `address` at most 400 in at most 4 lines, `contact` and `note` one line of at most 200; else 400 `errors.FirmDetails`. No domain event. `Tenant.FirmDetails` and `SetFirmDetails`; four nullable columns on `Tenants`, added by a script of that spec. Field rules: [customer-statement.md](customer-statement.md) R29–R32. |
 
 ---
 
@@ -207,6 +208,7 @@ Root path. `{id}` = PublicId.
   "clientMoneyCurrencies": ["NZD", "USD"],
   "brokerConnection": "simulator",
   "closedThrough": null,
+  "firmDetails": { "name": null, "address": "1 Queen Street\nAuckland 1010", "contact": "statements@north.example", "note": null },
   "rowVersion": "<opaque>",
   "created": "2026-09-13T00:00:00+00:00"
 }
@@ -215,6 +217,7 @@ Root path. `{id}` = PublicId.
 - `reportingCurrency` is the three-letter code only. Names come from `GET /currencies`.
 - `created` is `datetimeoffset`. Do not return `createdBy` / `lastModified*`.
 - `closedThrough` is a date `yyyy-MM-dd` or `null` (R23). It is read only on these routes.
+- `firmDetails` has four members, each a string or `null` (R24; accepted 2026-12-08, not landed). With no `name`, a document prints the Tenant's `name`.
 
 ### 8.2 List
 
@@ -365,3 +368,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-30 | [period-close.md](period-close.md) | R23 and §8.1: `closedThrough` on the item, read only on these routes |
 | 2026-11-30 | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md) | R22: the ledger check is read by a TenantAdmin of that Tenant too |
 | 2026-12-04 | [rich-seed-outside-development.md](rich-seed-outside-development.md) | R17: the rich seed runs the demo seed and writes people and ledger data to tenant `demo` in any environment |
+| 2026-12-08 | [customer-statement.md](customer-statement.md) | R24 and §8.1: `firmDetails` on the item and on create and update. Accepted, not landed |

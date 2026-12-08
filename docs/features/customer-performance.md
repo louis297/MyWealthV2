@@ -240,7 +240,7 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R17 | **Amounts of the period.** As account-performance R23, in the reporting currency, each leg at its value (R12): `moneyIn`, `moneyOut`, `withholdingTax`, `advisoryFees`, `tradeFees`, `income`, `foreignTax`, `gain` and `gainBeforeAdvisoryFees`. An `Internal` leg is in none of them. A sum that holds a leg with no value is `null`, and so is an amount that needs an opening or a closing value that is incomplete. `gain = endValue − startValue − moneyIn + moneyOut`. |
+| R17 | **Amounts of the period.** As account-performance R23, in the reporting currency, each leg at its value (R12): `moneyIn`, `moneyOut`, `withholdingTax`, `advisoryFees`, `tradeFees`, `income`, `foreignTax`, `gain`, `gainBeforeAdvisoryFees` and `fees`, the total of the advisory fees and the trade fees ([customer-statement.md](customer-statement.md) R28; accepted 2026-12-08, not landed). An `Internal` leg is in none of them. A sum that holds a leg with no value is `null`, and so is an amount that needs an opening or a closing value that is incomplete. `gain = endValue − startValue − moneyIn + moneyOut`. |
 
 ### 4.7 The accounts beside the total
 
@@ -316,7 +316,7 @@ The read for one Customer is: its Custodial accounts with `Created` and `Status`
 | --- | --- | --- |
 | Service | `FoldedDays` (new, `src/Application/Valuations`) | `ReadAsync(tenant, accounts, from, to)` → for each day the fold lines, the folded total, `accounts`, `incompleteAccounts`, `missingAccounts` and `complete`: valuation-history R5–R11 for a given set of Custodial accounts. It is the body of the handler of `GetFundsUnderManagement`, moved, with the rate rows read once per pair and the cut of a closed day. It names the Tenant itself and reads no current user, so that a `worker` job can call it |
 | Query | `GetFundsUnderManagement` (existing) | Finds its scope as before and calls `FoldedDays`. Its answer does not change |
-| Service | `CustomerPerformance` (new, `src/Application/Performance`) | `ForPeriodAsync(customer, from, to)`: R2–R18. The accounts and their days (`ValuationDays`); the first day, `valuedThrough` and the period; `FoldedDays` from the opening day; `AccountFlows` for each account, `LegEffects.ForCustomer` and `FxFold.ValueOf` for each leg; `AccountReturn.Compute`; and `AccountPerformance` for each account of R18. The one place the performance of a Customer is worked out; the generator of the performance report calls it on `worker`. Its first part is `PeriodAsync(customer, from, to)`: the status of R2, the first day, `valuedThrough` and the period of R5 or its refusal, from the accounts and the bounds of their stored valuations, which the request of that report calls alone ([performance-report.md](performance-report.md) R11, §7). The schedule side of that report calls it too, with no date, to refuse a schedule for a Customer with no Custodial account ([report-schedule-period.md](report-schedule-period.md) R14; landed 2026-12-08). It names the Customer and the Tenant itself and does not depend on the tenant query filter |
+| Service | `CustomerPerformance` (new, `src/Application/Performance`) | `ForPeriodAsync(customer, from, to)`: R2–R18. The accounts and their days (`ValuationDays`); the first day, `valuedThrough` and the period; `FoldedDays` from the opening day; `AccountFlows` for each account, `LegEffects.ForCustomer` and `FxFold.ValueOf` for each leg; `AccountReturn.Compute`; and `AccountPerformance` for each account of R18. The one place the performance of a Customer is worked out; the generator of the performance report calls it on `worker`. Its first part is `PeriodAsync(customer, from, to)`: the status of R2, the first day, `valuedThrough` and the period of R5 or its refusal, from the accounts and the bounds of their stored valuations, which the request of that report calls alone ([performance-report.md](performance-report.md) R11, §7). The schedule side of that report calls it too, with no date, to refuse a schedule for a Customer with no Custodial account ([report-schedule-period.md](report-schedule-period.md) R14; landed 2026-12-08). It names the Customer and the Tenant itself and does not depend on the tenant query filter The Customer statement is a further caller of both: its request side of `PeriodAsync`, its generator of `ForPeriodAsync` ([customer-statement.md](customer-statement.md) R6, R10; accepted 2026-12-08, not landed) |
 | Service | `AccountFlows`, `AccountPerformance` (existing) | No change. `AccountPerformance.ForPeriodAsync` is called with days inside the account's own, so it refuses none |
 | Query | `GetCustomerPerformance` (new) | R1, R19–R21: finds the Customer as `GetCustomerNetWorth` does (`AccountScope.ReadableCustomerAsync`), checks the form of `from` and `to`, calls `CustomerPerformance`, maps the item |
 
@@ -365,7 +365,8 @@ Where each rule lives:
     "income": 0.00,
     "foreignTax": 0.00,
     "gain": 1501.58,
-    "gainBeforeAdvisoryFees": 1526.69
+    "gainBeforeAdvisoryFees": 1526.69,
+    "fees": 72.36
   },
   "timeWeighted": {
     "status": "Ok",
@@ -403,7 +404,7 @@ Where each rule lives:
       "dayCount": 21,
       "startValue": 0.00,
       "endValue": 38852.25,
-      "amounts": { "moneyIn": 60000.00, "moneyOut": 22000.00, "withholdingTax": 0.00, "advisoryFees": 17.75, "tradeFees": 30.00, "income": 0.00, "foreignTax": 0.00, "gain": 852.25, "gainBeforeAdvisoryFees": 870.00 },
+      "amounts": { "moneyIn": 60000.00, "moneyOut": 22000.00, "withholdingTax": 0.00, "advisoryFees": 17.75, "tradeFees": 30.00, "income": 0.00, "foreignTax": 0.00, "gain": 852.25, "gainBeforeAdvisoryFees": 870.00, "fees": 47.75 },
       "timeWeighted": { "status": "Ok", "approximate": false, "bridgedDays": 0, "noCapitalDays": 0, "unlinkedGain": 0.00,
         "net": { "returnPercent": 2.0505, "annualisedPercent": null },
         "gross": { "returnPercent": 2.0975, "annualisedPercent": null }
@@ -421,7 +422,7 @@ Where each rule lives:
       "dayCount": 18,
       "startValue": 0.00,
       "endValue": 12145.76,
-      "amounts": { "moneyIn": 11860.00, "moneyOut": 0.00, "withholdingTax": 0.00, "advisoryFees": 4.24, "tradeFees": 10.00, "income": 0.00, "foreignTax": 0.00, "gain": 285.76, "gainBeforeAdvisoryFees": 290.00 },
+      "amounts": { "moneyIn": 11860.00, "moneyOut": 0.00, "withholdingTax": 0.00, "advisoryFees": 4.24, "tradeFees": 10.00, "income": 0.00, "foreignTax": 0.00, "gain": 285.76, "gainBeforeAdvisoryFees": 290.00, "fees": 14.24 },
       "timeWeighted": { "status": "Ok", "approximate": false, "bridgedDays": 0, "noCapitalDays": 0, "unlinkedGain": 0.00,
         "net": { "returnPercent": 2.3919, "annualisedPercent": null },
         "gross": { "returnPercent": 2.4280, "annualisedPercent": null }
@@ -668,3 +669,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-06 | [performance-report.md](performance-report.md) | R20, R21, §8.1: `months`, and `contributed` on each day. R9: the record of what was reported is the PDF of that spec. §7: `CustomerPerformance.PeriodAsync`, and the report generator as a caller. §2 Out and "Still open": the report and the return of each month are that spec |
 | 2026-12-06 | [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md), [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) | §2 Out, §9, "Found while writing" and "Still open": the pages of the two portals that read the route |
 | 2026-12-08 | [report-schedule-period.md](report-schedule-period.md) | §7: the schedule side of the performance report as a caller of `PeriodAsync`. Accepted, not landed |
+| 2026-12-08 | [customer-statement.md](customer-statement.md) | R17, §8.1: `amounts.fees`. §7: the Customer statement as a caller of `PeriodAsync` and of `ForPeriodAsync`. Accepted, not landed |

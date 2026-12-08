@@ -3,7 +3,7 @@ title: Back Office
 status: accepted
 language: en
 created: 2026-10-24
-updated: 2026-12-02
+updated: 2026-12-08
 related:
   - README.md
   - ../function-plan.md
@@ -348,6 +348,18 @@ Field rules: [ledger-check.md](../features/ledger-check.md), [ledger-replay.md](
 
 Field rules: [advisory-fee-accrual.md](../features/advisory-fee-accrual.md), [advisory-fee-collection.md](../features/advisory-fee-collection.md) and [advisory-fee-at-closure.md](../features/advisory-fee-at-closure.md). The field bindings and the acceptance (BO-A1 to BO-A5) are in [back-office-advisory-fees.md](back-office-advisory-fees.md). Calls: `GET /fees/advisory-runs?tenantId=` (`advisory-fee-runs.read`), `POST /fees/advisory-runs` (`advisory-fee-runs.start`) and `GET /fees/advisory-schedules?tenantId=` (`fees.read`). The section sits on the tenant configuration page under "Valuation runs". It has no page for a run and no schedule form.
 
+### Firm details
+
+Accepted 2026-12-08, not landed. Field rules: [customer-statement](../features/customer-statement.md) R29–R31, R36, and [tenants](../features/tenants.md) R24. No new route: `firmDetails` is a member of the tenant item and of the bodies of `POST /tenants` and `PUT /tenants/{id}` (`tenants.manage`).
+
+- `/tenants/{id}`: shows the firm details under the allowed custody modes. The edit form has a group "Firm details" with four fields, set from the item: "Name on documents", "Address" (a text area of 4 lines), "Contact line" and "Other line". Under the group: "Printed on documents for customers. Leave the name empty to print the name of the tenant."
+- `/tenants/new`: the same group, empty.
+- The group is on the detail page, not on `/tenants/{id}/config`, for the reason the custody modes are: `PUT /tenants/{id}` writes it with the name and the `rowVersion` the page already holds.
+
+| ID | Behaviour |
+| --- | --- |
+| BO36 | Tenant detail: the four fields show the item's `firmDetails`. Save sends `firmDetails` with the four values, a field left empty as an empty text, together with name, reporting currency, `allowedCustodyModes` and `rowVersion`. New tenant: the POST carries `firmDetails` with what was typed. A 400 on `errors.FirmDetails` is shown at the group. The page shows the sentence under the group |
+
 ---
 
 ## Tests
@@ -389,3 +401,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-11-30 | [back-office-ledger](back-office-ledger.md) | Ledger check, ledger repair and the close date |
 | 2026-11-30 | [closed-day-valuations](../features/closed-day-valuations.md) | Valuation runs: the counts cover both custody modes |
 | 2026-12-02 | [back-office-advisory-fees](back-office-advisory-fees.md) | Current slice, Advisory fee runs (BO-A1–BO-A5), Later slices |
+| 2026-12-08 | [customer-statement](../features/customer-statement.md) | Firm details (BO36). Accepted, not landed |

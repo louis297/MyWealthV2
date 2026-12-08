@@ -17,16 +17,23 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-08 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-08 | [API design](api-design.md) | accepted | . |
 | 2026-12-08 | [Architecture](architecture.md) | draft | . |
+| 2026-12-08 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
 | 2026-12-08 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2026-12-08 | [Database design](database-design.md) | draft | . |
 | 2026-12-08 | [Domain model](domain-model.md) | accepted | . |
+| 2026-12-08 | [Account performance](features/account-performance.md) | accepted | features |
+| 2026-12-08 | [Cost on a past day](features/cost-on-a-past-day.md) | accepted | features |
+| 2026-12-08 | [Grouping by custody mode](features/custody-mode-grouping.md) | accepted | features |
 | 2026-12-08 | [Customer performance](features/customer-performance.md) | accepted | features |
-| 2026-12-08 | [Customer statement](features/customer-statement.md) | review | features |
+| 2026-12-08 | [Customer statement](features/customer-statement.md) | accepted | features |
+| 2026-12-08 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-08 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-08 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-08 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
 | 2026-12-08 | [Reports](features/reports.md) | accepted | features |
+| 2026-12-08 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-08 | [Valuation history](features/valuation-history.md) | accepted | features |
+| 2026-12-08 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-08 | [Future plans](future-plans.md) | note | . |
 | 2026-12-08 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-08 | [Documentation](README.md) | draft | . |
@@ -34,7 +41,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-07 | [ADR 0008: Versioned SQL is the schema source of truth](adr/0008-schema-sql-as-source-of-truth.md) | accepted | adr |
 | 2026-12-07 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-07 | [Tax years of the demo catalog](features/demo-catalog-tax-years.md) | accepted | features |
-| 2026-12-07 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-07 | [FIF income: FDR, the quick sale adjustment and CV](features/fif-income.md) | accepted | features |
 | 2026-12-07 | [The FIF report](features/fif-report.md) | accepted | features |
 | 2026-12-07 | [FX Rates](features/fx-rates.md) | accepted | features |
@@ -66,7 +72,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Customer Portal — Performance pages](customer-portal/customer-portal-performance.md) | accepted | customer-portal |
 | 2026-12-06 | [Customer Portal](customer-portal/README.md) | accepted | customer-portal |
 | 2026-12-06 | [Account closure](features/account-closure.md) | accepted | features |
-| 2026-12-06 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-06 | [Adjustment review](features/adjustment-review.md) | accepted | features |
 | 2026-12-06 | [Adjustments](features/adjustments.md) | accepted | features |
 | 2026-12-06 | [Advisory fee collection](features/advisory-fee-collection.md) | accepted | features |
@@ -102,11 +107,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-05 | [Frontend conventions](adviser-portal/frontend-conventions.md) | review | adviser-portal |
 | 2026-12-05 | [Account valuation](features/account-valuation.md) | accepted | features |
 | 2026-12-05 | [Accounts](features/accounts.md) | accepted | features |
-| 2026-12-05 | [Grouping by custody mode](features/custody-mode-grouping.md) | accepted | features |
 | 2026-12-05 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-05 | [Fold of the net-worth breakdowns](features/net-worth-breakdown-fold.md) | accepted | features |
 | 2026-12-05 | [Net worth](features/net-worth.md) | accepted | features |
-| 2026-12-05 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-05 | [Known issue — EODHD does not cover NZX or Tokyo](known-issues/eodhd-nz-jp-coverage.md) | open | known-issues |
 | 2026-12-05 | [Adviser Portal interface roadmap](roadmaps/adviser-portal-interface-roadmap.md) | note | roadmaps |
 | 2026-12-05 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
@@ -130,7 +133,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-03 | [Adviser Portal](adviser-portal/adviser-portal.md) | accepted | adviser-portal |
 | 2026-12-03 | [Accounts list: the customer's name, a search by it and a status filter](features/accounts-list-filters.md) | accepted | features |
 | 2026-12-02 | [Back Office — Advisory fee runs](backoffice/back-office-advisory-fees.md) | accepted | backoffice |
-| 2026-12-02 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
 | 2026-12-02 | [Back Office](backoffice/README.md) | accepted | backoffice |
 | 2026-12-02 | [Customer Portal — Advisory fees](customer-portal/customer-portal-advisory-fees.md) | accepted | customer-portal |
 | 2026-12-02 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
@@ -146,7 +148,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-01 | [Prices and rates of a closed day](features/closed-day-market-data.md) | accepted | features |
 | 2026-12-01 | [Stored valuations of closed days](features/closed-day-valuations.md) | accepted | features |
 | 2026-12-01 | [Closed tax year](features/closed-tax-year.md) | accepted | features |
-| 2026-12-01 | [Cost on a past day](features/cost-on-a-past-day.md) | accepted | features |
 | 2026-12-01 | [Reverse in any order](features/reverse-in-any-order.md) | accepted | features |
 | 2026-12-01 | [FIF tax report roadmap](roadmaps/fif-roadmap.md) | note | roadmaps |
 | 2026-12-01 | [Ledger replay roadmap](roadmaps/ledger-replay-roadmap.md) | note | roadmaps |
@@ -162,7 +163,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-11-27 | [ADR 0010: Instrument is an in-database catalog](adr/0010-instrument-catalog.md) | accepted | adr |
 | 2026-11-27 | [Back Office — Instruments](backoffice/back-office-instruments.md) | accepted | backoffice |
 | 2026-11-27 | [Identity & Auth](features/identity-auth.md) | accepted | features |
-| 2026-11-27 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-11-27 | [Fix — Domain event dispatch timing and reliability](fixes/domain-event-dispatch.md) | deprecated | fixes |
 | 2026-11-27 | [Known issue — the four-eyes rule separates accounts, not people](known-issues/four-eyes-rule-separates-accounts.md) | open | known-issues |
 | 2026-11-26 | [Account custody mode](features/account-custody-mode.md) | accepted | features |

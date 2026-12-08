@@ -184,7 +184,7 @@ All routes are under `/api`. Policy and self-scope are enforced by the backend.
 
 ## Reports page (field bindings)
 
-Generate uses a hard-coded form for known Customer-scoped reports: Customer Transactions, the tax year form, which serves the FIF Report and the Tax Year Income Summary, and the period form of the Performance Report. Selecting a report from the dropdown shows its form and Generate button. History is a separate panel that defaults to all own Customer-scoped executions; an optional report filter adds `reportId`.
+Generate uses a hard-coded form for known Customer-scoped reports: Customer Transactions, the tax year form, which serves the FIF Report and the Tax Year Income Summary, and the period form of the Performance Report; and, with the Customer Statement, its statement form (accepted 2026-12-08, not landed). Selecting a report from the dropdown shows its form and Generate button. History is a separate panel that defaults to all own Customer-scoped executions; an optional report filter adds `reportId`.
 
 Customer Transactions parameters (portal sets `customerId` to self; the field is not editable):
 
@@ -209,6 +209,14 @@ Performance Report parameters, the period form ([performance-report](../features
 | `customerId` | yes | Hidden; value from `/users/me`. |
 | `from` | no | Set by the choice of "Period" (C88). Sent only when the choice has it. |
 | `to` | no | The same. |
+
+Customer Statement parameters, the statement form ([customer-statement](../features/customer-statement.md) R4, R35; accepted 2026-12-08, not landed):
+
+| Field | Required | Notes |
+| --- | --- | --- |
+| `customerId` | yes | Hidden; value from `/users/me`. |
+| `from` | yes | Set by the choice of "Period" (C99). Always sent. |
+| `to` | yes | The same. |
 
 Empty, loading, error, and success states for the list, the form, and the history panel. Poll an execution until `Succeeded` or `Failed`. Show download only when `Succeeded`.
 
@@ -503,6 +511,14 @@ Field rules: [performance-report](../features/performance-report.md) R9–R11, R
 | C88 | A Customer, the report granted | Reports page, "Performance Report" selected | The period form of D116 of [adviser-portal-reports](../adviser-portal/adviser-portal-reports.md): the select "Period" with its six choices, "Last 12 months" selected, the line with the dates the choice sends, and the two date inputs of "Choose dates". Generate sends `{ reportId, parameters: { customerId: <self> } }` with `from` and `to` each only when the choice has it. No schedule controls. A 400 is shown at the form with the server's message. History shows the period as D116 does. |
 
 
+### Customer Statement
+
+Accepted 2026-12-08, not landed. Field rules: [customer-statement](../features/customer-statement.md) R4–R6, R35 (report `customer-statement`, `9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77`). No new BFF prefix: the existing `/reports` routes. The form reads nothing. Staff may schedule the report for a Customer: a Customer has no schedule, and a scheduled statement is in their History with its two dates like a run they asked for (C7).
+
+| ID | Given | When | Then |
+| --- | --- | --- | --- |
+| C99 | A Customer, the report granted | Reports page, "Customer Statement" selected | The statement form of D120 of [adviser-portal-reports](../adviser-portal/adviser-portal-reports.md): the select "Period" with "Last quarter" selected, "Last half year", "Last month", "Last year" and "Choose dates", the line with the dates the choice sends, and the two date inputs of "Choose dates". Generate sends `{ reportId, parameters: { customerId: <self>, from, to } }`, always with both dates. No schedule controls. A 400 is shown at the form with the server's message. History shows the period as "<from> to <to>". |
+
 ### Advisory fees
 
 Page scope, field bindings, the Customer's words and the acceptance (C61–C67): [customer-portal-advisory-fees](customer-portal-advisory-fees.md). Field rules: [advisory-fee-accrual](../features/advisory-fee-accrual.md), [advisory-fee-collection](../features/advisory-fee-collection.md) and [advisory-fee-at-closure](../features/advisory-fee-at-closure.md). Three reads are added, all under the existing `/accounts` prefix: the rates of an account, its charges and one closure. No BFF prefix is added. It changes C23, C33 and C26 in place. The rows are not repeated here.
@@ -527,7 +543,7 @@ Portal tests assert routes, role visibility (Customer only), and API-client shap
 - Report schedules for self.
 - Firm name in the shell (`tenants.read` for Customer).
 - Instrument detail pages.
-- A parameter schema for dynamic forms (the Reports page hard-codes three forms, the tax year form serving two reports).
+- A parameter schema for dynamic forms (the Reports page hard-codes three forms, the tax year form serving two reports, and a fourth with the Customer Statement).
 
 ---
 
@@ -568,3 +584,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-06 | [performance-report](../features/performance-report.md) | Reports page (field bindings): the period form. Performance Report (C88). Still open: three forms |
 | 2026-12-06 | [customer-portal-performance](customer-portal-performance.md) | Current slice, Routes: the return on the Dashboard and on the account page. API calls used by the portal: the two performance reads, and the valuations call of an account held elsewhere. Valuation history: the calls. C45: the performance read, four periods, "Your return". C47: the section "Value and return". C59: the sentence. Performance pages (C89–C98) |
 | 2026-12-08 | [report-schedule-period](../features/report-schedule-period.md) | Performance Report: staff may schedule the report; a Customer has no schedule and finds a scheduled run in their History. No page changes. Accepted, not landed |
+| 2026-12-08 | [customer-statement](../features/customer-statement.md) | Reports page (field bindings): the statement form. Customer Statement (C99). Still open: a fourth form. Accepted, not landed |

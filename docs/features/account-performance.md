@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-05
-last_updated: 2026-12-06
+last_updated: 2026-12-08
 related:
   - ../roadmaps/performance-roadmap.md
   - ../future-plans.md
@@ -279,7 +279,7 @@ A later fee kind or `TransactionType` says in its own spec which row it is. Unti
 
 | ID | Rule |
 | --- | --- |
-| R23 | **Amounts of the period**, in the Account's currency, each a sum over the legs of the days `from` to `to`, as positive amounts: `moneyIn` (external flows in); `moneyOut` (external flows out, withholding tax included); `withholdingTax` (the `WithholdingTax` legs, a part of `moneyOut`); `advisoryFees` (the `AdvisoryFee` legs); `tradeFees` (the `TradeFee` legs); `income` (the `Income` legs, before tax, a reinvested dividend included); `foreignTax` (the `ForeignTax` legs). A reversed leg lowers the sum it was in, except a flow: a flow and its Reversal are money in and money out (R8). `gain = endValue − startValue − moneyIn + moneyOut`; `gainBeforeAdvisoryFees = gain + advisoryFees`. When the opening or the closing value is incomplete, or a flow has no value, the amounts that need it are `null`. |
+| R23 | **Amounts of the period**, in the Account's currency, each a sum over the legs of the days `from` to `to`, as positive amounts: `moneyIn` (external flows in); `moneyOut` (external flows out, withholding tax included); `withholdingTax` (the `WithholdingTax` legs, a part of `moneyOut`); `advisoryFees` (the `AdvisoryFee` legs); `tradeFees` (the `TradeFee` legs); `income` (the `Income` legs, before tax, a reinvested dividend included); `foreignTax` (the `ForeignTax` legs). `fees` is `advisoryFees + tradeFees`, the total of the fees, `null` when either is `null` ([customer-statement.md](customer-statement.md) R28; accepted 2026-12-08, not landed). A reversed leg lowers the sum it was in, except a flow: a flow and its Reversal are money in and money out (R8). `gain = endValue − startValue − moneyIn + moneyOut`; `gainBeforeAdvisoryFees = gain + advisoryFees`. When the opening or the closing value is incomplete, or a flow has no value, the amounts that need it are `null`. |
 
 ### 4.8 The read
 
@@ -396,7 +396,8 @@ Where each rule lives:
     "income": 400.00,
     "foreignTax": 0.00,
     "gain": 5001.80,
-    "gainBeforeAdvisoryFees": 5068.00
+    "gainBeforeAdvisoryFees": 5068.00,
+    "fees": 216.20
   },
   "timeWeighted": {
     "status": "Ok",
@@ -631,3 +632,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | R7: a transfer or a conversion between two Custodial accounts of a Customer is an internal movement to the Customer (note). §5: `LegEffect.Internal`, `LegEffects.ForCustomer`, `ReturnFlow`, and `AccountReturn.Compute` on folded inputs. §7: `CustomerPerformance` calls `AccountPerformance`. §2 Out and "Still open": the return of a Customer points there |
 | 2026-12-06 | [performance-report.md](performance-report.md) | R25, R26, §8.1: `months`, and `contributed` on each day. §5: `ReturnMonth`, `ReturnMonths`, `AccountReturn.Months`, `ReturnDayResult.Contributed`. §2 Out and "Still open": the report and the return of each month are that spec |
 | 2026-12-06 | [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md), [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) | §2 Out, §9 and "Still open": the pages of the two portals that read the route |
+| 2026-12-08 | [customer-statement.md](customer-statement.md) | R23, §8.1: `amounts.fees`, the total of the advisory fees and the trade fees. Accepted, not landed |

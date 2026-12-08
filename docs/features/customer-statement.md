@@ -1,6 +1,6 @@
 ---
 title: "Customer statement"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-08
@@ -52,9 +52,9 @@ It has four parts. The catalog gains the report, with its parameters, its schedu
 
 New: catalog report `customer-statement` (one row, one script); four columns on `Tenants` (one script), `firmDetails` on the tenant item and on `POST /tenants` and `PUT /tenants/{id}`; the field `amounts.fees` on `GET /accounts/{id}/performance` and `GET /users/customers/{id}/performance`; the Application types of §7; the seventh grant and the firm details of the demo tenant; a form in each portal and a group on the tenant page of the Back Office. No route, table, permission, problem code, domain event, `TransactionType`, port, job or setting. No write to the ledger. No simulator change.
 
-**Status is `review` (2026-12-08).** It is not a build contract. The twenty-two points of §11 wait for confirmation. The docs listed in §12 are changed when it is accepted.
+**Status is `accepted` (2026-12-08), not landed.** It is a build contract. The twenty-two points of §11 were confirmed as recommended on 2026-12-08. The docs listed in §12 were changed with the acceptance.
 
-Two things the roadmap asks for before this spec were not done, and both are open (§11):
+Two things the roadmap asks for before this spec were not done. Both were known when it was accepted (point 1), and both stay open (§11):
 
 - **Regulation 229Q, and regulations 210 and 211, of the Financial Markets Conduct Regulations 2014 were not read.** The legislation site refuses a fetch, and a person has not supplied the text yet. The guide of the Financial Markets Authority was read again for this spec (§14, S1). The statement is written from what the platform stores and from that guide. It prints no claim to be the report a regulation asks for (R27), and a firm must not use it as one before a person has read the regulation against §4.4.
 - **The statement was not looked at on a page** (roadmap P9). The sections and the words of §4.4 are rules. The widths of the columns and what the first page holds are not fixed here, and are looked at with a rich-seed Customer before the slice lands (§10).
@@ -299,7 +299,7 @@ Labels of the status of a stored line (R17): `NoPrice` "No price"; `StalePrice` 
 | R33 | **Adviser Portal, the statement form.** On the Customer page, Reports tab, "Run" of the report shows a select "Period" and, under it, a line with the dates the choice sends. With `D` the last final day (today less two days, UTC), the choices are "Last quarter" (selected), "Last half year", "Last month" and "Last year", each the latest whole calendar period whose last day is on or before `D`, with its first and its last day; and "Choose dates", which shows two date inputs, "From" and "To", both required, with no date after `D` offered. The line reads "{from} to {to}". Generate sends `{ reportId, parameters: { customerId: <page customer>, from, to } }`, always with both dates. A 400 is shown at the form with the server's message. History shows "{from} to {to}" as the parameters summary, as it does for any snapshot with two dates. The page contract is [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md), a new row D120 (§12). |
 | R34 | **Adviser Portal, the schedule form.** "New schedule" offers the report by the rule of today. Its schedule form is the period form of adviser-portal-reports D119, with one difference: "Last quarter" is selected when the form opens for this report. "Run on day", the cron and the cells of the table of schedules are those of D119. |
 | R35 | **Customer Portal.** On the Reports page, the form of R33 with `customerId` set to the Customer themselves. No schedule controls. A scheduled statement is in the Customer's History with its two dates, like any execution. The page contract is [customer-portal.md](../customer-portal/customer-portal.md), a new row C99 (§12). |
-| R36 | **Back Office.** The tenant page `/tenants/{id}` shows the firm details and its edit form gains a group "Firm details" with four fields: "Name on documents", "Address" (a text area of 4 lines), "Contact line" and "Other line". Every `PUT /tenants/{id}` of the page carries `firmDetails` with the four values. Under the group: "Printed on documents for customers. Leave the name empty to print the name of the tenant." `/tenants/new` has the same group, empty. A 400 on `errors.FirmDetails` is shown at the group. The page contract is [back-office.md](../backoffice/back-office.md), a new row BO38 (§12). |
+| R36 | **Back Office.** The tenant page `/tenants/{id}` shows the firm details and its edit form gains a group "Firm details" with four fields: "Name on documents", "Address" (a text area of 4 lines), "Contact line" and "Other line". Every `PUT /tenants/{id}` of the page carries `firmDetails` with the four values. Under the group: "Printed on documents for customers. Leave the name empty to print the name of the tenant." `/tenants/new` has the same group, empty. A 400 on `errors.FirmDetails` is shown at the group. The page contract is [back-office.md](../backoffice/back-office.md), a new row BO36 (§12). |
 | R37 | **Grants and the demo firm.** `webapi --seed-demo` and `TestSeed` grant `customer-statement` to the demo tenant with the six reports they grant today (demo-tenant-seed R8): seven grants, by the same rule, so a run on a demo tenant that has six adds the seventh. They also set the firm details of the demo tenant when none of the four is set: address "1 Example Street", "Wellington 6011", "New Zealand"; contact "Questions about this document: statements@demo.example"; note "Demo firm. Not a real provider."; no name, so the Tenant's name is printed. A demo tenant whose firm details a SystemAdmin has set is left as it is. Other tenants are not auto-granted. |
 
 Policies: none added.
@@ -477,7 +477,7 @@ Keep the resource catalog in [api-design.md](../api-design.md) pointing here for
 | --- | --- | --- |
 | Adviser Portal | Customer page, Reports tab | The statement form (R33) and its schedule form (R34). Contract: adviser-portal-reports D120 |
 | Customer Portal | Reports page | The statement form (R35). Contract: customer-portal C99 |
-| Back Office | `/tenants/{id}`, `/tenants/new` | The group "Firm details" (R36). Contract: back-office BO38 |
+| Back Office | `/tenants/{id}`, `/tenants/new` | The group "Firm details" (R36). Contract: back-office BO36 |
 
 Neither BFF changes: both proxy `/reports`, and the form reads nothing new. No page of a portal shows a statement; the document is the PDF.
 
@@ -512,7 +512,7 @@ Suggested layout; the tests are the executable form of §4.
 | Infrastructure.IntegrationTests | All of it (the change touches `database/schema/`); `AppliedSchema/ReportsSchemaTests`, `TestSeedReportsTests`, the tenants schema tests | The four columns; the catalog row of R1; seven grants of the demo tenant and a second run adds none; the firm details of the demo tenant set once and left when set (R37) |
 | Adviser Portal | Customer page tests | R33, R34: each choice of "Period" sends its two dates, with a fixed clock; "Choose dates" refuses a date after the last final day; a 400 at the form; the schedule form opens with "Last quarter" |
 | Customer Portal | Reports page tests | R35: the same form sends `customerId` of the Customer |
-| Back Office | Tenant page tests | R36: the group shows the item's values; Save sends `firmDetails`; a 400 at the group |
+| Application.FunctionalTests | `BackOffice/` | R36 (BO36): the group shows the item's values; Save sends `firmDetails` with the other fields; the group on `/tenants/new`; a 400 at the group |
 
 No Simulator.Tests: the simulator does not change. The new functional fixtures are `[Parallelizable]`.
 
@@ -536,9 +536,9 @@ No new ADR. The report follows [ADR 0017](../adr/0017-background-worker.md) as e
 | The PDF | A4 landscape; a header with the firm block, seven sections; no chart |
 | Tables, permissions, problem codes, events, ports, jobs, routes | None |
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-two were confirmed as recommended on 2026-12-08.
 
 1. **The statement is made without the regulations read, and claims nothing** (R27; roadmap RP2 "Reads before the spec", P5). Recommended: accept the spec as the platform's own statement, with regulation 229Q, 210 and 211 open, as the performance report was. The content follows the guide: the transactions of the period, every entry of client money with a reference to its source or destination, the fees in money with a total, a point in time (§14, S1). Alternative: hold this spec in `review` until a person supplies the text of regulation 229Q, and check §4.4 against it first. That is the safer order if a firm is to use the statement as its custodian report.
 2. **Any two dates on a request, both required** (R4, R7; roadmap Q2). Recommended: a statement names its period, so its snapshot always has two dates and the same request gives the same statement (roadmap P7). The Performance Report lets a date be left out and resolves it when the worker runs; a statement "to the last valued day" would be a different document each day. Alternative: optional dates with the meaning of the read.
@@ -563,7 +563,7 @@ Each point states the recommendation, written into the rules above, and the alte
 21. **The form offers a quarter first, then a half year, a month, a year and two dates; the schedule form opens with "Last quarter"** (R33, R34; roadmap Q2). Recommended: a quarter is what the regulator encourages and a half year the longest period the guide names. The named choices are whole calendar periods up to the last final day, as the "Last quarter" of the Performance Report form. Alternative: "Last month" first, as the schedule form of the other reports.
 22. **One spec for the statement and the firm details** (roadmap Q4, Q15). Recommended: the firm details have no reader but the statement yet, and are judged on its first page. Alternative: the firm details in a spec of their own, built first.
 
-Two glossary terms are new: **Customer statement** and **Firm details**. They are in [glossary.md](../glossary.md) as "In review".
+Two glossary terms are new: **Customer statement** and **Firm details**, in [glossary.md](../glossary.md).
 
 ### Found while writing
 
@@ -600,32 +600,32 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted.
+Each doc was changed in place when this spec was accepted (2026-12-08), except the rows marked "with the code", which change at the landing. Until then each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
-| [reports-roadmap.md](../roadmaps/reports-roadmap.md) | §9 row 2: accepted. §8: Q2 to Q5 confirmed, with the rule ids. RP2: what the spec decided beyond its lines. §1.2: the row of the firm's details |
+| [reports-roadmap.md](../roadmaps/reports-roadmap.md) | §9 row 2: accepted. §8: Q2 to Q5 confirmed, with the rule ids. RP2: its spec and what it decided beyond its lines. §1.2: the row of the firm's details |
 | [reports.md](reports.md) | Intro: a seventh report. §6 and §6.1: the script, the seeded code and PublicId, triggers `manual` and `scheduled`, seven demo grants. §7.1: the parameters `{ customerId, from, to }` and, on a schedule, `{ customerId, period }`. A new §9.2e "Customer Statement" that points here. §10: the statement form. §12 "First reports" and "Triggers in phase". History row |
 | [report-schedule-period.md](report-schedule-period.md) | R16 and §2 Out: the Customer statement takes `period` by this spec. History row |
-| [account-performance.md](account-performance.md) | R23, R25 and §8.1: `amounts.fees`. History row |
-| [customer-performance.md](customer-performance.md) | R17, R20 and §8.1: `amounts.fees`. §7: the statement as a caller of `PeriodAsync` and of `ForPeriodAsync`. History row |
-| [performance-report.md](performance-report.md) | None to its rules: it prints `advisoryFees` and `tradeFees` as today. "Still open": a statement of account is this spec. History row |
-| [tenants.md](tenants.md) | A new rule R24, firm details, that points here. §5, §6, §8.1 and §8.3: `FirmDetails`, the four columns, `firmDetails` on the item and the bodies. History row |
-| [valuation-run.md](valuation-run.md), [cost-on-a-past-day.md](cost-on-a-past-day.md) | The Customer statement as a reader of a stored valuation and its lines. History row |
-| [custody-mode-grouping.md](custody-mode-grouping.md) | The statement names an External account and prints none of its figures (R16 here). History row |
+| [account-performance.md](account-performance.md) | R23 and §8.1: `amounts.fees`. History row |
+| [customer-performance.md](customer-performance.md) | R17 and §8.1: `amounts.fees`. §7: the statement as a caller of `PeriodAsync` and of `ForPeriodAsync`. History row |
+| [performance-report.md](performance-report.md) | None. Checked at acceptance: it prints `advisoryFees` and `tradeFees` as today and no total of the two |
+| [tenants.md](tenants.md) | A new rule R24, firm details, that points here, with the Domain member, the four columns and the bodies. §8.1: `firmDetails` on the item. History row |
+| [valuation-run.md](valuation-run.md), [cost-on-a-past-day.md](cost-on-a-past-day.md) | valuation-run R25 and cost-on-a-past-day R27: the Customer statement as a reader of a stored valuation and its lines. History row |
+| [custody-mode-grouping.md](custody-mode-grouping.md) | R15: the statement names an External account, with the words of the note, and prints none of its figures (R16 here). History row |
 | [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | Backend prerequisites: seven seeded reports and the new PublicId. A new section "Customer Statement" with D120: the form of R33, the schedule form of R34, and its tests. D119: "Last quarter" selected for `customer-statement`. History row |
 | [customer-portal.md](../customer-portal/customer-portal.md) | A new section "Customer Statement" with C99. "Reports page (field bindings)": the statement form, `from` and `to` required. History row |
-| [back-office.md](../backoffice/back-office.md) | A new section "Firm details" with BO38 (R36). History row |
-| [demo-tenant-seed.md](demo-tenant-seed.md) | §1, R8, R12 and §10: seven report grants; the firm details of the demo tenant (R37). History row |
-| [rich-demo-seed.md](rich-demo-seed.md) | §9: what a statement of a rich-seed Customer shows; no schedule. History row |
-| [deployment.md](../deployment.md) | §12: the demo seed writes seven report grants and the firm details |
+| [back-office.md](../backoffice/back-office.md) | A new section "Firm details" with BO36 (R36). History row |
+| [demo-tenant-seed.md](demo-tenant-seed.md) | R8: a seventh grant and the firm details of the demo tenant (R37). History row. With the code: §1, R12, §10 and §11, the counts and the log line |
+| [rich-demo-seed.md](rich-demo-seed.md) | None. Checked at acceptance: §9 lists workflow statuses, and the seed gets no schedule of the statement (§9.1 here) |
+| [deployment.md](../deployment.md) | With the code: the demo seed step writes seven report grants and the firm details |
 | [api-design.md](../api-design.md) | The reports catalog: `customer-statement`, its parameters and its 400 cases. The two performance reads: `amounts.fees`. Tenants: `firmDetails`. Change log |
 | [domain-model.md](../domain-model.md) | `FirmDetails` on `Tenant`; `Fees` on the amounts of a return; a seventh catalog row is data, not a type. Change log |
 | [database-design.md](../database-design.md) | The two scripts; the four columns of `Tenants`; the catalog row and seven demo grants. Change log |
-| [function-plan.md](../function-plan.md) | §6: the Customer Statement beside the Performance Report. §7: delivery of a report stays not built |
+| [function-plan.md](../function-plan.md) §6 | With the code: the Customer Statement beside the Performance Report |
 | [future-plans.md](../future-plans.md) | §10: "what a client statement must contain" is this spec; delivery and the regulations stay |
-| [glossary.md](../glossary.md) | "Customer statement" and "Firm details": accepted. "Statement balance" and "Bank statement line": not a Customer statement. "Performance report": "a statement of account" points to the new term. "Demo seed": seven report grants |
-| [features/README.md](README.md), [../README.md](../README.md) | The status |
+| [glossary.md](../glossary.md) | "Customer statement" and "Firm details": accepted. "Statement balance" and "Bank statement line": not a Customer statement. "Performance report": "a statement of account" points to the new term. "Demo seed": the seventh grant and the firm details. "Tenant / Firm / Client": not the firm details |
+| [features/README.md](README.md), [../README.md](../README.md) | The status. "Current work" of the README names this spec |
 
 ---
 
