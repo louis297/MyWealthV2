@@ -3,7 +3,7 @@ title: Glossary
 status: accepted
 language: en
 created: 2026-09-05
-updated: 2026-12-07
+updated: 2026-12-08
 related:
   - function-plan.md
   - domain-model.md
@@ -43,6 +43,7 @@ Phase-2 ledger words are kept so names stay stable. They are **not** Phase-1 sch
 | Tenant-scoped report | A report that runs across the whole Tenant (scope `Tenant`, beside `Customer` and `Book`), for TenantAdmin only: policies `reports.tenant.read` and `reports.tenant.create`. The first is `bank-reconciliation`. Accepted: [features/bank-reconciliation.md](features/bank-reconciliation.md). | A Book-scoped report (one Adviser's Customers); a platform-wide report |
 | TenantReport | Grant of a Report to a Tenant. Required before the tenant can schedule or run it. | An execution |
 | ReportSchedule | Editable recurring definition. Must name a ReportId. Stores a free-form `parameters` JSON object. | A one-off manual request |
+| Schedule period | The period a *ReportSchedule* names in `parameters.period` in place of dates: `LastMonth`, `LastQuarter`, `LastHalfYear` or `LastYear`, the latest whole calendar period of UTC days that ended before the **run day**, the platform's UTC date when the recurring job creates the execution. The job turns it into two dates on the execution, which never holds the name. In review: [features/report-schedule-period.md](features/report-schedule-period.md) R3–R5, R17. | A *billing period*; a *closed period*; a *tax year*; the choices "Last month" and "Last quarter" of a report form, which count from the *last final day* ([features/performance-report.md](features/performance-report.md) R37) |
 | IReportGenerator | Per-report strategy. Registered by ReportId. Binds and validates `parameters`, checks scope, generates the result. | A Hangfire job type per report |
 | asOf | Server-written UTC timestamp on Adviser Balances Report, set when the job is created. Not a client parameter. | A date the caller sends |
 | Worker | Aspire resource `worker` (`src/Worker`). General-purpose Hangfire host for async tasks. | A second resource API |

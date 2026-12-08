@@ -353,7 +353,7 @@ Each step depends only on earlier steps.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
-| 1 | RP1 a period in a report schedule | "A relative date in a report schedule" (valuation-history "Still open"); "A scheduled performance report" (performance-roadmap §7) | — | not started |
+| 1 | RP1 a period in a report schedule | "A relative date in a report schedule" (valuation-history "Still open"); "A scheduled performance report" (performance-roadmap §7) | [features/report-schedule-period.md](../features/report-schedule-period.md) | spec in review (2026-12-08) |
 | 2 | RP2 the Customer statement | "Content-type reports: what a client statement must contain" (future-plans §10); "Regulations 210 and 211 were not read" (performance-report §11), if its spec reads them | — | not started |
 | 3 | RP3 a statement for every Customer | — | — | not started |
 | 4 | RP4 the trade confirmation | "Event-triggered executions" (adviser-portal-reports "Still open"); "Concrete event bindings" (reports §2 Out) | — | not started |
