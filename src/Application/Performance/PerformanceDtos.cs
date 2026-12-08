@@ -8,7 +8,7 @@ internal static class PerformanceDtos
 {
     public static PerformanceAmountsDto Amounts(ReturnAmounts amounts) =>
         new(amounts.MoneyIn, amounts.MoneyOut, amounts.WithholdingTax, amounts.AdvisoryFees, amounts.TradeFees, amounts.Income,
-            amounts.ForeignTax, amounts.Gain, amounts.GainBeforeAdvisoryFees);
+            amounts.ForeignTax, amounts.Gain, amounts.GainBeforeAdvisoryFees, amounts.Fees);
 
     public static TimeWeightedReturnDto TimeWeighted(TimeWeightedReturn timeWeighted) =>
         new(

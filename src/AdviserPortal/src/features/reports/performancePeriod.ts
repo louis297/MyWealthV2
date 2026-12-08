@@ -17,7 +17,7 @@ export const periodChoices: { value: PeriodChoice; label: string }[] = [
 ];
 
 /** The latest span of `months` calendar months, starting in a month that is a multiple of `months`, whose last day is on or before `lastFinal`. */
-function latestWhole(lastFinal: string, months: number): PeriodDates {
+export function latestWhole(lastFinal: string, months: number): PeriodDates {
   const month = Number(lastFinal.slice(5, 7));
   const startMonth = Math.floor((month - 1) / months) * months + 1;
   const start = `${lastFinal.slice(0, 4)}-${String(startMonth).padStart(2, "0")}-01`;

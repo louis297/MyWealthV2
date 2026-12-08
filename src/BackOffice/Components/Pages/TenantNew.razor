@@ -36,6 +36,18 @@
                 <MudCheckBox T="bool" @bind-Value="custody.AllowsCustodial" Label="Custodial accounts"
                              UserAttributes="@(new Dictionary<string, object?> { ["data-custody-mode"] = CustodyModeChoice.Custodial })" />
             </MudStack>
+            <MudStack Spacing="2">
+                <MudText Typo="Typo.subtitle2">Firm details</MudText>
+                <MudTextField @bind-Value="form.FirmName" Label="Name on documents" Variant="Variant.Outlined" />
+                <MudTextField @bind-Value="form.FirmAddress" Label="Address" Variant="Variant.Outlined" Lines="4" />
+                <MudTextField @bind-Value="form.FirmContact" Label="Contact line" Variant="Variant.Outlined" />
+                <MudTextField @bind-Value="form.FirmNote" Label="Other line" Variant="Variant.Outlined" />
+                <MudText Typo="Typo.caption">Printed on documents for customers. Leave the name empty to print the name of the tenant.</MudText>
+                @if (firmError is not null)
+                {
+                    <MudText Typo="Typo.caption" Color="Color.Error">@firmError</MudText>
+                }
+            </MudStack>
             <MudStack Row="true" Spacing="2">
                 <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!custody.CanSubmit)">Create</MudButton>
                 <MudButton Variant="Variant.Text" Href="/tenants">Cancel</MudButton>
@@ -51,6 +63,7 @@
     private IReadOnlyList<string> brokerOptions = [BrokerConnectionChoice.None];
     private string? error;
     private string? brokerError;
+    private string? firmError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -70,14 +83,18 @@
         try
         {
             var id = await Api.CreateTenantAsync(
-                form.Name, form.Code, form.ReportingCurrency, custody.ToList(), BrokerConnectionChoice.ToBody(form.BrokerConnection));
+                form.Name, form.Code, form.ReportingCurrency, custody.ToList(), BrokerConnectionChoice.ToBody(form.BrokerConnection),
+                form.FirmDetails());
             Navigation.NavigateTo($"/tenants/{id}");
         }
         catch (PlatformApiException exception)
         {
             // BO26: an unknown broker connection is shown at its field.
-            brokerError = ValidationErrors.From(exception).GetValueOrDefault("BrokerConnection");
-            error = brokerError is null ? exception.Message : null;
+            var errors = ValidationErrors.From(exception);
+            brokerError = errors.GetValueOrDefault("BrokerConnection");
+            // BO36: a refused firm detail is shown at its group.
+            firmError = errors.GetValueOrDefault("FirmDetails");
+            error = brokerError is null && firmError is null ? exception.Message : null;
         }
     }
 
@@ -87,5 +104,12 @@
         public string Code { get; set; } = "";
         public string ReportingCurrency { get; set; } = "";
         public string BrokerConnection { get; set; } = BrokerConnectionChoice.None;
+        public string FirmName { get; set; } = "";
+        public string FirmAddress { get; set; } = "";
+        public string FirmContact { get; set; } = "";
+        public string FirmNote { get; set; } = "";
+
+        /// <summary>BO36: the four values, a field left empty as an empty text.</summary>
+        public FirmDetailsItem FirmDetails() => new(FirmName ?? "", FirmAddress ?? "", FirmContact ?? "", FirmNote ?? "");
     }
 }

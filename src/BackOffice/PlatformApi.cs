@@ -40,12 +40,13 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         string reportingCurrency,
         IReadOnlyList<string> allowedCustodyModes,
         string? brokerConnection = null,
+        FirmDetailsItem? firmDetails = null,
         CancellationToken cancellationToken = default)
     {
         var created = await ReadAsync<Created>(
             HttpMethod.Post,
             "/tenants",
-            JsonSerializer.Serialize(new { name, code, reportingCurrency, allowedCustodyModes, brokerConnection }, Json),
+            JsonSerializer.Serialize(new { name, code, reportingCurrency, allowedCustodyModes, brokerConnection, firmDetails }, Json),
             cancellationToken);
         return created.Id;
     }
@@ -57,11 +58,12 @@ public sealed class PlatformApi(HttpClient api, IAccessTokens access, BackOffice
         IReadOnlyList<string> allowedCustodyModes,
         string rowVersion,
         string? brokerConnection = null,
+        FirmDetailsItem? firmDetails = null,
         CancellationToken cancellationToken = default) =>
         SendExpectingSuccessAsync(
             HttpMethod.Put,
             $"/tenants/{id}",
-            JsonSerializer.Serialize(new { name, reportingCurrency, allowedCustodyModes, brokerConnection, rowVersion }, Json),
+            JsonSerializer.Serialize(new { name, reportingCurrency, allowedCustodyModes, brokerConnection, firmDetails, rowVersion }, Json),
             cancellationToken);
 
     public Task DisableTenantAsync(Guid id, string rowVersion, CancellationToken cancellationToken = default) =>

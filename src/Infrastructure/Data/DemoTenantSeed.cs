@@ -11,7 +11,7 @@ namespace MyWealthV2.Infrastructure.Data;
 
 /// <summary>
 /// The demo seed (demo-tenant-seed R4–R12): creates the demo tenant, its demo catalog and its
-/// report grants when missing. Never changes an existing row, except that it classifies a demo catalog instrument
+/// report grants when missing, and sets the demo firm details when the tenant has none (customer-statement R37). Never changes an existing row, except that it classifies a demo catalog instrument
 /// with no tax attribute and adds the row of tax year 2026 to one as an earlier seed wrote it (instrument-tax-attributes
 /// R24, demo-catalog-tax-years R4 to R6). One transaction per run.
 /// The caller reloads the currency catalog first.
@@ -46,7 +46,7 @@ public static class DemoTenantSeed
         }, cancellationToken);
 
         logger.LogInformation(
-            "Demo seed: tenant {TenantCode} {TenantOutcome}; instruments {InstrumentsCreated} created, {InstrumentsExisting} existing; instruments classified {InstrumentsClassified}, tax year 2026 added {InstrumentsTaxYear2026Added}, already classified {InstrumentsAlreadyClassified}; reports {ReportsGranted} granted, {ReportsExisting} existing",
+            "Demo seed: tenant {TenantCode} {TenantOutcome}; instruments {InstrumentsCreated} created, {InstrumentsExisting} existing; instruments classified {InstrumentsClassified}, tax year 2026 added {InstrumentsTaxYear2026Added}, already classified {InstrumentsAlreadyClassified}; reports {ReportsGranted} granted, {ReportsExisting} existing; firm details {FirmDetailsOutcome}",
             DemoCatalog.TenantCode,
             summary.TenantCreated ? "created" : "existing",
             summary.InstrumentsCreated,
@@ -55,7 +55,8 @@ public static class DemoTenantSeed
             summary.InstrumentsTaxYear2026Added,
             summary.InstrumentsAlreadyClassified,
             summary.ReportsGranted,
-            summary.ReportsExisting);
+            summary.ReportsExisting,
+            summary.FirmDetailsSet ? "set" : "kept");
     }
 
     private static async Task<Summary> SeedAsync(
@@ -150,6 +151,7 @@ public static class DemoTenantSeed
             reportsGranted++;
         }
 
+        var firmDetailsSet = DemoCatalog.EnsureFirmDetails(tenant);
         await db.SaveChangesAsync(cancellationToken);
 
         return new Summary(
@@ -160,7 +162,8 @@ public static class DemoTenantSeed
             instrumentsTaxYear2026Added,
             DemoCatalog.Instruments.Count - instrumentsClassified - instrumentsTaxYear2026Added,
             reportsGranted,
-            reportsExisting);
+            reportsExisting,
+            firmDetailsSet);
     }
 
     private static Currency Require(ICurrencyCatalog currencies, string code) =>
@@ -175,5 +178,6 @@ public static class DemoTenantSeed
         int InstrumentsTaxYear2026Added,
         int InstrumentsAlreadyClassified,
         int ReportsGranted,
-        int ReportsExisting);
+        int ReportsExisting,
+        bool FirmDetailsSet);
 }

@@ -52,9 +52,9 @@ public class GetAccountPerformanceTests : TestBase
             .ShouldBe((world.AccountId, "NZD", "Ok", "2026-04-03", "2026-05-05", 33, "2026-04-01", "2026-05-05", 0.00m, 120_369.80m));
 
         var amounts = item.GetProperty("amounts");
-        new[] { "moneyIn", "moneyOut", "withholdingTax", "advisoryFees", "tradeFees", "income", "foreignTax", "gain", "gainBeforeAdvisoryFees" }
+        new[] { "moneyIn", "moneyOut", "withholdingTax", "advisoryFees", "tradeFees", "income", "foreignTax", "gain", "gainBeforeAdvisoryFees", "fees" }
             .Select(name => Decimal(amounts, name))
-            .ShouldBe([130_500.00m, 15_132.00m, 132.00m, 66.20m, 150.00m, 400.00m, 0.00m, 5_001.80m, 5_068.00m]);
+            .ShouldBe([130_500.00m, 15_132.00m, 132.00m, 66.20m, 150.00m, 400.00m, 0.00m, 5_001.80m, 5_068.00m, 216.20m]);
 
         var timeWeighted = item.GetProperty("timeWeighted");
         (Text(timeWeighted, "status"), timeWeighted.GetProperty("approximate").GetBoolean(), timeWeighted.GetProperty("bridgedDays").GetInt32(),

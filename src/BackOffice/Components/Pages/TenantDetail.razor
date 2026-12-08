@@ -64,6 +64,18 @@
                                      UserAttributes="@(new Dictionary<string, object?> { ["data-custody-mode"] = CustodyModeChoice.Custodial })" />
                         <MudText Typo="Typo.caption">Changing this affects only new accounts.</MudText>
                     </MudStack>
+                    <MudStack Spacing="2">
+                        <MudText Typo="Typo.subtitle2">Firm details</MudText>
+                        <MudTextField @bind-Value="form.FirmName" Label="Name on documents" Variant="Variant.Outlined" />
+                        <MudTextField @bind-Value="form.FirmAddress" Label="Address" Variant="Variant.Outlined" Lines="4" />
+                        <MudTextField @bind-Value="form.FirmContact" Label="Contact line" Variant="Variant.Outlined" />
+                        <MudTextField @bind-Value="form.FirmNote" Label="Other line" Variant="Variant.Outlined" />
+                        <MudText Typo="Typo.caption">Printed on documents for customers. Leave the name empty to print the name of the tenant.</MudText>
+                        @if (firmError is not null)
+                        {
+                            <MudText Typo="Typo.caption" Color="Color.Error">@firmError</MudText>
+                        }
+                    </MudStack>
                     <MudButton ButtonType="ButtonType.Submit" Variant="Variant.Filled" Color="Color.Primary" Disabled="@(!custody.CanSubmit)">Save</MudButton>
                 </MudStack>
             </EditForm>
@@ -91,6 +103,7 @@
     private IReadOnlyList<string> brokerOptions = [];
     private string? error;
     private string? brokerError;
+    private string? firmError;
 
     protected override async Task OnInitializedAsync()
     {
@@ -103,6 +116,11 @@
             custody = CustodyModeChoice.From(item.AllowedCustodyModes);
             // BO26: the configured broker connections; no "None" on edit.
             form.BrokerConnection = item.BrokerConnection ?? BrokerConnectionChoice.None;
+            // BO36: the firm details of the item.
+            form.FirmName = item.FirmDetails?.Name ?? "";
+            form.FirmAddress = item.FirmDetails?.Address ?? "";
+            form.FirmContact = item.FirmDetails?.Contact ?? "";
+            form.FirmNote = item.FirmDetails?.Note ?? "";
             brokerOptions = BrokerConnectionChoice.Options(await Api.ListBrokerConnectionsAsync(), create: false, item.BrokerConnection);
         }
         catch (PlatformApiException exception)
@@ -121,18 +139,23 @@
         try
         {
             await Api.UpdateTenantAsync(
-                Id, form.Name, form.ReportingCurrency, custody.ToList(), item.RowVersion, BrokerConnectionChoice.ToBody(form.BrokerConnection));
+                Id, form.Name, form.ReportingCurrency, custody.ToList(), item.RowVersion, BrokerConnectionChoice.ToBody(form.BrokerConnection),
+                form.FirmDetails());
             item = await Api.GetTenantAsync(Id);
             error = null;
             brokerError = null;
+            firmError = null;
         }
         catch (PlatformApiException exception)
         {
             // BO26: an unknown broker connection is shown at its field.
-            brokerError = ValidationErrors.From(exception).GetValueOrDefault("BrokerConnection");
+            var errors = ValidationErrors.From(exception);
+            brokerError = errors.GetValueOrDefault("BrokerConnection");
+            // BO36: a refused firm detail is shown at its group.
+            firmError = errors.GetValueOrDefault("FirmDetails");
             error = exception.Status == 409
                 ? "This tenant changed. Reload the page."
-                : brokerError is null ? exception.Message : null;
+                : brokerError is null && firmError is null ? exception.Message : null;
         }
     }
 
@@ -163,5 +186,12 @@
         public string Name { get; set; } = "";
         public string ReportingCurrency { get; set; } = "";
         public string BrokerConnection { get; set; } = BrokerConnectionChoice.None;
+        public string FirmName { get; set; } = "";
+        public string FirmAddress { get; set; } = "";
+        public string FirmContact { get; set; } = "";
+        public string FirmNote { get; set; } = "";
+
+        /// <summary>BO36: the four values, a field left empty as an empty text.</summary>
+        public FirmDetailsItem FirmDetails() => new(FirmName ?? "", FirmAddress ?? "", FirmContact ?? "", FirmNote ?? "");
     }
 }

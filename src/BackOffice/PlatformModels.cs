@@ -9,7 +9,11 @@ public sealed record TenantItem(
     bool IsActive,
     string RowVersion,
     string? BrokerConnection = null,
-    DateOnly? ClosedThrough = null);
+    DateOnly? ClosedThrough = null,
+    FirmDetailsItem? FirmDetails = null);
+
+/// <summary>Customer-statement R30: the firm details of a tenant, each a text or null.</summary>
+public sealed record FirmDetailsItem(string? Name, string? Address, string? Contact, string? Note);
 
 public sealed record TenantPage(
     IReadOnlyList<TenantItem> Items,

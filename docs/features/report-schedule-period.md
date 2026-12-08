@@ -123,7 +123,7 @@ A Customer Transactions Report with the same period and the cron of the first ro
 - A tax year as a schedule period. The FIF Report and the Tax Year Income Summary stay manual only (fif-report R4, income-summary R17).
 - A period cut in New Zealand time (roadmap P8, Q2).
 - One instruction for every Customer (roadmap RP3). A schedule still names one Customer (reports R8).
-- The Customer statement and the reports of the firm (roadmap RP2, RP5, RP6). Each takes the period by this spec when it is written.
+- The Customer statement and the reports of the firm (roadmap RP2, RP5, RP6). Each takes the period by this spec when it is written. The Customer statement does: a schedule of it takes `customerId` and `period` ([customer-statement.md](customer-statement.md) R8, landed 2026-12-08).
 - A second try of a run that failed, and a run made up for a day the `worker` was down.
 - Showing why an execution failed. The reason is stored (R24) and no route returns it.
 - A schedule in the Customer Portal. A Customer has none (reports R5).
@@ -180,7 +180,7 @@ A Customer Transactions Report with the same period and the cron of the first ro
 | R13 | **Performance Report, the catalog.** `customer-performance` allows `manual` and `scheduled`. The script of §6 adds `"scheduled"`. The report gets a schedule side, so `POST /reports/schedules` for it is no longer a 404 (this changes performance-report R8). It stays one Customer per schedule, and it has no event trigger. |
 | R14 | **Performance Report, the schedule.** A schedule takes `customerId` and `period`, both required. No `period` → 400 `errors.period`, `period is required.` `from` or `to` on a schedule → 400 `errors.period`, `A schedule of this report takes period, not from and to.` After the scope check of reports R8, so that a caller who may not read the Customer gets 404 and learns nothing, a Customer with no Custodial account → 400 `errors.customerId`, with the message of performance-report R11 (`A performance report is made for a customer with an account held on the platform.`). A Customer whose accounts are not valued yet is accepted: the first run after the accounts are valued makes the first report. A request by hand is unchanged: `from` and `to`, optional (performance-report R9). |
 | R15 | **Adviser Balances Report, the schedule.** A schedule may send `period` beside `adviserId` and `includeClosedAccounts`. Each run is then the report of the end of the last day of the period, the report with `date` of valuation-history R16–R19. `period` with `includeClosedAccounts` `true` → 400 `errors.includeClosedAccounts`, with the message of valuation-history R16. `date` on a schedule stays refused: 400 `errors.date`, `A schedule names no date. Send period for the balances at the end of a period.` (this changes the message of valuation-history R20). A schedule without `period` reports the balances at the time it runs, as today. |
-| R16 | **The other reports.** `bank-reconciliation`, `customer-fif` and `customer-income-summary` do not know `period`: it is an unknown field (400 `errors.parameters`, `unknown field.`), as today. A later report that covers a period takes `period` by the rules of §4.2, §4.3 and §4.5, in its own spec. |
+| R16 | **The other reports.** `bank-reconciliation`, `customer-fif` and `customer-income-summary` do not know `period`: it is an unknown field (400 `errors.parameters`, `unknown field.`), as today. A later report that covers a period takes `period` by the rules of §4.2, §4.3 and §4.5, in its own spec. The first is the Customer statement ([customer-statement.md](customer-statement.md) R8, landed 2026-12-08). |
 
 ### 4.5 The run
 
@@ -511,3 +511,13 @@ The Adviser Portal forms were looked at in a browser at 1,440 px in both themes,
 - **The form of today runs "Monthly" on the 1st** (`m h 1 * *`). The period form reads that cron as day 1 and shows it as 3 (R27); the table keeps "1st of the month" for it (R29).
 - **On `/reports` the select "Balances" follows the Adviser.** A TenantAdmin picks the Adviser first, then which balances; seen in the browser look.
 - **Example 3 in the functional world.** The world of customer-performance is valued from 15 June to 5 July 2026, so the three rows of example 3 are runs of `LastMonth` on 1 July (`to must be on or before 2026-06-29, …`), on 3 August (`A return can be read only up to the last day the Customer is valued for.`) and on 3 July (`Succeeded`).
+
+---
+
+## 14. History
+
+What changed in this file after it landed. The text of each change is in git (`git log -p -- docs/features/report-schedule-period.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-08 | [customer-statement.md](customer-statement.md) | R16, §2 Out: the Customer statement takes a schedule period. Accepted, not landed |

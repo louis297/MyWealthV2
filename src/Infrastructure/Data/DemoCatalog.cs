@@ -1,6 +1,7 @@
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Instruments;
+using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Infrastructure.Data;
 
@@ -26,9 +27,33 @@ public static class DemoCatalog
 
     public const string CustomerPerformanceReportCode = "customer-performance";
 
+    public const string CustomerStatementReportCode = "customer-statement";
+
     public static IReadOnlyList<string> ReportCodes { get; } =
         [CustomerTransactionsReportCode, AdviserBalancesReportCode, BankReconciliationReportCode, CustomerFifReportCode, CustomerIncomeSummaryReportCode,
-            CustomerPerformanceReportCode];
+            CustomerPerformanceReportCode, CustomerStatementReportCode];
+
+    /// <summary>Customer-statement R37: the firm details of the demo tenant. No name, so the Tenant's name is printed.</summary>
+    public static FirmDetails FirmDetails { get; } = FirmDetails.Create(
+        null,
+        "1 Example Street\nWellington 6011\nNew Zealand",
+        "Questions about this document: statements@demo.example",
+        "Demo firm. Not a real provider.");
+
+    /// <summary>
+    /// Customer-statement R37: sets the demo firm details on <paramref name="tenant"/> when none of the four is set, and
+    /// says whether it did. Details a person has set are left as they are.
+    /// </summary>
+    public static bool EnsureFirmDetails(Tenant tenant)
+    {
+        if (!tenant.FirmDetails.IsEmpty)
+        {
+            return false;
+        }
+
+        tenant.SetFirmDetails(FirmDetails);
+        return true;
+    }
 
     /// <summary>Demo-catalog-tax-years R1, R3: the first of the two tax years of the rows the seeds write.</summary>
     public const int FirstTaxYear = 2026;

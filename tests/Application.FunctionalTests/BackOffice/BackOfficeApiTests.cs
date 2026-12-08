@@ -53,6 +53,32 @@ public class BackOfficeApiTests
         Body(api.Requests[5]).GetProperty("rowVersion").GetString().ShouldBe("rv2");
     }
 
+    /// <summary>Customer-statement R30, R36: the firm details are read from the item and sent with create and update,
+    /// a field left empty as an empty text.</summary>
+    [Test]
+    public async Task TenantCalls_CarryTheFirmDetails()
+    {
+        var api = new ScriptedHandler();
+        api.Enqueue(HttpStatusCode.OK, $$$"""
+            {"id":"{{{TenantId}}}","name":"North","code":"north","reportingCurrency":"NZD","allowedCustodyModes":["External"],"isActive":true,"rowVersion":"rv1","firmDetails":{"name":"North Ltd","address":"1 Street\nTown","contact":null,"note":"FSP1"}}
+            """);
+        api.Enqueue(HttpStatusCode.Created, $$"""{"id":"{{TenantId}}"}""");
+        api.Enqueue(HttpStatusCode.NoContent, "");
+        var platform = Create(api);
+
+        var item = await platform.GetTenantAsync(TenantId);
+        await platform.CreateTenantAsync("North", "north", "NZD", ["External"], firmDetails: new FirmDetailsItem("North Ltd", "", "Ask us", ""));
+        await platform.UpdateTenantAsync(TenantId, "North", "NZD", ["External"], "rv1", firmDetails: new FirmDetailsItem("", "1 Street", "", "FSP1"));
+
+        item.FirmDetails.ShouldBe(new FirmDetailsItem("North Ltd", "1 Street\nTown", null, "FSP1"));
+        var created = Body(api.Requests[1]).GetProperty("firmDetails");
+        (created.GetProperty("name").GetString(), created.GetProperty("address").GetString(), created.GetProperty("contact").GetString(),
+            created.GetProperty("note").GetString()).ShouldBe(("North Ltd", "", "Ask us", ""));
+        var updated = Body(api.Requests[2]).GetProperty("firmDetails");
+        (updated.GetProperty("name").GetString(), updated.GetProperty("address").GetString(), updated.GetProperty("contact").GetString(),
+            updated.GetProperty("note").GetString()).ShouldBe(("", "1 Street", "", "FSP1"));
+    }
+
     [Test]
     public async Task TenantAdminCalls_UseTheExistingShapes()
     {

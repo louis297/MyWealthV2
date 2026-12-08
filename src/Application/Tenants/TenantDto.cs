@@ -23,6 +23,9 @@ public sealed class TenantDto
     /// <summary>The close date of the Tenant, or null when none (period-close R29).</summary>
     public required DateOnly? ClosedThrough { get; init; }
 
+    /// <summary>The firm details, each a string or null (customer-statement R30).</summary>
+    public required FirmDetailsDto FirmDetails { get; init; }
+
     public required bool IsActive { get; init; }
 
     public required string RowVersion { get; init; }
@@ -39,6 +42,7 @@ public sealed class TenantDto
         ClientMoneyCurrencies = clientMoneyCurrencies,
         BrokerConnection = tenant.BrokerConnection,
         ClosedThrough = tenant.ClosedThrough,
+        FirmDetails = FirmDetailsDto.From(tenant.FirmDetails),
         IsActive = tenant.IsActive,
         RowVersion = Convert.ToBase64String(tenant.RowVersion ?? []),
         Created = tenant.Created

@@ -86,6 +86,33 @@ public partial class BackOfficePageTests
         SubmitButton(body, "Save").ShouldNotContain(" disabled");
     }
 
+    /// <summary>Customer-statement R36 (BO36): the firm details on the tenant page.</summary>
+    [Test]
+    public async Task TenantDetail_ShowsTheFirmDetailsGroup_WithTheValuesOfTheItem()
+    {
+        var body = await GetAsync($"/tenants/{TenantId}");
+
+        body.ShouldContain("Firm details");
+        foreach (var label in new[] { "Name on documents", "Address", "Contact line", "Other line" })
+            body.ShouldContain(label);
+        body.ShouldContain("value=\"North Advisory Limited\"");
+        body.ShouldContain("1 Example Street");
+        body.ShouldContain("Wellington 6011");
+        body.ShouldContain("value=\"Questions: statements@north.example\"");
+        body.ShouldContain("Printed on documents for customers. Leave the name empty to print the name of the tenant.");
+    }
+
+    [Test]
+    public async Task TenantNew_HasTheFirmDetailsGroup_Empty()
+    {
+        var body = await GetAsync("/tenants/new");
+
+        body.ShouldContain("Firm details");
+        foreach (var label in new[] { "Name on documents", "Address", "Contact line", "Other line" })
+            body.ShouldContain(label);
+        body.ShouldContain("Printed on documents for customers. Leave the name empty to print the name of the tenant.");
+    }
+
     [Test]
     public async Task TenantDetail_ShowsCodeAsText_AndHasNoDelete()
     {
@@ -1090,13 +1117,14 @@ public partial class BackOfficePageTests
         {
             TenantReads.Add(id);
             return Task.FromResult(new TenantItem(id, "North Advisory", "north-advisory", "NZD", ["External"], true, "rv1", "simulator",
-                id == ClosedTenantId ? new DateOnly(2026, 3, 31) : null));
+                id == ClosedTenantId ? new DateOnly(2026, 3, 31) : null,
+                new FirmDetailsItem("North Advisory Limited", "1 Example Street\nWellington 6011", "Questions: statements@north.example", null)));
         }
 
-        public Task<Guid> CreateTenantAsync(string name, string code, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string? brokerConnection = null, CancellationToken cancellationToken = default) =>
+        public Task<Guid> CreateTenantAsync(string name, string code, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string? brokerConnection = null, FirmDetailsItem? firmDetails = null, CancellationToken cancellationToken = default) =>
             Task.FromResult(TenantId);
 
-        public Task UpdateTenantAsync(Guid id, string name, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string rowVersion, string? brokerConnection = null, CancellationToken cancellationToken = default) =>
+        public Task UpdateTenantAsync(Guid id, string name, string reportingCurrency, IReadOnlyList<string> allowedCustodyModes, string rowVersion, string? brokerConnection = null, FirmDetailsItem? firmDetails = null, CancellationToken cancellationToken = default) =>
             Task.CompletedTask;
 
         public List<BrokerConnectionItem> BrokerConnections { get; set; } = [new("simulator", "Simulator", null)];
