@@ -32,7 +32,8 @@ public static class CustomerStatementReport
         var result = read.Return ?? throw new InvalidOperationException($"The performance of the customer has no return: {read.Status}.");
         var report = new Report(read, result, sources, snapshot, generatedAt, readAt);
         return new CustomerStatementContent(
-            report.FirmBlock(), Title, report.Header(), report.Sections(), report.Status, sources.CustomerName, snapshot.From, snapshot.To, null);
+            report.FirmBlock(), Title, report.Header(), report.Sections(), report.Status, sources.CustomerName, snapshot.From, snapshot.To,
+            report.CheckFailure());
     }
 
     /// <summary>R31: the name to print, or the Tenant's, then each line of the address, the contact line and the note.</summary>
@@ -74,6 +75,57 @@ public static class CustomerStatementReport
             : StatementStatus.Complete;
 
         public IReadOnlyList<string> FirmBlock() => FirmBlockOf(sources);
+
+        /// <summary>
+        /// R11: the three checks, each only when every figure it needs is given. The six lines of section 1 add up to the
+        /// value at the end; the opening balance and the cash legs of each account reach its closing balance; the opening
+        /// quantity and the security legs of each Instrument reach its closing quantity. Null when all three hold.
+        /// </summary>
+        public string? CheckFailure()
+        {
+            var failures = new List<string>();
+            var amounts = result.Amounts;
+            if (result.StartValue is { } start && result.EndValue is { } end && amounts.MoneyIn is { } moneyIn && amounts.MoneyOut is { } moneyOut
+                && amounts.GainBeforeAdvisoryFees is { } gain && amounts.AdvisoryFees is { } advisoryFees
+                && start + moneyIn - moneyOut + gain - advisoryFees != end)
+            {
+                failures.Add("the value of the period");
+            }
+
+            foreach (var account in sources.Accounts)
+            {
+                var opening = account.OpeningDay is null ? NothingHeld : account.Opening;
+                if (opening is null || account.Closing is not { } closing)
+                {
+                    continue;
+                }
+
+                if (opening.Cash + CashLegs(account.Id).Sum(row => row.Leg.Amount) != closing.Cash)
+                {
+                    failures.Add($"the cash of {account.Name}");
+                }
+
+                var legs = SecurityLegs().Where(row => row.Account.Id == account.Id).Select(row => row.Leg).ToList();
+                var instruments = opening.Lines.Select(line => (line.InstrumentId, line.Symbol))
+                    .Concat(closing.Lines.Select(line => (line.InstrumentId, line.Symbol)))
+                    .Concat(legs.Select(leg => (leg.InstrumentId, leg.Symbol)))
+                    .DistinctBy(instrument => instrument.InstrumentId);
+                foreach (var (instrumentId, symbol) in instruments)
+                {
+                    var before = opening.Lines.Where(line => line.InstrumentId == instrumentId).Sum(line => line.LedgerQuantity);
+                    var after = closing.Lines.Where(line => line.InstrumentId == instrumentId).Sum(line => line.LedgerQuantity);
+                    if (before + legs.Where(leg => leg.InstrumentId == instrumentId).Sum(leg => leg.Quantity) != after)
+                    {
+                        failures.Add($"the quantity of {symbol} on {account.Name}");
+                    }
+                }
+            }
+
+            return failures.Count == 0 ? null : $"The figures of this statement do not add up: {string.Join("; ", failures)}.";
+        }
+
+        /// <summary>R12: an account with no opening day starts from nothing.</summary>
+        private static readonly StatementValuation NothingHeld = new(DateOnly.MinValue, 0m, 0m, 0m, []);
 
         /// <summary>R15: the header after the firm block and the title.</summary>
         public List<string> Header() =>
