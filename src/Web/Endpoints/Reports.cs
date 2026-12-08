@@ -11,6 +11,7 @@ using MyWealthV2.Application.Reports.Queries.DownloadReportResult;
 using MyWealthV2.Application.Reports.Queries.GetReportExecution;
 using MyWealthV2.Application.Reports.Queries.GetReportExecutions;
 using MyWealthV2.Application.Reports.Queries.GetReportSchedules;
+using MyWealthV2.Application.Reports.Queries.GetReportBatches;
 using MyWealthV2.Application.Reports.Queries.GetReportCatalog;
 using MyWealthV2.Application.Reports.Queries.GetReports;
 using Microsoft.AspNetCore.Authentication.JwtBearer;
@@ -53,6 +54,9 @@ public class Reports : IEndpointGroup
         groupBuilder.MapPost(DisableSchedule, "schedules/{id}/disable").RequireAuthorization(CreateReports);
         groupBuilder.MapPost(RequestReport, "request").RequireAuthorization(CreateReports);
         groupBuilder.MapPost(RequestBatch, "batches").RequireAuthorization(Policies.ReportsTenantCreate);
+        groupBuilder.MapGet(GetBatches, "batches").RequireAuthorization(Policies.ReportsTenantRead);
+        groupBuilder.MapGet(GetBatch, "batches/{id}").RequireAuthorization(Policies.ReportsTenantRead);
+        groupBuilder.MapGet(GetBatchItems, "batches/{id}/items").RequireAuthorization(Policies.ReportsTenantRead);
         groupBuilder.MapGet(GetExecutions, "executions").RequireAuthorization(ReadReports);
         groupBuilder.MapGet(GetExecution, "executions/{id}").RequireAuthorization(ReadReports);
         groupBuilder.MapGet(DownloadReport, "executions/{id}/download").RequireAuthorization(ReadReports);
@@ -138,6 +142,39 @@ public class Reports : IEndpointGroup
     {
         var id = await sender.Send(command);
         return TypedResults.Accepted($"/reports/batches/{id}", new { id });
+    }
+
+    [EndpointSummary("List report batches")]
+    [EndpointDescription("Returns the batches of the caller's tenant, newest first, with their status and counts. Optional reportId. TenantAdmin only (report-batches R23).")]
+    public static async Task<Ok<PagedList<ReportBatchDto>>> GetBatches(
+        ISender sender,
+        int page = 1,
+        int pageSize = 20,
+        Guid? reportId = null)
+    {
+        var result = await sender.Send(new GetReportBatchesQuery(page, pageSize, reportId));
+        return TypedResults.Ok(result);
+    }
+
+    [EndpointSummary("Get a report batch")]
+    [EndpointDescription("Returns one batch of the caller's tenant in the shape of a list item (report-batches R24).")]
+    public static async Task<Ok<ReportBatchDto>> GetBatch(ISender sender, Guid id)
+    {
+        var result = await sender.Send(new GetReportBatchQuery(id));
+        return TypedResults.Ok(result);
+    }
+
+    [EndpointSummary("List the items of a report batch")]
+    [EndpointDescription("Returns the Customers of a batch by name, with the status of each one's execution and, for a refusal, its reason. Optional status (report-batches R25).")]
+    public static async Task<Ok<PagedList<ReportBatchItemDto>>> GetBatchItems(
+        ISender sender,
+        Guid id,
+        int page = 1,
+        int pageSize = 20,
+        string? status = null)
+    {
+        var result = await sender.Send(new GetReportBatchItemsQuery(id, page, pageSize, status));
+        return TypedResults.Ok(result);
     }
 
     [EndpointSummary("List report executions")]

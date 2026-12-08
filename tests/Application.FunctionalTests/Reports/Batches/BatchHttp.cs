@@ -74,6 +74,23 @@ internal static class BatchHttp
         return await db.ReportBatches.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.PublicId == batchId);
     }
 
+    public static Task<HttpResponseMessage> GetAsync(string? token, string path) => TenantHttp.Send(HttpMethod.Get, path, token);
+
+    /// <summary>The JSON of a read, asserted 200.</summary>
+    public static async Task<JsonElement> ReadAsync(string token, string path)
+    {
+        var response = await GetAsync(token, path);
+        var content = await response.Content.ReadAsStringAsync();
+        response.StatusCode.ShouldBe(HttpStatusCode.OK, content);
+        using var json = JsonDocument.Parse(content);
+        return json.RootElement.Clone();
+    }
+
+    /// <summary>The status and the five counts of a batch item of <c>GET /reports/batches</c>.</summary>
+    public static (string Status, int Customers, int Queued, int Running, int Succeeded, int Failed) Counts(JsonElement batch) =>
+        (batch.GetProperty("status").GetString()!, batch.GetProperty("customers").GetInt32(), batch.GetProperty("queued").GetInt32(),
+            batch.GetProperty("running").GetInt32(), batch.GetProperty("succeeded").GetInt32(), batch.GetProperty("failed").GetInt32());
+
     /// <summary>Stores a batch as a request or a schedule run would, without its job.</summary>
     public static async Task<Guid> StoreBatchAsync(
         int tenantId, Guid reportId, string parametersJson, int? personId, int? scheduleId = null)
