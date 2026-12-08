@@ -580,7 +580,7 @@ Looked at on 2026-12-05, in a throwaway program outside the repository: the firs
 
 ### Found while writing, not changed here
 
-- **Regulations 210 and 211 of the Financial Markets Conduct Regulations 2014 were not read.** The Financial Markets Authority's summary (S4) says a provider of a discretionary investment management service reports the return of a portfolio for a year and for five years, before tax and after fees, with a bar graph of a bar per year, the value at the start and the end, and the fees. This report gives a return after fees and before the Customer's own tax for any period, and names no method the summary names. It was not written from the regulations and does not say it meets them.
+- **Regulations 210 and 211 of the Financial Markets Conduct Regulations 2014 were not read.** The Financial Markets Authority's summary (S4) says a provider of a discretionary investment management service reports the return of a portfolio for a year and for five years, before tax and after fees, with a bar graph of a bar per year, the value at the start and the end, and the fees. This report gives a return after fees and before the Customer's own tax for any period, and names no method the summary names. It was not written from the regulations and does not say it meets them. The regulations were read on 2026-12-08 for the Customer statement ([reports-roadmap.md](../roadmaps/reports-roadmap.md) §2): regulation 211 asks for an annual report of its own, with the return over the disclosure year and over 5 years as defined in Schedule 21 clause 34, and that report is roadmap F5. This report does not change.
 - **The fold of the opening day is not in the read.** `days` starts at `from`, so the rate that folded the value at the start, and the reasons of an incomplete opening day, are in no field. Section 7 lists the rates of the days of the period, and an incomplete opening day has the sentence of its status and no reasons. Adding the opening day to the read is a change to customer-performance that this spec does not make.
 - **The time-weighted return of the summary is the return after the advisory fee collected**, not after the fee earned (account-performance R12). Statement 7 says so.
 - **A Customer with one account in the reporting currency** gets a report whose total and whose one account have the same figures. Section 4 is still printed.
@@ -605,7 +605,7 @@ Looked at on 2026-12-05, in a throwaway program outside the repository: the firs
 
 Still open, not this slice:
 
-- Regulations 210 and 211, read by a person, before a firm uses this report as the report they ask for
+- The annual report of regulation 211 (reports roadmap F5); this report is not it
 - The words of the statements, read by a person who advises clients
 - The pages, and the words for net and gross there (roadmap PF4): closed by [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) and [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) (accepted 2026-12-06), which take the words of this report
 - A schedule, with a relative date (roadmap §7): closed by [report-schedule-period.md](report-schedule-period.md) (landed 2026-12-08)
@@ -686,3 +686,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-12-06 | [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md), [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) | §2 Out, §9 and "Still open": the pages of the two portals |
 | 2026-12-08 | [report-schedule-period.md](report-schedule-period.md) | R8: manual and scheduled, a schedule by a schedule period. R9: `period` refused on a request. R12: a scheduled run that cannot be read, and the stored reason. §2 Out, §7, §8, §8.2 and "Still open": the schedule. Accepted, not landed |
+| 2026-12-08 | [customer-statement.md](customer-statement.md), [reports-roadmap.md](../roadmaps/reports-roadmap.md) | §11: regulations 210 and 211 read; the annual report of regulation 211 is reports roadmap F5. No rule changes |
