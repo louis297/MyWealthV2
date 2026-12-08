@@ -233,7 +233,7 @@ public class ReportsSchemaTests
         var schedules = await LoadColumns("ReportSchedules");
         schedules.Select(column => column.Name).ShouldBe([
             "Id", "PublicId", "ReportId", "TenantId", "ParametersJson", "IsActive", "Cron",
-            "Created", "CreatedBy", "LastModified", "LastModifiedBy", "RowVersion"
+            "Created", "CreatedBy", "LastModified", "LastModifiedBy", "RowVersion", "EveryCustomer"
         ]);
         Column(schedules, "ParametersJson").ShouldSatisfyAllConditions(
             column => column.Type.ShouldBe("nvarchar"),
@@ -261,7 +261,7 @@ public class ReportsSchemaTests
         executions.Select(column => column.Name).ShouldBe([
             "Id", "PublicId", "ReportId", "ScheduleId", "TenantId", "TriggerKind", "Status",
             "ParametersJson", "AsOf", "TriggeredByUserId", "ResultStorageKey", "ErrorMessage",
-            "Created", "CreatedBy", "LastModified", "LastModifiedBy", "RowVersion"
+            "Created", "CreatedBy", "LastModified", "LastModifiedBy", "RowVersion", "FailureKind"
         ]);
         Column(executions, "ScheduleId").Nullable.ShouldBe("YES");
         Column(executions, "TriggerKind").ShouldSatisfyAllConditions(
@@ -305,7 +305,9 @@ public class ReportsSchemaTests
             ("UQ_ReportSchedules_TenantId_Id", "Id")
         ]);
         (await UniqueColumns("ReportExecutions")).ShouldBe([
-            ("UQ_ReportExecutions_PublicId", "PublicId")
+            ("UQ_ReportExecutions_PublicId", "PublicId"),
+            ("UQ_ReportExecutions_TenantId_Id", "TenantId"),
+            ("UQ_ReportExecutions_TenantId_Id", "Id")
         ]);
 
         (await IndexColumns("ReportSchedules", "IX_ReportSchedules_TenantId_ReportId"))
