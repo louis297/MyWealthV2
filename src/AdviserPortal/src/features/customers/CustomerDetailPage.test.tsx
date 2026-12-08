@@ -2608,3 +2608,183 @@ describe("CustomerDetailPage a period in a schedule (D119)", () => {
     expect(screen.queryByText("Schedule saved")).not.toBeInTheDocument();
   });
 });
+
+describe("CustomerDetailPage Customer Statement (D120)", () => {
+  const statementReport = {
+    id: "9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77",
+    code: "customer-statement",
+    name: "Customer Statement",
+    function: "What the firm held for one customer on the platform at the end of a period and everything that happened in it.",
+    scope: "Customer",
+    allowedTriggers: ["manual", "scheduled"],
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  // Sunday 6 December 2026 in UTC: the last final day is Friday 4 December.
+  function atSixDecember() {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+  }
+
+  function base(url: string, method: string) {
+    if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
+      return json(customer);
+    }
+    if (url.includes("/api/accounts") && method === "GET") {
+      return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+    }
+    if (url.includes("/api/reports") && method === "GET" && !url.includes("/executions") && !url.includes("/schedules")) {
+      return json([customerTransactions, statementReport]);
+    }
+    return null;
+  }
+
+  async function openStatement(fetchImpl: (url: string, method: string) => Response | Promise<Response>) {
+    const rendered = renderReports(user(), (url, method) => base(url, method) ?? fetchImpl(url, method));
+    await runReport("Customer Statement");
+    return rendered;
+  }
+
+  function queuing(url: string, method: string) {
+    if (url.includes("/reports/request") && method === "POST") {
+      return json({ id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee" }, 202);
+    }
+    if (url.includes("/reports/executions") && method === "GET") {
+      return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+    }
+    return new Response("", { status: 404 });
+  }
+
+  async function sentParameters(fetchMock: ReturnType<typeof vi.fn>) {
+    const request = fetchMock.mock.calls
+      .map(([input]) => input)
+      .find((input): input is Request => input instanceof Request && input.url.includes("/reports/request"));
+    return JSON.parse(await request!.clone().text());
+  }
+
+  function generateForm() {
+    return screen.getByRole("button", { name: "Generate now" }).closest("form") as HTMLElement;
+  }
+
+  it("selects Last quarter, says its dates and sends both with the page's customer", async () => {
+    atSixDecember();
+    const { fetchMock } = await openStatement(queuing);
+
+    expect(await screen.findByLabelText("Period")).toHaveTextContent("Last quarter");
+    expect(within(generateForm()).getByText("2026-07-01 to 2026-09-30")).toBeInTheDocument();
+    expect(screen.queryByLabelText("From")).not.toBeInTheDocument();
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
+    expect(await sentParameters(fetchMock)).toEqual({
+      reportId: statementReport.id,
+      parameters: { customerId, from: "2026-07-01", to: "2026-09-30" },
+    });
+  });
+
+  it.each([
+    ["Last half year", "2026-01-01", "2026-06-30"],
+    ["Last month", "2026-11-01", "2026-11-30"],
+    ["Last year", "2025-01-01", "2025-12-31"],
+  ])("sends the two days of %s", async (choice, from, to) => {
+    atSixDecember();
+    const { fetchMock } = await openStatement(queuing);
+
+    await chooseOption("Period", choice);
+    expect(within(generateForm()).getByText(`${from} to ${to}`)).toBeInTheDocument();
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
+    expect(await sentParameters(fetchMock)).toEqual({ reportId: statementReport.id, parameters: { customerId, from, to } });
+  });
+
+  it("Choose dates shows From and To, both required, with no date after the last final day", async () => {
+    atSixDecember();
+    const { fetchMock } = await openStatement(queuing);
+
+    await chooseOption("Period", "Choose dates");
+    const from = screen.getByLabelText("From");
+    const to = screen.getByLabelText("To");
+    for (const input of [from, to]) {
+      expect(input).toBeRequired();
+      expect(input).toHaveAttribute("max", "2026-12-04");
+    }
+    fireEvent.change(from, { target: { value: "2026-04-01" } });
+    fireEvent.change(to, { target: { value: "2026-06-30" } });
+    expect(within(generateForm()).getByText("2026-04-01 to 2026-06-30")).toBeInTheDocument();
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
+    expect(await sentParameters(fetchMock)).toEqual({
+      reportId: statementReport.id,
+      parameters: { customerId, from: "2026-04-01", to: "2026-06-30" },
+    });
+  });
+
+  it("shows a 400 at the form with the server's message", async () => {
+    atSixDecember();
+    await openStatement((url, method) => {
+      if (url.includes("/reports/request") && method === "POST") {
+        return json({ errors: { customerId: ["A statement is made for a customer with an account held on the platform."] } }, 400);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    expect(await screen.findByLabelText("Period")).toBeInTheDocument();
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+
+    expect(
+      await within(generateForm()).findByText("A statement is made for a customer with an account held on the platform."),
+    ).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
+  });
+
+  it("offers the statement in New schedule with Last quarter selected, and sends its period and no dates", async () => {
+    const writes: Array<{ method: string; body: unknown }> = [];
+    renderReports(user(), (url, method, body) => {
+      const answer = base(url, method);
+      if (answer) {
+        return answer;
+      }
+      if (url.includes("/reports/schedules") && method === "GET") {
+        return json([]);
+      }
+      if (url.includes("/reports/executions") && method === "GET") {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (url.includes("/reports/schedules") && method === "POST") {
+        writes.push({ method, body: JSON.parse(body ?? "{}") });
+        return json({ id: "ssssssss-ssss-ssss-ssss-ssssssssssss" }, 201);
+      }
+      return new Response("", { status: 404 });
+    });
+
+    const form = await newSchedule("Customer Statement");
+    const fields = within(form);
+    expect(fields.getByLabelText("Period")).toHaveTextContent("Last quarter");
+    expect(fields.queryByLabelText("From")).not.toBeInTheDocument();
+    expect(fields.queryByLabelText("Include closed accounts")).not.toBeInTheDocument();
+    fireEvent.click(fields.getByRole("button", { name: "Create schedule" }));
+
+    expect(await screen.findByText("Schedule saved")).toBeInTheDocument();
+    expect(writes).toEqual([
+      {
+        method: "POST",
+        body: {
+          reportId: statementReport.id,
+          parameters: { customerId, period: "LastQuarter" },
+          cron: "0 9 3 1,4,7,10 *",
+          isActive: true,
+        },
+      },
+    ]);
+  });
+});
