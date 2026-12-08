@@ -129,7 +129,7 @@ public sealed class ReportJob(
             schedule.TenantId,
             report.Id,
             "Scheduled",
-            schedule.ParametersJson,
+            run.SnapshotJson,
             triggeredByUserId: null,
             run.AsOf,
             schedule.Id);

@@ -58,12 +58,18 @@ public sealed class CustomerTransactionsReportRequests(IApplicationDbContext db,
         int tenantId,
         CancellationToken cancellationToken)
     {
-        var customerId = CustomerTransactionsBinder.BindSchedule(parameters).CustomerId;
+        var binding = CustomerTransactionsBinder.BindSchedule(parameters);
         var customerExists = await db.Users.AsNoTracking().AnyAsync(
-            row => row.PublicId == customerId
+            row => row.PublicId == binding.CustomerId
                    && row.TenantId == tenantId
                    && row.Role == UserRole.Customer,
             cancellationToken);
-        return customerExists ? new ScheduledRun(parameters.GetRawText()) : null;
+        if (!customerExists)
+            return null;
+
+        // Report-schedule-period R2, R17: a schedule period becomes the two dates of this run; two dates stay as stored.
+        return new ScheduledRun(binding.Period is null
+            ? parameters.GetRawText()
+            : CustomerTransactionsBinder.RunSnapshot(binding, RunDay));
     }
 }

@@ -55,6 +55,18 @@ public static class CustomerTransactionsBinder
         return new CustomerTransactionsScheduleBinding(customerId, null, from, to, includeClosedAccounts, dates.SnapshotJson);
     }
 
+    /// <summary>
+    /// Report-schedule-period R17: the snapshot of a run of a schedule with a schedule period on <paramref name="runDay"/>,
+    /// with the first and the last day of the period, in the shape of a request by hand.
+    /// </summary>
+    public static string RunSnapshot(CustomerTransactionsScheduleBinding schedule, DateOnly runDay)
+    {
+        ArgumentNullException.ThrowIfNull(schedule);
+        var period = schedule.Period ?? throw new InvalidOperationException("The schedule names no schedule period.");
+        var days = SchedulePeriods.Resolve(period, runDay);
+        return Dates(schedule.CustomerId, days.First, days.Last, schedule.IncludeClosedAccounts).SnapshotJson;
+    }
+
     private static CustomerTransactionsBinding Dates(Guid customerId, DateOnly from, DateOnly to, bool includeClosedAccounts)
     {
         var snapshot = JsonSerializer.Serialize(
