@@ -178,6 +178,8 @@ public class GenerateCustomerTransactionsTests : TestBase
         var row = await ReadExecutionAsync(executionId);
         row.Status.ShouldBe("Failed");
         row.ResultStorageKey.ShouldBeNull();
+        // Report-schedule-period R24: a refusal at the job stores the messages of the refusal.
+        row.ErrorMessage.ShouldBe("unknown field.");
         var path = Path.Combine(ReportStoragePaths.Root, tenant.PublicId.ToString("D"), $"{executionId:D}.pdf");
         File.Exists(path).ShouldBeFalse();
     }
