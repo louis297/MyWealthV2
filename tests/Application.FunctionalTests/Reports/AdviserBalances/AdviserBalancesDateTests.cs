@@ -82,7 +82,7 @@ public class AdviserBalancesDateTests : TestBase
             isActive = true
         }));
         create.Keys.ShouldBe(["date"]);
-        create["date"].ShouldBe(["A schedule reports the balances at the time it runs."]);
+        create["date"].ShouldBe(["A schedule names no date. Send period for the balances at the end of a period."]);
 
         var created = await TenantHttp.Send(HttpMethod.Post, "/reports/schedules", admin, new
         {

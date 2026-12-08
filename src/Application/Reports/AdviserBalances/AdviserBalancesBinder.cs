@@ -64,6 +64,13 @@ public static class AdviserBalancesBinder
         return new AdviserBalancesBinding(adviserId, includeClosedAccounts, snapshot, date);
     }
 
+    /// <summary>
+    /// Report-schedule-period R15, R17: the snapshot of a run of a schedule with a schedule period on
+    /// <paramref name="runDay"/>, the report of the end of the last day of the period.
+    /// </summary>
+    public static string RunSnapshot(AdviserBalancesBinding schedule, DateOnly runDay) =>
+        throw new NotImplementedException();
+
     /// <summary>Valuation-history R16, R20: the optional end of a past day. A request may name a day up to the last
     /// final day of its moment and not include closed accounts with it; a schedule names none; a stored snapshot is
     /// bound as it was stored.</summary>
