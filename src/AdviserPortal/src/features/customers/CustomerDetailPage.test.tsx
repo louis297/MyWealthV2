@@ -1144,7 +1144,7 @@ describe("CustomerDetailPage", () => {
     expect(posted).toBe(false);
   });
 
-  it("creates a daily customer schedule from presets", async () => {
+  it("creates a customer schedule from the period form (D119)", async () => {
     const { fetchMock } = renderReports(user(), (url, method) => {
       if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
         return json(customer);
@@ -1167,16 +1167,11 @@ describe("CustomerDetailPage", () => {
     expect(schedule).not.toBeNull();
     const fields = within(schedule as HTMLElement);
     expect(await screen.findByText("No schedules.")).toBeInTheDocument();
-    await openSelect("Frequency", fields);
-    expect(screen.getByRole("option", { name: "Daily" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Weekly" })).toBeInTheDocument();
-    expect(screen.getByRole("option", { name: "Monthly" })).toBeInTheDocument();
-    fireEvent.click(fields.getByLabelText("Frequency"));
+    expect(fields.queryByLabelText("Frequency")).not.toBeInTheDocument();
+    expect(fields.queryByLabelText("From")).not.toBeInTheDocument();
     expect(document.querySelector('input[name="cron"]')).toBeNull();
     expect(document.querySelector("textarea")).toBeNull();
 
-    fireEvent.change(fields.getByLabelText("From"), { target: { value: "2026-01-01" } });
-    fireEvent.change(fields.getByLabelText("To"), { target: { value: "2026-03-31" } });
     fireEvent.change(fields.getByLabelText("Time"), { target: { value: "09:00" } });
     expect(fields.getByLabelText("Active")).toBeChecked();
     fireEvent.click(fields.getByRole("button", { name: "Create schedule" }));
@@ -1194,11 +1189,10 @@ describe("CustomerDetailPage", () => {
       reportId: customerTransactions.id,
       parameters: {
         customerId,
-        from: "2026-01-01",
-        to: "2026-03-31",
+        period: "LastMonth",
         includeClosedAccounts: false,
       },
-      cron: "0 9 * * *",
+      cron: "0 9 3 * *",
       isActive: true,
     });
   });
@@ -1296,10 +1290,11 @@ describe("CustomerDetailPage", () => {
 
     expect(await screen.findByText("This row changed. Reload and try again.")).toBeInTheDocument();
     expect(puts).toHaveLength(1);
+    // D119: a schedule with two dates is saved with the period of the form.
     expect(JSON.parse(puts[0])).toEqual({
       reportId: customerTransactions.id,
-      parameters: customerSchedule.parameters,
-      cron: "0 10 * * *",
+      parameters: { customerId, period: "LastMonth", includeClosedAccounts: false },
+      cron: "0 10 3 * *",
       isActive: true,
       rowVersion: "AAAA",
     });
@@ -1898,7 +1893,7 @@ describe("CustomerDetailPage Performance Report (D116)", () => {
     name: "Performance Report",
     function: "The returns of one customer over a period of days.",
     scope: "Customer",
-    allowedTriggers: ["manual"],
+    allowedTriggers: ["manual", "scheduled"],
   };
 
   beforeEach(() => {
@@ -2348,11 +2343,268 @@ describe("CustomerDetailPage report widths (adviser-portal-control-widths CW2, C
     expect(formActions(formOf("Generate now"))).toEqual([["Generate now"]]);
   });
 
-  it("gives the report of the schedule form a long field and its dates and time short fields, with its actions a form-actions", async () => {
+  it("gives the report of the schedule form a long field and its time a short field, with its actions a form-actions", async () => {
     await open("Customer Transactions");
 
     const form = await newSchedule();
-    expect(notStandard(form)).toEqual({ Report: "long", From: "short", To: "short", Time: "short" });
+    expect(notStandard(form)).toEqual({ Report: "long", Time: "short" });
     expect(formActions(form)).toEqual([["Create schedule", "Cancel"]]);
+  });
+});
+
+describe("CustomerDetailPage a period in a schedule (D119)", () => {
+  const performanceReport = {
+    id: "2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66",
+    code: "customer-performance",
+    name: "Performance Report",
+    function: "The returns of one customer over a period of days.",
+    scope: "Customer",
+    allowedTriggers: ["manual", "scheduled"],
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function open(
+    schedules: unknown[],
+    write: (url: string, method: string, body: string | undefined) => Response | undefined = () => undefined,
+  ) {
+    const writes: Array<{ method: string; body: unknown }> = [];
+    renderReports(user(), (url, method, body) => {
+      if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
+        return json(customer);
+      }
+      if (url.includes("/api/accounts") && method === "GET") {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (url.includes("/reports/schedules") && method === "GET") {
+        return json(schedules);
+      }
+      if (url.includes("/reports/executions") && method === "GET") {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (url.includes("/api/reports") && method === "GET") {
+        return json([customerTransactions, performanceReport]);
+      }
+      if (url.includes("/reports/schedules") && (method === "POST" || method === "PUT")) {
+        writes.push({ method, body: JSON.parse(body ?? "{}") });
+        return write(url, method, body) ?? (method === "POST" ? json({ id: "ssssssss-ssss-ssss-ssss-ssssssssssss" }, 201) : new Response(null, { status: 204 }));
+      }
+      return new Response("", { status: 404 });
+    });
+    return writes;
+  }
+
+  it("offers the Performance Report in New schedule, with a period and a run day and no dates", async () => {
+    const writes = open([]);
+
+    const form = await newSchedule("Performance Report");
+    const fields = within(form);
+    expect(fields.getByLabelText("Period")).toHaveTextContent("Last month");
+    expect(fields.getByText("Each run covers the calendar month before the day it runs. Days are UTC days.")).toBeInTheDocument();
+    expect(fields.getByLabelText("Run on day")).toHaveTextContent("3");
+    expect(
+      fields.getByText("The day of the month after the period ends. A period can be reported from the 3rd day, when its prices are final."),
+    ).toBeInTheDocument();
+    expect(fields.getByText("Times are sent as chosen. The server interprets the schedule in UTC.")).toBeInTheDocument();
+    expect(fields.queryByLabelText("Frequency")).not.toBeInTheDocument();
+    expect(fields.queryByLabelText("From")).not.toBeInTheDocument();
+    expect(fields.queryByLabelText("To")).not.toBeInTheDocument();
+    expect(fields.queryByLabelText("Include closed accounts")).not.toBeInTheDocument();
+    fireEvent.click(fields.getByRole("button", { name: "Create schedule" }));
+
+    expect(await screen.findByText("Schedule saved")).toBeInTheDocument();
+    expect(writes).toEqual([
+      {
+        method: "POST",
+        body: {
+          reportId: performanceReport.id,
+          parameters: { customerId, period: "LastMonth" },
+          cron: "0 9 3 * *",
+          isActive: true,
+        },
+      },
+    ]);
+  });
+
+  it.each([
+    ["Last month", "LastMonth", "month", "30 8 5 * *"],
+    ["Last quarter", "LastQuarter", "quarter", "30 8 5 1,4,7,10 *"],
+    ["Last half year", "LastHalfYear", "half year", "30 8 5 1,7 *"],
+    ["Last year", "LastYear", "year", "30 8 5 1 *"],
+  ])("sends %s of Customer Transactions as %s with the cron of the day, and no dates", async (label, period, unit, cron) => {
+    const writes = open([]);
+
+    const form = await newSchedule("Customer Transactions");
+    const fields = within(form);
+    expect(fields.queryByLabelText("From")).not.toBeInTheDocument();
+    expect(fields.queryByLabelText("Frequency")).not.toBeInTheDocument();
+    await chooseOption("Period", label, fields);
+    expect(fields.getByText(`Each run covers the calendar ${unit} before the day it runs. Days are UTC days.`)).toBeInTheDocument();
+    await chooseOption("Run on day", "5", fields);
+    fireEvent.change(fields.getByLabelText("Time"), { target: { value: "08:30" } });
+    fireEvent.click(fields.getByLabelText("Include closed accounts"));
+    fireEvent.click(fields.getByRole("button", { name: "Create schedule" }));
+
+    expect(await screen.findByText("Schedule saved")).toBeInTheDocument();
+    expect(writes[0].body).toEqual({
+      reportId: customerTransactions.id,
+      parameters: { customerId, period, includeClosedAccounts: true },
+      cron,
+      isActive: true,
+    });
+  });
+
+  it("offers the days 3 to 28 to run on", async () => {
+    open([]);
+
+    const form = await newSchedule("Customer Transactions");
+    await openSelect("Run on day", within(form));
+
+    const days = screen.getAllByRole("option").map((option) => option.textContent);
+    expect(days).toEqual(Array.from({ length: 26 }, (_, index) => String(index + 3)));
+  });
+
+  it("opens a schedule with a period with its values, and a day outside 3 to 28 as 3", async () => {
+    const writes = open([
+      {
+        id: "ssssssss-ssss-ssss-ssss-ssssssssssss",
+        reportId: performanceReport.id,
+        reportName: performanceReport.name,
+        parameters: { customerId, period: "LastHalfYear" },
+        cron: "15 7 12 1,7 *",
+        isActive: true,
+        rowVersion: "AAAA",
+      },
+      {
+        id: "tttttttt-tttt-tttt-tttt-tttttttttttt",
+        reportId: customerTransactions.id,
+        reportName: customerTransactions.name,
+        parameters: { customerId, period: "LastQuarter", includeClosedAccounts: false },
+        cron: "0 9 1 1,4,7,10 *",
+        isActive: true,
+        rowVersion: "BBBB",
+      },
+    ]);
+
+    const table = await screen.findByRole("table", { name: "Schedules" });
+    const rows = within(table).getAllByRole("row").slice(1);
+    fireEvent.click(within(rows[0]).getByRole("button", { name: "Edit" }));
+    let form = (await screen.findByRole("button", { name: "Save schedule" })).closest("form") as HTMLElement;
+    expect(within(form).getByLabelText("Period")).toHaveTextContent("Last half year");
+    expect(within(form).getByLabelText("Run on day")).toHaveTextContent("12");
+    expect(within(form).getByLabelText("Time")).toHaveValue("07:15");
+    fireEvent.click(within(form).getByRole("button", { name: "Save schedule" }));
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0].body).toEqual({
+      reportId: performanceReport.id,
+      parameters: { customerId, period: "LastHalfYear" },
+      cron: "15 7 12 1,7 *",
+      isActive: true,
+      rowVersion: "AAAA",
+    });
+
+    fireEvent.click(within(rows[1]).getByRole("button", { name: "Edit" }));
+    form = (await screen.findByRole("button", { name: "Save schedule" })).closest("form") as HTMLElement;
+    expect(within(form).getByLabelText("Period")).toHaveTextContent("Last quarter");
+    expect(within(form).getByLabelText("Run on day")).toHaveTextContent("3");
+  });
+
+  it("opens a Customer Transactions schedule with two dates as Last month, says what it reports, and sends no dates", async () => {
+    const writes = open([
+      {
+        id: "ssssssss-ssss-ssss-ssss-ssssssssssss",
+        reportId: customerTransactions.id,
+        reportName: customerTransactions.name,
+        parameters: { customerId, from: "2026-01-01", to: "2026-03-31", includeClosedAccounts: false },
+        cron: "0 9 * * *",
+        isActive: true,
+        rowVersion: "AAAA",
+      },
+    ]);
+
+    fireEvent.click(await screen.findByRole("button", { name: "Edit" }));
+    const form = (await screen.findByRole("button", { name: "Save schedule" })).closest("form") as HTMLElement;
+    expect(within(form).getByLabelText("Period")).toHaveTextContent("Last month");
+    expect(
+      within(form).getByText("This schedule reports 2026-01-01 to 2026-03-31 on every run. Saving replaces the dates with the period."),
+    ).toBeInTheDocument();
+    expect(within(form).getByLabelText("Run on day")).toHaveTextContent("3");
+    expect(within(form).getByLabelText("Time")).toHaveValue("09:00");
+    fireEvent.click(within(form).getByRole("button", { name: "Save schedule" }));
+
+    await waitFor(() => expect(writes).toHaveLength(1));
+    expect(writes[0].body).toEqual({
+      reportId: customerTransactions.id,
+      parameters: { customerId, period: "LastMonth", includeClosedAccounts: false },
+      cron: "0 9 3 * *",
+      isActive: true,
+      rowVersion: "AAAA",
+    });
+  });
+
+  it("reads the frequency and the period of a schedule with a period in the table", async () => {
+    open([
+      {
+        id: "ssssssss-ssss-ssss-ssss-ssssssssssss",
+        reportId: performanceReport.id,
+        reportName: performanceReport.name,
+        parameters: { customerId, period: "LastQuarter" },
+        cron: "0 9 3 1,4,7,10 *",
+        isActive: true,
+        rowVersion: "AAAA",
+      },
+      {
+        id: "tttttttt-tttt-tttt-tttt-tttttttttttt",
+        reportId: customerTransactions.id,
+        reportName: customerTransactions.name,
+        parameters: { customerId, period: "LastYear", includeClosedAccounts: false },
+        cron: "30 6 10 1 *",
+        isActive: true,
+        rowVersion: "BBBB",
+      },
+      {
+        id: "uuuuuuuu-uuuu-uuuu-uuuu-uuuuuuuuuuuu",
+        reportId: customerTransactions.id,
+        reportName: customerTransactions.name,
+        parameters: { customerId, from: "2026-01-01", to: "2026-03-31", includeClosedAccounts: false },
+        cron: "0 9 * * 1",
+        isActive: true,
+        rowVersion: "CCCC",
+      },
+    ]);
+
+    const rows = await reportRows("Schedules");
+    expect(rows.map((row) => row.slice(0, 3))).toEqual([
+      ["Performance Report", "day 3 of each quarter at 09:00", "Last quarter"],
+      ["Customer Transactions", "day 10 of each year at 06:30", "Last year"],
+      ["Customer Transactions", "every Monday at 09:00", "2026-01-01 to 2026-03-31"],
+    ]);
+  });
+
+  it("shows the server's message of a 400 at the form", async () => {
+    open([], () =>
+      json(
+        {
+          title: "One or more validation errors occurred.",
+          status: 400,
+          errors: { customerId: ["A performance report is made for a customer with an account held on the platform."] },
+        },
+        400,
+      ),
+    );
+
+    const form = await newSchedule("Performance Report");
+    fireEvent.click(within(form).getByRole("button", { name: "Create schedule" }));
+
+    expect(
+      await within(form).findByText("A performance report is made for a customer with an account held on the platform."),
+    ).toBeInTheDocument();
+    expect(screen.queryByText("Schedule saved")).not.toBeInTheDocument();
   });
 });

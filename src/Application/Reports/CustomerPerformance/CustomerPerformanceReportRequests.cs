@@ -1,15 +1,20 @@
 using System.Text.Json;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Performance;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Valuations;
 
 namespace MyWealthV2.Application.Reports.CustomerPerformance;
 
-/// <summary>The request side of the Performance Report.</summary>
+/// <summary>
+/// The request and schedule side of the Performance Report: a Customer inside the caller's scope. A schedule names a
+/// schedule period, and each run is the report of its two days (docs/features/report-schedule-period.md R13, R14, R17).
+/// </summary>
 public sealed class CustomerPerformanceReportRequests(
     IApplicationDbContext db,
     TimeProvider time,
-    ICustomerPerformance performance) : IReportRequests
+    ICustomerPerformance performance) : IScheduledReportRequests
 {
     public string Code => CustomerPerformanceBinder.Code;
 
@@ -25,5 +30,56 @@ public sealed class CustomerPerformanceReportRequests(
         var period = await performance.PeriodAsync(customer, binding.From, binding.To, cancellationToken);
         CustomerPerformanceBinder.EnsurePeriod(period);
         return new ReportRequestBinding(binding.SnapshotJson);
+    }
+
+    /// <summary>
+    /// Report-schedule-period R14: the scope check first, so that a caller who may not read the Customer gets 404, then a
+    /// Customer with no account held on the platform is refused.
+    /// </summary>
+    public async Task<string> BindScheduleAsync(
+        JsonElement parameters,
+        ReportSchedule? existing,
+        ReportCaller caller,
+        CancellationToken cancellationToken)
+    {
+        var binding = CustomerPerformanceBinder.BindSchedule(parameters);
+        var customer = await CustomerReportScope.EnsureCustomerAsync(db, caller, binding.CustomerId, cancellationToken);
+        var period = await performance.PeriodAsync(customer, from: null, to: null, cancellationToken);
+        CustomerPerformanceBinder.EnsureSchedulable(period);
+        return binding.SnapshotJson;
+    }
+
+    public async Task EnsureScheduleInScopeAsync(
+        ReportSchedule schedule,
+        ReportCaller caller,
+        CancellationToken cancellationToken)
+    {
+        var parameters = JsonSerializer.Deserialize<JsonElement>(schedule.ParametersJson);
+        var binding = CustomerPerformanceBinder.BindSchedule(parameters);
+        await CustomerReportScope.EnsureCustomerAsync(db, caller, binding.CustomerId, cancellationToken);
+    }
+
+    public bool IsScheduleVisible(
+        JsonElement parameters,
+        ReportCaller caller,
+        IReadOnlyDictionary<Guid, int?> customerAdvisers) =>
+        CustomerReportScope.IsScheduleVisible(
+            CustomerPerformanceBinder.BindSchedule(parameters).CustomerId, caller, customerAdvisers);
+
+    /// <summary>Report-schedule-period R5, R17: the run of the period before the platform's UTC date.</summary>
+    public async Task<ScheduledRun?> PrepareScheduledRunAsync(
+        JsonElement parameters,
+        int tenantId,
+        CancellationToken cancellationToken)
+    {
+        var binding = CustomerPerformanceBinder.BindSchedule(parameters);
+        var customerExists = await db.Users.AsNoTracking().AnyAsync(
+            row => row.PublicId == binding.CustomerId
+                   && row.TenantId == tenantId
+                   && row.Role == UserRole.Customer,
+            cancellationToken);
+        return customerExists
+            ? new ScheduledRun(CustomerPerformanceBinder.RunSnapshot(binding, LedgerDay.Of(time.GetUtcNow())))
+            : null;
     }
 }

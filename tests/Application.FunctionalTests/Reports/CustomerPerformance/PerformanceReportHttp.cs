@@ -37,13 +37,13 @@ internal static class PerformanceReportHttp
     public static async Task<Dictionary<string, string[]>> ErrorsAsync(string accessToken, object parameters) =>
         await CorporateActionHttp.ErrorsAsync(await RequestAsync(accessToken, parameters));
 
-    public static async Task<(string TriggerKind, string Status, DateTimeOffset? AsOf, string Parameters, string? ResultKey)> ReadExecutionAsync(
+    public static async Task<(string TriggerKind, string Status, DateTimeOffset? AsOf, string Parameters, string? ResultKey, string? ErrorMessage)> ReadExecutionAsync(
         Guid executionId)
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var row = await db.ReportExecutions.IgnoreQueryFilters().AsNoTracking().SingleAsync(execution => execution.PublicId == executionId);
-        return (row.TriggerKind, row.Status, row.AsOf, row.ParametersJson, row.ResultStorageKey);
+        return (row.TriggerKind, row.Status, row.AsOf, row.ParametersJson, row.ResultStorageKey, row.ErrorMessage);
     }
 
     /// <summary>The last final day of the platform's clock (valuation-run R4).</summary>

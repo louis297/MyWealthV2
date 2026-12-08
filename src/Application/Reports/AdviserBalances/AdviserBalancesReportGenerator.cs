@@ -1,9 +1,12 @@
 using System.Globalization;
 using System.Text.Json;
+using FluentValidation.Results;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Valuations;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Valuations;
+using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.Reports.AdviserBalances;
 
@@ -39,6 +42,15 @@ public sealed class AdviserBalancesReportGenerator(
 
         if (binding.Date is { } date)
         {
+            // Report-schedule-period R22: only a scheduled run that comes too early can name a day after the last final
+            // day of its moment; a request by hand was checked when it was made, and the last final day moves forward.
+            if (date > ValuationRules.LastFinalDay(LedgerDay.Of(time.GetUtcNow())))
+            {
+                throw new ValidationException([
+                    new ValidationFailure("date", AdviserBalancesBinder.PastDateMessage)
+                ]);
+            }
+
             return await GeneratePastAsync(execution, tenant, adviser, date, cancellationToken);
         }
 

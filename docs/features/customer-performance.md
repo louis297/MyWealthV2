@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-05
-last_updated: 2026-12-06
+last_updated: 2026-12-08
 related:
   - ../roadmaps/performance-roadmap.md
   - ../future-plans.md
@@ -316,7 +316,7 @@ The read for one Customer is: its Custodial accounts with `Created` and `Status`
 | --- | --- | --- |
 | Service | `FoldedDays` (new, `src/Application/Valuations`) | `ReadAsync(tenant, accounts, from, to)` → for each day the fold lines, the folded total, `accounts`, `incompleteAccounts`, `missingAccounts` and `complete`: valuation-history R5–R11 for a given set of Custodial accounts. It is the body of the handler of `GetFundsUnderManagement`, moved, with the rate rows read once per pair and the cut of a closed day. It names the Tenant itself and reads no current user, so that a `worker` job can call it |
 | Query | `GetFundsUnderManagement` (existing) | Finds its scope as before and calls `FoldedDays`. Its answer does not change |
-| Service | `CustomerPerformance` (new, `src/Application/Performance`) | `ForPeriodAsync(customer, from, to)`: R2–R18. The accounts and their days (`ValuationDays`); the first day, `valuedThrough` and the period; `FoldedDays` from the opening day; `AccountFlows` for each account, `LegEffects.ForCustomer` and `FxFold.ValueOf` for each leg; `AccountReturn.Compute`; and `AccountPerformance` for each account of R18. The one place the performance of a Customer is worked out; the generator of the performance report calls it on `worker`. Its first part is `PeriodAsync(customer, from, to)`: the status of R2, the first day, `valuedThrough` and the period of R5 or its refusal, from the accounts and the bounds of their stored valuations, which the request of that report calls alone ([performance-report.md](performance-report.md) R11, §7). It names the Customer and the Tenant itself and does not depend on the tenant query filter |
+| Service | `CustomerPerformance` (new, `src/Application/Performance`) | `ForPeriodAsync(customer, from, to)`: R2–R18. The accounts and their days (`ValuationDays`); the first day, `valuedThrough` and the period; `FoldedDays` from the opening day; `AccountFlows` for each account, `LegEffects.ForCustomer` and `FxFold.ValueOf` for each leg; `AccountReturn.Compute`; and `AccountPerformance` for each account of R18. The one place the performance of a Customer is worked out; the generator of the performance report calls it on `worker`. Its first part is `PeriodAsync(customer, from, to)`: the status of R2, the first day, `valuedThrough` and the period of R5 or its refusal, from the accounts and the bounds of their stored valuations, which the request of that report calls alone ([performance-report.md](performance-report.md) R11, §7). The schedule side of that report calls it too, with no date, to refuse a schedule for a Customer with no Custodial account ([report-schedule-period.md](report-schedule-period.md) R14; landed 2026-12-08). It names the Customer and the Tenant itself and does not depend on the tenant query filter |
 | Service | `AccountFlows`, `AccountPerformance` (existing) | No change. `AccountPerformance.ForPeriodAsync` is called with days inside the account's own, so it refuses none |
 | Query | `GetCustomerPerformance` (new) | R1, R19–R21: finds the Customer as `GetCustomerNetWorth` does (`AccountScope.ReadableCustomerAsync`), checks the form of `from` and `to`, calls `CustomerPerformance`, maps the item |
 
@@ -667,3 +667,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-12-06 | [performance-report.md](performance-report.md) | R20, R21, §8.1: `months`, and `contributed` on each day. R9: the record of what was reported is the PDF of that spec. §7: `CustomerPerformance.PeriodAsync`, and the report generator as a caller. §2 Out and "Still open": the report and the return of each month are that spec |
 | 2026-12-06 | [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md), [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) | §2 Out, §9, "Found while writing" and "Still open": the pages of the two portals that read the route |
+| 2026-12-08 | [report-schedule-period.md](report-schedule-period.md) | §7: the schedule side of the performance report as a caller of `PeriodAsync`. Accepted, not landed |

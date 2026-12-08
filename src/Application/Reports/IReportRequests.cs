@@ -55,8 +55,9 @@ public interface IScheduledReportRequests : IReportRequests
         IReadOnlyDictionary<Guid, int?> customerAdvisers);
 
     /// <summary>
-    /// When the recurring job fires: the run to queue, or null when the subject of the stored parameters no longer
-    /// exists in the Tenant. No caller: the run is the system's.
+    /// When the recurring job fires: the run to queue, with the parameter snapshot its execution stores, or null when
+    /// the subject of the stored parameters no longer exists in the Tenant. No caller: the run is the system's. A
+    /// schedule with no schedule period gives its parameters as they are (report-schedule-period R2, R17).
     /// </summary>
     Task<ScheduledRun?> PrepareScheduledRunAsync(
         JsonElement parameters,
@@ -64,7 +65,8 @@ public interface IScheduledReportRequests : IReportRequests
         CancellationToken cancellationToken);
 }
 
-public sealed record ScheduledRun(DateTimeOffset? AsOf = null);
+/// <summary>A run of a schedule: the parameter snapshot its execution stores, and its <c>asOf</c> if the report has one.</summary>
+public sealed record ScheduledRun(string SnapshotJson, DateTimeOffset? AsOf = null);
 
 /// <summary>The signed-in caller of a report request, after the pipeline has checked the role and the Tenant.</summary>
 public sealed record ReportCaller(ICurrentUser User, int TenantId, UserRole Role);

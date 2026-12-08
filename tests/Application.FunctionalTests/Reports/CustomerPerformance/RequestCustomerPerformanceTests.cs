@@ -14,8 +14,6 @@ namespace MyWealthV2.Application.FunctionalTests.Reports.CustomerPerformance;
 [Parallelizable]
 public class RequestCustomerPerformanceTests : TestBase
 {
-    private static readonly Guid CustomerTransactionsId = Guid.Parse("8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11");
-
     private static string Day(DateOnly day) => day.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
 
     [SetUp]
@@ -78,7 +76,7 @@ public class RequestCustomerPerformanceTests : TestBase
         (await ErrorsAsync(token, new { from = "2026-06-22" })).ShouldBeError("customerId", "customerId is required.");
         (await ErrorsAsync(token, new { customerId, from = "2026-02-30" })).ShouldBeError("parameters", "parameters are not valid.");
         (await ErrorsAsync(token, new { customerId, to = 20260705 })).ShouldBeError("parameters", "parameters are not valid.");
-        (await ErrorsAsync(token, new { customerId, period = "last-month" })).ShouldBeError("parameters", "unknown field.");
+        (await ErrorsAsync(token, new { customerId, period = "LastMonth" })).ShouldBeError("period", "period is for a schedule.");
         (await ErrorsAsync(token, new { customerId, to = Day(lastFinal.AddDays(1)) }))
             .ShouldBeError("to", $"to must be on or before {Day(lastFinal)}, the last day whose prices are final.");
         (await ErrorsAsync(token, new { customerId, from = Day(lastFinal.AddDays(1)) }))
@@ -136,54 +134,5 @@ public class RequestCustomerPerformanceTests : TestBase
         var world = await WorldAsync(grant: false);
 
         (await RequestAsync(world.Token, new { customerId = world.Customer.PublicId })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
-    }
-
-    [Test]
-    public async Task AScheduleThatNamesTheReport_Is404_AlsoAfterScheduledWasAddedToTheCatalogRow()
-    {
-        var world = await WorldAsync();
-        await GrantAsync(world.Tenant.PublicId, CustomerTransactionsId);
-        var created = await TenantHttp.Send(HttpMethod.Post, "/reports/schedules", world.Token, new
-        {
-            reportId = CustomerTransactionsId,
-            parameters = new { customerId = world.Customer.PublicId, from = "2026-01-01", to = "2026-03-31" },
-            cron = "0 9 1 * *",
-            isActive = true
-        });
-        created.StatusCode.ShouldBe(HttpStatusCode.Created);
-        using var createdJson = JsonDocument.Parse(await created.Content.ReadAsStringAsync());
-        var scheduleId = createdJson.RootElement.GetProperty("id").GetGuid();
-
-        await AssertSchedulesRefusedAsync(world.Token, world.Customer.PublicId, scheduleId);
-
-        var system = await TenantHttp.SignInSystemAdmin();
-        (await TenantHttp.Send(HttpMethod.Put, $"/reports/{ReportId}", system.AccessToken,
-            new { allowedTriggers = new[] { "manual", "scheduled" } })).StatusCode.ShouldBe(HttpStatusCode.NoContent);
-
-        await AssertSchedulesRefusedAsync(world.Token, world.Customer.PublicId, scheduleId);
-    }
-
-    private static async Task AssertSchedulesRefusedAsync(string token, Guid customerId, Guid scheduleId)
-    {
-        var parameters = new { customerId };
-        (await TenantHttp.Send(HttpMethod.Post, "/reports/schedules", token, new
-        {
-            reportId = ReportId,
-            parameters,
-            cron = "0 9 1 * *",
-            isActive = true
-        })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
-
-        var list = await TenantHttp.Send(HttpMethod.Get, "/reports/schedules?scope=Customer", token);
-        using var json = JsonDocument.Parse(await list.Content.ReadAsStringAsync());
-        var schedule = json.RootElement.EnumerateArray().Single(item => item.GetProperty("id").GetGuid() == scheduleId);
-        (await TenantHttp.Send(HttpMethod.Put, $"/reports/schedules/{scheduleId}", token, new
-        {
-            reportId = ReportId,
-            parameters,
-            cron = "0 9 1 * *",
-            isActive = true,
-            rowVersion = schedule.GetProperty("rowVersion").GetString()
-        })).StatusCode.ShouldBe(HttpStatusCode.NotFound);
     }
 }

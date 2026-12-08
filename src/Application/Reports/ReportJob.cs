@@ -65,10 +65,19 @@ public sealed class ReportJob(
                 }
             }
 
-            execution.Fail(exception.Message);
+            execution.Fail(FailureMessage(exception));
             await db.SaveChangesAsync(CancellationToken.None);
         }
     }
+
+    /// <summary>
+    /// Report-schedule-period R24: a refusal, a validation failure of a binder or of a read, is stored as its messages
+    /// joined by a space; any other failure as the message of its exception.
+    /// </summary>
+    private static string FailureMessage(Exception exception) =>
+        exception is ValidationException validation && validation.Errors.Count > 0
+            ? string.Join(" ", validation.Errors.Values.SelectMany(messages => messages))
+            : exception.Message;
 
     public async Task RunScheduled(Guid scheduleId)
     {
@@ -129,7 +138,7 @@ public sealed class ReportJob(
             schedule.TenantId,
             report.Id,
             "Scheduled",
-            schedule.ParametersJson,
+            run.SnapshotJson,
             triggeredByUserId: null,
             run.AsOf,
             schedule.Id);

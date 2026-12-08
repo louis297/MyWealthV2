@@ -93,7 +93,7 @@ Whether to build infrastructure early is the "Once, not twice" rule of [README.m
 
 ## 3. What is built
 
-Where work stands (2026-12-06): everything in this table has landed. Nothing is open.
+Where work stands (2026-12-08): everything in this table has landed. Nothing is open.
 
 | Area | What it does | Where |
 | --- | --- | --- |
@@ -205,7 +205,7 @@ Do not invent tables from this document; read the spec.
 ## 6. Reports
 
 - Background worker: one Aspire resource `worker` hosting Hangfire (ADR 0017), for reports and all later asynchronous work. Not one project per task type.
-- The report catalog is a platform table that SystemAdmin manages. A tenant can use a report only with a grant. New tenants are not auto-granted. A report has a scope: Customer, Book or Tenant. Requests are manual or recurring. PDFs are built in code with QuestPDF. The rules, the policies and the routes are in [features/reports.md](features/reports.md).
+- The report catalog is a platform table that SystemAdmin manages. A tenant can use a report only with a grant. New tenants are not auto-granted. A report has a scope: Customer, Book or Tenant. Requests are manual or recurring. A recurring schedule may name a schedule period, the last month, quarter, half year or year, which each run turns into two dates ([features/report-schedule-period.md](features/report-schedule-period.md)). PDFs are built in code with QuestPDF. The rules, the policies and the routes are in [features/reports.md](features/reports.md).
 - Platform caches: [features/fx-rates.md](features/fx-rates.md) (ADR 0019) is an hourly job into `FxRates`. [features/instrument-prices.md](features/instrument-prices.md) runs daily at 12:00 UTC into `InstrumentPrices`.
 
 The six catalog reports:
@@ -217,7 +217,7 @@ The six catalog reports:
 | Bank Reconciliation Report | Tenant | [features/bank-reconciliation.md](features/bank-reconciliation.md) |
 | FIF Report: one New Zealand tax year that has ended; manual only | Customer | [features/fif-report.md](features/fif-report.md) |
 | Tax Year Income Summary: the dividends and interest of one tax year that has ended; manual only | Customer | [features/income-summary.md](features/income-summary.md) |
-| Performance Report: the time-weighted and the money-weighted return over a period of days; manual only; the first report that draws a chart | Customer | [features/performance-report.md](features/performance-report.md) |
+| Performance Report: the time-weighted and the money-weighted return over a period of days; manual, or scheduled by a schedule period; the first report that draws a chart | Customer | [features/performance-report.md](features/performance-report.md) |
 
 ---
 

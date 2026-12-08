@@ -47,7 +47,7 @@ public sealed class BankReconciliationReportRequests(IApplicationDbContext db) :
         var accountExists = await db.ClientMoneyAccounts.AsNoTracking().AnyAsync(
             row => row.PublicId == clientMoneyAccountId && row.TenantId == tenantId,
             cancellationToken);
-        return accountExists ? new ScheduledRun() : null;
+        return accountExists ? new ScheduledRun(parameters.GetRawText()) : null;
     }
 
     private async Task<string> BindAsync(JsonElement parameters, ReportCaller caller, CancellationToken cancellationToken)

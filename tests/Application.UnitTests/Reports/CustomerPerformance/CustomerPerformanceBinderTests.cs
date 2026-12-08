@@ -3,6 +3,7 @@ using MyWealthV2.Application.Reports;
 using NUnit.Framework;
 using Shouldly;
 using MyWealthV2.Application.Reports.CustomerPerformance;
+using MyWealthV2.Domain.Reports;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.UnitTests.Reports.CustomerPerformance;
@@ -83,8 +84,70 @@ public class CustomerPerformanceBinderTests
     [Test]
     public void AnyOtherField_IsUnknown()
     {
-        ShouldRefuse($$"""{"customerId":"{{Customer}}","period":"last-month"}""", "parameters", "unknown field.");
         ShouldRefuse($$"""{"customerId":"{{Customer}}","asOf":"2026-07-01"}""", "parameters", "unknown field.");
+    }
+
+    /// <summary>Report-schedule-period R8: a request by hand names its dates, never a schedule period.</summary>
+    [TestCase("LastMonth")]
+    [TestCase("last-month")]
+    public void APeriodOnARequest_IsRefusedAtPeriod(string period)
+    {
+        ShouldRefuse($$"""{"customerId":"{{Customer}}","period":"{{period}}"}""", "period", "period is for a schedule.");
+        ShouldRefuse($$"""{"customerId":"{{Customer}}","period":"{{period}}","from":"2026-01-01"}""", "period", "period is for a schedule.");
+    }
+
+    private static CustomerPerformanceScheduleBinding BindSchedule(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return CustomerPerformanceBinder.BindSchedule(document.RootElement);
+    }
+
+    private static void ShouldRefuseSchedule(string json, string key, string message)
+    {
+        var exception = Should.Throw<ValidationException>(() => BindSchedule(json));
+        exception.Errors.Keys.ShouldBe([key]);
+        exception.Errors[key].ShouldBe([message]);
+    }
+
+    /// <summary>Report-schedule-period R14: a schedule takes <c>customerId</c> and <c>period</c>, and its snapshot keeps
+    /// the period.</summary>
+    [TestCase("LastMonth", SchedulePeriod.LastMonth)]
+    [TestCase("LastQuarter", SchedulePeriod.LastQuarter)]
+    [TestCase("LastHalfYear", SchedulePeriod.LastHalfYear)]
+    [TestCase("LastYear", SchedulePeriod.LastYear)]
+    public void ASchedule_TakesTheCustomerAndAPeriod(string name, SchedulePeriod period)
+    {
+        var binding = BindSchedule($$"""{"period":"{{name}}","customerId":"{{Customer}}"}""");
+
+        (binding.CustomerId, binding.Period).ShouldBe((Customer, period));
+        binding.SnapshotJson.ShouldBe($$"""{"customerId":"{{Customer}}","period":"{{name}}"}""");
+    }
+
+    [Test]
+    public void AScheduleRun_IsTheSnapshotOfARequestWithTheTwoDaysOfThePeriod()
+    {
+        var binding = BindSchedule($$"""{"customerId":"{{Customer}}","period":"LastQuarter"}""");
+
+        CustomerPerformanceBinder.RunSnapshot(binding, new DateOnly(2027, 1, 3))
+            .ShouldBe($$"""{"customerId":"{{Customer}}","from":"2026-10-01","to":"2026-12-31"}""");
+    }
+
+    [Test]
+    public void EachBadScheduleParameter_IsRefusedAtItsField()
+    {
+        ShouldRefuseSchedule("""{"period":"LastMonth"}""", "customerId", "customerId is required.");
+        ShouldRefuseSchedule($$"""{"customerId":"{{Customer}}"}""", "period", "period is required.");
+        ShouldRefuseSchedule($$"""{"customerId":"{{Customer}}","from":"2026-01-01","to":"2026-03-31"}""", "period",
+            "A schedule of this report takes period, not from and to.");
+        ShouldRefuseSchedule($$"""{"customerId":"{{Customer}}","period":"LastMonth","from":"2026-01-01"}""", "period",
+            "A schedule of this report takes period, not from and to.");
+        ShouldRefuseSchedule($$"""{"customerId":"{{Customer}}","period":"LastMonth","to":"2026-03-31"}""", "period",
+            "A schedule of this report takes period, not from and to.");
+        ShouldRefuseSchedule($$"""{"customerId":"{{Customer}}","period":"lastQuarter"}""", "period",
+            "period must be LastMonth, LastQuarter, LastHalfYear or LastYear.");
+        ShouldRefuseSchedule($$"""{"customerId":"{{Customer}}","period":2}""", "parameters", "parameters are not valid.");
+        ShouldRefuseSchedule($$"""{"customerId":"{{Customer}}","period":"LastMonth","includeClosedAccounts":false}""",
+            "parameters", "unknown field.");
     }
 
     [Test]

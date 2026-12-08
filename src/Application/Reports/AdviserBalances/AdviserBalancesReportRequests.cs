@@ -76,14 +76,24 @@ public sealed class AdviserBalancesReportRequests(IApplicationDbContext db, Time
         int tenantId,
         CancellationToken cancellationToken)
     {
-        var adviserId = AdviserBalancesBinder.Bind(
-                parameters, UserRole.TenantAdmin, callerPublicId: null, AdviserBalancesBindMode.Snapshot)
-            .AdviserId;
+        var binding = AdviserBalancesBinder.Bind(
+            parameters, UserRole.TenantAdmin, callerPublicId: null, AdviserBalancesBindMode.Snapshot);
         var adviserExists = await db.Users.AsNoTracking().AnyAsync(
-            row => row.PublicId == adviserId
+            row => row.PublicId == binding.AdviserId
                    && row.TenantId == tenantId
                    && row.Role == UserRole.Adviser,
             cancellationToken);
-        return adviserExists ? new ScheduledRun(time.GetUtcNow()) : null;
+        if (!adviserExists)
+        {
+            return null;
+        }
+
+        // Report-schedule-period R15, R17: a schedule period is the report of the end of its last day.
+        var asOf = time.GetUtcNow();
+        return new ScheduledRun(
+            binding.Period is null
+                ? parameters.GetRawText()
+                : AdviserBalancesBinder.RunSnapshot(binding, LedgerDay.Of(asOf)),
+            asOf);
     }
 }

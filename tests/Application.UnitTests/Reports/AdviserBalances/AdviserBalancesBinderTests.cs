@@ -1,6 +1,7 @@
 using System.Text.Json;
 using MyWealthV2.Application.Reports;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Reports;
 using NUnit.Framework;
 using Shouldly;
 using MyWealthV2.Application.Reports.AdviserBalances;
@@ -129,7 +130,7 @@ public class AdviserBalancesBinderTests
             AdviserBalancesBinder.Bind(dated.RootElement, UserRole.Adviser, Self, AdviserBalancesBindMode.Schedule));
 
         error.Errors.Keys.ShouldBe(["date"]);
-        error.Errors["date"].ShouldBe(["A schedule reports the balances at the time it runs."]);
+        error.Errors["date"].ShouldBe(["A schedule names no date. Send period for the balances at the end of a period."]);
         AdviserBalancesBinder.Bind(undated.RootElement, UserRole.Adviser, Self, AdviserBalancesBindMode.Schedule)
             .Date.ShouldBeNull();
     }
@@ -144,5 +145,85 @@ public class AdviserBalancesBinderTests
 
         (binding.AdviserId, binding.Date).ShouldBe((Named, new DateOnly(2026, 3, 11)));
         binding.SnapshotJson.ShouldBe(snapshot.RootElement.GetRawText());
+    }
+
+    private static AdviserBalancesBinding BindSchedule(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return AdviserBalancesBinder.Bind(document.RootElement, UserRole.TenantAdmin, null, AdviserBalancesBindMode.Schedule);
+    }
+
+    private static void ShouldRefuseSchedule(string json, string key, string message)
+    {
+        var error = Should.Throw<ValidationException>(() => BindSchedule(json));
+        error.Errors.Keys.ShouldBe([key]);
+        error.Errors[key].ShouldBe([message]);
+    }
+
+    /// <summary>Report-schedule-period R15: a schedule may name a schedule period, kept in its snapshot.</summary>
+    [TestCase("LastMonth", SchedulePeriod.LastMonth)]
+    [TestCase("LastQuarter", SchedulePeriod.LastQuarter)]
+    [TestCase("LastHalfYear", SchedulePeriod.LastHalfYear)]
+    [TestCase("LastYear", SchedulePeriod.LastYear)]
+    public void Bind_AScheduleWithAPeriod_KeepsItInTheSnapshot(string name, SchedulePeriod period)
+    {
+        var binding = BindSchedule($$"""{"period":"{{name}}","adviserId":"{{Named}}","includeClosedAccounts":false}""");
+
+        (binding.AdviserId, binding.Period, binding.Date, binding.IncludeClosedAccounts).ShouldBe((Named, period, null, false));
+        binding.SnapshotJson.ShouldBe($$"""{"adviserId":"{{Named}}","includeClosedAccounts":false,"period":"{{name}}"}""");
+    }
+
+    [Test]
+    public void Bind_AScheduleWithoutAPeriod_IsTheScheduleOfToday()
+    {
+        var binding = BindSchedule($$"""{"adviserId":"{{Named}}","includeClosedAccounts":true}""");
+
+        (binding.Period, binding.Date, binding.IncludeClosedAccounts).ShouldBe((null, null, true));
+        binding.SnapshotJson.ShouldBe($$"""{"adviserId":"{{Named}}","includeClosedAccounts":true}""");
+    }
+
+    [Test]
+    public void Bind_AScheduleWithABadPeriod_Rejects()
+    {
+        ShouldRefuseSchedule($$"""{"adviserId":"{{Named}}","period":"EndOfMonth"}""", "period",
+            "period must be LastMonth, LastQuarter, LastHalfYear or LastYear.");
+        ShouldRefuseSchedule($$"""{"adviserId":"{{Named}}","period":4}""", "parameters", "parameters are not valid.");
+        ShouldRefuseSchedule($$"""{"adviserId":"{{Named}}","period":"LastMonth","includeClosedAccounts":true}""",
+            "includeClosedAccounts", "A report for a past date includes every account that held cash or holdings on that day.");
+        ShouldRefuseSchedule($$"""{"adviserId":"{{Named}}","period":"LastMonth","date":"2026-03-11"}""", "date",
+            "A schedule names no date. Send period for the balances at the end of a period.");
+    }
+
+    [Test]
+    public void Bind_ARequestWithAPeriod_Rejects()
+    {
+        using var parameters = JsonDocument.Parse($$"""{"adviserId":"{{Named}}","period":"LastMonth"}""");
+
+        var error = Should.Throw<ValidationException>(() =>
+            AdviserBalancesBinder.Bind(parameters.RootElement, UserRole.TenantAdmin, null, Request));
+
+        error.Errors.Keys.ShouldBe(["period"]);
+        error.Errors["period"].ShouldBe(["period is for a schedule."]);
+    }
+
+    [Test]
+    public void Bind_AStoredScheduleWithAPeriod_IsBoundAsItIs()
+    {
+        using var stored = JsonDocument.Parse($$"""{"adviserId":"{{Named}}","includeClosedAccounts":false,"period":"LastYear"}""");
+
+        var binding = AdviserBalancesBinder.Bind(stored.RootElement, UserRole.TenantAdmin, null, AdviserBalancesBindMode.Snapshot);
+
+        (binding.AdviserId, binding.Period).ShouldBe((Named, SchedulePeriod.LastYear));
+        binding.SnapshotJson.ShouldBe(stored.RootElement.GetRawText());
+    }
+
+    /// <summary>Report-schedule-period R17: a run is the report of the end of the last day of the period.</summary>
+    [Test]
+    public void RunSnapshot_IsTheReportOfTheLastDayOfThePeriod()
+    {
+        var binding = BindSchedule($$"""{"adviserId":"{{Named}}","period":"LastQuarter"}""");
+
+        AdviserBalancesBinder.RunSnapshot(binding, new DateOnly(2027, 1, 3))
+            .ShouldBe($$"""{"adviserId":"{{Named}}","includeClosedAccounts":false,"date":"2026-12-31"}""");
     }
 }

@@ -1388,3 +1388,114 @@ describe("ReportsPage control widths (adviser-portal-control-widths CW2, CW5)", 
     expect(notStandard(document.body)).toEqual({});
   });
 });
+
+describe("ReportsPage the balances at the end of a schedule period (D119)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  const adviser = user({ role: "adviser", name: "Sam Reed", adviserId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" });
+
+  function serve(schedules: unknown[] = []) {
+    const posts: unknown[] = [];
+    renderReports(adviser, async (url, method) => {
+      if (method === "GET" && new URL(url).pathname === "/api/reports") {
+        return json([adviserBalances]);
+      }
+      if (url.includes("/reports/schedules") && method === "GET") {
+        return json(schedules);
+      }
+      if (url.includes("/reports/schedules") && method === "POST") {
+        return json({ id: "ssssssss-ssss-ssss-ssss-ssssssssssss" }, 201);
+      }
+      return new Response("", { status: 404 });
+    });
+    const fetchMock = vi.mocked(fetch);
+    return {
+      posts,
+      async sent() {
+        const request = fetchMock.mock.calls
+          .map(([input]) => input)
+          .find((input): input is Request => input instanceof Request && input.method === "POST");
+        return JSON.parse(await request!.clone().text()) as unknown;
+      },
+    };
+  }
+
+  it("keeps the form of today for the balances at the time it runs", async () => {
+    const { sent } = serve();
+
+    openTab("Schedules");
+    const form = within(await newSchedule());
+    expect(form.getByLabelText("Balances")).toHaveTextContent("At the time it runs");
+    expect(form.getByLabelText("Frequency")).toBeInTheDocument();
+    expect(form.queryByLabelText("Run on day")).not.toBeInTheDocument();
+    expect(form.getByLabelText("Include closed accounts")).toBeEnabled();
+    fireEvent.click(form.getByRole("button", { name: "Create schedule" }));
+
+    expect(await screen.findByText("Schedule saved")).toBeInTheDocument();
+    expect(await sent()).toEqual({
+      reportId: adviserBalances.id,
+      parameters: { includeClosedAccounts: false },
+      cron: "0 9 * * *",
+      isActive: true,
+    });
+  });
+
+  it.each([
+    ["At the end of last month", "LastMonth", "0 9 4 * *"],
+    ["At the end of last quarter", "LastQuarter", "0 9 4 1,4,7,10 *"],
+    ["At the end of last half year", "LastHalfYear", "0 9 4 1,7 *"],
+    ["At the end of last year", "LastYear", "0 9 4 1 *"],
+  ])("sends %s as %s, runs on a day of the month, and unchecks closed accounts", async (label, period, cron) => {
+    const { sent } = serve();
+
+    openTab("Schedules");
+    const form = within(await newSchedule());
+    fireEvent.click(form.getByLabelText("Include closed accounts"));
+    await chooseOption("Balances", label, form);
+    expect(form.queryByLabelText("Frequency")).not.toBeInTheDocument();
+    expect(form.getByLabelText("Run on day")).toHaveTextContent("3");
+    expect(form.getByLabelText("Include closed accounts")).not.toBeChecked();
+    expect(form.getByLabelText("Include closed accounts")).toBeDisabled();
+    expect(form.getByText("A report for a past date includes every account that held cash or holdings that day.")).toBeInTheDocument();
+    await chooseOption("Run on day", "4", form);
+    fireEvent.click(form.getByRole("button", { name: "Create schedule" }));
+
+    expect(await screen.findByText("Schedule saved")).toBeInTheDocument();
+    expect(await sent()).toEqual({
+      reportId: adviserBalances.id,
+      parameters: { includeClosedAccounts: false, period },
+      cron,
+      isActive: true,
+    });
+  });
+
+  it("reads the balances of a schedule with a period, and opens it with its values", async () => {
+    serve([
+      {
+        id: "ssssssss-ssss-ssss-ssss-ssssssssssss",
+        reportId: adviserBalances.id,
+        reportName: adviserBalances.name,
+        parameters: { adviserId: adviser.adviserId, includeClosedAccounts: false, period: "LastHalfYear" },
+        cron: "0 9 3 1,7 *",
+        isActive: true,
+        rowVersion: "AAAA",
+      },
+    ]);
+
+    openTab("Schedules");
+    const rows = await reportRows("Schedules");
+    expect(rows[0].slice(0, 3)).toEqual(["Adviser Balances", "day 3 of each half year at 09:00", "At the end of last half year"]);
+    fireEvent.click(screen.getByRole("button", { name: "Edit" }));
+    const form = within((await screen.findByRole("button", { name: "Save schedule" })).closest("form") as HTMLElement);
+    expect(form.getByLabelText("Balances")).toHaveTextContent("At the end of last half year");
+    expect(form.getByLabelText("Run on day")).toHaveTextContent("3");
+    expect(form.getByLabelText("Include closed accounts")).toBeDisabled();
+  });
+});
