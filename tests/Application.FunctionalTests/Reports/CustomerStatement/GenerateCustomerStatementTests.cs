@@ -45,7 +45,7 @@ public class GenerateCustomerStatementTests : TestBase
         }
 
         text.ShouldContain("Old broker: held elsewhere.");
-        text.ShouldContain("Securities quoted in NZD are held at");
+        text.ShouldContain("The custodian of securities quoted in NZD is not recorded.");
         text.ShouldContain("You may ask North Advisory for a copy of its latest assurance report");
         text.ShouldContain("Customer Statement, 2026-06-15 to 2026-07-05");
     }

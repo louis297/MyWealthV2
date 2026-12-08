@@ -38,6 +38,7 @@ public static class ReportServices
 
         services.AddScoped<IReportRequests, CustomerStatementReportRequests>();
         services.AddScoped<IReportGenerator, CustomerStatementReportGenerator>();
+        services.AddScoped<CustomerStatementSourceReader>();
 
         services.AddScoped<IReportRequestsRegistry, ReportRequestsRegistry>();
         services.AddScoped<IReportGeneratorRegistry, ReportGeneratorRegistry>();
