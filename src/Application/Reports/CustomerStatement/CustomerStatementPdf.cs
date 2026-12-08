@@ -50,7 +50,8 @@ public static class CustomerStatementPdf
 
                     foreach (var section in content.Sections)
                     {
-                        column.Item().PaddingTop(10).Text(section.Title).Bold().FontSize(12);
+                        // Found on the page (§11): a section title is never left alone at the foot of a page.
+                        column.Item().EnsureSpace(90).PaddingTop(10).Text(section.Title).Bold().FontSize(12);
                         foreach (var block in section.Blocks)
                             Block(column, block);
                     }
@@ -101,17 +102,18 @@ public static class CustomerStatementPdf
             layout.Header(header =>
             {
                 foreach (var title in table.Columns)
-                    header.Cell().BorderBottom(0.5f).PaddingBottom(2).Text(title).Bold();
+                    header.Cell().BorderBottom(0.5f).PaddingBottom(2).PaddingRight(8).Text(title).Bold();
             });
             foreach (var row in table.Rows)
             {
                 for (var cell = 0; cell < table.Columns.Count; cell++)
-                    layout.Cell().PaddingVertical(1).PaddingRight(4).Text(cell < row.Count ? row[cell] : "");
+                    layout.Cell().PaddingVertical(1).PaddingRight(8).Text(cell < row.Count ? row[cell] : "");
             }
         });
     }
 
-    /// <summary>A column is as wide as its longest cell, within bounds, so that a long amount keeps to one line.</summary>
+    /// <summary>A column is as wide as its longest cell, within bounds, so that a long amount keeps to one line and a
+    /// short column of figures does not touch the next one (found on the page, §11).</summary>
     private static IEnumerable<float> Widths(StatementTable table) =>
         table.Columns.Select((title, index) =>
         {
@@ -120,6 +122,6 @@ public static class CustomerStatementPdf
                 .DefaultIfEmpty(0)
                 .Max();
             var titleWords = title.Split(' ').Max(word => word.Length);
-            return (float)Math.Clamp(Math.Max(longest, titleWords), 3, 60);
+            return (float)Math.Clamp(Math.Max(longest, titleWords), 8, 60);
         });
 }
