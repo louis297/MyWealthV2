@@ -13,15 +13,24 @@ public sealed class CustomerTransactionsReportRequests(IApplicationDbContext db)
     public async Task<ReportRequestBinding> BindManualAsync(
         JsonElement parameters,
         ReportCaller caller,
-        CancellationToken cancellationToken) =>
-        new(await BindAsync(parameters, caller, cancellationToken));
+        CancellationToken cancellationToken)
+    {
+        var binding = CustomerTransactionsBinder.Bind(parameters);
+        await CustomerReportScope.EnsureCustomerAsync(db, caller, binding.CustomerId, cancellationToken);
+        return new ReportRequestBinding(binding.SnapshotJson);
+    }
 
-    public Task<string> BindScheduleAsync(
+    /// <summary>Report-schedule-period R11: a schedule period or two dates.</summary>
+    public async Task<string> BindScheduleAsync(
         JsonElement parameters,
         ReportSchedule? existing,
         ReportCaller caller,
-        CancellationToken cancellationToken) =>
-        BindAsync(parameters, caller, cancellationToken);
+        CancellationToken cancellationToken)
+    {
+        var binding = CustomerTransactionsBinder.BindSchedule(parameters);
+        await CustomerReportScope.EnsureCustomerAsync(db, caller, binding.CustomerId, cancellationToken);
+        return binding.SnapshotJson;
+    }
 
     public async Task EnsureScheduleInScopeAsync(
         ReportSchedule schedule,
@@ -29,49 +38,28 @@ public sealed class CustomerTransactionsReportRequests(IApplicationDbContext db)
         CancellationToken cancellationToken)
     {
         var parameters = JsonSerializer.Deserialize<JsonElement>(schedule.ParametersJson);
-        var binding = CustomerTransactionsBinder.Bind(parameters);
+        var binding = CustomerTransactionsBinder.BindSchedule(parameters);
         await CustomerReportScope.EnsureCustomerAsync(db, caller, binding.CustomerId, cancellationToken);
     }
 
     public bool IsScheduleVisible(
         JsonElement parameters,
         ReportCaller caller,
-        IReadOnlyDictionary<Guid, int?> customerAdvisers)
-    {
-        var binding = CustomerTransactionsBinder.Bind(parameters);
-        if (caller.Role == UserRole.Customer && caller.User.PublicId != binding.CustomerId)
-        {
-            return false;
-        }
-
-        if (caller.Role == UserRole.Adviser
-            && (!customerAdvisers.TryGetValue(binding.CustomerId, out var adviserPersonId)
-                || adviserPersonId != caller.User.Person?.Id))
-        {
-            return false;
-        }
-
-        return true;
-    }
+        IReadOnlyDictionary<Guid, int?> customerAdvisers) =>
+        CustomerReportScope.IsScheduleVisible(
+            CustomerTransactionsBinder.BindSchedule(parameters).CustomerId, caller, customerAdvisers);
 
     public async Task<ScheduledRun?> PrepareScheduledRunAsync(
         JsonElement parameters,
         int tenantId,
         CancellationToken cancellationToken)
     {
-        var customerId = CustomerTransactionsBinder.Bind(parameters).CustomerId;
+        var customerId = CustomerTransactionsBinder.BindSchedule(parameters).CustomerId;
         var customerExists = await db.Users.AsNoTracking().AnyAsync(
             row => row.PublicId == customerId
                    && row.TenantId == tenantId
                    && row.Role == UserRole.Customer,
             cancellationToken);
         return customerExists ? new ScheduledRun() : null;
-    }
-
-    private async Task<string> BindAsync(JsonElement parameters, ReportCaller caller, CancellationToken cancellationToken)
-    {
-        var binding = CustomerTransactionsBinder.Bind(parameters);
-        await CustomerReportScope.EnsureCustomerAsync(db, caller, binding.CustomerId, cancellationToken);
-        return binding.SnapshotJson;
     }
 }

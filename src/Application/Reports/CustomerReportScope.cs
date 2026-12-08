@@ -38,4 +38,24 @@ public static class CustomerReportScope
         Ensure(customer, caller.Role, caller.User);
         return customer;
     }
+
+    /// <summary>
+    /// Whether the caller sees a stored schedule of a Customer report in the schedule list: a Customer their own, an
+    /// Adviser those of an assigned Customer. <paramref name="customerAdvisers"/> maps a Customer's PublicId to the
+    /// assigned Adviser's Person id.
+    /// </summary>
+    public static bool IsScheduleVisible(
+        Guid customerId,
+        ReportCaller caller,
+        IReadOnlyDictionary<Guid, int?> customerAdvisers)
+    {
+        if (caller.Role == UserRole.Customer && caller.User.PublicId != customerId)
+        {
+            return false;
+        }
+
+        return caller.Role != UserRole.Adviser
+               || (customerAdvisers.TryGetValue(customerId, out var adviserPersonId)
+                   && adviserPersonId == caller.User.Person?.Id);
+    }
 }

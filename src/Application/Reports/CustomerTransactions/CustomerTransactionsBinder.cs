@@ -1,6 +1,7 @@
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using FluentValidation.Results;
+using MyWealthV2.Domain.Reports;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.Reports.CustomerTransactions;
@@ -9,18 +10,65 @@ public static class CustomerTransactionsBinder
 {
     public const string Code = "customer-transactions";
 
+    public const string PeriodAndDatesMessage = "Send period, or from and to, not both.";
+
     private static readonly JsonSerializerOptions Options = new(JsonSerializerDefaults.Web)
     {
         UnmappedMemberHandling = JsonUnmappedMemberHandling.Disallow
     };
 
+    /// <summary>
+    /// The parameters of a request by hand, and the stored snapshot of an execution: <c>customerId</c>, <c>from</c> and
+    /// <c>to</c>. A schedule period is refused (report-schedule-period R8).
+    /// </summary>
     public static CustomerTransactionsBinding Bind(JsonElement parameters)
     {
-        CustomerTransactionsInput input;
+        var input = Read(parameters);
+        var customerId = RequireCustomer(input);
+        SchedulePeriodParameter.RefuseOnRequest(input.Period);
+        var (from, to) = RequireDates(input);
+        return Dates(customerId, from, to, input.IncludeClosedAccounts ?? false);
+    }
+
+    /// <summary>
+    /// Report-schedule-period R11: the parameters of a schedule, which name a schedule period or both dates. The snapshot
+    /// keeps <c>period</c> only when it was sent (R10).
+    /// </summary>
+    public static CustomerTransactionsScheduleBinding BindSchedule(JsonElement parameters)
+    {
+        var input = Read(parameters);
+        var customerId = RequireCustomer(input);
+        var includeClosedAccounts = input.IncludeClosedAccounts ?? false;
+        if (input.Period is { } name)
+        {
+            if (input.From is not null || input.To is not null)
+                throw SchedulePeriodParameter.Failure(PeriodAndDatesMessage);
+
+            var period = SchedulePeriodParameter.Parse(name);
+            var snapshot = JsonSerializer.Serialize(
+                new SchedulePeriodSnapshot(customerId, name, includeClosedAccounts), Options);
+            return new CustomerTransactionsScheduleBinding(customerId, period, null, null, includeClosedAccounts, snapshot);
+        }
+
+        var (from, to) = RequireDates(input);
+        var dates = Dates(customerId, from, to, includeClosedAccounts);
+        return new CustomerTransactionsScheduleBinding(customerId, null, from, to, includeClosedAccounts, dates.SnapshotJson);
+    }
+
+    private static CustomerTransactionsBinding Dates(Guid customerId, DateOnly from, DateOnly to, bool includeClosedAccounts)
+    {
+        var snapshot = JsonSerializer.Serialize(
+            new CustomerTransactionsSnapshot(customerId, from, to, includeClosedAccounts),
+            Options);
+        return new CustomerTransactionsBinding(customerId, from, to, includeClosedAccounts, snapshot);
+    }
+
+    private static CustomerTransactionsInput Read(JsonElement parameters)
+    {
         try
         {
-            input = parameters.Deserialize<CustomerTransactionsInput>(Options)
-                    ?? throw Unknown();
+            return parameters.Deserialize<CustomerTransactionsInput>(Options)
+                   ?? throw Unknown();
         }
         catch (JsonException exception) when (exception.Message.Contains("could not be mapped", StringComparison.OrdinalIgnoreCase))
         {
@@ -32,7 +80,10 @@ public static class CustomerTransactionsBinder
                 new ValidationFailure("parameters", "parameters are not valid.")
             ]);
         }
+    }
 
+    private static Guid RequireCustomer(CustomerTransactionsInput input)
+    {
         if (input.CustomerId is null || input.CustomerId == Guid.Empty)
         {
             throw new ValidationException([
@@ -40,6 +91,11 @@ public static class CustomerTransactionsBinder
             ]);
         }
 
+        return input.CustomerId.Value;
+    }
+
+    private static (DateOnly From, DateOnly To) RequireDates(CustomerTransactionsInput input)
+    {
         if (input.From is null)
         {
             throw new ValidationException([
@@ -61,28 +117,8 @@ public static class CustomerTransactionsBinder
             ]);
         }
 
-        var includeClosedAccounts = input.IncludeClosedAccounts ?? false;
-        var snapshot = JsonSerializer.Serialize(
-            new CustomerTransactionsSnapshot(
-                input.CustomerId.Value,
-                input.From.Value,
-                input.To.Value,
-                includeClosedAccounts),
-            Options);
-        return new CustomerTransactionsBinding(
-            input.CustomerId.Value,
-            input.From.Value,
-            input.To.Value,
-            includeClosedAccounts,
-            snapshot);
+        return (input.From.Value, input.To.Value);
     }
-
-    /// <summary>
-    /// Report-schedule-period R11: the parameters of a schedule, which name a schedule period or both dates. The snapshot
-    /// keeps <c>period</c> only when it was sent (R10).
-    /// </summary>
-    public static CustomerTransactionsScheduleBinding BindSchedule(JsonElement parameters) =>
-        throw new NotImplementedException();
 
     private static ValidationException Unknown() =>
         new([new ValidationFailure("parameters", "unknown field.")]);
@@ -93,9 +129,16 @@ public static class CustomerTransactionsBinder
         DateOnly To,
         bool IncludeClosedAccounts);
 
+    private sealed record SchedulePeriodSnapshot(
+        Guid CustomerId,
+        string Period,
+        bool IncludeClosedAccounts);
+
     private sealed class CustomerTransactionsInput
     {
         public Guid? CustomerId { get; set; }
+
+        public string? Period { get; set; }
 
         public DateOnly? From { get; set; }
 

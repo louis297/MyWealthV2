@@ -108,8 +108,10 @@ public class CustomerTransactionsSchedulePeriodTests : TestBase
     {
         var (admin, _) = await FirmAsync();
         var south = await TestApp.CreateTenantAsync("South Period", "south-period");
+        var southAdviser = await TestApp.CreatePersonAsync(
+            UserRole.Adviser, "Sol", "sol@south-period", "Password1!", south.Id);
         var southCustomer = await TestApp.CreatePersonAsync(
-            UserRole.Customer, "Sid", "sid@south-period", "Password1!", south.Id);
+            UserRole.Customer, "Sid", "sid@south-period", "Password1!", south.Id, southAdviser.Id);
 
         (await CreateAsync(admin, new { customerId = southCustomer.PublicId, period = "LastMonth" }))
             .StatusCode.ShouldBe(HttpStatusCode.NotFound);
