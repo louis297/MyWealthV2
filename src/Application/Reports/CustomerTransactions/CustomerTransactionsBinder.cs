@@ -77,6 +77,13 @@ public static class CustomerTransactionsBinder
             snapshot);
     }
 
+    /// <summary>
+    /// Report-schedule-period R11: the parameters of a schedule, which name a schedule period or both dates. The snapshot
+    /// keeps <c>period</c> only when it was sent (R10).
+    /// </summary>
+    public static CustomerTransactionsScheduleBinding BindSchedule(JsonElement parameters) =>
+        throw new NotImplementedException();
+
     private static ValidationException Unknown() =>
         new([new ValidationFailure("parameters", "unknown field.")]);
 
