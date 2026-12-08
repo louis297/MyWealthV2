@@ -2,6 +2,7 @@ using System.Text.Json;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Reports;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.Reports;
@@ -33,7 +34,7 @@ public sealed class ReportJob(
         var generator = generators.Find(report.Code);
         if (generator is null)
         {
-            execution.Fail("Report generator is not available.");
+            execution.Fail("Report generator is not available.", ReportFailureKinds.Faulted);
             await db.SaveChangesAsync(CancellationToken.None);
             return;
         }
@@ -65,7 +66,7 @@ public sealed class ReportJob(
                 }
             }
 
-            execution.Fail(FailureMessage(exception));
+            execution.Fail(FailureMessage(exception), FailureKind(exception));
             await db.SaveChangesAsync(CancellationToken.None);
         }
     }
@@ -78,6 +79,11 @@ public sealed class ReportJob(
         exception is ValidationException validation && validation.Errors.Count > 0
             ? string.Join(" ", validation.Errors.Values.SelectMany(messages => messages))
             : exception.Message;
+
+    /// <summary>Report-batches R15: a refusal is <c>Refused</c>, so its message can be shown; anything else is
+    /// <c>Faulted</c>.</summary>
+    private static string FailureKind(Exception exception) =>
+        exception is ValidationException ? ReportFailureKinds.Refused : ReportFailureKinds.Faulted;
 
     public async Task RunScheduled(Guid scheduleId)
     {
