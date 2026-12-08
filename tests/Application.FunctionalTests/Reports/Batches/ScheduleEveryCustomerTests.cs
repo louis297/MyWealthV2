@@ -203,6 +203,83 @@ public class ScheduleEveryCustomerTests : TestBase
         Scheduler.Removed.ShouldContain(id);
     }
 
+    // R21: a run with a fixed clock makes a Scheduled batch with the days of the quarter, and its job makes the executions.
+    [Test]
+    public async Task ARunOnTheThird_MakesABatchOfTheQuarter_AndItsJobTheScheduledExecutions()
+    {
+        var w = await BatchWorld.CreateAsync();
+        var scheduleId = await CreatedAsync(w.Token);
+        var runAt = new DateTimeOffset(2026, 7, 3, 9, 0, 0, TimeSpan.Zero);
+
+        await FixedClockReportJob.RunScheduledAsync(scheduleId, runAt);
+
+        var batchId = (await BatchesOfAsync(scheduleId)).Single();
+        var batch = await ReadBatchAsync(batchId);
+        (batch.TriggerKind, batch.TriggeredByUserId, batch.ParametersJson, batch.StartedAt)
+            .ShouldBe(("Scheduled", (int?)null, """{"from":"2026-04-01","to":"2026-06-30"}""", (DateTimeOffset?)null));
+        Scheduler.EnqueuedBatches.ShouldBe([batchId]);
+        Scheduler.Enqueued.ShouldBeEmpty();
+
+        await RunBatchAsync(batchId, runAt);
+
+        var items = await ItemsAsync(batchId);
+        items.Select(item => item.CustomerId).ShouldBe([w.Ava.PublicId, w.Ned.PublicId]);
+        items.ShouldAllBe(item => item.TriggerKind == "Scheduled" && item.TriggeredByUserId == null && item.ScheduleId == batch.ScheduleId);
+        items[1].Parameters.ShouldBe($$"""{"customerId":"{{w.Ned.PublicId}}","from":"2026-04-01","to":"2026-06-30"}""");
+        items[1].Status.ShouldBe("Succeeded", items[1].ErrorMessage);
+    }
+
+    // R21: a run that comes before its period can be read makes a batch whose executions fail with their reason.
+    [Test]
+    public async Task ARunOnTheFirst_MakesABatchWhoseExecutionsFail_WithTheirReason()
+    {
+        var w = await BatchWorld.CreateAsync();
+        var scheduleId = await CreatedAsync(w.Token);
+        var runAt = new DateTimeOffset(2026, 7, 1, 9, 0, 0, TimeSpan.Zero);
+
+        await FixedClockReportJob.RunScheduledAsync(scheduleId, runAt);
+        var batchId = (await BatchesOfAsync(scheduleId)).Single();
+        await RunBatchAsync(batchId, runAt);
+
+        var failed = await ReadAsync(w.Token, $"/reports/batches/{batchId}/items");
+        failed.GetProperty("items").EnumerateArray()
+            .Select(item => (item.GetProperty("status").GetString(), item.GetProperty("failureReason").GetString()))
+            .ShouldBe([
+                ("Failed", "to must be on or before 2026-06-29, the last day whose prices are final."),
+                ("Failed", "to must be on or before 2026-06-29, the last day whose prices are final.")
+            ]);
+    }
+
+    // R21: an inactive schedule makes no batch; a schedule for one Customer runs as before.
+    [Test]
+    public async Task AnInactiveSchedule_MakesNoBatch_AndAScheduleForOneCustomer_RunsAsBefore()
+    {
+        var w = await BatchWorld.CreateAsync();
+        var every = await CreatedAsync(w.Token);
+        (await TenantHttp.Send(HttpMethod.Post, $"/reports/schedules/{every}/disable", w.Token)).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var one = await CreatedOneAsync(w.Token, w.Ned.PublicId);
+        var runAt = new DateTimeOffset(2026, 7, 3, 9, 0, 0, TimeSpan.Zero);
+
+        await FixedClockReportJob.RunScheduledAsync(every, runAt);
+        await FixedClockReportJob.RunScheduledAsync(one, runAt);
+
+        (await BatchesOfAsync(every)).ShouldBeEmpty();
+        (await BatchesOfAsync(one)).ShouldBeEmpty();
+        Scheduler.EnqueuedBatches.ShouldBeEmpty();
+        Scheduler.Enqueued.Count.ShouldBe(1);
+    }
+
+    private static async Task<List<Guid>> BatchesOfAsync(Guid scheduleId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await (
+            from batch in db.ReportBatches.IgnoreQueryFilters()
+            join schedule in db.ReportSchedules.IgnoreQueryFilters() on batch.ScheduleId equals schedule.Id
+            where schedule.PublicId == scheduleId
+            select batch.PublicId).ToListAsync();
+    }
+
     private static Guid Id(JsonElement item) => item.GetProperty("id").GetGuid();
 
     private static async Task<Guid> CreatedOneAsync(string token, Guid customerId)
