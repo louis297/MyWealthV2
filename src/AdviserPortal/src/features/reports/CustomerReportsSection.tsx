@@ -3,6 +3,7 @@ import { useAppSelector } from "@/app/hooks";
 import type { QueuedReport } from "@/features/reports/QueuedRun";
 import { CustomerFifGenerate } from "@/features/reports/CustomerFifGenerate";
 import { CustomerPerformanceGenerate } from "@/features/reports/CustomerPerformanceGenerate";
+import { CustomerStatementGenerate } from "@/features/reports/CustomerStatementGenerate";
 import { CustomerTransactionsGenerate } from "@/features/reports/CustomerTransactionsGenerate";
 import { ReportCatalog, ReportParametersUnavailable } from "@/features/reports/ReportCatalog";
 import { ReportHistory } from "@/features/reports/ReportHistory";
@@ -36,6 +37,8 @@ export function CustomerReportsSection({ customerId }: { customerId: string }) {
           <CustomerFifGenerate key={item.id} reportId={item.id} customerId={customerId} onQueued={onQueued} />
         ) : item.code === "customer-performance" ? (
           <CustomerPerformanceGenerate key={item.id} reportId={item.id} customerId={customerId} onQueued={onQueued} />
+        ) : item.code === "customer-statement" ? (
+          <CustomerStatementGenerate key={item.id} reportId={item.id} customerId={customerId} onQueued={onQueued} />
         ) : (
           <ReportParametersUnavailable />
         );

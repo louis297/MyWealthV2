@@ -48,7 +48,15 @@ function allowsScheduled(report: ReportCatalogItem | undefined) {
 }
 
 /** D119: the reports of a Customer whose schedule names a schedule period and no dates. */
-const periodReportCodes = ["customer-transactions", "customer-performance"];
+const periodReportCodes = ["customer-transactions", "customer-performance", "customer-statement"];
+
+/** D119, D120: the reports whose schedule sends `{ customerId, period }` and no other parameter. */
+const periodOnlyReportCodes = ["customer-performance", "customer-statement"];
+
+/** D120: the period a new schedule of the report opens with. */
+function openingPeriod(report: ReportCatalogItem | undefined): SchedulePeriod {
+  return report?.code === "customer-statement" ? "LastQuarter" : "LastMonth";
+}
 
 /** D119: the days of the month a schedule period may run on; on the 3rd the last day of a period has final prices. */
 const runDays = Array.from({ length: 26 }, (_, index) => index + 3);
@@ -250,7 +258,9 @@ function ScheduleForm({
   const parsedPeriod = editing ? fromPeriodCron(editing.cron) : null;
   const storedPeriod = isSchedulePeriod(parameters.period) ? parameters.period : null;
   const [reportId, setReportId] = useState(editing?.reportId ?? (reports.length === 1 ? reports[0].id : ""));
-  const [period, setPeriod] = useState<SchedulePeriod>(storedPeriod ?? "LastMonth");
+  const [period, setPeriod] = useState<SchedulePeriod>(
+    storedPeriod ?? openingPeriod(reports.find((item) => item.id === (editing?.reportId ?? (reports.length === 1 ? reports[0].id : "")))),
+  );
   const [balances, setBalances] = useState<string>(storedPeriod ?? balancesNow);
   const [day, setDay] = useState(
     parsedPeriod && parsedPeriod.day >= runDays[0] && parsedPeriod.day <= runDays[runDays.length - 1] ? parsedPeriod.day : runDays[0],
@@ -269,7 +279,7 @@ function ScheduleForm({
   const report = reports.find((item) => item.id === reportId);
   const periodReport = periodReportCodes.includes(report?.code ?? "");
   const bankReport = report?.code === "bank-reconciliation";
-  const performanceReport = report?.code === "customer-performance";
+  const periodOnlyReport = periodOnlyReportCodes.includes(report?.code ?? "");
   const balancesReport = report?.code === "adviser-balances";
   const needsAdviser = balancesReport && role === roles.tenantAdmin;
   // D119: the period of the schedule, if it names one; "At the time it runs" of the balances names none.
@@ -296,7 +306,7 @@ function ScheduleForm({
     const closedAccounts = pastBalances ? false : includeClosedAccounts;
     const sent: ReportParameters = bankReport
       ? { clientMoneyAccountId }
-      : performanceReport
+      : periodOnlyReport
         ? { customerId, period }
         : periodReport
           ? { customerId, period, includeClosedAccounts }
@@ -351,7 +361,13 @@ function ScheduleForm({
           width="long"
           label="Report"
           value={reportId}
-          onChange={(event) => setReportId(event.target.value)}
+          onChange={(event) => {
+            setReportId(event.target.value);
+            // D120: a new schedule of the statement opens with "Last quarter".
+            if (!editing) {
+              setPeriod(openingPeriod(reports.find((item) => item.id === event.target.value)));
+            }
+          }}
           required
         >
           <SelectItem value="">Select a report</SelectItem>
@@ -426,7 +442,7 @@ function ScheduleForm({
             value={clientMoneyAccountId}
             onChange={setClientMoneyAccountId}
           />
-        ) : performanceReport ? null : (
+        ) : periodOnlyReport ? null : (
           <>
             <CheckField
               checked={pastBalances ? false : includeClosedAccounts}
