@@ -183,7 +183,7 @@ public class AccountReturnTests
         (result.From, result.To, result.DayCount, result.StartValue, result.EndValue)
             .ShouldBe((Apr(3), May(5), 33, 0.00m, 120_369.80m));
         result.Amounts.ShouldBe(new ReturnAmounts(
-            130_500.00m, 15_132.00m, 132.00m, 66.20m, 150.00m, 400.00m, 0.00m, 5_001.80m, 5_068.00m));
+            130_500.00m, 15_132.00m, 132.00m, 66.20m, 150.00m, 400.00m, 0.00m, 5_001.80m, 5_068.00m, 216.20m));
     }
 
     [Test]
@@ -239,7 +239,24 @@ public class AccountReturnTests
 
         var result = AccountReturn.Compute(1_000.00m, true, [new ReturnDay(D(1), 1_208.00m, true), new ReturnDay(D(2), 1_000.00m, true)], flows);
 
-        result.Amounts.ShouldBe(new ReturnAmounts(132.00m, 132.00m, 132.00m, 20.00m, 15.00m, 0.00m, 0.00m, 0.00m, 20.00m));
+        result.Amounts.ShouldBe(new ReturnAmounts(132.00m, 132.00m, 132.00m, 20.00m, 15.00m, 0.00m, 0.00m, 0.00m, 20.00m, 35.00m));
+    }
+
+    [Test]
+    public void AReversedFee_LowersTheTotalOfTheFees()
+    {
+        // customer-statement R28: fees = advisoryFees + tradeFees, so the Reversal of a fee takes it out of the total.
+        DateOnly D(int day) => new(2026, 9, day);
+        IReadOnlyList<ReturnFlow> flows =
+        [
+            Leg(D(1), 10, LegEffect.TradeFee, -15.00m, T1, TransactionType.Buy),
+            Leg(D(1), 11, LegEffect.AdvisoryFee, -20.00m, T2, TransactionType.Fee),
+            Leg(D(2), 11, LegEffect.AdvisoryFee, 20.00m, T3, TransactionType.Reversal)
+        ];
+
+        var result = AccountReturn.Compute(1_000.00m, true, [new ReturnDay(D(1), 965.00m, true), new ReturnDay(D(2), 985.00m, true)], flows);
+
+        (result.Amounts.AdvisoryFees, result.Amounts.TradeFees, result.Amounts.Fees).ShouldBe((0.00m, 15.00m, 15.00m));
     }
 
     [Test]

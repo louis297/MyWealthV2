@@ -24,7 +24,7 @@ public class GetCustomerPerformanceTests : TestBase
     private static decimal?[] Amounts(JsonElement item)
     {
         var amounts = item.GetProperty("amounts");
-        return new[] { "moneyIn", "moneyOut", "withholdingTax", "advisoryFees", "tradeFees", "income", "foreignTax", "gain", "gainBeforeAdvisoryFees" }
+        return new[] { "moneyIn", "moneyOut", "withholdingTax", "advisoryFees", "tradeFees", "income", "foreignTax", "gain", "gainBeforeAdvisoryFees", "fees" }
             .Select(name => Decimal(amounts, name))
             .ToArray();
     }
@@ -69,7 +69,7 @@ public class GetCustomerPerformanceTests : TestBase
                 item.GetProperty("dayCount").GetInt32(), Text(item, "firstDay"), Text(item, "valuedThrough"), Decimal(item, "startValue"),
                 Decimal(item, "endValue"))
             .ShouldBe((world.Customer.PublicId, "NZD", "Ok", "2026-06-15", "2026-07-05", 21, "2026-06-15", "2026-07-05", 0.00m, 59_961.58m));
-        Amounts(item).ShouldBe([63_460.00m, 5_000.00m, 0.00m, 25.11m, 47.25m, 0.00m, 0.00m, 1_501.58m, 1_526.69m]);
+        Amounts(item).ShouldBe([63_460.00m, 5_000.00m, 0.00m, 25.11m, 47.25m, 0.00m, 0.00m, 1_501.58m, 1_526.69m, 72.36m]);
         TimeWeighted(item).ShouldBe(("Ok", true, 2, 0, 0.00m));
         Figures(item).ShouldBe(("Ok", 2.4703m, 2.5136m, "Ok", 2.4664m, "Ok", 2.5078m));
         var annualised = new[] { item.GetProperty("timeWeighted").GetProperty("net"), item.GetProperty("timeWeighted").GetProperty("gross"),
@@ -83,13 +83,13 @@ public class GetCustomerPerformanceTests : TestBase
         (accounts[0].GetProperty("accountId").GetGuid(), Text(accounts[0], "currency"), Text(accounts[0], "from"), Text(accounts[0], "to"),
                 accounts[0].GetProperty("dayCount").GetInt32(), Decimal(accounts[0], "startValue"), Decimal(accounts[0], "endValue"))
             .ShouldBe((world.N1, "NZD", "2026-06-15", "2026-07-05", 21, 0.00m, 38_852.25m));
-        Amounts(accounts[0]).ShouldBe([60_000.00m, 22_000.00m, 0.00m, 17.75m, 30.00m, 0.00m, 0.00m, 852.25m, 870.00m]);
+        Amounts(accounts[0]).ShouldBe([60_000.00m, 22_000.00m, 0.00m, 17.75m, 30.00m, 0.00m, 0.00m, 852.25m, 870.00m, 47.75m]);
         TimeWeighted(accounts[0]).ShouldBe(("Ok", false, 0, 0, 0.00m));
         Figures(accounts[0]).ShouldBe(("Ok", 2.0505m, 2.0975m, "Ok", 1.9005m, "Ok", 1.9401m));
         (accounts[1].GetProperty("accountId").GetGuid(), Text(accounts[1], "currency"), Text(accounts[1], "from"), Text(accounts[1], "to"),
                 accounts[1].GetProperty("dayCount").GetInt32(), Decimal(accounts[1], "startValue"), Decimal(accounts[1], "endValue"))
             .ShouldBe((world.U1, "USD", "2026-06-18", "2026-07-05", 18, 0.00m, 12_145.76m));
-        Amounts(accounts[1]).ShouldBe([11_860.00m, 0.00m, 0.00m, 4.24m, 10.00m, 0.00m, 0.00m, 285.76m, 290.00m]);
+        Amounts(accounts[1]).ShouldBe([11_860.00m, 0.00m, 0.00m, 4.24m, 10.00m, 0.00m, 0.00m, 285.76m, 290.00m, 14.24m]);
         TimeWeighted(accounts[1]).ShouldBe(("Ok", false, 0, 0, 0.00m));
         Figures(accounts[1]).ShouldBe(("Ok", 2.3919m, 2.4280m, "Ok", 2.5042m, "Ok", 2.5415m));
 

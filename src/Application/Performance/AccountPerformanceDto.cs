@@ -30,7 +30,8 @@ public sealed record PerformanceAmountsDto(
     decimal? Income,
     decimal? ForeignTax,
     decimal? Gain,
-    decimal? GainBeforeAdvisoryFees);
+    decimal? GainBeforeAdvisoryFees,
+    decimal? Fees);
 
 /// <summary>R13–R18: the time-weighted return, net and gross, with one status.</summary>
 public sealed record TimeWeightedReturnDto(

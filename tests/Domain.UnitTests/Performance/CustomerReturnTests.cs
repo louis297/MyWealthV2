@@ -81,7 +81,7 @@ public class CustomerReturnTests
         var result = Compute(Jun(15), Jul(5));
 
         (result.StartValue, result.EndValue).ShouldBe((0.00m, 59_961.58m));
-        result.Amounts.ShouldBe(new ReturnAmounts(63_460.00m, 5_000.00m, 0.00m, 25.11m, 47.25m, 0.00m, 0.00m, 1_501.58m, 1_526.69m));
+        result.Amounts.ShouldBe(new ReturnAmounts(63_460.00m, 5_000.00m, 0.00m, 25.11m, 47.25m, 0.00m, 0.00m, 1_501.58m, 1_526.69m, 72.36m));
         result.Days.Single(day => day.Date == Jul(2)).AdvisoryFee.ShouldBe(25.11m);
     }
 

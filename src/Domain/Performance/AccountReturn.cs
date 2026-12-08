@@ -28,7 +28,8 @@ public sealed record ReturnAmounts(
     decimal? Income,
     decimal? ForeignTax,
     decimal? Gain,
-    decimal? GainBeforeAdvisoryFees);
+    decimal? GainBeforeAdvisoryFees,
+    decimal? Fees);
 
 /// <summary>One day of the period as the answer lists it (R26), with its contributed value (performance-report R4).</summary>
 public sealed record ReturnDayResult(
@@ -291,7 +292,8 @@ public sealed record AccountReturn(
             Signed(legs, LegEffect.Income),
             -Signed(legs, LegEffect.ForeignTax),
             gain,
-            gain + advisoryFees);
+            gain + advisoryFees,
+            null);
     }
 
     /// <summary>The signed sum of the legs of <paramref name="effect"/>; none when one of them has no value

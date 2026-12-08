@@ -35,6 +35,7 @@ public class AccountReturnNoValueTests
         result.TimeWeighted.Status.ShouldBe(ReturnStatus.FlowNotValued);
         (result.MoneyWeightedNet.Status, result.MoneyWeightedGross.Status).ShouldBe((ReturnStatus.FlowNotValued, ReturnStatus.FlowNotValued));
         (result.Amounts.AdvisoryFees, result.Amounts.Gain, result.Amounts.GainBeforeAdvisoryFees).ShouldBe((null, 1_501.58m, null));
+        result.Amounts.Fees.ShouldBeNull();
         result.Days.Single(day => day.Date == Jul(2)).AdvisoryFee.ShouldBeNull();
         result.Days.Single(day => day.Date == Jul(1)).AdvisoryFee.ShouldBe(0.00m);
     }
@@ -45,6 +46,7 @@ public class AccountReturnNoValueTests
         var result = Compute(Jun(15), Jul(5), Unvalued(T4, LegEffect.TradeFee));
 
         result.Amounts.TradeFees.ShouldBeNull();
+        result.Amounts.Fees.ShouldBeNull();
         result.TimeWeighted.Status.ShouldBe(ReturnStatus.Ok);
         result.TimeWeighted.Net.ReturnPercent.ShouldBe(2.4703m);
         result.MoneyWeightedNet.ReturnPercent.ShouldBe(2.4664m);
