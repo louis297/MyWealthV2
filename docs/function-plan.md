@@ -3,7 +3,7 @@ title: Function plan
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-12-07
+updated: 2026-12-08
 related:
   - README.md
   - glossary.md
@@ -218,6 +218,7 @@ The six catalog reports:
 | FIF Report: one New Zealand tax year that has ended; manual only | Customer | [features/fif-report.md](features/fif-report.md) |
 | Tax Year Income Summary: the dividends and interest of one tax year that has ended; manual only | Customer | [features/income-summary.md](features/income-summary.md) |
 | Performance Report: the time-weighted and the money-weighted return over a period of days; manual, or scheduled by a schedule period; the first report that draws a chart | Customer | [features/performance-report.md](features/performance-report.md) |
+| Customer Statement: what the firm held for one Customer at the end of a period and every entry of the period, with the fees and a total; manual, or scheduled by a schedule period | Customer | [features/customer-statement.md](features/customer-statement.md) |
 
 ---
 

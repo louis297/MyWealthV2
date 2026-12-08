@@ -52,12 +52,12 @@ It has four parts. The catalog gains the report, with its parameters, its schedu
 
 New: catalog report `customer-statement` (one row, one script); four columns on `Tenants` (one script), `firmDetails` on the tenant item and on `POST /tenants` and `PUT /tenants/{id}`; the field `amounts.fees` on `GET /accounts/{id}/performance` and `GET /users/customers/{id}/performance`; the Application types of §7; the seventh grant and the firm details of the demo tenant; a form in each portal and a group on the tenant page of the Back Office. No route, table, permission, problem code, domain event, `TransactionType`, port, job or setting. No write to the ledger. No simulator change.
 
-**Status is `accepted` (2026-12-08), not landed.** It is a build contract. The twenty-two points of §11 were confirmed as recommended on 2026-12-08, and points 23 to 26, added when the regulations were read, were confirmed the same day. The docs listed in §12 were changed with the acceptance.
+**Status is `accepted` (2026-12-08), landed 2026-12-08.** It is a build contract. Where the code and its tests are: §13. The twenty-two points of §11 were confirmed as recommended on 2026-12-08, and points 23 to 26, added when the regulations were read, were confirmed the same day. The docs listed in §12 were changed with the acceptance.
 
-Two things the roadmap asks for before this spec were not done when it was accepted (point 1):
+Two things the roadmap asks for before this spec were not done when it was accepted (point 1). Both were done before it landed:
 
 - **Regulations 229Q, 210 and 211 of the Financial Markets Conduct Regulations 2014 were read after the acceptance**, on 2026-12-08, in the version as at 1 July 2026 (§14, S2). Four rules were then changed to meet regulation 229Q(1): the quantity held after each security entry (R11, R19), the custodian of the securities held (R17), a sentence about the assurance report (R16, statement 11), and the source or destination in the text of a fee, a tax and an interest entry (R22). §4.8 sets each paragraph of regulations 229Q to 229S and 210 to 212 against the rules. What the statement still lacks is listed in the reports roadmap, "Follow-ups from the regulations" (F1 to F6). Until those are done the statement prints no claim to be the report a regulation asks for (R27), and a firm must not use it as one.
-- **The statement was not looked at on a page** (roadmap P9). This stays open. The sections and the words of §4.4 are rules. The widths of the columns and what the first page holds are not fixed here, and are looked at with a rich-seed Customer before the slice lands (§10).
+- **The statement was looked at on a page** (roadmap P9) before it landed: the PDF of §1.1 and the statement of a rich-seed Customer for one quarter (§11, "Found on the page"). The sections and the words of §4.4 are rules. The widths of the columns and the page breaks are the PDF's.
 
 ---
 
@@ -382,7 +382,7 @@ Update [database-design.md](../database-design.md) in the same change. Do not ad
 | Query | `GetAccountPerformance`, `GetCustomerPerformance` (existing) | Map `amounts.fees` (R28) |
 | Static | `CustomerStatementBinder` (new, `src/Application/Reports/CustomerStatement`) | `Code` `customer-statement`. A request, a schedule or a stored snapshot → the binding and the snapshot, with the checks of R4, R5 and R8 |
 | Service | `CustomerStatementReportRequests` (new) | `IScheduledReportRequests` for the code: binds a request and a schedule, makes the Customer scope check every Customer report makes, calls `CustomerPerformance.PeriodAsync` for R6, keeps a schedule inside the caller's scope and visible by its `customerId`, and prepares the run of R8 with `SchedulePeriods.Resolve` |
-| Service | `CustomerStatementSources` (new) | Reads (b) to (e) of R10 for a performance read: the stored valuations of the opening and the closing day of each account, the Transactions of the period through `TransactionLegReader`, the names, and the custodian name of each quote currency. No figure is formed here |
+| Service | `CustomerStatementSourceReader` (new) | Reads (b) to (e) of R10 for a performance read into the record `CustomerStatementSources`: the stored valuations of the opening and the closing day of each account, the Transactions of the period through `TransactionLegReader`, the names, and the custodian name of each quote currency. No figure is formed here |
 | Static | `CustomerStatementReport` (new) | `Build(read, sources, snapshot, generatedAt, readAt)` → the content of the PDF as plain records: the header with the firm block, the seven sections, the quantity held after each security entry, and every sentence and label of §4.4. It makes the three checks of R11 and returns the failure as data. No I/O. The one place the words of the statement are chosen |
 | Static | `CustomerStatementPdf` (new) | `Render(content)` → the PDF bytes, with QuestPDF. Layout only |
 | Service | `CustomerStatementReportGenerator` (new) | `IReportGenerator` for the code: R9, R10, then `Build` and `Render`; a failed check of R11 ends as a refusal with its message. Registered in `AddReports` |
@@ -395,7 +395,7 @@ Where each rule lives:
 | --- | --- |
 | The form of the parameters and the checks by the clock (R4, R5, R8) | `CustomerStatementBinder` |
 | Scope and the checks against the Customer (R2, R6) | `CustomerStatementReportRequests`, with `CustomerPerformance.PeriodAsync` |
-| Which accounts, days and Transactions (R7, R10, R12) | `CustomerStatementSources` |
+| Which accounts, days and Transactions (R7, R10, R12) | `CustomerStatementSourceReader` |
 | The status, every sentence and label, the lines of each section, the quantity held after each security entry, the three checks (R11, R14–R27) | `CustomerStatementReport.Build` |
 | Pages, tables, footer | `CustomerStatementPdf` |
 | The total of the fees (R28) | `AccountReturn.Compute` |
@@ -544,7 +544,7 @@ Suggested layout; the tests are the executable form of §4.
 
 No Simulator.Tests: the simulator does not change. The new functional fixtures are `[Parallelizable]`.
 
-Not asserted by a test: how the statement looks on a page. Before the slice lands, the PDF of §1.1 and the statement of a rich-seed Customer for one quarter are looked at, printed and on a screen, and every total of the second is checked by hand against `GET /users/customers/{id}/performance` (roadmap RP2, "Worked example"; P9). What is found is written into §11.
+Not asserted by a test: how the statement looks on a page. Before the slice landed, the PDF of §1.1 and the statement of a rich-seed Customer for one quarter were looked at as page images, and every total of the second was checked against `GET /users/customers/{id}/performance` for the same period (roadmap RP2, "Worked example"; P9). What was found is in §11, "Found on the page".
 
 ---
 
@@ -621,13 +621,23 @@ Two glossary terms are new: **Customer statement** and **Firm details**, in [glo
 - **A Reversal and its original can lie in two periods.** Each statement lists the one booked in its period, and the Reversal names the reference and the date of the original (R24).
 - **The cron of a quarterly schedule is in UTC and the quarter is cut in UTC** (roadmap P8). A deposit made on the morning of 1 July in New Zealand is booked on 30 June UTC and is in the second quarter.
 - **reports §8.1 names two scopes for the `scope` filter of the lists**, and R4 there names three. Found by report-schedule-period; not changed here.
-- **The page was not drawn.** The measures of the Performance Report were looked at before they were written. This spec fixes sections, lines and words, and leaves widths and page breaks to the PDF.
+- **The page was not drawn when the spec was written.** It was drawn before the slice landed ("Found on the page" below). This spec fixes sections, lines and words, and leaves widths and page breaks to the PDF.
+
+### Found on the page
+
+Looked at on 2026-12-08, before the landing, as page images: the PDF of §1.1 from the generation tests (three pages), and the statement of the rich-seed Customer with the most entries, from 2026-09-07 to 2026-12-06 (two pages), made by a test that was not kept.
+
+- **Every total of the rich-seed statement is the performance read's.** Value at the start 281,106.50, paid in 19,021.67, investment result 3,564.18, value at the end 303,692.35, a return of 1.3387 % and fees of 0.00, as `GET /users/customers/{id}/performance` gives them for the same two days. Its three checks held (R11), and each quantity held after an entry ends on the quantity of section 3.
+- **A section title was left alone at the foot of a page.** The PDF now keeps 90 points of a page for a title and what follows it, or starts it on the next page.
+- **Short columns of figures touched the next column** ("Held after" ran into "What"). A column is now at least 8 characters wide and each cell keeps 8 points to its right.
+- **The entries of the rich seed's Custodial accounts carry no detail.** The seed enters them by hand on External accounts and then makes the accounts Custodial (rich-demo-seed), so a deposit is "TransferIn" with its memo and a trade has no broker's reference or brokerage. The table "Entries" prints the type and the memo, as R22 says for a combination with no row. A statement of an account the platform runs end to end prints the texts of the table.
+- **The tenants of the tests have no safekeeping account**, so their statements say "The custodian of securities quoted in NZD is not recorded."; the rich seed's says "Securities quoted in NZD are held at Simulator Custody."
+- **Amounts are set at the left of their columns**, as in the Performance Report. Left as it is.
 
 Still open, not this slice:
 
 - What the statement lacks for regulations 229Q and 210, and the reports of regulation 211: reports roadmap F1 to F6 (§4.8), before a firm uses the statement as the report they ask for
 - The words of the statements, read by a person who advises clients
-- The statement looked at on a page with a rich-seed Customer (§10)
 - One instruction for every Customer (roadmap RP3)
 - Delivery, an address of a Customer, and the record that a Customer agreed to read statements in the portal (roadmap Q7)
 - External accounts on a statement for a closed day (roadmap Q3)
@@ -640,7 +650,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-08), except the rows marked "with the code", which change at the landing. Until then each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-08), except the rows marked "with the code", which changed at the landing (2026-12-08). Each changed rule now says that it landed.
 
 | Doc | Change |
 | --- | --- |
@@ -679,27 +689,18 @@ Changed again on 2026-12-08, when the regulations were read (points 23 to 26):
 
 ---
 
-## 13. Suggested commits
+## 13. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. `amounts.fees` in Domain and on the two performance reads (R28).
-2. Firm details on `Tenant`: the value, the script, `SetFirmDetails` (R29).
-3. `firmDetails` on the tenant commands and the tenant item (R30).
-4. The catalog row and the grants; the firm details of the demo tenant (R1, R37).
-5. `CustomerStatementBinder`: a request (R4, R5).
-6. The request: scope, the checks against the Customer, access and the cross-tenant 404 (R2, R6).
-7. `CustomerStatementSources`: the accounts, the opening and the closing day, the stored valuations and the Transactions of the period (R7, R10, R12).
-8. The content, sections 1 to 3: the header with the firm block, the six lines, the statements, the holdings, the custodian lines, the status (R14–R17, R31).
-9. The content, sections 4 and 5: the entries, their labels and texts, the reference, the quantity held after each security entry, Reversals, transfers (R18, R19, R22–R25).
-10. The content, sections 6 and 7, and an empty period (R20, R21, R26).
-11. The three checks (R11).
-12. The PDF and the generation (R9, R10, R13).
-13. The schedule: the binder, the schedule side, the run and the failed run (R3, R8, R9).
-14. The Back Office: the group "Firm details" (R36).
-15. The Adviser Portal: the statement form and its schedule form (R33, R34).
-16. The Customer Portal: the statement form (R35).
-17. Landing: the PDF looked at on a page (§10); this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.
+| Part | Code | Tests |
+| --- | --- | --- |
+| `amounts.fees` (R28) | `src/Domain/Performance/AccountReturn.cs` (`ReturnAmounts.Fees`), `src/Application/Performance/PerformanceDtos.cs` | `tests/Domain.UnitTests/Performance/AccountReturnTests.cs`, `CustomerReturnTests.cs`, `AccountReturnNoValueTests.cs`; `tests/Application.FunctionalTests/Performance/GetAccountPerformanceTests.cs`, `GetCustomerPerformanceTests.cs` |
+| Firm details (R29–R31) | `src/Domain/ValueObjects/FirmDetails.cs`, `src/Domain/Entities/Tenant.cs`, `src/Application/Tenants/FirmDetailsRule.cs`, the two tenant commands and `TenantDto`; `database/schema/0075_firm_details.sql` | `tests/Domain.UnitTests/Entities/TenantFirmDetailsTests.cs`, `tests/Application.FunctionalTests/Tenants/TenantFirmDetailsTests.cs`, `tests/Infrastructure.IntegrationTests/AppliedSchema/TenantsFirmDetailsSchemaTests.cs` |
+| Catalog row, grants, demo firm (R1, R37) | `database/schema/0076_customer_statement.sql`, `src/Infrastructure/Data/DemoCatalog.cs`, `DemoTenantSeed.cs`, `TestSeed.cs` | `AppliedSchema/ReportsSchemaTests.cs`, `TestSeedReportsTests.cs`, `DemoTenantSeedTests.cs`; the catalog lists of `Reports/` |
+| Parameters, request and schedule (R2–R9) | `src/Application/Reports/CustomerStatement/CustomerStatementBinder.cs`, `CustomerStatementReportRequests.cs` | `tests/Application.UnitTests/Reports/CustomerStatement/CustomerStatementBinderTests.cs`; `tests/Application.FunctionalTests/Reports/CustomerStatement/RequestCustomerStatementTests.cs`, `RequestCustomerStatementAccessTests.cs`, `ScheduleCustomerStatementTests.cs`, `RunScheduledCustomerStatementTests.cs` |
+| Sources, content, checks, PDF, generation (R10–R27) | `CustomerStatementSourceReader.cs`, `CustomerStatementContent.cs`, `CustomerStatementReport.cs`, `CustomerStatementPdf.cs`, `CustomerStatementReportGenerator.cs` in the same folder | `CustomerStatementSummaryTests.cs`, `CustomerStatementEntriesTests.cs`, `CustomerStatementIncomeAndFeesTests.cs`, `CustomerStatementChecksTests.cs`, `CustomerStatementPdfTests.cs` (fixture `StatementFixture.cs`); functional `GenerateCustomerStatementTests.cs` (world `StatementWorld.cs`) |
+| Back Office (R36) | `src/BackOffice/Components/Pages/TenantDetail.razor`, `TenantNew.razor`, `PlatformApi.cs`, `PlatformModels.cs` | `tests/Application.FunctionalTests/BackOffice/BackOfficePageTests.cs`, `BackOfficeApiTests.cs` |
+| Adviser Portal (R33, R34) | `src/AdviserPortal/src/features/reports/CustomerStatementGenerate.tsx`, `statementPeriod.ts`, `ReportSchedules.tsx`, `CustomerReportsSection.tsx` | `statementPeriod.test.ts`; `src/AdviserPortal/src/features/customers/CustomerDetailPage.test.tsx` ("Customer Statement (D120)") |
+| Customer Portal (R35) | `src/CustomerPortal/src/features/reports/ReportsPage.tsx`, `statementPeriod.ts` | `src/CustomerPortal/src/portal.test.tsx` (C99) |
 
 ---
 

@@ -184,7 +184,7 @@ All routes are under `/api`. Policy and self-scope are enforced by the backend.
 
 ## Reports page (field bindings)
 
-Generate uses a hard-coded form for known Customer-scoped reports: Customer Transactions, the tax year form, which serves the FIF Report and the Tax Year Income Summary, and the period form of the Performance Report; and, with the Customer Statement, its statement form (accepted 2026-12-08, not landed). Selecting a report from the dropdown shows its form and Generate button. History is a separate panel that defaults to all own Customer-scoped executions; an optional report filter adds `reportId`.
+Generate uses a hard-coded form for known Customer-scoped reports: Customer Transactions, the tax year form, which serves the FIF Report and the Tax Year Income Summary, and the period form of the Performance Report; and, with the Customer Statement, its statement form (landed 2026-12-08). Selecting a report from the dropdown shows its form and Generate button. History is a separate panel that defaults to all own Customer-scoped executions; an optional report filter adds `reportId`.
 
 Customer Transactions parameters (portal sets `customerId` to self; the field is not editable):
 
@@ -210,7 +210,7 @@ Performance Report parameters, the period form ([performance-report](../features
 | `from` | no | Set by the choice of "Period" (C88). Sent only when the choice has it. |
 | `to` | no | The same. |
 
-Customer Statement parameters, the statement form ([customer-statement](../features/customer-statement.md) R4, R35; accepted 2026-12-08, not landed):
+Customer Statement parameters, the statement form ([customer-statement](../features/customer-statement.md) R4, R35, landed 2026-12-08):
 
 | Field | Required | Notes |
 | --- | --- | --- |
@@ -513,7 +513,7 @@ Field rules: [performance-report](../features/performance-report.md) R9–R11, R
 
 ### Customer Statement
 
-Accepted 2026-12-08, not landed. Field rules: [customer-statement](../features/customer-statement.md) R4–R6, R35 (report `customer-statement`, `9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77`). No new BFF prefix: the existing `/reports` routes. The form reads nothing. Staff may schedule the report for a Customer: a Customer has no schedule, and a scheduled statement is in their History with its two dates like a run they asked for (C7).
+Accepted and landed 2026-12-08. Field rules: [customer-statement](../features/customer-statement.md) R4–R6, R35 (report `customer-statement`, `9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77`). No new BFF prefix: the existing `/reports` routes. The form reads nothing. Staff may schedule the report for a Customer: a Customer has no schedule, and a scheduled statement is in their History with its two dates like a run they asked for (C7).
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |

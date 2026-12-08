@@ -350,7 +350,7 @@ Field rules: [advisory-fee-accrual.md](../features/advisory-fee-accrual.md), [ad
 
 ### Firm details
 
-Accepted 2026-12-08, not landed. Field rules: [customer-statement](../features/customer-statement.md) R29–R31, R36, and [tenants](../features/tenants.md) R24. No new route: `firmDetails` is a member of the tenant item and of the bodies of `POST /tenants` and `PUT /tenants/{id}` (`tenants.manage`).
+Accepted and landed 2026-12-08. Field rules: [customer-statement](../features/customer-statement.md) R29–R31, R36, and [tenants](../features/tenants.md) R24. No new route: `firmDetails` is a member of the tenant item and of the bodies of `POST /tenants` and `PUT /tenants/{id}` (`tenants.manage`).
 
 - `/tenants/{id}`: shows the firm details under the allowed custody modes. The edit form has a group "Firm details" with four fields, set from the item: "Name on documents", "Address" (a text area of 4 lines), "Contact line" and "Other line". Under the group: "Printed on documents for customers. Leave the name empty to print the name of the tenant."
 - `/tenants/new`: the same group, empty.

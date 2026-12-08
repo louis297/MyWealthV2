@@ -257,7 +257,7 @@ What the examples show:
 | ID | Rule |
 | --- | --- |
 | R26 | **The tax year read** values positions it builds itself, in NZD, through `ValueAccount.ForPositionAsync` ([tax-year-events](tax-year-events.md) R22). Such a position carries no cost, and its lines have `costStatus` `NotRecorded`. Nothing of tax-year-events, tax-cost-threshold, fif-income or fif-report changes. |
-| R27 | **Unchanged readers.** The Adviser Balances Report for a past date keeps no cost column (valuation-history R18). The funds under management series, net worth, the holdings read, the ledger check and the ledger replay reads do not change. A later reader: the Customer statement prints the cost and the unrealised gain of each stored line of its last day, "not available" for a line that is not `Known`, and no total of either ([customer-statement.md](customer-statement.md) R17; accepted 2026-12-08, not landed). |
+| R27 | **Unchanged readers.** The Adviser Balances Report for a past date keeps no cost column (valuation-history R18). The funds under management series, net worth, the holdings read, the ledger check and the ledger replay reads do not change. A later reader: the Customer statement prints the cost and the unrealised gain of each stored line of its last day, "not available" for a line that is not `Known`, and no total of either ([customer-statement.md](customer-statement.md) R17, landed 2026-12-08). |
 | R28 | **Existing data.** No posted row is changed. The script adds columns only; the stored valuation lines that exist get `NotRecorded` and keep every figure they have. |
 
 Statuses of `costStatus`:
