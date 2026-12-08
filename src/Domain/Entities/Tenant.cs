@@ -82,6 +82,10 @@ public class Tenant : BaseAuditableEntity
     /// <summary>Customer-statement R30: replaces all four firm details. No event.</summary>
     public void SetFirmDetails(FirmDetails details)
     {
+        FirmName = details.Name;
+        FirmAddress = details.Address;
+        FirmContact = details.Contact;
+        FirmNote = details.Note;
     }
 
     public void SetReportingCurrency(Currency currency)
