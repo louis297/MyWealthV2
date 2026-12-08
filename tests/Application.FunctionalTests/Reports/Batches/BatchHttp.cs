@@ -4,6 +4,7 @@ using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.FunctionalTests.Reports.CustomerPerformance;
 using MyWealthV2.Application.FunctionalTests.Tenants;
+using MyWealthV2.Application.Reports;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Infrastructure.Data;
@@ -73,6 +74,55 @@ internal static class BatchHttp
         return await db.ReportBatches.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.PublicId == batchId);
     }
 
+    /// <summary>Stores a batch as a request or a schedule run would, without its job.</summary>
+    public static async Task<Guid> StoreBatchAsync(
+        int tenantId, Guid reportId, string parametersJson, int? personId, int? scheduleId = null)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var report = await db.Reports.AsNoTracking().SingleAsync(row => row.PublicId == reportId);
+        var batch = ReportBatch.Queue(tenantId, report.Id, scheduleId is null ? "Manual" : "Scheduled", parametersJson, personId, scheduleId);
+        batch.CreatedBy = "test";
+        db.ReportBatches.Add(batch);
+        await db.SaveChangesAsync();
+        return batch.PublicId;
+    }
+
+    /// <summary>Runs the job of a batch, its reports generated on the moment <paramref name="utcNow"/>.</summary>
+    public static async Task RunBatchAsync(Guid batchId, DateTimeOffset utcNow)
+    {
+        await using var scope = FunctionalTestSetup.WebApiServices.CreateAsyncScope();
+        var job = FixedClockReportJob.Create(scope.ServiceProvider, utcNow);
+        await ActivatorUtilities.CreateInstance<ReportBatchRunner>(scope.ServiceProvider, job).RunAsync(batchId);
+    }
+
+    /// <summary>The items of a batch with their execution, in the order the Customers were created.</summary>
+    public static async Task<List<BatchItemRow>> ItemsAsync(Guid batchId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await (
+            from batch in db.ReportBatches.IgnoreQueryFilters()
+            join item in db.ReportBatchItems.IgnoreQueryFilters() on batch.Id equals item.BatchId
+            join execution in db.ReportExecutions.IgnoreQueryFilters() on item.ExecutionId equals execution.Id
+            join customer in db.DomainUsers.IgnoreQueryFilters() on item.CustomerId equals customer.Id
+            where batch.PublicId == batchId
+            orderby customer.Created, customer.Id
+            select new BatchItemRow(
+                customer.PublicId, execution.PublicId, execution.TriggerKind, execution.Status, execution.ParametersJson,
+                execution.TriggeredByUserId, execution.ScheduleId, execution.AsOf, execution.ResultStorageKey,
+                execution.ErrorMessage, execution.FailureKind, execution.CreatedBy, execution.LastModified))
+            .ToListAsync();
+    }
+
+    /// <summary>The number of executions of a Tenant.</summary>
+    public static async Task<int> ExecutionCountAsync(int tenantId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.ReportExecutions.IgnoreQueryFilters().CountAsync(row => row.TenantId == tenantId);
+    }
+
     /// <summary>The internal id of a person.</summary>
     public static async Task<int> PersonIdAsync(string email)
     {
@@ -99,3 +149,19 @@ internal static class BatchHttp
             $"UPDATE [Reports] SET [IsActive] = {active}, [AllowedTriggers] = {triggers} WHERE [PublicId] = {reportId}");
     }
 }
+
+/// <summary>An item of a batch and the execution it names now.</summary>
+internal sealed record BatchItemRow(
+    Guid CustomerId,
+    Guid ExecutionId,
+    string TriggerKind,
+    string Status,
+    string Parameters,
+    int? TriggeredByUserId,
+    int? ScheduleId,
+    DateTimeOffset? AsOf,
+    string? ResultKey,
+    string? ErrorMessage,
+    string? FailureKind,
+    string? CreatedBy,
+    DateTimeOffset LastModified);

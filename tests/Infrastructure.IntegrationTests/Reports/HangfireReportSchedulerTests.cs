@@ -29,6 +29,26 @@ public class HangfireReportSchedulerTests
         job.Args.Single().ShouldBe(executionId);
     }
 
+    // Report-batches R10: one job per batch, on the queue reports.
+    [Test]
+    public void EnqueueBatch_PlacesReportBatchJobRunOnReportsQueue()
+    {
+        using var host = BuildHost();
+        var batchId = Guid.Parse("3e7b9d14-6c2a-4f58-b0e1-9a4d2c7f8e33");
+
+        host.Services.GetRequiredService<IReportScheduler>().EnqueueBatch(batchId);
+
+        var jobs = host.Services.GetRequiredService<JobStorage>()
+            .GetMonitoringApi()
+            .EnqueuedJobs("reports", 0, 20);
+
+        jobs.Count.ShouldBe(1);
+        var job = jobs.Single().Value.Job;
+        job.Type.Name.ShouldBe("ReportBatchJob");
+        job.Method.Name.ShouldBe("Run");
+        job.Args.First().ShouldBe(batchId);
+    }
+
     [Test]
     public void AddOrUpdateRecurring_UsesSchedulePublicIdAndReplacesCron()
     {
