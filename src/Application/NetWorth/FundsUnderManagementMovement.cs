@@ -3,6 +3,7 @@ using MyWealthV2.Application.Performance;
 using MyWealthV2.Application.Valuations;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Performance;
 using MyWealthV2.Domain.Valuations;
 
 namespace MyWealthV2.Application.NetWorth;
@@ -104,13 +105,110 @@ public class FundsUnderManagementMovement(
     IFoldedDays foldedDays,
     IAccountFlows accountFlows) : IFundsUnderManagementMovement
 {
-    public Task<FundsUnderManagementMovementRead> ForPeriodAsync(
+    public async Task<FundsUnderManagementMovementRead> ForPeriodAsync(
         Tenant tenant, IQueryable<Account> accounts, DateOnly from, DateOnly to, bool byAdviser, CancellationToken cancellationToken)
     {
-        _ = (db, foldedDays, accountFlows, tenant, accounts, byAdviser, cancellationToken);
-        var none = new MovementAmounts(null, null, null, null, null, null, null, null, null, null, null);
-        MovementEnd Empty(DateOnly day) => new(new FoldedDay(day, new FoldedTotal(string.Empty, [], 0m, false), 0m, false, 0, 0, 0), 0);
-        return Task.FromResult(new FundsUnderManagementMovementRead(
-            string.Empty, from, to, 0, Empty(from.AddDays(-1)), Empty(to), none, [], [], new MovementLargestFlows([], [], 0), []));
+        ArgumentNullException.ThrowIfNull(tenant);
+        ArgumentNullException.ThrowIfNull(accounts);
+        var opening = from.AddDays(-1);
+        var scope = await ScopeAsync(tenant.Id, accounts, cancellationToken);
+
+        // R4, R5: the opening day, every day of the period and the closing day, as the series for the scope.
+        var range = await foldedDays.ReadAsync(tenant, accounts, opening, to, cancellationToken);
+        var start = new MovementEnd(range[opening], scope.CustomersOn(opening));
+        var end = new MovementEnd(range[to], scope.CustomersOn(to));
+
+        // R6–R9: the legs of the period, what each is to the scope and its value in the reporting currency.
+        var legs = await accountFlows.ReadForAccountsAsync(scope.Slices(from, to), cancellationToken);
+        var flows = InternalMovements.Mark(legs
+            .Select(leg => leg with { Amount = FxFold.ValueOf(leg.AccountAmount, range.LineOn(leg.Date, leg.Currency!), range.DecimalPlaces) })
+            .ToList());
+
+        // R10, R11, R18: the sums of the period and of each day, as for the performance of a Customer, with no return.
+        var days = range.Days.Where(day => day.Date >= from).ToList();
+        var result = AccountReturn.Compute(
+            start.Day.Total,
+            start.Day.Complete,
+            days.Select(day => new ReturnDay(day.Date, day.Total, day.Complete)).ToList(),
+            flows);
+
+        return new FundsUnderManagementMovementRead(
+            range.ReportingCurrency,
+            from,
+            to,
+            to.DayNumber - from.DayNumber + 1,
+            start,
+            end,
+            Amounts(result.Amounts),
+            [],
+            [],
+            new MovementLargestFlows([], [], 0),
+            []);
+    }
+
+    /// <summary>R10, R11: the amounts of a period, with the net of what was paid in and paid out.</summary>
+    private static MovementAmounts Amounts(ReturnAmounts amounts) => new(
+        amounts.MoneyIn,
+        amounts.MoneyOut,
+        amounts.MoneyIn - amounts.MoneyOut,
+        amounts.WithholdingTax,
+        amounts.AdvisoryFees,
+        amounts.TradeFees,
+        amounts.Fees,
+        amounts.Income,
+        amounts.ForeignTax,
+        amounts.Gain,
+        amounts.GainBeforeAdvisoryFees);
+
+    /// <summary>R2: the accounts of the scope with their Customer, their Adviser, the days each is expected on and the
+    /// first day each has a stored valuation for.</summary>
+    private async Task<Scope> ScopeAsync(int tenantId, IQueryable<Account> accounts, CancellationToken cancellationToken)
+    {
+        var rows = await (
+                from account in accounts.AsNoTracking()
+                join customer in db.Users.IgnoreQueryFilters() on account.CustomerId equals customer.Id
+                select new { Account = account, Customer = new ScopeCustomer(customer.Id, customer.PublicId, customer.Name, customer.AdviserId) })
+            .ToListAsync(cancellationToken);
+        var firstStored = await (
+                from row in db.StoredValuations.IgnoreQueryFilters()
+                join account in accounts on row.AccountId equals account.Id
+                where row.TenantId == tenantId
+                group row by row.AccountId
+                into grouped
+                select new { AccountId = grouped.Key, First = grouped.Min(row => row.Date) })
+            .ToDictionaryAsync(row => row.AccountId, row => row.First, cancellationToken);
+        var closedIds = rows.Where(row => row.Account.Status == AccountStatus.Closed).Select(row => row.Account.Id).ToList();
+        var closures = await ValuationDays.LastClosuresAsync(db, tenantId, closedIds, cancellationToken);
+        return new Scope(rows
+            .Select(row => new ScopeAccount(
+                row.Account,
+                row.Customer,
+                ValuationDays.FirstDay(row.Account.Created),
+                ValuationDays.LastDay(row.Account.Status, closures.GetValueOrDefault(row.Account.Id)),
+                firstStored.TryGetValue(row.Account.Id, out var first) ? first : null))
+            .ToList());
+    }
+
+    private sealed record ScopeCustomer(int Id, Guid PublicId, string Name, int? AdviserId);
+
+    private sealed record ScopeAccount(Account Account, ScopeCustomer Customer, DateOnly First, DateOnly? Last, DateOnly? FirstStored)
+    {
+        public bool Expected(DateOnly day) => ValuationDays.IsExpected(day, First, Last);
+
+        /// <summary>R6: the legs of the period; a leg booked before the account's first stored day counts on that day,
+        /// as in the performance of its Customer (customer-performance R10).</summary>
+        public AccountFlowSlice Slice(DateOnly from, DateOnly to) =>
+            FirstStored is { } first && first >= from && first <= to
+                ? new AccountFlowSlice(Account, first, to, true)
+                : new AccountFlowSlice(Account, from, to, false);
+    }
+
+    private sealed record Scope(IReadOnlyList<ScopeAccount> Accounts)
+    {
+        /// <summary>R4: the number of Customers with at least one account expected on the day.</summary>
+        public int CustomersOn(DateOnly day) =>
+            Accounts.Where(account => account.Expected(day)).Select(account => account.Customer.Id).Distinct().Count();
+
+        public IReadOnlyList<AccountFlowSlice> Slices(DateOnly from, DateOnly to) => Accounts.Select(account => account.Slice(from, to)).ToList();
     }
 }
