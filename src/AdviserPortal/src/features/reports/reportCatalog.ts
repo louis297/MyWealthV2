@@ -12,12 +12,25 @@ export function useReportCatalog(scope: ReportScope, withFirm = false, withBatch
   const batches = useGetReportsQuery({ scope: "Customer" }, { skip: !withBatches });
   const data: ReportCatalogItem[] | undefined = own.data
     ? [
-        ...own.data,
+        ...own.data.filter(runsByPerson),
         ...(withFirm ? (firm.data ?? []).filter((item) => item.scope === "Tenant") : []),
         ...(withBatches ? (batches.data ?? []).filter(takesBatch) : []),
       ]
     : undefined;
   return { data, isLoading: own.isLoading, isError: own.isError, refetch: own.refetch };
+}
+
+/**
+ * D128: a report a person runs or schedules. One made by an event only (the Trade Confirmation) is in no list of a
+ * page: it is found on the trade.
+ */
+export function runsByPerson(item: ReportCatalogItem): boolean {
+  return item.allowedTriggers.includes("manual") || item.allowedTriggers.includes("scheduled");
+}
+
+/** D128: a report made by an event, which has its own sentence in "Automatic reports". */
+export function madeByEvent(item: ReportCatalogItem): boolean {
+  return item.allowedTriggers.includes("event");
 }
 
 /** D121: a Customer-scoped report that takes a batch, made for the customers who have it on. */

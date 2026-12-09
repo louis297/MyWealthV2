@@ -2949,7 +2949,7 @@ describe("CustomerDetailPage a report made by an event (D128)", () => {
     const reports = await screen.findByRole("table", { name: "Reports" });
     expect(within(reports).getByText("Customer Transactions")).toBeInTheDocument();
     expect(within(reports).queryByText("Trade Confirmation")).not.toBeInTheDocument();
-    openSelect(screen.getByRole("combobox", { name: "Report" }));
+    await openSelect("Report", within(document.getElementById("report-history")!));
     expect(await screen.findByRole("option", { name: "Customer Transactions" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Trade Confirmation" })).not.toBeInTheDocument();
   });

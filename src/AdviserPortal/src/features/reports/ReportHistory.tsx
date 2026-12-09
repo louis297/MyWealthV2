@@ -10,7 +10,7 @@ import {
   type ReportScope,
 } from "@/features/reports/reportsApi";
 import { downloadExecution } from "@/features/reports/reportDownload";
-import { hasFirmReport } from "@/features/reports/reportCatalog";
+import { hasFirmReport, runsByPerson } from "@/features/reports/reportCatalog";
 import { parametersSummary, reportExecutionStatusTone, reportFor } from "@/features/reports/reportLabels";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
@@ -70,7 +70,7 @@ export function ReportHistory({
           }}
         >
           <SelectItem value="">All</SelectItem>
-          {catalog.data?.map((item) => (
+          {catalog.data?.filter(runsByPerson).map((item) => (
             <SelectItem key={item.id} value={item.id}>
               {item.name}
             </SelectItem>

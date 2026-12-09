@@ -5,19 +5,25 @@ import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableRow } from "@/components/ui/table";
 import { roles } from "@/features/session/roles";
 import { problemMessages } from "@/features/reports/reportProblems";
+import { madeByEvent } from "@/features/reports/reportCatalog";
 import {
   type CustomerAutomaticReport,
   useGetCustomerAutomaticReportsQuery,
+  useGetReportsQuery,
   useSetCustomerAutomaticReportMutation,
 } from "@/features/reports/reportsApi";
 
 /**
- * D125 (report-batches R34): the section "Automatic reports" of a Customer page. One row per report that takes a batch,
- * with a switch a TenantAdmin changes; an Adviser sees it and cannot change it. Shown when it has at least one row.
+ * D125 (report-batches R34): the section "Automatic reports" of a Customer page. One row per report that takes a batch
+ * or is made by an event (D128), with a switch a TenantAdmin changes; an Adviser sees it and cannot change it. Shown
+ * when it has at least one row.
  */
 export function CustomerAutomaticReports({ customerId, role }: { customerId: string; role: string }) {
   const { data } = useGetCustomerAutomaticReportsQuery(customerId);
+  const catalog = useGetReportsQuery({ scope: "Customer" });
   const items = Array.isArray(data) ? data : [];
+  // D128: the reports made by an event, by the catalog, since an automatic report carries no trigger.
+  const byEvent = new Set((catalog.data ?? []).filter(madeByEvent).map((item) => item.id));
   const canChange = role === roles.tenantAdmin;
 
   if (items.length === 0) {
@@ -35,7 +41,13 @@ export function CustomerAutomaticReports({ customerId, role }: { customerId: str
           <Table aria-label="Automatic reports">
             <TableBody>
               {items.map((item) => (
-                <AutomaticReportRow key={item.reportId} customerId={customerId} item={item} canChange={canChange} />
+                <AutomaticReportRow
+                  key={item.reportId}
+                  customerId={customerId}
+                  item={item}
+                  canChange={canChange}
+                  byEvent={byEvent.has(item.reportId)}
+                />
               ))}
             </TableBody>
           </Table>
@@ -49,10 +61,12 @@ function AutomaticReportRow({
   customerId,
   item,
   canChange,
+  byEvent,
 }: {
   customerId: string;
   item: CustomerAutomaticReport;
   canChange: boolean;
+  byEvent: boolean;
 }) {
   const [setAutomaticReport] = useSetCustomerAutomaticReportMutation();
   const [enabled, setEnabled] = useState(item.enabled);
@@ -79,7 +93,9 @@ function AutomaticReportRow({
     <TableRow>
       <TableCell className="font-medium">{item.reportName}</TableCell>
       <TableCell className="whitespace-normal text-muted-foreground">
-        Made for this customer when the firm makes it for its customers.
+        {byEvent
+          ? "Made for this customer for each trade the firm makes for them."
+          : "Made for this customer when the firm makes it for its customers."}
         {messages.map((message) => (
           <p key={message} role="alert" className="text-destructive">
             {message}
