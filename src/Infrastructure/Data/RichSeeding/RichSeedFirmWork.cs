@@ -168,6 +168,15 @@ public static class RichSeedFirmWork
             ReportId = statementReport,
             Enabled = JsonSerializer.SerializeToElement(true)
         }, cancellationToken);
+        // Trade-confirmation R35: the Trade Confirmation turned on for the same Customer, whose account holds the orders
+        // the seed places by hand, so the worker confirms each of their fills and nobody else's.
+        var confirmationReport = await ReportAsync(services, DemoCatalog.CustomerTradeConfirmationReportCode, cancellationToken);
+        await actor.SendAsync(tenantAdmin, new SetCustomerAutomaticReportCommand
+        {
+            CustomerId = directory[custodial[0].CustomerEmail],
+            ReportId = confirmationReport,
+            Enabled = JsonSerializer.SerializeToElement(true)
+        }, cancellationToken);
         await actor.SendAsync(tenantAdmin, new CreateReportScheduleCommand
         {
             ReportId = statementReport,
