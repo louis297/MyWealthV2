@@ -15,7 +15,8 @@ public record GetReportExecutionsQuery(
     int PageSize = 20,
     string? Scope = null,
     Guid? ReportId = null,
-    Guid? CustomerId = null) : IRequest<PagedList<ReportExecutionDto>>;
+    Guid? CustomerId = null,
+    string? TriggerKind = null) : IRequest<PagedList<ReportExecutionDto>>;
 
 public class GetReportExecutionsQueryValidator : AbstractValidator<GetReportExecutionsQuery>
 {

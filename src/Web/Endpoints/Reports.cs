@@ -196,9 +196,10 @@ public class Reports : IEndpointGroup
         int pageSize = 20,
         string? scope = null,
         Guid? reportId = null,
-        Guid? customerId = null)
+        Guid? customerId = null,
+        string? triggerKind = null)
     {
-        var result = await sender.Send(new GetReportExecutionsQuery(page, pageSize, scope, reportId, customerId));
+        var result = await sender.Send(new GetReportExecutionsQuery(page, pageSize, scope, reportId, customerId, triggerKind));
         return TypedResults.Ok(result);
     }
 

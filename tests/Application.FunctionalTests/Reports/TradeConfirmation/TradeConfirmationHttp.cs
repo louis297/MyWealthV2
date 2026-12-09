@@ -92,6 +92,23 @@ internal static class TradeConfirmationHttp
         return string.Join('\n', document.GetPages().Select(page => string.Join(' ', page.GetWords().Select(word => word.Text))));
     }
 
+    /// <summary>Stores an execution of the report for the Customer with the trigger kind, without its job; an execution of
+    /// an event gets a key of its own.</summary>
+    public static async Task<Guid> StoreAsync(int tenantId, Guid customerId, string triggerKind)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var reportId = await db.Reports.AsNoTracking().Where(row => row.PublicId == ReportId).Select(row => row.Id).SingleAsync();
+        var fillId = Guid.NewGuid();
+        var parameters = JsonSerializer.Serialize(new { customerId, orderId = Guid.NewGuid(), fillId, document = "Confirmation" });
+        var execution = ReportExecution.Queue(tenantId, reportId, triggerKind, parameters, null,
+            eventKey: triggerKind == ReportTriggerKinds.Event ? $"{fillId:D}:Confirmation" : null);
+        execution.CreatedBy = "test";
+        db.ReportExecutions.Add(execution);
+        await db.SaveChangesAsync();
+        return execution.PublicId;
+    }
+
     /// <summary>Stores an execution of the report for an event, as the handlers do, without its job.</summary>
     public static async Task<Guid> StoreExecutionAsync(int tenantId, Guid customerId, Guid orderId, Guid fillId, string document)
     {
