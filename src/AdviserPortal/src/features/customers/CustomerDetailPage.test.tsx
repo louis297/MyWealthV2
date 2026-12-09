@@ -2900,3 +2900,65 @@ describe("CustomerDetailPage Automatic reports (D125)", () => {
     expect(screen.queryByRole("heading", { name: "Automatic reports" })).not.toBeInTheDocument();
   });
 });
+
+describe("CustomerDetailPage a report made by an event (D128)", () => {
+  const confirmationId = "6e1b4c83-7a2f-4d96-a5c8-0b3e9f7d1a88";
+  const tradeConfirmation = {
+    id: confirmationId,
+    code: "customer-trade-confirmation",
+    name: "Trade Confirmation",
+    function: "A confirmation of each trade the firm makes for a Customer.",
+    scope: "Customer",
+    allowedTriggers: ["event"],
+    everyCustomer: false,
+  };
+
+  beforeEach(() => {
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function serve(url: string, method: string) {
+    if (url.endsWith(`/users/customers/${customerId}`) && method === "GET") {
+      return json(customer);
+    }
+    if (url.endsWith(`/users/customers/${customerId}/automatic-reports`) && method === "GET") {
+      return json([{ reportId: confirmationId, reportName: "Trade Confirmation", enabled: true, chosen: true }]);
+    }
+    if (url.includes("/api/accounts") && method === "GET") {
+      return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+    }
+    if (url.includes("/reports/executions") && method === "GET") {
+      return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+    }
+    if (url.includes("/reports/schedules") && method === "GET") {
+      return json([]);
+    }
+    if (url.includes("/api/reports") && method === "GET") {
+      return json([customerTransactions, tradeConfirmation]);
+    }
+    return new Response("", { status: 404 });
+  }
+
+  it("leaves the report off the Reports list and the report select of History", async () => {
+    renderReports(user(), serve);
+
+    const reports = await screen.findByRole("table", { name: "Reports" });
+    expect(within(reports).getByText("Customer Transactions")).toBeInTheDocument();
+    expect(within(reports).queryByText("Trade Confirmation")).not.toBeInTheDocument();
+    openSelect(screen.getByRole("combobox", { name: "Report" }));
+    expect(await screen.findByRole("option", { name: "Customer Transactions" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Trade Confirmation" })).not.toBeInTheDocument();
+  });
+
+  it("shows its own sentence in Automatic reports", async () => {
+    renderReports(user(), serve);
+
+    const row = await screen.findByRole("row", { name: /Trade Confirmation/ });
+    expect(within(row).getByText("Made for this customer for each trade the firm makes for them.")).toBeInTheDocument();
+    expect(within(row).queryByText("Made for this customer when the firm makes it for its customers.")).not.toBeInTheDocument();
+  });
+});
