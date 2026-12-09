@@ -2,7 +2,10 @@ using MediatR;
 using Microsoft.Extensions.DependencyInjection;
 using Microsoft.Extensions.Hosting;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Reports;
 using MyWealthV2.Application.Reports.Commands.RetryReportBatch;
+using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
+using MyWealthV2.Application.Reports.CustomerTradeConfirmation.EventHandlers;
 using MyWealthV2.Domain.Events;
 using MyWealthV2.Infrastructure.Data;
 using MyWealthV2.Infrastructure.Identity;
@@ -27,6 +30,21 @@ public class WorkerOutboxHandlersTests
         scope.ServiceProvider.GetService<IMediator>().ShouldNotBeNull();
         scope.ServiceProvider.GetServices<INotificationHandler<UserDisabled>>().ShouldNotBeEmpty();
         scope.ServiceProvider.GetService<OutboxProcessor>().ShouldNotBeNull();
+    }
+
+    // Trade-confirmation R5: the handlers of the two events of a fill, and the generator of the report, on the worker.
+    [Test]
+    public void TheWorker_ResolvesTheHandlersOfAFill_AndTheGeneratorOfTheTradeConfirmation()
+    {
+        using var host = WorkerHost();
+        using var scope = host.Services.CreateScope();
+
+        scope.ServiceProvider.GetServices<INotificationHandler<OrderFillPosted>>().Select(handler => handler.GetType())
+            .ShouldBe([typeof(QueueTradeConfirmation)]);
+        scope.ServiceProvider.GetServices<INotificationHandler<OrderFillBroken>>().Select(handler => handler.GetType())
+            .ShouldBe([typeof(QueueTradeCancellation)]);
+        scope.ServiceProvider.GetRequiredService<IReportGeneratorRegistry>()
+            .Find(CustomerTradeConfirmationReportRequests.ReportCode).ShouldBeOfType<CustomerTradeConfirmationReportGenerator>();
     }
 
     [Test]
