@@ -21,6 +21,23 @@ public static class CustomerPerformancePdf
     public static byte[] Render(CustomerPerformanceContent content)
     {
         ArgumentNullException.ThrowIfNull(content);
+        return Render(content.Title, content.Header, content.Sections, content.CustomerName, content.FooterTitle, content.FooterStatus);
+    }
+
+    /// <summary>
+    /// The layout of a report in the blocks of the Performance Report: the title, the header in two columns, the numbered
+    /// sections, and a footer on every page with <paramref name="footerName"/>, <paramref name="footerTitle"/>, the page
+    /// count and <paramref name="footerStatus"/>, when there is one. The Funds Under Management Report shares it
+    /// (funds-under-management-report §4.11).
+    /// </summary>
+    internal static byte[] Render(
+        string title,
+        IReadOnlyList<string> header,
+        IReadOnlyList<PerformanceSection> sections,
+        string footerName,
+        string footerTitle,
+        string? footerStatus)
+    {
         QuestPDF.Settings.License = LicenseType.Community;
 
         return Document.Create(container =>
@@ -33,10 +50,10 @@ public static class CustomerPerformancePdf
                 page.Content().Column(column =>
                 {
                     column.Spacing(3);
-                    column.Item().Text(content.Title).Bold().FontSize(16);
-                    Header(column, content.Header);
+                    column.Item().Text(title).Bold().FontSize(16);
+                    Header(column, header);
 
-                    foreach (var section in content.Sections)
+                    foreach (var section in sections)
                     {
                         column.Item().PaddingTop(10).Text(section.Title).Bold().FontSize(12);
                         Section(column, section);
@@ -44,15 +61,15 @@ public static class CustomerPerformancePdf
                 });
                 page.Footer().PaddingTop(4).Row(row =>
                 {
-                    row.RelativeItem().Text(content.CustomerName);
-                    row.RelativeItem().AlignCenter().Text(content.FooterTitle);
+                    row.RelativeItem().Text(footerName);
+                    row.RelativeItem().AlignCenter().Text(footerTitle);
                     row.RelativeItem().AlignRight().Text(text =>
                     {
                         text.Span("Page ");
                         text.CurrentPageNumber();
                         text.Span(" of ");
                         text.TotalPages();
-                        if (content.FooterStatus is { } status)
+                        if (footerStatus is { } status)
                             text.Span($"   {status}").Bold();
                     });
                 });

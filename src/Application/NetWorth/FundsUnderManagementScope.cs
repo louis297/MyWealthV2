@@ -28,11 +28,13 @@ internal static class FundsUnderManagementScope
     }
 
     /// <summary>A TenantAdmin and a SystemAdmin the firm, an Adviser the Customers assigned now, a Customer their own.</summary>
-    public static IQueryable<Account> Accounts(IApplicationDbContext db, ICurrentUser currentUser, int tenantId)
-    {
-        var assignedAdviserId = AccountScope.AssignedAdviserInternalId(currentUser);
-        var selfCustomerId = AccountScope.SelfCustomerId(currentUser);
-        return
+    public static IQueryable<Account> Accounts(IApplicationDbContext db, ICurrentUser currentUser, int tenantId) =>
+        Accounts(db, tenantId, AccountScope.AssignedAdviserInternalId(currentUser), AccountScope.SelfCustomerId(currentUser));
+
+    /// <summary>The firm: every Custodial account of the Tenant (funds-under-management-report R28).</summary>
+    public static IQueryable<Account> Firm(IApplicationDbContext db, int tenantId) => Accounts(db, tenantId, null, null);
+
+    private static IQueryable<Account> Accounts(IApplicationDbContext db, int tenantId, int? assignedAdviserId, int? selfCustomerId) =>
             from account in db.Accounts.IgnoreQueryFilters()
             join customer in db.Users.IgnoreQueryFilters() on account.CustomerId equals customer.Id
             where account.TenantId == tenantId
@@ -40,5 +42,4 @@ internal static class FundsUnderManagementScope
                   && (assignedAdviserId == null || customer.AdviserId == assignedAdviserId)
                   && (selfCustomerId == null || account.CustomerId == selfCustomerId)
             select account;
-    }
 }

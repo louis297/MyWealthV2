@@ -15,6 +15,17 @@ public class FundsUnderManagementPdfTests
         return document.GetPages().Select(page => string.Join(' ', page.GetWords().Select(word => word.Text))).ToList();
     }
 
+    /// <summary>The words of the first page, the left half and then the right half: the header is set in two columns.</summary>
+    private static string Halves(byte[] pdf)
+    {
+        using var document = PdfDocument.Open(pdf);
+        var page = document.GetPage(1);
+        var words = page.GetWords().ToList();
+        var middle = page.Width / 2;
+        return string.Join(' ', words.Where(word => word.BoundingBox.Left < middle).Select(word => word.Text)) + "\n"
+               + string.Join(' ', words.Where(word => word.BoundingBox.Left >= middle).Select(word => word.Text));
+    }
+
     [Test]
     public void TheExample_HoldsTheHeader_TheSevenSectionsInOrder_AndTheirFigures()
     {
@@ -25,8 +36,9 @@ public class FundsUnderManagementPdfTests
         pdf.Take(4).ShouldBe("%PDF"u8.ToArray());
         var text = string.Join('\n', Pages(pdf));
         text.ShouldContain("Funds Under Management Report");
+        var halves = Halves(pdf);
         foreach (var line in content.Header)
-            text.ShouldContain(line);
+            halves.ShouldContain(line);
         var places = content.Sections.Select(section => text.IndexOf(section.Title, StringComparison.Ordinal)).ToList();
         places.ShouldAllBe(place => place >= 0);
         places.ShouldBeInOrder();

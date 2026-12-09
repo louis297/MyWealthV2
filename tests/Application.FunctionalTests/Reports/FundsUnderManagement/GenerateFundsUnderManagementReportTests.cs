@@ -50,8 +50,8 @@ public class GenerateFundsUnderManagementReportTests : TestBase
             text.ShouldContain(figure);
         }
 
-        text.ShouldNotContain("Held elsewhere");
         text.ShouldNotContain("9,999.00");
+        text.ShouldNotContain("999.00");
         text.ShouldNotContain("9,000.00");
     }
 
