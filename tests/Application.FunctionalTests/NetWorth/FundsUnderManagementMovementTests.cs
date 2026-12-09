@@ -1,4 +1,8 @@
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Application.NetWorth;
+using MyWealthV2.Domain.Enums;
+using MyWealthV2.Infrastructure.Data;
 using static MyWealthV2.Application.FunctionalTests.Performance.CustomerPerformanceDb;
 
 namespace MyWealthV2.Application.FunctionalTests.NetWorth;
@@ -54,6 +58,63 @@ public class FundsUnderManagementMovementTests : TestBase
         {
             (row.StartTotal + row.MoneyIn - row.MoneyOut + row.Internal + row.GainBeforeAdvisoryFees - row.AdvisoryFees).ShouldBe(row.EndTotal);
         }
+    }
+
+    [Test]
+    public async Task EachAdviser_HasTheMovementOfTheirCustomers_AndTheirPaymentsAndFeesAddUpToTheFirms()
+    {
+        var world = await MovementWorld.CreateAsync();
+        var cleo = await TestApp.CreatePersonAsync(UserRole.Adviser, "Cleo Adviser", "cleo@north.example", "Password1!", world.Tenant.Id);
+        var later = await TestApp.CreatePersonAsync(
+            UserRole.Customer, "Cal Customer", "cal@north.example", "Password1!", world.Tenant.Id, cleo.Id);
+        await OpenCustodialAsync(world.Token, later.PublicId, "NZD", Jul(10));
+
+        var read = await MovementWorld.ReadAsync(world.Tenant.Id, Jun(15), Jul(5));
+
+        read.ByAdviser.Select(entry => (entry.AdviserId, entry.Name, entry.Start, entry.End)).ShouldBe(
+        [
+            (world.A.Adviser.PublicId, world.A.Adviser.Name, new MovementAdviserEnd(0.00m, true, 0, 0), new MovementAdviserEnd(59_961.58m, true, 1, 2)),
+            (world.Ben.PublicId, "Ben Adviser", new MovementAdviserEnd(25_000.00m, true, 1, 1), new MovementAdviserEnd(23_410.00m, true, 1, 1))
+        ]);
+        read.ByAdviser[0].Amounts.ShouldBe(new MovementAmounts(
+            63_460.00m, 5_000.00m, 58_460.00m, 0.00m, 25.11m, 47.25m, 72.36m, 0.00m, 0.00m, 1_501.58m, 1_526.69m));
+        read.ByAdviser[1].Amounts.ShouldBe(new MovementAmounts(
+            0.00m, 2_000.00m, -2_000.00m, 0.00m, 10.40m, 0.00m, 10.40m, 0.00m, 0.00m, 410.00m, 420.40m));
+        read.ByAdviser.Sum(entry => entry.Amounts.MoneyIn).ShouldBe(read.Amounts.MoneyIn);
+        read.ByAdviser.Sum(entry => entry.Amounts.MoneyOut).ShouldBe(read.Amounts.MoneyOut);
+        read.ByAdviser.Sum(entry => entry.Amounts.AdvisoryFees).ShouldBe(read.Amounts.AdvisoryFees);
+    }
+
+    [Test]
+    public async Task AReassignedCustomer_TakesTheirWholePeriodToTheAdviserOfNow()
+    {
+        var world = await MovementWorld.CreateAsync();
+        await ReassignAsync(world.CustomerB.Id, world.A.Adviser.Id);
+
+        var read = await MovementWorld.ReadAsync(world.Tenant.Id, Jun(15), Jul(5));
+
+        var entry = read.ByAdviser.ShouldHaveSingleItem();
+        entry.AdviserId.ShouldBe(world.A.Adviser.PublicId);
+        (entry.Start, entry.End).ShouldBe((new MovementAdviserEnd(25_000.00m, true, 1, 1), new MovementAdviserEnd(83_371.58m, true, 2, 3)));
+        entry.Amounts.ShouldBe(read.Amounts);
+    }
+
+    [Test]
+    public async Task TheScopeOfOneAdviser_HasNoEntryPerAdviser()
+    {
+        var world = await MovementWorld.CreateAsync();
+
+        var read = await MovementWorld.ReadAsync(world.Tenant.Id, Jun(15), Jul(5), adviserId: world.Ben.Id);
+
+        read.ByAdviser.ShouldBeEmpty();
+        (read.Start.Day.Total, read.End.Day.Total, read.Amounts.Gain).ShouldBe((25_000.00m, 23_410.00m, 410.00m));
+    }
+
+    private static async Task ReassignAsync(int customerId, int adviserId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE [Users] SET [AdviserId] = {adviserId} WHERE [Id] = {customerId}");
     }
 
     [Test]
