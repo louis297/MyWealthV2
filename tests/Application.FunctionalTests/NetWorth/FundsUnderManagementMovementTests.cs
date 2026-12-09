@@ -39,6 +39,24 @@ public class FundsUnderManagementMovementTests : TestBase
     }
 
     [Test]
+    public async Task EachCurrency_AddsUpInItsOwnCurrency_WithTheConversionExchangedOnBothRows()
+    {
+        var world = await MovementWorld.CreateAsync();
+
+        var read = await MovementWorld.ReadAsync(world.Tenant.Id, Jun(15), Jul(5));
+
+        read.Currencies.ShouldBe(
+        [
+            new MovementCurrency("NZD", 25_000.00m, 62_262.25m, 60_000.00m, 7_000.00m, -17_000.00m, 28.15m, 1_262.25m, 1_290.40m),
+            new MovementCurrency("USD", 0.00m, 12_145.76m, 2_000.00m, 0.00m, 9_860.00m, 4.24m, 285.76m, 290.00m)
+        ]);
+        foreach (var row in read.Currencies)
+        {
+            (row.StartTotal + row.MoneyIn - row.MoneyOut + row.Internal + row.GainBeforeAdvisoryFees - row.AdvisoryFees).ShouldBe(row.EndTotal);
+        }
+    }
+
+    [Test]
     public async Task AScopeOfOneCustomer_HasTheAmountsOfThePerformanceOfThatCustomer()
     {
         var world = await MovementWorld.CreateAsync();
