@@ -106,7 +106,7 @@ public class CustomerPerformance(
             day <= firstDay ? (0m, true) : (range[day.AddDays(-1)].Total, range[day.AddDays(-1)].Complete);
 
         // R10–R13: the legs of each account on its days of the period, what each is to the Customer and its value.
-        var flows = new List<ReturnFlow>();
+        var slices = new List<AccountFlowSlice>();
         foreach (var (account, span) in accounts.Zip(spans))
         {
             if (span.Stored is not { } stored)
@@ -116,21 +116,16 @@ public class CustomerPerformance(
 
             var sliceStart = start > stored.First ? start : stored.First;
             var sliceEnd = end < stored.Last ? end : stored.Last;
-            if (sliceStart > sliceEnd)
+            if (sliceStart <= sliceEnd)
             {
-                continue;
+                slices.Add(new AccountFlowSlice(account, sliceStart, sliceEnd, sliceStart == stored.First));
             }
-
-            var legs = await accountFlows.ReadAsync(account, sliceStart, sliceEnd, sliceStart == stored.First, cancellationToken);
-            var accountCurrency = account.Currency.Trim().ToUpperInvariant();
-            flows.AddRange(legs.Select(leg => leg with
-            {
-                AccountId = account.PublicId,
-                Currency = accountCurrency,
-                AccountAmount = leg.Amount,
-                Amount = FxFold.ValueOf(leg.Amount, range.LineOn(leg.Date, accountCurrency), range.DecimalPlaces)
-            }));
         }
+
+        var legs = await accountFlows.ReadForAccountsAsync(slices, cancellationToken);
+        var flows = legs
+            .Select(leg => leg with { Amount = FxFold.ValueOf(leg.AccountAmount, range.LineOn(leg.Date, leg.Currency!), range.DecimalPlaces) })
+            .ToList();
 
         flows = Internal(flows)
             .OrderBy(flow => flow.BookedAt)
