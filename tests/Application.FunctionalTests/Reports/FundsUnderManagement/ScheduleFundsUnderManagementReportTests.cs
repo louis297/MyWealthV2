@@ -34,7 +34,7 @@ public class ScheduleFundsUnderManagementReportTests : TestBase
         var list = await TenantHttp.Send(HttpMethod.Get, "/reports/schedules?scope=Tenant", tokens.AccessToken);
         list.StatusCode.ShouldBe(HttpStatusCode.OK);
         using var json = JsonDocument.Parse(await list.Content.ReadAsStringAsync());
-        var item = json.RootElement.GetProperty("items").EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == scheduleId);
+        var item = json.RootElement.EnumerateArray().Single(row => row.GetProperty("id").GetGuid() == scheduleId);
         item.GetProperty("reportId").GetGuid().ShouldBe(ReportId);
         item.GetProperty("parameters").GetRawText().ShouldBe("""{"period":"LastQuarter"}""");
         FunctionalTestSetup.WebApiServices.GetRequiredService<RecordingReportScheduler>().Recurring.Select(row => row.ScheduleId).ShouldBe([scheduleId]);
