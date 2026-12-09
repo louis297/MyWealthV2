@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2026-12-09
+updated: 2026-12-10
 ---
 
 # Docs index
@@ -14,43 +14,47 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-10 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
+| 2026-12-10 | [API design](api-design.md) | accepted | . |
+| 2026-12-10 | [Database design](database-design.md) | draft | . |
+| 2026-12-10 | [Domain model](domain-model.md) | accepted | . |
+| 2026-12-10 | [Account performance](features/account-performance.md) | accepted | features |
+| 2026-12-10 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
+| 2026-12-10 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
+| 2026-12-10 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
+| 2026-12-10 | [Customer performance](features/customer-performance.md) | accepted | features |
+| 2026-12-10 | [Customer statement](features/customer-statement.md) | accepted | features |
+| 2026-12-10 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
+| 2026-12-10 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
+| 2026-12-10 | [Net worth](features/net-worth.md) | accepted | features |
+| 2026-12-10 | [Performance report](features/performance-report.md) | accepted | features |
+| 2026-12-10 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-10 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
+| 2026-12-10 | [Reports](features/reports.md) | accepted | features |
+| 2026-12-10 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
+| 2026-12-10 | [Valuation history](features/valuation-history.md) | accepted | features |
+| 2026-12-10 | [Future plans](future-plans.md) | note | . |
+| 2026-12-10 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-10 | [Documentation](README.md) | draft | . |
+| 2026-12-10 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-09 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-09 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
-| 2026-12-09 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
-| 2026-12-09 | [API design](api-design.md) | accepted | . |
 | 2026-12-09 | [Architecture](architecture.md) | draft | . |
 | 2026-12-09 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
-| 2026-12-09 | [Database design](database-design.md) | draft | . |
-| 2026-12-09 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-09 | [A held broken trade tried again](features/broken-trade-retry.md) | accepted | features |
-| 2026-12-09 | [Customer performance](features/customer-performance.md) | accepted | features |
-| 2026-12-09 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-09 | [Customers](features/customers.md) | accepted | features |
-| 2026-12-09 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
-| 2026-12-09 | [Funds under management report](features/funds-under-management-report.md) | review | features |
 | 2026-12-09 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2026-12-09 | [Outbox](features/outbox.md) | accepted | features |
-| 2026-12-09 | [Performance report](features/performance-report.md) | accepted | features |
-| 2026-12-09 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-09 | [Report batches](features/report-batches.md) | accepted | features |
-| 2026-12-09 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
-| 2026-12-09 | [Reports](features/reports.md) | accepted | features |
-| 2026-12-09 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-09 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
 | 2026-12-09 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-09 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-09 | [Function plan](function-plan.md) | draft | . |
-| 2026-12-09 | [Future plans](future-plans.md) | note | . |
-| 2026-12-09 | [Glossary](glossary.md) | accepted | . |
-| 2026-12-09 | [Documentation](README.md) | draft | . |
-| 2026-12-09 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-08 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
 | 2026-12-08 | [Deployment](deployment.md) | accepted | . |
-| 2026-12-08 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-08 | [Cost on a past day](features/cost-on-a-past-day.md) | accepted | features |
 | 2026-12-08 | [Grouping by custody mode](features/custody-mode-grouping.md) | accepted | features |
 | 2026-12-08 | [Tenants](features/tenants.md) | accepted | features |
-| 2026-12-08 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-08 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
 | 2026-12-07 | [ADR 0008: Versioned SQL is the schema source of truth](adr/0008-schema-sql-as-source-of-truth.md) | accepted | adr |
 | 2026-12-07 | [Tax years of the demo catalog](features/demo-catalog-tax-years.md) | accepted | features |
@@ -84,8 +88,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Adjustments](features/adjustments.md) | accepted | features |
 | 2026-12-06 | [Advisory fee collection](features/advisory-fee-collection.md) | accepted | features |
 | 2026-12-06 | [Backdated entries on External accounts](features/backdated-entries.md) | accepted | features |
-| 2026-12-06 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
-| 2026-12-06 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
 | 2026-12-06 | [Buy / Sell / Stock in-out](features/buy-sell.md) | accepted | features |
 | 2026-12-06 | [Corporate actions](features/corporate-actions.md) | accepted | features |
 | 2026-12-06 | [Cross-currency trades](features/cross-currency-trades.md) | draft | features |
@@ -115,7 +117,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-05 | [Account valuation](features/account-valuation.md) | accepted | features |
 | 2026-12-05 | [Accounts](features/accounts.md) | accepted | features |
 | 2026-12-05 | [Fold of the net-worth breakdowns](features/net-worth-breakdown-fold.md) | accepted | features |
-| 2026-12-05 | [Net worth](features/net-worth.md) | accepted | features |
 | 2026-12-05 | [Known issue — EODHD does not cover NZX or Tokyo](known-issues/eodhd-nz-jp-coverage.md) | open | known-issues |
 | 2026-12-05 | [Adviser Portal interface roadmap](roadmaps/adviser-portal-interface-roadmap.md) | note | roadmaps |
 | 2026-12-05 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
@@ -143,7 +144,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-02 | [Customer Portal — Advisory fees](customer-portal/customer-portal-advisory-fees.md) | accepted | customer-portal |
 | 2026-12-02 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
 | 2026-12-02 | [Advisory fee at account closure](features/advisory-fee-at-closure.md) | accepted | features |
-| 2026-12-02 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
 | 2026-12-02 | [Receipt returns, recalls and other debit lines](features/bank-returns.md) | accepted | features |
 | 2026-12-02 | [Booking on the outside date](features/outside-date-booking.md) | accepted | features |
 | 2026-12-02 | [Rebalance through orders](features/rebalances.md) | accepted | features |

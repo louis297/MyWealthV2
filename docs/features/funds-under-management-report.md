@@ -1,10 +1,10 @@
 ---
 title: "Funds under management report"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-09
-last_updated: 2026-12-09
+last_updated: 2026-12-10
 related:
   - ../roadmaps/reports-roadmap.md
   - ../roadmaps/valuation-roadmap.md
@@ -51,7 +51,7 @@ It has two parts, in this order (roadmap P1: a report prints reads).
 
 New: route `GET /net-worth/funds-under-management/movement`; the Application service and query of §7, and a read of the legs of a set of accounts in place of one account at a time; catalog report `funds-under-management` (one row, one script); a form and a schedule form on `/reports` of the Adviser Portal; the ninth grant of the demo tenant. No table, column, permission, problem code, domain event, `TransactionType`, port, job, setting or queue. No write to the ledger. No BFF change and no simulator change.
 
-**Status is `review` (2026-12-09).** It is not a build contract. The eighteen points of §11 wait for confirmation. The docs listed in §12 are changed when it is accepted.
+**Status is `accepted` (2026-12-10).** It is a build contract and has not landed. The eighteen points of §11 were confirmed as recommended on 2026-12-10. The docs listed in §12 were changed with the acceptance, except those that change with the code.
 
 One thing the roadmap asks for was not done and is open (§11): **the report was not looked at on a page** (roadmap P9). The sections, the lines and the words of §4.11 are rules. The widths of the columns and where a page breaks are not fixed here; they are looked at with the rich seed before the slice lands (§10), and the question of a file of rows beside the PDF (Q13) is decided then.
 
@@ -581,9 +581,9 @@ No new ADR. The report follows [ADR 0017](../adr/0017-background-worker.md) as e
 | The report | Catalog code `funds-under-management`, scope `Tenant`, manual with two required dates and scheduled by a schedule period; the whole Tenant; A4 landscape, seven sections, one chart |
 | Tables, permissions, problem codes, events, ports, jobs, settings | None |
 
-### Points waiting for confirmation
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All eighteen were confirmed as recommended on 2026-12-10.
 
 1. **One spec for the read and the report** (roadmap Q15, P1). Recommended: the read has no reader but the report yet, and is judged by the lines the report prints. The read is built and tested first (§13). Alternative: the read in a spec of its own, accepted first.
 2. **A route of its own under the series** (R1; roadmap RP5 "Changes"). Recommended: `GET /net-worth/funds-under-management/movement`. The series answers days and stays a small item that two Dashboards read; the movement needs the legs of the ledger and costs more. Both BFFs proxy the prefix. Alternative: fields on the series.
@@ -604,12 +604,12 @@ Each point states the recommendation, written into the rules above, and the alte
 17. **"Tenant: {name}" in the header, no firm details** (R32). Recommended: the firm details are the lines of a document for a Customer (customer-statement R29–R32). Alternative: the firm block, so that a report handed to a board carries the address.
 18. **The rich seed gets no schedule of this report** (R45; roadmap P10). Recommended: it holds everything the report shows, and one more schedule adds a file each month to a database that nobody reads. Alternative: one schedule with `LastMonth`.
 
-Two glossary terms are new: **Movement of funds under management** and **Funds under management report**. They are in [glossary.md](../glossary.md) as "In review".
+Two glossary terms are new: **Movement of funds under management** and **Funds under management report**. They are in [glossary.md](../glossary.md).
 
 ### Found while writing
 
 - **The legs are read one account at a time today.** `AccountFlows.ReadAsync` makes about five queries for an account. The performance of a Customer calls it for two or three accounts. For a firm that would be thousands of queries, so R20 asks for a read by set, which both performance reads can then use.
-- **The glossary says "Open Custodial accounts" under "Funds under management".** That is net worth now. The series, and this read, count Custodial accounts of any status on the days they are expected (valuation-history R4, R6). Not changed here; the entry gets a sentence when this spec is accepted.
+- **The glossary says "Open Custodial accounts" under "Funds under management".** That is net worth now. The series, and this read, count Custodial accounts of any status on the days they are expected (valuation-history R4, R6). The entry gained a sentence with the acceptance (§12).
 - **An account that changed its custody mode takes its past with it.** The accounts are those that are Custodial now (R2), as in the series. An account made External has stored valuations of its Custodial days that no day of the series counts any more.
 - **The limit of a period differs between the reads**: 366 days for the series and this read, 3,660 for the two performance reads. So the Customer of §1.1 can be read for ten years and the firm for one.
 - **A Customer's performance can start later than the period asked for** (customer-performance R5), and this read does not move its start. The two agree on every amount when nothing was booked on the days the Customer's read skips, which is the usual case; their `from` can differ.
@@ -618,7 +618,7 @@ Two glossary terms are new: **Movement of funds under management** and **Funds u
 - **A deposit that was reversed is paid in and paid out** (account-performance R8), and both legs can be among the largest payments. The label of the second is "Reversal".
 - **The chart of the report and the chart of the Dashboard draw one series.** For the same days they show the same totals; the report adds the line of the contributed value.
 - **The page was not drawn** (roadmap P9). This spec fixes sections, lines and words, and takes the measures of the chart from the Performance Report.
-- **The glossary entry "Demo seed" says seven report grants**, and there are eight since the Trade Confirmation. With this spec there are nine; the entry is put right when this spec is accepted.
+- **The glossary entry "Demo seed" says seven report grants**, and there are eight since the Trade Confirmation. With this spec there are nine; the entry was put right with the acceptance (§12).
 
 Still open, not this slice:
 
@@ -634,33 +634,33 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted.
+Each doc was changed in place when this spec was accepted (2026-12-10), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
 | [reports-roadmap.md](../roadmaps/reports-roadmap.md) | §9 row 5: accepted. §8: Q10 and Q11 confirmed, with the rule ids; Q13 stays open, with what this spec decided. RP5: what the spec decided beyond its lines. §1.2: the row of the reads that RP5, RP6 and RP10 start with |
 | [reports.md](reports.md) | Intro: a ninth report. §6 and §6.1: the script, the seeded code and PublicId, triggers `manual` and `scheduled`, nine demo grants. §7.1: the parameters `{ from, to }` and, on a schedule, `{ period }`. A new §9.2g "Funds Under Management Report" that points here. §10: the form on `/reports`. §12 "First reports" and "Triggers in phase". History row |
 | [report-schedule-period.md](report-schedule-period.md) | R16: the Funds Under Management Report takes `period` by this spec. History row |
-| [valuation-history.md](valuation-history.md) | §2 Out and "Still open": the movement of the series is this spec; the history of assignments stays open. R12: the item of a day is also a day of the movement. §7: `FoldedDays` has a third caller. History row |
+| [valuation-history.md](valuation-history.md) | R4: the movement reads the same accounts and the same assignment. R12: the item of a day is also a day of the movement. §7: `FoldedDays` has a third caller. "Found while writing" and "Still open": the movement of the series is this spec; the history of assignments stays open. History row |
 | [account-performance.md](account-performance.md) | R7: to a scope of many Customers a leg has the effect it has to its Customer. §7: `AccountFlows` reads the legs of a set of accounts. History row |
-| [customer-performance.md](customer-performance.md) | R11: the rule is read for a set of accounts by this spec. §7: `FoldedDays` and `AccountFlows` as shared. "Out": the amounts of the firm are this spec; a return of the firm stays out. History row |
-| [performance-report.md](performance-report.md) | R31, R32: a second report draws a chart with these measures. History row |
+| [customer-performance.md](customer-performance.md) | R11: the rule is read for a set of accounts by this spec. §7: `FoldedDays` and `AccountFlows` as shared. §2 Out and "Still open": the amounts of the firm are this spec; a return of the firm stays out. History row |
+| [performance-report.md](performance-report.md) | R31: a second report draws a chart with these measures. History row |
 | [net-worth.md](net-worth.md) | §2 Out and §8: the route under `/net-worth/funds-under-management`. History row |
 | [bank-reconciliation.md](bank-reconciliation.md) | R22: a second report of scope `Tenant`. History row |
 | [customer-statement.md](customer-statement.md) | R32: the Funds Under Management Report prints "Tenant: {name}". History row |
-| [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | Backend prerequisites: nine seeded reports and the new PublicId. "Tenant-scoped reports": a new row D129, the form of R42 and the schedule form of R43, and its tests. D119: a schedule period for a Tenant-scoped report. History row |
+| [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | Backend prerequisites: a ninth seeded report and the new PublicId. "Tenant-scoped reports": a new row D129, the form of R42 and the schedule form of R43. D119: a schedule period for a Tenant-scoped report. Tests and "Still open". History row |
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | No change to the allow-list; a note that the movement is under the existing prefix |
-| [demo-tenant-seed.md](demo-tenant-seed.md) | R8, R12 and §10: nine report grants. History row |
-| [rich-demo-seed.md](rich-demo-seed.md) | §9: what the report of the rich-seed firm shows; no schedule. History row |
-| [deployment.md](../deployment.md) | §12: the demo seed writes nine report grants |
+| [demo-tenant-seed.md](demo-tenant-seed.md) | R8: a ninth grant. History row. With the code: the counts of §1, R12 and §10 |
+| [rich-demo-seed.md](rich-demo-seed.md) | §9, the row "Reports": what the report of the rich-seed firm shows; no schedule. History row |
+| [deployment.md](../deployment.md) | With the code. §12: the demo seed writes nine report grants |
 | [api-design.md](../api-design.md) | §6 the net-worth resource row; the movement beside the series; the reports catalog: `funds-under-management`, its parameters and its 400 cases. Change log |
 | [domain-model.md](../domain-model.md) | §8.30: the rule of an internal movement for a set of accounts; a ninth catalog row is data, not a type. Change log |
 | [database-design.md](../database-design.md) | The script; the catalog row and nine demo grants. Change log |
-| [architecture.md](../architecture.md) | None expected; checked on accept |
-| [function-plan.md](../function-plan.md) | §6: the Funds Under Management Report, the first report of the firm about itself, changed with the code |
+| [architecture.md](../architecture.md) | None. Checked on accept: the report is a folder under `src/Application/Reports` as every report is (§9), and it adds no port, job, queue or setting |
+| [function-plan.md](../function-plan.md) | With the code. §3 and §6: nine catalog reports; the Funds Under Management Report, the first report of the firm about itself, and the read it prints |
 | [future-plans.md](../future-plans.md) | §10: the first report of the firm has a spec |
 | [glossary.md](../glossary.md) | "Movement of funds under management" and "Funds under management report": accepted. "Funds under management": the accounts of the series and of the movement. "Funds under management series", "Internal movement", "External flow": point to the movement. "Demo seed": nine report grants |
-| [features/README.md](README.md), [../README.md](../README.md) | The status |
+| [features/README.md](README.md), [../README.md](../README.md) | The status; "Current work" names this spec as the open one |
 
 ---
 

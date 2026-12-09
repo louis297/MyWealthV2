@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-08
-last_updated: 2026-12-09
+last_updated: 2026-12-10
 related:
   - ../roadmaps/reports-roadmap.md
   - ../roadmaps/performance-roadmap.md
@@ -180,7 +180,7 @@ A Customer Transactions Report with the same period and the cron of the first ro
 | R13 | **Performance Report, the catalog.** `customer-performance` allows `manual` and `scheduled`. The script of §6 adds `"scheduled"`. The report gets a schedule side, so `POST /reports/schedules` for it is no longer a 404 (this changes performance-report R8). It stays one Customer per schedule, and it has no event trigger. |
 | R14 | **Performance Report, the schedule.** A schedule takes `customerId` and `period`, both required. No `period` → 400 `errors.period`, `period is required.` `from` or `to` on a schedule → 400 `errors.period`, `A schedule of this report takes period, not from and to.` After the scope check of reports R8, so that a caller who may not read the Customer gets 404 and learns nothing, a Customer with no Custodial account → 400 `errors.customerId`, with the message of performance-report R11 (`A performance report is made for a customer with an account held on the platform.`). A Customer whose accounts are not valued yet is accepted: the first run after the accounts are valued makes the first report. A request by hand is unchanged: `from` and `to`, optional (performance-report R9). |
 | R15 | **Adviser Balances Report, the schedule.** A schedule may send `period` beside `adviserId` and `includeClosedAccounts`. Each run is then the report of the end of the last day of the period, the report with `date` of valuation-history R16–R19. `period` with `includeClosedAccounts` `true` → 400 `errors.includeClosedAccounts`, with the message of valuation-history R16. `date` on a schedule stays refused: 400 `errors.date`, `A schedule names no date. Send period for the balances at the end of a period.` (this changes the message of valuation-history R20). A schedule without `period` reports the balances at the time it runs, as today. |
-| R16 | **The other reports.** `bank-reconciliation`, `customer-fif` and `customer-income-summary` do not know `period`: it is an unknown field (400 `errors.parameters`, `unknown field.`), as today. A later report that covers a period takes `period` by the rules of §4.2, §4.3 and §4.5, in its own spec. The first is the Customer statement ([customer-statement.md](customer-statement.md) R8, landed 2026-12-08). |
+| R16 | **The other reports.** `bank-reconciliation`, `customer-fif` and `customer-income-summary` do not know `period`: it is an unknown field (400 `errors.parameters`, `unknown field.`), as today. A later report that covers a period takes `period` by the rules of §4.2, §4.3 and §4.5, in its own spec. The first is the Customer statement ([customer-statement.md](customer-statement.md) R8, landed 2026-12-08). The second is the Funds Under Management Report, a Tenant-scoped report whose schedule takes `period` alone ([funds-under-management-report.md](funds-under-management-report.md) R26; accepted 2026-12-10, not landed). |
 
 ### 4.5 The run
 
@@ -521,3 +521,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | --- | --- | --- |
 | 2026-12-08 | [customer-statement.md](customer-statement.md) | R16, §2 Out: the Customer statement takes a schedule period. Accepted, not landed |
 | 2026-12-08 | [report-batches.md](report-batches.md) | R24: the failure kind. §2 Out and "Still open": one instruction for every Customer is the report batch; a refusal is shown on a batch item. Accepted, not landed |
+| 2026-12-10 | [funds-under-management-report.md](funds-under-management-report.md) | R16: the Funds Under Management Report takes a schedule period. Accepted, not landed |

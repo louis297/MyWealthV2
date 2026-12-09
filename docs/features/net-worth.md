@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-10-12
-last_updated: 2026-12-05
+last_updated: 2026-12-10
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -57,7 +57,7 @@ Two endpoints: a firm / adviser list and a single-Customer read. Both return the
 
 **Out**
 
-- Daily snapshots, historical series, “vs yesterday”. The daily stored valuations of Custodial accounts are [valuation-run.md](valuation-run.md); the series of funds under management is [valuation-history.md](valuation-history.md). Net worth of a past day with External accounts stays open
+- Daily snapshots, historical series, “vs yesterday”. The daily stored valuations of Custodial accounts are [valuation-run.md](valuation-run.md); the series of funds under management is [valuation-history.md](valuation-history.md), and its movement over a period, `GET /net-worth/funds-under-management/movement`, is [funds-under-management-report.md](funds-under-management-report.md) (accepted 2026-12-10, not landed). Net worth of a past day with External accounts stays open
 - An FX fold of the breakdowns. Closed by [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md); the fold of the top-level totals is `folded` ([valuation-history.md](valuation-history.md))
 - Live vendor prices or live FX
 - Credit / Property as selectable types
@@ -125,6 +125,8 @@ None. No script.
 | --- | --- | --- | --- | --- |
 | GET | `/net-worth` | `accounts.read` | 200 item | 401 / 403 / 404 |
 | GET | `/users/customers/{id}/net-worth` | `accounts.read` | 200 item | 401 / 403 / 404 |
+
+Two more reads sit under this prefix and take the scope of `GET /net-worth`: the funds under management series, `GET /net-worth/funds-under-management` ([valuation-history.md](valuation-history.md) R1, R3), and the movement of funds under management, `GET /net-worth/funds-under-management/movement` ([funds-under-management-report.md](funds-under-management-report.md) R1, R3; accepted 2026-12-10, not landed). Their field rules are in those specs.
 
 Optional query on the firm read: `customerId` (PublicId) to narrow to one Customer without changing route. Prefer the dedicated Customer route for the detail page.
 
@@ -238,3 +240,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [tax-year-events.md](tax-year-events.md) | R3: a second read under the Customer with the same scope |
 | 2026-12-03 | [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md) | §1, Out, story 5, R6, §8.1, §10: `folded` on each breakdown entry and each top holding; §11: the Caller row names a Customer's own read, the sort and the limit of `topHoldings`; "Still open": the limit is decided |
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | R3: a third read under the Customer with the same scope |
+| 2026-12-10 | [funds-under-management-report.md](funds-under-management-report.md) | §2 Out, §8: the movement of funds under management, a third read under `/net-worth` with the scope of this one. Accepted, not landed |

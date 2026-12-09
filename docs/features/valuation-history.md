@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-26
-last_updated: 2026-12-08
+last_updated: 2026-12-10
 related:
   - ../roadmaps/valuation-roadmap.md
   - ../future-plans.md
@@ -178,7 +178,7 @@ Subtotals, Custodial and All accounts: NZD cash 14,356.60, market value 3,915.00
 | ID | Rule |
 | --- | --- |
 | R3 | **Route.** `GET /net-worth/funds-under-management?from=&to=` → 200 with the item of R12. `from` and `to` are days (`yyyy-MM-dd`), inclusive. `to` defaults to the last final day (valuation-run R4); `from` defaults to `to` minus 89 days. Not a date → 400 `errors.From` / `errors.To`. `to` after the last final day → 400 `errors.To` (`Funds under management can be read only up to the day before yesterday.`). `from` after `to` → 400 `errors.From`. More than 366 days → 400 `errors.From` (`A series covers at most 366 days.`). There is no earliest date. |
-| R4 | **The accounts of the scope.** The Custodial accounts of the Customers in the scope now (R1), whatever the status of the Account or the Customer. An Adviser's series is the history of the Customers assigned to them now, not of the book as it was on each day: the platform keeps no history of assignments. External accounts are never counted (roadmap Q6), also not their stored closed days ([closed-day-valuations](closed-day-valuations.md) R22). |
+| R4 | **The accounts of the scope.** The Custodial accounts of the Customers in the scope now (R1), whatever the status of the Account or the Customer. An Adviser's series is the history of the Customers assigned to them now, not of the book as it was on each day: the platform keeps no history of assignments. External accounts are never counted (roadmap Q6), also not their stored closed days ([closed-day-valuations](closed-day-valuations.md) R22). The movement of funds under management reads the same accounts for the same scopes, and gives the firm one entry per Adviser by the same assignment ([funds-under-management-report.md](funds-under-management-report.md) R2, R15, R16; accepted 2026-12-10, not landed). |
 | R5 | **What a day counts.** For day `d`, the stored valuations of `d` of the accounts of R4 (valuation-run R8). Per currency, `total` is the sum of their `total`, not rounded again (it is already rounded line by line, account-valuation R15). Nothing is valued again: a stored valuation is read as it was stored, and a price or rate row inserted after it was stored changes nothing (valuation-run R10). |
 | R6 | **Expected accounts.** An account of R4 is **expected** on day `d` when `d` is on or after its first day (the UTC date of `Accounts.Created`) and, for a Closed account, on or before the UTC date of `CompletedAt` of its latest completed account closure: the days valuation-run R3 stores for it. A reopened account is expected again from its first day on, and its Closed days are stored as empty days. `accounts` on a day is the number of accounts expected on it. The performance of a Customer counts the same accounts on the same days ([customer-performance.md](customer-performance.md) R3). |
 | R7 | **Complete.** A day is **complete** when every account expected on it has a stored valuation of `d` and each of them is complete, and every currency of the day is `Folded` (R10). `incompleteAccounts` is the number of stored valuations of the day with `complete` `false`; `missingAccounts` the number of expected accounts with no stored valuation of `d` (a run failed, or has not reached the day). An incomplete day still has its totals; they leave the missing parts out. This refines the completeness of valuation-run R26, which did not exclude a Closed account after its closure (§11 point 5); R26 was reworded to match. |
@@ -196,7 +196,7 @@ Subtotals, Custodial and All accounts: NZD cash 14,356.60, market value 3,915.00
 
 | ID | Rule |
 | --- | --- |
-| R12 | **Item.** `{ reportingCurrency, from, to, days }`. A day is `{ date, currencies, total, complete, accounts, incompleteAccounts, missingAccounts }`. A currency line is `{ currency, total, status, fx, value }`: `total` in that currency (R5), `status` one of `Folded`, `NoRate`, `StaleRate`, `fx` `{ rate, date, source }` or `null`, `value` in the reporting currency or `null`. Every caller who may read the series sees every field. |
+| R12 | **Item.** `{ reportingCurrency, from, to, days }`. A day is `{ date, currencies, total, complete, accounts, incompleteAccounts, missingAccounts }`. A currency line is `{ currency, total, status, fx, value }`: `total` in that currency (R5), `status` one of `Folded`, `NoRate`, `StaleRate`, `fx` `{ rate, date, source }` or `null`, `value` in the reporting currency or `null`. Every caller who may read the series sees every field. The start, the end and each day of the movement of funds under management are this item, with fields of their own beside it ([funds-under-management-report.md](funds-under-management-report.md) R4, R18; accepted 2026-12-10, not landed). |
 | R13 | **A read only.** It writes nothing, takes no lock and takes no `Idempotency-Key`. It reads `StoredValuations`, `Accounts`, `AccountClosures` and `FxRates`, and calls no outside party. |
 
 ### 4.5 Net worth now, folded
@@ -268,7 +268,7 @@ The series reads `StoredValuations` by `(TenantId, ValuationDate)`, which the in
 
 | Kind | Name | Change |
 | --- | --- | --- |
-| Query | `GetFundsUnderManagement` (new, `src/Application/NetWorth`) | R1, R3–R13: the scope as `NetWorthReader` finds it (Custodial accounts, any status), then the service `FoldedDays` (`src/Application/Valuations`) for that set of accounts: the expected days, the grouped sums, the rates, then `FxFold.Compute` per day. The performance of a Customer reads `FoldedDays` too ([customer-performance.md](customer-performance.md) §7) |
+| Query | `GetFundsUnderManagement` (new, `src/Application/NetWorth`) | R1, R3–R13: the scope as `NetWorthReader` finds it (Custodial accounts, any status), then the service `FoldedDays` (`src/Application/Valuations`) for that set of accounts: the expected days, the grouped sums, the rates, then `FxFold.Compute` per day. The performance of a Customer reads `FoldedDays` too ([customer-performance.md](customer-performance.md) §7) | A third caller of `FoldedDays` is the movement of funds under management ([funds-under-management-report.md](funds-under-management-report.md) §7; accepted 2026-12-10, not landed) |
 | Query | `GetNetWorth`, `GetCustomerNetWorth` (existing) | The reader adds `folded` (R14, R15) with `IFxRate.GetRateDetailAsync` per currency and `ICurrencyCatalog` for the decimal places |
 | Internal | Adviser Balances binder (existing) | Binds `date` (R16, R20), with the platform's clock for the last final day; knows whether it binds a request or a schedule |
 | Internal | Adviser Balances generator (existing) | With `date`: R17–R19. Reads `StoredValuations` and `StoredValuationLines` for Custodial accounts, calls `IValueAccount.ForDayAsync` for External accounts. The row builder takes the valuation lines; the PDF model gains the past-date header, the price and status columns, and drops the cost column for such a report |
@@ -463,7 +463,7 @@ Each point was confirmed as recommended (2026-11-26) and is written into the rul
 ### Found while writing, not changed here
 
 - **valuation-run R26** counted every Custodial account of a scope whose first day is on or before the day, a Closed one after its closure too. Point 5 refines it, and R26 was reworded.
-- **The Adviser of a Customer can change, and the series follows the assignment now.** A book that grew by reassignment shows a rise in its past that no money caused. Fixing it needs a history of assignments, which no spec owns.
+- **The Adviser of a Customer can change, and the series follows the assignment now.** A book that grew by reassignment shows a rise in its past that no money caused. Fixing it needs a history of assignments, which no spec owns. The movement of funds under management follows it too, and its report prints the day the assignments were read ([funds-under-management-report.md](funds-under-management-report.md) R16, R33; accepted 2026-12-10, not landed).
 - **The reporting currency can change** ([api-design.md](../api-design.md) §7.3, `PUT /tenants/{id}`), and every folded past figure changes with it. A later fee or performance report that folds should store the currency it used. Answered for the performance of a Customer: its answer names the currency it folded into, and the PDF of the performance report is the record: it prints the currency and every rate row it used ([customer-performance.md](customer-performance.md) R9; [performance-report.md](performance-report.md) R15, R18, R25).
 - **The Adviser Balances PDF of now still counts a missing price as 0** (reports §9.2). With this spec the same report for a past date lists such a holding as not valued, so the two kinds of report treat it differently. Changing the report of now is a change to reports R14, not made here.
 - **Net worth now and the last point of the series disagree by design**: now counts Open accounts, External accounts and a missing price as 0, at today's prices; the series ends two days back and counts only stored Custodial figures. D107 and D108 sit on one page; their wording keeps them apart.
@@ -477,6 +477,7 @@ Still open, not this slice:
 - A fold in a report. The fold of the breakdowns is [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md); the Dashboard figures that show it are item UI5 of the interface roadmap
 - A cost column on the Adviser Balances Report for a past date: the figure is on the valuation line ([cost-on-a-past-day.md](cost-on-a-past-day.md)); showing it is a change to the PDF layout
 - A history of Adviser assignments and of the reporting currency
+- Why the series moved, what was paid in, paid out and earned between two days: the movement of funds under management, `GET /net-worth/funds-under-management/movement` ([funds-under-management-report.md](funds-under-management-report.md); accepted 2026-12-10, not landed)
 
 ---
 
@@ -504,3 +505,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-06 | [performance-report.md](performance-report.md) | "Found while writing": the record of the currency a performance figure used is the PDF of that report, with the rates |
 | 2026-12-06 | [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md), [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) | §2 Out and "Still open": the chart of one Customer is the tab Performance. §9, D109, C45 and C47: the charts of a Custodial account and of a Customer are drawn from the performance reads; the Customer Portal no longer reads the series |
 | 2026-12-08 | [report-schedule-period.md](report-schedule-period.md) | R16: `period` refused on a request. R20: a schedule takes a schedule period and no `date`, with the new message; the generator refuses a `date` after the last final day. §2 Out, point 8 and "Still open": the relative date. Accepted, not landed |
+| 2026-12-10 | [funds-under-management-report.md](funds-under-management-report.md) | R4, R12, §7, "Found while writing" and "Still open": the movement of funds under management reads the accounts and the days of the series, calls `FoldedDays`, and follows the assignment of now. Accepted, not landed |
