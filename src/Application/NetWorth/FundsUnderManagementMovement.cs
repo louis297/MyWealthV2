@@ -142,8 +142,50 @@ public class FundsUnderManagementMovement(
             Amounts(result.Amounts),
             Currencies(start.Day, end.Day, flows),
             byAdviser ? await ByAdviserAsync(tenant, accounts, scope, flows, opening, to, cancellationToken) : [],
-            new MovementLargestFlows([], [], 0),
-            []);
+            LargestFlows(scope, flows),
+            days.Zip(result.Days, (day, walked) => new MovementDay(day, walked.MoneyIn, walked.MoneyOut, walked.AdvisoryFee, walked.Contributed))
+                .ToList());
+    }
+
+    /// <summary>R17: the ten legs that are payments in with the greatest value, the ten out, and how many have no value.</summary>
+    private static MovementLargestFlows LargestFlows(Scope scope, IReadOnlyList<ReturnFlow> flows)
+    {
+        const int Listed = 10;
+        var byAccount = scope.Accounts.ToDictionary(account => account.Account.PublicId);
+        var payments = flows.Where(flow => flow.Effect == LegEffect.Flow).ToList();
+        var valued = payments
+            .Where(flow => flow.Amount is not null)
+            .Select(flow =>
+            {
+                var account = byAccount[flow.AccountId!.Value];
+                return new MovementFlow(
+                    flow.Date,
+                    flow.BookedAt,
+                    flow.TransactionId,
+                    flow.Type,
+                    account.Customer.PublicId,
+                    account.Customer.Name,
+                    account.Account.PublicId,
+                    account.Account.Name,
+                    account.Customer.AdviserPublicId,
+                    flow.Currency!,
+                    flow.AccountAmount,
+                    flow.Amount!.Value,
+                    flow.InstrumentId,
+                    flow.Quantity);
+            })
+            .ToList();
+        IReadOnlyList<MovementFlow> Largest(IEnumerable<MovementFlow> side) => side
+            .OrderByDescending(flow => Math.Abs(flow.Value))
+            .ThenBy(flow => flow.BookedAt)
+            .ThenBy(flow => flow.TransactionId)
+            .Take(Listed)
+            .ToList();
+
+        return new MovementLargestFlows(
+            Largest(valued.Where(flow => flow.Value > 0m)),
+            Largest(valued.Where(flow => flow.Value < 0m)),
+            payments.Count(flow => flow.Amount is null));
     }
 
     /// <summary>
@@ -251,7 +293,14 @@ public class FundsUnderManagementMovement(
         var rows = await (
                 from account in accounts.AsNoTracking()
                 join customer in db.Users.IgnoreQueryFilters() on account.CustomerId equals customer.Id
-                select new { Account = account, Customer = new ScopeCustomer(customer.Id, customer.PublicId, customer.Name, customer.AdviserId) })
+                join adviser in db.Users.IgnoreQueryFilters() on customer.AdviserId equals (int?)adviser.Id into advisers
+                from adviser in advisers.DefaultIfEmpty()
+                select new
+                {
+                    Account = account,
+                    Customer = new ScopeCustomer(
+                        customer.Id, customer.PublicId, customer.Name, customer.AdviserId, adviser == null ? null : (Guid?)adviser.PublicId)
+                })
             .ToListAsync(cancellationToken);
         var firstStored = await (
                 from row in db.StoredValuations.IgnoreQueryFilters()
@@ -273,7 +322,7 @@ public class FundsUnderManagementMovement(
             .ToList());
     }
 
-    private sealed record ScopeCustomer(int Id, Guid PublicId, string Name, int? AdviserId);
+    private sealed record ScopeCustomer(int Id, Guid PublicId, string Name, int? AdviserId, Guid? AdviserPublicId);
 
     private sealed record ScopeAccount(Account Account, ScopeCustomer Customer, DateOnly First, DateOnly? Last, DateOnly? FirstStored)
     {
