@@ -126,7 +126,7 @@ public sealed class ReportRequestsRegistry(IEnumerable<IReportRequests> requests
 
     public IBatchReportRequests? FindBatch(string code) => Find(code) as IBatchReportRequests;
 
-    public IEventReportRequests? FindEvent(string code) => null;
+    public IEventReportRequests? FindEvent(string code) => Find(code) as IEventReportRequests;
 
-    public bool HasAutomaticChoice(string code) => false;
+    public bool HasAutomaticChoice(string code) => FindBatch(code) is not null || FindEvent(code) is not null;
 }

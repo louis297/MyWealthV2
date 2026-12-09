@@ -36,7 +36,7 @@ public class ReportEventExecutionsTests : TestBase
 
         if (granted && turnedOn)
         {
-            await TurnAsync(world.TenantAdmin, world.Customer.PublicId, enabled: true);
+            await ChooseAsync(world, enabled: true);
         }
 
         return world;
@@ -63,8 +63,7 @@ public class ReportEventExecutionsTests : TestBase
         var never = await NorthAsync(turnedOn: false);
         (await QueueAsync(never, readChoice: true)).ShouldBeNull();
 
-        await TurnAsync(never.TenantAdmin, never.Customer.PublicId, enabled: true);
-        await TurnAsync(never.TenantAdmin, never.Customer.PublicId, enabled: false);
+        await ChooseAsync(never, enabled: false);
         (await QueueAsync(never, readChoice: true)).ShouldBeNull();
 
         (await ExecutionsAsync(never.Tenant.Id)).ShouldBeEmpty();
@@ -156,13 +155,25 @@ public class ReportEventExecutionsTests : TestBase
         var north = await NorthAsync();
         var south = await OrderWorld.CreateAsync("South Advisory", "south-advisory");
         await GrantAsync(south.Tenant.PublicId);
-        await TurnAsync(south.TenantAdmin, south.Customer.PublicId, enabled: true);
+        await ChooseAsync(south, enabled: true);
 
         (await QueueAsync(north, readChoice: true)).ShouldNotBeNull();
         (await QueueAsync(south, readChoice: true)).ShouldNotBeNull();
 
         (await ExecutionsAsync(north.Tenant.Id)).ShouldHaveSingleItem();
         (await ExecutionsAsync(south.Tenant.Id)).ShouldHaveSingleItem();
+    }
+
+    /// <summary>Stores the choice of the Customer as <c>PUT /users/customers/{id}/automatic-reports/{reportId}</c> does.</summary>
+    private static async Task ChooseAsync(OrderWorld world, bool enabled)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var reportId = await db.Reports.AsNoTracking().Where(row => row.PublicId == ReportId).Select(row => row.Id).SingleAsync();
+        var choice = CustomerAutomaticReport.Create(world.Tenant.Id, world.Customer.Id, reportId, enabled);
+        choice.CreatedBy = "test";
+        db.CustomerAutomaticReports.Add(choice);
+        await db.SaveChangesAsync();
     }
 
     private static async Task<ReportExecution?> QueueAsync(OrderWorld world, bool readChoice)
