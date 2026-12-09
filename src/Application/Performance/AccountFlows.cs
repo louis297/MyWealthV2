@@ -16,7 +16,19 @@ public interface IAccountFlows
     /// (R6–R11). With <paramref name="fromFirstDay"/>, a leg booked before <paramref name="from"/> counts on it (R6).
     /// </summary>
     Task<IReadOnlyList<ReturnFlow>> ReadAsync(Account account, DateOnly from, DateOnly to, bool fromFirstDay, CancellationToken cancellationToken);
+
+    /// <summary>
+    /// The legs of <see cref="ReadAsync"/> for each slice of a set of Custodial accounts of one Tenant, each with its
+    /// account (<see cref="ReturnFlow.AccountId"/>, <see cref="ReturnFlow.Currency"/>, <see cref="ReturnFlow.AccountAmount"/>),
+    /// in a number of queries that does not grow with the accounts (funds-under-management-report R20).
+    /// <see cref="ReturnFlow.Amount"/> stays in the Account's currency.
+    /// </summary>
+    Task<IReadOnlyList<ReturnFlow>> ReadForAccountsAsync(IReadOnlyList<AccountFlowSlice> slices, CancellationToken cancellationToken);
 }
+
+/// <summary>One account of a set read and its days: the legs booked from <paramref name="From"/> to
+/// <paramref name="To"/>; with <paramref name="FromFirstDay"/>, a leg booked before <paramref name="From"/> counts on it.</summary>
+public sealed record AccountFlowSlice(Account Account, DateOnly From, DateOnly To, bool FromFirstDay);
 
 /// <summary>
 /// Account-performance R6–R11: one read of the legs of the period with their Transaction, its original's type for a
@@ -125,6 +137,9 @@ public class AccountFlows(
             .Select(row => row.Flow)
             .ToList();
     }
+
+    public Task<IReadOnlyList<ReturnFlow>> ReadForAccountsAsync(IReadOnlyList<AccountFlowSlice> slices, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyList<ReturnFlow>>([]);
 
     private sealed record Header(Guid PublicId, TransactionType Type, DateTimeOffset BookedAt, int? OriginalId, AdjustmentReason? Reason);
 
