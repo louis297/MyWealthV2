@@ -172,6 +172,48 @@ public class FundsUnderManagementMovementTests : TestBase
         (read.Days[^1].Day.Total - read.Days[^1].Contributed).ShouldBe(read.Amounts.Gain);
     }
 
+    [Test]
+    public async Task TheRoute_AnswersTheWorkedExample_AndItsDaysAreTheSeriesOfTheSameDays()
+    {
+        var world = await MovementWorld.CreateAsync();
+
+        var item = await MovementHttp.GetAsync(world.Token, Jun(15), Jul(5));
+        var series = await FundsHttp.GetAsync(world.Token, FundsHttp.Range(Jun(15), Jul(5)));
+
+        (item.GetProperty("reportingCurrency").GetString(), item.GetProperty("from").GetString(), item.GetProperty("to").GetString(),
+                item.GetProperty("dayCount").GetInt32())
+            .ShouldBe(("NZD", "2026-06-15", "2026-07-05", 21));
+        var start = item.GetProperty("start");
+        (start.GetProperty("date").GetString(), start.GetProperty("total").GetDecimal(), start.GetProperty("customers").GetInt32())
+            .ShouldBe(("2026-06-14", 25_000.00m, 1));
+        var end = item.GetProperty("end");
+        var usd = end.GetProperty("currencies")[1];
+        (usd.GetProperty("currency").GetString(), usd.GetProperty("status").GetString(), usd.GetProperty("fx").GetProperty("rate").GetDecimal(),
+                usd.GetProperty("value").GetDecimal())
+            .ShouldBe(("USD", "Folded", 1.738m, 21_109.33m));
+        var amounts = item.GetProperty("amounts");
+        string[] names = ["moneyIn", "moneyOut", "netFlow", "withholdingTax", "advisoryFees", "tradeFees", "fees", "income", "foreignTax", "gain", "gainBeforeAdvisoryFees"];
+        names.Select(name => MovementHttp.Amount(amounts, name))
+            .ShouldBe([63_460.00m, 7_000.00m, 56_460.00m, 0.00m, 35.51m, 47.25m, 82.76m, 0.00m, 0.00m, 1_911.58m, 1_947.09m]);
+        item.GetProperty("currencies").EnumerateArray().Select(row => (row.GetProperty("currency").GetString(), row.GetProperty("internal").GetDecimal()))
+            .ShouldBe([("NZD", -17_000.00m), ("USD", 9_860.00m)]);
+        var entries = item.GetProperty("byAdviser");
+        entries.EnumerateArray().Select(entry => entry.GetProperty("name").GetString()).ShouldBe([world.A.Adviser.Name, "Ben Adviser"]);
+        entries[1].GetProperty("start").GetProperty("total").GetDecimal().ShouldBe(25_000.00m);
+        entries[1].GetProperty("amounts").GetProperty("gain").GetDecimal().ShouldBe(410.00m);
+        var payment = item.GetProperty("largestFlows").GetProperty("out")[1];
+        (payment.GetProperty("transactionId").GetGuid(), payment.GetProperty("type").GetString(), payment.GetProperty("accountName").GetString(),
+                payment.GetProperty("amount").GetDecimal(), payment.GetProperty("value").GetDecimal())
+            .ShouldBe((world.W1, "TransferOut", "M1", -2_000.00m, -2_000.00m));
+
+        string[] seriesFields = ["date", "currencies", "total", "complete", "accounts", "incompleteAccounts", "missingAccounts"];
+        var days = item.GetProperty("days").EnumerateArray().ToList();
+        days.Select(day => string.Join("|", seriesFields.Select(field => day.GetProperty(field).GetRawText())))
+            .ShouldBe(series.GetProperty("days").EnumerateArray().Select(day => string.Join("|", seriesFields.Select(field => day.GetProperty(field).GetRawText()))));
+        var june29 = days.Single(day => day.GetProperty("date").GetString() == "2026-06-29");
+        (june29.GetProperty("moneyOut").GetDecimal(), june29.GetProperty("contributed").GetDecimal()).ShouldBe((5_000.00m, 81_460.00m));
+    }
+
     private static (decimal, bool, int, decimal?, decimal?, decimal?, decimal?) DayOf(FundsUnderManagementMovementRead read, DateOnly date) =>
         read.Days.Single(day => day.Day.Date == date) is var day
             ? (day.Day.Total, day.Day.Complete, day.Day.Accounts, day.MoneyIn, day.MoneyOut, day.AdvisoryFees, day.Contributed)
