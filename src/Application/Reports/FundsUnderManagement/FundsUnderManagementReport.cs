@@ -2,6 +2,8 @@ using System.Globalization;
 using MyWealthV2.Application.NetWorth;
 using MyWealthV2.Application.Reports.Charts;
 using MyWealthV2.Application.Reports.CustomerPerformance;
+using MyWealthV2.Application.Valuations;
+using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Valuations;
 
 namespace MyWealthV2.Application.Reports.FundsUnderManagement;
@@ -33,7 +35,7 @@ public static class FundsUnderManagementReport
         ArgumentNullException.ThrowIfNull(snapshot);
         var report = new Report(movement, names, generatedAt, readAt);
         return new FundsUnderManagementContent(
-            Title, report.Header(), report.Sections(), report.Status, names.TenantName, movement.From, movement.To, null);
+            Title, report.Header(), report.Sections(), report.Status, names.TenantName, movement.From, movement.To, report.CheckFailure());
     }
 
     private sealed class Report(
@@ -75,11 +77,36 @@ public static class FundsUnderManagementReport
             new("1. Movement", Movement()),
             new("2. By currency", ByCurrency()),
             new("3. By adviser", ByAdviser()),
-            new("4. Largest payments in and out", []),
-            new("5. Exchange rates at the start and at the end", []),
-            new("6. What to know about these figures", []),
-            new("7. Each day", [])
+            new("4. Largest payments in and out", LargestPayments()),
+            new("5. Exchange rates at the start and at the end", Rates()),
+            new("6. What to know about these figures", WhatToKnow()),
+            new("7. Each day", EachDay())
         ];
+
+        /// <summary>
+        /// R29: the six lines of section 1 add up to the end, and the row of each currency to its end, each checked only
+        /// when every figure it needs is given. The failure names what does not add up.
+        /// </summary>
+        public string? CheckFailure()
+        {
+            var failed = new List<string>();
+            var (start, end) = (movement.Start.Day.Total, movement.End.Day.Total);
+            if (start + Amounts.MoneyIn - Amounts.MoneyOut + Amounts.GainBeforeAdvisoryFees - Amounts.AdvisoryFees is { } expected && expected != end)
+            {
+                failed.Add("the movement");
+            }
+
+            foreach (var row in movement.Currencies)
+            {
+                if (row.StartTotal + row.MoneyIn - row.MoneyOut + row.Internal + row.GainBeforeAdvisoryFees - row.AdvisoryFees is { } rowEnd
+                    && rowEnd != row.EndTotal)
+                {
+                    failed.Add($"the row of {row.Currency}");
+                }
+            }
+
+            return failed.Count == 0 ? null : $"The figures of this report do not add up: {string.Join("; ", failed)}.";
+        }
 
         /// <summary>R33 a, R34, R35.</summary>
         private List<PerformanceBlock> Movement()
@@ -244,6 +271,201 @@ public static class FundsUnderManagementReport
             ];
         }
 
+        /// <summary>R38: the two tables of the largest payments, each with its Customer, Adviser and account.</summary>
+        private List<PerformanceBlock> LargestPayments()
+        {
+            var advisers = movement.ByAdviser.ToDictionary(entry => entry.AdviserId, entry => entry.Name);
+            string[] columns = ["Date", "Customer", "Adviser", "Account", "What", "Amount", "Value"];
+            var blocks = new List<PerformanceBlock>();
+            foreach (var (title, flows) in new[] { ("Paid in", movement.LargestFlows.In), ("Paid out", movement.LargestFlows.Out) })
+            {
+                blocks.Add(new PerformanceText(title, Heading: true));
+                if (flows.Count == 0)
+                {
+                    blocks.Add(new PerformanceText("None in this period."));
+                    continue;
+                }
+
+                blocks.Add(new PerformanceTable(columns, flows
+                    .Select(flow => (IReadOnlyList<string>)
+                    [
+                        Day(flow.Date),
+                        flow.CustomerName,
+                        flow.AdviserId is { } adviserId && advisers.TryGetValue(adviserId, out var name) ? name : "",
+                        flow.AccountName,
+                        What(flow),
+                        flow.Currency == Currency ? Amount(flow.Amount) : AmountIn(flow.Amount, flow.Currency),
+                        Amount(flow.Value)
+                    ])
+                    .ToList()));
+            }
+
+            var notValued = movement.LargestFlows.NotValued;
+            if (notValued > 0)
+            {
+                blocks.Add(new PerformanceText(notValued == 1
+                    ? "1 payment of this period has no value and is not listed."
+                    : $"{Whole(notValued)} payments of this period have no value and are not listed."));
+            }
+
+            blocks.Add(new PerformanceText("The ten largest of each. Tax withheld and advisory fees are not listed."));
+            return blocks;
+        }
+
+        /// <summary>R38: what a payment is, by its Transaction's own type, and for a security flow its quantity and symbol.</summary>
+        private string What(MovementFlow flow)
+        {
+            var label = flow.Type switch
+            {
+                TransactionType.TransferIn => "Deposit",
+                TransactionType.TransferOut => "Payment",
+                TransactionType.StockIn => "Securities in",
+                TransactionType.StockOut => "Securities out",
+                TransactionType.Opening => "Opening balance",
+                TransactionType.OpeningHoldings => "Opening holdings",
+                TransactionType.CloseOut => "Close-out",
+                TransactionType.Adjustment => "Adjustment",
+                TransactionType.InternalTransfer => "Transfer",
+                TransactionType.FxConversion => "Currency exchange",
+                TransactionType.Reversal => "Reversal",
+                _ => flow.Type.ToString()
+            };
+            return flow is { InstrumentId: { } instrumentId, Quantity: { } quantity }
+                ? $"{label} {Plain(Math.Abs(quantity))} {names.InstrumentSymbols.GetValueOrDefault(instrumentId, instrumentId.ToString())}"
+                : label;
+        }
+
+        /// <summary>R39: the rate of each other currency at each end, and its value or why it has none.</summary>
+        private List<PerformanceBlock> Rates()
+        {
+            var rows = new[] { movement.Start.Day, movement.End.Day }
+                .SelectMany(day => day.Fold.Lines.Where(line => line.Currency != Currency).Select(line => (IReadOnlyList<string>)
+                [
+                    Day(day.Date),
+                    line.Currency,
+                    In(line.Total, PlacesOf(line.Currency)),
+                    line.Fx is { } fx ? Plain(fx.Rate) : "",
+                    line.Fx is { } row ? Day(row.AsOfDate) : "",
+                    line.Fx?.Source ?? "",
+                    Converted(line)
+                ]))
+                .ToList();
+            var blocks = new List<PerformanceBlock>();
+            if (rows.Count > 0)
+            {
+                blocks.Add(new PerformanceTable(["Day", "Currency", "Total", "Rate", "Rate date", "Source", "Value"], rows));
+                blocks.Add(new PerformanceText("A payment is converted at the rate of its own day."));
+            }
+            else
+            {
+                blocks.Add(new PerformanceText($"None. Every value was in {Currency}."));
+            }
+
+            blocks.Add(new PerformanceText($"Figures read at {Instant(readAt)}"));
+            return blocks;
+        }
+
+        /// <summary>R33 c, R40.</summary>
+        private List<PerformanceBlock> WhatToKnow()
+        {
+            var blocks = new List<PerformanceBlock>();
+            var ends = new[] { movement.Start.Day, movement.End.Day }.Where(day => !day.Complete).ToList();
+            if (ends.Count > 0)
+            {
+                blocks.Add(new PerformanceText("Why a figure is missing", Heading: true));
+                blocks.AddRange(ends.Select(day => new PerformanceText($"{Day(day.Date)}: {Reasons(day)}.")));
+                blocks.Add(new PerformanceText("No investment result is given for a period that starts or ends on such a day."));
+            }
+
+            var unvalued = new[] { ("paid in", Amounts.MoneyIn), ("paid out", Amounts.MoneyOut), ("advisory fees", Amounts.AdvisoryFees) }
+                .Where(line => line.Item2 is null)
+                .Select(line => line.Item1)
+                .ToList();
+            if (unvalued.Count > 0)
+            {
+                var labels = unvalued.Count == 1 ? unvalued[0] : $"{string.Join(", ", unvalued[..^1])} and {unvalued[^1]}";
+                blocks.Add(new PerformanceText($"A payment of this period could not be valued, so {labels} could not be added up."));
+            }
+
+            var runs = new List<(DateOnly First, DateOnly Last, string Reasons)>();
+            foreach (var day in movement.Days.Select(day => day.Day).Where(day => !day.Complete))
+            {
+                var reasons = Reasons(day);
+                if (runs.Count > 0 && runs[^1].Last.AddDays(1) == day.Date && runs[^1].Reasons == reasons)
+                {
+                    runs[^1] = runs[^1] with { Last = day.Date };
+                }
+                else
+                {
+                    runs.Add((day.Date, day.Date, reasons));
+                }
+            }
+
+            if (runs.Count > 0)
+            {
+                blocks.Add(new PerformanceText("Days that could not be used", Heading: true));
+                blocks.AddRange(runs.Select(run => new PerformanceText(run.First == run.Last
+                    ? $"{Day(run.First)}: {run.Reasons}."
+                    : $"{Day(run.First)} to {Day(run.Last)} ({Count(run.Last.DayNumber - run.First.DayNumber + 1, "day")}): {run.Reasons}.")));
+                blocks.Add(new PerformanceText("They change no figure of section 1; the chart marks them."));
+            }
+
+            blocks.Add(new PerformanceText("Income earned and not yet paid, and advisory fees accrued and not yet collected, are in no figure."));
+            blocks.Add(new PerformanceText(
+                "Money a customer moved between two of their own accounts, or exchanged into another currency, is not paid in or paid out."));
+            blocks.Add(new PerformanceText("This report is the platform's own record. It is not a report under a regulation, and it is not advice."));
+            return blocks;
+        }
+
+        /// <summary>R41: a row per day, the figures of the chart.</summary>
+        private List<PerformanceBlock> EachDay() =>
+        [
+            new PerformanceTable(
+                ["Date", "Funds under management", "Accounts", "Note", "Paid in", "Paid out", "Advisory fees", "Start value plus net money in"],
+                movement.Days
+                    .Select(day => (IReadOnlyList<string>)
+                    [
+                        Day(day.Day.Date),
+                        Amount(day.Day.Total),
+                        Whole(day.Day.Accounts),
+                        day.Day.Complete ? "" : "Incomplete",
+                        Amount(day.MoneyIn),
+                        Amount(day.MoneyOut),
+                        Amount(day.AdvisoryFees),
+                        Amount(day.Contributed)
+                    ])
+                    .ToList())
+        ];
+
+        /// <summary>R40: why a day is not complete, from the fields of the day.</summary>
+        private static string Reasons(FoldedDay day)
+        {
+            var reasons = new List<string>();
+            if (day.IncompleteAccounts > 0)
+            {
+                reasons.Add($"{Count(day.IncompleteAccounts, "account")} not fully valued");
+            }
+
+            if (day.MissingAccounts > 0)
+            {
+                reasons.Add($"{Count(day.MissingAccounts, "account")} not valued yet");
+            }
+
+            foreach (var line in day.Fold.Lines)
+            {
+                if (line.Status == FoldLineStatus.NoRate)
+                {
+                    reasons.Add($"{line.Currency} not converted (no exchange rate)");
+                }
+                else if (line.Status == FoldLineStatus.StaleRate)
+                {
+                    reasons.Add($"{line.Currency} not converted (exchange rate too old)");
+                }
+            }
+
+            return string.Join("; ", reasons);
+        }
+
         /// <summary>R36: the value of a line in the reporting currency, or why it has none.</summary>
         private string Converted(FoldLine line) => line.Status switch
         {
@@ -264,6 +486,10 @@ public static class FundsUnderManagementReport
 
         /// <summary>R34: the total of a day, with "incomplete" after it when the day is not complete.</summary>
         private string Total(decimal total, bool complete) => complete ? Amount(total) : $"{Amount(total)} incomplete";
+
+        /// <summary>R31: an amount in another currency, with its own decimal places and its code after it.</summary>
+        private string AmountIn(decimal? value, string currency) =>
+            value is { } amount ? $"{ReportChart.AmountText(amount, PlacesOf(currency))} {currency}" : NotAvailable;
 
         private static string In(decimal? value, int places) =>
             value is { } amount ? ReportChart.AmountText(amount, places) : NotAvailable;
