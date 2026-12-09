@@ -4,6 +4,7 @@ import { useAppSelector } from "@/app/hooks";
 import { Page, PageHeading, PageTabs } from "@/components/portal";
 import { AdviserBalancesGenerate } from "@/features/reports/AdviserBalancesGenerate";
 import { BankReconciliationGenerate } from "@/features/reports/BankReconciliationGenerate";
+import { FundsUnderManagementGenerate } from "@/features/reports/FundsUnderManagementGenerate";
 import type { QueuedReport } from "@/features/reports/QueuedRun";
 import { ReportBatchGenerate } from "@/features/reports/ReportBatchGenerate";
 import { ReportCatalog, ReportParametersUnavailable } from "@/features/reports/ReportCatalog";
@@ -77,6 +78,9 @@ export function ReportsRunTab() {
           <AdviserBalancesGenerate reportId={item.id} role={role} onQueued={onQueued} />
         ) : item.code === "bank-reconciliation" && item.scope === "Tenant" ? (
           <BankReconciliationGenerate reportId={item.id} onQueued={onQueued} />
+        ) : item.code === "funds-under-management" && item.scope === "Tenant" ? (
+          // D129: the funds under management of the firm, for a period.
+          <FundsUnderManagementGenerate key={item.id} reportId={item.id} onQueued={onQueued} />
         ) : (
           <ReportParametersUnavailable />
         );

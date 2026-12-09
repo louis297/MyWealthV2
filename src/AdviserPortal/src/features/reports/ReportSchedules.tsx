@@ -51,6 +51,9 @@ function allowsScheduled(report: ReportCatalogItem | undefined) {
 /** D119: the reports of a Customer whose schedule names a schedule period and no dates. */
 const periodReportCodes = ["customer-transactions", "customer-performance", "customer-statement"];
 
+/** D129: the reports of the firm whose schedule sends `{ period }` and no other parameter. */
+const firmPeriodReportCodes = ["funds-under-management"];
+
 /** D119, D120: the reports whose schedule sends `{ customerId, period }` and no other parameter. */
 const periodOnlyReportCodes = ["customer-performance", "customer-statement"];
 
@@ -290,9 +293,10 @@ function ScheduleForm({
   const report = reports.find((item) => item.id === reportId);
   // D122: a report for the customers who have it on is scheduled for every Customer, with its period and no Customer.
   const forEveryCustomer = editing ? editing.everyCustomer === true : report !== undefined && takesBatch(report);
-  const periodReport = forEveryCustomer || periodReportCodes.includes(report?.code ?? "");
+  const firmPeriodReport = firmPeriodReportCodes.includes(report?.code ?? "");
+  const periodReport = forEveryCustomer || firmPeriodReport || periodReportCodes.includes(report?.code ?? "");
   const bankReport = report?.code === "bank-reconciliation";
-  const periodOnlyReport = forEveryCustomer || periodOnlyReportCodes.includes(report?.code ?? "");
+  const periodOnlyReport = forEveryCustomer || firmPeriodReport || periodOnlyReportCodes.includes(report?.code ?? "");
   const balancesReport = report?.code === "adviser-balances";
   const needsAdviser = balancesReport && role === roles.tenantAdmin;
   // D119: the period of the schedule, if it names one; "At the time it runs" of the balances names none.
@@ -319,7 +323,7 @@ function ScheduleForm({
     const closedAccounts = pastBalances ? false : includeClosedAccounts;
     const sent: ReportParameters = bankReport
       ? { clientMoneyAccountId }
-      : forEveryCustomer
+      : forEveryCustomer || firmPeriodReport
         ? { period }
         : periodOnlyReport
         ? { customerId, period }
