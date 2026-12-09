@@ -1,5 +1,5 @@
 import { fireEvent, screen, waitFor, within } from "@testing-library/react";
-import { beforeEach, describe, expect, it } from "vitest";
+import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CloseAccountPage } from "@/features/accountClosures/CloseAccountPage";
 import { OrderDetailPage } from "@/features/orders/OrderDetailPage";
 import { OrdersListPage } from "@/features/orders/OrdersListPage";
@@ -282,7 +282,7 @@ describe("OrderDetailPage (orders D72, D73)", () => {
     expect(screen.getByText("Monthly top-up")).toBeInTheDocument();
     const fills = screen.getByRole("table", { name: "Fills" });
     expect(within(fills).getAllByRole("columnheader").map((cell) => cell.textContent))
-      .toEqual(["Trade date", "Quantity", "Price", "Settlement", "Contract note", "Status"]);
+      .toEqual(["Trade date", "Quantity", "Price", "Settlement", "Contract note", "Status", "Documents"]);
     const rows = within(fills).getAllByRole("row").slice(1);
     expect(within(rows[0]).getByText("Settles 25 Nov")).toBeInTheDocument();
     expect(within(rows[0]).getByText("CN-1")).toBeInTheDocument();
@@ -350,6 +350,94 @@ describe("OrderDetailPage (orders D72, D73)", () => {
     answer = problem(409, { code: "stale_row_version" });
     fireEvent.click(confirm);
     expect(await screen.findByText("This order has changed.")).toBeInTheDocument();
+  });
+});
+
+describe("Trade documents on the order page (adviser-portal-reports D126)", () => {
+  const routes = [{ path: "/orders/:id", element: <OrderDetailPage /> }];
+  const confirmationId = "dddddddd-0000-0000-0000-000000000001";
+  const noticeId = "dddddddd-0000-0000-0000-000000000002";
+
+  beforeEach(() => stubBrowser(`/orders/${orderId}`));
+
+  const withDocuments = (id: string, confirmation: unknown, cancellation: unknown = null) =>
+    ({ ...fill, id, documents: { confirmation, cancellation } });
+
+  function serve(item: () => unknown, retry: () => Response = () => json({ id: "dddddddd-0000-0000-0000-000000000009" }, 202)) {
+    return (request: Request) => {
+      const url = new URL(request.url);
+      if (request.method === "POST" && url.pathname.endsWith("/retry")) {
+        return retry();
+      }
+      if (url.pathname === `/api/orders/${orderId}`) {
+        return json(item());
+      }
+      if (url.pathname === `/api/accounts/${accountId}`) {
+        return json(account);
+      }
+      if (url.pathname.endsWith("/download")) {
+        return new Response(new Blob(["%PDF"]), { status: 200, headers: { "Content-Type": "application/pdf" } });
+      }
+      return undefined;
+    };
+  }
+
+  const fills = [
+    withDocuments("ffffffff-0000-0000-0000-000000000001", { executionId: confirmationId, status: "Succeeded" }, { executionId: noticeId, status: "Queued" }),
+    withDocuments("ffffffff-0000-0000-0000-000000000002", { executionId: "dddddddd-0000-0000-0000-000000000003", status: "Running" }),
+    withDocuments("ffffffff-0000-0000-0000-000000000003", { executionId: "dddddddd-0000-0000-0000-000000000004", status: "Failed" }),
+    withDocuments("ffffffff-0000-0000-0000-000000000004", null),
+  ];
+
+  it("shows the documents of each fill at each status, and nothing for a fill with neither", async () => {
+    renderFees(adviser(), routes, `/orders/${orderId}`, serve(() => order({ status: "Filled", fills })));
+
+    const table = await screen.findByRole("table", { name: "Fills" });
+    const cells = within(table).getAllByRole("row").slice(1).map((row) => within(row).getAllByRole("cell").at(-1)!);
+    expect(within(cells[0]).getByRole("button", { name: "Confirmation" })).toBeInTheDocument();
+    expect(cells[0]).toHaveTextContent("Cancellation notice: Being made");
+    expect(cells[1]).toHaveTextContent("Confirmation: Being made");
+    expect(cells[2]).toHaveTextContent("Confirmation: Could not be made");
+    expect(cells[3].textContent).toBe("");
+    // An Adviser does not have a document made again.
+    expect(screen.queryByRole("button", { name: "Make again" })).not.toBeInTheDocument();
+  });
+
+  it("downloads a document that was made", async () => {
+    const createObjectURL = vi.fn((_blob: Blob) => "blob:confirmation");
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectURL });
+    const { requests } = renderFees(adviser(), routes, `/orders/${orderId}`, serve(() => order({ status: "Filled", fills })));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Confirmation" }));
+
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalled());
+    expect(requestsTo(requests, "GET", `/reports/executions/${confirmationId}/download`)).toHaveLength(1);
+  });
+
+  it("has a TenantAdmin make a failed document again and reads the order again", async () => {
+    let retried = false;
+    const { requests } = renderFees(me, routes, `/orders/${orderId}`, serve(
+      () => order({ status: "Filled", fills: retried ? [withDocuments(fill.id, { executionId: "dddddddd-0000-0000-0000-000000000009", status: "Queued" })] : [fills[2]] }),
+      () => {
+        retried = true;
+        return json({ id: "dddddddd-0000-0000-0000-000000000009" }, 202);
+      }));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Make again" }));
+
+    expect(await screen.findByText("Confirmation: Being made")).toBeInTheDocument();
+    expect(requestsTo(requests, "POST", "/reports/executions/dddddddd-0000-0000-0000-000000000004/retry")).toHaveLength(1);
+    expect(requestsTo(requests, "GET", `/orders/${orderId}`).length).toBeGreaterThanOrEqual(2);
+  });
+
+  it("shows the sentence of a 400 at the button", async () => {
+    renderFees(me, routes, `/orders/${orderId}`, serve(
+      () => order({ status: "Filled", fills: [fills[2]] }),
+      () => problem(400, { errors: { Status: ["This trade was cancelled by the broker."] } })));
+
+    fireEvent.click(await screen.findByRole("button", { name: "Make again" }));
+
+    expect(await screen.findByText("This trade was cancelled by the broker.")).toBeInTheDocument();
   });
 });
 
@@ -449,6 +537,56 @@ describe("Transaction page of a fill (orders D74)", () => {
     expect(screen.getByText("CN-1")).toBeInTheDocument();
     expect(screen.getByRole("link", { name: "View the order" })).toHaveAttribute("href", `/orders/${orderId}`);
     expect(screen.queryByRole("button", { name: /Reverse/ })).not.toBeInTheDocument();
+  });
+});
+
+describe("Trade documents on the transaction page (adviser-portal-reports D127)", () => {
+  beforeEach(() => stubBrowser(`/transactions/${transactionId}`));
+
+  it.each([["the fill", "Buy"], ["its Reversal", "Reversal"]])("shows the line Documents on %s", async (_, type) => {
+    renderFees(me, [{ path: "/transactions/:id", element: <TransactionDetailPage /> }], `/transactions/${transactionId}`, (request) =>
+      new URL(request.url).pathname === `/api/transactions/${transactionId}`
+        ? json({
+          id: transactionId,
+          tenantId: account.tenantId,
+          type,
+          source: { kind: "OrderFill", id: orderId },
+          cash: [],
+          bookedAt: "2026-11-23T02:13:00Z",
+          rowVersion: "AAAA",
+          security: [],
+          execution: {
+            orderId, fillId: fill.id, price: 100.12, tradeDate: "2026-11-23", settlementDate: "2026-11-25", brokerReference: "CN-1",
+            settledAt: null, brokenAt: "2026-11-24T01:00:00Z",
+            documents: {
+              confirmation: { executionId: "dddddddd-0000-0000-0000-000000000001", status: "Succeeded" },
+              cancellation: { executionId: "dddddddd-0000-0000-0000-000000000002", status: "Failed" },
+            },
+          },
+        })
+        : undefined);
+
+    expect(await screen.findByText("Documents")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Confirmation" })).toBeInTheDocument();
+    expect(screen.getByText("Cancellation notice: Could not be made")).toBeInTheDocument();
+    expect(screen.getByRole("button", { name: "Make again" })).toBeInTheDocument();
+  });
+
+  it("shows no line Documents when the fill has neither", async () => {
+    renderFees(me, [{ path: "/transactions/:id", element: <TransactionDetailPage /> }], `/transactions/${transactionId}`, (request) =>
+      new URL(request.url).pathname === `/api/transactions/${transactionId}`
+        ? json({
+          id: transactionId, tenantId: account.tenantId, type: "Buy", source: { kind: "OrderFill", id: orderId }, cash: [],
+          bookedAt: "2026-11-23T02:13:00Z", rowVersion: "AAAA", security: [],
+          execution: {
+            orderId, fillId: fill.id, price: 100.12, tradeDate: "2026-11-23", settlementDate: "2026-11-25", brokerReference: "CN-1",
+            settledAt: null, documents: { confirmation: null, cancellation: null },
+          },
+        })
+        : undefined);
+
+    expect(await screen.findByRole("heading", { name: "Trade" })).toBeInTheDocument();
+    expect(screen.queryByText("Documents")).not.toBeInTheDocument();
   });
 });
 
