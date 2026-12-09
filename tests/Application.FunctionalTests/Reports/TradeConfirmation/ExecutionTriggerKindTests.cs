@@ -55,13 +55,20 @@ public class ExecutionTriggerKindTests : TestBase
         var stored = await StoredAsync();
         var admin = stored.World.TenantAdmin;
 
-        (await ListAsync(admin, "?triggerKind=Event")).ShouldBe(([stored.Event], 1));
-        (await ListAsync(admin, "?triggerKind=Manual")).ShouldBe(([stored.Manual], 1));
-        (await ListAsync(admin, "?triggerKind=Scheduled")).ShouldBe(([stored.Scheduled], 1));
+        await ShouldListAsync(admin, "?triggerKind=Event", stored.Event);
+        await ShouldListAsync(admin, "?triggerKind=Manual", stored.Manual);
+        await ShouldListAsync(admin, "?triggerKind=Scheduled", stored.Scheduled);
         var (pair, total) = await ListAsync(admin, "?triggerKind=Manual,Event");
         pair.ShouldBe([stored.Event, stored.Manual], ignoreOrder: true);
         total.ShouldBe(2);
-        (await ListAsync(admin, "?triggerKind=Event&page=1&pageSize=1")).ShouldBe(([stored.Event], 1));
+        await ShouldListAsync(admin, "?triggerKind=Event&page=1&pageSize=1", stored.Event);
+    }
+
+    private static async Task ShouldListAsync(string token, string query, Guid only)
+    {
+        var (ids, total) = await ListAsync(token, query);
+        ids.ShouldBe([only]);
+        total.ShouldBe(1);
     }
 
     // R26: inside what the caller can see.
