@@ -74,7 +74,7 @@ public class TradeConfirmationSchemaTests
     }
 
     // R8: an event key if and only if the trigger kind is Event.
-    [TestCase("UPDATE [ReportExecutions] SET [EventKey] = N'k:Confirmation' WHERE [Id] = @manual;")]
+    [TestCase("UPDATE [ReportExecutions] SET [EventKey] = N'other:Confirmation' WHERE [Id] = @manual;")]
     [TestCase("UPDATE [ReportExecutions] SET [EventKey] = NULL WHERE [Id] = @event;")]
     public async Task Check_RefusesAnEventKeyThatDoesNotMatchTheTriggerKind(string statement)
     {

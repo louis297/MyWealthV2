@@ -1,3 +1,5 @@
+using MyWealthV2.Domain.Reports;
+
 namespace MyWealthV2.Domain.Entities;
 
 /// <summary>
@@ -44,8 +46,8 @@ public class ReportBatch : BaseAuditableEntity
     {
         var matches = triggerKind switch
         {
-            "Manual" => triggeredByUserId is not null && scheduleId is null,
-            "Scheduled" => scheduleId is not null && triggeredByUserId is null,
+            ReportTriggerKinds.Manual => triggeredByUserId is not null && scheduleId is null,
+            ReportTriggerKinds.Scheduled => scheduleId is not null && triggeredByUserId is null,
             _ => false
         };
         if (!matches)

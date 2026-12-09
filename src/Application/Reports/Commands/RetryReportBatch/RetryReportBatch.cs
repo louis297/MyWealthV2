@@ -62,7 +62,7 @@ public class RetryReportBatchCommandHandler(
             foreach (var row in items.Where(row => row.Execution.Status == "Failed"))
             {
                 var retry = ReportExecution.Queue(
-                    tenantId, batch.ReportId, "Manual", row.Execution.ParametersJson, personId, row.Execution.AsOf);
+                    tenantId, batch.ReportId, ReportTriggerKinds.Manual, row.Execution.ParametersJson, personId, row.Execution.AsOf);
                 db.ReportExecutions.Add(retry);
                 row.Item.Replace(retry);
             }

@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.Reports;
 using System.Globalization;
 using System.Text;
 using System.Text.Json;
@@ -69,7 +70,7 @@ public class RequestReportBatchCommandHandler(
             throw new ValidationException([new ValidationFailure("to", $"The accounts of the firm are not valued through {to} yet.")]);
         }
 
-        var batch = ReportBatch.Queue(tenantId, report.Id, "Manual", binding.SnapshotJson, personId);
+        var batch = ReportBatch.Queue(tenantId, report.Id, ReportTriggerKinds.Manual, binding.SnapshotJson, personId);
         db.ReportBatches.Add(batch);
         await db.SaveChangesAsync(cancellationToken);
         scheduler.EnqueueBatch(batch.PublicId);
