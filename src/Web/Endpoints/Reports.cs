@@ -6,6 +6,7 @@ using MyWealthV2.Application.Reports.Commands.DisableReportSchedule;
 using MyWealthV2.Application.Reports.Commands.RequestReport;
 using MyWealthV2.Application.Reports.Commands.RequestReportBatch;
 using MyWealthV2.Application.Reports.Commands.RetryReportBatch;
+using MyWealthV2.Application.Reports.Commands.RetryReportExecution;
 using MyWealthV2.Application.Reports.Commands.UpdateReportCatalog;
 using MyWealthV2.Application.Reports.Commands.UpdateReportSchedule;
 using MyWealthV2.Application.Reports.Queries.DownloadReportResult;
@@ -59,6 +60,7 @@ public class Reports : IEndpointGroup
         groupBuilder.MapGet(GetBatch, "batches/{id}").RequireAuthorization(Policies.ReportsTenantRead);
         groupBuilder.MapGet(GetBatchItems, "batches/{id}/items").RequireAuthorization(Policies.ReportsTenantRead);
         groupBuilder.MapPost(RetryBatch, "batches/{id}/retry").RequireAuthorization(Policies.ReportsTenantCreate);
+        groupBuilder.MapPost(RetryExecution, "executions/{id}/retry").RequireAuthorization(Policies.ReportsTenantCreate);
         groupBuilder.MapGet(GetExecutions, "executions").RequireAuthorization(ReadReports);
         groupBuilder.MapGet(GetExecution, "executions/{id}").RequireAuthorization(ReadReports);
         groupBuilder.MapGet(DownloadReport, "executions/{id}/download").RequireAuthorization(ReadReports);
@@ -186,6 +188,14 @@ public class Reports : IEndpointGroup
     {
         await sender.Send(new RetryReportBatchCommand(id));
         return TypedResults.Accepted((string?)null);
+    }
+
+    [EndpointSummary("Make a failed report made by an event again")]
+    [EndpointDescription("Queues a new execution with the snapshot and the event key of a failed execution of a report made by an event, triggered by the caller. The failed execution is not changed. TenantAdmin only.")]
+    public static async Task<IResult> RetryExecution(ISender sender, Guid id)
+    {
+        var executionId = await sender.Send(new RetryReportExecutionCommand(id));
+        return TypedResults.Accepted($"/reports/executions/{executionId}", new { id = executionId });
     }
 
     [EndpointSummary("List report executions")]
