@@ -56,6 +56,13 @@ public static class FundsUnderManagementBinder
         return new FundsUnderManagementBinding(from, to, JsonSerializer.Serialize(new Snapshot(from, to), Options));
     }
 
+    /// <summary>R26: the stored parameters of a schedule, <c>{ period }</c>.</summary>
+    public static string BindSchedule(JsonElement parameters) => string.Empty;
+
+    /// <summary>R26: the snapshot of a run on <paramref name="runDay"/>, with the first and the last day of its period
+    /// (report-schedule-period R4). No check by the clock.</summary>
+    public static FundsUnderManagementBinding RunSnapshot(JsonElement scheduleParameters, DateOnly runDay) => new(default, default, string.Empty);
+
     private static Input Read(JsonElement parameters)
     {
         try

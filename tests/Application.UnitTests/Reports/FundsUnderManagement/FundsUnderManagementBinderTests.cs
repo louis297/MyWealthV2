@@ -72,3 +72,56 @@ public class FundsUnderManagementBinderTests
         ShouldRefuse("""{"from":"2025-12-30","to":"2026-12-31"}""", "from", "A period covers at most 366 days.");
     }
 }
+
+/// <summary>Funds-under-management-report R26: the parameters of a schedule and the snapshot of a run.</summary>
+public class FundsUnderManagementScheduleBinderTests
+{
+    private static string BindSchedule(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return FundsUnderManagementBinder.BindSchedule(document.RootElement);
+    }
+
+    private static void ShouldRefuse(string json, string key, string message)
+    {
+        var exception = Should.Throw<ValidationException>(() => BindSchedule(json));
+        exception.Errors.Keys.ShouldBe([key]);
+        exception.Errors[key].ShouldBe([message]);
+    }
+
+    private static FundsUnderManagementBinding Run(string period, DateOnly runDay)
+    {
+        using var document = JsonDocument.Parse($$"""{"period":"{{period}}"}""");
+        return FundsUnderManagementBinder.RunSnapshot(document.RootElement, runDay);
+    }
+
+    [TestCase("LastMonth")]
+    [TestCase("LastQuarter")]
+    [TestCase("LastHalfYear")]
+    [TestCase("LastYear")]
+    public void APeriod_IsTheStoredParameters(string period) =>
+        BindSchedule($$"""{"period":"{{period}}"}""").ShouldBe($$"""{"period":"{{period}}"}""");
+
+    [Test]
+    public void ASchedule_TakesAPeriod_AndNotTwoDays()
+    {
+        ShouldRefuse("""{}""", "period", "period is required.");
+        ShouldRefuse("""{"period":"LastMonth","from":"2026-06-01"}""", "period", "A schedule of this report takes period, not from and to.");
+        ShouldRefuse("""{"to":"2026-06-30"}""", "period", "A schedule of this report takes period, not from and to.");
+        ShouldRefuse("""{"period":"Monthly"}""", "period", "period must be LastMonth, LastQuarter, LastHalfYear or LastYear.");
+        ShouldRefuse("""{"period":"LastMonth","customerId":"aaaaaaaa-bbbb-cccc-dddd-eeeeeeeeeeee"}""", "parameters", "unknown field.");
+    }
+
+    [Test]
+    public void ARun_HasTheFirstAndTheLastDayOfItsPeriod_AndALeapYearIsTaken()
+    {
+        var month = Run("LastMonth", new DateOnly(2026, 7, 3));
+        (month.From, month.To).ShouldBe((new DateOnly(2026, 6, 1), new DateOnly(2026, 6, 30)));
+        month.SnapshotJson.ShouldBe("""{"from":"2026-06-01","to":"2026-06-30"}""");
+
+        var year = Run("LastYear", new DateOnly(2025, 1, 3));
+        (year.From, year.To).ShouldBe((new DateOnly(2024, 1, 1), new DateOnly(2024, 12, 31)));
+        using var snapshot = JsonDocument.Parse(year.SnapshotJson);
+        FundsUnderManagementBinder.Bind(snapshot.RootElement, new DateOnly(2025, 1, 3)).To.ShouldBe(new DateOnly(2024, 12, 31));
+    }
+}
