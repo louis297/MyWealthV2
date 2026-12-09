@@ -4,8 +4,9 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-01
-last_updated: 2026-12-01
+last_updated: 2026-12-09
 related:
+  - trade-confirmation.md
   - ../roadmaps/ledger-replay-roadmap.md
   - ../future-plans.md
   - period-close.md
@@ -179,7 +180,7 @@ What the examples show:
 
 | ID | Rule |
 | --- | --- |
-| R16 | **No item changes.** The `break` of a fill item keeps its fields (trade-settlement R34). After a try that reversed it reads `outcome` `Reversed`, `holdReason` `null` and `reversalTransactionId`; `at` and `reason` stay those of the broker's report. After a try that left it held it reads the new `holdReason`. Who asked and when is on the Reversal, and on the ledger replay record when one is written. A try that left the fill held is seen only in the hold reason. `GET /orders?pendingFill=true` still returns an order with a `NotApplied` break. |
+| R16 | **No item changes.** The `break` of a fill item keeps its fields (trade-settlement R34). After a try that reversed it reads `outcome` `Reversed`, `holdReason` `null` and `reversalTransactionId`; `at` and `reason` stay those of the broker's report. After a try that left it held it reads the new `holdReason`. Who asked and when is on the Reversal, and on the ledger replay record when one is written. A try that left the fill held is seen only in the hold reason. `GET /orders?pendingFill=true` still returns an order with a `NotApplied` break. A try raises no domain event and makes no document: the cancellation notice of a fill is made when it is broken, and says what was known then ([trade-confirmation.md](trade-confirmation.md) R4, R23; accepted 2026-12-09, not landed). |
 | R17 | **Existing data.** No script runs. A break that was held with `PeriodClosed` before this slice can be tried like any other. No fill is tried by the deploy. |
 | R18 | **Refusals.** Every refusal of this spec is a 400 with the message of the table below under `errors.Status`, but the 409 of R5. No problem code is added. Nothing is written. A date in a message is a UTC date. |
 
@@ -438,3 +439,13 @@ Made when this spec was accepted (2026-12-01). Each doc was changed in place.
 ## 13. Suggested commits
 
 Removed when the slice landed (2026-12-01). The commits are in git.
+
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git.
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-09 | [trade-confirmation.md](trade-confirmation.md) | R16: a try raises no domain event and makes no document. Accepted, not landed |

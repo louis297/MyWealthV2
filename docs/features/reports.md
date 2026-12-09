@@ -26,6 +26,7 @@ related:
   - report-schedule-period.md
   - customer-statement.md
   - report-batches.md
+  - trade-confirmation.md
 ---
 
 # Reports
@@ -37,7 +38,7 @@ First phase ships two reports and both UI entry points:
 - **Customer Transactions Report** (`Customer` scope) — transactions in a required date range for one Customer. Surfaced on the Customer page.
 - **Adviser Balances Report** (`Book` scope) — point-in-time cash and holding lines for every account under an Adviser’s customers. Surfaced on the Adviser Portal Reports tab.
 
-Both support manual trigger and editable recurring schedules in the first phase. Event plumbing is present; concrete events are not locked.
+Both support manual trigger and editable recurring schedules. The first report made by an event is the Trade Confirmation (below).
 
 Later slices add a third and a fourth report: the **Bank Reconciliation Report** (`Tenant` scope, [bank-reconciliation.md](bank-reconciliation.md)) and the **FIF Report** (`Customer` scope, manual only, [fif-report.md](fif-report.md)), the FIF figures of one Customer for one New Zealand tax year, surfaced on the Customer page and on the Customer Portal's Reports page. A fifth, the **Tax Year Income Summary** (`Customer` scope, manual only, [income-summary.md](income-summary.md)), lists the dividends and interest of one Customer for one tax year, in NZD, with the tax taken, through the same two entry points. A sixth, the **Performance Report** (`Customer` scope, [performance-report.md](performance-report.md)), prints the returns of one Customer over a period of days, with charts, through the same two entry points. It is the first report that draws a chart.
 
@@ -46,6 +47,8 @@ A schedule may name a **schedule period** in place of dates, the last month, qua
 A seventh report, the **Customer Statement** (`Customer` scope, manual and scheduled, [customer-statement.md](customer-statement.md), landed 2026-12-08), prints what the firm held for one Customer on the platform at the end of a period and everything that happened in it, through the same two entry points. Its header prints the firm details of the Tenant.
 
 A **report batch** makes one Customer-scoped report for each Customer it is turned on for, by hand or by a schedule for every Customer, with one execution per Customer ([report-batches.md](report-batches.md); accepted 2026-12-08, landed 2026-12-09). It is the firm's instruction: a TenantAdmin makes and reads it.
+
+An eighth report, the **Trade Confirmation** (`Customer` scope, made by an event only, [trade-confirmation.md](trade-confirmation.md); accepted 2026-12-09, not landed), is a PDF of one page that the platform makes when a fill of an order is posted, for a Customer the report is turned on for, with a second document when the broker cancels the trade. Nobody asks for it. It is the first report made by a domain event (R21).
 
 **Status is `accepted`.** Implementation follows this file.
 
@@ -62,7 +65,7 @@ Policies are split by scope:
 
 Customer receives `reports.customer.read` and `reports.customer.create`, the create for requesting their own report only (R5). TenantAdmin and Adviser receive all four; TenantAdmin also holds `reports.tenant.read` / `reports.tenant.create` (R6). SystemAdmin receives none of them. Grant and revoke use `tenants.manage`.
 
-A shared request pipeline checks the coarse policy, the tenant grant, and allowed triggers, then delegates parameter and scope validation to the specific report. The frontend sends `reportId` plus a free-form `parameters` object; it never sends a class or method name. A registry maps `ReportId` to an `IReportGenerator`. Generation runs on the worker via Hangfire. Results are stored and downloadable.
+A shared request pipeline checks the coarse policy, the tenant grant, and allowed triggers, then delegates parameter and scope validation to the specific report. The frontend sends `reportId` plus a free-form `parameters` object; it never sends a class or method name. A registry maps `ReportId` to an `IReportGenerator`. Generation runs on the worker via Hangfire. Results are stored and downloadable. A report may also be made by a domain event: a handler on the worker stores the execution, and the same job generates it (R21).
 
 ---
 
@@ -80,7 +83,7 @@ A shared request pipeline checks the coarse policy, the tenant grant, and allowe
 - `ReportExecution`: one run (manual, scheduled, or event).
 - Shared pipeline: policy → grant → allowed trigger → report-specific parameter + scope checks → persist → enqueue.
 - Manual trigger and editable recurring schedules for both reports.
-- Event enqueue hook (no concrete events required to land).
+- Event enqueue hook: a handler of a domain event stores an execution with the trigger kind `Event` (R21). It is built by [trade-confirmation.md](trade-confirmation.md) (accepted 2026-12-09, not landed); until that lands, no code makes an execution from an event.
 - Worker (Hangfire). Generation re-validates scope.
 - Two first-phase reports:
   - Customer Transactions Report
@@ -102,7 +105,7 @@ A shared request pipeline checks the coarse policy, the tenant grant, and allowe
 - Live vendor prices.
 - Email delivery of results.
 - The Customer Portal pages. They are [customer-portal.md](../customer-portal/customer-portal.md); this spec owns only the routes and the Customer's policies (R5).
-- Concrete event bindings.
+- Event bindings beyond the two of the Trade Confirmation (R21).
 - Fees, invitation, or other domains.
 
 Note: the Customer's client is the Customer Portal (client `customer-portal`). There a Customer lists and downloads the Customer-scoped executions that target them and requests one for themself (R5).
@@ -117,7 +120,7 @@ Note: the Customer's client is the Customer Portal (client `customer-portal`). T
 4. As a Customer I can list and download Customer-scoped executions that target me, and request one for myself; I cannot schedule (R5).
 5. As a SystemAdmin I see every active catalog report for a tenant and enable or disable each one. A platform-inactive report is not on that list. Platform catalog configuration is the Back Office `/reports` page (`GET /reports/catalog`, `PUT /reports/{id}`). Scalar calls the same verbs.
 6. As any allowed caller I can change or disable a schedule; the next Hangfire run uses the new definition.
-7. As the system, when a registered event occurs, I can enqueue an execution for a report that allows it and that the tenant has been granted.
+7. As the system, when a registered event occurs, I can enqueue an execution for a report that allows it and that the tenant has been granted. The first event is a posted fill of an order, for the Trade Confirmation (R21).
 
 ---
 
@@ -127,14 +130,14 @@ Note: the Customer's client is the Customer Portal (client `customer-portal`). T
 | --- | --- |
 | R1 | Missing / dead Bearer → 401, never 302. Policy fail → 403. |
 | R2 | Path `{id}` and JSON `id` are PublicId. Internal ints never appear. |
-| R3 | A schedule or manual request must name a ReportId. The report must exist, be granted to the tenant, and allow the requested trigger. Otherwise 404. A report batch names a ReportId by the same rule, and the report must take a batch ([report-batches.md](report-batches.md) R4; accepted 2026-12-08, landed 2026-12-09). |
+| R3 | A schedule or manual request must name a ReportId. The report must exist, be granted to the tenant, and allow the requested trigger. Otherwise 404. A report batch names a ReportId by the same rule, and the report must take a batch ([report-batches.md](report-batches.md) R4; accepted 2026-12-08, landed 2026-12-09). A report made by an event is named by its handler; when it is not active, not granted or does not allow `event`, nothing is stored (R21). |
 | R4 | Coarse policy is required before report-specific checks: Customer-scoped mutations need `reports.customer.create`; Book-scoped mutations need `reports.book.create`. Reads follow the same split. Tenant-scoped mutations need `reports.tenant.create`. The `scope` filter of `GET /reports`, `GET /reports/schedules` and `GET /reports/executions` takes `Customer`, `Book` and `Tenant`. |
 | R5 | Customer role has `reports.customer.read` and `reports.customer.create`. A Customer may read executions targeted at self, and `POST /reports/request` succeeds only when `parameters.customerId` is the caller (else 404). `POST /reports/schedules` and the other schedule verbs stay 403 for a Customer, and so do Book-scoped and Tenant-scoped routes ([../customer-portal/customer-portal.md](../customer-portal/customer-portal.md)). |
 | R6 | TenantAdmin and Adviser have the four Customer and Book policies. Only TenantAdmin holds `reports.tenant.read` and `reports.tenant.create`: Adviser and Customer → 403 on a Tenant-scoped request, schedule or execution, and a Tenant-scoped execution is visible to every TenantAdmin of the Tenant (bank-reconciliation R22–R25). SystemAdmin has none of the `reports.*` policies and cannot call `GET /reports`, request, schedule, or download. Listing the catalog for a tenant, granting, and revoking use `tenants.manage`. |
 | R7 | Adviser on a Book-scoped report may only target self. TenantAdmin may target any Adviser in the same tenant. Cross-tenant or unknown → 404. |
 | R8 | Adviser on a Customer-scoped report may only target an assigned Customer. TenantAdmin may target any Customer in the tenant. Customer (read) only self. A TenantAdmin may also target the Customers a report is turned on for, with one instruction, by a report batch (R19). |
 | R9 | Each report declares its required parameters and performs its own scope validation after the shared pipeline. |
-| R10 | All trigger paths for a given report call the same generation service. |
+| R10 | All trigger paths for a given report call the same generation service. An execution made for an event is generated by the same job as the execution of a request (R21). |
 | R11 | A schedule change updates the Hangfire recurring job before the next fire. |
 | R12 | Only succeeded executions expose a download. |
 | R13 | Customer Transactions Report: `customerId` + `from` + `to` required; `includeClosedAccounts` defaults false; reversals marked and placed next to the original. `to` is the last day of the report. A schedule may send `period` in place of `from` and `to`, and a request may not ([report-schedule-period.md](report-schedule-period.md) R8, R11, R12; landed 2026-12-08). |
@@ -145,6 +148,7 @@ Note: the Customer's client is the Customer Portal (client `customer-portal`). T
 | R18 | `GET /reports/executions` and `GET /reports/schedules` take an optional `customerId`, the PublicId of a Customer. With it the list keeps the rows whose stored `parameters.customerId` is that id, and no other: a row of a Book-scoped or Tenant-scoped report has none and is left off. It is a filter inside what the caller can see (R5, R6, R8), applied before paging, and `totalCount` counts the filtered set. It joins `scope` and `reportId`. An id the caller cannot see (another Tenant's Customer, for an Adviser a Customer that is not assigned, for a Customer another Customer), and an id that is no Customer, give an empty list with 200: the id is a filter of a list, not a resource, so there is no 404 and no 403. A value that is not a GUID is 400. A caller that sends no `customerId` gets the list as before ([../adviser-portal/adviser-portal-page-structure.md](../adviser-portal/adviser-portal-page-structure.md), "Server part"). |
 | R19 | **Report batch.** Accepted 2026-12-08, landed 2026-12-09: [report-batches.md](report-batches.md). One instruction of a TenantAdmin (`reports.tenant.create`, `reports.tenant.read`) makes one Customer-scoped report for every Customer it applies to: `POST /reports/batches` with `{ reportId, parameters: { from, to } }`, or each run of a schedule stored with `everyCustomer` `true` and `parameters` `{ period }`. It stores one execution per Customer, each the record of a request (R10), and one item per Customer that names it; one `worker` job per batch generates them one after another. `GET /reports/batches`, `/{id}` and `/{id}/items` give the status, the counts and, for a refusal, the reason; `POST /reports/batches/{id}/retry` makes a new execution for each one that failed. A `Failed` execution stores a failure kind, `Refused` or `Faulted`. `customer-statement` and `customer-performance` take a batch. Rules: [report-batches.md](report-batches.md) R1–R30. |
 | R20 | **Automatic reports of a Customer.** Accepted 2026-12-08, landed 2026-12-09: [report-batches.md](report-batches.md) R31–R36. Per Customer and report that takes a batch, a choice of on or off, written by a TenantAdmin (`PUT /users/customers/{id}/automatic-reports/{reportId}`) and read in the Customer's scope (`GET /users/customers/{id}/automatic-reports`); with no choice the report is off. A batch makes a report only for a Customer it is on for when the batch starts. A request and a schedule that name the Customer do not read it. |
+| R21 | **A report made by an event.** Accepted 2026-12-09, not landed: [trade-confirmation.md](trade-confirmation.md). A report with an **event side** is made by the platform when a domain event is delivered by the outbox to its handler on the `worker`. The handler stores one execution with the trigger kind `Event`, no person, the snapshot of the document and an **event key**, when the report is active, granted to the Tenant and allows `event`, and, where its spec says so, turned on for the Customer as an automatic report (R20); otherwise it stores nothing. An event key is unique among the executions of a Tenant and a report that are not `Failed`, so an event delivered twice makes one document. `GET /reports/executions` takes an optional `triggerKind` and, without it, leaves an execution made by an event off; `GET /reports/executions/{id}` and the download do not look at the trigger kind. `POST /reports/executions/{id}/retry` (`reports.tenant.create`) makes a `Failed` execution of an event again, as a new execution with the same key. The first report is `customer-trade-confirmation`, whose events are a posted and a broken fill of an order; it has no request, no schedule and no batch. Rules: [trade-confirmation.md](trade-confirmation.md) R1–R29. |
 
 ---
 
@@ -155,7 +159,7 @@ Note: the Customer's client is the Customer Portal (client `customer-portal`). T
 | Report | entity (catalog) | Platform-owned. PublicId, Code (stable), Name, Function, Scope, AllowedTriggers, IsActive. |
 | TenantReport | entity | Grant: TenantId + ReportId. Presence of the row is the tenant configuration. |
 | ReportSchedule | entity | Recurring definition. References ReportId. Stores the parameter set the report requires (e.g. customerId or adviserId). |
-| ReportExecution | entity | One run. References ReportId (and optionally ScheduleId). TriggerKind, Status, result reference. |
+| ReportExecution | entity | One run. References ReportId (and optionally ScheduleId). TriggerKind, Status, result reference. One made for an event has the trigger kind `Event` and an event key ([trade-confirmation.md](trade-confirmation.md) R7, R8; accepted 2026-12-09, not landed). |
 | ReportBatch, ReportBatchItem | entity | One instruction for many Customers, and the execution made for each ([report-batches.md](report-batches.md) §5; accepted 2026-12-08, landed 2026-12-09). |
 | CustomerAutomaticReport | entity | Whether a report is on or off for a Customer ([report-batches.md](report-batches.md) R31; accepted 2026-12-08, landed 2026-12-09). |
 
@@ -171,7 +175,7 @@ Invariants:
 
 Domain events:
 
-- Open. Enqueue hook only in this slice.
+- None raised by this slice. The first events a report reads are `OrderFillPosted` and `OrderFillBroken`, raised by the order aggregate ([trade-confirmation.md](trade-confirmation.md) R4; accepted 2026-12-09, not landed).
 
 Update [domain-model.md](../domain-model.md) when accepted.
 
@@ -186,12 +190,13 @@ Update [domain-model.md](../domain-model.md) when accepted.
 | ReportSchedules | add | ReportId, TenantId, ParametersJson (max 8 KB), IsActive, Cron. RowVersion + audit |
 | ReportExecutions | add | ReportId, ScheduleId (nullable), TenantId, TriggerKind, Status, ParametersJson, AsOf (nullable), TriggeredByUserId, ResultStorageKey, ErrorMessage. RowVersion + audit |
 | ReportBatches, ReportBatchItems, CustomerAutomaticReports | add | [report-batches.md](report-batches.md) §6, one script (accepted 2026-12-08, landed 2026-12-09). It also adds `ReportSchedules.EveryCustomer` and `ReportExecutions.FailureKind` |
+| ReportExecutions | alter | `EventKey nvarchar(100) NULL`: set if and only if `TriggerKind` is `Event`; unique per Tenant and report among rows that are not `Failed` ([trade-confirmation.md](trade-confirmation.md) §6, one script; accepted 2026-12-09, not landed) |
 
 Script: `database/schema/0019_reports.sql`.
 
 Hangfire tables in schema `Hangfire`.
 
-Seed the two first-phase reports (by Code) in `0019_reports.sql`; `0045` adds `bank-reconciliation`, `0062` adds `customer-fif`, `0063` adds `customer-income-summary` and `0073` adds `customer-performance`. A script of [customer-statement.md](customer-statement.md) adds `customer-statement` (landed 2026-12-08). The demo tenant's grants are in §6.1. New tenants are **not** auto-granted.
+Seed the two first-phase reports (by Code) in `0019_reports.sql`; `0045` adds `bank-reconciliation`, `0062` adds `customer-fif`, `0063` adds `customer-income-summary` and `0073` adds `customer-performance`. A script of [customer-statement.md](customer-statement.md) adds `customer-statement` (landed 2026-12-08). A script of [trade-confirmation.md](trade-confirmation.md) adds `customer-trade-confirmation` (accepted 2026-12-09, not landed). The demo tenant's grants are in §6.1. New tenants are **not** auto-granted.
 
 ### 6.1 Scope and AllowedTriggers columns
 
@@ -199,8 +204,8 @@ These are ordinary `nvarchar` columns on `Reports`, not extra tables and not int
 
 - `Scope`: `"Customer"`, `"Book"` or `"Tenant"` (`CK_Reports_Scope`; `Tenant` from script `0045`). Selects which policy pair applies (`reports.customer.*`, `reports.book.*` or `reports.tenant.*`) and which parameter set the generator expects. A `Tenant` report runs across the whole Tenant.
 - `AllowedTriggers`: which of manual / scheduled / event this report accepts. Stored as a JSON array, for example `["manual","scheduled"]`. The pipeline rejects a trigger the report does not allow.
-- Seeded codes: `customer-transactions` (PublicId `8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11`, scope `Customer`), `adviser-balances` (PublicId `5a9d3c70-2e84-4b1f-8c36-7f1e0a9d5b22`, scope `Book`) `bank-reconciliation` (PublicId `3e7b9d14-6c2a-4f58-b0e1-9a4d2c7f8e33`, scope `Tenant`), `customer-fif` (PublicId `7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44`, scope `Customer`, script `0062`), `customer-income-summary` (PublicId `4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55`, scope `Customer`, script `0063`) and `customer-performance` (PublicId `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`, scope `Customer`, script `0073`). The first three allow `manual` and `scheduled`; `customer-fif` and `customer-income-summary` allow `manual` only ([fif-report.md](fif-report.md) R4, [income-summary.md](income-summary.md) R17). `customer-performance` was seeded with `manual` only; a script adds `scheduled` to a row that still reads `["manual"]` ([report-schedule-period.md](report-schedule-period.md) R13, §6; landed 2026-12-08). `customer-statement` (PublicId `9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77`, scope `Customer`) allows `manual` and `scheduled` ([customer-statement.md](customer-statement.md) R1, landed 2026-12-08).
-- Grants: `webapi --seed-demo` and `TestSeed` grant the seven reports to the demo tenant; `--seed-demo` does it in any environment, does not grant a platform-inactive report, and is idempotent on `(TenantId, ReportId)` ([demo-tenant-seed.md](demo-tenant-seed.md)). The seventh is `customer-statement` ([customer-statement.md](customer-statement.md) R37, landed 2026-12-08). Other tenants are not auto-granted.
+- Seeded codes: `customer-transactions` (PublicId `8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11`, scope `Customer`), `adviser-balances` (PublicId `5a9d3c70-2e84-4b1f-8c36-7f1e0a9d5b22`, scope `Book`) `bank-reconciliation` (PublicId `3e7b9d14-6c2a-4f58-b0e1-9a4d2c7f8e33`, scope `Tenant`), `customer-fif` (PublicId `7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44`, scope `Customer`, script `0062`), `customer-income-summary` (PublicId `4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55`, scope `Customer`, script `0063`) and `customer-performance` (PublicId `2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66`, scope `Customer`, script `0073`). The first three allow `manual` and `scheduled`; `customer-fif` and `customer-income-summary` allow `manual` only ([fif-report.md](fif-report.md) R4, [income-summary.md](income-summary.md) R17). `customer-performance` was seeded with `manual` only; a script adds `scheduled` to a row that still reads `["manual"]` ([report-schedule-period.md](report-schedule-period.md) R13, §6; landed 2026-12-08). `customer-statement` (PublicId `9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77`, scope `Customer`) allows `manual` and `scheduled` ([customer-statement.md](customer-statement.md) R1, landed 2026-12-08). `customer-trade-confirmation` (PublicId `6e1b4c83-7a2f-4d96-a5c8-0b3e9f7d1a88`, scope `Customer`) allows `event` only ([trade-confirmation.md](trade-confirmation.md) R1; accepted 2026-12-09, not landed).
+- Grants: `webapi --seed-demo` and `TestSeed` grant the seven reports to the demo tenant; `--seed-demo` does it in any environment, does not grant a platform-inactive report, and is idempotent on `(TenantId, ReportId)` ([demo-tenant-seed.md](demo-tenant-seed.md)). The seventh is `customer-statement` ([customer-statement.md](customer-statement.md) R37, landed 2026-12-08). An eighth, `customer-trade-confirmation`, is granted by the same rule ([trade-confirmation.md](trade-confirmation.md) R34; accepted 2026-12-09, not landed). Other tenants are not auto-granted.
 
 No separate lookup table in this phase.
 
@@ -250,7 +255,8 @@ Shared pipeline then report-specific strategy.
 | Command | RequestReport | execution id | Policy by report scope; grant; allows manual; report-specific params + scope; enqueue |
 | Query | GetReportExecutions | paged | Policy + caller scope |
 | Query | DownloadReportResult | file | Succeeded + same scope rules |
-| Internal | EnqueueFromEvent | — | Grant; allows event; report-specific scope |
+| Internal | `ReportEventExecutions.QueueAsync` (named `EnqueueFromEvent` here before it was built) | the execution, or none | Called by the handler of a domain event. Grant; allows `event`; the automatic report of the Customer when the handler asks for it; the event key, once ([trade-confirmation.md](trade-confirmation.md) R6, R7; accepted 2026-12-09, not landed) |
+| Command | RetryReportExecution | execution id | `reports.tenant.create`; a `Failed` execution with an event key ([trade-confirmation.md](trade-confirmation.md) R27; accepted 2026-12-09, not landed) |
 | Command | RequestReportBatch / RetryReportBatch | batch id / — | `reports.tenant.create`; [report-batches.md](report-batches.md) R1, R4–R6, R13 (accepted 2026-12-08, landed 2026-12-09) |
 | Query | GetReportBatches / GetReportBatch / GetReportBatchItems | paged / item / paged | `reports.tenant.read`; [report-batches.md](report-batches.md) R23–R25 |
 | Query / Command | GetCustomerAutomaticReports / SetCustomerAutomaticReport | list / — | [report-batches.md](report-batches.md) R32 |
@@ -279,6 +285,7 @@ Manual request and schedule create both use:
 - Tax Year Income Summary: `{ "customerId": "uuid", "taxYear": 2026 }`, with the checks of the FIF Report ([income-summary.md](income-summary.md) R18). No `asOf`
 - Performance Report: `{ "customerId": "uuid", "from": "2026-01-01", "to": "2026-03-31" }`, `from` and `to` optional days; a period that cannot be read is refused at the request ([performance-report.md](performance-report.md) R9–R11). The snapshot keeps a date only when it was sent. No `asOf`. A schedule takes `{ "customerId": "uuid", "period": "LastQuarter" }` and no date ([report-schedule-period.md](report-schedule-period.md) R14)
 - Customer Statement: `{ "customerId": "uuid", "from": "2026-04-01", "to": "2026-06-30" }`, all three required; a period that cannot be read is refused at the request. No `asOf`. A schedule takes `{ "customerId": "uuid", "period": "LastQuarter" }` and no date ([customer-statement.md](customer-statement.md) R4–R8, landed 2026-12-08)
+- Trade Confirmation: no request and no schedule; both are a 404. Its handlers store `{ "customerId": "uuid", "orderId": "uuid", "fillId": "uuid", "document": "Confirmation" }`, or `"Cancellation"`. No `asOf` ([trade-confirmation.md](trade-confirmation.md) R1, R13; accepted 2026-12-09, not landed)
 
 Schedule create adds `cron` and `isActive` beside `parameters`, not inside it, and may add `everyCustomer`, a boolean: `true` makes it a schedule for every Customer, whose `parameters` are `{ "period": "LastQuarter" }` with no `customerId`, for a TenantAdmin only. An item of `GET /reports/schedules` and of `GET /reports` carries `everyCustomer` ([report-batches.md](report-batches.md) R4, R18–R20; accepted 2026-12-08, landed 2026-12-09).
 
@@ -298,7 +305,7 @@ Code → IReportGenerator  (worker)
   GenerateAsync(execution)                  → the result
 ```
 
-A report's code lives in its own folder under `src/Application/Reports` ([../architecture.md](../architecture.md) §9), and `AddReports` registers both parts. A report without `IScheduledReportRequests` cannot be scheduled, whatever its catalog row allows: a schedule request for it is a 404 and the recurring job queues nothing. A report that takes a batch has a third part, `IBatchReportRequests`, the batch side; a batch or a schedule for every Customer of a report without it is a 404 ([report-batches.md](report-batches.md) R4, §7; accepted 2026-12-08, landed 2026-12-09).
+A report's code lives in its own folder under `src/Application/Reports` ([../architecture.md](../architecture.md) §9), and `AddReports` registers both parts. A report without `IScheduledReportRequests` cannot be scheduled, whatever its catalog row allows: a schedule request for it is a 404 and the recurring job queues nothing. A report that takes a batch has a third part, `IBatchReportRequests`, the batch side; a batch or a schedule for every Customer of a report without it is a 404 ([report-batches.md](report-batches.md) R4, §7; accepted 2026-12-08, landed 2026-12-09). A report made by an event has an **event side**, `IEventReportRequests`, and its handlers of domain events in the same folder; they run on `worker`, in the outbox job ([trade-confirmation.md](trade-confirmation.md) R5, §7; accepted 2026-12-09, not landed).
 
 Shared pipeline:
 
@@ -330,12 +337,13 @@ First phase may hard-code the two parameter forms in the Adviser Portal. A param
 | PUT | `/reports/schedules/{id}` | by report scope | 204 | 400 / 403 / 404 / 409 |
 | POST | `/reports/schedules/{id}/disable` | by report scope | 204 | 403 / 404 |
 | POST | `/reports/request` | by report scope (`*.create`) | 202 `{ "id" }` | 400 / 403 / 404 |
-| GET | `/reports/executions` | by scope of the listed reports | 200 paged list. Optional `customerId`: R18 | 400 / 401 / 403 |
+| GET | `/reports/executions` | by scope of the listed reports | 200 paged list. Optional `customerId`: R18. Optional `triggerKind`; without it no execution made by an event (R21) | 400 / 401 / 403 |
 | GET | `/reports/executions/{id}` | by that execution’s report scope | 200 | 403 / 404 |
 | GET | `/reports/executions/{id}/download` | by that execution’s report scope | 200 file | 403 / 404 / 409 |
 | POST | `/reports/batches` | `reports.tenant.create` | 202 `{ "id" }` of the batch ([report-batches.md](report-batches.md) R5, R6; accepted 2026-12-08, landed 2026-12-09) | 400 / 401 / 403 / 404 |
 | GET | `/reports/batches`, `/reports/batches/{id}`, `/reports/batches/{id}/items` | `reports.tenant.read` | 200 ([report-batches.md](report-batches.md) R23–R25) | 400 / 401 / 403 / 404 |
 | POST | `/reports/batches/{id}/retry` | `reports.tenant.create` | 202 ([report-batches.md](report-batches.md) R13) | 400 / 401 / 403 / 404 |
+| POST | `/reports/executions/{id}/retry` | `reports.tenant.create` | 202 `{ "id" }` of a new execution, for a `Failed` execution made by an event ([trade-confirmation.md](trade-confirmation.md) R27; accepted 2026-12-09, not landed) | 400 / 401 / 403 / 404 |
 
 Customer calling a Book-scoped route or a create route → 403.  
 SystemAdmin has none of the four `reports.*` policies and cannot call `GET /reports`, request, schedule, or download.
@@ -409,7 +417,7 @@ Manual request omits `cron` / `isActive`. A schedule create or update requires b
 
 `parameters` is the stored snapshot object; it has `period` when the schedule names a schedule period ([report-schedule-period.md](report-schedule-period.md) R10). `reportName` is the `Name` of the report as stored at the read, whether or not the report is still active or granted to the tenant ([names-not-ids](../fixes/names-not-ids.md) S3); the same holds for `reportName` on an execution. Active and disabled schedules are both listed. There is no DELETE. Optional `customerId` keeps the schedules whose `parameters.customerId` is that Customer, inside what the caller can see; an id the caller cannot see gives an empty list, and a value that is not a GUID is 400 (R18).
 
-`GET /reports/executions` returns `{ items, page, pageSize, totalCount }`. `page` defaults to 1. `pageSize` defaults to 20 and the maximum is 100. A `page` or `pageSize` outside 1..100 is 400. Optional `scope` is `Customer` or `Book`, the same rule as `GET /reports`. Optional `reportId` filters to one report after the caller scope filter; `totalCount` counts the filtered set. Optional `customerId` keeps the executions whose snapshot `customerId` is that Customer, after the caller scope filter and before paging; an id the caller cannot see gives an empty list, and a value that is not a GUID is 400 (R18). Sort is `created` descending, then id descending. A page past the end returns an empty `items` array and the same `totalCount`. Revoking a grant leaves the execution rows on this list.
+`GET /reports/executions` returns `{ items, page, pageSize, totalCount }`. `page` defaults to 1. `pageSize` defaults to 20 and the maximum is 100. A `page` or `pageSize` outside 1..100 is 400. Optional `scope` is `Customer` or `Book`, the same rule as `GET /reports`. Optional `reportId` filters to one report after the caller scope filter; `totalCount` counts the filtered set. Optional `customerId` keeps the executions whose snapshot `customerId` is that Customer, after the caller scope filter and before paging; an id the caller cannot see gives an empty list, and a value that is not a GUID is 400 (R18). Optional `triggerKind` is one or more of `Manual`, `Scheduled` and `Event`, comma-separated; any other value is 400 `errors.TriggerKind`. Without it the list is the executions whose trigger kind is `Manual` or `Scheduled`, so one made by an event is left off ([trade-confirmation.md](trade-confirmation.md) R26; accepted 2026-12-09, not landed). Sort is `created` descending, then id descending. A page past the end returns an empty `items` array and the same `totalCount`. Revoking a grant leaves the execution rows on this list.
 
 Each item is:
 
@@ -515,6 +523,10 @@ Scope: `Customer`, manual and scheduled. Parameters `{ customerId, from?, to? }`
 
 Accepted and landed 2026-12-08. Scope: `Customer`, manual and scheduled. Parameters `{ customerId, from, to }`, all required; a schedule sends `{ customerId, period }`. It prints what the firm held for one Customer on the platform at the end of a period and everything that happened in it: the performance of the Customer as read once, in six lines that add up, with the return in one line; the stored valuation of each Custodial account on the last day, with price, value, cost and unrealised gain; one line per cash leg between an opening and a closing balance and one per security leg, each with where it came from or went; the income with the tax taken; and each fee with what it was worked out on and a total. The generator forms no figure, and an execution whose figures do not add up is `Failed`. An External account is named and is in no figure. A4 landscape, with the firm details of the Tenant in the header and a footer on every page. A statement whose last day is incomplete is made and says so. Field rules, sections and words: [customer-statement.md](customer-statement.md) §4.
 
+### 9.2f Trade Confirmation
+
+Accepted 2026-12-09, not landed. Scope: `Customer`, made by an event only: no request, no schedule, no batch. One execution per fill of an order, made when the fill is posted, for a Customer the report is turned on for as an automatic report; its snapshot is `{ customerId, orderId, fillId, document }`. `document` `Confirmation` prints the trade as the broker reported it and the ledger booked it: the Instrument, the quantity, the price, the trade date and the settlement date, the broker reference, the gross amount, the brokerage and the net amount, each a leg of the fill's Transaction or a field of the fill; the generator forms no figure and checks that the three amounts add up. `document` `Cancellation` is the notice made when a fill that has a confirmation is broken: the trade as it was confirmed, the day the broker cancelled it and what happened to its entries. A4 portrait, one page, with the firm details of the Tenant in the header and a footer. The documents are found from the fill and its Transaction (`documents`), not in the lists of executions. Field rules, sections and words: [trade-confirmation.md](trade-confirmation.md) §4.
+
 ### 9.3 PDF
 
 - Format: PDF only.
@@ -540,6 +552,7 @@ The page contract is [../adviser-portal/adviser-portal-reports.md](../adviser-po
 - Implicit customerId = the page’s Customer.
 - Three hard-coded forms: Customer Transactions (from, to, include closed); the tax year form (a tax year; [fif-report.md](fif-report.md) R27), which serves the FIF Report and the Tax Year Income Summary ([income-summary.md](income-summary.md) R34); and the period form of the Performance Report (a named period or two dates; [performance-report.md](performance-report.md) R37). A fourth, the statement form of the Customer Statement: a named calendar period, "Last quarter" selected, or two dates, always sent as `from` and `to` ([customer-statement.md](customer-statement.md) R33, landed 2026-12-08).
 - "New schedule" offers only the reports whose `allowedTriggers` includes `"scheduled"`.
+- A report whose `allowedTriggers` has neither `"manual"` nor `"scheduled"` is in none of these lists: it is made by an event and found where its subject is shown ([trade-confirmation.md](trade-confirmation.md) R32; accepted 2026-12-09, not landed).
 
 **Reports page (`/reports`)**
 
@@ -580,21 +593,22 @@ No new ADR beyond [0017](../adr/0017-background-worker.md).
 | Generator | Registry by catalog code: `IReportRequests` (bind and scope, webapi) and `IReportGenerator` (worker) per report (§7.1). Hangfire entry point is fixed (`Execute(executionId)`) |
 | Policies | `reports.customer.read/create`, `reports.book.read/create`, `reports.tenant.read/create` |
 | Roles | Customer: `reports.customer.read` and `reports.customer.create` (request for self only, R5). TenantAdmin: all six. Adviser: the Customer and Book four. SystemAdmin: none; catalog list, grant, and revoke use `tenants.manage` |
-| First reports | Customer Transactions Report + Adviser Balances Report. Later: Bank Reconciliation Report ([bank-reconciliation.md](bank-reconciliation.md)), FIF Report ([fif-report.md](fif-report.md)), Tax Year Income Summary ([income-summary.md](income-summary.md)), Performance Report ([performance-report.md](performance-report.md)), Customer Statement ([customer-statement.md](customer-statement.md), landed 2026-12-08) |
+| First reports | Customer Transactions Report + Adviser Balances Report. Later: Bank Reconciliation Report ([bank-reconciliation.md](bank-reconciliation.md)), FIF Report ([fif-report.md](fif-report.md)), Tax Year Income Summary ([income-summary.md](income-summary.md)), Performance Report ([performance-report.md](performance-report.md)), Customer Statement ([customer-statement.md](customer-statement.md), landed 2026-12-08), Trade Confirmation ([trade-confirmation.md](trade-confirmation.md), accepted 2026-12-09, not landed) |
 | PDF | QuestPDF. No MD→PDF. No template files. A chart is SVG from the one builder `ReportChart` |
 | Result storage | Aspire-mounted volume shared by worker and webapi. `ResultStorageKey` stores relative key including file name: `{tenantPublicId}/{executionPublicId}.pdf` |
 | Parameters | JSON, max 8 KB, known fields only |
 | asOf | Server-set on Adviser Balances when the execution is created. Not a client parameter |
 | Schedules | Multiple active schedules allowed. Disable only (no hard delete). Recurring job id = Schedule.PublicId A schedule is for one Customer, or, with `everyCustomer`, for every Customer the report is turned on for ([report-batches.md](report-batches.md)) |
 | Errors | Bad parameters 400. Unknown report / not granted / out of scope 404. Policy fail 403 |
-| Triggers in phase | Manual + scheduled for the first three and, by [report-schedule-period.md](report-schedule-period.md), for the Performance Report; manual only for the FIF Report and the Tax Year Income Summary; manual and scheduled, by a schedule period, for the Customer Statement ([customer-statement.md](customer-statement.md), landed 2026-12-08); event plumbing only |
+| Triggers in phase | Manual + scheduled for the first three and, by [report-schedule-period.md](report-schedule-period.md), for the Performance Report; manual only for the FIF Report and the Tax Year Income Summary; manual and scheduled, by a schedule period, for the Customer Statement ([customer-statement.md](customer-statement.md), landed 2026-12-08); by an event only for the Trade Confirmation ([trade-confirmation.md](trade-confirmation.md), accepted 2026-12-09, not landed) |
 | Schedule period | A schedule may name `LastMonth`, `LastQuarter`, `LastHalfYear` or `LastYear` in `parameters.period`; the execution holds dates only ([report-schedule-period.md](report-schedule-period.md)) |
 | Report batch | One execution per Customer the report is turned on for, from one instruction of a TenantAdmin; off for every Customer until turned on ([report-batches.md](report-batches.md); accepted 2026-12-08, landed 2026-12-09) |
+| Report made by an event | A handler of a domain event on `worker` stores the execution: trigger kind `Event`, an event key that is unique among executions that are not `Failed`, left off the lists unless `triggerKind` asks for it, made again by a TenantAdmin when it failed ([trade-confirmation.md](trade-confirmation.md); accepted 2026-12-09, not landed) |
 | UI | Customer page section + Reports tab |
 
 Still open:
 
-- Concrete events
+- Events beyond the posted and the broken fill of the Trade Confirmation
 - Exact reversal mark in the PDF (type label vs also flag the original)
 - Hangfire Dashboard auth beyond Development
 - Overlapping runs of the same schedule (allowed for now)
@@ -633,3 +647,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-08 | [report-schedule-period.md](report-schedule-period.md) | Intro, §2, R13, R14, §6.1, §7.1, §8.1, §9.1, §9.2, §9.2d, §12: a schedule period in `parameters.period` of a schedule; the run stores the snapshot of its report; `to` of the Customer Transactions Report is its last day; the Performance Report can be scheduled; a refusal at the job stores its messages. Accepted, not landed |
 | 2026-12-08 | [customer-statement.md](customer-statement.md) | Intro, §6, §6.1, §7.1, §9.2e, §10, §12: a seventh report `customer-statement`, scope `Customer`, manual with two required dates and scheduled by a schedule period; seven demo grants; the statement form. Accepted, not landed |
 | 2026-12-08 | [report-batches.md](report-batches.md) | Intro, R3, R8, new R19 and R20, §5, §6, §7, §7.1, §8, §12: the report batch, a schedule for every Customer, the failure kind of an execution and the automatic reports of a Customer. Accepted, not landed |
+| 2026-12-09 | [trade-confirmation.md](trade-confirmation.md) | Intro, §1, §2, story 7, R3, R10, new R21, §5, §6, §6.1, §7, §7.1, §8, §8.1, new §9.2f, §10, §12: an eighth report `customer-trade-confirmation`, the first made by an event; the event side of a report, the trigger kind `Event` and the event key of an execution; `triggerKind` on the list of executions; the retry of a failed execution of an event; eight demo grants. "Still open": concrete events. Accepted, not landed |

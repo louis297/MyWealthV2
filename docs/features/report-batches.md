@@ -18,6 +18,7 @@ related:
   - account-closure.md
   - fif-report.md
   - income-summary.md
+  - trade-confirmation.md
   - ../adviser-portal/adviser-portal-reports.md
   - ../adviser-portal/adviser-portal-page-structure.md
   - ../customer-portal/customer-portal.md
@@ -134,7 +135,7 @@ What the example shows:
 - One file of all the reports of a batch, and a download of several at once.
 - A list of the Customers a batch left out, with the reason, and a list of the Customers a report is turned on for.
 - A report turned on by default, for the platform or for one Tenant, and a way to turn a report on for many Customers at once (R31, point 23). Both wait until a firm uses the platform in production.
-- The trade confirmation and any other report made by an event. Each follows the automatic reports of a Customer by its own spec (R35; roadmap RP4).
+- The trade confirmation and any other report made by an event. Each follows the automatic reports of a Customer by its own spec (R35; roadmap RP4). The trade confirmation is [trade-confirmation.md](trade-confirmation.md) (accepted 2026-12-09, not landed).
 - A Customer who turns a report on or off for themselves, and how a Customer chose to receive reports (roadmap F1).
 - More than one report of a batch generated at a time (R10, point 9).
 - The reason of a failed execution on `GET /reports/executions` and in the History of the portals (R17).
@@ -229,11 +230,11 @@ The page contract is [adviser-portal-reports.md](../adviser-portal/adviser-porta
 
 | ID | Rule |
 | --- | --- |
-| R31 | **Automatic report.** For each Customer and each report that takes a batch (R4), the Tenant keeps whether the platform makes that report for that Customer without a person asking for that Customer by name. It is **on** or **off**. A stored **choice** says which; with no choice the **default** holds, and the default is off. So no batch makes a report for a Customer until a person has turned that report on for that Customer. The default is one value in Domain. A choice outlives a change of the default: when a later decision turns a report on by default, a Customer it was turned off for stays off. |
-| R32 | **Read and written.** `GET /users/customers/{id}/automatic-reports` takes `reports.customer.read` with the scope of a Customer-scoped report (reports R8): a TenantAdmin for any Customer of the Tenant, an Adviser for an assigned Customer, a Customer for themselves; any other id → 404. It returns one item per report that is active, granted to the Tenant and takes a batch, ordered by name: `reportId`, `reportName`, `enabled` (on or off, by R31) and `chosen` (`true` when a choice is stored). `PUT /users/customers/{id}/automatic-reports/{reportId}` with `{ "enabled": true }` or `false` takes `reports.tenant.create`, so only a TenantAdmin writes it; it stores the choice and answers 204, also when the stored choice already has that value. No `enabled`, or one that is no boolean → 400 `errors.enabled`. A Customer of another Tenant or a missing one, and a report that is unknown, not active, not granted or takes no batch → 404. A choice is stored whatever the status of the Customer. Nothing removes a choice. |
+| R31 | **Automatic report.** For each Customer and each report that takes a batch (R4) or is made by an event ([trade-confirmation.md](trade-confirmation.md) R28; accepted 2026-12-09, not landed), the Tenant keeps whether the platform makes that report for that Customer without a person asking for that Customer by name. It is **on** or **off**. A stored **choice** says which; with no choice the **default** holds, and the default is off. So no batch makes a report for a Customer until a person has turned that report on for that Customer. The default is one value in Domain. A choice outlives a change of the default: when a later decision turns a report on by default, a Customer it was turned off for stays off. |
+| R32 | **Read and written.** `GET /users/customers/{id}/automatic-reports` takes `reports.customer.read` with the scope of a Customer-scoped report (reports R8): a TenantAdmin for any Customer of the Tenant, an Adviser for an assigned Customer, a Customer for themselves; any other id → 404. It returns one item per report that is active, granted to the Tenant and takes a batch or is made by an event ([trade-confirmation.md](trade-confirmation.md) R28; accepted 2026-12-09, not landed), ordered by name: `reportId`, `reportName`, `enabled` (on or off, by R31) and `chosen` (`true` when a choice is stored). `PUT /users/customers/{id}/automatic-reports/{reportId}` with `{ "enabled": true }` or `false` takes `reports.tenant.create`, so only a TenantAdmin writes it; it stores the choice and answers 204, also when the stored choice already has that value. No `enabled`, or one that is no boolean → 400 `errors.enabled`. A Customer of another Tenant or a missing one, and a report that is unknown, not active, not granted, or neither takes a batch nor is made by an event → 404. A choice is stored whatever the status of the Customer. Nothing removes a choice. |
 | R33 | **When it counts.** A choice is read when a batch starts (R7, R9). Turning a report on adds the Customer to no batch that has started, and turning it off removes them from none and stops no execution. It changes nothing that a person asks for by name: a request for one Customer and a schedule for one Customer do not read it (R2). Revoking the grant of the report leaves the choices as they are, as it leaves the schedules. |
-| R34 | **Adviser Portal, the Customer page.** The Reports tab of a Customer gains a section "Automatic reports", after Reports and before Schedules, from the read of R32, shown when it has at least one item: one row per report with its name, "Made for this customer when the firm makes it for its customers.", and a switch with the label "On" or "Off". A TenantAdmin changes the switch, which sends the PUT; a failure is shown at the row and the switch goes back. For an Adviser the switch is shown and cannot be changed, with "Set by an administrator of the firm." The Customer Portal shows nothing of it. |
-| R35 | **Later reports follow it.** A report that the platform makes for a Customer by an event, or by any other instruction that does not name the Customer, reads the same choices by its own spec, with the same default. The first is the trade confirmation (roadmap RP4). The rule is about volume: a report of this kind is made again and again without anyone asking, so it is made for the Customers a person chose. |
+| R34 | **Adviser Portal, the Customer page.** The Reports tab of a Customer gains a section "Automatic reports", after Reports and before Schedules, from the read of R32, shown when it has at least one item: one row per report with its name, "Made for this customer when the firm makes it for its customers.", and a switch with the label "On" or "Off". A TenantAdmin changes the switch, which sends the PUT; a failure is shown at the row and the switch goes back. For an Adviser the switch is shown and cannot be changed, with "Set by an administrator of the firm." The Customer Portal shows nothing of it. The row of a report made by an event has its own sentence in place of that one ([trade-confirmation.md](trade-confirmation.md) R32; accepted 2026-12-09, not landed). |
+| R35 | **Later reports follow it.** A report that the platform makes for a Customer by an event, or by any other instruction that does not name the Customer, reads the same choices by its own spec, with the same default. The first is the trade confirmation (roadmap RP4): a confirmation is made for a fill when the report is on for its Customer at the moment the event of the fill is handled ([trade-confirmation.md](trade-confirmation.md) R10, R28, R29; accepted 2026-12-09, not landed). The rule is about volume: a report of this kind is made again and again without anyone asking, so it is made for the Customers a person chose. |
 | R36 | **The rich seed.** After its Custodial accounts exist, the rich seed turns `customer-statement` on for one Customer, the Customer of its first Custodial account (rich-demo-seed R19), and stores one schedule of the Customer Statement for every Customer with `LastQuarter`, on the 3rd at 09:00 UTC, active, both as the demo TenantAdmin through the commands. A database the rich seed has already run on gets neither: a person turns the report on in the portal. `TestSeed` and `webapi --seed-demo` do not change. |
 
 Policies: none added.
@@ -606,7 +607,7 @@ Still open, not this slice:
 - A batch of the two tax reports, and who is in it
 - A report turned on by default, where that is set, and turning a report on for many Customers at once
 - A list of the Customers a report is turned on for
-- The trade confirmation and other reports made by an event, behind the same choices (roadmap RP4)
+- Reports made by an event other than the trade confirmation, behind the same choices. The trade confirmation is [trade-confirmation.md](trade-confirmation.md) (accepted 2026-12-09, not landed)
 - A batch for one Adviser's Customers or for a chosen set
 - More than one report of a batch at a time
 - The reason of a failure on the lists of executions, and for a Customer
@@ -660,3 +661,12 @@ Each doc was changed in place when this spec was accepted (2026-12-08), except t
 | Rich seed (R36) | `src/Infrastructure/Data/RichSeeding/RichSeedFirmWork.cs` | `tests/Application.FunctionalTests/RichSeed/RichSeedFirmWorkChecks.cs` (whole run and ShowcaseSeed) |
 | Adviser Portal (R26–R30, R34) | `src/AdviserPortal/src/features/reports/CustomerAutomaticReports.tsx`, `ReportBatchGenerate.tsx`, `ReportBatches.tsx`, `ReportSchedules.tsx`, `ReportsPage.tsx`, `reportCatalog.ts`, `reportLabels.ts`, `reportsApi.ts`; `src/components/ui/switch.tsx`; `src/app/router.tsx` | `src/features/reports/ReportsPage.test.tsx` (D121–D124), `src/features/customers/CustomerDetailPage.test.tsx` (D125), `src/app/router.test.tsx` |
 
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git.
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-09 | [trade-confirmation.md](trade-confirmation.md) | §2 Out, R31, R32, R34, R35, "Still open": a report made by an event has a choice too; the trade confirmation is the first. Accepted, not landed |

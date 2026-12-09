@@ -14,22 +14,29 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-09 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-09 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-09 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-09 | [API design](api-design.md) | accepted | . |
 | 2026-12-09 | [Architecture](architecture.md) | draft | . |
+| 2026-12-09 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2026-12-09 | [Database design](database-design.md) | draft | . |
 | 2026-12-09 | [Domain model](domain-model.md) | accepted | . |
+| 2026-12-09 | [A held broken trade tried again](features/broken-trade-retry.md) | accepted | features |
 | 2026-12-09 | [Customer performance](features/customer-performance.md) | accepted | features |
 | 2026-12-09 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-09 | [Customers](features/customers.md) | accepted | features |
+| 2026-12-09 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
+| 2026-12-09 | [Orders and settlement](features/orders.md) | accepted | features |
+| 2026-12-09 | [Outbox](features/outbox.md) | accepted | features |
 | 2026-12-09 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-09 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-09 | [Report batches](features/report-batches.md) | accepted | features |
 | 2026-12-09 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
 | 2026-12-09 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-09 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
-| 2026-12-09 | [Trade confirmation](features/trade-confirmation.md) | review | features |
+| 2026-12-09 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
+| 2026-12-09 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-09 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-09 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-09 | [Future plans](future-plans.md) | note | . |
@@ -37,12 +44,10 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-09 | [Documentation](README.md) | draft | . |
 | 2026-12-09 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-08 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
-| 2026-12-08 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2026-12-08 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-08 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-08 | [Cost on a past day](features/cost-on-a-past-day.md) | accepted | features |
 | 2026-12-08 | [Grouping by custody mode](features/custody-mode-grouping.md) | accepted | features |
-| 2026-12-08 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-08 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-08 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-08 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
@@ -66,7 +71,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [ADR 0015: Idempotency-Key on mutating creates](adr/0015-idempotency-keys.md) | accepted | adr |
 | 2026-12-06 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Stored days of an External account](adviser-portal/adviser-portal-closed-day-valuations.md) | accepted | adviser-portal |
-| 2026-12-06 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Performance pages](adviser-portal/adviser-portal-performance.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Valuation of a day](adviser-portal/adviser-portal-valuation-of-a-day.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Visual language](adviser-portal/adviser-portal-visual-language.md) | accepted | adviser-portal |
@@ -94,7 +98,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-06 | [Internal transfers](features/internal-transfers.md) | accepted | features |
 | 2026-12-06 | [Migration batches](features/migration-batches.md) | accepted | features |
-| 2026-12-06 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2026-12-06 | [Period close](features/period-close.md) | accepted | features |
 | 2026-12-06 | [Posting](features/posting.md) | accepted | features |
 | 2026-12-06 | [Split / Bonus / Scrip](features/split.md) | accepted | features |
@@ -144,9 +147,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-02 | [Booking on the outside date](features/outside-date-booking.md) | accepted | features |
 | 2026-12-02 | [Rebalance through orders](features/rebalances.md) | accepted | features |
 | 2026-12-02 | [Tax year events in NZD](features/tax-year-events.md) | accepted | features |
-| 2026-12-02 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-01 | [Adviser Portal — Closed tax year](adviser-portal/adviser-portal-closed-tax-year.md) | accepted | adviser-portal |
-| 2026-12-01 | [A held broken trade tried again](features/broken-trade-retry.md) | accepted | features |
 | 2026-12-01 | [Prices and rates of a closed day](features/closed-day-market-data.md) | accepted | features |
 | 2026-12-01 | [Stored valuations of closed days](features/closed-day-valuations.md) | accepted | features |
 | 2026-12-01 | [Closed tax year](features/closed-tax-year.md) | accepted | features |
@@ -171,7 +172,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-11-26 | [Advisers](features/advisers.md) | accepted | features |
 | 2026-11-26 | [Client money accounts and deposit references](features/client-money-accounts.md) | accepted | features |
 | 2026-11-26 | [Currencies](features/currencies.md) | accepted | features |
-| 2026-11-26 | [Outbox](features/outbox.md) | accepted | features |
 | 2026-11-26 | [Production hosting](features/production-hosting.md) | accepted | features |
 | 2026-11-26 | [Simulated instruments](features/simulated-instruments.md) | accepted | features |
 | 2026-11-26 | [Simulator](features/simulator.md) | accepted | features |

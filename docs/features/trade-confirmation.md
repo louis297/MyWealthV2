@@ -1,6 +1,6 @@
 ---
 title: "Trade confirmation"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-09
@@ -43,7 +43,7 @@ It is the first report made by an event. [reports.md](reports.md) has named an "
 
 New: the catalog row `customer-trade-confirmation`; the domain events `OrderFillPosted` and `OrderFillBroken`; the event side of a report, with an **event key** on an execution (the column `ReportExecutions.EventKey`, one script); `documents` on the fill item and on `execution` of the transaction item; the filter `triggerKind` on `GET /reports/executions`; the route `POST /reports/executions/{id}/retry`; links on the order page and the transaction page of the Adviser Portal and on the activity of the Customer Portal. The seeds grant eight reports, and the rich seed turns the report on for one Customer. No permission, problem code, table, setting, queue or AppHost resource. No change to the Back Office.
 
-**Status is `review`.** It is not a build contract. The twenty points of §11 wait for confirmation. The docs listed in §12 change when it is accepted.
+**Status is `accepted` (2026-12-09).** It is a build contract and has not landed. The twenty points of §11 were confirmed as recommended on 2026-12-09. The docs listed in §12 were changed with the acceptance, except those that change with the code.
 
 ---
 
@@ -448,9 +448,9 @@ No new ADR. The event path follows [ADR 0018](../adr/0018-transactional-outbox.m
 | Script | One: a column, a CHECK, two indexes, a catalog row |
 | Permissions, problem codes, tables, settings, queues | None |
 
-### Points waiting for confirmation
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty were confirmed as recommended on 2026-12-09.
 
 1. **The event goes through the outbox to a handler on `worker`** (R4–R6; roadmap RP4 "Changes"). Recommended: as the roadmap and ADR 0018 point 8. The event is stored with the posting, so a crash loses no confirmation, and the posting never waits for a report. Alternative: `PostOrderFills` stores the execution itself, in the posting's transaction. It is simpler, and it puts report code and the grant checks inside the ledger's write.
 2. **One confirmation per fill** (R10; roadmap Q8). Recommended: as the roadmap. A fill is one Transaction with one execution detail, and both portals show one row per fill. An order that is filled over a day would otherwise need a rule for when it is "done". Alternative: one per order and trade date, with a table of its fills, made when the order ends.
@@ -473,11 +473,11 @@ Each point states the recommendation, written into the rules above, and the alte
 19. **The portal work is in this spec and in the three page contracts, with no portal spec of its own** (§4.8; roadmap Q15). Recommended: a column, a line and two links. Alternative: a portal spec per portal.
 20. **The rich seed turns the report on for the Customer who has the statement on** (R35; roadmap P10). Recommended: a new demo database then shows a confirmation by itself, for one Customer. Alternative: no seed change.
 
-Three glossary terms are new: **Trade confirmation**, **Trade cancellation notice** and **Event key**, in [glossary.md](../glossary.md) as "In review".
+Three glossary terms are new: **Trade confirmation**, **Trade cancellation notice** and **Event key**, in [glossary.md](../glossary.md).
 
 ### Found while writing
 
-- **reports.md and the code disagree on the event hook** (roadmap §1.2). reports.md lists "Event enqueue hook" in scope, a story 7 and an internal use case `EnqueueFromEvent`. No code makes an execution from an event: one is made by `RequestReport`, by `ReportJob.RunScheduled` and by the batch runner. The CHECK of `ReportExecutions.TriggerKind` has allowed `Event` since script `0019`. This spec builds the hook; reports.md changes when it is accepted (§12).
+- **reports.md and the code disagree on the event hook** (roadmap §1.2). reports.md lists "Event enqueue hook" in scope, a story 7 and an internal use case `EnqueueFromEvent`. No code makes an execution from an event: one is made by `RequestReport`, by `ReportJob.RunScheduled` and by the batch runner. The CHECK of `ReportExecutions.TriggerKind` has allowed `Event` since script `0019`. This spec builds the hook; reports.md was changed with the acceptance (§12).
 - **`TransactionPosted` and `TransactionReversed` carry the whole Transaction, and no handler reads them.** Every posting writes an outbox row whose payload is the serialised Transaction with its legs, and the outbox job delivers it to nobody. Read in the code, not run: the serialiser writes the entity's values and cannot set them again on delivery, because they have private setters, and the internal `Id` is not assigned yet when the event is captured. A handler would get a Transaction it cannot identify. So the events of this spec carry values (point 4). Not changed here: whether the two events should carry ids, or go, is a change of its own.
 - **The outbox is one queue, read 20 messages every 10 seconds.** That is 120 messages a minute for everything, and each posting adds one message nobody reads (above). A rebalance of many accounts, or the rich seed, puts a confirmation behind them. No rule of this spec depends on the delay. Reported, not fixed.
 - **A dead-lettered event is silent.** After five failed deliveries a confirmation is never made, no execution records it, and no page shows the outbox. The same holds for the token revocations the outbox carries today (outbox "Still open": manual replay).
@@ -508,24 +508,24 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted, except the rows marked "with the code".
+Each doc was changed in place when this spec was accepted (2026-12-09), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
 | [reports-roadmap.md](../roadmaps/reports-roadmap.md) | §9 row 4: accepted. §8: Q8 and Q9 confirmed, with the rule ids. RP4: its spec and what it decided beyond its lines: the event key in place of "the stored parameters" (§1.4), the notice for every outcome of a break, the retry. §1.2: the row "No code makes an execution from an event" |
-| [reports.md](reports.md) | Intro and §1: an eighth report, made by an event. §2: In "Event enqueue hook" is built by this spec; Out "Concrete event bindings" goes. Story 7. R3, R10: the trigger `event`. A new rule R21, the report made by an event, that points here. §5: the event key; "Domain events". §6, §6.1: the column, the catalog row, eight demo grants. §7, §7.1: `EnqueueFromEvent` becomes the service of §7 here; the event side of the registry. §8, §8.1: the retry route, `triggerKind` on the list and its default. §9.2f: the report. §12: "Triggers in phase"; "Still open": "Concrete events" goes. History row |
-| [report-batches.md](report-batches.md) | R31, R32: the reports that have a choice are those that take a batch or have an event side. R35: the trade confirmation follows the choices by this spec. "Still open". History row |
-| [orders.md](orders.md) | R15: `documents` on a fill. R35, R38: `documents` on `execution`; a fill's Transaction has a confirmation when the report is on for its Customer. §2 Out: "A contract note as a document" and "Notifying the Customer … of a fill" point here. §5 and the intro: `Order` raises `OrderFillPosted`, by this spec. History row |
-| [trade-settlement.md](trade-settlement.md) | R29, R30: a posted fill that is broken raises `OrderFillBroken`. R34: `documents`. History row |
-| [broken-trade-retry.md](broken-trade-retry.md) | R16: a try raises no event and makes no document. History row |
-| [outbox.md](outbox.md) | R10 and "Still open": the first concrete binding of a report is this spec. §5: the set of domain events is no longer unchanged |
+| [reports.md](reports.md) | Intro and §1: an eighth report, made by an event. §2: In "Event enqueue hook" is built by this spec; Out "Concrete event bindings" goes. Story 7. R3, R10: the trigger `event`. A new rule R21, the report made by an event, that points here. §5: the event key; "Domain events". §6, §6.1: the column, the catalog row, eight demo grants. §7, §7.1: `EnqueueFromEvent` becomes the service of §7 here; the event side of the registry. §8, §8.1: the retry route, `triggerKind` on the list and its default. §9.2f: the report. §10: a report with neither `manual` nor `scheduled` is in no list of a Customer page. §12: "Triggers in phase"; "Still open": "Concrete events" goes. History row |
+| [report-batches.md](report-batches.md) | R31, R32: the reports that have a choice are those that take a batch or have an event side. R34: the sentence of such a report. §2 Out, R35: the trade confirmation follows the choices by this spec. "Still open". History row |
+| [orders.md](orders.md) | R15: `documents` on a fill. R31: the posting raises `OrderFillPosted`. R35, R38: `documents` on `execution`; a fill's Transaction has a confirmation when the report is on for its Customer. §2 Out: "A contract note as a document" and "Notifying the Customer … of a fill" point here. §5 and the intro: `Order` raises `OrderFillPosted`, by this spec. History row |
+| [trade-settlement.md](trade-settlement.md) | R28: a `Pending` fill that is broken raises nothing. R29, R30: a posted fill that is broken raises `OrderFillBroken`. R34: `documents`. History row |
+| [broken-trade-retry.md](broken-trade-retry.md) | R16: a try raises no event and makes no document. A new History section |
+| [outbox.md](outbox.md) | R10 and "Still open": the first concrete binding of a report is this spec. §5: the set of domain events is no longer unchanged. A new History section |
 | [customer-statement.md](customer-statement.md) | R23: the reference of an entry is the reference on its confirmation. R32: the Trade Confirmation prints the firm block. History row |
-| [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | API calls: the retry route. Role matrix: "Make again". A new section "Trade documents" with D126 to D128 and its tests. D125: the sentence of a report made by an event. "Current slice" Out and "Still open": "Event-triggered executions" goes. History row |
+| [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | Backend prerequisites: an eighth seeded report. API calls: the retry route. Role matrix: "Make again". A new section "Trade documents" with D126 to D128 and its tests. D125: the sentence of a report made by an event. "Current slice" Out and "Still open": "Event-triggered executions" goes. History row |
 | [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) | D72, D74: the documents of a fill, by D126 and D127 |
-| [customer-portal.md](../customer-portal/customer-portal.md) | C34, C36: the two links, by a new row C100. The Reports page: a report with neither `manual` nor `scheduled` is not listed. History row |
+| [customer-portal.md](../customer-portal/customer-portal.md) | A new section "Trade documents" with C100. C34, C36: the two links, by C100. C7: a report with neither `manual` nor `scheduled` is not on the Reports page. History row |
 | [demo-tenant-seed.md](demo-tenant-seed.md) | R8: eight grants. History row |
 | [rich-demo-seed.md](rich-demo-seed.md) | The rule of the automatic report: a second report for the same Customer (R35 here). §9. History row |
-| [api-design.md](../api-design.md) | §7.8: the retry route, `triggerKind`, the trigger kind `Event`. §7.12: `documents` on a fill and on `execution`. Change log |
+| [api-design.md](../api-design.md) | §7.8: the retry route, `triggerKind`, the trigger kind `Event`. §7.7, §7.12: `documents` on `execution` and on a fill. Change log |
 | [domain-model.md](../domain-model.md) | §6: the two events. §11: `EventKey`, the trigger kinds. Change log |
 | [database-design.md](../database-design.md) | The script; the column and its indexes; the catalog row. Change log |
 | [architecture.md](../architecture.md) | §9: the event side of a report's folder. §10: the outbox job now makes report executions |

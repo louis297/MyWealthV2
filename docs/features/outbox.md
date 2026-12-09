@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-01
-last_updated: 2026-11-26
+last_updated: 2026-12-09
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -15,6 +15,7 @@ related:
   - ../adr/0017-background-worker.md
   - ../fixes/domain-event-dispatch.md
   - reports.md
+  - trade-confirmation.md
 ---
 
 # Outbox
@@ -75,7 +76,7 @@ Domain changes and the domain events they raise commit together in `OutboxMessag
 | R7 | `TenantId` is a column. Platform or cross-tenant events store null. |
 | R8 | Processing is not on the `webapi` request path. |
 | R9 | First slice stores no `JobId`, target, `CorrelationId`, or aggregate id columns. |
-| R10 | Reports event enqueue stays a MediatR handler. This slice does not bind concrete report events. |
+| R10 | Reports event enqueue stays a MediatR handler. This slice does not bind concrete report events. The first handlers that make a report are those of the trade confirmation, on `OrderFillPosted` and `OrderFillBroken` ([trade-confirmation.md](trade-confirmation.md) R4–R9; accepted 2026-12-09, not landed). |
 
 ---
 
@@ -94,7 +95,7 @@ Invariants:
 
 Domain events:
 
-- Unchanged set. See [domain-model.md](../domain-model.md) §6.
+- This slice added none. Later slices add events; the set is in [domain-model.md](../domain-model.md) §6.
 
 ---
 
@@ -194,4 +195,14 @@ Still open, not this slice:
 - Integration events and a message broker.
 - Manual replay API.
 - `CorrelationId` once a request log exists.
-- Concrete Reports event bindings.
+- Report event bindings beyond the trade confirmation ([trade-confirmation.md](trade-confirmation.md)).
+
+---
+
+## 12. History
+
+What changed in this file after it was accepted. The text of each change is in git.
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-09 | [trade-confirmation.md](trade-confirmation.md) | R10, §5, "Still open": the first report made from a domain event, and two new events of the order aggregate. Accepted, not landed |

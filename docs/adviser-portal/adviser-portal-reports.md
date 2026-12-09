@@ -5,6 +5,7 @@ language: en
 created: 2026-10-14
 updated: 2026-12-09
 related:
+  - ../features/trade-confirmation.md
   - adviser-portal.md
   - adviser-portal-dashboard.md
   - adviser-portal-closed-tax-year.md
@@ -37,7 +38,7 @@ Backend prerequisites (landed):
 - Shared pipeline + generators for Customer Transactions and Adviser Balances.
 - Hangfire worker (ADR 0017). PDF via QuestPDF. Shared volume for result files.
 - Policies: `reports.customer.read` / `reports.customer.create` and `reports.book.read` / `reports.book.create`. Customer has the customer read and create policies (create is a request for self only; reports R5). TenantAdmin and Adviser have all four; TenantAdmin also has `reports.tenant.read` / `reports.tenant.create`. SystemAdmin has none of them.
-- TestSeed and `webapi --seed-demo` grant the seven seeded reports to the demo tenant, the seventh the Customer Statement ([customer-statement](../features/customer-statement.md) R37, landed 2026-12-08).
+- TestSeed and `webapi --seed-demo` grant the seven seeded reports to the demo tenant, the seventh the Customer Statement ([customer-statement](../features/customer-statement.md) R37, landed 2026-12-08). An eighth, the Trade Confirmation, is granted by the same rule ([trade-confirmation](../features/trade-confirmation.md) R34; accepted 2026-12-09, not landed).
 - Seeded PublicIds (stable):
   - Customer Transactions: `8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11` (code `customer-transactions`, scope `Customer`).
   - Adviser Balances: `5a9d3c70-2e84-4b1f-8c36-7f1e0a9d5b22` (code `adviser-balances`, scope `Book`).
@@ -69,7 +70,7 @@ Backend prerequisites (landed):
 - Raw cron string editor.
 - Email delivery of the PDF.
 - FX fold, live vendor prices. A schedule names a period by [A period in a schedule](#a-period-in-a-schedule). The Adviser Balances Report for a past date is [Adviser Balances for a past date](#adviser-balances-for-a-past-date).
-- Event-triggered executions in the UI (plumbing exists on the backend; no concrete events are bound).
+- A list of the executions made by an event. The documents of a trade are shown on the trade ([Trade documents](#trade-documents); accepted 2026-12-09, not landed); the History of this file does not list them.
 - SystemAdmin reports screens.
 - Parameter schema driven dynamic forms (first phase hard-codes the two known parameter shapes; the list of reports still switches on the code of the report chosen / PublicId).
 
@@ -121,6 +122,7 @@ All routes are under `/api`. Policy is enforced by the backend; the portal only 
 | `GET /reports/batches/{id}`, `GET /reports/batches/{id}/items?status=&page=&pageSize=` | The page of a batch, and the batch under the form | Polled every 5 seconds while `Queued` or `Running` (D121, D124). |
 | `POST /reports/batches/{id}/retry` | "Retry failed", "Start again" | 202 (D124). |
 | `GET /users/customers/{id}/automatic-reports`, `PUT /users/customers/{id}/automatic-reports/{reportId}` | Customer page, Reports tab | The section "Automatic reports" (D125). |
+| `POST /reports/executions/{id}/retry` | "Make again" on a trade document that failed, TenantAdmin | 202 `{ id }` of the new execution (D126, D127; accepted 2026-12-09, not landed). |
 
 Error mapping the portal must surface:
 
@@ -292,6 +294,8 @@ Use the existing portal empty / error patterns. Do not invent a second toast lib
 | Download Succeeded PDF | yes (in scope) | yes | no | no |
 | Make, read and retry a report batch; a schedule for every Customer (D121–D124) | no | yes | no | no |
 | Turn an automatic report on or off for a Customer (D125) | reads it (assigned customers) | yes | no | no |
+| Open a trade document of a fill (D126, D127) | yes (assigned customers) | yes | no | in the Customer Portal |
+| Have a failed trade document made again (D126, D127) | no | yes | no | no |
 | Manage catalog / grants | no | no | Back Office and Scalar | no |
 
 ---
@@ -387,7 +391,19 @@ Accepted 2026-12-08, landed 2026-12-09. Field rules: [report-batches](../feature
 | D122 | **The schedules for every Customer.** For a TenantAdmin the Schedules tab also reads `GET /reports/schedules?scope=Customer&everyCustomer=true` and shows those schedules in the same table, with "Customers who have it on" in the column **For**. "New schedule" offers each report that has `everyCustomer` and allows `scheduled` as "{report name}, for the customers who have it on". Its form is the period form of D119 with no Customer: the select "Period" ("Last quarter" selected for `customer-statement`, "Last month" for `customer-performance`), "Run on day" from 3 to 28, the time, and Active. It sends `everyCustomer: true` and `parameters: { period }`. Edit and "Disable schedule" as for any schedule; edit sends no `everyCustomer`. The Schedules of a Customer page do not show these schedules (report-batches R28). |
 | D123 | **The tab "Batches".** `/reports` has a fourth page tab, "Batches", at `/reports/batches`, shown to a TenantAdmin only. A table from `GET /reports/batches`, paged, with a select "Report" that adds `reportId`: Report (`reportName`), Period ("{from} to {to}"), Trigger, Created, Customers, Made (`succeeded`), Failed, and Status as a status badge: "Waiting" (`Queued`), "Running", "Completed", "Completed with failures", "Could not start" (`Failed`). A row opens the page of its batch. Empty: "No batches yet." (report-batches R29). |
 | D124 | **The page of a batch**, `/reports/batches/:id`. A header with the name of the report, the period, the trigger, who asked for it or "By a schedule", when, the status and the five counts. A button "Retry failed ({failed})" when the status is `CompletedWithFailures`, and "Start again" when it is `Failed`; each calls `POST /reports/batches/{id}/retry`, and a 400 is shown at the button with the server's message. Under it a table of the items from `GET /reports/batches/{id}/items`, paged, with a select "Status" (All, Failed, Waiting, Running, Made) that adds `status`: Customer (the name, a link to `/customers/:id/reports`), Status as a status badge, Reason (`failureReason`; "The report could not be made." for a `Failed` item with none), and Download for a `Succeeded` item. The page reads the batch and the items again every 5 seconds while the status is `Queued` or `Running`, and stops when the page is left. A batch of another Tenant or an unknown id shows the portal's not-found page (report-batches R30). |
-| D125 | **The section "Automatic reports" of a Customer.** Customer page, Reports tab, after Reports and before Schedules, from `GET /users/customers/{id}/automatic-reports`, shown when it has at least one item: one row per report with its name, "Made for this customer when the firm makes it for its customers.", and a switch with the label "On" or "Off". A TenantAdmin changes the switch, which sends `PUT /users/customers/{id}/automatic-reports/{reportId}` with `{ enabled }`; a failure is shown at the row and the switch goes back. For an Adviser the switch is shown and cannot be changed, with "Set by an administrator of the firm." Every report is off until a TenantAdmin turns it on (report-batches R31, R34). |
+| D125 | **The section "Automatic reports" of a Customer.** Customer page, Reports tab, after Reports and before Schedules, from `GET /users/customers/{id}/automatic-reports`, shown when it has at least one item: one row per report with its name, "Made for this customer when the firm makes it for its customers.", or for a report made by an event its own sentence (D128; accepted 2026-12-09, not landed), and a switch with the label "On" or "Off". A TenantAdmin changes the switch, which sends `PUT /users/customers/{id}/automatic-reports/{reportId}` with `{ enabled }`; a failure is shown at the row and the switch goes back. For an Adviser the switch is shown and cannot be changed, with "Set by an administrator of the firm." Every report is off until a TenantAdmin turns it on (report-batches R31, R34). |
+
+---
+
+### Trade documents
+
+Accepted 2026-12-09, not landed. Field rules: [trade-confirmation](../features/trade-confirmation.md) R25–R33 (report `customer-trade-confirmation`, `6e1b4c83-7a2f-4d96-a5c8-0b3e9f7d1a88`, scope `Customer`, made by an event only). Calls: `documents` on the fill items of the existing `GET /orders/{id}` and on `execution` of the existing transaction reads; the download of an execution; the row added to "API calls used by the portal". No new BFF prefix (`/reports`, `/orders` and `/transactions` are proxied). D126 and D127 change pages whose contract is [adviser-portal-dashboard](adviser-portal-dashboard.md) (D72, D74). Tests: the column at each status of each of the two documents; "Make again" for a TenantAdmin only, the order read again after a 202, and a 400 at the button; the line on the transaction page of a fill and of its Reversal; the report is in none of the three lists; its sentence in "Automatic reports".
+
+| ID | Behaviour |
+| --- | --- |
+| D126 | **The documents of a fill on the order page.** The fills table of `/orders/:id` (D72) has a column "Documents", from `documents` of each fill. For each of `confirmation` and `cancellation` that is not `null`, with the name "Confirmation" or "Cancellation notice": a link that downloads the file with `GET /reports/executions/{executionId}/download` when its status is `Succeeded`; the name with "Being made" when it is `Queued` or `Running`; the name with "Could not be made" when it is `Failed`, and for a TenantAdmin a button "Make again", which calls `POST /reports/executions/{executionId}/retry` and reads the order again. A 400 is shown at the button with the server's message. A fill with neither shows nothing in the column. |
+| D127 | **The documents on the transaction page.** The "Trade" section of `/transactions/:id` (D74), on a fill and on its Reversal, has a line "Documents" from `execution.documents`, with the content of D126. |
+| D128 | **A report made by an event in the lists of a Customer.** On the Customer page, Reports tab, the Reports list, the list of "New schedule" and the report select of History leave off a report whose `allowedTriggers` has neither `manual` nor `scheduled`. The section "Automatic reports" (D125) shows the row of `customer-trade-confirmation` with "Made for this customer for each trade the firm makes for them." in place of the sentence of a batch. `/reports` does not change: it lists a Customer-scoped report only when it takes a batch (D121). History does not list an execution made by an event, because the page sends no `triggerKind`. |
 
 ---
 
@@ -402,7 +418,7 @@ Portal tests assert routes, role visibility, that the Reports tab of a Customer 
 - Whether weekly allows a day-of-week picker (locked to Monday for now).
 - Timezone display vs UTC cron (help text documents the first-cut limitation).
 - Result retention / purge (no UI for it).
-- Event-triggered executions (no UI).
+- A list of the executions made by an event, and a notice that a trade document failed. The documents are on the trade (D126, D127; accepted 2026-12-09, not landed).
 - Parameter schema for dynamic forms (hard-coded switch on the selected report; the Customer page has three shapes, Customer Transactions, the tax year form of the FIF Report and the Tax Year Income Summary, and the period form of the Performance Report, and a fourth with the statement form of the Customer Statement (D120, landed 2026-12-08), the Reports tab one per Book or Tenant report).
 
 ---
@@ -428,3 +444,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-08 | [report-schedule-period](../features/report-schedule-period.md) | A period in a schedule (D119). Backend prerequisites, Current slice Out, Schedules, Cron presets, D110, D116: the period form of a schedule, its crons and the select "Balances". Accepted, not landed |
 | 2026-12-08 | [customer-statement](../features/customer-statement.md) | Customer Statement (D120). Backend prerequisites: seven seeded reports and the Customer Statement PublicId. D119: "Last quarter" selected for the report. Still open: a fourth shape of form. Accepted, not landed |
 | 2026-12-08 | [report-batches](../features/report-batches.md) | Report batches (D121–D125). Routes, API calls, the tabs of `/reports`, Role matrix: the batch form, the schedules for every Customer, the tab Batches, the page of a batch and the section "Automatic reports" of a Customer. Accepted, not landed |
+| 2026-12-09 | [trade-confirmation](../features/trade-confirmation.md) | Trade documents (D126–D128). Backend prerequisites: an eighth seeded report. Current slice Out, API calls, Role matrix, D125, Still open: the documents of a fill on the order page and the transaction page, "Make again", and a report made by an event in the lists of a Customer. Accepted, not landed |
