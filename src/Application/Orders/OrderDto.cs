@@ -1,5 +1,6 @@
 using System.Text.Json.Serialization;
 using MyWealthV2.Application.Common.Models;
+using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 
 namespace MyWealthV2.Application.Orders;
 
@@ -99,7 +100,8 @@ public sealed record OrderFillDto(
     DateTimeOffset? SettledAt,
     string? BrokerSettlementId = null,
     Guid? TradeSettlementId = null,
-    OrderFillBreakDto? Break = null);
+    OrderFillBreakDto? Break = null,
+    TradeDocumentsDto? Documents = null);
 
 /// <summary>Trade-settlement R34: the break of a fill. A Customer sees it without <see cref="Note"/>.</summary>
 public sealed record OrderFillBreakDto(

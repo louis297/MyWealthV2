@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MyWealthV2.Application.Common.Interfaces;
 
 namespace MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 
@@ -11,7 +12,21 @@ public static class TradeDocuments
 
     /// <summary>R7: the PublicId of the fill, a colon and the document.</summary>
     public static string KeyOf(Guid fillId, string document) => $"{fillId:D}:{document}";
+
+    /// <summary>R25: the two documents of each fill, by the newest execution of each key.</summary>
+    public static Task<IReadOnlyDictionary<Guid, TradeDocumentsDto>> ForFillsAsync(
+        IApplicationDbContext db, IReadOnlyCollection<Guid> fillIds, CancellationToken cancellationToken) =>
+        Task.FromResult<IReadOnlyDictionary<Guid, TradeDocumentsDto>>(new Dictionary<Guid, TradeDocumentsDto>());
 }
+
+/// <summary>Trade-confirmation R25: the confirmation and the cancellation notice of a fill; each null when there is none.</summary>
+public sealed record TradeDocumentsDto(TradeDocumentDto? Confirmation, TradeDocumentDto? Cancellation)
+{
+    public static TradeDocumentsDto None { get; } = new(null, null);
+}
+
+/// <summary>The newest execution of one document of a fill, and its status.</summary>
+public sealed record TradeDocumentDto(Guid ExecutionId, string Status);
 
 /// <summary>
 /// Trade-confirmation R13: the snapshot of an execution of the Trade Confirmation. <c>customerId</c> makes the

@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Application.Transactions;
@@ -135,6 +136,9 @@ public sealed class TransactionExecutionDto
 
     /// <summary>Trade-settlement R34: when the broker took the fill back; null when it did not.</summary>
     public DateTimeOffset? BrokenAt { get; init; }
+
+    /// <summary>Trade-confirmation R25: the confirmation and the cancellation notice of the fill.</summary>
+    public TradeDocumentsDto? Documents { get; init; }
 }
 
 /// <summary>An entitlement posting's corporate action detail (corporate-actions R27, R37).</summary>
