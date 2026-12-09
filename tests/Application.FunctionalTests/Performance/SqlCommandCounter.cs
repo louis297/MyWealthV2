@@ -6,7 +6,9 @@ namespace MyWealthV2.Application.FunctionalTests.Performance;
 
 /// <summary>
 /// Counts the SQL commands one <see cref="DbContext"/> executes while it is listened to, from the diagnostic events of
-/// EF Core. Commands of other contexts, such as those of a fixture that runs in parallel, are not counted.
+/// EF Core. Commands of other contexts, such as those of a fixture that runs in parallel, are not counted. Start it before
+/// the context runs its first command: EF Core decides whether to report a command once per second (its logging cache
+/// time), so a context that has already run one with no listener reports none for up to a second.
 /// </summary>
 internal sealed class SqlCommandCounter : IObserver<DiagnosticListener>, IObserver<KeyValuePair<string, object?>>, IDisposable
 {
