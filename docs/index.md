@@ -27,6 +27,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-09 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-09 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-09 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
+| 2026-12-09 | [Funds under management report](features/funds-under-management-report.md) | review | features |
 | 2026-12-09 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2026-12-09 | [Outbox](features/outbox.md) | accepted | features |
 | 2026-12-09 | [Performance report](features/performance-report.md) | accepted | features |
