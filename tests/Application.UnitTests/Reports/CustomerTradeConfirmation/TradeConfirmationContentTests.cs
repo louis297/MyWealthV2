@@ -159,7 +159,8 @@ public class TradeConfirmationContentTests
         var again = TradeConfirmationReport.Build(Sources(), TradeDocuments.Confirmation, GeneratedAt.AddDays(30), GeneratedAt.AddDays(30));
 
         Text(again).Where(line => !line.StartsWith("Generated:")).ShouldBe(Text(first).Where(line => !line.StartsWith("Generated:")));
-        (again.FirmBlock, again.Title, again.FooterTitle).ShouldBe((first.FirmBlock, first.Title, first.FooterTitle));
+        again.FirmBlock.ShouldBe(first.FirmBlock);
+        (again.Title, again.FooterTitle).ShouldBe((first.Title, first.FooterTitle));
         Text(again).ShouldContain("Generated: 2027-01-09 10:00 (UTC)");
     }
 
