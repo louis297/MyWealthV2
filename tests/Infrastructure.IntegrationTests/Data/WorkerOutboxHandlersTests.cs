@@ -1,5 +1,6 @@
 using MediatR;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
 using Microsoft.Extensions.Hosting;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Reports;
@@ -66,6 +67,30 @@ public class WorkerOutboxHandlersTests
         builder.Services.AddScoped<IUser, SystemUser>();
         builder.Services.AddScoped<OutboxProcessor>();
         builder.Services.AddOutboxEventHandlers();
+
+        // Nothing is queued here. Resolving the Hangfire scheduler, which the handlers of a fill take, would set
+        // Hangfire's global storage to this database for the tests that run after it.
+        builder.Services.RemoveAll<IReportScheduler>();
+        builder.Services.AddSingleton<IReportScheduler, NoScheduler>();
         return builder.Build();
+    }
+
+    private sealed class NoScheduler : IReportScheduler
+    {
+        public void Enqueue(Guid executionId)
+        {
+        }
+
+        public void EnqueueBatch(Guid batchId)
+        {
+        }
+
+        public void AddOrUpdateRecurring(Guid scheduleId, string cron)
+        {
+        }
+
+        public void RemoveRecurring(Guid scheduleId)
+        {
+        }
     }
 }
