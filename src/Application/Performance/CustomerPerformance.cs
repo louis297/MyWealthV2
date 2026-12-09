@@ -127,7 +127,7 @@ public class CustomerPerformance(
             .Select(leg => leg with { Amount = FxFold.ValueOf(leg.AccountAmount, range.LineOn(leg.Date, leg.Currency!), range.DecimalPlaces) })
             .ToList();
 
-        flows = Internal(flows)
+        flows = InternalMovements.Mark(flows)
             .OrderBy(flow => flow.BookedAt)
             .ThenBy(flow => flow.TransactionId)
             .ToList();
@@ -262,26 +262,6 @@ public class CustomerPerformance(
         }
 
         return new CustomerPeriod(CustomerPerformanceStatus.Ok, firstDay, valuedThrough, start, end, null);
-    }
-
-    /// <summary>
-    /// R11: a cash <see cref="LegEffect.Flow"/> leg of a transfer or a conversion whose other cash leg is on another
-    /// account of the Customer, among the legs read, is <see cref="LegEffect.Internal"/>. Both legs have it.
-    /// </summary>
-    private static IEnumerable<ReturnFlow> Internal(IReadOnlyList<ReturnFlow> flows)
-    {
-        var accountsByTransaction = flows
-            .Where(flow => flow.Effect == LegEffect.Flow && flow.InstrumentId is null)
-            .GroupBy(flow => flow.TransactionId)
-            .ToDictionary(group => group.Key, group => group.Select(flow => flow.AccountId).Distinct().Count());
-        return flows.Select(flow =>
-        {
-            var otherLegOnCustomer = flow.InstrumentId is null
-                                     && accountsByTransaction.TryGetValue(flow.TransactionId, out var accountCount)
-                                     && accountCount > 1;
-            var effect = LegEffects.ForCustomer(flow.Effect, flow.BasisType ?? flow.Type, otherLegOnCustomer);
-            return effect == flow.Effect ? flow : flow with { Effect = effect };
-        });
     }
 
     /// <summary>An account's expected days (R3) and the first and last day it has a stored valuation for, if any.</summary>
