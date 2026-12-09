@@ -152,7 +152,7 @@ public sealed class ReportJob(
         var execution = ReportExecution.Queue(
             schedule.TenantId,
             report.Id,
-            "Scheduled",
+            ReportTriggerKinds.Scheduled,
             run.SnapshotJson,
             triggeredByUserId: null,
             run.AsOf,
@@ -191,7 +191,7 @@ public sealed class ReportJob(
             return;
         }
 
-        var batch = ReportBatch.Queue(schedule.TenantId, report.Id, "Scheduled", run.SnapshotJson, triggeredByUserId: null, schedule.Id);
+        var batch = ReportBatch.Queue(schedule.TenantId, report.Id, ReportTriggerKinds.Scheduled, run.SnapshotJson, triggeredByUserId: null, schedule.Id);
         batch.CreatedBy = "system";
         db.ReportBatches.Add(batch);
         await db.SaveChangesAsync(CancellationToken.None);

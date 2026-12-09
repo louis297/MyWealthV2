@@ -4,6 +4,7 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.Reports;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
@@ -15,7 +16,8 @@ public record GetReportExecutionsQuery(
     int PageSize = 20,
     string? Scope = null,
     Guid? ReportId = null,
-    Guid? CustomerId = null) : IRequest<PagedList<ReportExecutionDto>>;
+    Guid? CustomerId = null,
+    string? TriggerKind = null) : IRequest<PagedList<ReportExecutionDto>>;
 
 public class GetReportExecutionsQueryValidator : AbstractValidator<GetReportExecutionsQuery>
 {
@@ -36,12 +38,14 @@ public class GetReportExecutionsQueryHandler(IApplicationDbContext db, ICurrentU
         var role = currentUser.Role ?? throw new UnauthorizedAccessException();
         var tenantId = currentUser.TenantId ?? throw new NotFoundException("Tenant", "current");
         var scopes = ReadableScopes(role, request.Scope);
+        var triggerKinds = TriggerKinds(request.TriggerKind);
 
         var rows = await (
             from execution in db.ReportExecutions.AsNoTracking()
             join report in db.Reports.AsNoTracking() on execution.ReportId equals report.Id
             where execution.TenantId == tenantId
                 && scopes.Contains(report.Scope)
+                && triggerKinds.Contains(execution.TriggerKind)
                 && (request.ReportId == null || report.PublicId == request.ReportId)
             orderby execution.Created descending, execution.Id descending
             select new
@@ -129,6 +133,30 @@ public class GetReportExecutionsQueryHandler(IApplicationDbContext db, ICurrentU
         }
 
         return [scope];
+    }
+
+    public const string InvalidTriggerKindMessage = "Trigger kind must be one or more of Manual, Scheduled and Event, comma-separated.";
+
+    /// <summary>
+    /// Trade-confirmation R26: the trigger kinds to keep. Not sent, <c>Manual</c> and <c>Scheduled</c>: an execution made
+    /// by an event is left off. The kinds are part of the query, so those executions are not loaded.
+    /// </summary>
+    private static IReadOnlyList<string> TriggerKinds(string? triggerKind)
+    {
+        if (triggerKind is null)
+        {
+            return [ReportTriggerKinds.Manual, ReportTriggerKinds.Scheduled];
+        }
+
+        var kinds = triggerKind.Split(',', StringSplitOptions.TrimEntries);
+        if (kinds.Any(kind => kind is not (ReportTriggerKinds.Manual or ReportTriggerKinds.Scheduled or ReportTriggerKinds.Event)))
+        {
+            throw new ValidationException([
+                new ValidationFailure(nameof(GetReportExecutionsQuery.TriggerKind), InvalidTriggerKindMessage)
+            ]);
+        }
+
+        return kinds.Distinct(StringComparer.Ordinal).ToList();
     }
 
     private static string ReadPolicy(string scope) =>

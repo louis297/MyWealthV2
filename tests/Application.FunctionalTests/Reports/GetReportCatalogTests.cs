@@ -62,7 +62,7 @@ public class GetReportCatalogTests : TestBase
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var items = json.RootElement.EnumerateArray().ToList();
             items.Select(item => item.GetProperty("code").GetString())
-                .ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-transactions"]);
+                .ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-trade-confirmation", "customer-transactions"]);
 
             var adviser = items[0];
             adviser.GetProperty("id").GetGuid().ShouldBe(AdviserBalancesId);
@@ -119,7 +119,7 @@ public class GetReportCatalogTests : TestBase
             statement.GetProperty("allowedTriggers").EnumerateArray().Select(trigger => trigger.GetString())
                 .ShouldBe(["manual", "scheduled"]);
 
-            var customer = items[6];
+            var customer = items[7];
             customer.GetProperty("id").GetGuid().ShouldBe(CustomerTransactionsId);
             customer.GetProperty("isActive").GetBoolean().ShouldBeFalse();
             customer.GetProperty("scope").GetString().ShouldBe("Customer");

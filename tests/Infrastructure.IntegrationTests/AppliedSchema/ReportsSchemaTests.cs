@@ -8,7 +8,7 @@ namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 public class ReportsSchemaTests
 {
     [Test]
-    public async Task Apply_SeedsSevenReportsAndNoTenantGrants()
+    public async Task Apply_SeedsEightReportsAndNoTenantGrants()
     {
         var rows = await QueryReports();
 
@@ -62,6 +62,14 @@ public class ReportsSchemaTests
                 """["manual","scheduled"]""",
                 true),
             (
+                Guid.Parse("6e1b4c83-7a2f-4d96-a5c8-0b3e9f7d1a88"),
+                "customer-trade-confirmation",
+                "Trade Confirmation",
+                "A confirmation of each trade the firm makes for a Customer on an account held on the platform, and a notice when the broker cancels a trade.",
+                "Customer",
+                """["event"]""",
+                true),
+            (
                 Guid.Parse("8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11"),
                 "customer-transactions",
                 "Customer Transactions Report",
@@ -85,6 +93,22 @@ public class ReportsSchemaTests
         await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(path));
 
         (await db.Reports.CountAsync(row => row.Code == "customer-fif")).ShouldBe(1);
+    }
+
+    // Trade-confirmation R1: script 0078 inserts the row only when no row has the code.
+    [Test]
+    public async Task TradeConfirmationScript_RunAgain_LeavesOneRow()
+    {
+        var path = Path.Combine(ScratchSchemaDatabase.SchemaDirectory(), "0078_trade_confirmation.sql");
+        File.Exists(path).ShouldBeTrue();
+        // Only the guarded insert: the column and its indexes are forward only.
+        var script = await File.ReadAllTextAsync(path);
+        var insert = script[script.IndexOf("IF NOT EXISTS", StringComparison.Ordinal)..];
+        await using var db = OpenDb();
+
+        await db.Database.ExecuteSqlRawAsync(insert);
+
+        (await db.Reports.CountAsync(row => row.Code == "customer-trade-confirmation")).ShouldBe(1);
     }
 
     // Income-summary R15: script 0063 inserts the row only when no row has the code.
@@ -261,7 +285,7 @@ public class ReportsSchemaTests
         executions.Select(column => column.Name).ShouldBe([
             "Id", "PublicId", "ReportId", "ScheduleId", "TenantId", "TriggerKind", "Status",
             "ParametersJson", "AsOf", "TriggeredByUserId", "ResultStorageKey", "ErrorMessage",
-            "Created", "CreatedBy", "LastModified", "LastModifiedBy", "RowVersion", "FailureKind"
+            "Created", "CreatedBy", "LastModified", "LastModifiedBy", "RowVersion", "FailureKind", "EventKey"
         ]);
         Column(executions, "ScheduleId").Nullable.ShouldBe("YES");
         Column(executions, "TriggerKind").ShouldSatisfyAllConditions(

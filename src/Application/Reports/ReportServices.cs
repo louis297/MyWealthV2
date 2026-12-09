@@ -3,6 +3,7 @@ using MyWealthV2.Application.Reports.AdviserBalances;
 using MyWealthV2.Application.Reports.BankReconciliation;
 using MyWealthV2.Application.Reports.CustomerPerformance;
 using MyWealthV2.Application.Reports.CustomerStatement;
+using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 using MyWealthV2.Application.Reports.CustomerTransactions;
 using MyWealthV2.Application.Reports.Tax.CustomerFif;
 using MyWealthV2.Application.Reports.Tax.CustomerIncomeSummary;
@@ -40,9 +41,14 @@ public static class ReportServices
         services.AddScoped<IReportGenerator, CustomerStatementReportGenerator>();
         services.AddScoped<CustomerStatementSourceReader>();
 
+        services.AddScoped<IReportRequests, CustomerTradeConfirmationReportRequests>();
+        services.AddScoped<IReportGenerator, CustomerTradeConfirmationReportGenerator>();
+        services.AddScoped<TradeConfirmationSourceReader>();
+
         services.AddScoped<IReportRequestsRegistry, ReportRequestsRegistry>();
         services.AddScoped<IReportGeneratorRegistry, ReportGeneratorRegistry>();
         services.AddScoped<ReportJob>();
+        services.AddScoped<ReportEventExecutions>();
         services.AddScoped<BatchCustomers>();
         services.AddScoped<ReportBatchRunner>();
         return services;

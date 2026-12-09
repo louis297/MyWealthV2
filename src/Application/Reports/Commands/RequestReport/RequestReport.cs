@@ -1,3 +1,4 @@
+using MyWealthV2.Domain.Reports;
 using System.Text;
 using System.Text.Json;
 using FluentValidation.Results;
@@ -75,7 +76,7 @@ public class RequestReportCommandHandler(
         var execution = ReportExecution.Queue(
             tenantId,
             report.Id,
-            "Manual",
+            ReportTriggerKinds.Manual,
             binding.SnapshotJson,
             currentUser.Person?.Id,
             binding.AsOf);

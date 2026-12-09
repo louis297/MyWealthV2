@@ -1,3 +1,4 @@
+using MediatR;
 ﻿using System.Reflection;
 using MyWealthV2.Application.Common.Behaviours;
 using Microsoft.Extensions.Hosting;
@@ -23,4 +24,17 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(PerformanceBehaviour<,>));
         });
     }
+
+    /// <summary>
+    /// Outbox R2, trade-confirmation R5: the handlers of the domain events the outbox delivers, for the worker, which
+    /// does not call <see cref="AddApplicationServices"/>.
+    /// </summary>
+    public static IServiceCollection AddOutboxEventHandlers(this IServiceCollection services) =>
+        services.AddMediatR(cfg =>
+        {
+            cfg.RegisterServicesFromAssembly(Assembly.GetExecutingAssembly());
+            // Only the handlers of notifications: the worker sends no request.
+            cfg.TypeEvaluator = type => type.GetInterfaces().Any(contract =>
+                contract.IsGenericType && contract.GetGenericTypeDefinition() == typeof(INotificationHandler<>));
+        });
 }

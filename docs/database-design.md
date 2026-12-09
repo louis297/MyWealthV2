@@ -406,9 +406,10 @@ Beyond PK / unique constraints already listed:
 0072_advisory_fee_at_closure.sql            -- AdvisoryFeeRuns.AccountId (trigger 2 only) and CK_AdvisoryFeeRuns_Trigger 0-2; AccountClosures.AdvisoryFeeCollected, AdvisoryFeeWaived + CHECKs
 0073_performance_report.sql                 -- report customer-performance (one Reports row, manual only); no table, column or index
 0074_performance_report_scheduled.sql       -- AllowedTriggers of customer-performance gains "scheduled" where the row still reads ["manual"]; no table, column or index
-0075_firm_details.sql                       -- not written yet (accepted 2026-12-08): Tenants.FirmName, FirmAddress, FirmContact, FirmNote, all NULL
-0076_customer_statement.sql                 -- not written yet (accepted 2026-12-08): report customer-statement (one Reports row, manual and scheduled); no table or index
-0077_report_batches.sql                     -- not written yet (accepted 2026-12-08): ReportBatches, ReportBatchItems, CustomerAutomaticReports; ReportSchedules.EveryCustomer; ReportExecutions.FailureKind
+0075_firm_details.sql                       -- Tenants.FirmName, FirmAddress, FirmContact, FirmNote, all NULL
+0076_customer_statement.sql                 -- report customer-statement (one Reports row, manual and scheduled); no table or index
+0077_report_batches.sql                     -- ReportBatches, ReportBatchItems, CustomerAutomaticReports; ReportSchedules.EveryCustomer; ReportExecutions.FailureKind
+0078_trade_confirmation.sql                 -- ReportExecutions.EventKey with its CHECK and two indexes; report customer-trade-confirmation (one Reports row, event only)
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -862,6 +863,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-12-08 | `0074` | A period in a report schedule (§14): `AllowedTriggers` of `customer-performance` becomes `["manual","scheduled"]` where it still reads `["manual"]`; `ReportSchedules.ParametersJson` may hold `period`. No table, column or index. Accepted, not landed; the number is the next free one when it is built ([features/report-schedule-period.md](features/report-schedule-period.md) §6) |
 | 2026-12-08 | `0075`, `0076`, not written yet | Customer statement (§6.5, §14): four nullable columns on `Tenants` for the firm details; the catalog row `customer-statement`; seven demo grants. No table or index. Accepted, not landed; the numbers are the next free ones when it is built ([features/customer-statement.md](features/customer-statement.md) §6) |
 | 2026-12-08 | `0077` | Report batches (§14): tables `ReportBatches`, `ReportBatchItems` and `CustomerAutomaticReports`; `ReportSchedules.EveryCustomer bit NOT NULL DEFAULT 0`; `ReportExecutions.FailureKind nvarchar(20) NULL`. Accepted, not landed; the number is the next free one when it is built ([features/report-batches.md](features/report-batches.md) §6) |
+| 2026-12-09 | `0078` | Trade confirmation (§14): `ReportExecutions.EventKey nvarchar(100) NULL` with a CHECK against `TriggerKind`, a unique filtered index and a lookup index; the catalog row `customer-trade-confirmation`; eight demo grants. No table. Accepted, not landed; the number is the next free one when it is built ([features/trade-confirmation.md](features/trade-confirmation.md)) |
 
 ---
 
@@ -879,6 +881,7 @@ Script `0019_reports.sql`. Field rules: [features/reports.md](features/reports.m
 | `ReportBatchItems` | Accepted 2026-12-08, landed 2026-12-09. `TenantId`, `BatchId`, `CustomerId`, `ExecutionId`. Unique `(BatchId, CustomerId)` and `(ExecutionId)`. Composite tenant keys to the batch, the Customer and the execution. |
 | `CustomerAutomaticReports` | Accepted 2026-12-08, not landed. `TenantId`, `CustomerId`, `ReportId`, `Enabled bit`. Unique `(TenantId, CustomerId, ReportId)`. No row means off. RowVersion + audit. |
 | `ReportSchedules.EveryCustomer`, `ReportExecutions.FailureKind` | Accepted 2026-12-08, landed 2026-12-09. `bit NOT NULL DEFAULT 0`; `nvarchar(20) NULL`, check `Refused` \| `Faulted`, set only when `Status` is `Failed`. |
+| `ReportExecutions.EventKey` | Accepted 2026-12-09, landed 2026-12-09 ([features/trade-confirmation.md](features/trade-confirmation.md) §6). `nvarchar(100) NULL`. Check: set if and only if `TriggerKind` is `Event`. Unique `(TenantId, ReportId, EventKey)` where it is not null and `Status` is not `Failed`; index `(TenantId, EventKey)` where it is not null. The same script inserts the catalog row `customer-trade-confirmation`. |
 
 `ResultStorageKey` is the relative file key `{tenantPublicId}/{executionPublicId}.pdf`. PDF bytes live on the Aspire-mounted volume shared by `worker` and `webapi`, not in SQL.
 

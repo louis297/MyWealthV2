@@ -34,6 +34,7 @@ builder.AddMarketDataConnections(MarketDataHost.Worker);
 builder.AddMarketDataHistory();
 builder.Services.AddScoped<IUser, SystemUser>();
 builder.Services.AddScoped<OutboxProcessor>();
+builder.Services.AddOutboxEventHandlers();
 builder.Services.AddScoped<FxRateSyncJob>();
 builder.Services.AddScoped<FxRateHistorySyncJob>();
 builder.Services.AddScoped<FxRateHistoryHangfireJob>();

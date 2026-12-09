@@ -65,6 +65,44 @@ public class CustomerAutomaticReportsTests : TestBase
         (await ReadAutomaticReportsAsync(north.Admin, north.Customer)).ShouldBe([(StatementId, "Customer Statement", false, true)]);
     }
 
+    // Trade-confirmation R28: a report made by an event also has a choice, off at first.
+    [Test]
+    public async Task TheRead_AlsoListsAReportMadeByAnEvent_OffAtFirst()
+    {
+        var north = await NorthAsync();
+        await GrantAsync(await TenantPublicIdAsync(north.TenantId), TradeConfirmationId);
+
+        (await ReadAutomaticReportsAsync(north.Admin, north.Customer)).ShouldBe([
+            (StatementId, "Customer Statement", false, false),
+            (TradeConfirmationId, "Trade Confirmation", false, false)
+        ]);
+    }
+
+    [Test]
+    public async Task ThePut_TurnsAReportMadeByAnEventOn()
+    {
+        var north = await NorthAsync();
+        await GrantAsync(await TenantPublicIdAsync(north.TenantId), TradeConfirmationId);
+
+        await TurnAsync(north.Admin, north.Customer, TradeConfirmationId, enabled: true);
+
+        (await ReadAutomaticReportsAsync(north.Admin, north.Customer)).ShouldBe([
+            (StatementId, "Customer Statement", false, false),
+            (TradeConfirmationId, "Trade Confirmation", true, true)
+        ]);
+    }
+
+    // R28: not granted, it is not listed and has no choice.
+    [Test]
+    public async Task AReportMadeByAnEventThatIsNotGranted_IsNotListed_AndThePutIs404()
+    {
+        var north = await NorthAsync();
+
+        (await ReadAutomaticReportsAsync(north.Admin, north.Customer)).Select(row => row.ReportId).ShouldNotContain(TradeConfirmationId);
+        (await SetAutomaticReportAsync(north.Admin, north.Customer, TradeConfirmationId, new { enabled = true }))
+            .StatusCode.ShouldBe(HttpStatusCode.NotFound);
+    }
+
     [Test]
     public async Task ABodyWithNoEnabled_OrOneThatIsNoBoolean_Is400AtEnabled()
     {

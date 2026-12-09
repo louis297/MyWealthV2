@@ -210,7 +210,7 @@ public class OrderBreakTests
         var gross = decimal.Round(fill.Quantity * fill.Price, 4, MidpointRounding.AwayFromZero);
         var fee = order.FeeOfFill(gross, Fees);
         fill.MarkPosted(100 + (int)fill.ExecutionReportId, -gross - fee, At.AddMinutes(3));
-        order.RecordPostedFill(gross, fee, Fees);
+        order.RecordPostedFill(fill, gross, fee, Fees);
         return fee;
     }
 }

@@ -42,7 +42,8 @@ internal static class RichSeedFirmWorkChecks
     }
 
     // rich-demo-seed R31 (report-batches R36): the statement turned on for the Customer of the first Custodial account,
-    // and one schedule of the statement for every Customer, both by the demo TenantAdmin.
+    // and one schedule of the statement for every Customer, both by the demo TenantAdmin; trade-confirmation R35: the
+    // Trade Confirmation turned on for the same Customer.
     internal static async Task Run_TurnsTheStatementOnForOneCustomer_AndSchedulesItForEveryCustomer()
     {
         using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
@@ -59,8 +60,11 @@ internal static class RichSeedFirmWorkChecks
             .Select(account => account.CustomerId)
             .FirstAsync();
 
+        // Trade-confirmation R35: the Trade Confirmation on for the same Customer.
+        var confirmation = await db.Reports.AsNoTracking().Where(row => row.Code == "customer-trade-confirmation").Select(row => row.Id).SingleAsync();
         var choices = await db.CustomerAutomaticReports.AsNoTracking().Where(row => Demo(db).Contains(row.TenantId)).ToListAsync();
-        choices.Select(row => (row.CustomerId, row.ReportId, row.Enabled, row.CreatedBy)).ShouldBe([(firstCustomer, statement, true, tenantAdmin)]);
+        choices.Select(row => (row.CustomerId, row.ReportId, row.Enabled, row.CreatedBy)).ShouldBe(
+            [(firstCustomer, statement, true, tenantAdmin), (firstCustomer, confirmation, true, tenantAdmin)], ignoreOrder: true);
 
         var schedules = await db.ReportSchedules.AsNoTracking()
             .Where(row => Demo(db).Contains(row.TenantId) && row.EveryCustomer)

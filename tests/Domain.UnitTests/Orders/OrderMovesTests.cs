@@ -52,7 +52,7 @@ public class OrderMovesTests
         var fee = order.FeeOfFill(gross, fees ?? Fees);
         var net = order.Side == OrderSide.Buy ? -gross - fee : gross - fee;
         fill.MarkPosted(100 + (int)fill.ExecutionReportId, net, At.AddMinutes(3));
-        order.RecordPostedFill(gross, fee, fees ?? Fees);
+        order.RecordPostedFill(fill, gross, fee, fees ?? Fees);
         return fee;
     }
 

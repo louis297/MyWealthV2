@@ -1,0 +1,96 @@
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.DependencyInjection.Extensions;
+using Microsoft.Extensions.Hosting;
+using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Reports;
+using MyWealthV2.Application.Reports.Commands.RetryReportBatch;
+using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
+using MyWealthV2.Application.Reports.CustomerTradeConfirmation.EventHandlers;
+using MyWealthV2.Domain.Events;
+using MyWealthV2.Infrastructure.Data;
+using MyWealthV2.Infrastructure.Identity;
+using MyWealthV2.Shared;
+using Shouldly;
+
+namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
+
+/// <summary>
+/// Outbox R2, trade-confirmation R5: the worker publishes the events the outbox delivers to their handlers. It registers
+/// the handlers of domain events, and no request handler.
+/// </summary>
+[Parallelizable]
+public class WorkerOutboxHandlersTests
+{
+    [Test]
+    public void TheWorker_ResolvesTheMediator_AndTheHandlersOfDomainEvents()
+    {
+        using var host = WorkerHost();
+        using var scope = host.Services.CreateScope();
+
+        scope.ServiceProvider.GetService<IMediator>().ShouldNotBeNull();
+        scope.ServiceProvider.GetServices<INotificationHandler<UserDisabled>>().ShouldNotBeEmpty();
+        scope.ServiceProvider.GetService<OutboxProcessor>().ShouldNotBeNull();
+    }
+
+    // Trade-confirmation R5: the handlers of the two events of a fill, and the generator of the report, on the worker.
+    [Test]
+    public void TheWorker_ResolvesTheHandlersOfAFill_AndTheGeneratorOfTheTradeConfirmation()
+    {
+        using var host = WorkerHost();
+        using var scope = host.Services.CreateScope();
+
+        scope.ServiceProvider.GetServices<INotificationHandler<OrderFillPosted>>().Select(handler => handler.GetType())
+            .ShouldBe([typeof(QueueTradeConfirmation)]);
+        scope.ServiceProvider.GetServices<INotificationHandler<OrderFillBroken>>().Select(handler => handler.GetType())
+            .ShouldBe([typeof(QueueTradeCancellation)]);
+        scope.ServiceProvider.GetRequiredService<IReportGeneratorRegistry>()
+            .Find(CustomerTradeConfirmationReportRequests.ReportCode).ShouldBeOfType<CustomerTradeConfirmationReportGenerator>();
+    }
+
+    [Test]
+    public void TheWorker_RegistersNoRequestHandler()
+    {
+        using var host = WorkerHost();
+        using var scope = host.Services.CreateScope();
+
+        scope.ServiceProvider.GetService<IMediator>().ShouldNotBeNull();
+        scope.ServiceProvider.GetServices<IRequestHandler<RetryReportBatchCommand>>().ShouldBeEmpty();
+    }
+
+    /// <summary>The services of the worker, as <c>src/Worker/Program.cs</c> composes them.</summary>
+    internal static IHost WorkerHost()
+    {
+        var builder = TestHost.CreateBuilder();
+        builder.Configuration[$"ConnectionStrings:{Services.Database}"] = SchemaDatabaseSetup.ConnectionString;
+        builder.AddInfrastructureServices();
+        builder.Services.AddScoped<IUser, SystemUser>();
+        builder.Services.AddScoped<OutboxProcessor>();
+        builder.Services.AddOutboxEventHandlers();
+
+        // Nothing is queued here. Resolving the Hangfire scheduler, which the handlers of a fill take, would set
+        // Hangfire's global storage to this database for the tests that run after it.
+        builder.Services.RemoveAll<IReportScheduler>();
+        builder.Services.AddSingleton<IReportScheduler, NoScheduler>();
+        return builder.Build();
+    }
+
+    private sealed class NoScheduler : IReportScheduler
+    {
+        public void Enqueue(Guid executionId)
+        {
+        }
+
+        public void EnqueueBatch(Guid batchId)
+        {
+        }
+
+        public void AddOrUpdateRecurring(Guid scheduleId, string cron)
+        {
+        }
+
+        public void RemoveRecurring(Guid scheduleId)
+        {
+        }
+    }
+}

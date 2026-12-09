@@ -52,7 +52,7 @@ public class SetCustomerAutomaticReportCommandHandler(
                      ?? throw new NotFoundException("Report", request.ReportId);
         var granted = await db.TenantReports.AsNoTracking()
             .AnyAsync(row => row.TenantId == tenantId && row.ReportId == report.Id, cancellationToken);
-        if (!report.IsActive || !granted || registry.FindBatch(report.Code) is null)
+        if (!report.IsActive || !granted || !registry.HasAutomaticChoice(report.Code))
         {
             throw new NotFoundException("Report", request.ReportId);
         }

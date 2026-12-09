@@ -65,3 +65,42 @@ public class ReportExecutionTests
         Should.Throw<ArgumentException>(() => execution.Fail("It failed.", "Broken"));
     }
 }
+
+/// <summary>Trade-confirmation R7, R8: an execution has an event key if and only if its trigger kind is Event.</summary>
+public class ReportExecutionEventKeyTests
+{
+    [Test]
+    public void Queue_WithEventAndAKey_StoresTheKey()
+    {
+        var execution = ReportExecution.Queue(1, 2, ReportTriggerKinds.Event, "{}", null, eventKey: "fill:Confirmation");
+
+        (execution.TriggerKind, execution.EventKey, execution.TriggeredByUserId).ShouldBe(("Event", "fill:Confirmation", (int?)null));
+    }
+
+    [TestCase(ReportTriggerKinds.Manual)]
+    [TestCase(ReportTriggerKinds.Scheduled)]
+    public void Queue_WithAnotherTriggerKind_HasNoKey(string triggerKind)
+    {
+        ReportExecution.Queue(1, 2, triggerKind, "{}", 3).EventKey.ShouldBeNull();
+        Should.Throw<ArgumentException>(() => ReportExecution.Queue(1, 2, triggerKind, "{}", 3, eventKey: "fill:Confirmation"));
+    }
+
+    [TestCase(null)]
+    [TestCase("")]
+    public void Queue_WithEventAndNoKey_Throws(string? eventKey)
+    {
+        Should.Throw<ArgumentException>(() => ReportExecution.Queue(1, 2, ReportTriggerKinds.Event, "{}", null, eventKey: eventKey));
+    }
+
+    [Test]
+    public void Queue_WithAKeyLongerThan100_Throws()
+    {
+        Should.Throw<ArgumentException>(() => ReportExecution.Queue(1, 2, ReportTriggerKinds.Event, "{}", null, eventKey: new string('k', 101)));
+    }
+
+    [Test]
+    public void TheTriggerKinds_AreTheThreeOfTheSchema()
+    {
+        (ReportTriggerKinds.Manual, ReportTriggerKinds.Scheduled, ReportTriggerKinds.Event).ShouldBe(("Manual", "Scheduled", "Event"));
+    }
+}

@@ -1,0 +1,103 @@
+using QuestPDF.Fluent;
+using QuestPDF.Helpers;
+using QuestPDF.Infrastructure;
+
+namespace MyWealthV2.Application.Reports.CustomerTradeConfirmation;
+
+/// <summary>
+/// The PDF of a trade confirmation or a trade cancellation notice (trade-confirmation §4.5): A4 portrait with margins of
+/// 30 points, a letter of one page. The firm block and the title, the header, the blocks in their order, and a footer on
+/// every page with the Customer's name, the title with the reference, and the page count. Layout only: every word comes
+/// from <see cref="TradeConfirmationReport.Build"/>.
+/// </summary>
+public static class TradeConfirmationPdf
+{
+    public static byte[] Render(TradeConfirmationContent content)
+    {
+        ArgumentNullException.ThrowIfNull(content);
+        QuestPDF.Settings.License = LicenseType.Community;
+
+        return Document.Create(container =>
+        {
+            container.Page(page =>
+            {
+                page.Size(PageSizes.A4);
+                page.Margin(30);
+                page.DefaultTextStyle(style => style.FontSize(10));
+                page.Content().Column(column =>
+                {
+                    column.Spacing(4);
+                    column.Item().Row(row =>
+                    {
+                        row.RelativeItem().AlignBottom().Text(content.Title).Bold().FontSize(18);
+                        row.RelativeItem().AlignRight().Column(firm =>
+                        {
+                            for (var line = 0; line < content.FirmBlock.Count; line++)
+                            {
+                                if (line == 0)
+                                    firm.Item().AlignRight().Text(content.FirmBlock[line]).Bold();
+                                else
+                                    firm.Item().AlignRight().Text(content.FirmBlock[line]);
+                            }
+                        });
+                    });
+                    column.Item().PaddingTop(8).Column(header =>
+                    {
+                        header.Spacing(1);
+                        foreach (var line in content.Header)
+                            header.Item().Text(line);
+                    });
+
+                    for (var index = 0; index < content.Blocks.Count; index++)
+                    {
+                        // A sentence right under the header (the break, on a notice) stands apart from it.
+                        if (index == 0 && content.Blocks[index] is TradeConfirmationText)
+                            column.Item().PaddingTop(8);
+                        Block(column, content.Blocks[index]);
+                    }
+                });
+                page.Footer().PaddingTop(4).Row(row =>
+                {
+                    row.RelativeItem().Text(content.CustomerName).FontSize(8.5f);
+                    row.RelativeItem().AlignCenter().Text(content.FooterTitle).FontSize(8.5f);
+                    row.RelativeItem().AlignRight().Text(text =>
+                    {
+                        text.DefaultTextStyle(style => style.FontSize(8.5f));
+                        text.Span("Page ");
+                        text.CurrentPageNumber();
+                        text.Span(" of ");
+                        text.TotalPages();
+                    });
+                });
+            });
+        }).GeneratePdf();
+    }
+
+    private static void Block(ColumnDescriptor column, TradeConfirmationBlock block)
+    {
+        switch (block)
+        {
+            case TradeConfirmationHeading heading:
+                column.Item().PaddingTop(12).Text(heading.Text).Bold().FontSize(12);
+                break;
+            case TradeConfirmationText text:
+                column.Item().Text(text.Text);
+                break;
+            case TradeConfirmationLines lines:
+                column.Item().Table(table =>
+                {
+                    table.ColumnsDefinition(columns =>
+                    {
+                        columns.ConstantColumn(190);
+                        columns.RelativeColumn();
+                    });
+                    foreach (var line in lines.Lines)
+                    {
+                        table.Cell().BorderBottom(0.25f).BorderColor(Colors.Grey.Lighten2).PaddingVertical(3).Text(line.Label);
+                        table.Cell().BorderBottom(0.25f).BorderColor(Colors.Grey.Lighten2).PaddingVertical(3).Text(line.Value);
+                    }
+                });
+                break;
+        }
+    }
+}

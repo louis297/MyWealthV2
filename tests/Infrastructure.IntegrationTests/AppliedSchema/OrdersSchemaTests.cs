@@ -356,7 +356,7 @@ public class OrdersSchemaTests
             await context.SaveChangesAsync();
 
             fill.MarkPosted(transactionId, -410.48m, at.AddMinutes(3));
-            order.RecordPostedFill(400.48m, 10m, fees);
+            order.RecordPostedFill(fill, 400.48m, 10m, fees);
             fill.Settle(day.AddDays(2), at.AddDays(2));
             order.End(OrderStatus.Cancelled, "Requested", at.AddMinutes(4), fees);
             await context.SaveChangesAsync();

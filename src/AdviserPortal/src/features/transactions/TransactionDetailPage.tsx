@@ -7,6 +7,7 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
 import { useAppSelector } from "@/app/hooks";
 import { roles } from "@/features/session/roles";
+import { TradeDocumentsList } from "@/features/reports/TradeDocuments";
 import {
   adjustmentReasonLabel,
   canReverse,
@@ -174,6 +175,12 @@ export function TransactionDetailPage() {
                   {data.execution.brokenAt ? (
                     // trade-settlement D77.
                     <DetailItem label="Broken">{`Cancelled by the broker ${shortDay(data.execution.brokenAt)}`}</DetailItem>
+                  ) : null}
+                  {data.execution.documents?.confirmation || data.execution.documents?.cancellation ? (
+                    // adviser-portal-reports D127.
+                    <DetailItem label="Documents">
+                      <TradeDocumentsList documents={data.execution.documents} tenantAdmin={role === roles.tenantAdmin} />
+                    </DetailItem>
                   ) : null}
                 </DetailGrid>
                 <Link to={`/orders/${data.execution.orderId}`} className={recordLinkClass}>

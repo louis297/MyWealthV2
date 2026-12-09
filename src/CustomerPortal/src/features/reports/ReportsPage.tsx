@@ -4,6 +4,7 @@ import { CheckField, Messages, Muted, Page, PageHeading, Section, SelectField, S
 import { Button } from "@/components/ui/button";
 import { SelectItem } from "@/components/ui/select";
 import { type PeriodChoice, type PeriodDates, periodChoices, periodDates, periodLine } from "@/features/reports/performancePeriod";
+import { downloadExecution, runsByPerson } from "@/features/reports/reportDownload";
 import { type StatementChoice, statementChoices, statementDates } from "@/features/reports/statementPeriod";
 import {
   useGetCustomerTaxYearQuery,
@@ -65,6 +66,8 @@ function runTone(status: string): StatusTone {
 export function ReportsPage() {
   const me = useAppSelector((state) => state.session.currentUser);
   const reports = useGetReportsQuery();
+  // C7, C100: a report made by an event is in neither the dropdown nor the report select of History.
+  const listed = reports.data?.filter(runsByPerson);
   const [selectedId, setSelectedId] = useState("");
   const [from, setFrom] = useState("");
   const [to, setTo] = useState("");
@@ -169,29 +172,17 @@ export function ReportsPage() {
   }
 
   async function onDownload(id: string) {
-    const response = await fetch(`/api/reports/executions/${id}/download`, { credentials: "include" });
-    if (!response.ok) {
+    if (!(await downloadExecution(id))) {
       setMessages(["Download not available."]);
-      return;
     }
-    const bytes = await response.arrayBuffer();
-    const blob = new Blob([bytes], { type: response.headers.get("Content-Type") ?? "application/pdf" });
-    const url = URL.createObjectURL(blob);
-    const link = document.createElement("a");
-    link.href = url;
-    link.download = "report.pdf";
-    document.body.appendChild(link);
-    link.click();
-    link.remove();
-    URL.revokeObjectURL(url);
   }
 
   return (
     <Page>
       <PageHeading title="Reports" />
       {reports.isLoading ? <Muted>Loading session…</Muted> : null}
-      {reports.data && reports.data.length === 0 ? <Muted>No reports available.</Muted> : null}
-      {reports.data && reports.data.length > 0 ? (
+      {listed && listed.length === 0 ? <Muted>No reports available.</Muted> : null}
+      {listed && listed.length > 0 ? (
         <SelectField
           id="report"
           label="Report"
@@ -205,7 +196,7 @@ export function ReportsPage() {
           }}
         >
           <SelectItem value="">Select a report</SelectItem>
-          {reports.data.map((item) => (
+          {listed.map((item) => (
             <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
           ))}
         </SelectField>
@@ -362,7 +353,7 @@ export function ReportsPage() {
           }}
         >
           <SelectItem value="">All reports</SelectItem>
-          {reports.data?.map((item) => (
+          {listed?.map((item) => (
             <SelectItem key={item.id} value={item.id}>{item.name}</SelectItem>
           ))}
         </SelectField>

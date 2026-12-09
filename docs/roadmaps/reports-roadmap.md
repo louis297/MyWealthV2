@@ -16,6 +16,7 @@ related:
   - ../features/report-schedule-period.md
   - ../features/customer-statement.md
   - ../features/report-batches.md
+  - ../features/trade-confirmation.md
   - ../features/performance-report.md
   - ../features/customer-performance.md
   - ../features/account-performance.md
@@ -59,7 +60,7 @@ How to use this document:
 - It is a `note`, not a build contract. Each item in §6 needs its own discussion and Feature Spec before any work starts. Do not create tables, routes, catalog rows or handlers from this file.
 - Names in this file are working names. They become glossary terms only when a spec adopts them. Two need care: "statement" already means a bank statement in the glossary (Bank statement line, Statement balance), so this plan always says **Customer statement**; "contract note" already means the broker's reference on a fill (Execution detail), so the platform's own document is a **trade confirmation**.
 - The rules in §2 are a summary for planning, read on 2026-12-08 from the guidance in §11 and, for the rows of regulations 229Q to 229V and 210 to 212, from the regulations themselves (S2, read for RP2). Each spec reads its rules again from the primary source and cites it. This file settles no rule, and no report of this plan claims to meet a regulation until its spec has read it.
-- The answers in §8 are recommendations. Six are confirmed: Q1, by the spec of RP1, Q2 to Q5, by the spec of RP2, and Q6, by the spec of RP3 (all 2026-12-08). The first spec that needs another writes it as a rule and may refine it.
+- The answers in §8 are recommendations. Eight are confirmed: Q1, by the spec of RP1, Q2 to Q5, by the spec of RP2, and Q6, by the spec of RP3 (all 2026-12-08), and Q8 and Q9, by the spec of RP4 (2026-12-09). The first spec that needs another writes it as a rule and may refine it.
 - The order in §9 is a recommendation. When an item gets a spec, or lands, update its row in §9.
 
 ---
@@ -111,7 +112,7 @@ What the plan has to add or work around. Each has a question in §8:
 | --- | --- | --- |
 | A schedule stores fixed parameters. A period ("the last quarter") cannot be named, so a scheduled report can only be a report of now | No Customer statement, performance report or fee report can run by itself. Closed by the spec of RP1, [features/report-schedule-period.md](../features/report-schedule-period.md) (landed 2026-12-08) | RP1, Q1 |
 | A schedule names one Customer | A firm with 500 Customers would keep 500 schedules to send statements. Closed by the spec of RP3, the report batch ([features/report-batches.md](../features/report-batches.md), accepted 2026-12-08, landed 2026-12-09) | RP3, Q6 |
-| No code makes an execution from an event. The catalog accepts the trigger `event` and reports §2 lists an "event enqueue hook" in scope, but an execution is created in two places only, the request (`Manual`) and the recurring job (`Scheduled`) | A trade confirmation needs the hook built. reports.md and the code disagree on this point; it is reported here and not fixed | RP4, Q8 |
+| No code makes an execution from an event. The catalog accepts the trigger `event` and reports §2 lists an "event enqueue hook" in scope, but an execution is created in two places only, the request (`Manual`) and the recurring job (`Scheduled`) | A trade confirmation needs the hook built. reports.md and the code disagree on this point; it is reported here and not fixed. Closed by the spec of RP4: a domain event of a posted fill goes through the outbox to a handler that stores the execution ([features/trade-confirmation.md](../features/trade-confirmation.md) R4–R9, accepted 2026-12-09, landed 2026-12-09) | RP4, Q8 |
 | A Tenant has a name and nothing else a letterhead needs | A document for a Customer cannot say who the firm is, where it is or whom to ask. Closed by the spec of RP2: the firm details of a Tenant ([features/customer-statement.md](../features/customer-statement.md) R29–R32, landed 2026-12-08) | Q4 |
 | Output is PDF only | A report of the firm with hundreds of rows is read in a spreadsheet | Q13 |
 | No delivery. `IEmailSender` is a no-op and a Customer is not told that a report exists | A statement is on the Reports page of the Customer Portal for a Customer who looks | Q7 |
@@ -137,7 +138,7 @@ What the plan has to add or work around. Each has a question in §8:
 
 - RP1: nothing, or a field in the stored parameters of a schedule.
 - RP3: a record of one run over every Customer, if the firm must be able to show that a period's statements were all made (Q6).
-- RP4: nothing in the ledger. The link from a Transaction to its confirmation is the execution's stored parameters.
+- RP4: nothing in the ledger. The link from a Transaction to its confirmation was planned as the execution's stored parameters; the spec made it an event key, a column on the execution, so that the database keeps one document per event ([features/trade-confirmation.md](../features/trade-confirmation.md) R7).
 - Q4: the firm's details on a Customer document, on the Tenant or in a table of its own.
 
 No report of this plan posts to the ledger, and none stores a figure.
@@ -210,7 +211,7 @@ Working rules the plan assumes. Each is open to change in the spec that first ne
 | P8 | **One cut of time per report, named on the page.** A period of days is UTC days, as the valuations are; a tax year is cut in New Zealand time. | account-valuation R2; tax-year-events R3. A value and an entry cut differently do not add up. |
 | P9 | **Looked at on a page first.** Each PDF is drawn with seeded data before its measures and words are written as rules. | The method of PF3 ([performance-report.md](../features/performance-report.md)). |
 | P10 | **The seeds follow.** Each new report is granted to the demo tenant by `--seed-demo` and `TestSeed`, and the rich seed holds what it needs to show. | demo-tenant-seed; rich-demo-seed. |
-| P11 | **A report nobody asked for is off until it is turned on.** A report that the platform makes for a Customer in numbers, without a person asking for that Customer by name (a batch over the Customers of a firm, a document per event), is made only for a Customer it was turned on for. It is off by default, per Customer and report, until a firm uses the platform in production. Decided by the user on 2026-12-08; written as rules by the spec of RP3 ([features/report-batches.md](../features/report-batches.md) R31–R35, accepted 2026-12-08). | A schedule over every Customer, or a confirmation per fill, makes files for as long as it runs. A platform that is not in production needs one Customer to show the function, not all of them. |
+| P11 | **A report nobody asked for is off until it is turned on.** A report that the platform makes for a Customer in numbers, without a person asking for that Customer by name (a batch over the Customers of a firm, a document per event), is made only for a Customer it was turned on for. It is off by default, per Customer and report, until a firm uses the platform in production. Decided by the user on 2026-12-08; written as rules by the spec of RP3 ([features/report-batches.md](../features/report-batches.md) R31–R35, accepted 2026-12-08), and for a report made by an event by the spec of RP4 ([features/trade-confirmation.md](../features/trade-confirmation.md) R28, R29, accepted 2026-12-09). | A schedule over every Customer, or a confirmation per fill, makes files for as long as it runs. A platform that is not in production needs one Customer to show the function, not all of them. |
 
 ### 5.1 Worked example (illustration, not a contract)
 
@@ -273,6 +274,7 @@ RP1 to RP7 have an order (§9). RP8 to RP12 are candidates: each is worth a repo
 - **Depends on:** nothing. It can run beside RP2.
 - **Also decide:** that a confirmation is made only for a Customer the report is turned on for (P11; the automatic reports of the spec of RP3); Q8 (one per fill or one per order and trade date), Q9 (the lists of executions); what a broken trade does to a confirmation already made (recommended: a second document that says the trade was cancelled, never a changed file); whether a trade entered by hand on an External account ever has one (recommended: no, the firm did not make that trade); whether a dividend, an interest payment or a withdrawal later gets an advice of its own on the same path.
 - **Amends:** reports (§2 "event enqueue hook", R10, §7), orders, customer-portal (C34), adviser-portal-dashboard (D74).
+- **Spec:** [features/trade-confirmation.md](../features/trade-confirmation.md), accepted 2026-12-09, landed 2026-12-09. What it decided beyond the lines above: the unit is a fill, and the brokerage a confirmation prints is the `Fee` leg of that fill, with a sentence that an order filled in several trades shows a part on each; two new domain events with values only, `OrderFillPosted` and `OrderFillBroken`, raised by the order, because `TransactionPosted` carries an entity the outbox cannot give back whole; an execution made for an event has an **event key**, unique among those that are not `Failed`, in place of a link through the stored parameters; the trigger is `event` only, so a trade made while the report was off has no confirmation; the choice of P11 is read when the event is handled; a fill of a rebalance order is confirmed like any; a broken trade gets a second document, the trade cancellation notice, whatever the outcome of the break, when the trade had a confirmation, and whether or not the report is still on; one catalog row for both documents; `documents` on the fill item and on `execution` of the transaction item, and the lists of executions leave these executions off unless `triggerKind` asks for them; a TenantAdmin has a failed document made again; A4 portrait, one page; a confirmation does not say whether the trade has settled. No rule about a document per trade was read, so it claims none. An advice for a dividend, an interest payment or a withdrawal is left for later, on the same path.
 
 ### RP5. Funds under management and their movement
 
@@ -345,7 +347,7 @@ Found on 2026-12-08 when the spec of RP2 read regulations 229Q to 229S and 210 t
 
 ## 8. Questions and recommendations
 
-Q1 to Q6 are confirmed. No other is.
+Q1 to Q6, Q8 and Q9 are confirmed. No other is.
 
 | # | Question | Recommendation | Decided in |
 | --- | --- | --- | --- |
@@ -356,8 +358,8 @@ Q1 to Q6 are confirmed. No other is.
 | Q5 | Does the statement replace the Customer Transactions Report or the Performance Report? Confirmed 2026-12-08 (customer-statement §2 Out, R27) | No. The statement lists the entries and prints the returns in one line. The Transactions Report stays the free-range list, with External accounts. The Performance Report stays the detail of the returns. The three share their reads | RP2 |
 | Q6 | How does one instruction reach every Customer? Confirmed 2026-12-08 ([features/report-batches.md](../features/report-batches.md) R3, R7–R11, R31) | A Tenant-scoped instruction that names a Customer-scoped report and a period, and creates one ordinary execution per Customer. A record of the run keeps how many were made and which failed. Not one schedule per Customer made by the platform, which would leave hundreds of rows to edit | RP3 |
 | Q7 | Is a report delivered? | Not in this plan. A report is ready on the Customer's Reports page, and the document claims no more. Delivery is a direction of its own, with email and the Customer's agreement | — |
-| Q8 | One trade confirmation per fill or per order? | Per fill: a fill is one Transaction with one execution detail, and the Customer Portal already shows one row per fill. To check in the spec: the brokerage is charged once on the order's total gross (orders), so the spec must say what a fill's confirmation prints for it | RP4 |
-| Q9 | Do event-made executions fill the report history? | They are kept out of the default lists of executions and found from their Transaction. The lists take a filter for the trigger | RP4 |
+| Q8 | One trade confirmation per fill or per order? Confirmed 2026-12-09 ([features/trade-confirmation.md](../features/trade-confirmation.md) R10, R21) | Per fill: a fill is one Transaction with one execution detail, and the Customer Portal already shows one row per fill. To check in the spec: the brokerage is charged once on the order's total gross (orders), so the spec must say what a fill's confirmation prints for it | RP4 |
+| Q9 | Do event-made executions fill the report history? Confirmed 2026-12-09 ([features/trade-confirmation.md](../features/trade-confirmation.md) R25, R26) | They are kept out of the default lists of executions and found from their Transaction. The lists take a filter for the trigger | RP4 |
 | Q10 | What does "by Adviser" mean for a past period? | The Adviser a Customer is assigned to when the report is made, said on the page, as the funds under management series does (valuation-history R4). A history of assignments is a later item | RP5, RP6 |
 | Q11 | Do RP5 and RP6 have a Book-scoped form for an Adviser? | Not in the first version. A report has one scope. An Adviser has the Dashboard chart and the Adviser Balances Report; a second catalog row can follow | RP5 |
 | Q12 | May a realised gain already printed change? | On a Custodial account it cannot once the day is not open. On an External account it can, after a backdated entry and a replay. The report prints when the ledger was read, as the FIF report does, and a closed period stops the change | RP8 |
@@ -376,7 +378,7 @@ Each step depends only on earlier steps.
 | 1 | RP1 a period in a report schedule | "A relative date in a report schedule" (valuation-history "Still open"); "A scheduled performance report" (performance-roadmap §7) | [features/report-schedule-period.md](../features/report-schedule-period.md) | landed 2026-12-08 |
 | 2 | RP2 the Customer statement | "Content-type reports: what a client statement must contain" (future-plans §10); "Regulations 210 and 211 were not read" (performance-report §11): read for its spec, and the annual report they ask for is F5 | [features/customer-statement.md](../features/customer-statement.md) | landed 2026-12-08. Regulations 229Q, 210 and 211 read after the acceptance; the gaps are F1 to F6 |
 | 3 | RP3 a statement for every Customer | — | [features/report-batches.md](../features/report-batches.md) | accepted 2026-12-08, landed 2026-12-09. It narrows one line of RP3: the two tax reports take no batch yet. By P11 a batch reaches only the Customers the report is turned on for |
-| 4 | RP4 the trade confirmation | "Event-triggered executions" (adviser-portal-reports "Still open"); "Concrete event bindings" (reports §2 Out) | — | not started |
+| 4 | RP4 the trade confirmation | "Event-triggered executions" (adviser-portal-reports "Still open"); "Concrete event bindings" (reports §2 Out) | [features/trade-confirmation.md](../features/trade-confirmation.md) | accepted 2026-12-09, landed 2026-12-09. It refines two lines of RP4: the link from a trade to its document is an event key on the execution, not the stored parameters (§1.4), and a failed document can be made again by a TenantAdmin. By P11 a confirmation is made only for a Customer the report is turned on for |
 | 5 | RP5 funds under management and their movement | — | — | not started |
 | 6 | RP6 fee income | — | — | not started |
 | 7 | RP7 the Custodian Reconciliation Report | — | — | not started |
@@ -392,7 +394,7 @@ RP4 can run beside steps 2 and 3. RP7 can run at any point. RP5 and RP6 can chan
 | RP1 | reports, valuation-history, performance-report, adviser-portal-reports, customer-portal, api-design |
 | RP2 | reports, customer-performance (a reader), valuation-run (a reader), custody-mode-grouping, tenants (Q4), demo-tenant-seed, rich-demo-seed, adviser-portal-reports, customer-portal, function-plan §6, glossary |
 | RP3 | reports, adviser-portal-reports, domain-model, database-design |
-| RP4 | reports, orders, outbox, customer-portal, adviser-portal-dashboard, glossary |
+| RP4 | reports, report-batches, orders, trade-settlement, broken-trade-retry, outbox, customer-statement, demo-tenant-seed, rich-demo-seed, adviser-portal-reports, adviser-portal-dashboard, customer-portal, api-design, domain-model, database-design, architecture, glossary |
 | RP5 | reports, valuation-history, account-performance (the table of external flows), adviser-portal-reports, function-plan §6 |
 | RP6 | reports, advisory-fee-collection, trade-fees, bank-reconciliation (the known differences), adviser-portal-reports, function-plan §6 |
 | RP7 | reports, in-kind-transfers, adviser-portal-reports, function-plan §6 |

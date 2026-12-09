@@ -67,6 +67,7 @@ const fifReportId = "7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44";
 const incomeSummaryReportId = "4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55";
 const performanceReportId = "2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66";
 const statementReportId = "9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77";
+const tradeConfirmationId = "6e1b4c83-7a2f-4d96-a5c8-0b3e9f7d1a88";
 
 function callOf(input: RequestInfo | URL, init?: RequestInit) {
   const request = input instanceof Request ? input : null;
@@ -208,12 +209,13 @@ function renderAt(
     }
     if (url.includes("/reports?scope=Customer")) {
       return json([
-        { id: reportId, code: "customer-transactions", name: "Customer Transactions" },
-        { id: "unknown-report", code: "mystery", name: "Mystery" },
-        { id: fifReportId, code: "customer-fif", name: "FIF Report" },
-        { id: incomeSummaryReportId, code: "customer-income-summary", name: "Tax Year Income Summary" },
-        { id: performanceReportId, code: "customer-performance", name: "Performance Report" },
-        { id: statementReportId, code: "customer-statement", name: "Customer Statement" },
+        { id: reportId, code: "customer-transactions", name: "Customer Transactions", allowedTriggers: ["manual", "scheduled"] },
+        { id: "unknown-report", code: "mystery", name: "Mystery", allowedTriggers: ["manual"] },
+        { id: fifReportId, code: "customer-fif", name: "FIF Report", allowedTriggers: ["manual"] },
+        { id: incomeSummaryReportId, code: "customer-income-summary", name: "Tax Year Income Summary", allowedTriggers: ["manual"] },
+        { id: performanceReportId, code: "customer-performance", name: "Performance Report", allowedTriggers: ["manual", "scheduled"] },
+        { id: statementReportId, code: "customer-statement", name: "Customer Statement", allowedTriggers: ["manual", "scheduled"] },
+        { id: tradeConfirmationId, code: "customer-trade-confirmation", name: "Trade Confirmation", allowedTriggers: ["event"] },
       ]);
     }
     if (url.includes(`/users/customers/${me.id}/tax-years/`)) {
@@ -835,6 +837,20 @@ describe("Customer Portal", () => {
 
     const section = (await screen.findByRole("heading", { name: "History" })).closest("section")!;
     expect(await within(section).findByText("2026-04-01 to 2026-06-30")).toBeInTheDocument();
+  });
+
+  it("C7, C100: leaves a report made by an event out of the dropdown and the report select of History", async () => {
+    renderAt("/reports");
+
+    await openSelect("Report");
+    expect(screen.getByRole("option", { name: "Customer Transactions" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Trade Confirmation" })).not.toBeInTheDocument();
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+
+    const section = (await screen.findByRole("heading", { name: "History" })).closest("section")!;
+    await openSelect("History report", within(section));
+    expect(screen.getByRole("option", { name: "Customer Statement" })).toBeInTheDocument();
+    expect(screen.queryByRole("option", { name: "Trade Confirmation" })).not.toBeInTheDocument();
   });
 
   it("C84: shows the status of each run in History as a badge with its tone", async () => {
@@ -1533,6 +1549,54 @@ describe("Customer Portal bank accounts and withdrawals (withdrawals C22–C25)"
     const fillRow = screen.getByText("Bought 4 ACME.SIM at 100.12").closest("tr")!;
     expect(within(fillRow).getByText("Cancelled")).toBeInTheDocument();
     expect(screen.queryByText("Settles 25 Nov")).not.toBeInTheDocument();
+  });
+
+  it("links the trade documents that were made on a fill and on its Reversal, and nothing else (C100)", async () => {
+    const createObjectURL = vi.fn((_blob: Blob) => "blob:document");
+    Object.defineProperty(URL, "createObjectURL", { configurable: true, value: createObjectURL });
+    Object.defineProperty(URL, "revokeObjectURL", { configurable: true, value: vi.fn() });
+    const execution = (documents: unknown) => ({
+      orderId: "o-1", price: 100.12, tradeDate: "2026-11-23", settlementDate: "2026-11-25", brokerReference: "CN-1", settledAt: null,
+      brokenAt: "2026-11-24T04:10:02Z", documents,
+    });
+    const both = {
+      confirmation: { executionId: "e-confirmation", status: "Succeeded" },
+      cancellation: { executionId: "e-notice", status: "Succeeded" },
+    };
+    const row = (id: string, type: string, quantity: number, documents: unknown) => ({
+      id, type, bookedAt: "2026-11-23T02:13:00Z", memo: null,
+      cash: [{ accountId: "account-1", amount: quantity > 0 ? -405.48 : 405.48, currency: "USD" }],
+      security: [{ accountId: "account-1", instrumentId: "i-1", quantity }],
+      source: { kind: "OrderFill", id: "o-1" },
+      execution: execution(documents),
+    });
+    const { fetchMock } = renderAt("/accounts/account-1", me, [
+      row("t-2", "Reversal", -4, both),
+      row("t-1", "Buy", 4, both),
+      row("t-3", "Buy", 1, { confirmation: { executionId: "e-queued", status: "Queued" }, cancellation: null }),
+      row("t-4", "Buy", 2, { confirmation: { executionId: "e-failed", status: "Failed" }, cancellation: null }),
+      row("t-5", "Buy", 3, { confirmation: null, cancellation: null }),
+    ], "Custodial", {
+      account: custodialUsd,
+      execution: { id: "e-confirmation" },
+      orders: [{
+        id: "o-1", instrument: { id: "i-1", symbol: "ACME.SIM", name: "Acme Holdings" }, side: "Buy", quantity: 10, filledQuantity: 6,
+        status: "Cancelled", placedAt: "2026-11-23T02:10:00Z", closedAt: "2026-11-24T04:10:03Z",
+      }],
+    });
+
+    const reversalRow = (await screen.findByText("Trade cancelled by the broker: Bought 4 ACME.SIM at 100.12")).closest("tr")!;
+    expect(within(reversalRow).getByRole("button", { name: "Cancellation notice" })).toBeInTheDocument();
+    expect(within(reversalRow).queryByRole("button", { name: "Trade confirmation" })).not.toBeInTheDocument();
+    const fillRow = screen.getByText("Bought 4 ACME.SIM at 100.12").closest("tr")!;
+    expect(within(fillRow).getByRole("button", { name: "Trade confirmation" })).toBeInTheDocument();
+    expect(within(fillRow).queryByRole("button", { name: "Cancellation notice" })).not.toBeInTheDocument();
+    expect(screen.getAllByRole("button", { name: "Trade confirmation" })).toHaveLength(1);
+
+    fireEvent.click(within(fillRow).getByRole("button", { name: "Trade confirmation" }));
+
+    await waitFor(() => expect(createObjectURL).toHaveBeenCalled());
+    expect(urls(fetchMock).some((url) => url.endsWith("/api/reports/executions/e-confirmation/download"))).toBe(true);
   });
 
   it("shows the quantity a sell order or a transfer out reserves under a holding (C35, in-kind-transfers C41)", async () => {

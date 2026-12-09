@@ -32,7 +32,7 @@ public class GetCustomerAutomaticReportsQueryHandler(
             where grant.TenantId == tenantId && report.IsActive
             select new { report.Id, report.PublicId, report.Code, report.Name }).ToListAsync(cancellationToken);
         var reports = granted
-            .Where(report => registry.FindBatch(report.Code) is not null)
+            .Where(report => registry.HasAutomaticChoice(report.Code))
             .OrderBy(report => report.Name, StringComparer.Ordinal)
             .ThenBy(report => report.Code, StringComparer.Ordinal)
             .ToList();

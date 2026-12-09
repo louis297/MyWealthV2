@@ -22,6 +22,15 @@ internal static class BatchHttp
 
     public static readonly Guid AdviserBalancesId = Guid.Parse("5a9d3c70-2e84-4b1f-8c36-7f1e0a9d5b22");
 
+    public static readonly Guid TradeConfirmationId = Guid.Parse("6e1b4c83-7a2f-4d96-a5c8-0b3e9f7d1a88");
+
+    public static async Task<Guid> TenantPublicIdAsync(int tenantId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.Tenants.AsNoTracking().Where(row => row.Id == tenantId).Select(row => row.PublicId).SingleAsync();
+    }
+
     /// <summary>A SystemAdmin grants <paramref name="reportId"/> to the Tenant.</summary>
     public static Task GrantAsync(Guid tenantId, Guid reportId) => PerformanceReportHttp.GrantAsync(tenantId, reportId);
 

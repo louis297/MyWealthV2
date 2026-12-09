@@ -33,8 +33,15 @@ public class ReportExecution : BaseAuditableEntity
     /// <summary>Report-batches R15: <c>Refused</c> or <c>Faulted</c> on a Failed execution; null on any other.</summary>
     public string? FailureKind { get; private set; }
 
+    /// <summary>Trade-confirmation R7: the document an execution made for an event is; null on any other execution.</summary>
+    public string? EventKey { get; private set; }
+
     public byte[] RowVersion { get; private set; } = null!;
 
+    /// <summary>
+    /// Queues an execution. Trade-confirmation R8: an event key if and only if the trigger kind is
+    /// <see cref="ReportTriggerKinds.Event"/>, of at most 100 characters (R7).
+    /// </summary>
     public static ReportExecution Queue(
         int tenantId,
         int reportId,
@@ -42,8 +49,23 @@ public class ReportExecution : BaseAuditableEntity
         string parametersJson,
         int? triggeredByUserId,
         DateTimeOffset? asOf = null,
-        int? scheduleId = null) =>
-        new()
+        int? scheduleId = null,
+        string? eventKey = null)
+    {
+        if (triggerKind == ReportTriggerKinds.Event)
+        {
+            if (string.IsNullOrEmpty(eventKey) || eventKey.Length > MaxEventKeyLength)
+            {
+                throw new ArgumentException(
+                    $"An execution made for an event needs an event key of 1 to {MaxEventKeyLength} characters.", nameof(eventKey));
+            }
+        }
+        else if (eventKey is not null)
+        {
+            throw new ArgumentException("Only an execution made for an event has an event key.", nameof(eventKey));
+        }
+
+        return new ReportExecution
         {
             PublicId = Guid.NewGuid(),
             TenantId = tenantId,
@@ -53,8 +75,12 @@ public class ReportExecution : BaseAuditableEntity
             Status = "Queued",
             ParametersJson = parametersJson,
             AsOf = asOf,
-            TriggeredByUserId = triggeredByUserId
+            TriggeredByUserId = triggeredByUserId,
+            EventKey = eventKey
         };
+    }
+
+    public const int MaxEventKeyLength = 100;
 
     public void MarkRunning()
     {
