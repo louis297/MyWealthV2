@@ -33,6 +33,9 @@ public class ReportExecution : BaseAuditableEntity
     /// <summary>Report-batches R15: <c>Refused</c> or <c>Faulted</c> on a Failed execution; null on any other.</summary>
     public string? FailureKind { get; private set; }
 
+    /// <summary>Trade-confirmation R7: the document an execution made for an event is; null on any other execution.</summary>
+    public string? EventKey { get; private set; }
+
     public byte[] RowVersion { get; private set; } = null!;
 
     public static ReportExecution Queue(
@@ -42,7 +45,8 @@ public class ReportExecution : BaseAuditableEntity
         string parametersJson,
         int? triggeredByUserId,
         DateTimeOffset? asOf = null,
-        int? scheduleId = null) =>
+        int? scheduleId = null,
+        string? eventKey = null) =>
         new()
         {
             PublicId = Guid.NewGuid(),

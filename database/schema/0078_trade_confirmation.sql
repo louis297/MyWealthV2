@@ -1,0 +1,1 @@
+-- docs/features/trade-confirmation.md §6.
