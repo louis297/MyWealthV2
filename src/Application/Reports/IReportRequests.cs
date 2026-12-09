@@ -85,6 +85,17 @@ public interface IBatchReportRequests : IScheduledReportRequests
 }
 
 /// <summary>A run of a schedule: the parameter snapshot its execution stores, and its <c>asOf</c> if the report has one.</summary>
+/// <summary>
+/// Trade-confirmation R5: the event side of a report's request side. A report that the platform makes from a domain
+/// event has one; its handlers store executions through <see cref="ReportEventExecutions"/>.
+/// </summary>
+public interface IEventReportRequests : IReportRequests
+{
+    /// <summary>R27: the report's own check before a failed execution of an event is made again; throws a validation
+    /// failure at <c>Status</c> to refuse it.</summary>
+    Task EnsureCanRetryAsync(ReportExecution execution, CancellationToken cancellationToken);
+}
+
 public sealed record ScheduledRun(string SnapshotJson, DateTimeOffset? AsOf = null);
 
 /// <summary>The signed-in caller of a report request, after the pipeline has checked the role and the Tenant.</summary>
@@ -98,6 +109,12 @@ public interface IReportRequestsRegistry
 
     /// <summary>Report-batches R4: the batch side of a report, or null when the report takes no batch.</summary>
     IBatchReportRequests? FindBatch(string code);
+
+    IEventReportRequests? FindEvent(string code);
+
+    /// <summary>Report-batches R31, trade-confirmation R28: a report has a choice per Customer when it takes a batch or
+    /// has an event side.</summary>
+    bool HasAutomaticChoice(string code);
 }
 
 public sealed class ReportRequestsRegistry(IEnumerable<IReportRequests> requests) : IReportRequestsRegistry
@@ -108,4 +125,8 @@ public sealed class ReportRequestsRegistry(IEnumerable<IReportRequests> requests
     public IScheduledReportRequests? FindScheduled(string code) => Find(code) as IScheduledReportRequests;
 
     public IBatchReportRequests? FindBatch(string code) => Find(code) as IBatchReportRequests;
+
+    public IEventReportRequests? FindEvent(string code) => null;
+
+    public bool HasAutomaticChoice(string code) => false;
 }

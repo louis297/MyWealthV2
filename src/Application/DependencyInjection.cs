@@ -23,4 +23,10 @@ public static class DependencyInjection
             cfg.AddOpenBehavior(typeof(PerformanceBehaviour<,>));
         });
     }
+
+    /// <summary>
+    /// Outbox R2, trade-confirmation R5: the handlers of the domain events the outbox delivers, for the worker, which
+    /// does not call <see cref="AddApplicationServices"/>.
+    /// </summary>
+    public static IServiceCollection AddOutboxEventHandlers(this IServiceCollection services) => services;
 }

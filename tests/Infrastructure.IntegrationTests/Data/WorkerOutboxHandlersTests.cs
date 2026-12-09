@@ -1,0 +1,53 @@
+using MediatR;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Hosting;
+using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Reports.Commands.RetryReportBatch;
+using MyWealthV2.Domain.Events;
+using MyWealthV2.Infrastructure.Data;
+using MyWealthV2.Infrastructure.Identity;
+using MyWealthV2.Shared;
+using Shouldly;
+
+namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
+
+/// <summary>
+/// Outbox R2, trade-confirmation R5: the worker publishes the events the outbox delivers to their handlers. It registers
+/// the handlers of domain events, and no request handler.
+/// </summary>
+[Parallelizable]
+public class WorkerOutboxHandlersTests
+{
+    [Test]
+    public void TheWorker_ResolvesTheMediator_AndTheHandlersOfDomainEvents()
+    {
+        using var host = WorkerHost();
+        using var scope = host.Services.CreateScope();
+
+        scope.ServiceProvider.GetService<IMediator>().ShouldNotBeNull();
+        scope.ServiceProvider.GetServices<INotificationHandler<UserDisabled>>().ShouldNotBeEmpty();
+        scope.ServiceProvider.GetService<OutboxProcessor>().ShouldNotBeNull();
+    }
+
+    [Test]
+    public void TheWorker_RegistersNoRequestHandler()
+    {
+        using var host = WorkerHost();
+        using var scope = host.Services.CreateScope();
+
+        scope.ServiceProvider.GetService<IMediator>().ShouldNotBeNull();
+        scope.ServiceProvider.GetServices<IRequestHandler<RetryReportBatchCommand>>().ShouldBeEmpty();
+    }
+
+    /// <summary>The services of the worker, as <c>src/Worker/Program.cs</c> composes them.</summary>
+    internal static IHost WorkerHost()
+    {
+        var builder = TestHost.CreateBuilder();
+        builder.Configuration[$"ConnectionStrings:{Services.Database}"] = SchemaDatabaseSetup.ConnectionString;
+        builder.AddInfrastructureServices();
+        builder.Services.AddScoped<IUser, SystemUser>();
+        builder.Services.AddScoped<OutboxProcessor>();
+        builder.Services.AddOutboxEventHandlers();
+        return builder.Build();
+    }
+}
