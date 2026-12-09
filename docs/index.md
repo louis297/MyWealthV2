@@ -29,6 +29,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-09 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
 | 2026-12-09 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-09 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
+| 2026-12-09 | [Trade confirmation](features/trade-confirmation.md) | review | features |
 | 2026-12-09 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-09 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-09 | [Future plans](future-plans.md) | note | . |
