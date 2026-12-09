@@ -1,6 +1,7 @@
 using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Models;
+using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 
@@ -77,6 +78,10 @@ internal static class OrderReader
         var transactions = await db.Transactions.AsNoTracking()
             .Where(row => transactionIds.Contains(row.Id))
             .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
+        // Trade-confirmation R25: the documents of each fill, on the order item that has its fills.
+        var documents = withFills
+            ? await TradeDocuments.ForFillsAsync(db, fills.SelectMany(group => group).Select(fill => fill.PublicId).ToList(), cancellationToken)
+            : new Dictionary<Guid, TradeDocumentsDto>();
 
         // R15: a Customer reads neither the memo, the cancel note nor the send attempts.
         var customerView = currentUser.Role == UserRole.Customer;
@@ -150,7 +155,8 @@ internal static class OrderReader
                                 fill.BreakResolvedByUserId is int resolver ? resolvers.GetValueOrDefault(resolver) : null,
                                 fill.BreakResolvedAt,
                                 customerView ? null : fill.BreakNote)
-                            : null)).ToList()
+                            : null,
+                        documents[fill.PublicId])).ToList()
                     : null,
                 RowVersion = Convert.ToBase64String(row.RowVersion ?? [])
             };

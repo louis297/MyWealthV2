@@ -123,6 +123,7 @@ public class GetTransactionsQueryHandler(IApplicationDbContext db, ICurrentUser 
 
         var transactionIds = rows.Select(row => row.transaction.Id).ToList();
         var legs = await TransactionLegReader.LoadAsync(db, transactionIds, visibleAccountIds, cancellationToken);
+        var executions = await TransactionExecutionDto.WithDocumentsAsync(db, legs.Execution, cancellationToken);
 
         var originalIds = rows
             .Where(row => row.transaction.OriginalTransactionId is not null)
@@ -177,7 +178,7 @@ public class GetTransactionsQueryHandler(IApplicationDbContext db, ICurrentUser 
                     Interest = legs.Interest.GetValueOrDefault(row.transaction.Id),
                     AdvisoryFee = legs.AdvisoryFee.GetValueOrDefault(row.transaction.Id),
                     CorporateAction = legs.CorporateAction.GetValueOrDefault(row.transaction.Id),
-                    Execution = legs.Execution.GetValueOrDefault(row.transaction.Id),
+                    Execution = executions.GetValueOrDefault(row.transaction.Id),
                     Migration = legs.Migration.GetValueOrDefault(row.transaction.Id),
                     InKindTransfer = legs.InKindTransfer.GetValueOrDefault(row.transaction.Id),
                     Dividend = legs.Dividend.GetValueOrDefault(row.transaction.Id),

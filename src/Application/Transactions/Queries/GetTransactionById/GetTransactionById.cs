@@ -33,6 +33,8 @@ public class GetTransactionByIdQueryHandler(IApplicationDbContext db, ICurrentUs
             throw new NotFoundException("Transaction", request.Id);
         }
 
+        var executions = await TransactionExecutionDto.WithDocumentsAsync(db, legs.Execution, cancellationToken);
+
         Guid? originalPublicId = null;
         if (row.transaction.OriginalTransactionId is int originalId)
         {
@@ -72,7 +74,7 @@ public class GetTransactionByIdQueryHandler(IApplicationDbContext db, ICurrentUs
             Interest = legs.Interest.GetValueOrDefault(row.transaction.Id),
             AdvisoryFee = legs.AdvisoryFee.GetValueOrDefault(row.transaction.Id),
             CorporateAction = legs.CorporateAction.GetValueOrDefault(row.transaction.Id),
-            Execution = legs.Execution.GetValueOrDefault(row.transaction.Id),
+            Execution = executions.GetValueOrDefault(row.transaction.Id),
             Migration = legs.Migration.GetValueOrDefault(row.transaction.Id),
             InKindTransfer = legs.InKindTransfer.GetValueOrDefault(row.transaction.Id),
             Dividend = legs.Dividend.GetValueOrDefault(row.transaction.Id),

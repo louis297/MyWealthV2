@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 using MyWealthV2.Domain.ValueObjects;
 
@@ -139,6 +140,28 @@ public sealed class TransactionExecutionDto
 
     /// <summary>Trade-confirmation R25: the confirmation and the cancellation notice of the fill.</summary>
     public TradeDocumentsDto? Documents { get; init; }
+
+    /// <summary>Trade-confirmation R25: the execution detail of each fill's Transaction or Reversal, with the documents
+    /// of its fill.</summary>
+    public static async Task<IReadOnlyDictionary<int, TransactionExecutionDto>> WithDocumentsAsync(
+        IApplicationDbContext db, IReadOnlyDictionary<int, TransactionExecutionDto> executions, CancellationToken cancellationToken)
+    {
+        var documents = await TradeDocuments.ForFillsAsync(db, executions.Values.Select(row => row.FillId).ToList(), cancellationToken);
+        return executions.ToDictionary(
+            pair => pair.Key,
+            pair => new TransactionExecutionDto
+            {
+                OrderId = pair.Value.OrderId,
+                FillId = pair.Value.FillId,
+                Price = pair.Value.Price,
+                TradeDate = pair.Value.TradeDate,
+                SettlementDate = pair.Value.SettlementDate,
+                BrokerReference = pair.Value.BrokerReference,
+                SettledAt = pair.Value.SettledAt,
+                BrokenAt = pair.Value.BrokenAt,
+                Documents = documents[pair.Value.FillId]
+            });
+    }
 }
 
 /// <summary>An entitlement posting's corporate action detail (corporate-actions R27, R37).</summary>
