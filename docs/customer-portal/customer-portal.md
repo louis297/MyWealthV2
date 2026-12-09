@@ -235,7 +235,7 @@ Requires the BFF and the backend prerequisites above. Do not re-test Adviser Por
 | C4 | Customer | Dashboard | Per-currency net worth and the self breakdowns, as the tables By currency, Top holdings and By account type of C79–C81. Closed accounts excluded. The top holdings are listed in the order sent: the largest value in the reporting currency first, the holdings that are not converted last, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11), with that value in the column "In NZD" (C80). |
 | C5 | Customer | Accounts list | Only own accounts. Click through to detail shows cash, holdings, activity. |
 | C6 | Customer | Open another customer’s account id | “Not found” on that URL. Not 403. |
-| C7 | Customer | Reports page | Only Customer-scoped granted + active reports. Generate sets `customerId` to self. History shows only own executions. Download when Succeeded. A report whose `allowedTriggers` has neither `manual` nor `scheduled` is not in the dropdown, and its executions are not in History (C100; accepted 2026-12-09, not landed). |
+| C7 | Customer | Reports page | Only Customer-scoped granted + active reports. Generate sets `customerId` to self. History shows only own executions. Download when Succeeded. A report whose `allowedTriggers` has neither `manual` nor `scheduled` is not in the dropdown, and its executions are not in History (C100; accepted 2026-12-09, landed 2026-12-09). |
 | C8 | Customer | `POST /reports/request` with another customerId | 404 from `webapi`, passed through. |
 | C9 | Customer | Attempt a ledger write or schedule | 403 (or BFF 404 if the path is not proxied). No write controls in the UI. |
 | C10 | Customer | Sign out | BFF cookie cleared. Refresh revoked. IdentityHost end-session clears only the `customer-portal` scheme cookie. Next visit is hosted `/login`. No token keys in `sessionStorage`. |
@@ -369,7 +369,7 @@ Field rules: [orders](../features/orders.md). The Customer Portal reads the Cust
 | --- | --- | --- | --- |
 | C32 | A Customer with an open order | Account page | An "Orders" block from `GET /orders?accountId=` lists open orders and those that ended in the last 30 days: "Buy 10 ACME.SIM", the status label of D71 in the Customer's words (Placed and Working "With the broker", PartlyFilled "Partly filled (4 of 10)", Filled "Done", Cancelled "Cancelled", Rejected "Not accepted", Expired "Expired"), a status badge with its tone (C84), and the placed date. No action. |
 | C33 | A Custodial account with unsettled or reserved cash | Account page cash block | "Cash", "Reserved" (when not 0), "Advisory fee owed" (when above 0; C61), "From sales, not settled yet" (when not 0) and "Available to withdraw" from `withdrawableCash`, each amount by `formatMoney` (C86). |
-| C34 | A Customer with a fill | Account page activity | The row is labelled "Bought 4 ACME.SIM at 100.12" or "Sold …", with the trade date, "Settles 25 Nov" or "Settled", and the contract note. A trade that is not a fill keeps today's row. A fill whose trade confirmation was made also has the link of C100 (accepted 2026-12-09, not landed). |
+| C34 | A Customer with a fill | Account page activity | The row is labelled "Bought 4 ACME.SIM at 100.12" or "Sold …", with the trade date, "Settles 25 Nov" or "Settled", and the contract note. A trade that is not a fill keeps today's row. A fill whose trade confirmation was made also has the link of C100 (accepted 2026-12-09, landed 2026-12-09). |
 | C35 | A holding with a reserved quantity | Holdings | "<n> reserved for a sell order" under the quantity. |
 
 ---
@@ -380,7 +380,7 @@ Field rules: [trade-settlement](../features/trade-settlement.md).
 
 | ID | Behaviour |
 | --- | --- |
-| C36 | Customer Portal, account activity: the Reversal of a fill is labelled "Trade cancelled by the broker: Bought 4 ACME.SIM at 100.12", and the fill's own row shows "Cancelled" in place of the settlement text. A broken fill that was never booked shows nothing. The Reversal of a fill whose cancellation notice was made also has the link of C100 (accepted 2026-12-09, not landed). |
+| C36 | Customer Portal, account activity: the Reversal of a fill is labelled "Trade cancelled by the broker: Bought 4 ACME.SIM at 100.12", and the fill's own row shows "Cancelled" in place of the settlement text. A broken fill that was never booked shows nothing. The Reversal of a fill whose cancellation notice was made also has the link of C100 (accepted 2026-12-09, landed 2026-12-09). |
 
 ---
 
@@ -522,7 +522,7 @@ Accepted and landed 2026-12-08. Field rules: [customer-statement](../features/cu
 
 ### Trade documents
 
-Accepted 2026-12-09, not landed. Field rules: [trade-confirmation](../features/trade-confirmation.md) R25, R26, R33 (report `customer-trade-confirmation`, `6e1b4c83-7a2f-4d96-a5c8-0b3e9f7d1a88`, made by an event only). No new BFF prefix and no new call but the download: `execution.documents` is on the transaction items the activity reads today. A Customer does not turn the report on or off, and is not told that a document was made.
+Accepted 2026-12-09, landed 2026-12-09. Field rules: [trade-confirmation](../features/trade-confirmation.md) R25, R26, R33 (report `customer-trade-confirmation`, `6e1b4c83-7a2f-4d96-a5c8-0b3e9f7d1a88`, made by an event only). No new BFF prefix and no new call but the download: `execution.documents` is on the transaction items the activity reads today. A Customer does not turn the report on or off, and is not told that a document was made.
 
 | ID | Given | When | Then |
 | --- | --- | --- | --- |

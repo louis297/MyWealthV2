@@ -198,8 +198,8 @@ Events are written to `OutboxMessages` in the same database transaction as the b
 | `UserDisabled` | Entered Disabled |
 | `UserPasswordChanged` | Resource-API password change succeeded (revoke tokens for the subject) |
 | `CustomerAdviserReassigned` | `ReassignAdviser` actually changed the pointer. Payload: `CustomerId`, `TenantId`, `PreviousAdviserId`, `NewAdviserId`. No handler in the customers slice |
-| `OrderFillPosted` | A fill of an order became `Posted`. Payload: `TenantId`, the PublicIds of the order and the fill, `OccurredAt`; no entity. Raised by `Order`. Its handler makes the trade confirmation ([features/trade-confirmation.md](features/trade-confirmation.md) R4, R10; accepted 2026-12-09, not landed) |
-| `OrderFillBroken` | A `Posted` fill became `Broken`, with the outcome `Reversed` or `NotApplied`. The same payload. Its handler makes the cancellation notice of a fill that has a confirmation ([features/trade-confirmation.md](features/trade-confirmation.md) R4, R12; accepted 2026-12-09, not landed) |
+| `OrderFillPosted` | A fill of an order became `Posted`. Payload: `TenantId`, the PublicIds of the order and the fill, `OccurredAt`; no entity. Raised by `Order`. Its handler makes the trade confirmation ([features/trade-confirmation.md](features/trade-confirmation.md) R4, R10; accepted 2026-12-09, landed 2026-12-09) |
+| `OrderFillBroken` | A `Posted` fill became `Broken`, with the outcome `Reversed` or `NotApplied`. The same payload. Its handler makes the cancellation notice of a fill that has a confirmation ([features/trade-confirmation.md](features/trade-confirmation.md) R4, R12; accepted 2026-12-09, landed 2026-12-09) |
 
 The two events of an order fill are the first of the ledger domain that a handler reads. An event carries values, not an entity.
 
@@ -929,7 +929,7 @@ Field rules: [features/reports.md](features/reports.md). Not landed.
 | `CustomerAutomaticReport`, `AutomaticReports` | Entity, static | Accepted 2026-12-08, landed 2026-12-09 ([features/report-batches.md](features/report-batches.md) R31). Whether a report is on or off for a Customer; `AutomaticReports.DefaultEnabled` is `false` and holds where no choice is stored. |
 | `ReportSchedule.EveryCustomer`, `ReportExecution.FailureKind` | Members | Accepted 2026-12-08, landed 2026-12-09. A schedule is for one Customer or for every Customer, set once. A `Failed` execution is `Refused` or `Faulted`. |
 | `ReportExecution` | Entity | One run. ReportId, optional ScheduleId, TriggerKind, Status, ParametersJson, AsOf (nullable), TriggeredByUserId, ResultStorageKey, ErrorMessage. |
-| `ReportExecution.EventKey`, `ReportTriggerKinds` | Member, constants | Accepted 2026-12-09, not landed ([features/trade-confirmation.md](features/trade-confirmation.md) R7, R8). The text that names the document an execution was made for by a domain event; set if and only if the trigger kind is `Event`. The trigger kinds are `Manual`, `Scheduled` and `Event`. |
+| `ReportExecution.EventKey`, `ReportTriggerKinds` | Member, constants | Accepted 2026-12-09, landed 2026-12-09 ([features/trade-confirmation.md](features/trade-confirmation.md) R7, R8). The text that names the document an execution was made for by a domain event; set if and only if the trigger kind is `Event`. The trigger kinds are `Manual`, `Scheduled` and `Event`. |
 
 Invariants:
 
@@ -940,7 +940,7 @@ Invariants:
 - Scope selects the policy pair (`reports.customer.*`, `reports.book.*` or `reports.tenant.*`).
 - AllowedTriggers gates manual / scheduled / event.
 - A schedule and an execution each reference exactly one Report.
-- An execution has an event key if and only if its trigger kind is `Event`. Among the executions of a Tenant and a report that are not `Failed`, an event key is unique, so an event delivered twice makes one execution ([features/trade-confirmation.md](features/trade-confirmation.md) R7; accepted 2026-12-09, not landed).
+- An execution has an event key if and only if its trigger kind is `Event`. Among the executions of a Tenant and a report that are not `Failed`, an event key is unique, so an event delivered twice makes one execution ([features/trade-confirmation.md](features/trade-confirmation.md) R7; accepted 2026-12-09, landed 2026-12-09).
 - An execution holds dates and never a schedule period: the recurring job turns the period of its schedule into the dates of that run ([features/report-schedule-period.md](features/report-schedule-period.md) R17, R18; landed 2026-12-08).
 - ParametersJson is a bound snapshot (max 8 KB, known fields only).
 - ResultStorageKey is a relative key (`{tenantPublicId}/{executionPublicId}.pdf`) or null. Absolute paths are not stored.

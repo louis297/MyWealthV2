@@ -43,7 +43,7 @@ It is the first report made by an event. [reports.md](reports.md) has named an "
 
 New: the catalog row `customer-trade-confirmation`; the domain events `OrderFillPosted` and `OrderFillBroken`; the event side of a report, with an **event key** on an execution (the column `ReportExecutions.EventKey`, one script); `documents` on the fill item and on `execution` of the transaction item; the filter `triggerKind` on `GET /reports/executions`; the route `POST /reports/executions/{id}/retry`; links on the order page and the transaction page of the Adviser Portal and on the activity of the Customer Portal. The seeds grant eight reports, and the rich seed turns the report on for one Customer. No permission, problem code, table, setting, queue or AppHost resource. No change to the Back Office.
 
-**Status is `accepted` (2026-12-09).** It is a build contract and has not landed. The twenty points of §11 were confirmed as recommended on 2026-12-09. The docs listed in §12 were changed with the acceptance, except those that change with the code.
+**Status is `accepted` (2026-12-09), landed 2026-12-09.** It is a build contract. Where the code and its tests are: §13. The twenty points of §11 were confirmed as recommended on 2026-12-09. The docs listed in §12 were changed with the acceptance, except those that change with the code.
 
 ---
 
@@ -188,7 +188,14 @@ What the example shows:
 
 ### 4.5 What the PDF prints
 
-The PDF is built in code with QuestPDF, A4 portrait with margins of 30 points: it is a letter of one page, not a table of a period. The words of each sentence and label are those of this section. The page is drawn with seeded data before the slice lands, and its measures are written here then (roadmap P9; §10).
+The PDF is built in code with QuestPDF, A4 portrait with margins of 30 points: it is a letter of one page, not a table of a period. The words of each sentence and label are those of this section. The page was drawn with seeded data before the slice landed (roadmap P9; §10), and these are its measures:
+
+- A4 portrait, 595 × 842 points, margins of 30 points. Body text 10 points; the title 18 points, bold, on the left, with the firm block on the right, its first line bold; each heading 12 points, bold.
+- The header lines of R19 under the title; a sentence that follows them directly (the break, on a notice) stands 8 points apart.
+- Each table of R20 and R21 has two columns: the label, 190 points wide, and the value; a thin grey line under each row.
+- The footer, on every page, 8.5 points: the Customer's name on the left, the title with the reference in the middle, "Page {n} of {m}" on the right.
+- Headings the rules above do not name, added when the page was drawn: on a confirmation "The trade" over R20, "The amounts" over R21 and "About this document" over R22; on a notice "What happened" over the sentence of the outcome, and "About this document" over its statements, in the order of R23. The tables of a notice stand under one heading, "The trade as it was confirmed".
+- Each document drawn took one page with about a third of it free.
 
 | ID | Rule |
 | --- | --- |
@@ -425,7 +432,7 @@ Suggested layout; the tests are the executable form of §4. The feature partitio
 
 No Simulator.Tests: the simulator does not change. The new functional fixtures are `[Parallelizable]`.
 
-Not asserted by a test: how the page looks. Before the slice lands, the confirmation and the notice of a fill of the rich seed are drawn in both forms (a buy, and a sell in another currency), looked at, and the measures and any word that changed are written into §4.5.
+Not asserted by a test: how the page looks. Before the slice landed, three documents were drawn with a throwaway test and looked at: the confirmation of a fill of the order the rich seed places by hand (5 AAPL on a USD account, filled through the test broker feed) and its cancellation notice after a break that was reversed; and the confirmation of a sale of an Instrument quoted in NZD from a USD account, in a test world, since the rich seed has no such sale. The measures and the words that changed are in §4.5. The sale printed no sentence about the rate (Found while building).
 
 ---
 
@@ -490,8 +497,17 @@ Three glossary terms are new: **Trade confirmation**, **Trade cancellation notic
 - **With the report off for everyone, every fill still writes two things**: the outbox row of its event, and nothing else. The handler reads the grant and the choice and stops.
 - **A confirmation says "We bought for you" for every order**, also one a TenantAdmin placed and one of a rebalance. The firm made the trade in each case.
 
+### Found while building
+
+- **The `worker` did not register MediatR.** `OutboxProcessor` publishes each message with `IMediator`, which only `webapi` registered, so on the `worker` every message failed and was dead-lettered after five runs, the token revocations of today included. Outbox R2 puts the handlers on the `worker`, so this slice registers the handlers of domain events there (`AddOutboxEventHandlers`), and no request handler. A test builds the `worker`'s services and resolves the two handlers of this slice and its generator. Messages dead-lettered before stay so.
+- **A fill in another currency has no FX detail.** `PostOrderFills` converts the principal and the fee of a sale with the rate of the day, but passes no applied rate to the Transaction, so no FX detail is stored. The sentence of R21 about the rate is therefore never printed today: a confirmation of such a sale shows the price in the Instrument's currency and the amounts in the Account's, with no rate. How a fill is posted is out of this slice (§2); the rule stays as written for when the detail is stored.
+- **The ledger stores the cash of a converted fill to four decimal places** (702.8230 USD). The document prints it with the decimal places of the currency, and the check of R17 compares to the cent, as the rule says.
+- **The functional tests deliver events with the outbox processor itself.** No functional test ran it before. It also delivers the `TransactionPosted` rows the same tests write, which no handler reads.
+- **Test files are where the code put them.** The domain tests of R4 are in `tests/Domain.UnitTests/Orders/OrderFillEventsTests.cs`, not under `Entities/`; the round trip of the two events through the outbox is a functional test of the real posting and break (`Orders/OrderFillEventsOutboxTests.cs`); the path from a posted fill to a file is covered by the functional tests, which run the outbox processor and the report job, and the `worker`'s services by an integration test (§13).
+
 Still open, not this slice:
 
+- The FX detail of a fill in another currency, so that a confirmation prints its rate (R21; Found while building)
 - A confirmation of a trade made while the report was off, asked for by a person (point 6)
 - Sending a document, and a notice to the Customer that one is ready (roadmap F1)
 - A notice to anyone that a document failed, or that an event was dead-lettered
@@ -508,7 +524,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-09), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-09), except the rows marked "with the code", which changed at the landing (2026-12-09). Each changed rule now says that it landed. The landing also added a history row to [outbox.md](outbox.md) for the `worker` and MediatR (Found while building).
 
 | Doc | Change |
 | --- | --- |
@@ -535,26 +551,25 @@ Each doc was changed in place when this spec was accepted (2026-12-09), except t
 
 ---
 
-## 13. Suggested commits
+## 13. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. The script; `EventKey` on an execution and the trigger kinds (R7, R8, §6).
-2. `OrderFillPosted` and `OrderFillBroken`, raised by `Order`, and their way through the outbox and back (R4).
-3. The catalog row in the seeds: eight grants (R1, R34).
-4. The event side and `ReportEventExecutions`: grant, trigger, choice, key, once (R5–R7).
-5. The automatic reports of a Customer list a report made by an event (R28).
-6. The handler of `OrderFillPosted`: which fill gets a confirmation (R10, R11, R13), with the two-tenant test.
-7. The generator: the content and the PDF of a confirmation (R15–R22, R24).
-8. The handler of `OrderFillBroken`, and the notice (R12, R23).
-9. `triggerKind` on the list of executions, and its default (R26).
-10. `documents` on the fill item and on `execution` (R25).
-11. The retry of a failed execution of an event (R27), with the cross-tenant 404.
-12. The rich seed: the report on for one Customer (R35).
-13. Adviser Portal: the documents on the order page and the transaction page (R30, R31).
-14. Adviser Portal: the lists and the sentence in "Automatic reports" (R32).
-15. Customer Portal: the two links on the activity (R33).
-16. Landing: the two documents drawn and looked at, their measures written into §4.5 (§10); this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.
+| Part | Code | Tests |
+| --- | --- | --- |
+| Script (§6) | `database/schema/0078_trade_confirmation.sql`; EF `ReportExecutionConfiguration.cs` | `tests/Infrastructure.IntegrationTests/AppliedSchema/TradeConfirmationSchemaTests.cs`, `ReportsSchemaTests.cs` |
+| Event key, trigger kinds (R7, R8) | `src/Domain/Entities/ReportExecution.cs`, `src/Domain/Reports/ReportTriggerKinds.cs` | `tests/Domain.UnitTests/Entities/ReportExecutionTests.cs` |
+| The two events (R3, R4) | `src/Domain/Events/OrderFillPosted.cs`, `OrderFillBroken.cs`; `src/Domain/Entities/Order.cs` (`RecordPostedFill`, `BreakFill`); `src/Application/Broker/PostOrderFills.cs` | `tests/Domain.UnitTests/Orders/OrderFillEventsTests.cs`; functional `Orders/OrderFillEventsOutboxTests.cs` |
+| Catalog row and grants (R1, R34) | `src/Infrastructure/Data/DemoCatalog.cs` | functional `Reports/TradeConfirmation/TradeConfirmationCatalogTests.cs`; integration `AppliedSchema/DemoTenantSeedTests.cs`, `TestSeedReportsTests.cs` |
+| Event side and the service of R6, R7 (R5, R6, R7) | `src/Application/Reports/IReportRequests.cs` (`IEventReportRequests`, `FindEvent`, `HasAutomaticChoice`), `ReportEventExecutions.cs`, `ReportServices.cs` | functional `Reports/TradeConfirmation/ReportEventExecutionsTests.cs` |
+| The `worker`'s handlers | `src/Application/DependencyInjection.cs` (`AddOutboxEventHandlers`), `src/Worker/Program.cs` | integration `Data/WorkerOutboxHandlersTests.cs` |
+| Automatic reports (R28, R29) | `Reports/Queries/GetCustomerAutomaticReports`, `Reports/Commands/SetCustomerAutomaticReport` | functional `Reports/Batches/CustomerAutomaticReportsTests.cs` |
+| The two handlers (R10–R13) | `src/Application/Reports/CustomerTradeConfirmation/EventHandlers/QueueTradeConfirmation.cs`, `QueueTradeCancellation.cs`, `TradeConfirmationSnapshot.cs` | functional `Reports/TradeConfirmation/QueueTradeConfirmationTests.cs` (with the two-tenant test), `QueueTradeCancellationTests.cs` |
+| Generation (R14–R24) | `CustomerTradeConfirmationReportGenerator.cs`, `TradeConfirmationSourceReader.cs`, `TradeConfirmationReport.cs`, `TradeConfirmationContent.cs`, `TradeConfirmationPdf.cs` | `tests/Application.UnitTests/Reports/CustomerTradeConfirmation/` (content, notice, PDF); functional `Reports/TradeConfirmation/TradeConfirmationGeneratorTests.cs` |
+| `triggerKind` (R26) | `Reports/Queries/GetReportExecutions`; `src/Web/Endpoints/Reports.cs` | functional `Reports/TradeConfirmation/ExecutionTriggerKindTests.cs` |
+| `documents` (R25) | `TradeConfirmationSnapshot.cs` (`TradeDocuments.ForFillsAsync`, `TradeDocumentsDto`); `src/Application/Orders/OrderReader.cs`, `OrderDto.cs`; `src/Application/Transactions/TransactionDto.cs`, `Queries/GetTransactionById`, `Queries/GetTransactions` | functional `Reports/TradeConfirmation/TradeDocumentsReadTests.cs` |
+| Retry (R2, R27) | `Reports/Commands/RetryReportExecution`; `CustomerTradeConfirmationReportRequests.cs` (`EnsureCanRetryAsync`); `src/Web/Endpoints/Reports.cs` | functional `Reports/TradeConfirmation/RetryReportExecutionTests.cs` (with the cross-tenant 404) |
+| Rich seed (R35) | `src/Infrastructure/Data/RichSeeding/RichSeedFirmWork.cs` | `tests/Application.FunctionalTests/RichSeed/RichSeedFirmWorkChecks.cs` (whole run and ShowcaseSeed) |
+| Adviser Portal (R30–R32) | `src/AdviserPortal/src/features/reports/TradeDocuments.tsx`, `reportsApi.ts`, `reportCatalog.ts`, `ReportHistory.tsx`, `CustomerAutomaticReports.tsx`; `features/orders/OrderDetailPage.tsx`, `ordersApi.ts`; `features/transactions/TransactionDetailPage.tsx`, `transactionsApi.ts` | `src/features/orders/Orders.test.tsx` (D126, D127), `src/features/customers/CustomerDetailPage.test.tsx` (D128) |
+| Customer Portal (R33) | `src/CustomerPortal/src/features/accounts/AccountDetailPage.tsx`, `accountsApi.ts`; `features/reports/reportDownload.ts`, `ReportsPage.tsx`, `reportsApi.ts` | `src/portal.test.tsx` (C7, C100) |
 
 ---
 
