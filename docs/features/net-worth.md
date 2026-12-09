@@ -57,7 +57,7 @@ Two endpoints: a firm / adviser list and a single-Customer read. Both return the
 
 **Out**
 
-- Daily snapshots, historical series, “vs yesterday”. The daily stored valuations of Custodial accounts are [valuation-run.md](valuation-run.md); the series of funds under management is [valuation-history.md](valuation-history.md), and its movement over a period, `GET /net-worth/funds-under-management/movement`, is [funds-under-management-report.md](funds-under-management-report.md) (accepted 2026-12-10, not landed). Net worth of a past day with External accounts stays open
+- Daily snapshots, historical series, “vs yesterday”. The daily stored valuations of Custodial accounts are [valuation-run.md](valuation-run.md); the series of funds under management is [valuation-history.md](valuation-history.md), and its movement over a period, `GET /net-worth/funds-under-management/movement`, is [funds-under-management-report.md](funds-under-management-report.md) (accepted 2026-12-10, landed 2026-12-10). Net worth of a past day with External accounts stays open
 - An FX fold of the breakdowns. Closed by [net-worth-breakdown-fold.md](net-worth-breakdown-fold.md); the fold of the top-level totals is `folded` ([valuation-history.md](valuation-history.md))
 - Live vendor prices or live FX
 - Credit / Property as selectable types
@@ -126,7 +126,7 @@ None. No script.
 | GET | `/net-worth` | `accounts.read` | 200 item | 401 / 403 / 404 |
 | GET | `/users/customers/{id}/net-worth` | `accounts.read` | 200 item | 401 / 403 / 404 |
 
-Two more reads sit under this prefix and take the scope of `GET /net-worth`: the funds under management series, `GET /net-worth/funds-under-management` ([valuation-history.md](valuation-history.md) R1, R3), and the movement of funds under management, `GET /net-worth/funds-under-management/movement` ([funds-under-management-report.md](funds-under-management-report.md) R1, R3; accepted 2026-12-10, not landed). Their field rules are in those specs.
+Two more reads sit under this prefix and take the scope of `GET /net-worth`: the funds under management series, `GET /net-worth/funds-under-management` ([valuation-history.md](valuation-history.md) R1, R3), and the movement of funds under management, `GET /net-worth/funds-under-management/movement` ([funds-under-management-report.md](funds-under-management-report.md) R1, R3; accepted 2026-12-10, landed 2026-12-10). Their field rules are in those specs.
 
 Optional query on the firm read: `customerId` (PublicId) to narrow to one Customer without changing route. Prefer the dedicated Customer route for the detail page.
 

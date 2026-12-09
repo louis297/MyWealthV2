@@ -51,9 +51,9 @@ It has two parts, in this order (roadmap P1: a report prints reads).
 
 New: route `GET /net-worth/funds-under-management/movement`; the Application service and query of §7, and a read of the legs of a set of accounts in place of one account at a time; catalog report `funds-under-management` (one row, one script); a form and a schedule form on `/reports` of the Adviser Portal; the ninth grant of the demo tenant. No table, column, permission, problem code, domain event, `TransactionType`, port, job, setting or queue. No write to the ledger. No BFF change and no simulator change.
 
-**Status is `accepted` (2026-12-10).** It is a build contract and has not landed. The eighteen points of §11 were confirmed as recommended on 2026-12-10. The docs listed in §12 were changed with the acceptance, except those that change with the code.
+**Status is `accepted` (2026-12-10), landed 2026-12-10.** It is a build contract. Where the code and its tests are: §13. The eighteen points of §11 were confirmed as recommended on 2026-12-10. The docs listed in §12 were changed with the acceptance, except those that change with the code.
 
-One thing the roadmap asks for was not done and is open (§11): **the report was not looked at on a page** (roadmap P9). The sections, the lines and the words of §4.11 are rules. The widths of the columns and where a page breaks are not fixed here; they are looked at with the rich seed before the slice lands (§10), and the question of a file of rows beside the PDF (Q13) is decided then.
+The report was looked at on a page with the rich seed before the slice landed (roadmap P9; §10), and the cost of the read was measured; §4.11 has the measures of the page and §11 what was found. The sections, the lines and the words of §4.11 are rules. The question of a file of rows beside the PDF (Q13) was not decided by the look: this slice makes the PDF only (§11 point 15), and Q13 stays open in the roadmap.
 
 ---
 
@@ -255,7 +255,7 @@ What the example shows:
 
 ### 4.11 What the PDF prints
 
-The PDF is built in code with QuestPDF, A4 landscape with margins of 30 points, as the Performance Report. It has a header, seven numbered sections in the order below, and a footer on every page with the Tenant's name, "Funds Under Management Report, {from} to {to}", "Page {n} of {m}" and, when the status is `Incomplete`, "Incomplete". The words of each sentence and label are those of this section.
+The PDF is built in code with QuestPDF, A4 landscape with margins of 30 points, as the Performance Report, with its layout (`CustomerPerformancePdf`): body text 8.5 points; the title 16 points, bold; the header in two columns; each section title 12 points, bold; a heading inside a section 10 points, bold; a table column as wide as its longest cell; the chart in a box of its size, kept whole with its title. Section 1 sets the six lines and the lines under them at the left and the table "Customers and accounts" at the right, with the chart under both, so that the header, section 1 and section 2 fit on the first page. Drawn with the rich seed, the report of a quarter took 5 pages and of a year 11, most of them section 7. The text is Lato, with Noto Sans SC behind it for a name in Chinese or Japanese characters (reports §9.3). It has a header, seven numbered sections in the order below, and a footer on every page with the Tenant's name, "Funds Under Management Report, {from} to {to}", "Page {n} of {m}" and, when the status is `Incomplete`, "Incomplete". The words of each sentence and label are those of this section.
 
 | ID | Rule |
 | --- | --- |
@@ -346,7 +346,7 @@ Update [domain-model.md](../domain-model.md) in the same change.
 
 Script: `database/schema/0079_funds_under_management_report.sql`, or the next free number when it is built.
 
-The read for a scope is: its Custodial accounts with `Created`, `Status`, `Currency`, their Customer and the Customer's Adviser, and the `CompletedAt` of the latest completed closure of each Closed one; per day and currency the sum of `Total` of the stored valuations of those accounts, with the number stored and the number incomplete, from the opening day to `to`, by `(TenantId, ValuationDate)` (the index of valuation-run §6.1), and the same for the opening and the closing day per Adviser; the rate rows of each other currency into the reporting currency, once per pair; the cash legs and the security legs of the Transactions booked in the period on those accounts, with their fee, tax and adjustment details and the type of the original of a Reversal; and the stored lines of the days and Instruments of the security flows. No new index is expected; the plan of the two leg queries is looked at on the rich seed at scale before the slice lands, and an index is added by this spec's script only if it is needed.
+The read for a scope is: its Custodial accounts with `Created`, `Status`, `Currency`, their Customer and the Customer's Adviser, and the `CompletedAt` of the latest completed closure of each Closed one; per day and currency the sum of `Total` of the stored valuations of those accounts, with the number stored and the number incomplete, from the opening day to `to`, by `(TenantId, ValuationDate)` (the index of valuation-run §6.1), and the same for the opening and the closing day per Adviser; the rate rows of each other currency into the reporting currency, once per pair; the cash legs and the security legs of the Transactions booked in the period on those accounts, with their fee, tax and adjustment details and the type of the original of a Reversal; and the stored lines of the days and Instruments of the security flows. No new index was added: on the rich seed at scale 1 the whole read of a year took 22 commands and under half a second (§10).
 
 Update [database-design.md](../database-design.md) in the same change. Do not add EF migrations.
 
@@ -542,27 +542,20 @@ Neither BFF changes: both proxy `/net-worth` and `/reports`. The Customer Portal
 
 ## 10. Tests
 
-Suggested layout; the tests are the executable form of §4.
+The tests are the executable form of §4; where they are is §13. The new functional fixtures are `[Parallelizable]`. No Simulator.Tests: the simulator does not change.
 
-| Project | Where | Assert |
+Not asserted by a test: how the report looks on a page, and what the read costs. Before the slice landed, a throwaway test seeded the rich seed at scale 1 (15 Custodial accounts, 25 Customers, 1,907 Transactions, 10,853 stored valuations, reporting currency NZD) and read the movement of the firm and made the report for a quarter (2026-07-01 to 2026-09-30) and for a year (366 days). The two PDFs were looked at on a screen. Measured:
+
+| | Quarter | Year |
 | --- | --- | --- |
-| Domain.UnitTests | `Performance/LegEffectsTests` (existing) | R8: `ForCustomer` for a transfer and a conversion with the other leg in the set and outside it; a Reversal by the type of its original |
-| Application.UnitTests | `Reports/FundsUnderManagement/FundsUnderManagementBinderTests` | R24, R26: each field and each 400 with its message; 366 days taken and 367 refused; the snapshot of a request, of a schedule and of a run; `period` refused on a request and dates refused on a schedule |
-| Application.UnitTests | `Reports/FundsUnderManagement/FundsUnderManagementReportTests` | R29, R31–R41, on the content, with §1.1 as the fixture: the header; the six lines and each line under them; the chart inputs, with the two incomplete days and with no account; a row per currency with each form of the rate cell; the rows by Adviser and the row of the firm; the two tables of section 4, an empty one, `notValued`; sections 5 to 7; each status; a total that is not complete; a `null` amount; each check of R29 failing |
-| Application.UnitTests | `Reports/FundsUnderManagement/FundsUnderManagementPdfTests` | The PDF of §1.1 read with PdfPig: the section titles in order, the six lines, the rows of sections 2 and 3, the footer of each page; the chart is in the file |
-| Application.FunctionalTests | `NetWorth/FundsUnderManagementMovementTests` | §1.1 and §8.1 through the route, R2–R19: every figure of the example; the conversion in no amount and in `internal` of both currencies; the sums of the entries by Adviser equal the firm's; the amounts of a scope of one Customer equal `GET /users/customers/{id}/performance`; `days` equals `GET /net-worth/funds-under-management` for the same days; a reassigned Customer moves to the other entry with their whole period (R16) |
-| Application.FunctionalTests | `NetWorth/FundsUnderManagementMovementIncompleteTests` | R5, R9–R11, R14, R17: an incomplete opening day and an incomplete closing day give totals with `complete` `false` and no `gain`; a flow on a day with no rate gives `moneyIn` `null` for the firm, an amount in its currency and `notValued` 1; a missing account; a day incomplete by its rate only leaves the per-currency result |
-| Application.FunctionalTests | `NetWorth/FundsUnderManagementMovementAccessTests` | R1, R3: no Bearer → 401 not 302; each 400 of §8.2; a TenantAdmin the firm with `byAdviser`; an Adviser their own Customers and an empty `byAdviser`; a Customer their own accounts; a SystemAdmin with and without `tenantId`; the two-tenant fixture: no account, Customer or Adviser of the other Tenant is in any field, and its `tenantId` from a TenantAdmin is a 400 |
-| Application.FunctionalTests | `Performance/` (the existing fixtures of account and Customer performance) | R20: both reads answer as before on the legs read for a set |
-| Application.FunctionalTests | `Reports/FundsUnderManagement/RequestFundsUnderManagementReportTests` | R23–R25: 202 and the snapshot for a TenantAdmin; an Adviser, a Customer and a SystemAdmin → 403; each 400 of §8.2 with its message; the Tenant not valued through `to`; the report not granted → 404; the two-tenant fixture: a TenantAdmin of another Tenant does not see the execution (404) |
-| Application.FunctionalTests | `Reports/FundsUnderManagement/ScheduleFundsUnderManagementReportTests` | R26, R27: 201 with `period` and the item of the list; each 400; with a fixed clock, a run on the 3rd has the dates of the month, `Scheduled`, and succeeds; a run before the days are stored is `Failed` with its message and no file |
-| Application.FunctionalTests | `Reports/FundsUnderManagement/GenerateFundsUnderManagementReportTests` | R28–R31, with the world of §1.1 and an External account with entries: the execution succeeds and the PDF holds the figures of §1.1; no figure of the External account is in it; a period that ends on an incomplete day is `Succeeded` and `Incomplete`; a second run of the same period gives the same content; the generation writes nothing but its file and its status |
-| Infrastructure.IntegrationTests | All of it (the change touches `database/schema/`); `AppliedSchema/ReportsSchemaTests`, `TestSeedReportsTests` | The catalog row of R22; nine grants of the demo tenant and a second run adds none (R45) |
-| Adviser Portal | `ReportsPage.test.tsx` | R42, R43: the report is listed for a TenantAdmin and not for an Adviser; each choice of "Period" sends its two dates, with a fixed clock; a 400 at the form; the schedule form sends `period` and the cron of its day |
+| SQL commands of the read | 20 | 22 |
+| Time of the read, first and second | 981 ms, 123 ms | 434 ms, 210 ms |
+| Time of the generation (the job) | 917 ms | 487 ms |
+| Pages | 5 | 11 |
 
-No Simulator.Tests: the simulator does not change. The new functional fixtures are `[Parallelizable]`.
+The number of commands does not grow with the days, and only with the Advisers and the currencies (R20); a functional test asserts that the legs of six accounts take the commands of two. On the Development AppHost with the rich seed, the report of a quarter made by hand from the Adviser Portal was `Succeeded` 2,275 ms after it was queued, the wait for the `worker` included (2026-12-10).
 
-Not asserted by a test: how the report looks on a page, and what the read costs. Before the slice lands, the report of the rich-seed firm for one quarter and for one year is looked at, printed and on a screen; every figure of section 1 and of section 3 is checked by hand against the performance read of each Customer; and the time and the number of queries of the read are measured on the rich seed at its largest scale (roadmap RP5, "Also decide"; P9). What is found is written into §11.
+The figures of section 1 and of section 3 were not checked by hand against the performance read of each rich-seed Customer. The functional tests assert it on §1.1: a scope of one Customer has the amounts of that Customer's performance, and the payments and fees of the entries per Adviser add up to the firm's.
 
 ---
 
@@ -620,9 +613,18 @@ Two glossary terms are new: **Movement of funds under management** and **Funds u
 - **The page was not drawn** (roadmap P9). This spec fixes sections, lines and words, and takes the measures of the chart from the Performance Report.
 - **The glossary entry "Demo seed" says seven report grants**, and there are eight since the Trade Confirmation. With this spec there are nine; the entry was put right with the acceptance (§12).
 
+### Found while building
+
+- **A name in Chinese characters stopped every PDF report.** QuestPDF 2026.9 refuses text with a glyph no registered font has, and only Lato was registered. The rich seed has a Customer with a CJK name (rich-demo-seed R11), among the ten largest payments of the firm, so the report of the firm failed on every period that listed her, and any report that printed her name would have. Every report PDF now has Noto Sans SC Regular and Bold behind Lato, embedded in the Application assembly (reports §9.3). Korean Hangul is in neither font.
+- **The legs of a set of accounts are read in two queries**, the cash legs and the security legs, each with its Transaction and the type of its original; the stored lines of the security flows in one more. A set of more than 500 accounts reads the legs of the Tenant in the period and keeps those of its accounts, so that no query names thousands of accounts. The performance of a Customer reads its accounts by the same read. The rule of an internal movement is `InternalMovements.Mark`, shared by both reads.
+- **A leg of the movement is read on its account's days from `from` to `to`**, with the day of the performance of a Customer: a leg booked before an account's first stored day counts on that day when it falls in the period. Unlike the performance of a Customer, the movement does not stop at the last stored day of an account (R6), so the two agree on every amount unless an account has legs after its last stored day in the period.
+- **A check of R29 that fails ends the execution as `Refused`**, as §7 says, with its message; the Customer Statement's ends as `Faulted`.
+- **The reference line of the chart is drawn up to the first day with no contributed value.** `contributed` is none from that day on (R18), so the line stops there; with no value on the first day it is not drawn.
+- **Section 2 has no rate columns and no sentence under the table when every currency is the reporting currency** (R36, "no sentence about rates").
+- **The rich seed has one Adviser with Custodial accounts and no payment out of them**, so its report shows one row by Adviser and an empty table "Paid out". The §1.1 world of the tests shows the rest.
+
 Still open, not this slice:
 
-- The report looked at on a page, and the cost of the read measured (§10)
 - A file of rows beside a PDF (roadmap Q13)
 - A history of Adviser assignments, of the reporting currency and of the custody mode of an account
 - The payments by kind, and a breakdown by Customer
@@ -634,7 +636,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-10), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-10), except the rows marked "with the code", which changed at the landing (2026-12-10). Each changed rule now says that it landed. The landing also added the fonts of a report PDF to [reports.md](reports.md) §9.3 (Found while building).
 
 | Doc | Change |
 | --- | --- |
@@ -664,21 +666,15 @@ Each doc was changed in place when this spec was accepted (2026-12-10), except t
 
 ---
 
-## 13. Suggested commits
+## 13. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. `AccountFlows.ReadForAccountsAsync`: the legs of a set of accounts, with both performance reads on it (R6, R20).
-2. `FundsUnderManagementMovement`: the start, the end, the legs with their effect and value, the amounts and the result (R2–R13).
-3. The entries per currency (R14).
-4. The entries per Adviser (R15, R16).
-5. The largest payments and the days (R17, R18).
-6. The route: the query, access, the period, the item and the cross-tenant isolation (R1, R3, R19).
-7. The catalog row and the grants (R22, R45).
-8. `FundsUnderManagementBinder` and the request: the parameters, the checks by the clock, the last day stored, access (R23–R25).
-9. The content: the header, sections 1 to 3 and what the chart draws, the status (R31–R37).
-10. The content: sections 4 to 7, and the two checks (R29, R38–R41).
-11. The PDF and the generation (R27, R28, R30).
-12. The schedule: the binder, the schedule side, the run and the failed run (R26, R27).
-13. The Adviser Portal: the form and the schedule form (R42, R43).
-14. Landing: the PDF looked at on a page and the cost of the read measured (§10); this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.
+| Part | Code | Tests |
+| --- | --- | --- |
+| The legs of a set of accounts (R6, R20) | `src/Application/Performance/AccountFlows.cs` (`ReadForAccountsAsync`), `InternalMovements.cs`, `CustomerPerformance.cs`; `src/Domain/Performance/AccountReturn.cs` (`AmountsOf`) | functional `Performance/AccountFlowsSetTests.cs` (with `SqlCommandCounter.cs`), and the existing `Performance/` fixtures |
+| The movement (R2–R19) | `src/Application/NetWorth/FundsUnderManagementMovement.cs` | functional `NetWorth/FundsUnderManagementMovementTests.cs` (with `MovementWorld.cs`), `FundsUnderManagementMovementIncompleteTests.cs` |
+| The route (R1, R3, R19) | `src/Application/NetWorth/Queries/GetFundsUnderManagementMovement/`, `FundsUnderManagementScope.cs`, `FundsUnderManagementMovementDto.cs`, `FundsUnderManagementMovementMapping.cs`; `src/Web/Endpoints/NetWorth.cs` | functional `NetWorth/FundsUnderManagementMovementAccessTests.cs` (with the two-tenant test), `FundsUnderManagementMovementTests.cs` |
+| Catalog row and grants (R22, R45) | `database/schema/0079_funds_under_management_report.sql`; `src/Infrastructure/Data/DemoCatalog.cs` | integration `AppliedSchema/ReportsSchemaTests.cs`, `TestSeedReportsTests.cs`, `DemoTenantSeedTests.cs`; functional `Reports/GetReportCatalogTests.cs` |
+| Binder, request and schedule (R23–R26) | `src/Application/Reports/FundsUnderManagement/FundsUnderManagementBinder.cs`, `FundsUnderManagementReportRequests.cs`; `src/Application/Reports/TenantValuation.cs` | `tests/Application.UnitTests/Reports/FundsUnderManagement/FundsUnderManagementBinderTests.cs`; functional `Reports/FundsUnderManagement/RequestFundsUnderManagementReportTests.cs`, `ScheduleFundsUnderManagementReportTests.cs` |
+| Content (R29, R31–R41) | `FundsUnderManagementReport.cs`, `FundsUnderManagementContent.cs` | unit `FundsUnderManagementReportTests.cs`, `FundsUnderManagementReportSectionsTests.cs` (with `FundsReportFixture.cs`) |
+| PDF and generation (R27, R28, R30) | `FundsUnderManagementPdf.cs`, `FundsUnderManagementReportGenerator.cs`; `src/Application/Reports/CustomerPerformance/CustomerPerformancePdf.cs` (the shared layout); `src/Application/Reports/ReportFonts.cs`, `Reports/Fonts/` | unit `FundsUnderManagementPdfTests.cs`, `Reports/ReportFontsTests.cs`; functional `Reports/FundsUnderManagement/GenerateFundsUnderManagementReportTests.cs` |
+| Adviser Portal (R42, R43) | `src/AdviserPortal/src/features/reports/FundsUnderManagementGenerate.tsx`, `statementPeriod.ts` (`firmChoices`), `ReportsPage.tsx`, `ReportSchedules.tsx` | `src/features/reports/ReportsPage.test.tsx` (D129) |

@@ -3,7 +3,7 @@ title: Function plan
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-12-09
+updated: 2026-12-10
 related:
   - README.md
   - glossary.md
@@ -102,7 +102,7 @@ Where work stands (2026-12-08): everything in this table has landed. Nothing is 
 | Ledger: custody modes | Every Account is `External` or `Custodial` | §5 item 9 |
 | Ledger: Custodial flows | Deposits, withdrawals, bank reconciliation, account closure, interest, corporate actions, orders and settlement, rebalance through orders, migration, in-kind transfers, dividends; the simulator of the outside parties | §5 item 10 |
 | Ledger: replay and period close | The ledger check and replay, backdated entries, reverse in any order, the cost on a past day, period close | §5 item 11 |
-| Reports | The `worker`, the report catalog, six catalog reports, the FX rate and instrument price caches | §6 |
+| Reports | The `worker`, the report catalog, nine catalog reports, the FX rate and instrument price caches | §6 |
 | Business domain | Trade fees, income events and their tax, historical valuation, the advisory fee, performance, the FIF tax report | §8 |
 | Adviser Portal | The pages of TenantAdmin and Adviser for everything above, and the interface redesign ([adviser-portal-interface-roadmap.md](roadmaps/adviser-portal-interface-roadmap.md)) | [adviser-portal/](adviser-portal/README.md) |
 | Customer Portal | A Customer's own accounts, net worth, value on a day, withdrawals, reports, advisory fees and performance, all read-only except a report request | [customer-portal/](customer-portal/README.md) |
@@ -207,10 +207,11 @@ Do not invent tables from this document; read the spec.
 - Background worker: one Aspire resource `worker` hosting Hangfire (ADR 0017), for reports and all later asynchronous work. Not one project per task type.
 - The report catalog is a platform table that SystemAdmin manages. A tenant can use a report only with a grant. New tenants are not auto-granted. A report has a scope: Customer, Book or Tenant. Requests are manual or recurring. A recurring schedule may name a schedule period, the last month, quarter, half year or year, which each run turns into two dates ([features/report-schedule-period.md](features/report-schedule-period.md)). PDFs are built in code with QuestPDF. The rules, the policies and the routes are in [features/reports.md](features/reports.md).
 - A Customer-scoped report that takes a batch (the Customer Statement and the Performance Report) can be made for every Customer it is turned on for, by hand or by a schedule for every Customer: a report batch, one execution per Customer, which a TenantAdmin reads and retries ([features/report-batches.md](features/report-batches.md)). Every report is off for every Customer until a TenantAdmin turns it on.
+- A report can be of the firm about itself: the Funds Under Management Report prints the movement of funds under management of the whole Tenant over a period, a read with its own route, `GET /net-worth/funds-under-management/movement`, for whoever may read the series of funds under management ([features/funds-under-management-report.md](features/funds-under-management-report.md)).
 - A report can be made by an event: a domain event goes through the outbox to a handler on the `worker`, which stores an execution with an event key, so each document is made once. The first is the Trade Confirmation ([features/trade-confirmation.md](features/trade-confirmation.md)).
 - Platform caches: [features/fx-rates.md](features/fx-rates.md) (ADR 0019) is an hourly job into `FxRates`. [features/instrument-prices.md](features/instrument-prices.md) runs daily at 12:00 UTC into `InstrumentPrices`.
 
-The eight catalog reports:
+The nine catalog reports:
 
 | Report | Scope | Spec |
 | --- | --- | --- |
@@ -222,6 +223,7 @@ The eight catalog reports:
 | Performance Report: the time-weighted and the money-weighted return over a period of days; manual, or scheduled by a schedule period; the first report that draws a chart | Customer | [features/performance-report.md](features/performance-report.md) |
 | Customer Statement: what the firm held for one Customer at the end of a period and every entry of the period, with the fees and a total; manual, or scheduled by a schedule period | Customer | [features/customer-statement.md](features/customer-statement.md) |
 | Trade Confirmation: a page per fill of an order, and a cancellation notice when the broker takes a confirmed trade back; made by an event only, for a Customer it is turned on for | Customer | [features/trade-confirmation.md](features/trade-confirmation.md) |
+| Funds Under Management Report: how the funds under management of the firm moved over a period, per currency and per Adviser, with the largest payments and a chart; manual, or scheduled by a schedule period; the first report of the firm about itself | Tenant | [features/funds-under-management-report.md](features/funds-under-management-report.md) |
 
 ---
 
@@ -296,6 +298,7 @@ The six steps. Each depended only on earlier steps. All have landed. No seventh 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-10 | §3, §6: a ninth report, the first of the firm about itself, the Funds Under Management Report, and the movement of funds under management it prints ([features/funds-under-management-report.md](features/funds-under-management-report.md), landed). The table of catalog reports gets it; §3 counts nine catalog reports. |
 | 2026-12-09 | §6: an eighth report, the first made by an event, the Trade Confirmation ([features/trade-confirmation.md](features/trade-confirmation.md), landed). The table of catalog reports gets its row and its heading counts eight. |
 | 2026-12-09 | §6: a report for every Customer it is turned on for, by hand or on a schedule ([features/report-batches.md](features/report-batches.md), landed). |
 | 2026-12-06 | Cleaned to the current state. Phase numbers are retired (§1). The Phase 1 detail of §4 and the Phase 1 slice order of §8 are removed; the specs own them. §3 is the map of what is built. §5.5 and the "still later" list of §6 are merged into §7. §8 now holds the business domain roadmap, moved from future-plans §1. §5 gains item 13. Sections 0, 5, 5.1 to 5.4, 6 and 9 keep their numbers and their subject. No rule changed. The `phase:` front matter field is removed from every doc. |

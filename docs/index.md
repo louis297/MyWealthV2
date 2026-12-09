@@ -17,6 +17,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-10 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-10 | [API design](api-design.md) | accepted | . |
 | 2026-12-10 | [Database design](database-design.md) | draft | . |
+| 2026-12-10 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-10 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-10 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-10 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
@@ -33,6 +34,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-10 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-10 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-10 | [Valuation history](features/valuation-history.md) | accepted | features |
+| 2026-12-10 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-10 | [Future plans](future-plans.md) | note | . |
 | 2026-12-10 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-10 | [Documentation](README.md) | draft | . |
@@ -49,9 +51,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-09 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
 | 2026-12-09 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-09 | [Valuation run](features/valuation-run.md) | accepted | features |
-| 2026-12-09 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-08 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
-| 2026-12-08 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-08 | [Cost on a past day](features/cost-on-a-past-day.md) | accepted | features |
 | 2026-12-08 | [Grouping by custody mode](features/custody-mode-grouping.md) | accepted | features |
 | 2026-12-08 | [Tenants](features/tenants.md) | accepted | features |

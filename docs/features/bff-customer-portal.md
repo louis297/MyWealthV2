@@ -219,7 +219,7 @@ Cross-tenant or wrong-collection resource ids remain **404** from `webapi`, pass
 | `/api/users/customers/{id}/performance` | `/users/customers/{id}/performance` ([customer-performance.md](customer-performance.md); under the existing prefix; the Dashboard card of [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) C92) |
 | `/api/accounts/{id}/performance` | `/accounts/{id}/performance` ([account-performance.md](account-performance.md); under the existing prefix; the account page of [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) C89) |
 | `/api/net-worth/funds-under-management` | `/net-worth/funds-under-management` (self scope, [valuation-history.md](valuation-history.md); under the existing prefix; the portal no longer calls it since [customer-portal-performance.md](../customer-portal/customer-portal-performance.md)) |
-| `/api/net-worth/funds-under-management/movement` | `/net-worth/funds-under-management/movement` (self scope, [funds-under-management-report.md](funds-under-management-report.md) R1; under the existing prefix; no page calls it; accepted 2026-12-10, not landed) |
+| `/api/net-worth/funds-under-management/movement` | `/net-worth/funds-under-management/movement` (self scope, [funds-under-management-report.md](funds-under-management-report.md) R1; under the existing prefix; no page calls it; accepted 2026-12-10, landed 2026-12-10) |
 | `/api/accounts/{id}/valuations` | `/accounts/{id}/valuations` ([valuation-run.md](valuation-run.md); the account page chart of an account held elsewhere, C59) |
 | `/api/reports` | `/reports` |
 | `/api/reports/request` | `/reports/request` |
