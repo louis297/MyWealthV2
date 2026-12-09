@@ -140,10 +140,39 @@ public class FundsUnderManagementMovement(
             start,
             end,
             Amounts(result.Amounts),
-            [],
+            Currencies(start.Day, end.Day, flows),
             [],
             new MovementLargestFlows([], [], 0),
             []);
+    }
+
+    /// <summary>
+    /// R14: one entry per currency with a stored total at either end or a leg in the period, sorted by code, each figure
+    /// in that currency. The result of a currency needs every account of the scope stored and complete at both ends, and
+    /// no rate.
+    /// </summary>
+    private static IReadOnlyList<MovementCurrency> Currencies(FoldedDay start, FoldedDay end, IReadOnlyList<ReturnFlow> flows)
+    {
+        var whole = start.IncompleteAccounts == 0 && start.MissingAccounts == 0 && end.IncompleteAccounts == 0 && end.MissingAccounts == 0;
+        static decimal TotalOf(FoldedDay day, string currency) =>
+            day.Fold.Lines.Where(line => line.Currency == currency).Sum(line => line.Total);
+
+        return start.Fold.Lines.Select(line => line.Currency)
+            .Concat(end.Fold.Lines.Select(line => line.Currency))
+            .Concat(flows.Select(flow => flow.Currency!))
+            .Distinct()
+            .Order(StringComparer.Ordinal)
+            .Select(currency =>
+            {
+                var legs = flows.Where(flow => flow.Currency == currency).Select(flow => flow with { Amount = flow.AccountAmount }).ToList();
+                var amounts = AccountReturn.AmountsOf(legs, null, null);
+                var exchanged = legs.Where(flow => flow.Effect == LegEffect.Internal).Sum(flow => flow.AccountAmount ?? 0m);
+                var (startTotal, endTotal) = (TotalOf(start, currency), TotalOf(end, currency));
+                var gain = whole ? endTotal - startTotal - amounts.MoneyIn + amounts.MoneyOut - exchanged : null;
+                return new MovementCurrency(
+                    currency, startTotal, endTotal, amounts.MoneyIn, amounts.MoneyOut, exchanged, amounts.AdvisoryFees, gain, gain + amounts.AdvisoryFees);
+            })
+            .ToList();
     }
 
     /// <summary>R10, R11: the amounts of a period, with the net of what was paid in and paid out.</summary>
