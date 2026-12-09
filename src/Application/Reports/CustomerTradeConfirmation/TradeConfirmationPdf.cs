@@ -48,8 +48,13 @@ public static class TradeConfirmationPdf
                             header.Item().Text(line);
                     });
 
-                    foreach (var block in content.Blocks)
-                        Block(column, block);
+                    for (var index = 0; index < content.Blocks.Count; index++)
+                    {
+                        // A sentence right under the header (the break, on a notice) stands apart from it.
+                        if (index == 0 && content.Blocks[index] is TradeConfirmationText)
+                            column.Item().PaddingTop(8);
+                        Block(column, content.Blocks[index]);
+                    }
                 });
                 page.Footer().PaddingTop(4).Row(row =>
                 {
