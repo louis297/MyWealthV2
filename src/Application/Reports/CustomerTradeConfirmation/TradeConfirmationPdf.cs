@@ -23,7 +23,7 @@ public static class TradeConfirmationPdf
             {
                 page.Size(PageSizes.A4);
                 page.Margin(30);
-                page.DefaultTextStyle(style => style.FontSize(10));
+                page.DefaultTextStyle(style => ReportFonts.Apply(style).FontSize(10));
                 page.Content().Column(column =>
                 {
                     column.Spacing(4);

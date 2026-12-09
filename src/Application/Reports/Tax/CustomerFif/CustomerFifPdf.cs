@@ -21,7 +21,7 @@ public static class CustomerFifPdf
             {
                 page.Size(PageSizes.A4.Landscape());
                 page.Margin(30);
-                page.DefaultTextStyle(style => style.FontSize(8.5f));
+                page.DefaultTextStyle(style => ReportFonts.Apply(style).FontSize(8.5f));
                 page.Content().Column(column =>
                 {
                     column.Spacing(3);

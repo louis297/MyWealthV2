@@ -45,7 +45,7 @@ public static class CustomerTransactionsPdf
             {
                 page.Size(PageSizes.A4.Landscape());
                 page.Margin(30);
-                page.DefaultTextStyle(style => style.FontSize(9));
+                page.DefaultTextStyle(style => ReportFonts.Apply(style).FontSize(9));
                 page.Content().Column(column =>
                 {
                     column.Spacing(4);
