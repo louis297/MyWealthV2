@@ -1,5 +1,9 @@
 using System.Net;
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.Extensions.DependencyInjection;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Infrastructure.Data;
 using MyWealthV2.Application.FunctionalTests.Reports.Batches;
 using MyWealthV2.Application.FunctionalTests.Tenants;
 
@@ -24,5 +28,56 @@ internal static class TradeConfirmationHttp
         response.StatusCode.ShouldBe(HttpStatusCode.OK);
         using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
         return json.RootElement.EnumerateArray().Select(item => item.GetProperty("code").GetString()!).ToList();
+    }
+
+    /// <summary>Delivers the stored domain events as the worker's outbox job does, until none is waiting.</summary>
+    public static async Task DeliverEventsAsync()
+    {
+        for (var run = 0; run < 20; run++)
+        {
+            await new OutboxProcessor(FunctionalTestSetup.ScopeFactory, TimeProvider.System).Process();
+            using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+            var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+            if (!await db.OutboxMessages.AnyAsync(row => row.Status == "Pending"))
+            {
+                return;
+            }
+        }
+    }
+
+    /// <summary>Marks the stored events of a type Pending again, as a second delivery of the outbox would see them.</summary>
+    public static async Task RedeliverAsync<TEvent>()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var type = typeof(TEvent).FullName!;
+        await db.Database.ExecuteSqlInterpolatedAsync(
+            $"UPDATE [OutboxMessages] SET [Status] = N'Pending', [ProcessedAt] = NULL WHERE [Type] = {type}");
+        await DeliverEventsAsync();
+    }
+
+    /// <summary>The executions of the Trade Confirmation in the Tenant, oldest first.</summary>
+    public static async Task<List<ReportExecution>> ExecutionsAsync(int tenantId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        return await db.ReportExecutions.IgnoreQueryFilters().AsNoTracking()
+            .Where(row => row.TenantId == tenantId && db.Reports.Any(report => report.Id == row.ReportId && report.Code == Code))
+            .OrderBy(row => row.Id)
+            .ToListAsync();
+    }
+
+    /// <summary>The fill of an order with its PublicId.</summary>
+    public static async Task<OrderFill> FillAsync(Guid orderId) =>
+        (await Orders.OrderHttp.OrderAsync(orderId)).Fills.Single();
+
+    /// <summary>The snapshot of R13 as <c>(customerId, orderId, fillId, document)</c>.</summary>
+    public static (Guid CustomerId, Guid OrderId, Guid FillId, string Document) SnapshotOf(ReportExecution execution)
+    {
+        using var json = JsonDocument.Parse(execution.ParametersJson);
+        var root = json.RootElement;
+        root.EnumerateObject().Select(property => property.Name).ShouldBe(["customerId", "orderId", "fillId", "document"]);
+        return (root.GetProperty("customerId").GetGuid(), root.GetProperty("orderId").GetGuid(), root.GetProperty("fillId").GetGuid(),
+            root.GetProperty("document").GetString()!);
     }
 }
