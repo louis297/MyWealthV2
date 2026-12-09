@@ -141,7 +141,7 @@ public class FundsUnderManagementMovement(
             end,
             Amounts(result.Amounts),
             Currencies(start.Day, end.Day, flows),
-            [],
+            byAdviser ? await ByAdviserAsync(tenant, accounts, scope, flows, opening, to, cancellationToken) : [],
             new MovementLargestFlows([], [], 0),
             []);
     }
@@ -173,6 +173,61 @@ public class FundsUnderManagementMovement(
                     currency, startTotal, endTotal, amounts.MoneyIn, amounts.MoneyOut, exchanged, amounts.AdvisoryFees, gain, gain + amounts.AdvisoryFees);
             })
             .ToList();
+    }
+
+    /// <summary>
+    /// R15, R16: one entry per Adviser who has a Customer now with an account expected on a day from the opening day to
+    /// <paramref name="to"/>, sorted by name, then id. Each folds the sums of its own accounts at each end; its legs are
+    /// the firm's, with the value they have there.
+    /// </summary>
+    private async Task<IReadOnlyList<MovementAdviser>> ByAdviserAsync(
+        Tenant tenant,
+        IQueryable<Account> accounts,
+        Scope scope,
+        IReadOnlyList<ReturnFlow> flows,
+        DateOnly opening,
+        DateOnly to,
+        CancellationToken cancellationToken)
+    {
+        var adviserIds = scope.Accounts
+            .Where(account => account.Customer.AdviserId is not null && account.First <= to && (account.Last is null || account.Last >= opening))
+            .Select(account => account.Customer.AdviserId!.Value)
+            .Distinct()
+            .ToList();
+        if (adviserIds.Count == 0)
+        {
+            return [];
+        }
+
+        var advisers = await db.Users.IgnoreQueryFilters().AsNoTracking()
+            .Where(user => user.TenantId == tenant.Id && adviserIds.Contains(user.Id))
+            .Select(user => new { user.Id, user.PublicId, user.Name })
+            .ToListAsync(cancellationToken);
+        var entries = new List<MovementAdviser>();
+        foreach (var adviser in advisers.OrderBy(adviser => adviser.Name, StringComparer.Ordinal).ThenBy(adviser => adviser.PublicId))
+        {
+            var adviserId = adviser.Id;
+            var theirs = scope.Accounts.Where(account => account.Customer.AdviserId == adviserId).ToList();
+            var accountIds = theirs.Select(account => account.Account.PublicId).ToHashSet();
+            var adviserAccounts =
+                from account in accounts
+                join customer in db.Users.IgnoreQueryFilters() on account.CustomerId equals customer.Id
+                where customer.AdviserId == adviserId
+                select account;
+            var range = await foldedDays.ReadAsync(tenant, adviserAccounts, opening, to, cancellationToken);
+            var (first, last) = (range[opening], range[to]);
+            MovementAdviserEnd End(FoldedDay day) => new(
+                day.Total,
+                day.Complete,
+                theirs.Where(account => account.Expected(day.Date)).Select(account => account.Customer.Id).Distinct().Count(),
+                day.Accounts);
+
+            var legs = flows.Where(flow => accountIds.Contains(flow.AccountId!.Value)).ToList();
+            var amounts = AccountReturn.AmountsOf(legs, first.Complete ? first.Total : null, last.Complete ? last.Total : null);
+            entries.Add(new MovementAdviser(adviser.PublicId, adviser.Name, End(first), End(last), Amounts(amounts)));
+        }
+
+        return entries;
     }
 
     /// <summary>R10, R11: the amounts of a period, with the net of what was paid in and paid out.</summary>
