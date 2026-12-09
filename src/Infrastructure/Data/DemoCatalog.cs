@@ -31,9 +31,11 @@ public static class DemoCatalog
 
     public const string CustomerTradeConfirmationReportCode = "customer-trade-confirmation";
 
+    public const string FundsUnderManagementReportCode = "funds-under-management";
+
     public static IReadOnlyList<string> ReportCodes { get; } =
         [CustomerTransactionsReportCode, AdviserBalancesReportCode, BankReconciliationReportCode, CustomerFifReportCode, CustomerIncomeSummaryReportCode,
-            CustomerPerformanceReportCode, CustomerStatementReportCode, CustomerTradeConfirmationReportCode];
+            CustomerPerformanceReportCode, CustomerStatementReportCode, CustomerTradeConfirmationReportCode, FundsUnderManagementReportCode];
 
     /// <summary>Customer-statement R37: the firm details of the demo tenant. No name, so the Tenant's name is printed.</summary>
     public static FirmDetails FirmDetails { get; } = FirmDetails.Create(
