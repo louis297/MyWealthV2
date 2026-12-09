@@ -42,6 +42,7 @@ public static class ReportServices
         services.AddScoped<CustomerStatementSourceReader>();
 
         services.AddScoped<IReportRequests, CustomerTradeConfirmationReportRequests>();
+        services.AddScoped<IReportGenerator, CustomerTradeConfirmationReportGenerator>();
 
         services.AddScoped<IReportRequestsRegistry, ReportRequestsRegistry>();
         services.AddScoped<IReportGeneratorRegistry, ReportGeneratorRegistry>();

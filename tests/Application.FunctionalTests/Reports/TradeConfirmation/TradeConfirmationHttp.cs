@@ -3,7 +3,9 @@ using System.Text.Json;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Reports;
 using MyWealthV2.Infrastructure.Data;
+using UglyToad.PdfPig;
 using MyWealthV2.Application.FunctionalTests.Reports.Batches;
 using MyWealthV2.Application.FunctionalTests.Tenants;
 
@@ -79,5 +81,28 @@ internal static class TradeConfirmationHttp
         root.EnumerateObject().Select(property => property.Name).ShouldBe(["customerId", "orderId", "fillId", "document"]);
         return (root.GetProperty("customerId").GetGuid(), root.GetProperty("orderId").GetGuid(), root.GetProperty("fillId").GetGuid(),
             root.GetProperty("document").GetString()!);
+    }
+
+    /// <summary>The text of the stored file of an execution, page by page joined by new lines.</summary>
+    public static async Task<string> PdfTextAsync(Guid tenantId, Guid executionId)
+    {
+        var path = Path.Combine(ReportStoragePaths.Root, tenantId.ToString("D"), $"{executionId:D}.pdf");
+        File.Exists(path).ShouldBeTrue();
+        using var document = PdfDocument.Open(await File.ReadAllBytesAsync(path));
+        return string.Join('\n', document.GetPages().Select(page => string.Join(' ', page.GetWords().Select(word => word.Text))));
+    }
+
+    /// <summary>Stores an execution of the report for an event, as the handlers do, without its job.</summary>
+    public static async Task<Guid> StoreExecutionAsync(int tenantId, Guid customerId, Guid orderId, Guid fillId, string document)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var reportId = await db.Reports.AsNoTracking().Where(row => row.PublicId == ReportId).Select(row => row.Id).SingleAsync();
+        var parameters = JsonSerializer.Serialize(new { customerId, orderId, fillId, document });
+        var execution = ReportExecution.Queue(tenantId, reportId, ReportTriggerKinds.Event, parameters, null, eventKey: $"{fillId:D}:{document}");
+        execution.CreatedBy = "system";
+        db.ReportExecutions.Add(execution);
+        await db.SaveChangesAsync();
+        return execution.PublicId;
     }
 }
