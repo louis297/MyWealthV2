@@ -560,8 +560,11 @@ public class Order : BaseAuditableEntity
         return ReservedCashFor(OpenQuantity + PendingQuantity - fill.Quantity, PostedGross + gross, FeeCharged + fee, fees);
     }
 
-    /// <summary>R31: a fill of the order was posted with <paramref name="gross"/> and <paramref name="fee"/>.</summary>
-    public void RecordPostedFill(decimal gross, decimal fee, OrderFeeTerms fees)
+    /// <summary>
+    /// R31: <paramref name="fill"/>, which is <c>Posted</c>, was posted with <paramref name="gross"/> and
+    /// <paramref name="fee"/>. Trade-confirmation R4: raises <see cref="OrderFillPosted"/>.
+    /// </summary>
+    public void RecordPostedFill(OrderFill fill, decimal gross, decimal fee, OrderFeeTerms fees)
     {
         EnsureTerms(fees);
         if (gross <= 0m || fee < 0m)

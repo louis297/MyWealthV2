@@ -214,7 +214,7 @@ public sealed class PostOrderFills(
         }
 
         fill.MarkPosted(transaction.Id, transaction.CashLegs.Sum(leg => leg.Amount), now);
-        order.RecordPostedFill(gross, fee, fees);
+        order.RecordPostedFill(fill, gross, fee, fees);
         return true;
     }
 
