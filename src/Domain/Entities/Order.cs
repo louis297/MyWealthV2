@@ -464,6 +464,12 @@ public class Order : BaseAuditableEntity
 
         EnsureTerms(fees);
         fill.Break(breakReportId, reason, at, outcome, reversalTransactionId, holdReason);
+        // Trade-confirmation R4: a posted fill that is broken; a Pending one (NotPosted) raises nothing.
+        if (outcome is FillBreakOutcome.Reversed or FillBreakOutcome.NotApplied)
+        {
+            AddDomainEvent(new OrderFillBroken(TenantId, PublicId, fill.PublicId, fill.BrokenAt ?? at.ToUniversalTime()));
+        }
+
         FilledQuantity -= fill.Quantity;
         if (outcome == FillBreakOutcome.Reversed)
         {
@@ -567,6 +573,11 @@ public class Order : BaseAuditableEntity
     public void RecordPostedFill(OrderFill fill, decimal gross, decimal fee, OrderFeeTerms fees)
     {
         EnsureTerms(fees);
+        if (!_fills.Contains(fill) || fill.Status != OrderFillStatus.Posted || fill.PostedAt is null)
+        {
+            throw new DomainException("Only a posted fill of the order can be recorded as posted.");
+        }
+
         if (gross <= 0m || fee < 0m)
         {
             throw new DomainException("A posted fill has a gross above 0 and a fee that is not negative.");
@@ -575,6 +586,7 @@ public class Order : BaseAuditableEntity
         PostedGross += gross;
         FeeCharged += fee;
         Reserve(fees);
+        AddDomainEvent(new OrderFillPosted(TenantId, PublicId, fill.PublicId, fill.PostedAt.Value));
     }
 
     /// <summary>
