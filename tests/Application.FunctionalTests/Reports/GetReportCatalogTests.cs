@@ -119,7 +119,7 @@ public class GetReportCatalogTests : TestBase
             statement.GetProperty("allowedTriggers").EnumerateArray().Select(trigger => trigger.GetString())
                 .ShouldBe(["manual", "scheduled"]);
 
-            var customer = items[6];
+            var customer = items[7];
             customer.GetProperty("id").GetGuid().ShouldBe(CustomerTransactionsId);
             customer.GetProperty("isActive").GetBoolean().ShouldBeFalse();
             customer.GetProperty("scope").GetString().ShouldBe("Customer");
