@@ -1,3 +1,4 @@
+import type { TradeDocuments } from "@/features/reports/reportsApi";
 import { api } from "@/shared/api/api";
 import type { PagedList } from "@/shared/types/page";
 
@@ -158,6 +159,8 @@ export type TransactionExecution = {
   settledAt: string | null;
   /** trade-settlement R34: when the broker took the fill back. */
   brokenAt?: string | null;
+  /** trade-confirmation R25: the documents of the fill. */
+  documents?: TradeDocuments | null;
 };
 
 /**

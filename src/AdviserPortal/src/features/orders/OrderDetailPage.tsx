@@ -25,6 +25,7 @@ import { type OrderFill, useGetOrderQuery, useResolveBrokenFillMutation } from "
 import { NoteDialog } from "@/features/statementLines/NoteDialog";
 import { problemMessages } from "@/features/statementLines/statementLineLabels";
 import { OrderStatus } from "@/features/orders/OrdersTable";
+import { TradeDocumentsList } from "@/features/reports/TradeDocuments";
 import { roles } from "@/features/session/roles";
 import { formatAmount, formatMoney } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
@@ -150,6 +151,7 @@ export function OrderDetailPage() {
                     <TableHead>Settlement</TableHead>
                     <TableHead>Contract note</TableHead>
                     <TableHead>Status</TableHead>
+                    <TableHead>Documents</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>
@@ -170,6 +172,9 @@ export function OrderDetailPage() {
                         ) : (
                           <span className="text-status-attention-foreground">{`Waiting: ${fillHoldReasonLabel(fill.holdReason)}`}</span>
                         )}
+                      </TableCell>
+                      <TableCell>
+                        <TradeDocumentsList documents={fill.documents} tenantAdmin={tenantAdmin} />
                       </TableCell>
                     </TableRow>
                   ))}

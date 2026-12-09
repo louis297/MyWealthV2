@@ -1,4 +1,5 @@
 import { api } from "@/shared/api/api";
+import type { TradeDocuments } from "@/features/reports/reportsApi";
 import type { PagedList } from "@/shared/types/page";
 
 /** orders R15: a fill of an order. */
@@ -18,6 +19,8 @@ export type OrderFill = {
   brokerSettlementId?: string | null;
   tradeSettlementId?: string | null;
   break?: FillBreak | null;
+  /** trade-confirmation R25. */
+  documents?: TradeDocuments | null;
 };
 
 /** trade-settlement R34: the broker took the fill back. */

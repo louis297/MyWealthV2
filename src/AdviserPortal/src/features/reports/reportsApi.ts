@@ -78,6 +78,18 @@ export type CustomerAutomaticReport = {
   chosen: boolean;
 };
 
+/** trade-confirmation R25: the newest execution of one document of a fill, and its status. */
+export type TradeDocument = {
+  executionId: string;
+  status: string;
+};
+
+/** trade-confirmation R25: the confirmation and the cancellation notice of a fill; each null when there is none. */
+export type TradeDocuments = {
+  confirmation: TradeDocument | null;
+  cancellation: TradeDocument | null;
+};
+
 export const reportsApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getReports: builder.query<ReportCatalogItem[], { scope: ReportScope }>({
@@ -192,6 +204,14 @@ export const reportsApi = api.injectEndpoints({
       }),
       invalidatesTags: ["ReportBatch"],
     }),
+    /** trade-confirmation R27: a failed document of a trade made again; the order and the Transaction are read again. */
+    retryReportExecution: builder.mutation<{ id: string }, string>({
+      query: (id) => ({
+        url: `/reports/executions/${encodeURIComponent(id)}/retry`,
+        method: "POST",
+      }),
+      invalidatesTags: ["Order", "Transaction"],
+    }),
     getCustomerAutomaticReports: builder.query<CustomerAutomaticReport[], string>({
       query: (customerId) => `/users/customers/${encodeURIComponent(customerId)}/automatic-reports`,
       providesTags: ["AutomaticReport"],
@@ -227,6 +247,7 @@ export const {
   useGetReportBatchQuery,
   useGetReportBatchItemsQuery,
   useRetryReportBatchMutation,
+  useRetryReportExecutionMutation,
   useGetCustomerAutomaticReportsQuery,
   useSetCustomerAutomaticReportMutation,
 } = reportsApi;

@@ -78,7 +78,8 @@ export function renderFees(me: CurrentUser, routes: RouteObject[], path: string,
 
   const requests: Request[] = [];
   vi.mocked(fetch).mockImplementation(async (input, init) => {
-    const request = input instanceof Request ? input : new Request(String(input), init);
+    // A relative URL (a download fetches `/api/...`) is read against the stubbed origin.
+    const request = input instanceof Request ? input : new Request(new URL(String(input), location.origin), init);
     requests.push(request.clone());
     const answer = await handler(request);
     if (answer) {
