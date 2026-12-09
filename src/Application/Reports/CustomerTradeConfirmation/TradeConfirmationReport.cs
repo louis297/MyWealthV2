@@ -84,7 +84,56 @@ public static class TradeConfirmationReport
             return blocks;
         }
 
-        public List<TradeConfirmationBlock> Cancellation(DateTimeOffset readAt) => throw new NotImplementedException();
+        /// <summary>R23: the break, the trade as it was confirmed, what happened to its entries as known at
+        /// <paramref name="readAt"/>, and the statements of a notice.</summary>
+        public List<TradeConfirmationBlock> Cancellation(DateTimeOffset readAt)
+        {
+            var fill = sources.Fill;
+            var blocks = new List<TradeConfirmationBlock>();
+            if (fill.BrokenAt is { } brokenAt)
+            {
+                blocks.Add(new TradeConfirmationText($"The broker cancelled this trade on {Day(brokenAt)}."));
+            }
+
+            if (!string.IsNullOrWhiteSpace(fill.BreakReason))
+            {
+                blocks.Add(new TradeConfirmationText($"Reason given by the broker: {fill.BreakReason}"));
+            }
+
+            blocks.Add(new TradeConfirmationHeading("The trade as it was confirmed"));
+            blocks.AddRange(Trade());
+            blocks.AddRange(Amounts());
+            blocks.Add(new TradeConfirmationHeading("What happened"));
+            blocks.AddRange(Outcome());
+            blocks.Add(new TradeConfirmationHeading("About this document"));
+            blocks.Add(new TradeConfirmationText(
+                $"This tells you that the broker cancelled a trade {Firm} had confirmed to you. It is not advice."));
+            blocks.Add(new TradeConfirmationText($"This is what was known at {Instant(readAt)} (UTC)."));
+            blocks.AddRange(CheckThis());
+            blocks.Add(new TradeConfirmationText("The trade date and the settlement date are the broker's. Every other date is a UTC date."));
+            return blocks;
+        }
+
+        /// <summary>R23: one sentence by the outcome of the break as it is now.</summary>
+        private IEnumerable<TradeConfirmationBlock> Outcome()
+        {
+            switch (sources.Fill.BreakOutcome)
+            {
+                case FillBreakOutcome.Reversed when sources.Reversal is { } reversal:
+                    var direction = IsBuy ? "was paid back into your account." : "was taken back from your account.";
+                    yield return new TradeConfirmationText(
+                        $"The entries of this trade were reversed on {Day(reversal.BookedAt)}. {Amount(reversal.NetCash)} {direction}");
+                    yield return new TradeConfirmationText($"Reference of the reversal: {Reference(reversal.PublicId)}");
+                    break;
+                case FillBreakOutcome.NotApplied:
+                    yield return new TradeConfirmationText($"The entries of this trade are still in your account. {Firm} is correcting your account.");
+                    break;
+                case FillBreakOutcome.ResolvedByHand:
+                    yield return new TradeConfirmationText(
+                        $"The entries of this trade were not reversed. {Firm} has corrected your account with other entries.");
+                    break;
+            }
+        }
 
         /// <summary>R20: the table of the trade, and the sentence of a rebalance under it.</summary>
         private IEnumerable<TradeConfirmationBlock> Trade()
