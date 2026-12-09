@@ -1,11 +1,9 @@
-using MyWealthV2.Application.Accounts;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.MarketData;
 using MyWealthV2.Application.Valuations;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.Valuations;
-using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
 namespace MyWealthV2.Application.NetWorth.Queries.GetFundsUnderManagement;
 
@@ -73,21 +71,11 @@ public class GetFundsUnderManagementQueryHandler(
 {
     public async Task<FundsUnderManagementDto> Handle(GetFundsUnderManagementQuery request, CancellationToken cancellationToken)
     {
-        var tenant = await TenantAsync(request, cancellationToken);
-        var tenantId = tenant.Id;
+        var tenant = await FundsUnderManagementScope.TenantAsync(db, currentUser, request.TenantId, cancellationToken);
         var (start, end) = FundsUnderManagementRange.Resolve(request.From, request.To, FundsUnderManagementRange.LastFinalDay(time));
 
         // R4: the Custodial accounts of the Customers in scope now, whatever their status.
-        var assignedAdviserId = AccountScope.AssignedAdviserInternalId(currentUser);
-        var selfCustomerId = AccountScope.SelfCustomerId(currentUser);
-        var scope =
-            from account in db.Accounts.IgnoreQueryFilters()
-            join customer in db.Users.IgnoreQueryFilters() on account.CustomerId equals customer.Id
-            where account.TenantId == tenantId
-                  && account.CustodyMode == CustodyMode.Custodial
-                  && (assignedAdviserId == null || customer.AdviserId == assignedAdviserId)
-                  && (selfCustomerId == null || account.CustomerId == selfCustomerId)
-            select account;
+        var scope = FundsUnderManagementScope.Accounts(db, currentUser, tenant.Id);
 
         // R5–R11: the folded days of the scope.
         var range = await foldedDays.ReadAsync(tenant, scope, start, end, cancellationToken);
@@ -108,16 +96,4 @@ public class GetFundsUnderManagementQueryHandler(
     private int Places(string currency) =>
         currencies.TryGet(currency)?.DecimalPlaces
         ?? throw new InvalidOperationException($"Currency {currency} is not in the catalog.");
-
-    private async Task<Domain.Entities.Tenant> TenantAsync(GetFundsUnderManagementQuery request, CancellationToken cancellationToken)
-    {
-        if (currentUser.Role == UserRole.SystemAdmin)
-        {
-            return await db.Tenants.AsNoTracking().SingleOrDefaultAsync(row => row.PublicId == request.TenantId, cancellationToken)
-                   ?? throw new NotFoundException("Tenant", request.TenantId!);
-        }
-
-        var tenantId = currentUser.TenantId ?? throw new NotFoundException("Tenant", "current");
-        return await db.Tenants.AsNoTracking().IgnoreQueryFilters().SingleAsync(row => row.Id == tenantId, cancellationToken);
-    }
 }
