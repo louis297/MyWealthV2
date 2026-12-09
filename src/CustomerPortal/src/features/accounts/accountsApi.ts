@@ -190,6 +190,11 @@ export type Activity = {
     settledAt: string | null;
     /** trade-settlement R34: when the broker took the fill back. */
     brokenAt?: string | null;
+    /** trade-confirmation R25: the confirmation and the cancellation notice of the fill. */
+    documents?: {
+      confirmation: { executionId: string; status: string } | null;
+      cancellation: { executionId: string; status: string } | null;
+    } | null;
   } | null;
   /** migration-batches R31: where a migrated opening balance came from; otherwise null. */
   migration?: { asOfDate: string; previousProvider: string } | null;

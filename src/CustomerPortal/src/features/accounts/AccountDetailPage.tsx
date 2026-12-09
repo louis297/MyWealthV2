@@ -1,7 +1,8 @@
+import { useState } from "react";
 import { Link, useParams } from "react-router";
 import { AccountValueSection } from "@/features/accounts/AccountValueSection";
 import { AdvisoryFeeSection } from "@/features/accounts/AdvisoryFeeSection";
-import { DetailGrid, DetailItem, Muted, Page, PageHeading, Section, StatusBadge, type StatusTone } from "@/components/portal";
+import { DetailGrid, DetailItem, Muted, Page, PageHeading, recordLinkClass, Section, StatusBadge, type StatusTone } from "@/components/portal";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
@@ -21,6 +22,7 @@ import { custodyLabel, externalNote } from "@/features/accounts/custodyLabel";
 import { formatMoney, minorDigits } from "@/shared/format/money";
 import { formatInstant } from "@/shared/time/instant";
 import { bookedOnOutsideDate } from "@/features/accounts/outsideDate";
+import { downloadExecution } from "@/features/reports/reportDownload";
 
 const typeLabels: Record<string, string> = {
   InternalTransfer: "Transfer",
@@ -644,7 +646,11 @@ export function AccountDetailPage() {
                             {row.execution.brokerReference ? (
                               <p className="text-muted-foreground text-xs">{`Contract note ${row.execution.brokerReference}`}</p>
                             ) : null}
+                            <TradeDocumentLink name="Trade confirmation" document={row.execution.documents?.confirmation} />
                           </>
+                        ) : null}
+                        {fillLabel(row) && row.execution && row.type === "Reversal" ? (
+                          <TradeDocumentLink name="Cancellation notice" document={row.execution.documents?.cancellation} />
                         ) : null}
                         {row.type === "TransferIn" && row.bankReceipt ? (
                           <p className="text-muted-foreground text-xs">{`Value date ${row.bankReceipt.valueDate}`}</p>
@@ -727,5 +733,26 @@ export function AccountDetailPage() {
         ) : null}
       </Section>
     </Page>
+  );
+}
+
+/** C100: the link of a trade document that was made; nothing for any other status. */
+function TradeDocumentLink({ name, document }: { name: string; document?: { executionId: string; status: string } | null }) {
+  const [unavailable, setUnavailable] = useState(false);
+  if (document?.status !== "Succeeded") {
+    return null;
+  }
+
+  return (
+    <p className="text-xs">
+      <button
+        type="button"
+        className={recordLinkClass}
+        onClick={() => void downloadExecution(document.executionId).then((ok) => setUnavailable(!ok))}
+      >
+        {name}
+      </button>
+      {unavailable ? <span className="text-muted-foreground">{" Download not available."}</span> : null}
+    </p>
   );
 }

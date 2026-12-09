@@ -848,7 +848,7 @@ describe("Customer Portal", () => {
     fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
 
     const section = (await screen.findByRole("heading", { name: "History" })).closest("section")!;
-    await openSelect("Report", within(section));
+    await openSelect("History report", within(section));
     expect(screen.getByRole("option", { name: "Customer Statement" })).toBeInTheDocument();
     expect(screen.queryByRole("option", { name: "Trade Confirmation" })).not.toBeInTheDocument();
   });

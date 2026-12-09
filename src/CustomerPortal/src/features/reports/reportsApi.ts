@@ -5,6 +5,8 @@ export type ReportCatalogItem = {
   id: string;
   code: string;
   name: string;
+  /** C7: `manual`, `scheduled`, `event`. */
+  allowedTriggers: string[];
 };
 
 export type ReportExecution = {
