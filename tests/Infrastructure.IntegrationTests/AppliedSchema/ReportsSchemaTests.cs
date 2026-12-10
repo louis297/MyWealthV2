@@ -8,7 +8,7 @@ namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 public class ReportsSchemaTests
 {
     [Test]
-    public async Task Apply_SeedsNineReportsAndNoTenantGrants()
+    public async Task Apply_SeedsTenReportsAndNoTenantGrants()
     {
         var rows = await QueryReports();
 
@@ -78,6 +78,14 @@ public class ReportsSchemaTests
                 """["manual","scheduled"]""",
                 true),
             (
+                Guid.Parse("5d8a2f60-3c1e-4a97-b2d4-9e6f1c7a3baa"),
+                "fee-income",
+                "Fee Income Report",
+                "The fees of the firm over a period: the advisory fee accrued, billed, collected, waived and unpaid, and the brokerage charged, per currency, per adviser and per customer.",
+                "Tenant",
+                """["manual","scheduled"]""",
+                true),
+            (
                 Guid.Parse("1f4c7a92-8d3e-4b65-9c07-6a2e5d8b3c99"),
                 "funds-under-management",
                 "Funds Under Management Report",
@@ -117,6 +125,19 @@ public class ReportsSchemaTests
         await db.Database.ExecuteSqlRawAsync(insert);
 
         (await db.Reports.CountAsync(row => row.Code == "customer-trade-confirmation")).ShouldBe(1);
+    }
+
+    // Fee-income-report R22: script 0080 inserts the row only when no row has the code.
+    [Test]
+    public async Task FeeIncomeReportScript_RunAgain_LeavesOneRow()
+    {
+        var path = Path.Combine(ScratchSchemaDatabase.SchemaDirectory(), "0080_fee_income_report.sql");
+        File.Exists(path).ShouldBeTrue();
+        await using var db = OpenDb();
+
+        await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(path));
+
+        (await db.Reports.CountAsync(row => row.Code == "fee-income")).ShouldBe(1);
     }
 
     // Funds-under-management-report R22: script 0079 inserts the row only when no row has the code.
