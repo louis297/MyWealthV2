@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Domain.Valuations;
 
 namespace MyWealthV2.Application.Reports.FeeIncome;
 
@@ -12,9 +13,11 @@ public sealed class FeeIncomeReportRequests(IApplicationDbContext db, TimeProvid
 {
     public string Code => FeeIncomeBinder.Code;
 
-    public Task<ReportRequestBinding> BindManualAsync(JsonElement parameters, ReportCaller caller, CancellationToken cancellationToken)
+    public async Task<ReportRequestBinding> BindManualAsync(JsonElement parameters, ReportCaller caller, CancellationToken cancellationToken)
     {
-        _ = (db, time);
-        return Task.FromResult(new ReportRequestBinding("{}"));
+        ArgumentNullException.ThrowIfNull(caller);
+        var binding = FeeIncomeBinder.Bind(parameters, LedgerDay.Of(time.GetUtcNow()));
+        await TenantAdvisoryFee.EnsureAccruedThroughAsync(db, caller.TenantId, binding.To, cancellationToken);
+        return new ReportRequestBinding(binding.SnapshotJson);
     }
 }
