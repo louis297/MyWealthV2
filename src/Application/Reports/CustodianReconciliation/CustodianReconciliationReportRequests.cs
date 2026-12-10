@@ -2,6 +2,7 @@ using System.Text.Json;
 using FluentValidation.Results;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
 
 namespace MyWealthV2.Application.Reports.CustodianReconciliation;
@@ -35,16 +36,28 @@ public sealed class CustodianReconciliationReportRequests(IApplicationDbContext 
         return new ReportRequestBinding(binding.SnapshotJson);
     }
 
-    public Task<string> BindScheduleAsync(
-        JsonElement parameters, ReportSchedule? existing, ReportCaller caller, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    // R5: a schedule names an account of the Tenant and no run; it is not checked for a run (R7).
+    public async Task<string> BindScheduleAsync(
+        JsonElement parameters, ReportSchedule? existing, ReportCaller caller, CancellationToken cancellationToken)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        var binding = CustodianReconciliationBinder.BindSchedule(parameters);
+        await CustodianReconciliationBinder.EnsureScopeAsync(db, caller.TenantId, binding, cancellationToken);
+        return binding.SnapshotJson;
+    }
 
+    // R5: the Tenant scope's policy is the whole scope check of an edit and of a disable.
     public Task EnsureScheduleInScopeAsync(ReportSchedule schedule, ReportCaller caller, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        Task.CompletedTask;
 
-    public bool IsScheduleVisible(JsonElement parameters, ReportCaller caller, IReadOnlyDictionary<Guid, int?> customerAdvisers) =>
-        throw new NotImplementedException();
+    // R5: a schedule is visible to every TenantAdmin of the Tenant.
+    public bool IsScheduleVisible(JsonElement parameters, ReportCaller caller, IReadOnlyDictionary<Guid, int?> customerAdvisers)
+    {
+        ArgumentNullException.ThrowIfNull(caller);
+        return caller.Role != UserRole.Customer;
+    }
 
+    // R5: the job gets the snapshot of the schedule as it is; the generator checks its scope and its run (R7, R8).
     public Task<ScheduledRun?> PrepareScheduledRunAsync(JsonElement parameters, int tenantId, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+        Task.FromResult<ScheduledRun?>(new ScheduledRun(parameters.GetRawText()));
 }
