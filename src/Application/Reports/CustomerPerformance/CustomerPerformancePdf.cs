@@ -198,9 +198,10 @@ public static class CustomerPerformancePdf
         });
     }
 
-    /// <summary>A column is as wide as its longest cell, within bounds, so that a long amount keeps to one line.</summary>
+    /// <summary>A column is as wide as its longest cell, within bounds, so that a long amount keeps to one line; or as
+    /// wide as the table says.</summary>
     private static IEnumerable<float> Widths(PerformanceTable table) =>
-        table.Columns.Select((title, index) =>
+        (IEnumerable<float>?)table.Widths ?? table.Columns.Select((title, index) =>
         {
             var longest = table.Rows.Select(row => index < row.Count ? row[index].Length : 0).DefaultIfEmpty(0).Max();
             var titleWords = title.Split(' ').Max(word => word.Length);
