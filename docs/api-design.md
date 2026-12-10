@@ -181,7 +181,7 @@ The fifth role `SimulatorOperator` ([ADR 0013](adr/0013-roles-authorization-sing
 | `reports.book.create` | | ✓ | ✓ | | [reports](features/reports.md) |
 | `reports.tenant.read` | | ✓ | | | [reports](features/reports.md); scope `Tenant`: [bank-reconciliation](features/bank-reconciliation.md) (accepted 2026-11-21) |
 | `reports.tenant.create` | | ✓ | | | [reports](features/reports.md); scope `Tenant`: [bank-reconciliation](features/bank-reconciliation.md) (accepted 2026-11-21) |
-| `fees.read` | ✓ | ✓ | ✓ | | [trade-fees](features/trade-fees.md) (landed); also the fee income read, [fee-income-report](features/fee-income-report.md) (accepted 2026-12-10, not landed) |
+| `fees.read` | ✓ | ✓ | ✓ | | [trade-fees](features/trade-fees.md) (landed); also the fee income read, [fee-income-report](features/fee-income-report.md) (accepted 2026-12-10, landed 2026-12-10) |
 | `fees.manage` | ✓ | ✓ | | | [trade-fees](features/trade-fees.md) (landed) |
 
 ---
@@ -367,7 +367,7 @@ This is not “a User with child collections”. Do not use `/users/{id}/adviser
 | Fees | `/fees/trade-schedules` (namespace `/fees`) | list / get / create / update / delete. See features/trade-fees.md | `fees.read` / `fees.manage` |
 | Advisory fee schedules | `/fees/advisory-schedules` (namespace `/fees`) | list / get / create / update / delete; `POST …/preview`. See features/advisory-fee-accrual.md | `fees.read` / `fees.manage` |
 | Advisory fee runs | `/fees/advisory-runs` (namespace `/fees`) | list / get / create (start a run through a date). No PUT or DELETE: a run never changes. See features/advisory-fee-accrual.md | `advisory-fee-runs.read` / `.start` |
-| Fee income | `/fees/income` (namespace `/fees`) | GET with `from` and `to`, both required. A read: nothing is stored. See features/fee-income-report.md (accepted 2026-12-10, not landed) | `fees.read` |
+| Fee income | `/fees/income` (namespace `/fees`) | GET with `from` and `to`, both required. A read: nothing is stored. See features/fee-income-report.md (accepted 2026-12-10, landed 2026-12-10) | `fees.read` |
 | Advisory fee charges | `/accounts/{accountId}/advisory-fee-charges` | list / get; `POST …/{id}/waive`. No create, update or delete: the advisory fee run writes a charge and nothing deletes one. See features/advisory-fee-collection.md | `accounts.read` / `advisory-fee-charges.waive` |
 | Interest | `/interest/rate-schedules`, `/interest/runs` (namespace `/interest`) | rate schedules: list / get / create / update / delete; runs: list / get / create (start a run). See features/interest-run.md | `interest-rates.read` / `.manage`; `interest-runs.read` / `.start` |
 | Valuation runs | `/valuation-runs` | list / get / create (start a run through a date). No PUT or DELETE: a run never changes. See features/valuation-run.md | `valuation-runs.read` / `.start` |
@@ -681,7 +681,7 @@ The trade confirmation (accepted 2026-12-09, landed 2026-12-09, [features/trade-
 
 The Funds Under Management Report (accepted 2026-12-10, landed 2026-12-10, [features/funds-under-management-report.md](features/funds-under-management-report.md)) adds the report `funds-under-management`, scope `Tenant`, manual and scheduled, for a TenantAdmin (`reports.tenant.create`, `reports.tenant.read`; an Adviser, a Customer and a SystemAdmin → 403). Parameters of a request `{ from, to }`, both required, two days in the period; the snapshot is the two, with no `asOf`. 400 on `errors.from` or `errors.to`: a date missing; either after the last final day; `from` after `to`; more than 366 days; and, on `errors.to`, `The accounts of the firm are not valued through {to} yet.` when no valuation run of the Tenant has ended with a through date on or after `to`. 400 on `errors.parameters` for a value that is not a date and for an unknown field; `period` on a request → 400 `errors.period`. A schedule takes `{ period }` and no date. The report prints the movement of funds under management of the whole Tenant; it names no Adviser.
 
-The Fee Income Report (accepted 2026-12-10, not landed, [features/fee-income-report.md](features/fee-income-report.md)) adds the report `fee-income`, scope `Tenant`, manual and scheduled, for a TenantAdmin (`reports.tenant.create`, `reports.tenant.read`). Parameters `{ from, to }`, both required, at most 366 days, up to the last final day: 400 `errors.from` / `errors.to`. A request while the advisory fee of the Tenant is not accrued through `to` → 400 `errors.to`. An unknown field → 400 `errors.parameters`; `period` on a request → 400 `errors.period`. A schedule takes `{ period }` and no date. The report prints the fee income of the whole Tenant; it names no Adviser.
+The Fee Income Report (accepted 2026-12-10, landed 2026-12-10, [features/fee-income-report.md](features/fee-income-report.md)) adds the report `fee-income`, scope `Tenant`, manual and scheduled, for a TenantAdmin (`reports.tenant.create`, `reports.tenant.read`). Parameters `{ from, to }`, both required, at most 366 days, up to the last final day: 400 `errors.from` / `errors.to`. A request while the advisory fee of the Tenant is not accrued through `to` → 400 `errors.to`. An unknown field → 400 `errors.parameters`; `period` on a request → 400 `errors.period`. A schedule takes `{ period }` and no date. The report prints the fee income of the whole Tenant; it names no Adviser.
 
 | Method | Route | Policy | Success |
 | --- | --- | --- | --- |
@@ -737,7 +737,7 @@ Back Office tenant configuration lists the active catalog and calls the existing
 | GET | `/fees/advisory-runs` | `advisory-fee-runs.read` | 200 envelope (SystemAdmin must send `tenantId`; filters `trigger`, `from`, `to`) |
 | GET | `/fees/advisory-runs/{id}` | `advisory-fee-runs.read` | 200 item |
 | POST | `/fees/advisory-runs` | `advisory-fee-runs.start` | 201 `{ id }` (`{ tenantId, throughDate }`; runs at once) |
-| GET | `/fees/income?from=&to=` | `fees.read` | 200 `{ reportingCurrency, from, to, dayCount, amounts, currencies, byAdviser, byCustomer, charges, notAccruedAccounts, incompleteAccruals }` (SystemAdmin must send `tenantId`; a Customer → 403). Accepted 2026-12-10, not landed ([features/fee-income-report.md](features/fee-income-report.md) R1–R21) |
+| GET | `/fees/income?from=&to=` | `fees.read` | 200 `{ reportingCurrency, from, to, dayCount, amounts, currencies, byAdviser, byCustomer, charges, notAccruedAccounts, incompleteAccruals }` (SystemAdmin must send `tenantId`; a Customer → 403). Accepted 2026-12-10, landed 2026-12-10 ([features/fee-income-report.md](features/fee-income-report.md) R1–R21) |
 
 The run item gains `billingDate`, `chargesCreated` and `collectionsPosted`, and each entry of `totals` gains `chargedAmount` and `collectedAmount` ([features/advisory-fee-collection.md](features/advisory-fee-collection.md) R30). `trigger` may be `AccountClosure` (the fee step of an account closure), also in the filter, and the item has `accountId`: the Account of such a run, `null` on every other run ([features/advisory-fee-at-closure.md](features/advisory-fee-at-closure.md) R15).
 

@@ -48,9 +48,9 @@ It has two parts, in this order (roadmap P1: a report prints reads).
 
 New: route `GET /fees/income`; the Application service and query of §7; a static rule for the unpaid part of a charge at a past instant; catalog report `fee-income` (one row, one script); a form and a schedule form on `/reports` of the Adviser Portal; the tenth grant of the demo tenant. No table, column, permission, problem code, domain event, `TransactionType`, port, job, setting or queue. No write to the ledger. No BFF change and no simulator change.
 
-**Status is `accepted` (2026-12-10).** It is a build contract and has not landed. The twenty points of §11 were confirmed as recommended on 2026-12-10. The docs listed in §12 were changed with the acceptance, except those that change with the code.
+**Status is `accepted` (2026-12-10), landed 2026-12-10.** It is a build contract. Where the code and its tests are: §13. The twenty points of §11 were confirmed as recommended on 2026-12-10. The docs listed in §12 were changed with the acceptance, and those that change with the code when it landed.
 
-Two things the roadmap asks for were not done and are open (§11). **The report was not looked at on a page** (roadmap P9): the sections, the lines and the words of §4.11 are rules, and the widths of the columns and where a page breaks are looked at with the rich seed before the slice lands (§10). **No rule about a firm's own fee report was read**, because no regulation in the roadmap's §2 speaks of one; the report claims to be the platform's own record (R33).
+The report was looked at on a page with the rich seed before the slice landed (roadmap P9; §10), and the cost of the read was measured; §10 has the measures and §11 what was found. The sections, the lines and the words of §4.11 are rules. **No rule about a firm's own fee report was read**, because no regulation in the roadmap's §2 speaks of one; the report claims to be the platform's own record (R33). The question of a file of rows beside the PDF (Q13) was not decided by the look: this slice makes the PDF only (§11 point 15), and Q13 stays open in the roadmap.
 
 ---
 
@@ -243,7 +243,7 @@ What the example shows:
 
 | ID | Rule |
 | --- | --- |
-| R10 | **The value of an amount.** As customer-performance R12 and R13: the amount in the reporting currency at the rate of the row that the fold of a day uses for the Account's currency, rounded away from zero; the amount itself when the Account's currency is the reporting currency. The day is the day of the record (R4): the day of an accrual row, the day a charge was billed, the day of a leg, the day of a waiver. The unpaid part of a charge at an end is valued at the row of that end, the opening day or `to`. A value has the decimal places of the reporting currency, and the value of an accrual row has 8. An amount has no value when its currency is not `Folded` on its day (`NoRate`, `StaleRate`). The row of a currency on a day does not depend on the scope, so an amount has the same value in the firm's figures, in its Adviser's and in its Customer's, and a leg has the value it has in the movement of funds under management. The reporting currency is the Tenant's as it is when the read is made (valuation-history R9); the answer names it. |
+| R10 | **The value of an amount.** As customer-performance R12 and R13: the amount in the reporting currency at the rate of the row that the fold of a day uses for the Account's currency, rounded away from zero; the amount itself when the Account's currency is the reporting currency. The day is the day of the record (R4): the day of an accrual row, the day a charge was billed, the day of a leg, the day of a waiver. The unpaid part of a charge at an end is valued at the row of that end, the opening day or `to`. A value has the decimal places of the reporting currency, and the value of an accrual row has 8. An amount has no value when its currency is not `Folded` on its day (`NoRate`, `StaleRate`); an amount of 0 has the value 0 in any currency, so a charge billed after the opening day, whose unpaid part there is 0, never makes `unpaidAtStart` `null`. The row of a currency on a day does not depend on the scope, so an amount has the same value in the firm's figures, in its Adviser's and in its Customer's, and a leg has the value it has in the movement of funds under management. The reporting currency is the Tenant's as it is when the read is made (valuation-history R9); the answer names it. |
 | R11 | **`amounts`.** `{ accrued, unpaidAtStart, billed, collected, waived, unpaidAtEnd, tradeFees, taken }`, each the sum of the values (R10) of what R5–R8 count. A sum that holds an amount with no value is `null`, and so is `taken` when `collected` or `tradeFees` is `null`. For the same scope and period, `collected`, `tradeFees` and `taken` are `amounts.advisoryFees`, `amounts.tradeFees` and `amounts.fees` of the movement of funds under management (funds-under-management-report R10). The identity of R9 is not claimed for these sums: each amount is valued at the rate of its own day, so with a second currency they can differ by what the rates moved between a bill and its collection. |
 
 ### 4.5 Per currency, per Adviser and per Customer
@@ -575,7 +575,16 @@ Suggested layout; the tests are the executable form of §4.
 
 No Simulator.Tests: the simulator does not change. The new functional fixtures are `[Parallelizable]`. The feature's partition is `Fees` for the read and `Reports` for the report; the change reads the charges and the legs through shared code and changes none, so the partitions of `AdvisoryFees` and `NetWorth` run when their shared types change.
 
-Not asserted by a test: how the report looks on a page, and what the read costs. Before the slice lands, the report of the rich-seed firm for one quarter and for one year is looked at, printed and on a screen; the figures of one Customer are checked by hand against the charges and the `Fee` Transactions of their accounts; and the time and the number of queries of the read are measured on the rich seed at its largest scale (roadmap P9). What is found is written into §11.
+Not asserted by a test: how the report looks on a page, and what the read costs. Before the slice landed, a throwaway test seeded the rich seed at scale 1 (15 Custodial accounts, 25 Customers, 1,907 Transactions, 3,948 accrual rows, 13 advisory fee charges, reporting currency NZD) and read the fee income of the firm and made the report for a quarter (2026-07-01 to 2026-09-30) and for a year (2025-12-08 to 2026-12-08, 366 days). The two PDFs were looked at on a screen. Measured:
+
+| | Quarter | Year |
+| --- | --- | --- |
+| SQL commands of the read | 19 | 20 |
+| Time of the read, first and second | 1,408 ms, 120 ms | 379 ms, 152 ms |
+| Time of the generation (the job) | 2,734 ms (the first of the run) | 381 ms |
+| Pages | 2 | 3 |
+
+The number of commands does not grow with the days, the accounts, the Customers or the Advisers (R20): the entries per Adviser and per Customer are summed from the same rows. The accrued fee of three rich-seed Customers was checked by hand against their accrual rows for the quarter: the NZD Customer's 675.87764794 is the sum of the rows; the two USD Customers' are the sums of the rows, each valued at the rate of its day. The rich seed has no `Fee` leg in that quarter, so billed, collected and the trade fees were checked on §1.1 by the functional tests, not on the seed.
 
 ---
 
@@ -631,15 +640,24 @@ Two glossary terms are new: **Fee income** and **Fee income report**. They are i
 - **Accrued and billed differ for three reasons**: the charge of a month is written in the next month; each charge is rounded once (advisory-fee-collection R4); and the rows a completed closure leaves are never billed (advisory-fee-collection R6).
 - **A collection can be on a day after the period for a charge of the period**, and before the period's end for a charge of an earlier one. This is why the roadmap asked for two columns.
 - **A fill is booked on its outside date and a charge at the platform time.** Both fall after the last final day when they are written (outside-date-booking R6), so no figure of a period changes later except the accrued fee of an account that was behind (R21).
-- **A Customer can have no Adviser.** Their figures are in the line of the firm and in their own row. The Funds Under Management Report has the same case and no sentence for it.
 - **An account that changed its custody mode takes its past with it**, as in the movement of funds under management. An account made External leaves the figures with the fees it paid while it was Custodial; an account made Custodial brings in a trade fee that a Customer entered while it was External.
 - **The totals of an advisory fee run are per run and per currency** (advisory-fee-collection R30). For the firm, the `collectedAmount` of the runs whose Transactions were booked in a period add up to `collected` of that currency. The report does not print the runs.
 - **The glossary entry "Demo seed" names nine report grants.** With this spec there are ten; the entry was put right with the acceptance (§12).
 - **The page was not drawn** (roadmap P9). This spec fixes sections, lines and words, and takes the layout from the Funds Under Management Report.
 
+### Found while building
+
+- **Every Customer has an Adviser.** The `Users` table refuses a Customer with no `AdviserId` (`CK_Users_RoleShape`), so a Customer with no Adviser cannot be stored and the sentence of R37 for one never prints today. The read and the report keep the case (R13, R15, R37) for the day the constraint changes. "Found while writing" said a Customer can have no Adviser; that was wrong and is removed.
+- **The legs of the period are those of the movement of funds under management.** Fee income reads them with `AccountFlows.ReadForAccountsAsync` and the slices of the movement, which moved to a shared helper (`ScopeFlowSlices`), so a leg booked before an account's first stored day counts on that day in both reads and `collected` and `tradeFees` equal the movement's. The fees taken to date (R17) are one grouped query of the `Fee` legs by currency and fee kind, a Reversal included: `LegEffects.OfCash` reads a `Fee` leg by its fee kind alone.
+- **An amount of 0 has the value 0** (R10, now said). Without it, an account in a currency with no rate on the opening day, with a charge billed in the period, made `unpaidAtStart` of the firm `null` by an unpaid part of 0. The rich seed's USD rates start after the opening day of a year to the last final day, and the year shows it: the table of rates prints "not converted (no exchange rate)" at the start and no amount is `null`.
+- **The parameters of the two reports of the firm over a period are one binder.** `FirmPeriodBinder` holds the rules of R24 and R26; `FeeIncomeBinder` and `FundsUnderManagementBinder` name their code and call it.
+- **A check of R29 that fails ends the execution as `Refused`**, as for the Funds Under Management Report, with its message.
+- **The rich seed bills at the moment it is seeded**, which is after the last final day, so no period that can be asked for shows its charges as billed or collected. A year to the last final day shows them in section 3 only, in the month they end in (2026-11), as collected. §9.1 says a period that holds the day of the seeding shows the whole year billed on that day: true from two days after the seeding, once that day is final.
+- **The rich seed has one Adviser with Custodial accounts and no trade fee on them**, so its report shows one row by Adviser and no brokerage. The §1.1 world of the tests shows the rest.
+- **A section heading can stand alone at the foot of a page** (section 3 of the quarter), as in the Funds Under Management Report: the shared layout of the Performance Report keeps a heading with nothing after it. Not changed here.
+
 Still open, not this slice:
 
-- The report looked at on a page, and the cost of the read measured (§10)
 - A file of rows beside a PDF (roadmap Q13)
 - The fee sweep, with which the fees still in the trust account become a figure (advisory-fee-roadmap §6)
 - What a broker charges the firm, and the margin on a trade
@@ -653,7 +671,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-10), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-10), except the rows marked "with the code", which changed when it landed (2026-12-10). Each changed rule says that it is accepted and landed.
 
 | Doc | Change |
 | --- | --- |
@@ -685,21 +703,15 @@ Each doc was changed in place when this spec was accepted (2026-12-10), except t
 
 ---
 
-## 13. Suggested commits
+## 13. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. `UnpaidAdvisoryFee.At`: the unpaid part of a charge at a past instant (R8).
-2. `FeeIncome`: the accounts, and per currency the accrued, billed, collected, waived, the trade fees, the total taken and the unpaid fee at each end (R2–R9, R12).
-3. The values in the reporting currency and `amounts` (R10, R11).
-4. The entries per Adviser and per Customer (R13–R15).
-5. The charges by billing month, the fees taken to date and the two counts (R16–R18).
-6. The route: the query, access, the period, the item and the cross-tenant isolation (R1, R3, R19).
-7. The catalog row and the grants (R22, R44).
-8. `FeeIncomeBinder` and the request: the parameters, the checks by the clock, the last day accrued, access (R23–R25).
-9. The content: the header, sections 1 to 3, the status (R31–R36).
-10. The content: sections 4 to 7, and the two checks (R29, R37–R40).
-11. The PDF and the generation (R27, R28, R30).
-12. The schedule: the binder, the schedule side, the run and the failed run (R26, R27).
-13. The Adviser Portal: the form and the schedule form (R41, R42).
-14. Landing: the PDF looked at on a page and the cost of the read measured (§10); this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.
+| Part | Code | Tests |
+| --- | --- | --- |
+| The unpaid part of a charge at a past instant (R8) | `src/Domain/AdvisoryFees/UnpaidAdvisoryFee.cs` | unit `tests/Domain.UnitTests/AdvisoryFees/UnpaidAdvisoryFeeTests.cs` |
+| Fee income (R2–R19) | `src/Application/Fees/Income/FeeIncome.cs`; `src/Application/NetWorth/ScopeFlowSlices.cs` (the slices of the movement) | functional `Fees/FeeIncomeTests.cs`, `FeeIncomeIncompleteTests.cs` (with `FeeIncomeWorld.cs`, `FeeIncomeDb.cs`) |
+| The route (R1, R3, R19) | `src/Application/Fees/Income/Queries/GetFeeIncome/`, `FeeIncomeDto.cs`, `FeeIncomeMapping.cs`; `src/Application/NetWorth/FundsUnderManagementScope.cs`; `src/Web/Endpoints/FeeIncome.cs` | functional `Fees/FeeIncomeAccessTests.cs` (with the two-tenant test) |
+| Catalog row and grants (R22, R44) | `database/schema/0080_fee_income_report.sql`; `src/Infrastructure/Data/DemoCatalog.cs` | integration `AppliedSchema/ReportsSchemaTests.cs`, `TestSeedReportsTests.cs`, `DemoTenantSeedTests.cs`; functional `Reports/GetReportCatalogTests.cs`, `GetTenantReportsTests.cs` |
+| Binder, request and schedule (R23–R27) | `src/Application/Reports/FirmPeriodBinder.cs`, `Reports/FeeIncome/FeeIncomeBinder.cs`, `FeeIncomeReportRequests.cs`; `src/Application/Reports/TenantAdvisoryFee.cs` | unit `tests/Application.UnitTests/Reports/FeeIncome/FeeIncomeBinderTests.cs`; functional `Reports/FeeIncome/RequestFeeIncomeReportTests.cs`, `ScheduleFeeIncomeReportTests.cs` |
+| Content (R29, R31–R40) | `FeeIncomeReport.cs`, `FeeIncomeContent.cs` | unit `FeeIncomeReportTests.cs`, `FeeIncomeReportSectionsTests.cs` (with `FeeReportFixture.cs`) |
+| PDF and generation (R27, R28, R30) | `FeeIncomePdf.cs`, `FeeIncomeReportGenerator.cs`; `src/Application/Reports/CustomerPerformance/CustomerPerformancePdf.cs` (the shared layout) | unit `FeeIncomePdfTests.cs`, `Reports/ReportFontsTests.cs`; functional `Reports/FeeIncome/GenerateFeeIncomeReportTests.cs` |
+| Adviser Portal (R41, R42) | `src/AdviserPortal/src/features/reports/FundsUnderManagementGenerate.tsx` (the form of both reports of the firm), `ReportsPage.tsx`, `ReportSchedules.tsx` | `src/features/reports/ReportsPage.test.tsx` (D130) |

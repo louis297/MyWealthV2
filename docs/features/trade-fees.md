@@ -131,7 +131,7 @@ A TenantAdmin sets, per quote currency, a trade fee schedule: marginal bands of 
 | ID | Rule |
 | --- | --- |
 | R22 | A reader that lists legs shows each cash leg with its `role`. A reader that shows one cash amount per `(Transaction, Account)` shows the sum of that Account's cash legs. Customer Transactions Report: the cash amount column is that sum, and a new Fee column shows the `Fee` legs' sum (empty when none). |
-| R23 | Cash balance, net worth, close and the Adviser Balances Report are unchanged: they already sum every cash leg. A return is after a trade fee, gross and net: a `Fee` leg of kind `Brokerage` is not an external flow ([account-performance.md](account-performance.md) R7, R10). A trade fee is fee income of the firm, as charged: fee income counts each `Fee` leg of kind `Brokerage` on a Custodial account on the day of its Transaction, and does not know what a broker charged the firm for the trade ([fee-income-report.md](fee-income-report.md) R7; accepted 2026-12-10, not landed). |
+| R23 | Cash balance, net worth, close and the Adviser Balances Report are unchanged: they already sum every cash leg. A return is after a trade fee, gross and net: a `Fee` leg of kind `Brokerage` is not an external flow ([account-performance.md](account-performance.md) R7, R10). A trade fee is fee income of the firm, as charged: fee income counts each `Fee` leg of kind `Brokerage` on a Custodial account on the day of its Transaction, and does not know what a broker charged the firm for the trade ([fee-income-report.md](fee-income-report.md) R7; accepted 2026-12-10, landed 2026-12-10). |
 
 ### 4.5 Rebalance
 
