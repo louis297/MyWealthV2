@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-10
+updated: 2026-12-11
 related:
   - README.md
   - glossary.md
@@ -946,7 +946,7 @@ Invariants:
 - ParametersJson is a bound snapshot (max 8 KB, known fields only).
 - ResultStorageKey is a relative key (`{tenantPublicId}/{executionPublicId}.pdf`) or null. Absolute paths are not stored.
 - Adviser Balances `asOf` is server-set when the execution is created. Not a client field. The FIF Report and the Tax Year Income Summary have no `asOf`.
-- A fourth catalog row, `customer-fif` ([features/fif-report.md](features/fif-report.md)), is data, not a type. So is a fifth, `customer-income-summary` ([features/income-summary.md](features/income-summary.md)), and a sixth, `customer-performance` ([features/performance-report.md](features/performance-report.md)), and a seventh, `customer-statement` ([features/customer-statement.md](features/customer-statement.md), landed 2026-12-08). So is `funds-under-management`, scope `Tenant`, manual and scheduled, no `asOf` ([features/funds-under-management-report.md](features/funds-under-management-report.md); accepted 2026-12-10, landed 2026-12-10); the movement it prints is a read and no entity. So is `fee-income`, scope `Tenant`, manual and scheduled, no `asOf` ([features/fee-income-report.md](features/fee-income-report.md); accepted 2026-12-10, landed 2026-12-10); fee income is a read and no entity.
+- A fourth catalog row, `customer-fif` ([features/fif-report.md](features/fif-report.md)), is data, not a type. So is a fifth, `customer-income-summary` ([features/income-summary.md](features/income-summary.md)), and a sixth, `customer-performance` ([features/performance-report.md](features/performance-report.md)), and a seventh, `customer-statement` ([features/customer-statement.md](features/customer-statement.md), landed 2026-12-08). So is `funds-under-management`, scope `Tenant`, manual and scheduled, no `asOf` ([features/funds-under-management-report.md](features/funds-under-management-report.md); accepted 2026-12-10, landed 2026-12-10); the movement it prints is a read and no entity. So is `fee-income`, scope `Tenant`, manual and scheduled, no `asOf` ([features/fee-income-report.md](features/fee-income-report.md); accepted 2026-12-10, landed 2026-12-10); fee income is a read and no entity. So is `custodian-reconciliation`, scope `Tenant`, manual and scheduled, no `asOf` ([features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md); accepted 2026-12-11, not landed); the run it prints is the stored custodian reconciliation of §8.20, which it does not change.
 - Platform IsActive is writable by SystemAdmin (`PUT /reports/{id}`, `tenants.manage`). Disable cascades a full revoke of tenant grants.
 
 Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire entry point is fixed. PDF is QuestPDF. Shared volume via Aspire.
@@ -975,3 +975,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-09 | Trade confirmation (§6, §11): the domain events `OrderFillPosted` and `OrderFillBroken`, raised by `Order`, with values only; `EventKey` on an execution and the trigger kind `Event`; an eighth catalog row `customer-trade-confirmation`, scope `Customer`, made by an event only, no `asOf`. Accepted, not landed. No entity ([features/trade-confirmation.md](features/trade-confirmation.md)) |
 | 2026-12-10 | Funds under management report (§8.30, §11): the rule of an internal movement is read for the accounts of a scope, and the amounts of `AccountReturn` are taken for a scope; a ninth catalog row `funds-under-management`, scope `Tenant`, manual and scheduled, no `asOf`. Accepted, not landed. No type, entity or event ([features/funds-under-management-report.md](features/funds-under-management-report.md)) |
 | 2026-12-10 | Fee income report (§8.29, §11): `UnpaidAdvisoryFee`, the unpaid part of an advisory fee charge at a past instant; a tenth catalog row `fee-income`, scope `Tenant`, manual and scheduled, no `asOf`. Accepted, not landed. No entity or event ([features/fee-income-report.md](features/fee-income-report.md)) |
+| 2026-12-11 | Custodian reconciliation report (§11): an eleventh catalog row `custodian-reconciliation`, scope `Tenant`, manual and scheduled, no `asOf`; it prints a stored custodian reconciliation. Accepted, not landed. No entity or event ([features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md)) |

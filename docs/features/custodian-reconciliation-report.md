@@ -1,6 +1,6 @@
 ---
 title: "Custodian reconciliation report"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-11
@@ -37,7 +37,7 @@ It is one thing: an eleventh entry in the reports catalog ([reports.md](reports.
 
 New: catalog report `custodian-reconciliation` (one row, one script); the request side, the content, the PDF and the generator of the report; a form and a schedule form on `/reports` of the Adviser Portal; the eleventh grant of the demo tenant. No table, column, route, permission, problem code, domain event, `TransactionType`, port, job, setting or queue. No change to a custodian reconciliation, to its job or to its pages. No BFF change and no simulator change.
 
-**Status is `review` (2026-12-11).** It is not a build contract. The twelve points of §11 wait for confirmation. The docs listed in §12 are changed when it is accepted.
+**Status is `accepted` (2026-12-11).** It is a build contract and has not landed. The twelve points of §11 were confirmed as recommended on 2026-12-11. The docs listed in §12 were changed with the acceptance, except those that change with the code.
 
 Two things the roadmap asks for were not done and are open (§11). **The report was not looked at on a page** (roadmap P9): the sections, the columns and the words of §4.4 are rules, and the widths of the columns and where a page breaks are looked at with the rich seed before the slice lands (§10). **Regulation 229T was not read again for this spec.** The roadmap's §2 has the regulator's guide on it, and the legislation site refuses an automated fetch (roadmap §11). So the report claims to meet no regulation, and says so on the page (R15).
 
@@ -126,7 +126,7 @@ Section 5 prints the sentences of R15. The execution is `Succeeded`: a report of
 - The custody movements, the fills and the transfers behind a line. The report prints the line; the pages list what is behind it (adviser-portal-dashboard D90, D92)
 - A notification of a break, and delivery of the report to anyone (roadmap Q7)
 - A PDF button on the run page (R19), and a file of rows beside the PDF (roadmap Q13)
-- A schedule period. The report is of a run, not of a period (report-schedule-period R16 is unchanged)
+- A schedule period. The report is of a run, not of a period (report-schedule-period R16 names it among the reports that take none)
 - A change to the Bank Reconciliation Report. Where this spec decides something the twin does differently, the twin stays as it is (§11 "Found while writing")
 - A claim to meet regulation 229T or any other (roadmap P5)
 
@@ -329,7 +329,7 @@ No BFF changes: `bff-adviser-portal` proxies `/reports` and `/custodian-reconcil
 - The script runs with the schema applicator on the next start of `webapi` or `worker`. The report is active and granted to nobody.
 - The demo tenant on the VPS gets the grant when an operator runs `webapi --seed-demo` again ([deployment.md](../deployment.md) §12). The demo seed adds no safekeeping account (in-kind-transfers §9.1), so the form says that the firm has none until a SystemAdmin adds one in the Back Office.
 - `TestSeed` grants the report in Development on the next start. It seeds an active safekeeping account per client money account, and the AppHost gives the simulator custodian the positions of the seeded holdings, so the first run agrees and its report has every line under "Agreed".
-- The rich seed does not change. It leaves two unmatched custody movements on each demo safekeeping account and one reconciliation run per account (rich-demo-seed R27, §9), so the report of the rich-seed firm has lines in suspense under "Breaks". It gets no schedule of this report: the worker makes a run each day, and a TenantAdmin of a demo adds the schedule to show it.
+- The rich seed does not change. It leaves two unmatched custody movements on each demo safekeeping account (rich-demo-seed R27). A run made after the `worker` has read them has their quantities in suspense, so its report has lines under "Breaks". The seed gets no schedule of this report: the worker makes a run each day, and a TenantAdmin of a demo adds the schedule to show it.
 - No change to AppHost, `compose.yml` or any setting.
 
 ---
@@ -370,9 +370,9 @@ No new ADR. The report follows [ADR 0017](../adr/0017-background-worker.md) as e
 | Page | A4 landscape, five sections, no chart, "Tenant: {name}" in the header |
 | Tables, routes, permissions, problem codes, events, ports, jobs, settings | None |
 
-### Points waiting for confirmation
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twelve were confirmed as recommended on 2026-12-11.
 
 1. **One report per reconciliation; no report of both together** (R1; roadmap RP7 "Also decide"). Recommended: a bank reconciliation is of a client money account and its currency, a custodian reconciliation of a safekeeping account and the quote currency of its instruments. A firm may have one without the other, two of one and one of the other, and the two runs of a day are made ten minutes apart. One report is one catalog row (roadmap P6). A firm files a day with two schedules. Alternative: a third report that names one account of each kind and prints both runs, which needs a rule for which runs belong together.
 2. **A schedule after the daily run files a run every day** (R5, R6, R17; roadmap RP7 "Also decide"). Recommended: as the bank side (bank-reconciliation R24). The report starts no run, the schedule prints the newest, and the form says when the daily run is. Alternative: the daily job makes the execution itself when it has stored a run, which is a report made by an event and needs the choice of who gets it.
@@ -387,16 +387,17 @@ Each point states the recommendation, written into the rules above, and the alte
 11. **No PDF button on the run page** (R19). Recommended: as the bank side (adviser-portal-reports D52). A report is asked for where reports are, and the page would have to know whether the report is granted. Alternative: a button on `/custodian-reconciliations/:id` that asks for the report of that run.
 12. **The schedule form opens at 17:30 and the rows name the account** (R17, R18). Recommended: a schedule at the 09:00 of the other forms files the run of the day before, and a firm with a safekeeping account per currency cannot tell its rows apart without the account. Alternative: the form and the rows of the Bank Reconciliation Report, which have neither.
 
-One glossary term is new: **Custodian reconciliation report**. It is in [glossary.md](../glossary.md) as "In review".
+One glossary term is new: **Custodian reconciliation report**. It is in [glossary.md](../glossary.md).
 
 ### Found while writing
 
 - **Regulation 229T was not read again.** The roadmap's §2 summarises it from the regulator's guide: a custodian reconciles its records of client property and puts right every difference. This report prints a reconciliation the platform made; whether that reconciliation is the one the regulation asks for is not decided here (R15 (f)).
 - **The Bank Reconciliation Report differs from this spec in four places**, all in the code and its spec as they are today. Its schedule takes a `reconciliationId`. A request for an account with no run is accepted and its execution fails with the failure kind `Faulted`, so the reason is not a stored refusal. Its rows in Schedules and History have no words for their parameters, so two client money accounts cannot be told apart. Its catalog name is "Bank reconciliation", without "Report". None is changed here.
 - **The PDF of the Bank Reconciliation Report has no label for six item kinds**: `UnsettledTrades`, `TradesNeedingAction`, `UnbookedFills`, `TradeFees`, `MigrationNotPosted` and `AdvisoryFees` print as their enum names (`BankReconciliationPdf.KindLabels`), while the page has a label for each (`bankReconciliationLabels.ts`). bank-reconciliation R25 says the PDF prints "the item labels of D51". It is a disagreement between the code and an accepted doc, reported here and not fixed.
+- **report-schedule-period R16 names a message the Bank Reconciliation Report does not give.** It says that `period` on that report is refused with `unknown field.`; the binder of the report answers `parameters are not valid.` for every field it does not know. R3 of this spec gives its report the message of the binder. Reported here and not fixed.
 - **The Adviser Portal has no label for the feed failure `InvalidItem`**: `custodianFailureLabel` prints the enum name. R13 gives the PDF its own words for it.
 - **A line stores its symbol and not the name of its Instrument.** The name on the page and on the PDF is the name of now, so it is the one field of a line that can differ between two reports of one run (R9).
-- **reports.md says "scope: `Customer` or `Book`" in three places of its §8 and §8.1** (the field table of the grant list, the scope filter of the schedules and of the executions). R4 of the same file has three scopes. It is put right when this spec is accepted.
+- **reports.md says "scope: `Customer` or `Book`" in three places of its §8 and §8.1** (the field table of the grant list, the scope filter of the schedules and of the executions). R4 of the same file has three scopes. It was put right with the acceptance (§12).
 - **The page was not drawn** (roadmap P9). This spec fixes sections, columns and words, and takes the layout from the Funds Under Management Report.
 
 Still open, not this slice:
@@ -414,29 +415,30 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted.
+Each doc was changed in place when this spec was accepted (2026-12-11), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
-| [reports-roadmap.md](../roadmaps/reports-roadmap.md) | §9 row 7: accepted. RP7: what the spec decided beyond its lines. §1.1: the reconciliation of securities has a report. §8: no question of the table is RP7's; the two points of "Also decide" are answered here |
-| [reports.md](reports.md) | Intro: an eleventh report. §6 and §6.1: the script, the seeded code and PublicId, triggers `manual` and `scheduled`, eleven demo grants. §7.1: the parameters `{ safekeepingAccountId, reconciliationId? }`. A new §9.2i "Custodian Reconciliation Report" that points here. §8, §8.1: scope is `Customer`, `Book` or `Tenant` in the three places that name two. §10: the form on `/reports`. §12 "First reports" and "Triggers in phase". History row |
-| [in-kind-transfers.md](in-kind-transfers.md) | §2 Out, §11 point 20 and "Still open": the PDF report is this spec; a notification of a break stays open. R59: the run item is also what the report prints. History row |
-| [bank-reconciliation.md](bank-reconciliation.md) | R22: a fourth report of scope `Tenant`. §9 D52 and "Still open": its twin has a report. History row |
-| [report-schedule-period.md](report-schedule-period.md) | R16: the Custodian Reconciliation Report takes no `period`, as the Bank Reconciliation Report. History row |
-| [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | Backend prerequisites: an eleventh seeded report and the new PublicId. "Tenant-scoped reports": a new row D131, the form of R16, the schedule form of R17 and the rows of R18; the calls to `/custodian-reconciliations/overview` and `/custodian-reconciliations`. Tests and "Still open". History row |
+| [reports-roadmap.md](../roadmaps/reports-roadmap.md) | §9 row 7: accepted. RP7: "Amends" and what the spec decided beyond its lines. §1.1: the reconciliation of securities has a report. §10: the docs RP7 touches. No question of §8 is RP7's |
+| [reports.md](reports.md) | Intro: an eleventh report. §6 and §6.1: the script, the seeded code and PublicId, triggers `manual` and `scheduled`, an eleventh demo grant. §7.1: the parameters `{ safekeepingAccountId, reconciliationId? }`. §8, §8.1: the scope is `Customer`, `Book` or `Tenant` in the three places that named two. A new §9.2i "Custodian Reconciliation Report" that points here. §10: the form on `/reports`. §12 "First reports" and "Triggers in phase". History row |
+| [in-kind-transfers.md](in-kind-transfers.md) | §2 Out, §11 point 20 and "Still open": the PDF report is this spec; a notification of a break stays open. R59: the run item is also what the report prints. §9, D92: no PDF button on the run page. History row |
+| [bank-reconciliation.md](bank-reconciliation.md) | R22: a fourth report of scope `Tenant`. §2 Out and "Still open": the position reconciliation has its own report. History row |
+| [report-schedule-period.md](report-schedule-period.md) | R16: the Custodian Reconciliation Report takes no `period`. History row |
+| [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | Backend prerequisites: an eleventh seeded report and its PublicId. "Tenant-scoped reports": the two calls to `/custodian-reconciliations`, and a new row D131 with the form of R16, the schedule form of R17 and the rows of R18. Tests and "Still open". History row |
 | [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-dashboard.md) | D92: the run page has no PDF button; the report is asked for on `/reports` (D131). History row |
-| [bff-adviser-portal.md](bff-adviser-portal.md) | No change to the allow-list; a note that the form reads the existing prefix `/custodian-reconciliations` |
-| [demo-tenant-seed.md](demo-tenant-seed.md) | R8, R12 and §10: eleven report grants. History row |
-| [rich-demo-seed.md](rich-demo-seed.md) | §9: what the report of a rich-seed safekeeping account shows; no schedule. History row |
-| [deployment.md](../deployment.md) | §12: the demo seed writes eleven report grants |
-| [api-design.md](../api-design.md) | The reports catalog: `custodian-reconciliation`, its parameters and its 400 cases. Change log |
-| [domain-model.md](../domain-model.md), [database-design.md](../database-design.md) | The script, the catalog row and eleven demo grants. Change logs |
-| [architecture.md](../architecture.md) | None expected; checked on accept |
-| [function-plan.md](../function-plan.md) | §3, §6: the Custodian Reconciliation Report, changed with the code |
-| [future-plans.md](../future-plans.md) | §10: the order of the reports roadmap has a spec for every item; the candidates stay |
+| [bff-adviser-portal.md](bff-adviser-portal.md) | §8.3: the form reads the existing prefix `/custodian-reconciliations`. The allow-list does not change. History row |
+| [demo-tenant-seed.md](demo-tenant-seed.md) | R8: an eleventh grant. History row. With the code: the counts of §1, R12 and §10 |
+| [rich-demo-seed.md](rich-demo-seed.md) | §9, the row "Custody movements, Custodian reconciliation": what the report of a demo safekeeping account shows; no schedule. History row |
+| [deployment.md](../deployment.md) | With the code. §12: the demo seed writes eleven report grants |
+| [api-design.md](../api-design.md) | §7.8: the report `custodian-reconciliation`, its parameters and its 400 cases. Change log |
+| [domain-model.md](../domain-model.md) | §11: an eleventh catalog row is data, not a type. Change log |
+| [database-design.md](../database-design.md) | §13: the script. §14: the catalog row and an eleventh demo grant |
+| [architecture.md](../architecture.md) | None. Checked on accept: the report is a folder under `src/Application/Reports` as every report is, and it adds no port, job, queue or setting |
+| [function-plan.md](../function-plan.md) | With the code. §3 and §6: eleven catalog reports; the Custodian Reconciliation Report |
+| [future-plans.md](../future-plans.md) | §10: every item of the order of the reports roadmap has a spec; its candidates and its follow-ups stay |
 | [custodial-roadmap.md](../roadmaps/custodial-roadmap.md) | T3: the reconciliation has a report |
-| [glossary.md](../glossary.md) | "Custodian reconciliation report": accepted. "Custodian reconciliation", "Bank reconciliation": point to it. "Demo seed": eleven report grants |
-| [features/README.md](README.md), [../README.md](../README.md) | The status |
+| [glossary.md](../glossary.md) | "Custodian reconciliation report": accepted. "Custodian reconciliation" and "Bank reconciliation": point to it. "Demo seed": eleven report grants |
+| [features/README.md](README.md), [../README.md](../README.md) | The status; "Current work" names this spec as the open one |
 
 ---
 

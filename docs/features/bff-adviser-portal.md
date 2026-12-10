@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-10-01
-last_updated: 2026-12-10
+last_updated: 2026-12-11
 related:
   - ../function-plan.md
   - ../architecture.md
@@ -259,7 +259,7 @@ The same mapping, `/api{prefix}` → `{prefix}`, holds for every prefix on the a
 | `/rebalances` | GET, POST | TenantAdmin, Adviser | [rebalances.md](rebalances.md) |
 | `/migration-batches` | GET, POST, PUT | TenantAdmin | [migration-batches.md](migration-batches.md) |
 | `/in-kind-transfers` | GET, POST | TenantAdmin, Adviser | [in-kind-transfers.md](in-kind-transfers.md) |
-| `/custody-movements`, `/custodian-reconciliations` | GET, POST | TenantAdmin | [in-kind-transfers.md](in-kind-transfers.md) |
+| `/custody-movements`, `/custodian-reconciliations` | GET, POST | TenantAdmin | [in-kind-transfers.md](in-kind-transfers.md); the form of the Custodian Reconciliation Report reads the overview and the list of runs under the same prefix ([custodian-reconciliation-report.md](custodian-reconciliation-report.md); accepted 2026-12-11, not landed); no change to the list |
 | `/adjustment-requests` | GET, POST | TenantAdmin | [adjustment-review.md](adjustment-review.md) |
 | `/period-close` | GET, POST | TenantAdmin | [period-close.md](period-close.md) |
 | `/ledger-replays` | GET (the POST is a SystemAdmin's: 403 from `webapi`) | TenantAdmin | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md), [ledger-replay.md](ledger-replay.md) |
@@ -417,3 +417,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-06 | [adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md) | §8.3: the first row names the two performance reads of the pages; no prefix added |
 | 2026-12-10 | [funds-under-management-report.md](funds-under-management-report.md) | §8.3: `/net-worth/funds-under-management/movement` is under the existing prefix. The allow-list does not change. Accepted, not landed |
 | 2026-12-10 | [fee-income-report.md](fee-income-report.md) | §8.3: `/fees/income` is under the existing prefix. The allow-list does not change. Accepted, not landed |
+| 2026-12-11 | [custodian-reconciliation-report.md](custodian-reconciliation-report.md) | §8.3: the form of the report reads `/custodian-reconciliations` under the existing prefix. The allow-list does not change. Accepted, not landed |

@@ -14,39 +14,41 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
-| 2026-12-11 | [Custodian reconciliation report](features/custodian-reconciliation-report.md) | review | features |
+| 2026-12-11 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
+| 2026-12-11 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
+| 2026-12-11 | [API design](api-design.md) | accepted | . |
+| 2026-12-11 | [Database design](database-design.md) | draft | . |
+| 2026-12-11 | [Domain model](domain-model.md) | accepted | . |
+| 2026-12-11 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
+| 2026-12-11 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
+| 2026-12-11 | [Custodian reconciliation report](features/custodian-reconciliation-report.md) | accepted | features |
+| 2026-12-11 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
+| 2026-12-11 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-11 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-11 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
+| 2026-12-11 | [Reports](features/reports.md) | accepted | features |
+| 2026-12-11 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
+| 2026-12-11 | [Future plans](future-plans.md) | note | . |
 | 2026-12-11 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-11 | [Documentation](README.md) | draft | . |
+| 2026-12-11 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
-| 2026-12-10 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
-| 2026-12-10 | [API design](api-design.md) | accepted | . |
-| 2026-12-10 | [Database design](database-design.md) | draft | . |
 | 2026-12-10 | [Deployment](deployment.md) | accepted | . |
-| 2026-12-10 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-10 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-10 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
 | 2026-12-10 | [Advisory fee collection](features/advisory-fee-collection.md) | accepted | features |
-| 2026-12-10 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
-| 2026-12-10 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-10 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
 | 2026-12-10 | [Customer performance](features/customer-performance.md) | accepted | features |
 | 2026-12-10 | [Customer statement](features/customer-statement.md) | accepted | features |
-| 2026-12-10 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-10 | [Fee income report](features/fee-income-report.md) | accepted | features |
 | 2026-12-10 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
 | 2026-12-10 | [Net worth](features/net-worth.md) | accepted | features |
 | 2026-12-10 | [Performance report](features/performance-report.md) | accepted | features |
-| 2026-12-10 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
-| 2026-12-10 | [Reports](features/reports.md) | accepted | features |
-| 2026-12-10 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-10 | [Trade fees](features/trade-fees.md) | accepted | features |
 | 2026-12-10 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-10 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-10 | [Function plan](function-plan.md) | draft | . |
-| 2026-12-10 | [Future plans](future-plans.md) | note | . |
 | 2026-12-10 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
-| 2026-12-09 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-09 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-09 | [Architecture](architecture.md) | draft | . |
 | 2026-12-09 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
@@ -61,13 +63,11 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-08 | [Cost on a past day](features/cost-on-a-past-day.md) | accepted | features |
 | 2026-12-08 | [Grouping by custody mode](features/custody-mode-grouping.md) | accepted | features |
 | 2026-12-08 | [Tenants](features/tenants.md) | accepted | features |
-| 2026-12-08 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
 | 2026-12-07 | [ADR 0008: Versioned SQL is the schema source of truth](adr/0008-schema-sql-as-source-of-truth.md) | accepted | adr |
 | 2026-12-07 | [Tax years of the demo catalog](features/demo-catalog-tax-years.md) | accepted | features |
 | 2026-12-07 | [FIF income: FDR, the quick sale adjustment and CV](features/fif-income.md) | accepted | features |
 | 2026-12-07 | [The FIF report](features/fif-report.md) | accepted | features |
 | 2026-12-07 | [FX Rates](features/fx-rates.md) | accepted | features |
-| 2026-12-07 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-07 | [Tax year income summary](features/income-summary.md) | accepted | features |
 | 2026-12-07 | [Instrument Prices](features/instrument-prices.md) | accepted | features |
 | 2026-12-07 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |

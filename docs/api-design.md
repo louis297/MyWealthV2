@@ -3,7 +3,7 @@ title: API design
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-10
+updated: 2026-12-11
 related:
   - README.md
   - glossary.md
@@ -683,6 +683,8 @@ The Funds Under Management Report (accepted 2026-12-10, landed 2026-12-10, [feat
 
 The Fee Income Report (accepted 2026-12-10, landed 2026-12-10, [features/fee-income-report.md](features/fee-income-report.md)) adds the report `fee-income`, scope `Tenant`, manual and scheduled, for a TenantAdmin (`reports.tenant.create`, `reports.tenant.read`). Parameters `{ from, to }`, both required, at most 366 days, up to the last final day: 400 `errors.from` / `errors.to`. A request while the advisory fee of the Tenant is not accrued through `to` → 400 `errors.to`. An unknown field → 400 `errors.parameters`; `period` on a request → 400 `errors.period`. A schedule takes `{ period }` and no date. The report prints the fee income of the whole Tenant; it names no Adviser.
 
+The Custodian Reconciliation Report (accepted 2026-12-11, not landed, [features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md)) adds the report `custodian-reconciliation`, scope `Tenant`, manual and scheduled, for a TenantAdmin (`reports.tenant.create`, `reports.tenant.read`). Parameters `{ safekeepingAccountId, reconciliationId? }`: no `safekeepingAccountId` → 400 `errors.safekeepingAccountId`; a value that is not a GUID or an unknown field, `period` too → 400 `errors.parameters`; a safekeeping account that is not the Tenant's, or a `reconciliationId` that is not a run of it → 404. A request without `reconciliationId` for an account with no stored run → 400 `errors.safekeepingAccountId`. A schedule takes `{ safekeepingAccountId }`; `reconciliationId` on a schedule → 400 `errors.reconciliationId`. The report prints one stored custodian reconciliation, the named run or the newest; it starts none.
+
 | Method | Route | Policy | Success |
 | --- | --- | --- | --- |
 | GET | `/reports/catalog` | `tenants.manage` | 200 every catalog row, including inactive, ordered by code. No `granted` |
@@ -1047,3 +1049,4 @@ One row per change. The text of each change is in git (`git log -p -- docs/api-d
 | 2026-12-09 | Trade confirmation (§7.7, §7.8, §7.12): the report `customer-trade-confirmation`, made by an event only; `triggerKind` on `GET /reports/executions`, which leaves an execution made by an event off without it; `POST /reports/executions/{id}/retry` for a TenantAdmin; `documents` on a fill item and on `execution` of a transaction item; a report made by an event among the automatic reports of a Customer. Accepted, not landed ([features/trade-confirmation.md](features/trade-confirmation.md)) |
 | 2026-12-10 | Funds under management report (§6, §7.8, §7.18): `GET /net-worth/funds-under-management/movement`, the movement of funds under management, with the scope of the series; the report `funds-under-management`, scope `Tenant`, its parameters `{ from, to }`, its schedule by a schedule period and its 400 cases. No permission or problem code. Accepted, not landed ([features/funds-under-management-report.md](features/funds-under-management-report.md)) |
 | 2026-12-10 | Fee income report (§3.1, §6, §7.8, §7.9): `GET /fees/income`, fee income, with `fees.read`; the report `fee-income`, scope `Tenant`, its parameters `{ from, to }`, its schedule by a schedule period and its 400 cases. No permission or problem code. Accepted, not landed ([features/fee-income-report.md](features/fee-income-report.md)) |
+| 2026-12-11 | Custodian reconciliation report (§7.8): the report `custodian-reconciliation`, scope `Tenant`, its parameters `{ safekeepingAccountId, reconciliationId? }`, its schedule with no run and its 400 and 404 cases. No route, permission or problem code. Accepted, not landed ([features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md)) |
