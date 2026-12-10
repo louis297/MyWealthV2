@@ -96,4 +96,22 @@ public class CustodianReconciliationPdfTests
         using var document = PdfDocument.Open(Should.NotThrow(() => CustodianReconciliationPdf.Render(content)));
         string.Concat(document.GetPages().Select(page => page.Text)).Replace(" ", "", StringComparison.Ordinal).ShouldContain("贵州茅台");
     }
+
+    /// <summary>§10, found on the page: in the ten columns of Breaks, a symbol and a quantity keep to one line beside a
+    /// long instrument name.</summary>
+    [Test]
+    public void InTheTenColumnsOfBreaks_ASymbolAndAQuantity_KeepToOneLine()
+    {
+        var lines = Enumerable.Range(1, 3)
+            .Select(i => Line($"SYM00{i}", $"Instrument number {i} with a fairly long name Holdings", 1234567.12345678m, 1234560m, "Break",
+                notProcessed: 2m, unsettledTrades: -3m, suspense: 4m, unbookedFills: 1m, unexplained: 3.12345678m))
+            .ToList();
+
+        using var document = PdfDocument.Open(CustodianReconciliationPdf.Render(Build(With(Example, lines: lines))));
+        var words = document.GetPages().SelectMany(page => page.GetWords()).Select(word => word.Text).ToList();
+
+        words.ShouldContain("SYM001");
+        words.ShouldContain("1234567.12345678");
+        words.ShouldContain("3.12345678");
+    }
 }
