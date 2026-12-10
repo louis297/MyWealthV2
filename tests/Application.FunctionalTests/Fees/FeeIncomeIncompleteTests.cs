@@ -25,6 +25,9 @@ public class FeeIncomeIncompleteTests : TestBase
         read.Amounts.ShouldBe(new FeeIncomeAmounts(1_688.50m, 50.00m, null, null, 50.00m, 100.00m, 76.25m, null));
         var aud = read.Currencies.Where(row => row.Currency == "AUD").ShouldHaveSingleItem();
         (aud.Billed, aud.Collected, aud.Taken, aud.UnpaidAtEnd).ShouldBe((20.00m, 20.00m, 20.00m, 0m));
+        read.ByCustomer.Where(row => row.CustomerId == world.Bea.PublicId).ShouldHaveSingleItem().Amounts.Collected.ShouldBeNull();
+        read.ByAdviser.Where(row => row.AdviserId == world.Ben.PublicId).ShouldHaveSingleItem().Amounts.Taken.ShouldBeNull();
+        read.ByAdviser.Where(row => row.AdviserId == world.Ann.PublicId).ShouldHaveSingleItem().Amounts.Collected.ShouldBe(1_096.31m);
         (aud.StartRate.Status, aud.EndRate.Status).ShouldBe((Domain.Valuations.FoldLineStatus.NoRate, Domain.Valuations.FoldLineStatus.NoRate));
     }
 }

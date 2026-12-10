@@ -125,6 +125,14 @@ internal static class FeeIncomeDb
             """);
     }
 
+    /// <summary>Assigns the Customer to <paramref name="adviserId"/>.</summary>
+    public static async Task SetAdviserAsync(int customerId, int adviserId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE [Users] SET [AdviserId] = {adviserId} WHERE [Id] = {customerId}");
+    }
+
     /// <summary>An advisory fee run of the Tenant with <paramref name="trigger"/> through <paramref name="through"/>,
     /// ended unless <paramref name="ended"/> is false.</summary>
     public static async Task EndedRunAsync(

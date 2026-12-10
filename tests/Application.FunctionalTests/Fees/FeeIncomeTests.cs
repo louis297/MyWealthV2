@@ -82,6 +82,57 @@ public class FeeIncomeTests : TestBase
         }
     }
 
+    /// <summary>R13, R15: for the firm, one entry per Adviser and per Customer of §1.1, each adding up to the firm.</summary>
+    [Test]
+    public async Task TheFirm_HasAnEntryPerAdviserAndPerCustomer_ThatAddUp()
+    {
+        var world = await FeeIncomeWorld.CreateAsync();
+
+        var read = await ReadAsync(world.Tenant.Id, From, To);
+
+        var ana = new FeeIncomeAmounts(1_228.50m, 0.00m, 1_095.56m, 1_096.31m, 0.00m, 0.00m, 76.25m, 1_172.56m);
+        var ben = new FeeIncomeAmounts(460.00m, 50.00m, 460.00m, 360.00m, 50.00m, 100.00m, 0.00m, 360.00m);
+        read.ByAdviser.ShouldBe([
+            new FeeIncomeAdviser(world.Ann.PublicId, "Ann Adviser", 1, ana),
+            new FeeIncomeAdviser(world.Ben.PublicId, "Ben Adviser", 1, ben)
+        ]);
+        read.ByCustomer.ShouldBe([
+            new FeeIncomeCustomer(world.Amy.PublicId, "Amy Customer", world.Ann.PublicId, ana),
+            new FeeIncomeCustomer(world.Bea.PublicId, "Bea Customer", world.Ben.PublicId, ben)
+        ]);
+        read.ByCustomer.Sum(row => row.Amounts.Billed).ShouldBe(read.Amounts.Billed);
+        read.ByAdviser.Sum(row => row.Amounts.Collected).ShouldBe(read.Amounts.Collected);
+    }
+
+    /// <summary>R13, R15: an Adviser reads their own Customers, with no entry per Adviser.</summary>
+    [Test]
+    public async Task AnAdviser_ReadsTheirOwnCustomers_WithNoEntryPerAdviser()
+    {
+        var world = await FeeIncomeWorld.CreateAsync();
+
+        var read = await ReadAsync(world.Tenant.Id, From, To, world.Ann.Id);
+
+        read.ByAdviser.ShouldBeEmpty();
+        read.Amounts.ShouldBe(new FeeIncomeAmounts(1_228.50m, 0.00m, 1_095.56m, 1_096.31m, 0.00m, 0.00m, 76.25m, 1_172.56m));
+        read.ByCustomer.Select(row => row.CustomerId).ShouldBe([world.Amy.PublicId]);
+        read.Currencies.Select(row => row.Currency).ShouldBe(["NZD", "USD"]);
+    }
+
+    /// <summary>R14: a reassigned Customer takes their whole period to the Adviser of now.</summary>
+    [Test]
+    public async Task ACustomerCountsUnderTheAdviserOfNow()
+    {
+        var world = await FeeIncomeWorld.CreateAsync();
+        await SetAdviserAsync(world.Amy.Id, world.Ben.Id);
+
+        var read = await ReadAsync(world.Tenant.Id, From, To);
+
+        var entry = read.ByAdviser.ShouldHaveSingleItem();
+        (entry.AdviserId, entry.Customers, entry.Amounts).ShouldBe((world.Ben.PublicId, 2, read.Amounts));
+        read.ByCustomer.Select(row => row.AdviserId).ShouldBe([world.Ben.PublicId, world.Ben.PublicId]);
+        read.Amounts.Billed.ShouldBe(1_555.56m);
+    }
+
     /// <summary>R9: unpaid at the start, plus billed, less collected and waived, is unpaid at the end, in every currency
     /// and for every period.</summary>
     [Test]
