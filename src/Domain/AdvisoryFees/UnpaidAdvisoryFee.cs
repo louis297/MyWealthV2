@@ -21,6 +21,16 @@ public static class UnpaidAdvisoryFee
         IReadOnlyList<AdvisoryFeeCollection> collections,
         decimal waivedAmount,
         DateTimeOffset? waivedAt,
-        DateTimeOffset instant) =>
-        default;
+        DateTimeOffset instant)
+    {
+        ArgumentNullException.ThrowIfNull(collections);
+        if (chargedAt >= instant)
+        {
+            return 0m;
+        }
+
+        var collected = collections.Where(collection => collection.BookedAt < instant).Sum(collection => collection.Amount);
+        var waived = waivedAt is { } waiver && waiver < instant ? waivedAmount : 0m;
+        return amount - collected - waived;
+    }
 }
