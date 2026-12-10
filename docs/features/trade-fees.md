@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-15
-last_updated: 2026-12-06
+last_updated: 2026-12-10
 related:
   - ../future-plans.md
   - ../glossary.md
@@ -24,6 +24,7 @@ related:
   - external-caller-numbers.md
   - interest-run.md
   - trade-settlement.md
+  - fee-income-report.md
   - rebalances.md
   - dividends.md
 ---
@@ -130,7 +131,7 @@ A TenantAdmin sets, per quote currency, a trade fee schedule: marginal bands of 
 | ID | Rule |
 | --- | --- |
 | R22 | A reader that lists legs shows each cash leg with its `role`. A reader that shows one cash amount per `(Transaction, Account)` shows the sum of that Account's cash legs. Customer Transactions Report: the cash amount column is that sum, and a new Fee column shows the `Fee` legs' sum (empty when none). |
-| R23 | Cash balance, net worth, close and the Adviser Balances Report are unchanged: they already sum every cash leg. A return is after a trade fee, gross and net: a `Fee` leg of kind `Brokerage` is not an external flow ([account-performance.md](account-performance.md) R7, R10). |
+| R23 | Cash balance, net worth, close and the Adviser Balances Report are unchanged: they already sum every cash leg. A return is after a trade fee, gross and net: a `Fee` leg of kind `Brokerage` is not an external flow ([account-performance.md](account-performance.md) R7, R10). A trade fee is fee income of the firm, as charged: fee income counts each `Fee` leg of kind `Brokerage` on a Custodial account on the day of its Transaction, and does not know what a broker charged the firm for the trade ([fee-income-report.md](fee-income-report.md) R7; accepted 2026-12-10, not landed). |
 
 ### 4.5 Rebalance
 
@@ -428,6 +429,7 @@ Still open, not this slice:
 - Concurrency between a schedule write and a trade posted on a future date at the same moment (R9 reads posted trades; schedule writes do not take the Account lock).
 - GST on brokerage. Whether brokerage is part of the cost base is answered by [fif-roadmap.md](../roadmaps/fif-roadmap.md) Q10: a buy fee adds to the cost and a sell fee comes off the proceeds. The tax year read gives the principal and the fee of each trade apart ([tax-year-events.md](tax-year-events.md) R10), and FIF income takes a fee into the cost of a purchase and off the proceeds of a sale under both methods ([fif-income.md](fif-income.md) R6).
 - Fees shown on the Customer Portal.
+- What a broker charges the firm for a trade, and so what the firm keeps of a trade fee ([fee-income-report.md](fee-income-report.md) §2 Out).
 
 ---
 
@@ -452,3 +454,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | §9: the Fees page has a second tab, Advisory fees |
 | 2026-12-05 | [account-performance.md](account-performance.md) | R23: a trade fee is in the gross and the net return (note) |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | §8: a hand trade is `POST /transactions/buy` or `/sell` |
+| 2026-12-10 | [fee-income-report.md](fee-income-report.md) | R23: a trade fee is fee income of the firm, as charged. "Still open": what a broker charges the firm. Accepted, not landed |

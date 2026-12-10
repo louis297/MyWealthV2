@@ -1,6 +1,6 @@
 ---
 title: "Fee income report"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-10
@@ -48,7 +48,7 @@ It has two parts, in this order (roadmap P1: a report prints reads).
 
 New: route `GET /fees/income`; the Application service and query of §7; a static rule for the unpaid part of a charge at a past instant; catalog report `fee-income` (one row, one script); a form and a schedule form on `/reports` of the Adviser Portal; the tenth grant of the demo tenant. No table, column, permission, problem code, domain event, `TransactionType`, port, job, setting or queue. No write to the ledger. No BFF change and no simulator change.
 
-**Status is `review` (2026-12-10).** It is not a build contract. The twenty points of §11 wait for confirmation. The docs listed in §12 are changed when it is accepted.
+**Status is `accepted` (2026-12-10).** It is a build contract and has not landed. The twenty points of §11 were confirmed as recommended on 2026-12-10. The docs listed in §12 were changed with the acceptance, except those that change with the code.
 
 Two things the roadmap asks for were not done and are open (§11). **The report was not looked at on a page** (roadmap P9): the sections, the lines and the words of §4.11 are rules, and the widths of the columns and where a page breaks are looked at with the rich seed before the slice lands (§10). **No rule about a firm's own fee report was read**, because no regulation in the roadmap's §2 speaks of one; the report claims to be the platform's own record (R33).
 
@@ -596,9 +596,9 @@ No new ADR. The report follows [ADR 0017](../adr/0017-background-worker.md) as e
 | The report | Catalog code `fee-income`, scope `Tenant`, manual with two required dates and scheduled by a schedule period; the whole Tenant; A4 landscape, seven sections, no chart |
 | Tables, permissions, problem codes, events, ports, jobs, settings | None |
 
-### Points waiting for confirmation
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty were confirmed as recommended on 2026-12-10.
 
 1. **One spec for the read and the report** (roadmap Q15, P1). Recommended: as the Funds Under Management Report. The read has no reader but the report yet, and is judged by the lines the report prints. Alternative: the read in a spec of its own, accepted first.
 2. **A route under `/fees`, with `fees.read`** (R1). Recommended: `GET /fees/income`. `fees.read` is held by a TenantAdmin, an Adviser and a SystemAdmin and by no Customer, which is who should read a firm's fees, and both the Adviser Portal BFF and the namespace exist. Alternative: `advisory-fee-runs.read`, which leaves the Adviser out; or a route under `/net-worth` with `accounts.read`, which lets a Customer read a "fee income" of themselves.
@@ -621,7 +621,7 @@ Each point states the recommendation, written into the rules above, and the alte
 19. **The rich seed gets no schedule of this report, and no rows of its own** (R44, §9.1; roadmap P10). Recommended: it holds what the report shows after a few days of the worker. Its one run on the day of seeding makes the first report look unlike a real firm's, which §9.1 says. Alternative: the seed moves the times of its charges and collections back to the 2nd of each month, which is a change to the rich seed.
 20. **A waiver a closure made counts as waived, and a closed account keeps its figures** (R2, R6). Recommended: the money given up is the firm's whoever gave it up, and the fee of an account that has left was income of the period it fell in. Alternative: Open accounts only, which makes a past period change when an account closes.
 
-Two glossary terms are new: **Fee income** and **Fee income report**. They are in [glossary.md](../glossary.md) as "In review".
+Two glossary terms are new: **Fee income** and **Fee income report**. They are in [glossary.md](../glossary.md).
 
 ### Found while writing
 
@@ -634,7 +634,7 @@ Two glossary terms are new: **Fee income** and **Fee income report**. They are i
 - **A Customer can have no Adviser.** Their figures are in the line of the firm and in their own row. The Funds Under Management Report has the same case and no sentence for it.
 - **An account that changed its custody mode takes its past with it**, as in the movement of funds under management. An account made External leaves the figures with the fees it paid while it was Custodial; an account made Custodial brings in a trade fee that a Customer entered while it was External.
 - **The totals of an advisory fee run are per run and per currency** (advisory-fee-collection R30). For the firm, the `collectedAmount` of the runs whose Transactions were booked in a period add up to `collected` of that currency. The report does not print the runs.
-- **The glossary entry "Demo seed" names nine report grants.** With this spec there are ten; the entry is put right when this spec is accepted.
+- **The glossary entry "Demo seed" names nine report grants.** With this spec there are ten; the entry was put right with the acceptance (§12).
 - **The page was not drawn** (roadmap P9). This spec fixes sections, lines and words, and takes the layout from the Funds Under Management Report.
 
 Still open, not this slice:
@@ -653,35 +653,35 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted.
+Each doc was changed in place when this spec was accepted (2026-12-10), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
-| [reports-roadmap.md](../roadmaps/reports-roadmap.md) | §9 row 6: accepted. §8: Q10 and Q11 confirmed for RP6, with the rule ids; Q13 stays open, with what this spec decided. RP6: what the spec decided beyond its lines. §1.2: the row of the reads that RP5, RP6 and RP10 start with |
-| [reports.md](reports.md) | Intro: a tenth report. §6 and §6.1: the script, the seeded code and PublicId, triggers `manual` and `scheduled`, ten demo grants. §7.1: the parameters `{ from, to }` and, on a schedule, `{ period }`. A new §9.2h "Fee Income Report" that points here. §10: the form on `/reports`. §12 "First reports" and "Triggers in phase". History row |
+| [reports-roadmap.md](../roadmaps/reports-roadmap.md) | §9 row 6: accepted. §8: Q10 and Q11 confirmed for RP6, with the rule ids; Q13 stays open, with what this spec decided. RP6: "Amends" and what the spec decided beyond its lines. §1.2: the rows of the reads and of the Adviser of now. §10: the docs RP6 touches |
+| [reports.md](reports.md) | Intro: a tenth report. §6 and §6.1: the script, the seeded code and PublicId, triggers `manual` and `scheduled`, a tenth demo grant. §7.1: the parameters `{ from, to }` and, on a schedule, `{ period }`. A new §9.2h "Fee Income Report" that points here. §10: the form on `/reports`. §12 "First reports" and "Triggers in phase". History row |
 | [report-schedule-period.md](report-schedule-period.md) | R16: the Fee Income Report takes `period` by this spec. History row |
-| [funds-under-management-report.md](funds-under-management-report.md) | R10: `advisoryFees`, `tradeFees` and `fees` are `collected`, `tradeFees` and `taken` of fee income. R23: a third report of scope `Tenant` follows its access. §2 Out and "Still open": fee income is this spec. History row |
-| [advisory-fee-accrual.md](advisory-fee-accrual.md) | R16, R26: the rows are also read across a Tenant, by their day. History row |
-| [advisory-fee-collection.md](advisory-fee-collection.md) | R5, R27: the times of a charge, of its collections and of its waiver give the unpaid fee of a past day. R31: what the report prints beside the item `AdvisoryFees`. "Still open": a firm-wide read of sums exists; a list of charges stays open. History row |
-| [trade-fees.md](trade-fees.md) | R23: a trade fee is fee income of the firm, as charged. "Still open": GST stays; the broker's own charge is named. History row |
+| [funds-under-management-report.md](funds-under-management-report.md) | R10: `advisoryFees`, `tradeFees` and `fees` are `collected`, `tradeFees` and `taken` of fee income. R23: a third report of scope `Tenant` follows its access. §2 Out, "Found while writing" and "Still open": fee income is this spec. A new §14 "History" with its first row |
+| [advisory-fee-accrual.md](advisory-fee-accrual.md) | R16: the rows are also read across a Tenant, by their day. History row |
+| [advisory-fee-collection.md](advisory-fee-collection.md) | R5: the times of a charge, of its collections and of its waiver give the unpaid fee of a past day. R31: what the report prints beside the item `AdvisoryFees`. "Still open": the sums across a Tenant exist; a list of charges stays open. History row |
+| [trade-fees.md](trade-fees.md) | R23: a trade fee is fee income of the firm, as charged. "Still open": what a broker charges the firm. History row |
 | [trade-settlement.md](trade-settlement.md), [bank-reconciliation.md](bank-reconciliation.md) | trade-settlement R25 and bank-reconciliation R10: the fees taken to date of the Fee Income Report are the same legs. bank-reconciliation R22: a third report of scope `Tenant`. History rows |
 | [valuation-history.md](valuation-history.md) | §7: `FoldedDays` has a fourth caller. History row |
-| [account-performance.md](account-performance.md), [customer-performance.md](customer-performance.md) | account-performance R23 and customer-performance R12: fee income reads the fee legs and their values. History rows |
+| [account-performance.md](account-performance.md), [customer-performance.md](customer-performance.md) | account-performance R23 and customer-performance R12: fee income reads the fee legs and values its amounts by the rule of a leg. History rows |
 | [customer-statement.md](customer-statement.md) | R32: the Fee Income Report prints "Tenant: {name}". History row |
 | [adviser-portal-reports.md](../adviser-portal/adviser-portal-reports.md) | Backend prerequisites: a tenth seeded report and the new PublicId. "Tenant-scoped reports": a new row D130, the form of R41 and the schedule form of R42. Tests and "Still open". History row |
-| [bff-adviser-portal.md](bff-adviser-portal.md) | No change to the allow-list; a note that fee income is under the existing prefix `/fees` |
-| [demo-tenant-seed.md](demo-tenant-seed.md) | R8, R12 and §10: ten report grants. History row |
-| [rich-demo-seed.md](rich-demo-seed.md) | §9: what the report of the rich-seed firm shows; no schedule. History row |
-| [deployment.md](../deployment.md) | §12: the demo seed writes ten report grants |
-| [api-design.md](../api-design.md) | §6: a row for fee income under the `/fees` namespace; the route; the reports catalog: `fee-income`, its parameters and its 400 cases. Change log |
-| [domain-model.md](../domain-model.md) | §8.29: the unpaid part of a charge at a past instant; a tenth catalog row is data, not a type. Change log |
-| [database-design.md](../database-design.md) | The script; the catalog row and ten demo grants. Change log |
-| [architecture.md](../architecture.md) | None expected; checked on accept |
-| [function-plan.md](../function-plan.md) | §3, §6: the Fee Income Report and the fee income read, changed with the code |
-| [future-plans.md](../future-plans.md) | §10: the second report of the firm has a spec; GST and the fee sweep stay |
+| [bff-adviser-portal.md](bff-adviser-portal.md) | §8.3: `GET /fees/income` is under the existing prefix `/fees`. The allow-list does not change. History row |
+| [demo-tenant-seed.md](demo-tenant-seed.md) | R8: a tenth grant. History row. With the code: the counts of §1, R12 and §10 |
+| [rich-demo-seed.md](rich-demo-seed.md) | §9, the row "Reports": what the report of the rich-seed firm shows; no schedule. History row |
+| [deployment.md](../deployment.md) | With the code. §12: the demo seed writes ten report grants |
+| [api-design.md](../api-design.md) | §3.1: `fees.read` also reads fee income. §6: a row for fee income under the `/fees` namespace. §7.8: the report `fee-income`, its parameters and its 400 cases. §7.9: the route. Change log |
+| [domain-model.md](../domain-model.md) | §8.29: `UnpaidAdvisoryFee`, the unpaid part of a charge at a past instant. §11: a tenth catalog row is data, not a type. Change log |
+| [database-design.md](../database-design.md) | §13: the script. §14: the catalog row and a tenth demo grant |
+| [architecture.md](../architecture.md) | None. Checked on accept: the report is a folder under `src/Application/Reports` as every report is, the read a folder under `src/Application/Fees`, and neither adds a port, job, queue or setting |
+| [function-plan.md](../function-plan.md) | With the code. §3 and §6: ten catalog reports; the Fee Income Report and the read it prints |
+| [future-plans.md](../future-plans.md) | §10: the second report of the firm is accepted; GST and the fee sweep stay |
 | [advisory-fee-roadmap.md](../roadmaps/advisory-fee-roadmap.md) | §6 "Fee sweep": until it is built, the Fee Income Report prints the fees taken to date |
 | [glossary.md](../glossary.md) | "Fee income" and "Fee income report": accepted. "Advisory fee charge", "Unpaid advisory fee", "Trade fee", "Movement of funds under management": point to fee income. "Demo seed": ten report grants |
-| [features/README.md](README.md), [../README.md](../README.md) | The status |
+| [features/README.md](README.md), [../README.md](../README.md) | The status; "Current work" names this spec as the open one |
 
 ---
 

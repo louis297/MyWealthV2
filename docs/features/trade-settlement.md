@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-23
-last_updated: 2026-12-09
+last_updated: 2026-12-10
 related:
   - trade-confirmation.md
   - ../roadmaps/custodial-roadmap.md
@@ -228,7 +228,7 @@ Amendment to [bank-reconciliation.md](bank-reconciliation.md) R9, R10, R13 and R
 | ID | Rule |
 | --- | --- |
 | R24 | **Amounts and one more item.** Each of the three items is one item per run, with `amount` = minus the sum of its legs and `count` = its Transactions; an item of `0` is left out. A fill reversed by R29 adds a Transaction and a Reversal that cancel. A fill that is still `Pending` in a `Completed` trade settlement has moved the bank and not the ledger: the new item `UnbookedFills` (Break), with `amount` = the sum of `Round(quantity × price, 4)` of those fills, plus for a sell and minus for a buy, and `count` = the fills. The items of a run still add up to its difference. |
-| R25 | **What the items mean, and information.** `TradeFees` is the trade fees the firm has charged and not taken out of the trust account; when the firm sweeps them, the bank's debit line goes to suspense and a TenantAdmin ignores it with a note, which offsets the item (as interest-run R42). `Trades` no longer holds any fill that settles through A. A run also records, without making them items, the count and the sum of `netAmount` of A's open trade settlements. Kinds: `UnsettledTrades = 15`, `TradesNeedingAction = 16`, `UnbookedFills = 17`, `TradeFees = 18`. `AdvisoryFees` (22) is a second fee item beside `TradeFees`: the advisory fees collected and not taken out of the trust account ([advisory-fee-collection.md](advisory-fee-collection.md) R31). |
+| R25 | **What the items mean, and information.** `TradeFees` is the trade fees the firm has charged and not taken out of the trust account; when the firm sweeps them, the bank's debit line goes to suspense and a TenantAdmin ignores it with a note, which offsets the item (as interest-run R42). `Trades` no longer holds any fill that settles through A. A run also records, without making them items, the count and the sum of `netAmount` of A's open trade settlements. Kinds: `UnsettledTrades = 15`, `TradesNeedingAction = 16`, `UnbookedFills = 17`, `TradeFees = 18`. `AdvisoryFees` (22) is a second fee item beside `TradeFees`: the advisory fees collected and not taken out of the trust account ([advisory-fee-collection.md](advisory-fee-collection.md) R31). The Fee Income Report prints the trade fees charged from the first day through the last day of its period, per currency: the `Fee` legs of `TradeFees` and those a run lists under `Trades` or `OtherClientMoneyAccount` ([fee-income-report.md](fee-income-report.md) R17; accepted 2026-12-10, not landed). |
 
 ### 4.7 A broken trade
 
@@ -555,3 +555,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-01 | [broken-trade-retry.md](broken-trade-retry.md) | R30: decided once by the flow; a `PeriodClosed` break can be tried again by a TenantAdmin. R31: the other ending. R34: the values of `break` after a try. §5: `OrderFill.RetryBreak`, `Order.RetryBrokenFill`, the invariant of one Reversal. §7, §8: the command and the route. §11 point 11 and the lock of a broken trade |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R25: a second fee item `AdvisoryFees` beside `TradeFees` |
 | 2026-12-09 | [trade-confirmation.md](trade-confirmation.md) | R28–R30: a posted fill that is broken raises `OrderFillBroken`, a `Pending` one raises nothing. R34: `documents`. Accepted, not landed |
+| 2026-12-10 | [fee-income-report.md](fee-income-report.md) | R25: the trade fees taken to date of the Fee Income Report are the `Fee` legs of the fills. Accepted, not landed |
