@@ -51,8 +51,8 @@ function allowsScheduled(report: ReportCatalogItem | undefined) {
 /** D119: the reports of a Customer whose schedule names a schedule period and no dates. */
 const periodReportCodes = ["customer-transactions", "customer-performance", "customer-statement"];
 
-/** D129: the reports of the firm whose schedule sends `{ period }` and no other parameter. */
-const firmPeriodReportCodes = ["funds-under-management"];
+/** D129, D130: the reports of the firm whose schedule sends `{ period }` and no other parameter. */
+const firmPeriodReportCodes = ["funds-under-management", "fee-income"];
 
 /** D119, D120: the reports whose schedule sends `{ customerId, period }` and no other parameter. */
 const periodOnlyReportCodes = ["customer-performance", "customer-statement"];

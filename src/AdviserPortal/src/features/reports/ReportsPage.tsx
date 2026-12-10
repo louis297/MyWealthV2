@@ -78,8 +78,8 @@ export function ReportsRunTab() {
           <AdviserBalancesGenerate reportId={item.id} role={role} onQueued={onQueued} />
         ) : item.code === "bank-reconciliation" && item.scope === "Tenant" ? (
           <BankReconciliationGenerate reportId={item.id} onQueued={onQueued} />
-        ) : item.code === "funds-under-management" && item.scope === "Tenant" ? (
-          // D129: the funds under management of the firm, for a period.
+        ) : (item.code === "funds-under-management" || item.code === "fee-income") && item.scope === "Tenant" ? (
+          // D129, D130: the funds under management or the fee income of the firm, for a period.
           <FundsUnderManagementGenerate key={item.id} reportId={item.id} onQueued={onQueued} />
         ) : (
           <ReportParametersUnavailable />

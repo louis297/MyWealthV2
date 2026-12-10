@@ -12,7 +12,8 @@ function isStatus(error: unknown, status: number) {
 }
 
 /**
- * D129 (funds-under-management-report R42): the form of the Funds Under Management Report on `/reports`. The select
+ * D129, D130 (funds-under-management-report R42, fee-income-report R41): the form of the Funds Under Management Report
+ * and of the Fee Income Report on `/reports`, the reports of the firm for a period. The select
  * "Period" with "Last month" selected and a line with the two days the choice sends, or two dates for "Choose dates",
  * both required, none after the last final day. No Customer and no Adviser: the report is of the whole firm. A request
  * always sends both days.
