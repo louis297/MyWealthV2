@@ -133,6 +133,84 @@ public class FeeIncomeTests : TestBase
         read.Amounts.Billed.ShouldBe(1_555.56m);
     }
 
+    /// <summary>R16: the charges whose days end in the period, by the month they end in and the currency, as they are
+    /// now.</summary>
+    [Test]
+    public async Task TheChargesOfThePeriod_AreByTheMonthTheyAreFor()
+    {
+        var world = await FeeIncomeWorld.CreateAsync();
+
+        var read = await ReadAsync(world.Tenant.Id, From, To);
+
+        read.Charges.ShouldBe([
+            new FeeIncomeMonth("2026-07", "NZD", 2, 465.00m, 465.00m, 0.00m, 0.00m),
+            new FeeIncomeMonth("2026-07", "USD", 1, 62.00m, 62.00m, 0.00m, 0.00m),
+            new FeeIncomeMonth("2026-08", "NZD", 2, 465.00m, 365.00m, 0.00m, 100.00m),
+            new FeeIncomeMonth("2026-08", "USD", 1, 62.00m, 62.00m, 0.00m, 0.00m),
+            new FeeIncomeMonth("2026-09", "NZD", 2, 450.00m, 300.00m, 0.00m, 150.00m),
+            new FeeIncomeMonth("2026-09", "USD", 1, 60.00m, 60.00m, 0.00m, 0.00m)
+        ]);
+        (await ReadAsync(world.Tenant.Id, D(5, 1), D(5, 31))).Charges
+            .ShouldBe([new FeeIncomeMonth("2026-05", "NZD", 1, 155.00m, 105.00m, 50.00m, 0.00m)]);
+    }
+
+    /// <summary>R17: the fees taken from the first day through the last day of the period, per currency.</summary>
+    [Test]
+    public async Task TheFeesTakenToDate_AreFromTheFirstDayThroughTheLast()
+    {
+        var world = await FeeIncomeWorld.CreateAsync();
+
+        var read = await ReadAsync(world.Tenant.Id, From, To);
+
+        var nzd = Currency(read, "NZD");
+        (nzd.CollectedToDate, nzd.TradeFeesToDate, nzd.TakenToDate).ShouldBe((1_285.00m, 70.00m, 1_355.00m));
+        var usd = Currency(read, "USD");
+        (usd.CollectedToDate, usd.TradeFeesToDate, usd.TakenToDate).ShouldBe((164.00m, 12.50m, 176.50m));
+        var june = Currency(await ReadAsync(world.Tenant.Id, D(6, 1), D(6, 30)), "NZD");
+        (june.CollectedToDate, june.TradeFeesToDate).ShouldBe((105.00m, 15.00m));
+    }
+
+    /// <summary>R21: a collection after the period changes the charges by billing month and no figure of the period.</summary>
+    [Test]
+    public async Task TheSameReadLater_HasTheSameFiguresOfThePeriod_AndOtherCharges()
+    {
+        var world = await FeeIncomeWorld.CreateAsync();
+        var before = await ReadAsync(world.Tenant.Id, From, To);
+
+        await CollectAsync(world.Charges["M1 August"], 100.00m, Run(10, 5));
+        var after = await ReadAsync(world.Tenant.Id, From, To);
+
+        after.Amounts.ShouldBe(before.Amounts);
+        after.ByAdviser.ShouldBe(before.ByAdviser);
+        after.ByCustomer.ShouldBe(before.ByCustomer);
+        after.Currencies.ShouldBe(before.Currencies);
+        after.Charges.Where(row => row.Month == "2026-08" && row.Currency == "NZD").ShouldHaveSingleItem()
+            .ShouldBe(new FeeIncomeMonth("2026-08", "NZD", 2, 465.00m, 465.00m, 0.00m, 0.00m));
+    }
+
+    /// <summary>§5: with nothing billed, collected or waived after the last day, the unpaid fee at the end is the unpaid
+    /// part of the charges, and the advisory fees taken to date are what they collected, for charges written by runs.</summary>
+    [Test]
+    public async Task ChargesOfAdvisoryFeeRuns_LeaveTheUnpaidAndTheCollectedOfTheCharges()
+    {
+        var world = await AdvisoryFees.CollectionWorld.CreateAsync();
+        var account = await world.OpenAsync();
+        await Custody.CustodialHttp.FundAsync(world.Nominated.TenantAdmin.AccessToken, account, 400.00m);
+        await AdvisoryFees.CollectionWorld.ValueAsync(account, AdvisoryFees.CollectionWorld.On(4, 1), AdvisoryFees.CollectionWorld.On(5, 31), 800_000m);
+        await AdvisoryFees.AdvisoryFeeDb.AccrueAsync(account, AdvisoryFees.CollectionWorld.On(4, 30));
+        await AdvisoryFees.AdvisoryFeeDb.AccrueAsync(account, AdvisoryFees.CollectionWorld.On(5, 31));
+        var charges = await AdvisoryFees.CollectionWorld.ChargesAsync(account);
+        charges.Count.ShouldBe(2);
+        var today = DateOnly.FromDateTime(DateTime.UtcNow);
+
+        var read = await ReadAsync(world.TenantId, today.AddDays(-30), today);
+
+        var nzd = Currency(read, "NZD");
+        (nzd.UnpaidAtEnd, nzd.CollectedToDate, nzd.Billed)
+            .ShouldBe((charges.Sum(charge => charge.Unpaid), charges.Sum(charge => charge.CollectedAmount), charges.Sum(charge => charge.Amount)));
+        nzd.CollectedToDate.ShouldBe(400.00m);
+    }
+
     /// <summary>R9: unpaid at the start, plus billed, less collected and waived, is unpaid at the end, in every currency
     /// and for every period.</summary>
     [Test]

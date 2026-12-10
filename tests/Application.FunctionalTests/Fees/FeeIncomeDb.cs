@@ -125,6 +125,26 @@ internal static class FeeIncomeDb
             """);
     }
 
+    /// <summary>A closure of the account in progress since 10:00 UTC of <paramref name="day"/> (account-closure R11).</summary>
+    public static async Task ClosingAsync(Guid accountId, DateOnly day)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var account = await db.Accounts.IgnoreQueryFilters().AsNoTracking().SingleAsync(row => row.PublicId == accountId);
+        var by = await db.DomainUsers.IgnoreQueryFilters()
+            .Where(user => user.TenantId == account.TenantId && user.Role == UserRole.TenantAdmin)
+            .Select(user => user.Id)
+            .FirstAsync();
+        var at = new DateTimeOffset(day.ToDateTime(new TimeOnly(10, 0)), TimeSpan.Zero);
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO [AccountClosures]
+                ([PublicId], [TenantId], [AccountId], [Status], [Memo], [RequestedByUserId], [RequestedAt], [Currency],
+                 [CashBalanceAtRequest], [PayoutAmount], [Created], [CreatedBy])
+            VALUES ({Guid.NewGuid()}, {account.TenantId}, {account.Id}, 0, 'Closing for a test', {by}, {at}, {account.Currency}, 0, 0, {at},
+                    'test')
+            """);
+    }
+
     /// <summary>Assigns the Customer to <paramref name="adviserId"/>.</summary>
     public static async Task SetAdviserAsync(int customerId, int adviserId)
     {
