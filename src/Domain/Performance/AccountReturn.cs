@@ -275,7 +275,7 @@ public sealed record AccountReturn(
     /// need every flow valued, and the gain needs both ends too. A sum that holds a leg with no value is none
     /// (customer-performance R17).
     /// </summary>
-    private static ReturnAmounts AmountsOf(IReadOnlyList<ReturnFlow> legs, decimal? startValue, decimal? endValue)
+    public static ReturnAmounts AmountsOf(IReadOnlyList<ReturnFlow> legs, decimal? startValue, decimal? endValue)
     {
         var moneyIn = Sum(legs, gross: false, inflow: true);
         var moneyOut = Sum(legs, gross: false, inflow: false);

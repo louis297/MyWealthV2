@@ -62,13 +62,7 @@ public class RequestReportBatchCommandHandler(
         var binding = requests.BindBatch(request.Parameters, LedgerDay.Of(time.GetUtcNow()));
 
         // R6: an ended valuation run of the Tenant through the last day of the batch.
-        var valued = await db.ValuationRuns.AsNoTracking()
-            .AnyAsync(run => run.TenantId == tenantId && run.CompletedAt != null && run.ThroughDate >= binding.To, cancellationToken);
-        if (!valued)
-        {
-            var to = binding.To.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture);
-            throw new ValidationException([new ValidationFailure("to", $"The accounts of the firm are not valued through {to} yet.")]);
-        }
+        await TenantValuation.EnsureValuedThroughAsync(db, tenantId, binding.To, cancellationToken);
 
         var batch = ReportBatch.Queue(tenantId, report.Id, ReportTriggerKinds.Manual, binding.SnapshotJson, personId);
         db.ReportBatches.Add(batch);

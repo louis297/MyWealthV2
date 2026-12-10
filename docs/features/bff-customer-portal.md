@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-02
-last_updated: 2026-12-06
+last_updated: 2026-12-10
 related:
   - ../function-plan.md
   - ../architecture.md
@@ -219,6 +219,7 @@ Cross-tenant or wrong-collection resource ids remain **404** from `webapi`, pass
 | `/api/users/customers/{id}/performance` | `/users/customers/{id}/performance` ([customer-performance.md](customer-performance.md); under the existing prefix; the Dashboard card of [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) C92) |
 | `/api/accounts/{id}/performance` | `/accounts/{id}/performance` ([account-performance.md](account-performance.md); under the existing prefix; the account page of [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) C89) |
 | `/api/net-worth/funds-under-management` | `/net-worth/funds-under-management` (self scope, [valuation-history.md](valuation-history.md); under the existing prefix; the portal no longer calls it since [customer-portal-performance.md](../customer-portal/customer-portal-performance.md)) |
+| `/api/net-worth/funds-under-management/movement` | `/net-worth/funds-under-management/movement` (self scope, [funds-under-management-report.md](funds-under-management-report.md) R1; under the existing prefix; no page calls it; accepted 2026-12-10, landed 2026-12-10) |
 | `/api/accounts/{id}/valuations` | `/accounts/{id}/valuations` ([valuation-run.md](valuation-run.md); the account page chart of an account held elsewhere, C59) |
 | `/api/reports` | `/reports` |
 | `/api/reports/request` | `/reports/request` |
@@ -321,3 +322,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [customer-portal-advisory-fees.md](../customer-portal/customer-portal-advisory-fees.md) | R20: the advisory fee reads and the closure item under `/accounts`; no prefix added |
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | Route table: the performance of the Customer, under the existing `/users` prefix. R20 does not change |
 | 2026-12-06 | [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) | Route table: the performance of an own account, under the existing `/accounts` prefix; the pages that read the two performance routes; the series is no longer called. R20 does not change |
+| 2026-12-10 | [funds-under-management-report.md](funds-under-management-report.md) | Route table: the movement of funds under management, under the existing `/net-worth` prefix. R20 does not change. Accepted, not landed |

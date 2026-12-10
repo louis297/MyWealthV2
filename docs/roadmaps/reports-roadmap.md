@@ -3,7 +3,7 @@ title: Reports roadmap
 status: note
 language: en
 created: 2026-12-08
-updated: 2026-12-09
+updated: 2026-12-10
 related:
   - ../future-plans.md
   - ../function-plan.md
@@ -17,6 +17,7 @@ related:
   - ../features/customer-statement.md
   - ../features/report-batches.md
   - ../features/trade-confirmation.md
+  - ../features/funds-under-management-report.md
   - ../features/performance-report.md
   - ../features/customer-performance.md
   - ../features/account-performance.md
@@ -60,7 +61,7 @@ How to use this document:
 - It is a `note`, not a build contract. Each item in §6 needs its own discussion and Feature Spec before any work starts. Do not create tables, routes, catalog rows or handlers from this file.
 - Names in this file are working names. They become glossary terms only when a spec adopts them. Two need care: "statement" already means a bank statement in the glossary (Bank statement line, Statement balance), so this plan always says **Customer statement**; "contract note" already means the broker's reference on a fill (Execution detail), so the platform's own document is a **trade confirmation**.
 - The rules in §2 are a summary for planning, read on 2026-12-08 from the guidance in §11 and, for the rows of regulations 229Q to 229V and 210 to 212, from the regulations themselves (S2, read for RP2). Each spec reads its rules again from the primary source and cites it. This file settles no rule, and no report of this plan claims to meet a regulation until its spec has read it.
-- The answers in §8 are recommendations. Eight are confirmed: Q1, by the spec of RP1, Q2 to Q5, by the spec of RP2, and Q6, by the spec of RP3 (all 2026-12-08), and Q8 and Q9, by the spec of RP4 (2026-12-09). The first spec that needs another writes it as a rule and may refine it.
+- The answers in §8 are recommendations. Ten are confirmed: Q1, by the spec of RP1, Q2 to Q5, by the spec of RP2, and Q6, by the spec of RP3 (all 2026-12-08), and Q8 and Q9, by the spec of RP4 (2026-12-09), and Q10 and Q11, by the spec of RP5 (2026-12-10). The first spec that needs another writes it as a rule and may refine it.
 - The order in §9 is a recommendation. When an item gets a spec, or lands, update its row in §9.
 
 ---
@@ -118,9 +119,9 @@ What the plan has to add or work around. Each has a question in §8:
 | No delivery. `IEmailSender` is a no-op and a Customer is not told that a report exists | A statement is on the Reports page of the Customer Portal for a Customer who looks | Q7 |
 | The past of an External account is stored for closed days only | A Customer statement can speak for External accounts on a closed day or not at all | Q3 |
 | A stored day is two days old, and a period of days is cut in UTC | A statement of a quarter can be made from the third day after it; its days are UTC days, not New Zealand days | Q2, Q1 |
-| No read of the firm's external flows, of fee income across the Tenant, or of tax withheld across the Tenant | RP5, RP6 and RP10 each start with a read | P1 |
+| No read of the firm's external flows, of fee income across the Tenant, or of tax withheld across the Tenant | RP5, RP6 and RP10 each start with a read. The first is written by the spec of RP5: the movement of funds under management, `GET /net-worth/funds-under-management/movement` ([features/funds-under-management-report.md](../features/funds-under-management-report.md) R1–R21, accepted 2026-12-10, landed 2026-12-10) | P1 |
 | Realised gain is "not a read" (glossary "Unrealised gain") | RP8 starts with a read, and with the question of what a restated cost does to a figure already reported | Q12 |
-| The platform keeps no history of which Adviser a Customer was assigned to | A figure "by Adviser" is by the Adviser of now | Q10 |
+| The platform keeps no history of which Adviser a Customer was assigned to | A figure "by Adviser" is by the Adviser of now. Written as a rule by the spec of RP5, which prints the day the assignments were read ([features/funds-under-management-report.md](../features/funds-under-management-report.md) R16, R33, accepted 2026-12-10, landed 2026-12-10) | Q10 |
 | The portal forms are hard-coded per report | Each new report adds a form to one or both portals | Q14 |
 
 ### 1.3 One feature or several
@@ -283,6 +284,8 @@ RP1 to RP7 have an order (§9). RP8 to RP12 are candidates: each is worth a repo
 - **Changes:** the read first (P1), as a route beside `GET /net-worth/funds-under-management` or as fields of it; the catalog row, the binder (a period, by hand or from RP1) and the generator; a form on `/reports`.
 - **Depends on:** RP1 for a schedule.
 - **Also decide:** Q10 (by Adviser), Q11 (Book scope); whether money moved between two Customers, or between two accounts of one, is a flow of the firm (recommended: neither is; only money that crossed the trust account or the safekeeping account); how long a period may be and what the read costs on a Tenant with many accounts; the days that are incomplete (valuation-history R7).
+- **Amends:** reports, report-schedule-period (R16), valuation-history, account-performance (R7, §7), customer-performance (R11, §7), adviser-portal-reports.
+- **Spec:** [features/funds-under-management-report.md](../features/funds-under-management-report.md), accepted 2026-12-10, landed 2026-12-10. What it decided beyond the lines above: the read is a route of its own beside the series, `GET /net-worth/funds-under-management/movement`, with the scope of the series, so an Adviser reads it for their own Customers and a Customer for themselves, and the report stays the firm's; the period is two required dates of at most 366 days, kept as asked; a leg has the effect and the value it has in the performance of its Customer, and a transfer or a conversion between two accounts of the scope is internal, so the firm's figures are sums of the Customers' own; the read gives amounts and no return; the total of a start or an end that is not complete is given with its mark, and no investment result is made from it; per currency a row adds up with what was exchanged from or into the currency; per Adviser by the Adviser of now, with the day the assignments were read on the page; the largest movements are single payments, ten each way; every day carries its contributed value, the reference line of the one chart; a request and a run are refused while the Tenant is not valued through the last day; the legs of a set of accounts are read at once, in place of one account at a time; A4 landscape, seven sections; "Last month" first on the form and on the schedule; no file of rows in this slice (Q13). The page is looked at, and the cost of the read measured, before the slice lands.
 
 ### RP6. Fee income
 
@@ -347,7 +350,7 @@ Found on 2026-12-08 when the spec of RP2 read regulations 229Q to 229S and 210 t
 
 ## 8. Questions and recommendations
 
-Q1 to Q6, Q8 and Q9 are confirmed. No other is.
+Q1 to Q6 and Q8 to Q11 are confirmed. No other is.
 
 | # | Question | Recommendation | Decided in |
 | --- | --- | --- | --- |
@@ -360,10 +363,10 @@ Q1 to Q6, Q8 and Q9 are confirmed. No other is.
 | Q7 | Is a report delivered? | Not in this plan. A report is ready on the Customer's Reports page, and the document claims no more. Delivery is a direction of its own, with email and the Customer's agreement | — |
 | Q8 | One trade confirmation per fill or per order? Confirmed 2026-12-09 ([features/trade-confirmation.md](../features/trade-confirmation.md) R10, R21) | Per fill: a fill is one Transaction with one execution detail, and the Customer Portal already shows one row per fill. To check in the spec: the brokerage is charged once on the order's total gross (orders), so the spec must say what a fill's confirmation prints for it | RP4 |
 | Q9 | Do event-made executions fill the report history? Confirmed 2026-12-09 ([features/trade-confirmation.md](../features/trade-confirmation.md) R25, R26) | They are kept out of the default lists of executions and found from their Transaction. The lists take a filter for the trigger | RP4 |
-| Q10 | What does "by Adviser" mean for a past period? | The Adviser a Customer is assigned to when the report is made, said on the page, as the funds under management series does (valuation-history R4). A history of assignments is a later item | RP5, RP6 |
-| Q11 | Do RP5 and RP6 have a Book-scoped form for an Adviser? | Not in the first version. A report has one scope. An Adviser has the Dashboard chart and the Adviser Balances Report; a second catalog row can follow | RP5 |
+| Q10 | What does "by Adviser" mean for a past period? Confirmed 2026-12-10 ([features/funds-under-management-report.md](../features/funds-under-management-report.md) R15, R16, R33) | The Adviser a Customer is assigned to when the report is made, said on the page, as the funds under management series does (valuation-history R4). A history of assignments is a later item | RP5, RP6 |
+| Q11 | Do RP5 and RP6 have a Book-scoped form for an Adviser? Confirmed 2026-12-10 for RP5 ([features/funds-under-management-report.md](../features/funds-under-management-report.md) R1, R23): the report is the whole Tenant's, and the read answers an Adviser for their own Customers | Not in the first version. A report has one scope. An Adviser has the Dashboard chart and the Adviser Balances Report; a second catalog row can follow | RP5 |
 | Q12 | May a realised gain already printed change? | On a Custodial account it cannot once the day is not open. On an External account it can, after a backdated entry and a replay. The report prints when the ledger was read, as the FIF report does, and a closed period stops the change | RP8 |
-| Q13 | Does a report of the firm also come as a file of rows? | Yes, later, as a second format of the same execution (CSV first), decided when RP5 or RP6 is looked at on a page. A Customer document stays PDF only | RP5 or RP6 |
+| Q13 | Does a report of the firm also come as a file of rows? | Yes, later, as a second format of the same execution (CSV first), decided when RP5 or RP6 is looked at on a page. A Customer document stays PDF only. The spec of RP5 ships a PDF only: its rows are the answer of its route, and its page was looked at when it landed (2026-12-10) without deciding the question, which stays open for RP6 or a later item ([features/funds-under-management-report.md](../features/funds-under-management-report.md) §11 point 15) | RP5 or RP6 |
 | Q14 | Do the portals keep one hard-coded form per report? | Yes for the items in the order: each adds at most one new shape (a period on `/reports`). A parameter schema on the catalog is worth it when the candidates open | — |
 | Q15 | One spec per item? | Yes, and a portal spec only where a page changes beyond a form. RP1 and RP3 may share a spec if RP3 is written right after RP1 | — |
 
@@ -379,7 +382,7 @@ Each step depends only on earlier steps.
 | 2 | RP2 the Customer statement | "Content-type reports: what a client statement must contain" (future-plans §10); "Regulations 210 and 211 were not read" (performance-report §11): read for its spec, and the annual report they ask for is F5 | [features/customer-statement.md](../features/customer-statement.md) | landed 2026-12-08. Regulations 229Q, 210 and 211 read after the acceptance; the gaps are F1 to F6 |
 | 3 | RP3 a statement for every Customer | — | [features/report-batches.md](../features/report-batches.md) | accepted 2026-12-08, landed 2026-12-09. It narrows one line of RP3: the two tax reports take no batch yet. By P11 a batch reaches only the Customers the report is turned on for |
 | 4 | RP4 the trade confirmation | "Event-triggered executions" (adviser-portal-reports "Still open"); "Concrete event bindings" (reports §2 Out) | [features/trade-confirmation.md](../features/trade-confirmation.md) | accepted 2026-12-09, landed 2026-12-09. It refines two lines of RP4: the link from a trade to its document is an event key on the execution, not the stored parameters (§1.4), and a failed document can be made again by a TenantAdmin. By P11 a confirmation is made only for a Customer the report is turned on for |
-| 5 | RP5 funds under management and their movement | — | — | not started |
+| 5 | RP5 funds under management and their movement | — | [features/funds-under-management-report.md](../features/funds-under-management-report.md) | accepted 2026-12-10, landed 2026-12-10. It refines one line of RP5: the read is a route of its own beside the series, `GET /net-worth/funds-under-management/movement`, and it gives amounts and no return. Its page was looked at with the rich seed at the landing; Q13 is still open |
 | 6 | RP6 fee income | — | — | not started |
 | 7 | RP7 the Custodian Reconciliation Report | — | — | not started |
 
@@ -395,7 +398,7 @@ RP4 can run beside steps 2 and 3. RP7 can run at any point. RP5 and RP6 can chan
 | RP2 | reports, customer-performance (a reader), valuation-run (a reader), custody-mode-grouping, tenants (Q4), demo-tenant-seed, rich-demo-seed, adviser-portal-reports, customer-portal, function-plan §6, glossary |
 | RP3 | reports, adviser-portal-reports, domain-model, database-design |
 | RP4 | reports, report-batches, orders, trade-settlement, broken-trade-retry, outbox, customer-statement, demo-tenant-seed, rich-demo-seed, adviser-portal-reports, adviser-portal-dashboard, customer-portal, api-design, domain-model, database-design, architecture, glossary |
-| RP5 | reports, valuation-history, account-performance (the table of external flows), adviser-portal-reports, function-plan §6 |
+| RP5 | reports, report-schedule-period, valuation-history, account-performance (the table of external flows, the legs of a set of accounts), customer-performance, performance-report, net-worth, bank-reconciliation, customer-statement, demo-tenant-seed, rich-demo-seed, adviser-portal-reports, bff-adviser-portal, bff-customer-portal, api-design, domain-model, database-design, function-plan §6, glossary |
 | RP6 | reports, advisory-fee-collection, trade-fees, bank-reconciliation (the known differences), adviser-portal-reports, function-plan §6 |
 | RP7 | reports, in-kind-transfers, adviser-portal-reports, function-plan §6 |
 

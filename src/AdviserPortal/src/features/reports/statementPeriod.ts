@@ -13,6 +13,15 @@ export const statementChoices: { value: StatementChoice; label: string }[] = [
   { value: "choose-dates", label: "Choose dates" },
 ];
 
+/** D129 (funds-under-management-report R42): the choices of the firm's report, "Last month" first and selected. */
+export const firmChoices: { value: StatementChoice; label: string }[] = [
+  { value: "last-month", label: "Last month" },
+  { value: "last-quarter", label: "Last quarter" },
+  { value: "last-half-year", label: "Last half year" },
+  { value: "last-year", label: "Last year" },
+  { value: "choose-dates", label: "Choose dates" },
+];
+
 /** The two days a choice sends: the latest whole calendar period whose last day is on or before `lastFinal`. "Choose
  * dates" sends the dates chosen. */
 export function statementDates(choice: StatementChoice, lastFinal: string): PeriodDates {

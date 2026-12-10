@@ -1,6 +1,7 @@
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.NetWorth;
 using MyWealthV2.Application.NetWorth.Queries.GetFundsUnderManagement;
+using MyWealthV2.Application.NetWorth.Queries.GetFundsUnderManagementMovement;
 using MyWealthV2.Application.NetWorth.Queries.GetNetWorth;
 using Microsoft.AspNetCore.Http.HttpResults;
 
@@ -14,6 +15,7 @@ public class NetWorth : IEndpointGroup
     {
         groupBuilder.MapGet(GetNetWorth).RequireAuthorization(Policies.AccountsRead);
         groupBuilder.MapGet(GetFundsUnderManagement, "funds-under-management").RequireAuthorization(Policies.AccountsRead);
+        groupBuilder.MapGet(GetFundsUnderManagementMovement, "funds-under-management/movement").RequireAuthorization(Policies.AccountsRead);
     }
 
     [EndpointSummary("Get current net worth")]
@@ -36,6 +38,18 @@ public class NetWorth : IEndpointGroup
         string? to = null)
     {
         var result = await sender.Send(new GetFundsUnderManagementQuery(tenantId, from, to));
+        return TypedResults.Ok(result);
+    }
+
+    [EndpointSummary("Get the movement of funds under management")]
+    [EndpointDescription("Returns how the funds under management of the caller's scope moved from `from` to `to`, both required, at most 366 days and up to the last final day: the folded total at the start and the end, what was paid in and paid out, the advisory fees and the investment result, per currency and per Adviser, the largest payments and every day. Custodial accounts only.")]
+    public static async Task<Ok<FundsUnderManagementMovementDto>> GetFundsUnderManagementMovement(
+        ISender sender,
+        Guid? tenantId = null,
+        string? from = null,
+        string? to = null)
+    {
+        var result = await sender.Send(new GetFundsUnderManagementMovementQuery(tenantId, from, to));
         return TypedResults.Ok(result);
     }
 }

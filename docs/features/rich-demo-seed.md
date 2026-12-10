@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-02
-last_updated: 2026-12-09
+last_updated: 2026-12-10
 related:
   - trade-confirmation.md
   - ../glossary.md
@@ -208,7 +208,7 @@ What the data is for: the page each part fills. Pages not listed are forms, whic
 | Interest rates, Interest runs; Fees, Advisory fee runs | Past schedules (R21); one manual run of each kind that stores the past days (R30), then the worker's daily runs |
 | Account closure | A new, empty Custodial account closed with `RequestAccountClosure`, so a closure run exists; the other Custodial accounts hold open requests and rebalances |
 | Period close, Ledger check, Ledger replay records | A closed period (R26), a clean ledger check (R23), replay records (R18) |
-| Reports | Three reports requested, one schedule; the Customer Statement turned on for the Customer of the first Custodial account, with one schedule of it for every Customer (R31), which makes one statement after each quarter; the Trade Confirmation turned on for the same Customer, which confirms each fill of the orders placed by hand there |
+| Reports | Three reports requested, one schedule; the Customer Statement turned on for the Customer of the first Custodial account, with one schedule of it for every Customer (R31), which makes one statement after each quarter; the Trade Confirmation turned on for the same Customer, which confirms each fill of the orders placed by hand there. The Funds Under Management Report, asked for by a TenantAdmin, shows the firm of the seed: a fold of its NZD accounts into USD, a row for each Adviser whose Customers have a Custodial account, and the days of the period; the seed stores no schedule of it ([funds-under-management-report.md](funds-under-management-report.md) R45; accepted 2026-12-10, landed 2026-12-10) |
 | Reports, Batches | The batches of that schedule, one per quarter once the worker runs it; none on the day of the seed |
 | Customer, Reports tab | "Automatic reports": the Customer Statement on for the Customer of the first Custodial account, off for the others |
 | Customer Portal Accounts, Account, Reports, Profile | The same data, seen as `rich-customer-01@localhost` |
@@ -272,3 +272,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-07 | [market-data-on-demand.md](market-data-on-demand.md) | Intro, story 5, R4, §8.1, §10, §11: a run of the platform side on a seeded database is a top-up run |
 | 2026-12-08 | [report-batches.md](report-batches.md) | R31: one automatic report and one schedule for every Customer. Accepted, not landed; §9 and §10 change with the code |
 | 2026-12-09 | [trade-confirmation.md](trade-confirmation.md) | R31: a second automatic report, `customer-trade-confirmation`, for the same Customer. Accepted, not landed; §9 and §10 change with the code |
+| 2026-12-10 | [funds-under-management-report.md](funds-under-management-report.md) | §9: what the Funds Under Management Report shows of the seed; no seed change and no schedule. Accepted, not landed |

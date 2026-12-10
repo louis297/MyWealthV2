@@ -8,7 +8,7 @@ namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 public class ReportsSchemaTests
 {
     [Test]
-    public async Task Apply_SeedsEightReportsAndNoTenantGrants()
+    public async Task Apply_SeedsNineReportsAndNoTenantGrants()
     {
         var rows = await QueryReports();
 
@@ -76,6 +76,14 @@ public class ReportsSchemaTests
                 "Transactions in a date range for one customer.",
                 "Customer",
                 """["manual","scheduled"]""",
+                true),
+            (
+                Guid.Parse("1f4c7a92-8d3e-4b65-9c07-6a2e5d8b3c99"),
+                "funds-under-management",
+                "Funds Under Management Report",
+                "How the funds under management of the firm moved over a period: the value at the start and the end, what customers paid in and took out, the advisory fees and the investment result, per currency and per adviser, with the largest payments and a chart.",
+                "Tenant",
+                """["manual","scheduled"]""",
                 true)
         ]);
 
@@ -109,6 +117,19 @@ public class ReportsSchemaTests
         await db.Database.ExecuteSqlRawAsync(insert);
 
         (await db.Reports.CountAsync(row => row.Code == "customer-trade-confirmation")).ShouldBe(1);
+    }
+
+    // Funds-under-management-report R22: script 0079 inserts the row only when no row has the code.
+    [Test]
+    public async Task FundsUnderManagementReportScript_RunAgain_LeavesOneRow()
+    {
+        var path = Path.Combine(ScratchSchemaDatabase.SchemaDirectory(), "0079_funds_under_management_report.sql");
+        File.Exists(path).ShouldBeTrue();
+        await using var db = OpenDb();
+
+        await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(path));
+
+        (await db.Reports.CountAsync(row => row.Code == "funds-under-management")).ShouldBe(1);
     }
 
     // Income-summary R15: script 0063 inserts the row only when no row has the code.

@@ -23,4 +23,10 @@
     <ProjectReference Include="..\Domain\Domain.csproj" />
   </ItemGroup>
 
+  <!-- The font behind Lato for Chinese and Japanese characters in a PDF report (SIL Open Font License 1.1). -->
+  <ItemGroup>
+    <EmbeddedResource Include="Reports\Fonts\NotoSansSC-Regular.otf" LogicalName="MyWealthV2.Reports.NotoSansSC-Regular.otf" />
+    <EmbeddedResource Include="Reports\Fonts\NotoSansSC-Bold.otf" LogicalName="MyWealthV2.Reports.NotoSansSC-Bold.otf" />
+  </ItemGroup>
+
 </Project>

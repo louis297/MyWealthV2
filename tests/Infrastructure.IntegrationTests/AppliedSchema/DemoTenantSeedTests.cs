@@ -41,7 +41,7 @@ public class DemoTenantSeedTests
     }
 
     [Test]
-    public async Task EmptyDatabase_CreatesTheTenantTheCatalogAndEightGrants()
+    public async Task EmptyDatabase_CreatesTheTenantTheCatalogAndNineGrants()
     {
         await using var provider = BuildProvider();
 
@@ -67,7 +67,7 @@ public class DemoTenantSeedTests
                 .OrderBy(row => row.Symbol, StringComparer.Ordinal));
         instruments.ShouldAllBe(row => row.CreatedBy == "system");
 
-        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-trade-confirmation", "customer-transactions"]);
+        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-trade-confirmation", "customer-transactions", "funds-under-management"]);
     }
 
     // Demo-catalog-tax-years R1, R2, R4, §5.1: each instrument of the demo catalog is classified for tax years 2026
@@ -159,7 +159,7 @@ public class DemoTenantSeedTests
         (await RowsOf2027Async()).ShouldBe(rowsOf2027);
         (await TaxAttributesAsync(provider, "other")).ShouldBe(["VTI|US|2027 Attributing |someone"]);
         _logs.Entries.ShouldContain(entry => entry.Level == LogLevel.Information
-            && entry.Message == "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 16, already classified 2; reports 0 granted, 8 existing; firm details kept");
+            && entry.Message == "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 16, already classified 2; reports 0 granted, 9 existing; firm details kept");
     }
 
     // Demo-catalog-tax-years R5, R7, R11: the whole demo tenant as the earlier seed wrote it, then a second run.
@@ -186,9 +186,9 @@ public class DemoTenantSeedTests
             .ToList();
         summaries.Count.ShouldBe(3);
         summaries[1].ShouldBe(
-            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 18, already classified 0; reports 0 granted, 8 existing; firm details kept");
+            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 18, already classified 0; reports 0 granted, 9 existing; firm details kept");
         summaries[2].ShouldBe(
-            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; reports 0 granted, 8 existing; firm details kept");
+            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; reports 0 granted, 9 existing; firm details kept");
     }
 
     // Orders §9.1: the demo tenant this run creates gets the broker connection `simulator` when the host has it.
@@ -264,7 +264,7 @@ public class DemoTenantSeedTests
         vti.CreatedBy.ShouldBe("someone");
         (await db.Instruments.CountAsync(row => row.TenantId == tenant.Id)).ShouldBe(ExpectedCatalog.Length);
 
-        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-trade-confirmation", "customer-transactions"]);
+        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-trade-confirmation", "customer-transactions", "funds-under-management"]);
         _logs.Entries.ShouldContain(entry => entry.Level == LogLevel.Warning && entry.Message.Contains("disabled"));
     }
 
@@ -315,12 +315,12 @@ public class DemoTenantSeedTests
         await RunAsync(provider);
 
         var after = await GrantIdsAsync(provider);
-        after.Keys.ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-trade-confirmation", "customer-transactions"]);
+        after.Keys.ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-trade-confirmation", "customer-transactions", "funds-under-management"]);
         foreach (var (code, id) in before)
             after[code].ShouldBe(id);
         before.Keys.ShouldNotContain("customer-income-summary");
         _logs.Entries.ShouldContain(entry =>
-            entry.Level == LogLevel.Information && entry.Message.EndsWith("reports 1 granted, 7 existing; firm details kept"));
+            entry.Level == LogLevel.Information && entry.Message.EndsWith("reports 1 granted, 8 existing; firm details kept"));
     }
 
     [Test]
@@ -335,7 +335,7 @@ public class DemoTenantSeedTests
         var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
         var tenant = (await db.Tenants.AsNoTracking().Where(row => row.Code == "demo").ToListAsync())
             .ShouldHaveSingleItem();
-        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-trade-confirmation", "customer-transactions"]);
+        (await GrantedCodesAsync(db, tenant.Id)).ShouldBe(["bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-trade-confirmation", "customer-transactions", "funds-under-management"]);
         _logs.Entries.ShouldContain(entry =>
             entry.Level == LogLevel.Warning && entry.Message.Contains("adviser-balances"));
     }
@@ -395,9 +395,9 @@ public class DemoTenantSeedTests
             .ToList();
         summaries.Count.ShouldBe(2);
         summaries[0].ShouldBe(
-            "Demo seed: tenant demo created; instruments 18 created, 0 existing; instruments classified 18, tax year 2026 added 0, already classified 0; reports 8 granted, 0 existing; firm details set");
+            "Demo seed: tenant demo created; instruments 18 created, 0 existing; instruments classified 18, tax year 2026 added 0, already classified 0; reports 9 granted, 0 existing; firm details set");
         summaries[1].ShouldBe(
-            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; reports 0 granted, 8 existing; firm details kept");
+            "Demo seed: tenant demo existing; instruments 0 created, 18 existing; instruments classified 0, tax year 2026 added 0, already classified 18; reports 0 granted, 9 existing; firm details kept");
     }
 
     /// <summary>Customer-statement R37: the firm details the demo seed sets.</summary>

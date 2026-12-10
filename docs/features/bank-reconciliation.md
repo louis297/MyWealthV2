@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-21
-last_updated: 2026-12-02
+last_updated: 2026-12-10
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -193,7 +193,7 @@ Amendment to [reports.md](reports.md).
 
 | ID | Rule |
 | --- | --- |
-| R22 | **Report scope `Tenant`.** A third report scope, beside `Customer` and `Book`: a report that runs across the whole Tenant. Its policies are the new `reports.tenant.read` and `reports.tenant.create`, which only TenantAdmin holds (reports R4: the coarse policy is chosen by the scope). Adviser and Customer → 403 on a Tenant-scoped request, schedule or execution; SystemAdmin has none of the `reports.*` policies (reports R6). `GET /reports?scope=Tenant`, `GET /reports/schedules?scope=Tenant` and `GET /reports/executions?scope=Tenant` filter as the two scopes do. A Tenant-scoped execution is visible to every TenantAdmin of the Tenant. |
+| R22 | **Report scope `Tenant`.** A third report scope, beside `Customer` and `Book`: a report that runs across the whole Tenant. Its policies are the new `reports.tenant.read` and `reports.tenant.create`, which only TenantAdmin holds (reports R4: the coarse policy is chosen by the scope). Adviser and Customer → 403 on a Tenant-scoped request, schedule or execution; SystemAdmin has none of the `reports.*` policies (reports R6). `GET /reports?scope=Tenant`, `GET /reports/schedules?scope=Tenant` and `GET /reports/executions?scope=Tenant` filter as the two scopes do. A Tenant-scoped execution is visible to every TenantAdmin of the Tenant. A second report of this scope is the Funds Under Management Report ([funds-under-management-report.md](funds-under-management-report.md) R22, R23; accepted 2026-12-10, landed 2026-12-10). |
 | R23 | **Catalog row.** Report `bank-reconciliation` (PublicId `3e7b9d14-6c2a-4f58-b0e1-9a4d2c7f8e33`), name "Bank reconciliation", scope `Tenant`, triggers `manual` and `scheduled`, active, inserted by `0045`. A SystemAdmin grants it per Tenant like any report (reports R3). `webapi --seed-demo` and `TestSeed` grant it to the demo tenant, as the other two (reports §6.1). |
 | R24 | **Parameters and generation.** `{ "clientMoneyAccountId": "uuid", "reconciliationId": "uuid"? }`. `CheckScope`: the client money account is the Tenant's (else 404) and `reconciliationId`, when given, is a run of that account (else 404). `Generate` renders the given run, or without `reconciliationId` the newest run of the account at generation time; with no run the execution fails with the message `No bank reconciliation has been run for this account.` The report never starts a run, so a schedule a few minutes after the daily job (R16) renders that day's run. |
 | R25 | **PDF.** Header (reports §9.3): report name, Tenant, generation time, the client money account (bank, account name, account number, currency), the run's `ranAt`, trigger and status. Then the two sides (bank balance with `balanceAt`, opening balance, Custodial cash, difference), the items in R13 order under the class headings with the R21 line fields, the class totals, and the information of R14. A `NoBankBalance` run prints that sentence and the Custodial cash only. |
@@ -567,3 +567,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-01 | [broken-trade-retry.md](broken-trade-retry.md) | A fill whose break a try reversed leaves `TradesNeedingAction` (note) |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R10 and the kinds: `AdvisoryFees` (22) |
 | 2026-12-02 | [adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md) | §9: the label of `AdvisoryFees` |
+| 2026-12-10 | [funds-under-management-report.md](funds-under-management-report.md) | R22: a second report of scope `Tenant`. Accepted, not landed |
