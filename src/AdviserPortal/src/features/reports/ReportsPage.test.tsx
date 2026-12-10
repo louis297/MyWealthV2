@@ -2565,12 +2565,14 @@ describe("ReportsPage the Custodian Reconciliation Report (D131)", () => {
 
     await runReport("Custodian Reconciliation Report");
     const form = within(generateForm());
-    expect(await options("Safekeeping account", form)).toEqual([
-      "Select a safekeeping account",
-      "USD · Simulator Custody · SK-USD",
-      "NZD · Simulator Custody · SK-NZD",
-      "EUR · Simulator Custody · SK-EUR (inactive)",
-    ]);
+    await waitFor(async () =>
+      expect(await options("Safekeeping account", form)).toEqual([
+        "Select a safekeeping account",
+        "USD · Simulator Custody · SK-USD",
+        "NZD · Simulator Custody · SK-NZD",
+        "EUR · Simulator Custody · SK-EUR (inactive)",
+      ]),
+    );
     await chooseOption("Safekeeping account", "USD · Simulator Custody · SK-USD", form);
     expect(await form.findByLabelText("Run")).toHaveTextContent("The newest run");
     fireEvent.click(form.getByRole("button", { name: "Generate now" }));
@@ -2644,11 +2646,13 @@ describe("ReportsPage the Custodian Reconciliation Report (D131)", () => {
     const { fetchMock } = serve(user(), "/reports/schedules");
 
     const form = within(await newSchedule("Custodian Reconciliation Report"));
-    expect(await options("Safekeeping account", form)).toEqual([
-      "Select a safekeeping account",
-      "USD · Simulator Custody · SK-USD",
-      "NZD · Simulator Custody · SK-NZD",
-    ]);
+    await waitFor(async () =>
+      expect(await options("Safekeeping account", form)).toEqual([
+        "Select a safekeeping account",
+        "USD · Simulator Custody · SK-USD",
+        "NZD · Simulator Custody · SK-NZD",
+      ]),
+    );
     expect(form.getByLabelText("Frequency")).toHaveTextContent("Daily");
     expect(form.getByLabelText("Time")).toHaveValue("17:30");
     expect(form.getByText("The daily reconciliation runs at 17:10 UTC. A later time prints the run of the same day.")).toBeInTheDocument();
