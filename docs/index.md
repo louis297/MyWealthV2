@@ -26,6 +26,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-10 | [Customer performance](features/customer-performance.md) | accepted | features |
 | 2026-12-10 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-10 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
+| 2026-12-10 | [Fee income report](features/fee-income-report.md) | review | features |
 | 2026-12-10 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
 | 2026-12-10 | [Net worth](features/net-worth.md) | accepted | features |
 | 2026-12-10 | [Performance report](features/performance-report.md) | accepted | features |

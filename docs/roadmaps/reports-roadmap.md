@@ -18,6 +18,7 @@ related:
   - ../features/report-batches.md
   - ../features/trade-confirmation.md
   - ../features/funds-under-management-report.md
+  - ../features/fee-income-report.md
   - ../features/performance-report.md
   - ../features/customer-performance.md
   - ../features/account-performance.md
@@ -383,7 +384,7 @@ Each step depends only on earlier steps.
 | 3 | RP3 a statement for every Customer | — | [features/report-batches.md](../features/report-batches.md) | accepted 2026-12-08, landed 2026-12-09. It narrows one line of RP3: the two tax reports take no batch yet. By P11 a batch reaches only the Customers the report is turned on for |
 | 4 | RP4 the trade confirmation | "Event-triggered executions" (adviser-portal-reports "Still open"); "Concrete event bindings" (reports §2 Out) | [features/trade-confirmation.md](../features/trade-confirmation.md) | accepted 2026-12-09, landed 2026-12-09. It refines two lines of RP4: the link from a trade to its document is an event key on the execution, not the stored parameters (§1.4), and a failed document can be made again by a TenantAdmin. By P11 a confirmation is made only for a Customer the report is turned on for |
 | 5 | RP5 funds under management and their movement | — | [features/funds-under-management-report.md](../features/funds-under-management-report.md) | accepted 2026-12-10, landed 2026-12-10. It refines one line of RP5: the read is a route of its own beside the series, `GET /net-worth/funds-under-management/movement`, and it gives amounts and no return. Its page was looked at with the rich seed at the landing; Q13 is still open |
-| 6 | RP6 fee income | — | — | not started |
+| 6 | RP6 fee income | — | [features/fee-income-report.md](../features/fee-income-report.md) | spec in review (2026-12-10). The read is a route under the fee namespace, `GET /fees/income`. A period is cut by the day each record says, and the charges are also shown by the month they are for. It prints the fees taken to date and not what is still in the trust account, which the platform does not know. Q13 is left for the day the report is looked at on a page |
 | 7 | RP7 the Custodian Reconciliation Report | — | — | not started |
 
 RP4 can run beside steps 2 and 3. RP7 can run at any point. RP5 and RP6 can change places. The candidates RP8 to RP12 get a step when one is chosen.
