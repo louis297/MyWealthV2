@@ -259,7 +259,7 @@ The same mapping, `/api{prefix}` → `{prefix}`, holds for every prefix on the a
 | `/rebalances` | GET, POST | TenantAdmin, Adviser | [rebalances.md](rebalances.md) |
 | `/migration-batches` | GET, POST, PUT | TenantAdmin | [migration-batches.md](migration-batches.md) |
 | `/in-kind-transfers` | GET, POST | TenantAdmin, Adviser | [in-kind-transfers.md](in-kind-transfers.md) |
-| `/custody-movements`, `/custodian-reconciliations` | GET, POST | TenantAdmin | [in-kind-transfers.md](in-kind-transfers.md); the form of the Custodian Reconciliation Report reads the overview and the list of runs under the same prefix ([custodian-reconciliation-report.md](custodian-reconciliation-report.md); accepted 2026-12-11, not landed); no change to the list |
+| `/custody-movements`, `/custodian-reconciliations` | GET, POST | TenantAdmin | [in-kind-transfers.md](in-kind-transfers.md); the form of the Custodian Reconciliation Report reads the overview and the list of runs under the same prefix ([custodian-reconciliation-report.md](custodian-reconciliation-report.md); accepted 2026-12-11, landed 2026-12-11); no change to the list |
 | `/adjustment-requests` | GET, POST | TenantAdmin | [adjustment-review.md](adjustment-review.md) |
 | `/period-close` | GET, POST | TenantAdmin | [period-close.md](period-close.md) |
 | `/ledger-replays` | GET (the POST is a SystemAdmin's: 403 from `webapi`) | TenantAdmin | [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md), [ledger-replay.md](ledger-replay.md) |

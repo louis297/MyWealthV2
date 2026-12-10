@@ -37,9 +37,9 @@ It is one thing: an eleventh entry in the reports catalog ([reports.md](reports.
 
 New: catalog report `custodian-reconciliation` (one row, one script); the request side, the content, the PDF and the generator of the report; a form and a schedule form on `/reports` of the Adviser Portal; the eleventh grant of the demo tenant. No table, column, route, permission, problem code, domain event, `TransactionType`, port, job, setting or queue. No change to a custodian reconciliation, to its job or to its pages. No BFF change and no simulator change.
 
-**Status is `accepted` (2026-12-11).** It is a build contract and has not landed. The twelve points of §11 were confirmed as recommended on 2026-12-11. The docs listed in §12 were changed with the acceptance, except those that change with the code.
+**Status is `accepted` (2026-12-11), landed 2026-12-11.** It is a build contract. Where the code and its tests are: §13. The twelve points of §11 were confirmed as recommended on 2026-12-11. The docs listed in §12 were changed with the acceptance, and those that change with the code when it landed.
 
-Two things the roadmap asks for were not done and are open (§11). **The report was not looked at on a page** (roadmap P9): the sections, the columns and the words of §4.4 are rules, and the widths of the columns and where a page breaks are looked at with the rich seed before the slice lands (§10). **Regulation 229T was not read again for this spec.** The roadmap's §2 has the regulator's guide on it, and the legislation site refuses an automated fetch (roadmap §11). So the report claims to meet no regulation, and says so on the page (R15).
+The report was looked at on a page with the rich seed and with a run of 200 lines before the slice landed (roadmap P9; §10), and the widths of its columns were changed by what was seen (§11 "Found while building"). The sections, the columns and the words of §4.4 are rules. **Regulation 229T was not read again for this spec.** The roadmap's §2 has the regulator's guide on it, and the legislation site refuses an automated fetch (roadmap §11). So the report claims to meet no regulation, and says so on the page (R15).
 
 ---
 
@@ -180,7 +180,7 @@ The PDF is built in code with QuestPDF, A4 landscape with margins of 30 points, 
 | R11 | **Header.** The report name; "Tenant: {name}"; "Safekeeping account: {custodianName}, {accountName}, {accountNumber}, {currency}", with " (inactive)" after it when the account is not active when the report is made; "Run: {ranAt}, by the daily run" for the trigger `Scheduled`, or "Run: {ranAt}, by {name of ranBy}" for `Manual`; "Run id: {id}", the PublicId of the run, which is the id of its page and of its route; "Status: Agreed", "Status: {breakCount} break" or "breaks", or "Status: No positions yet"; "Positions as at: {positionsAt}", left out for a run with no positions; "Generated: {time}"; and "A quantity is a number of units of an instrument. Nothing on this report is an amount of money. Times are UTC." It prints "Tenant: {name}" and not the firm details: the report is the firm's own paper (customer-statement R32). |
 | R12 | **A run that is not of the day.** When the snapshot names no run and the UTC day of `ranAt` is before the UTC day the report is generated on, a line under the header reads "No reconciliation of this account was run on {day of generation}. This is the newest run." A report with `reconciliationId` never prints it: the run was chosen. It is the one thing the generator works out, and it is what a schedule prints when the daily job did not get to the account, and what a schedule of a disabled account prints every day. |
 | R13 | **Section 1, "Summary".** Six lines, each a field of the run: "Instruments with a break" `breakCount`; "Instruments with a timing difference" `timingCount`; "Instruments that agree" `agreedCount`; "In-kind transfers sent to the custodian and not completed" `transfersInFlight`; "Trades booked and not delivered by the custodian" `fillsNotDelivered`; "Custodian feed", which is "Never read" when `feed` has neither time, "Failing since {lastFailedAt}: {failure}" when `lastFailedAt` is set and is after `lastSucceededAt` or there is none, and otherwise "Read {lastSucceededAt}". The failure is in words: `Unreachable` "Custodian not reachable"; `Timeout` "Custodian did not answer in time"; `Unauthorized` "Custodian refused the key"; `Unavailable` "Custodian unavailable"; `UnknownAccount` "The custodian does not know this account"; `BadResponse` "Custodian answer not understood"; `InvalidItem` "The custodian sent an item the platform could not store". A run with the status `NoPositions` prints, before the lines, "The custodian's positions of this account have never been read, so nothing was compared.", and sections 2 to 4 are not printed. |
-| R14 | **Sections 2, 3 and 4: "Breaks", "Timing differences", "Agreed".** Each is a table of the lines of the run with that class, in their stored order, which is by symbol (in-kind-transfers R54). Every line of the run is printed, with no limit. **Breaks** has ten columns: "Symbol" `symbol`; "Instrument", the name of `instrument`, or "Not in your catalog" when the line has none; "At the custodian" `custodianQuantity`; "On the platform" `platformQuantity`; "Difference" `difference`; "Arrived, not processed" `notProcessed`; "Trades not settled" `unsettledTrades`; "In suspense" `suspense`; "Delivered, not booked" `unbookedFills`; "Not explained" `unexplained`. **Timing differences** has the first seven: the other three are 0 on every timing line by the rule of the class. **Agreed** has the first four, under the sentence "The custodian and the platform hold the same quantity of each of these instruments." A section with no line prints "None." in place of its table. |
+| R14 | **Sections 2, 3 and 4: "Breaks", "Timing differences", "Agreed".** Each is a table of the lines of the run with that class, in their stored order, which is by symbol (in-kind-transfers R54). Every line of the run is printed, with no limit. **Breaks** has ten columns: "Symbol" `symbol`; "Instrument", the name of `instrument`, or "Not in your catalog" when the line has none; "At the custodian" `custodianQuantity`; "On the platform" `platformQuantity`; "Difference" `difference`; "Arrived, not processed" `notProcessed`; "Trades not settled" `unsettledTrades`; "In suspense" `suspense`; "Delivered, not booked" `unbookedFills`; "Not explained" `unexplained`. **Timing differences** has the first seven: the other three are 0 on every timing line by the rule of the class. **Agreed** has the first four, under the sentence "The custodian and the platform hold the same quantity of each of these instruments." A section with no line prints "None." in place of its table, and "Agreed" with no line in place of its sentence too. |
 | R15 | **Section 5, "What to know about this report".** Always, in this order. (a) "At the custodian is the position the custodian reported for this account, for the movements the platform had stored at {positionsAt}. On the platform is the quantity of each instrument quoted in {currency} on every account held on the platform, at {ranAt}. Accounts held elsewhere are not counted." For a run with no positions the first sentence of (a) is left out. (b) "Difference is the custodian's quantity less the platform's. Each column after it is the part of the difference that has that cause, and the parts add up to the difference." (c) "Arrived, not processed: movements the custodian reported that the platform had not processed yet. Trades not settled: trades booked on the platform that the custodian had not delivered yet. In suspense: movements the platform could not match, which wait for a decision. Delivered, not booked: deliveries of trades the platform could not book. Not explained: what is left." (d) "An instrument is a break when a quantity is in suspense, delivered and not booked, or not explained. With only the first two causes it is a timing difference, which clears by itself." (e) "A stored reconciliation is never changed. A break is put right by its cause, and the next reconciliation shows the result." (f) "This report is the platform's own record of one reconciliation. It is not a report under a regulation and it is not an assurance report. It does not say that the custodian's own records are right." |
 
 Sources for the sentences: in-kind-transfers R51 for (a), R52 and R53 for (b) and (c), R54 for (d), R56 for (e); roadmap P5 for (f). No sentence is a quotation.
@@ -351,7 +351,14 @@ Suggested layout; the tests are the executable form of §4.
 
 No Domain.UnitTests: no Domain type changes. No Simulator.Tests: the simulator does not change. The new functional fixtures are `[Parallelizable]`; the ones that need a custodian configure it on their host as the tests of in-kind-transfers do. The feature's partition is `Reports`. The report reads the types of `CustodianReconciliations`, whose tests sit under `InKindTransfers/`, and changes none of them, so that partition runs only if a shared type changes.
 
-Not asserted by a test: how the report looks on a page. Before the slice lands, the report of a rich-seed safekeeping account is looked at, printed and on a screen, and so is a run of about 200 lines (roadmap P9). What is found is written into §11.
+Not asserted by a test: how the report looks on a page. Before the slice landed, a throwaway test seeded the rich seed at scale 0.125, gave the fake custodian feed of the test host the seeded holdings of each demo safekeeping account as its positions, with one quantity 5 short, made "Run now" on each and the report of each; a second throwaway made the PDF of a run of 200 lines with long instrument names, 8 decimal places and every component. The PDFs were looked at on a screen:
+
+| | Rich seed, USD account | 200 lines |
+| --- | --- | --- |
+| Lines | 3: one break, two agreed | 50 breaks, 100 timing, 50 agreed |
+| Pages | 1 | 7 |
+
+What was seen is in §11 "Found while building". A section with a long table repeats its column titles on each page, and the footer stands on every page.
 
 ---
 
@@ -400,9 +407,19 @@ One glossary term is new: **Custodian reconciliation report**. It is in [glossar
 - **reports.md says "scope: `Customer` or `Book`" in three places of its §8 and §8.1** (the field table of the grant list, the scope filter of the schedules and of the executions). R4 of the same file has three scopes. It was put right with the acceptance (§12).
 - **The page was not drawn** (roadmap P9). This spec fixes sections, columns and words, and takes the layout from the Funds Under Management Report.
 
+### Found while building
+
+- **A column as wide as its longest cell left no room in the ten columns of Breaks.** The layout of the reports of the firm sizes a column by its longest cell; beside a long instrument name a symbol such as `SYM001` and a quantity broke over two lines. The PDF now gives each column its longest cell and the room between columns, and an instrument name wraps past 30 characters. A table of the shared layout may carry its own widths; the other reports do not.
+- **The title in the footer broke over two lines** in a third of the page. The middle of the footer of the shared layout is now twice as wide as each side, for every report that uses it.
+- **The line of R12 is a line in bold under the header** of the shared layout, which the other reports do not use.
+- **Section 1 is a table of two columns**, the line and its value, as section 1 of the Fee Income Report.
+- **"Agreed" with no line prints "None." and not its sentence**, since the sentence speaks of instruments listed under it.
+- **The generator reads the safekeeping account and the runs with no tenant filter and the Tenant of the execution**, as "Run now" reads the account: on the `worker` no caller sets the filter.
+- **In the functional test host the rich seed's runs have no positions.** The fake custodian feed of the host returns none, so each run of the seed is `NoPositions` and its report says so; on the `worker` the feed of the simulator is read first (§9.1). The look above gave the feed positions.
+- **The form shows the time of a run in the browser's time** (`formatInstant`, as the run pages), and the PDF in UTC (R10).
+
 Still open, not this slice:
 
-- The report looked at on a page (§10)
 - Regulation 229T read from the primary source, and what a firm's daily record of a reconciliation must hold
 - The four differences of the Bank Reconciliation Report above, and the six labels of its PDF
 - A notification when a run has a break, or when the daily job did not run
@@ -415,7 +432,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-11), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-11), except the rows marked "with the code", which changed when it landed (2026-12-11). Each changed rule says that it is accepted and landed.
 
 | Doc | Change |
 | --- | --- |
@@ -442,14 +459,12 @@ Each doc was changed in place when this spec was accepted (2026-12-11), except t
 
 ---
 
-## 13. Suggested commits
+## 13. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. The catalog row and the grants (R1, R20).
-2. `CustodianReconciliationBinder` and the request: the parameters, the scope, an account with no run, access and the cross-tenant isolation (R2–R4, R7).
-3. The content: the header, the line of a run that is not of the day, sections 1 to 5 (R10–R15).
-4. The PDF and the generation: which run, what is read, a run with no positions, no run at the job (R6–R9).
-5. The schedule: the binder, the schedule side, the run and the failed run (R5, R7).
-6. The Adviser Portal: the form, the schedule form and the rows (R16–R18).
-7. Landing: the PDF looked at on a page (§10); this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.
+| Part | Code | Tests |
+| --- | --- | --- |
+| Catalog row and grants (R1, R20) | `database/schema/0081_custodian_reconciliation_report.sql`; `src/Infrastructure/Data/DemoCatalog.cs` | integration `AppliedSchema/ReportsSchemaTests.cs`, `TestSeedReportsTests.cs`, `DemoTenantSeedTests.cs`; functional `Reports/GetReportCatalogTests.cs`, `GetTenantReportsTests.cs`, `RevokeTenantReportTests.cs` |
+| Binder, request and schedule (R2–R5, R7) | `src/Application/Reports/CustodianReconciliation/CustodianReconciliationBinder.cs`, `CustodianReconciliationReportRequests.cs` | unit `tests/Application.UnitTests/Reports/CustodianReconciliation/CustodianReconciliationBinderTests.cs`; functional `Reports/CustodianReconciliation/RequestCustodianReconciliationReportTests.cs`, `ScheduleCustodianReconciliationReportTests.cs` (with `CustodianReportHttp.cs`) |
+| Content (R10–R15) | `CustodianReconciliationReport.cs`, `CustodianReconciliationContent.cs` | unit `CustodianReconciliationReportTests.cs` (with `CustodianReportFixture.cs`) |
+| PDF and generation (R6–R9) | `CustodianReconciliationPdf.cs`, `CustodianReconciliationReportGenerator.cs`; `src/Application/CustodianReconciliations/CustodianReconciliationReads.cs` (the read, unchanged); `src/Application/Reports/CustomerPerformance/CustomerPerformancePdf.cs` (the shared layout) | unit `CustodianReconciliationPdfTests.cs`; functional `Reports/CustodianReconciliation/GenerateCustodianReconciliationReportTests.cs` |
+| Adviser Portal (R16–R18) | `src/AdviserPortal/src/features/reports/CustodianReconciliationGenerate.tsx`, `ReportsPage.tsx`, `ReportSchedules.tsx`, `ReportHistory.tsx` | `src/features/reports/ReportsPage.test.tsx` (D131) |
