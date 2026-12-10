@@ -93,7 +93,7 @@ public class FeeIncome(
     {
         ArgumentNullException.ThrowIfNull(tenant);
         ArgumentNullException.ThrowIfNull(accounts);
-        _ = (foldedDays, byAdviser);
+        _ = byAdviser;
         var tenantId = tenant.Id;
         var (first, last) = (from, to);
         var opening = from.AddDays(-1);
@@ -101,16 +101,29 @@ public class FeeIncome(
         var scope = await ScopeAsync(accounts, cancellationToken);
         var entries = new List<Entry>();
 
-        // R4, R5: the accrual rows of the days of the period.
+        // R10: the fold of each day from the opening day, whose lines value every amount.
+        var range = await foldedDays.ReadAsync(tenant, accounts, opening, to, cancellationToken);
+        var reporting = range.ReportingCurrency;
+
+        // R4, R5: the accrual rows of the days of the period; those of the reporting currency added up by the database,
+        // those of another currency read day by day, to be valued at the line of their day.
+        var rows = db.AdvisoryFeeAccruals.IgnoreQueryFilters().Where(row => row.TenantId == tenantId && row.Date >= first && row.Date <= last);
         var accruals = await (
-                from row in db.AdvisoryFeeAccruals.IgnoreQueryFilters()
+                from row in rows
                 join account in accounts on row.AccountId equals account.Id
-                where row.TenantId == tenantId && row.Date >= first && row.Date <= last
+                where account.Currency == reporting
                 group row by row.AccountId
                 into grouped
                 select new { AccountId = grouped.Key, Amount = grouped.Sum(row => row.Amount) })
             .ToListAsync(cancellationToken);
-        entries.AddRange(accruals.Select(row => new Entry(row.AccountId, from, Figure.Accrued, row.Amount)));
+        entries.AddRange(accruals.Select(row => new Entry(row.AccountId, last, Figure.Accrued, row.Amount)));
+        var accrualDays = await (
+                from row in rows
+                join account in accounts on row.AccountId equals account.Id
+                where account.Currency != reporting
+                select new { row.AccountId, row.Date, row.Amount })
+            .ToListAsync(cancellationToken);
+        entries.AddRange(accrualDays.Select(row => new Entry(row.AccountId, row.Date, Figure.Accrued, row.Amount)));
 
         // R6, R8: the charges billed, collected or waived since the opening day or still unpaid at it, with their
         // collections.
@@ -178,14 +191,26 @@ public class FeeIncome(
             }
         }
 
-        FeeIncomeAmounts zero = new(0m, 0m, 0m, 0m, 0m, 0m, 0m, 0m);
+        // R10: each amount at the line of its own day, an accrual row with 8 decimals.
+        var valued = entries
+            .Select(entry => entry with
+            {
+                Value = entry.Amount == 0m
+                    ? 0m
+                    : FxFold.ValueOf(
+                        entry.Amount,
+                        range.LineOn(entry.Day, scope[entry.AccountId].Currency),
+                        entry.Figure == Figure.Accrued ? AccruedDecimalPlaces : range.DecimalPlaces)
+            })
+            .ToList();
+
         return new FeeIncomeRead(
-            tenant.ReportingCurrency.Trim(),
+            reporting,
             from,
             to,
             to.DayNumber - from.DayNumber + 1,
-            zero,
-            Currencies(scope, entries),
+            Amounts(valued),
+            Currencies(scope, valued, range, opening, to),
             [],
             [],
             [],
@@ -193,8 +218,44 @@ public class FeeIncome(
             0);
     }
 
-    /// <summary>R12: one entry per currency with a figure other than 0, sorted by code, each in that currency.</summary>
-    private static IReadOnlyList<FeeIncomeCurrency> Currencies(IReadOnlyDictionary<int, ScopeAccount> scope, IReadOnlyList<Entry> entries) =>
+    /// <summary>The decimal places of an accrued amount and of its value (advisory-fee-accrual R16; R10).</summary>
+    private const int AccruedDecimalPlaces = 8;
+
+    /// <summary>R11: the sum of the values of each figure; none when one of them has no value.</summary>
+    private static FeeIncomeAmounts Amounts(IReadOnlyList<Entry> entries)
+    {
+        decimal? Sum(Figure figure)
+        {
+            var sum = 0m;
+            foreach (var entry in entries.Where(entry => entry.Figure == figure))
+            {
+                if (entry.Value is not { } value)
+                {
+                    return null;
+                }
+
+                sum += value;
+            }
+
+            return sum;
+        }
+
+        var (collected, tradeFees) = (Sum(Figure.Collected), Sum(Figure.TradeFee));
+        return new FeeIncomeAmounts(
+            Sum(Figure.Accrued),
+            Sum(Figure.UnpaidAtStart),
+            Sum(Figure.Billed),
+            collected,
+            Sum(Figure.Waived),
+            Sum(Figure.UnpaidAtEnd),
+            tradeFees,
+            collected + tradeFees);
+    }
+
+    /// <summary>R12: one entry per currency with a figure other than 0, sorted by code, each in that currency, with its
+    /// line in the fold of the opening day and of the last day.</summary>
+    private static IReadOnlyList<FeeIncomeCurrency> Currencies(
+        IReadOnlyDictionary<int, ScopeAccount> scope, IReadOnlyList<Entry> entries, FoldedDayRange range, DateOnly opening, DateOnly to) =>
         entries
             .GroupBy(entry => scope[entry.AccountId].Currency)
             .Select(group =>
@@ -217,14 +278,21 @@ public class FeeIncome(
                         0m,
                         0m,
                         0m,
-                        new FeeIncomeRate(FoldLineStatus.Folded, null),
-                        new FeeIncomeRate(FoldLineStatus.Folded, null))
+                        RateOn(range, opening, group.Key),
+                        RateOn(range, to, group.Key))
                 };
             })
             .Where(row => row.Any)
             .Select(row => row.Row)
             .OrderBy(row => row.Currency, StringComparer.Ordinal)
             .ToList();
+
+    /// <summary>R12: the line of the currency in the fold of the day, without its total.</summary>
+    private static FeeIncomeRate RateOn(FoldedDayRange range, DateOnly day, string currency)
+    {
+        var line = range.LineOn(day, currency);
+        return new FeeIncomeRate(line.Status, line.Fx);
+    }
 
     /// <summary>R2: the accounts of the scope with their currency, their Customer and their Adviser.</summary>
     private async Task<IReadOnlyDictionary<int, ScopeAccount>> ScopeAsync(IQueryable<Account> accounts, CancellationToken cancellationToken)
@@ -261,7 +329,11 @@ public class FeeIncome(
     }
 
     /// <summary>One amount of a figure on one account, in the account's currency, on the day it counts (R4).</summary>
-    private sealed record Entry(int AccountId, DateOnly Day, Figure Figure, decimal Amount);
+    private sealed record Entry(int AccountId, DateOnly Day, Figure Figure, decimal Amount)
+    {
+        /// <summary>R10: the amount in the reporting currency; none when it has no value.</summary>
+        public decimal? Value { get; init; }
+    }
 
     private sealed record ScopeAccount(
         Account Account, string Currency, Guid CustomerId, string CustomerName, Guid? AdviserId, string? AdviserName);
