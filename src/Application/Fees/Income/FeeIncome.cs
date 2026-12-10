@@ -93,7 +93,6 @@ public class FeeIncome(
     {
         ArgumentNullException.ThrowIfNull(tenant);
         ArgumentNullException.ThrowIfNull(accounts);
-        _ = byAdviser;
         var tenantId = tenant.Id;
         var (first, last) = (from, to);
         var opening = from.AddDays(-1);
@@ -204,6 +203,7 @@ public class FeeIncome(
             })
             .ToList();
 
+        var customers = ByCustomer(scope, valued);
         return new FeeIncomeRead(
             reporting,
             from,
@@ -211,8 +211,8 @@ public class FeeIncome(
             to.DayNumber - from.DayNumber + 1,
             Amounts(valued),
             Currencies(scope, valued, range, opening, to),
-            [],
-            [],
+            byAdviser ? ByAdviser(scope, valued, customers) : [],
+            customers,
             [],
             0,
             0);
@@ -286,6 +286,43 @@ public class FeeIncome(
             .Select(row => row.Row)
             .OrderBy(row => row.Currency, StringComparer.Ordinal)
             .ToList();
+
+    /// <summary>R15: one entry per Customer whose accounts have a figure other than 0, sorted by name, then id.</summary>
+    private static IReadOnlyList<FeeIncomeCustomer> ByCustomer(IReadOnlyDictionary<int, ScopeAccount> scope, IReadOnlyList<Entry> entries) =>
+        entries
+            .GroupBy(entry => scope[entry.AccountId].CustomerId)
+            .Where(group => group.Any(entry => entry.Amount != 0m))
+            .Select(group =>
+            {
+                var account = scope[group.First().AccountId];
+                return new FeeIncomeCustomer(account.CustomerId, account.CustomerName, account.AdviserId, Amounts(group.ToList()));
+            })
+            .OrderBy(customer => customer.Name, StringComparer.Ordinal)
+            .ThenBy(customer => customer.CustomerId)
+            .ToList();
+
+    /// <summary>R13, R14: one entry per Adviser of now with a Customer in <paramref name="customers"/>, sorted by name,
+    /// then id, with the amounts of the accounts of those Customers.</summary>
+    private static IReadOnlyList<FeeIncomeAdviser> ByAdviser(
+        IReadOnlyDictionary<int, ScopeAccount> scope, IReadOnlyList<Entry> entries, IReadOnlyList<FeeIncomeCustomer> customers)
+    {
+        var names = scope.Values
+            .Where(account => account.AdviserId is not null)
+            .GroupBy(account => account.AdviserId!.Value)
+            .ToDictionary(group => group.Key, group => group.First().AdviserName!);
+        return customers
+            .Where(customer => customer.AdviserId is not null)
+            .GroupBy(customer => customer.AdviserId!.Value)
+            .Select(group =>
+            {
+                var theirs = group.Select(customer => customer.CustomerId).ToHashSet();
+                var amounts = Amounts(entries.Where(entry => theirs.Contains(scope[entry.AccountId].CustomerId)).ToList());
+                return new FeeIncomeAdviser(group.Key, names[group.Key], group.Count(), amounts);
+            })
+            .OrderBy(adviser => adviser.Name, StringComparer.Ordinal)
+            .ThenBy(adviser => adviser.AdviserId)
+            .ToList();
+    }
 
     /// <summary>R12: the line of the currency in the fold of the day, without its total.</summary>
     private static FeeIncomeRate RateOn(FoldedDayRange range, DateOnly day, string currency)
