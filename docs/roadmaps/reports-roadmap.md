@@ -3,7 +3,7 @@ title: Reports roadmap
 status: note
 language: en
 created: 2026-12-08
-updated: 2026-12-10
+updated: 2026-12-11
 related:
   - ../future-plans.md
   - ../function-plan.md
@@ -19,6 +19,7 @@ related:
   - ../features/trade-confirmation.md
   - ../features/funds-under-management-report.md
   - ../features/fee-income-report.md
+  - ../features/custodian-reconciliation-report.md
   - ../features/performance-report.md
   - ../features/customer-performance.md
   - ../features/account-performance.md
@@ -387,7 +388,7 @@ Each step depends only on earlier steps.
 | 4 | RP4 the trade confirmation | "Event-triggered executions" (adviser-portal-reports "Still open"); "Concrete event bindings" (reports §2 Out) | [features/trade-confirmation.md](../features/trade-confirmation.md) | accepted 2026-12-09, landed 2026-12-09. It refines two lines of RP4: the link from a trade to its document is an event key on the execution, not the stored parameters (§1.4), and a failed document can be made again by a TenantAdmin. By P11 a confirmation is made only for a Customer the report is turned on for |
 | 5 | RP5 funds under management and their movement | — | [features/funds-under-management-report.md](../features/funds-under-management-report.md) | accepted 2026-12-10, landed 2026-12-10. It refines one line of RP5: the read is a route of its own beside the series, `GET /net-worth/funds-under-management/movement`, and it gives amounts and no return. Its page was looked at with the rich seed at the landing; Q13 is still open |
 | 6 | RP6 fee income | — | [features/fee-income-report.md](../features/fee-income-report.md) | accepted 2026-12-10, landed 2026-12-10. It refines two lines of RP6: a period is cut by the day each record says, with the charges also shown by the month they are for, and the report prints the fees taken to date and not what is still in the trust account, which the platform does not know. The read is a route under the fee namespace, `GET /fees/income`. Its page was looked at with the rich seed at the landing; Q13 is still open |
-| 7 | RP7 the Custodian Reconciliation Report | — | — | not started |
+| 7 | RP7 the Custodian Reconciliation Report | "A PDF report" (in-kind-transfers "Still open") | [features/custodian-reconciliation-report.md](../features/custodian-reconciliation-report.md) | spec in review (2026-12-11). One report per reconciliation, not one of both. It prints the named run or the newest, and a schedule after the daily run of 17:10 UTC files a run each day; a report whose run is not of its day says so. Every line is printed, the agreed ones too. Regulation 229T was not read again, so it claims none |
 
 RP4 can run beside steps 2 and 3. RP7 can run at any point. RP5 and RP6 can change places. The candidates RP8 to RP12 get a step when one is chosen.
 

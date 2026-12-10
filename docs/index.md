@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2026-12-10
+updated: 2026-12-11
 ---
 
 # Docs index
@@ -14,6 +14,11 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-11 | [Custodian reconciliation report](features/custodian-reconciliation-report.md) | review | features |
+| 2026-12-11 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-11 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-11 | [Documentation](README.md) | draft | . |
+| 2026-12-11 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-10 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-10 | [API design](api-design.md) | accepted | . |
 | 2026-12-10 | [Database design](database-design.md) | draft | . |
@@ -32,7 +37,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-10 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
 | 2026-12-10 | [Net worth](features/net-worth.md) | accepted | features |
 | 2026-12-10 | [Performance report](features/performance-report.md) | accepted | features |
-| 2026-12-10 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-10 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
 | 2026-12-10 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-10 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
@@ -41,10 +45,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-10 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-10 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-10 | [Future plans](future-plans.md) | note | . |
-| 2026-12-10 | [Glossary](glossary.md) | accepted | . |
-| 2026-12-10 | [Documentation](README.md) | draft | . |
 | 2026-12-10 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
-| 2026-12-10 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-09 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-09 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-09 | [Architecture](architecture.md) | draft | . |
