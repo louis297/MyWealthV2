@@ -1,4 +1,6 @@
 using MyWealthV2.Application.Fees.Income;
+using MyWealthV2.Application.FunctionalTests.NetWorth;
+using MyWealthV2.Domain.Valuations;
 using static MyWealthV2.Application.FunctionalTests.Fees.FeeIncomeDb;
 using static MyWealthV2.Application.FunctionalTests.Fees.FeeIncomeWorld;
 using static MyWealthV2.Application.FunctionalTests.Performance.CustomerPerformanceDb;
@@ -29,6 +31,55 @@ public class FeeIncomeTests : TestBase
         (usd.Accrued, usd.UnpaidAtStart, usd.Billed, usd.Collected, usd.Waived, usd.UnpaidAtEnd, usd.TradeFees, usd.Taken)
             .ShouldBe((184.00m, 0.00m, 164.00m, 164.00m, 0.00m, 0.00m, 12.50m, 176.50m));
         (read.ReportingCurrency, read.From, read.To, read.DayCount).ShouldBe(("NZD", From, To, 92));
+    }
+
+    /// <summary>R10, R11: the firm in NZD, each amount at the rate of its own day and an unpaid one at the rate of its
+    /// end; the lines do not add up across two currencies.</summary>
+    [Test]
+    public async Task TheAmountsOfTheFirm_AreValuedAtTheRateOfTheirOwnDay()
+    {
+        var world = await FeeIncomeWorld.CreateAsync();
+
+        var read = await ReadAsync(world.Tenant.Id, From, To);
+
+        read.Amounts.ShouldBe(new FeeIncomeAmounts(1_688.50m, 50.00m, 1_555.56m, 1_456.31m, 50.00m, 100.00m, 76.25m, 1_532.56m));
+        (read.Amounts.UnpaidAtStart + read.Amounts.Billed - read.Amounts.Collected - read.Amounts.Waived).ShouldBe(99.25m);
+    }
+
+    /// <summary>R12: the line of each currency in the fold of the opening day and of the last day.</summary>
+    [Test]
+    public async Task EachCurrency_HasItsRateAtEachEnd()
+    {
+        var world = await FeeIncomeWorld.CreateAsync();
+
+        var read = await ReadAsync(world.Tenant.Id, From, To);
+
+        var nzd = Currency(read, "NZD");
+        (nzd.StartRate, nzd.EndRate).ShouldBe((new FeeIncomeRate(FoldLineStatus.Folded, null), new FeeIncomeRate(FoldLineStatus.Folded, null)));
+        var usd = Currency(read, "USD");
+        usd.StartRate.ShouldBe(new FeeIncomeRate(FoldLineStatus.Folded, new StoredRate(1.6500m, D(6, 30), "Frankfurter")));
+        usd.EndRate.ShouldBe(new FeeIncomeRate(FoldLineStatus.Folded, new StoredRate(1.6800m, D(9, 30), "Frankfurter")));
+    }
+
+    /// <summary>R11, §5: collected, the trade fees and taken are the advisory fees, the trade fees and the fees of the
+    /// movement of funds under management, for the firm and for each Adviser's Customers.</summary>
+    [Test]
+    public async Task CollectedAndTradeFees_AreTheFeesOfTheMovementOfFundsUnderManagement()
+    {
+        var world = await FeeIncomeWorld.CreateAsync();
+
+        foreach (var (from, to) in new[] { (From, To), (D(8, 1), D(8, 31)) })
+        {
+            var read = await ReadAsync(world.Tenant.Id, from, to);
+            var movement = await MovementWorld.ReadAsync(world.Tenant.Id, from, to);
+            (read.Amounts.Collected, read.Amounts.TradeFees, read.Amounts.Taken)
+                .ShouldBe((movement.Amounts.AdvisoryFees, movement.Amounts.TradeFees, movement.Amounts.Fees));
+
+            var ann = await ReadAsync(world.Tenant.Id, from, to, world.Ann.Id);
+            var annMovement = await MovementWorld.ReadAsync(world.Tenant.Id, from, to, world.Ann.Id);
+            (ann.Amounts.Collected, ann.Amounts.TradeFees, ann.Amounts.Taken)
+                .ShouldBe((annMovement.Amounts.AdvisoryFees, annMovement.Amounts.TradeFees, annMovement.Amounts.Fees));
+        }
     }
 
     /// <summary>R9: unpaid at the start, plus billed, less collected and waived, is unpaid at the end, in every currency
