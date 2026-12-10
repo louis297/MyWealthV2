@@ -8,7 +8,7 @@ namespace MyWealthV2.Infrastructure.IntegrationTests.AppliedSchema;
 public class ReportsSchemaTests
 {
     [Test]
-    public async Task Apply_SeedsTenReportsAndNoTenantGrants()
+    public async Task Apply_SeedsElevenReportsAndNoTenantGrants()
     {
         var rows = await QueryReports();
 
@@ -26,6 +26,14 @@ public class ReportsSchemaTests
                 "bank-reconciliation",
                 "Bank reconciliation",
                 "A stored bank reconciliation of one client money account: the bank balance, the Custodial cash and the items between them.",
+                "Tenant",
+                """["manual","scheduled"]""",
+                true),
+            (
+                Guid.Parse("8b2e6d47-4f9a-4c13-a8e5-7d0c2f6a1ebb"),
+                "custodian-reconciliation",
+                "Custodian Reconciliation Report",
+                "One stored custodian reconciliation of a safekeeping account: the custodian's position and the platform's quantity in each instrument, and what explains each difference.",
                 "Tenant",
                 """["manual","scheduled"]""",
                 true),
@@ -125,6 +133,19 @@ public class ReportsSchemaTests
         await db.Database.ExecuteSqlRawAsync(insert);
 
         (await db.Reports.CountAsync(row => row.Code == "customer-trade-confirmation")).ShouldBe(1);
+    }
+
+    // Custodian-reconciliation-report R1, §6: script 0081 inserts the row only when no row has the code.
+    [Test]
+    public async Task CustodianReconciliationReportScript_RunAgain_LeavesOneRow()
+    {
+        var path = Path.Combine(ScratchSchemaDatabase.SchemaDirectory(), "0081_custodian_reconciliation_report.sql");
+        File.Exists(path).ShouldBeTrue();
+        await using var db = OpenDb();
+
+        await db.Database.ExecuteSqlRawAsync(await File.ReadAllTextAsync(path));
+
+        (await db.Reports.CountAsync(row => row.Code == "custodian-reconciliation")).ShouldBe(1);
     }
 
     // Fee-income-report R22: script 0080 inserts the row only when no row has the code.
