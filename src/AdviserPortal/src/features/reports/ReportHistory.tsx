@@ -9,6 +9,7 @@ import {
   useGetReportsQuery,
   type ReportScope,
 } from "@/features/reports/reportsApi";
+import { CustodianReportParameters, namesSafekeepingAccount } from "@/features/reports/CustodianReconciliationGenerate";
 import { downloadExecution } from "@/features/reports/reportDownload";
 import { hasFirmReport, runsByPerson } from "@/features/reports/reportCatalog";
 import { parametersSummary, reportExecutionStatusTone, reportFor } from "@/features/reports/reportLabels";
@@ -112,7 +113,13 @@ export function ReportHistory({
                     </TableCell>
                     <TableCell>{item.triggerKind}</TableCell>
                     <TableCell>{item.created.slice(0, 10)}</TableCell>
-                    <TableCell>{parametersSummary(item.parameters) ?? ""}</TableCell>
+                    <TableCell>
+                      {namesSafekeepingAccount(item.parameters) ? (
+                        <CustodianReportParameters parameters={item.parameters} />
+                      ) : (
+                        (parametersSummary(item.parameters) ?? "")
+                      )}
+                    </TableCell>
                     <TableCell>{item.asOf ? formatInstant(item.asOf) : ""}</TableCell>
                     <TableCell className="text-right">
                       {item.status === "Succeeded" ? (

@@ -35,10 +35,12 @@ public static class DemoCatalog
 
     public const string FeeIncomeReportCode = "fee-income";
 
+    public const string CustodianReconciliationReportCode = "custodian-reconciliation";
+
     public static IReadOnlyList<string> ReportCodes { get; } =
         [CustomerTransactionsReportCode, AdviserBalancesReportCode, BankReconciliationReportCode, CustomerFifReportCode, CustomerIncomeSummaryReportCode,
             CustomerPerformanceReportCode, CustomerStatementReportCode, CustomerTradeConfirmationReportCode, FundsUnderManagementReportCode,
-            FeeIncomeReportCode];
+            FeeIncomeReportCode, CustodianReconciliationReportCode];
 
     /// <summary>Customer-statement R37: the firm details of the demo tenant. No name, so the Tenant's name is printed.</summary>
     public static FirmDetails FirmDetails { get; } = FirmDetails.Create(

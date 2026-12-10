@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-02
-last_updated: 2026-12-10
+last_updated: 2026-12-11
 related:
   - trade-confirmation.md
   - ../glossary.md
@@ -204,7 +204,7 @@ What the data is for: the page each part fills. Pages not listed are forms, whic
 | Migration batches | Draft, submitted, cancelled. The submitted batch fills a new, empty Custodial account with holdings only: a batch fills empty accounts only, and its cash would need matching bank receipts first |
 | Corporate actions | Manual: announced, cancelled. From the simulator: announced, effective, cancelled (R27) |
 | Bank receipts, Bank reconciliation | Unmatched lines, a duplicate, a recall, charges and interest (R27); one reconciliation run per client money account |
-| Custody movements, Custodian reconciliation | Unmatched movements (R27); one reconciliation run per safekeeping account |
+| Custody movements, Custodian reconciliation | Unmatched movements (R27); one reconciliation run per safekeeping account. The Custodian Reconciliation Report of a demo safekeeping account, asked for by a TenantAdmin, prints its newest run; a run made after the unmatched movements were read has their quantities in suspense, under "Breaks". The seed stores no schedule of it ([custodian-reconciliation-report.md](custodian-reconciliation-report.md) R20, §9.1; accepted 2026-12-11, landed 2026-12-11) |
 | Interest rates, Interest runs; Fees, Advisory fee runs | Past schedules (R21); one manual run of each kind that stores the past days (R30), then the worker's daily runs |
 | Account closure | A new, empty Custodial account closed with `RequestAccountClosure`, so a closure run exists; the other Custodial accounts hold open requests and rebalances |
 | Period close, Ledger check, Ledger replay records | A closed period (R26), a clean ledger check (R23), replay records (R18) |
@@ -274,3 +274,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-09 | [trade-confirmation.md](trade-confirmation.md) | R31: a second automatic report, `customer-trade-confirmation`, for the same Customer. Accepted, not landed; §9 and §10 change with the code |
 | 2026-12-10 | [funds-under-management-report.md](funds-under-management-report.md) | §9: what the Funds Under Management Report shows of the seed; no seed change and no schedule. Accepted, not landed |
 | 2026-12-10 | [fee-income-report.md](fee-income-report.md) | §9: what the Fee Income Report shows of the seed; no seed change and no schedule. Accepted, not landed |
+| 2026-12-11 | [custodian-reconciliation-report.md](custodian-reconciliation-report.md) | §9: what the Custodian Reconciliation Report shows of the seed; no seed change and no schedule. Accepted, not landed |

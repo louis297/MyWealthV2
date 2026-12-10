@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-08
-last_updated: 2026-12-10
+last_updated: 2026-12-11
 related:
   - ../roadmaps/reports-roadmap.md
   - ../roadmaps/performance-roadmap.md
@@ -180,7 +180,7 @@ A Customer Transactions Report with the same period and the cron of the first ro
 | R13 | **Performance Report, the catalog.** `customer-performance` allows `manual` and `scheduled`. The script of §6 adds `"scheduled"`. The report gets a schedule side, so `POST /reports/schedules` for it is no longer a 404 (this changes performance-report R8). It stays one Customer per schedule, and it has no event trigger. |
 | R14 | **Performance Report, the schedule.** A schedule takes `customerId` and `period`, both required. No `period` → 400 `errors.period`, `period is required.` `from` or `to` on a schedule → 400 `errors.period`, `A schedule of this report takes period, not from and to.` After the scope check of reports R8, so that a caller who may not read the Customer gets 404 and learns nothing, a Customer with no Custodial account → 400 `errors.customerId`, with the message of performance-report R11 (`A performance report is made for a customer with an account held on the platform.`). A Customer whose accounts are not valued yet is accepted: the first run after the accounts are valued makes the first report. A request by hand is unchanged: `from` and `to`, optional (performance-report R9). |
 | R15 | **Adviser Balances Report, the schedule.** A schedule may send `period` beside `adviserId` and `includeClosedAccounts`. Each run is then the report of the end of the last day of the period, the report with `date` of valuation-history R16–R19. `period` with `includeClosedAccounts` `true` → 400 `errors.includeClosedAccounts`, with the message of valuation-history R16. `date` on a schedule stays refused: 400 `errors.date`, `A schedule names no date. Send period for the balances at the end of a period.` (this changes the message of valuation-history R20). A schedule without `period` reports the balances at the time it runs, as today. |
-| R16 | **The other reports.** `bank-reconciliation`, `customer-fif` and `customer-income-summary` do not know `period`: it is an unknown field (400 `errors.parameters`, `unknown field.`), as today. A later report that covers a period takes `period` by the rules of §4.2, §4.3 and §4.5, in its own spec. The first is the Customer statement ([customer-statement.md](customer-statement.md) R8, landed 2026-12-08). The second is the Funds Under Management Report, a Tenant-scoped report whose schedule takes `period` alone ([funds-under-management-report.md](funds-under-management-report.md) R26; accepted 2026-12-10, landed 2026-12-10). The third is the Fee Income Report, a Tenant-scoped report whose schedule takes `period` alone ([fee-income-report.md](fee-income-report.md) R26; accepted 2026-12-10, landed 2026-12-10). |
+| R16 | **The other reports.** `bank-reconciliation`, `customer-fif` and `customer-income-summary` do not know `period`, as today. On `customer-fif` and `customer-income-summary` it is an unknown field (400 `errors.parameters`, `unknown field.`). The binder of `bank-reconciliation` answers every field it does not know with 400 `errors.parameters`, `parameters are not valid.`, and `period` too. A later report that covers a period takes `period` by the rules of §4.2, §4.3 and §4.5, in its own spec. The first is the Customer statement ([customer-statement.md](customer-statement.md) R8, landed 2026-12-08). The second is the Funds Under Management Report, a Tenant-scoped report whose schedule takes `period` alone ([funds-under-management-report.md](funds-under-management-report.md) R26; accepted 2026-12-10, landed 2026-12-10). The third is the Fee Income Report, a Tenant-scoped report whose schedule takes `period` alone ([fee-income-report.md](fee-income-report.md) R26; accepted 2026-12-10, landed 2026-12-10). The Custodian Reconciliation Report is a report of a run and not of a period: `custodian-reconciliation` does not know `period` either, and answers as `bank-reconciliation` does: 400 `errors.parameters`, `parameters are not valid.` ([custodian-reconciliation-report.md](custodian-reconciliation-report.md) R3, R5; accepted 2026-12-11, landed 2026-12-11). |
 
 ### 4.5 The run
 
@@ -357,7 +357,8 @@ The execution that the first schedule makes on 2027-01-03, as an item of `GET /r
 | `customer-performance` schedule: a Customer with no Custodial account | 400 `errors.customerId`, `A performance report is made for a customer with an account held on the platform.` |
 | `adviser-balances` schedule: `period` with `includeClosedAccounts` `true` | 400 `errors.includeClosedAccounts`, `A report for a past date includes every account that held cash or holdings on that day.` |
 | `adviser-balances` schedule: `date` | 400 `errors.date`, `A schedule names no date. Send period for the balances at the end of a period.` |
-| `period` on a schedule of another report | 400 `errors.parameters`, `unknown field.` (unchanged) |
+| `period` on a schedule of `customer-fif` or `customer-income-summary` | 400 `errors.parameters`, `unknown field.` (unchanged) |
+| `period` on a schedule of `bank-reconciliation` or `custodian-reconciliation` | 400 `errors.parameters`, `parameters are not valid.` (unchanged for `bank-reconciliation`) |
 | A Customer of another Tenant, or one the Adviser is not assigned to | 404 (unchanged) |
 | A Customer on a schedule verb | 403 (unchanged) |
 
@@ -523,3 +524,5 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-12-08 | [report-batches.md](report-batches.md) | R24: the failure kind. §2 Out and "Still open": one instruction for every Customer is the report batch; a refusal is shown on a batch item. Accepted, not landed |
 | 2026-12-10 | [funds-under-management-report.md](funds-under-management-report.md) | R16: the Funds Under Management Report takes a schedule period. Accepted, not landed |
 | 2026-12-10 | [fee-income-report.md](fee-income-report.md) | R16: the Fee Income Report takes a schedule period. Accepted, not landed |
+| 2026-12-11 | [custodian-reconciliation-report.md](custodian-reconciliation-report.md) | R16: the Custodian Reconciliation Report takes no schedule period. Accepted, not landed |
+| 2026-12-11 | — | R16, §8.2: `period` on the Bank Reconciliation Report is refused with `parameters are not valid.`, the message its binder gives; the text said `unknown field.` (custodian-reconciliation-report §11 "Found while writing") |

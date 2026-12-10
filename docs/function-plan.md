@@ -102,7 +102,7 @@ Where work stands (2026-12-08): everything in this table has landed. Nothing is 
 | Ledger: custody modes | Every Account is `External` or `Custodial` | §5 item 9 |
 | Ledger: Custodial flows | Deposits, withdrawals, bank reconciliation, account closure, interest, corporate actions, orders and settlement, rebalance through orders, migration, in-kind transfers, dividends; the simulator of the outside parties | §5 item 10 |
 | Ledger: replay and period close | The ledger check and replay, backdated entries, reverse in any order, the cost on a past day, period close | §5 item 11 |
-| Reports | The `worker`, the report catalog, ten catalog reports, the FX rate and instrument price caches | §6 |
+| Reports | The `worker`, the report catalog, eleven catalog reports, the FX rate and instrument price caches | §6 |
 | Business domain | Trade fees, income events and their tax, historical valuation, the advisory fee, performance, the FIF tax report | §8 |
 | Adviser Portal | The pages of TenantAdmin and Adviser for everything above, and the interface redesign ([adviser-portal-interface-roadmap.md](roadmaps/adviser-portal-interface-roadmap.md)) | [adviser-portal/](adviser-portal/README.md) |
 | Customer Portal | A Customer's own accounts, net worth, value on a day, withdrawals, reports, advisory fees and performance, all read-only except a report request | [customer-portal/](customer-portal/README.md) |
@@ -209,10 +209,11 @@ Do not invent tables from this document; read the spec.
 - A Customer-scoped report that takes a batch (the Customer Statement and the Performance Report) can be made for every Customer it is turned on for, by hand or by a schedule for every Customer: a report batch, one execution per Customer, which a TenantAdmin reads and retries ([features/report-batches.md](features/report-batches.md)). Every report is off for every Customer until a TenantAdmin turns it on.
 - A report can be of the firm about itself: the Funds Under Management Report prints the movement of funds under management of the whole Tenant over a period, a read with its own route, `GET /net-worth/funds-under-management/movement`, for whoever may read the series of funds under management ([features/funds-under-management-report.md](features/funds-under-management-report.md)).
 - The Fee Income Report is the second: it prints the fee income of the whole Tenant over a period, a read with its own route, `GET /fees/income`, for whoever holds `fees.read`; every figure is a sum of records the platform keeps, counted on the day the record says ([features/fee-income-report.md](features/fee-income-report.md)).
+- The Custodian Reconciliation Report is the third: it prints one stored custodian reconciliation of one safekeeping account, the run a TenantAdmin names or the newest one, by hand or by a schedule after the daily run; it starts no run and prints the run as its route gives it ([features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md)).
 - A report can be made by an event: a domain event goes through the outbox to a handler on the `worker`, which stores an execution with an event key, so each document is made once. The first is the Trade Confirmation ([features/trade-confirmation.md](features/trade-confirmation.md)).
 - Platform caches: [features/fx-rates.md](features/fx-rates.md) (ADR 0019) is an hourly job into `FxRates`. [features/instrument-prices.md](features/instrument-prices.md) runs daily at 12:00 UTC into `InstrumentPrices`.
 
-The ten catalog reports:
+The eleven catalog reports:
 
 | Report | Scope | Spec |
 | --- | --- | --- |
@@ -226,6 +227,7 @@ The ten catalog reports:
 | Trade Confirmation: a page per fill of an order, and a cancellation notice when the broker takes a confirmed trade back; made by an event only, for a Customer it is turned on for | Customer | [features/trade-confirmation.md](features/trade-confirmation.md) |
 | Funds Under Management Report: how the funds under management of the firm moved over a period, per currency and per Adviser, with the largest payments and a chart; manual, or scheduled by a schedule period; the first report of the firm about itself | Tenant | [features/funds-under-management-report.md](features/funds-under-management-report.md) |
 | Fee Income Report: the advisory fee of the firm over a period, accrued, billed, collected, waived and unpaid at each end, and the brokerage charged, per currency, per Adviser and per Customer, with the charges by billing month and the fees taken to date; manual, or scheduled by a schedule period; the second report of the firm about itself | Tenant | [features/fee-income-report.md](features/fee-income-report.md) |
+| Custodian Reconciliation Report: one stored custodian reconciliation of one safekeeping account, the run named or the newest, every line under its class; manual, or scheduled after the daily run | Tenant | [features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md) |
 
 ---
 
@@ -300,6 +302,7 @@ The six steps. Each depended only on earlier steps. All have landed. No seventh 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-11 | §3, §6: an eleventh report, the third of the firm about itself, the Custodian Reconciliation Report, which prints a stored custodian reconciliation ([features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md), landed). The table of catalog reports gets it; §3 counts eleven catalog reports. |
 | 2026-12-10 | §3, §6: a tenth report, the second of the firm about itself, the Fee Income Report, and the fee income it prints ([features/fee-income-report.md](features/fee-income-report.md), landed). The table of catalog reports gets it; §3 counts ten catalog reports. |
 | 2026-12-10 | §3, §6: a ninth report, the first of the firm about itself, the Funds Under Management Report, and the movement of funds under management it prints ([features/funds-under-management-report.md](features/funds-under-management-report.md), landed). The table of catalog reports gets it; §3 counts nine catalog reports. |
 | 2026-12-09 | §6: an eighth report, the first made by an event, the Trade Confirmation ([features/trade-confirmation.md](features/trade-confirmation.md), landed). The table of catalog reports gets its row and its heading counts eight. |

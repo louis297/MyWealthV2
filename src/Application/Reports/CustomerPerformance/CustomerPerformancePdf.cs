@@ -28,7 +28,8 @@ public static class CustomerPerformancePdf
     /// The layout of a report in the blocks of the Performance Report: the title, the header in two columns, the numbered
     /// sections, and a footer on every page with <paramref name="footerName"/>, <paramref name="footerTitle"/>, the page
     /// count and <paramref name="footerStatus"/>, when there is one. The Funds Under Management Report shares it
-    /// (funds-under-management-report §4.11).
+    /// (funds-under-management-report §4.11). A <paramref name="notice"/>, when there is one, is a line in bold under the
+    /// header (custodian-reconciliation-report R12).
     /// </summary>
     internal static byte[] Render(
         string title,
@@ -36,7 +37,8 @@ public static class CustomerPerformancePdf
         IReadOnlyList<PerformanceSection> sections,
         string footerName,
         string footerTitle,
-        string? footerStatus)
+        string? footerStatus,
+        string? notice = null)
     {
         QuestPDF.Settings.License = LicenseType.Community;
 
@@ -52,6 +54,8 @@ public static class CustomerPerformancePdf
                     column.Spacing(3);
                     column.Item().Text(title).Bold().FontSize(16);
                     Header(column, header);
+                    if (notice is not null)
+                        column.Item().PaddingTop(4).Text(notice).Bold();
 
                     foreach (var section in sections)
                     {
@@ -62,7 +66,8 @@ public static class CustomerPerformancePdf
                 page.Footer().PaddingTop(4).Row(row =>
                 {
                     row.RelativeItem().Text(footerName);
-                    row.RelativeItem().AlignCenter().Text(footerTitle);
+                    // The title of the report and what it is of keeps to one line (custodian-reconciliation-report §4.4).
+                    row.RelativeItem(2).AlignCenter().Text(footerTitle);
                     row.RelativeItem().AlignRight().Text(text =>
                     {
                         text.Span("Page ");
@@ -193,9 +198,10 @@ public static class CustomerPerformancePdf
         });
     }
 
-    /// <summary>A column is as wide as its longest cell, within bounds, so that a long amount keeps to one line.</summary>
+    /// <summary>A column is as wide as its longest cell, within bounds, so that a long amount keeps to one line; or as
+    /// wide as the table says.</summary>
     private static IEnumerable<float> Widths(PerformanceTable table) =>
-        table.Columns.Select((title, index) =>
+        (IEnumerable<float>?)table.Widths ?? table.Columns.Select((title, index) =>
         {
             var longest = table.Rows.Select(row => index < row.Count ? row[index].Length : 0).DefaultIfEmpty(0).Max();
             var titleWords = title.Split(' ').Max(word => word.Length);

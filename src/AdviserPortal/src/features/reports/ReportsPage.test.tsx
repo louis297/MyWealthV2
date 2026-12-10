@@ -7,7 +7,7 @@ import { ReportBatchPage, ReportsBatchesTab } from "@/features/reports/ReportBat
 import { ReportsHistoryTab, ReportsPage, ReportsRunTab, ReportsSchedulesTab } from "@/features/reports/ReportsPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
-import { chooseOption, pickOption } from "@/test/chooseOption";
+import { chooseOption, openSelect, pickOption } from "@/test/chooseOption";
 import { formActions, notStandard } from "@/test/fieldWidths";
 import { newSchedule, reportRows, runReport } from "@/test/reports";
 
@@ -2407,5 +2407,307 @@ describe("ReportsPage the Fee Income Report (D130)", () => {
 
     expect(await screen.findByText("Schedule saved")).toBeInTheDocument();
     expect(await sent(fetchMock, "POST")).toEqual({ reportId: funds.id, parameters: { period }, cron, isActive: true });
+  });
+});
+
+describe("ReportsPage the Custodian Reconciliation Report (D131)", () => {
+  const custodian = {
+    id: "8b2e6d47-4f9a-4c13-a8e5-7d0c2f6a1ebb",
+    code: "custodian-reconciliation",
+    name: "Custodian Reconciliation Report",
+    function: "One stored custodian reconciliation of a safekeeping account.",
+    scope: "Tenant",
+    allowedTriggers: ["manual", "scheduled"],
+  };
+  function account(id: string, currency: string, accountNumber: string, isActive = true) {
+    return { id, currency, custodianName: "Simulator Custody", accountName: "Nominees", accountNumber, isActive };
+  }
+  const usd = account("a1a1a1a1-0000-4000-8000-000000000001", "USD", "SK-USD");
+  const nzd = account("a1a1a1a1-0000-4000-8000-000000000002", "NZD", "SK-NZD");
+  const eur = account("a1a1a1a1-0000-4000-8000-000000000003", "EUR", "SK-EUR", false);
+  function run(id: string, ranAt: string, status: string, breakCount: number, safekeepingAccount = usd) {
+    return {
+      id,
+      safekeepingAccount,
+      trigger: "Scheduled",
+      ranAt,
+      ranBy: null,
+      status,
+      positionsAt: ranAt,
+      breakCount,
+      timingCount: 0,
+      agreedCount: 1,
+      transfersInFlight: 0,
+      fillsNotDelivered: 0,
+    };
+  }
+  const newest = run("r1r1r1r1-0000-4000-8000-000000000001", "2026-11-24T02:00:00Z", "Agreed", 0);
+  const older = run("r1r1r1r1-0000-4000-8000-000000000002", "2026-11-23T02:00:00Z", "Breaks", 1);
+  const overview = [
+    { safekeepingAccount: usd, custodianFeed: null, latest: newest },
+    { safekeepingAccount: nzd, custodianFeed: null, latest: null },
+    { safekeepingAccount: eur, custodianFeed: null, latest: run("r1r1r1r1-0000-4000-8000-000000000003", "2026-10-01T02:00:00Z", "Agreed", 0, eur) },
+  ];
+  const custodianSchedule = {
+    id: "5d5d5d5d-0000-4000-8000-000000000003",
+    reportId: custodian.id,
+    reportName: custodian.name,
+    parameters: { safekeepingAccountId: eur.id },
+    cron: "30 17 * * *",
+    isActive: true,
+    rowVersion: "AAAAAAAAC9E=",
+  };
+  function execution(id: string, parameters: Record<string, unknown>) {
+    return {
+      id,
+      reportId: custodian.id,
+      reportName: custodian.name,
+      status: "Succeeded",
+      triggerKind: "Manual",
+      created: "2026-11-24T02:05:00+00:00",
+      parameters,
+    };
+  }
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.unstubAllGlobals();
+  });
+
+  function serve(
+    me: CurrentUser,
+    path = "/reports",
+    request: () => Response = () => json({ id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee" }, 202),
+    entries: unknown[] = overview,
+  ) {
+    return renderReports(
+      me,
+      (url, method) => {
+        const parsed = new URL(url, "http://localhost");
+        const scope = parsed.searchParams.get("scope");
+        if (method === "GET" && parsed.pathname === "/api/reports") {
+          return json(scope === "Book" ? [adviserBalances] : scope === "Tenant" ? [custodian] : []);
+        }
+        if (method === "GET" && parsed.pathname === "/api/reports/schedules") {
+          return json(scope === "Tenant" ? [custodianSchedule] : []);
+        }
+        if (method === "GET" && parsed.pathname === "/api/reports/executions") {
+          const items =
+            scope === "Tenant"
+              ? [
+                  execution("e3e3e3e3-0000-4000-8000-000000000001", { safekeepingAccountId: usd.id }),
+                  execution("e3e3e3e3-0000-4000-8000-000000000002", { safekeepingAccountId: usd.id, reconciliationId: older.id }),
+                  execution("e3e3e3e3-0000-4000-8000-000000000003", { safekeepingAccountId: "a1a1a1a1-0000-4000-8000-0000000000ff" }),
+                ]
+              : [];
+          return json({ items, page: 1, pageSize: 20, totalCount: items.length });
+        }
+        if (method === "GET" && parsed.pathname === "/api/custodian-reconciliations/overview") {
+          return json({ items: entries, page: 1, pageSize: Math.max(entries.length, 1), totalCount: entries.length });
+        }
+        if (method === "GET" && parsed.pathname === "/api/custodian-reconciliations") {
+          const runs = parsed.searchParams.get("safekeepingAccountId") === usd.id ? [newest, older] : [];
+          return json({ items: runs, page: 1, pageSize: 20, totalCount: runs.length });
+        }
+        if (method === "POST" && parsed.pathname === "/api/reports/request") {
+          return request();
+        }
+        if (method === "POST" && parsed.pathname === "/api/reports/schedules") {
+          return json({ id: "ssssssss-ssss-ssss-ssss-ssssssssssss" }, 201);
+        }
+        return new Response("", { status: 404 });
+      },
+      path,
+    );
+  }
+
+  async function sent(fetchMock: ReturnType<typeof vi.fn>, method: string) {
+    const request = fetchMock.mock.calls
+      .map(([input]) => input)
+      .find((input): input is Request => input instanceof Request && input.method === method);
+    return JSON.parse(await request!.clone().text()) as unknown;
+  }
+
+  function requested(fetchMock: ReturnType<typeof vi.fn>, pathname: string) {
+    return fetchMock.mock.calls
+      .map(([input]) => new URL(input instanceof Request ? input.url : String(input), "http://localhost"))
+      .filter((url) => url.pathname === pathname);
+  }
+
+  async function options(label: string, scope: { getByLabelText: typeof screen.getByLabelText } = screen) {
+    await openSelect(label, scope);
+    const names = screen.getAllByRole("option").map((option) => option.textContent);
+    fireEvent.keyDown(screen.getByRole("listbox"), { key: "Escape" });
+    return names;
+  }
+
+  it("lists the report for a TenantAdmin, for the firm, and not for an Adviser", async () => {
+    serve(user());
+
+    expect(await reportRows()).toEqual([
+      ["Adviser Balances", adviserBalances.function, "An adviser's book", "Run"],
+      ["Custodian Reconciliation Report", custodian.function, "The firm", "Run"],
+    ]);
+  });
+
+  it("does not list it for an Adviser", async () => {
+    serve(user({ role: "adviser", adviserId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" }));
+
+    expect(await reportRows()).toEqual([["Adviser Balances", adviserBalances.function, "Run"]]);
+  });
+
+  it("offers every account of the overview, and sends the account only for the newest run", async () => {
+    const { fetchMock } = serve(user());
+
+    await runReport("Custodian Reconciliation Report");
+    const form = within(generateForm());
+    await waitFor(async () =>
+      expect(await options("Safekeeping account", form)).toEqual([
+        "Select a safekeeping account",
+        "USD · Simulator Custody · SK-USD",
+        "NZD · Simulator Custody · SK-NZD",
+        "EUR · Simulator Custody · SK-EUR (inactive)",
+      ]),
+    );
+    await chooseOption("Safekeeping account", "USD · Simulator Custody · SK-USD", form);
+    expect(await form.findByLabelText("Run")).toHaveTextContent("The newest run");
+    fireEvent.click(form.getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
+    expect(await sent(fetchMock, "POST")).toEqual({ reportId: custodian.id, parameters: { safekeepingAccountId: usd.id } });
+  });
+
+  it("offers the 20 newest runs of the account, and sends the run chosen", async () => {
+    const { fetchMock } = serve(user());
+
+    await runReport("Custodian Reconciliation Report");
+    const form = within(generateForm());
+    await chooseOption("Safekeeping account", "USD · Simulator Custody · SK-USD", form);
+    await waitFor(() => expect(requested(fetchMock, "/api/custodian-reconciliations").length).toBeGreaterThan(0));
+    const query = requested(fetchMock, "/api/custodian-reconciliations")[0].searchParams;
+    expect([query.get("safekeepingAccountId"), query.get("pageSize")]).toEqual([usd.id, "20"]);
+    await waitFor(async () =>
+      expect(await options("Run", form)).toEqual(["The newest run", "2026-11-24 15:00 · Agreed", "2026-11-23 15:00 · 1 break"]),
+    );
+    await chooseOption("Run", "2026-11-23 15:00 · 1 break", form);
+    fireEvent.click(form.getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
+    expect(await sent(fetchMock, "POST")).toEqual({
+      reportId: custodian.id,
+      parameters: { safekeepingAccountId: usd.id, reconciliationId: older.id },
+    });
+  });
+
+  it("says that an account has no run yet, and Generate is disabled", async () => {
+    serve(user());
+
+    await runReport("Custodian Reconciliation Report");
+    const form = within(generateForm());
+    await chooseOption("Safekeeping account", "NZD · Simulator Custody · SK-NZD", form);
+
+    expect(await form.findByText("No reconciliation has been run for this account yet.")).toBeInTheDocument();
+    expect(form.queryByLabelText("Run")).not.toBeInTheDocument();
+    expect(form.getByRole("button", { name: "Generate now" })).toBeDisabled();
+  });
+
+  it("says that a firm has no safekeeping account, with no select", async () => {
+    serve(user(), "/reports", undefined, []);
+
+    await runReport("Custodian Reconciliation Report");
+
+    const form = within(generateForm());
+    expect(
+      await form.findByText("Your firm has no safekeeping account. Holdings are not checked against a custodian."),
+    ).toBeInTheDocument();
+    expect(form.queryByLabelText("Safekeeping account")).not.toBeInTheDocument();
+    expect(form.getByRole("button", { name: "Generate now" })).toBeDisabled();
+  });
+
+  it("shows a 400 at the form with the server's message", async () => {
+    serve(user(), "/reports", () =>
+      json({ errors: { safekeepingAccountId: ["No custodian reconciliation has been run for this account."] } }, 400),
+    );
+
+    await runReport("Custodian Reconciliation Report");
+    const form = within(generateForm());
+    await chooseOption("Safekeeping account", "USD · Simulator Custody · SK-USD", form);
+    fireEvent.click(form.getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByText("No custodian reconciliation has been run for this account.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
+  });
+
+  it("schedules it daily at 17:30 for an active account, and sends no run", async () => {
+    const { fetchMock } = serve(user(), "/reports/schedules");
+
+    const form = within(await newSchedule("Custodian Reconciliation Report"));
+    await waitFor(async () =>
+      expect(await options("Safekeeping account", form)).toEqual([
+        "Select a safekeeping account",
+        "USD · Simulator Custody · SK-USD",
+        "NZD · Simulator Custody · SK-NZD",
+      ]),
+    );
+    expect(form.getByLabelText("Frequency")).toHaveTextContent("Daily");
+    expect(form.getByLabelText("Time")).toHaveValue("17:30");
+    expect(form.getByText("The daily reconciliation runs at 17:10 UTC. A later time prints the run of the same day.")).toBeInTheDocument();
+    expect(form.queryByLabelText("Run")).not.toBeInTheDocument();
+    expect(form.queryByLabelText("Include closed accounts")).not.toBeInTheDocument();
+    expect(form.getByRole("button", { name: "Create schedule" })).toBeDisabled();
+    await chooseOption("Safekeeping account", "USD · Simulator Custody · SK-USD", form);
+    fireEvent.click(form.getByRole("button", { name: "Create schedule" }));
+
+    expect(await screen.findByText("Schedule saved")).toBeInTheDocument();
+    expect(await sent(fetchMock, "POST")).toEqual({
+      reportId: custodian.id,
+      parameters: { safekeepingAccountId: usd.id },
+      cron: "30 17 * * *",
+      isActive: true,
+    });
+  });
+
+  it("keeps the inactive account a schedule was stored with when it is edited", async () => {
+    serve(user(), "/reports/schedules");
+
+    const table = await screen.findByRole("table", { name: "Schedules" });
+    fireEvent.click(within(within(table).getByRole("row", { name: /Custodian Reconciliation Report/ })).getByRole("button", { name: "Edit" }));
+
+    expect(await screen.findByLabelText("Safekeeping account")).toHaveTextContent("EUR · Simulator Custody · SK-EUR (inactive)");
+    expect(screen.getByLabelText("Time")).toHaveValue("17:30");
+  });
+
+  it("names the account of a schedule in its row, for the firm", async () => {
+    serve(user(), "/reports/schedules");
+
+    const table = await screen.findByRole("table", { name: "Schedules" });
+    const row = within(table).getByRole("row", { name: /Custodian Reconciliation Report/ });
+    await waitFor(() =>
+      expect(within(row).getAllByRole("cell").slice(0, 4).map((cell) => cell.textContent)).toEqual([
+        "Custodian Reconciliation Report",
+        "The firm",
+        "every day at 17:30",
+        "EUR · SK-EUR",
+      ]),
+    );
+  });
+
+  it("names the account of a run in History, and a chosen run", async () => {
+    serve(user(), "/reports/history");
+
+    await chooseOption("For", "The firm");
+    const table = await screen.findByRole("table", { name: "History" });
+    await waitFor(() =>
+      expect(
+        within(table)
+          .getAllByRole("row")
+          .slice(1)
+          .map((row) => within(row).getAllByRole("cell")[4].textContent),
+      ).toEqual(["USD · SK-USD", "USD · SK-USD, a chosen run", ""]),
+    );
   });
 });

@@ -7,6 +7,11 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { useGetAdvisersQuery } from "@/features/advisers/advisersApi";
 import { ClientMoneyAccountField } from "@/features/reports/BankReconciliationGenerate";
 import {
+  CustodianReportParameters,
+  namesSafekeepingAccount,
+  SafekeepingAccountField,
+} from "@/features/reports/CustodianReconciliationGenerate";
+import {
   fromCron,
   fromPeriodCron,
   humaniseCron,
@@ -60,6 +65,11 @@ const periodOnlyReportCodes = ["customer-performance", "customer-statement"];
 /** D120: the period a new schedule of the report opens with. */
 function openingPeriod(report: ReportCatalogItem | undefined): SchedulePeriod {
   return report?.code === "customer-statement" ? "LastQuarter" : "LastMonth";
+}
+
+/** D131: a new schedule of the Custodian Reconciliation Report opens after the daily reconciliation of 17:10 UTC. */
+function openingTime(report: ReportCatalogItem | undefined): string {
+  return report?.code === "custodian-reconciliation" ? "17:30" : "09:00";
 }
 
 /** D119: the days of the month a schedule period may run on; on the 3rd the last day of a period has final prices. */
@@ -187,10 +197,14 @@ export function ReportSchedules({
                       ) : null}
                       <TableCell>{humaniseCron(item.cron)}</TableCell>
                       <TableCell>
-                        {scheduleParametersSummary(
-                          reports.find((report) => report.id === item.reportId)?.code,
-                          item.parameters,
-                        ) ?? ""}
+                        {namesSafekeepingAccount(item.parameters) ? (
+                          <CustodianReportParameters parameters={item.parameters} />
+                        ) : (
+                          (scheduleParametersSummary(
+                            reports.find((report) => report.id === item.reportId)?.code,
+                            item.parameters,
+                          ) ?? "")
+                        )}
                       </TableCell>
                       <TableCell>
                         <StatusBadge status={status.status} tone={status.tone} />
@@ -285,7 +299,14 @@ function ScheduleForm({
     typeof parameters.clientMoneyAccountId === "string" ? parameters.clientMoneyAccountId : "",
   );
   const [preset, setPreset] = useState<CronPreset>(parsed?.preset ?? "daily");
-  const [time, setTime] = useState(parsed?.time ?? parsedPeriod?.time ?? "09:00");
+  const [safekeepingAccountId, setSafekeepingAccountId] = useState(
+    typeof parameters.safekeepingAccountId === "string" ? parameters.safekeepingAccountId : "",
+  );
+  const [time, setTime] = useState(
+    parsed?.time ??
+      parsedPeriod?.time ??
+      openingTime(reports.find((item) => item.id === (editing?.reportId ?? (reports.length === 1 ? reports[0].id : "")))),
+  );
   const [isActive, setIsActive] = useState(editing?.isActive ?? true);
   const [messages, setMessages] = useState<string[]>([]);
   const [createSchedule, { isLoading: isCreating }] = useCreateReportScheduleMutation();
@@ -296,6 +317,7 @@ function ScheduleForm({
   const firmPeriodReport = firmPeriodReportCodes.includes(report?.code ?? "");
   const periodReport = forEveryCustomer || firmPeriodReport || periodReportCodes.includes(report?.code ?? "");
   const bankReport = report?.code === "bank-reconciliation";
+  const custodianReport = report?.code === "custodian-reconciliation";
   const periodOnlyReport = forEveryCustomer || firmPeriodReport || periodOnlyReportCodes.includes(report?.code ?? "");
   const balancesReport = report?.code === "adviser-balances";
   const needsAdviser = balancesReport && role === roles.tenantAdmin;
@@ -309,7 +331,8 @@ function ScheduleForm({
       : null;
   const { data: advisers } = useGetAdvisersQuery({ page: 1, pageSize: 100, enabledOnly: true }, { skip: !needsAdviser });
   const blocked =
-    !report || (needsAdviser && adviserId === "" && editing === null) || (bankReport && clientMoneyAccountId === "");
+    !report || (needsAdviser && adviserId === "" && editing === null) || (bankReport && clientMoneyAccountId === "") ||
+    (custodianReport && safekeepingAccountId === "");
   const fieldId = (name: string) => `schedule-${name}-${scope}`;
 
   async function onSubmit(event: FormEvent) {
@@ -321,9 +344,12 @@ function ScheduleForm({
     // D52: the bank reconciliation report asks for the client money account and sends no reconciliationId.
     // D119: a Customer report sends its period and no dates; the balances at the end of a period send it too.
     const closedAccounts = pastBalances ? false : includeClosedAccounts;
+    // D131: the custodian reconciliation report asks for the safekeeping account and never sends a run.
     const sent: ReportParameters = bankReport
       ? { clientMoneyAccountId }
-      : forEveryCustomer || firmPeriodReport
+      : custodianReport
+        ? { safekeepingAccountId }
+        : forEveryCustomer || firmPeriodReport
         ? { period }
         : periodOnlyReport
         ? { customerId, period }
@@ -391,6 +417,7 @@ function ScheduleForm({
             // D120: a new schedule of the statement opens with "Last quarter".
             if (!editing) {
               setPeriod(openingPeriod(reports.find((item) => item.id === event.target.value)));
+              setTime(openingTime(reports.find((item) => item.id === event.target.value)));
             }
           }}
           required
@@ -467,6 +494,14 @@ function ScheduleForm({
             value={clientMoneyAccountId}
             onChange={setClientMoneyAccountId}
           />
+        ) : custodianReport ? (
+          <SafekeepingAccountField
+            id={fieldId("safekeeping-account")}
+            value={safekeepingAccountId}
+            onChange={setSafekeepingAccountId}
+            activeOnly
+            keep={typeof parameters.safekeepingAccountId === "string" ? parameters.safekeepingAccountId : undefined}
+          />
         ) : periodOnlyReport ? null : (
           <>
             <CheckField
@@ -519,6 +554,7 @@ function ScheduleForm({
         onChange={(event) => setTime(event.target.value)}
         required
       />
+      {custodianReport ? <Muted>The daily reconciliation runs at 17:10 UTC. A later time prints the run of the same day.</Muted> : null}
       <CheckField checked={isActive} onChange={(event) => setIsActive(event.target.checked)}>
         Active
       </CheckField>

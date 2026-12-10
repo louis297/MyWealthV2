@@ -62,7 +62,7 @@ public class GetReportCatalogTests : TestBase
             using var json = JsonDocument.Parse(await response.Content.ReadAsStringAsync());
             var items = json.RootElement.EnumerateArray().ToList();
             items.Select(item => item.GetProperty("code").GetString())
-                .ShouldBe(["adviser-balances", "bank-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-trade-confirmation", "customer-transactions", "fee-income", "funds-under-management"]);
+                .ShouldBe(["adviser-balances", "bank-reconciliation", "custodian-reconciliation", "customer-fif", "customer-income-summary", "customer-performance", "customer-statement", "customer-trade-confirmation", "customer-transactions", "fee-income", "funds-under-management"]);
 
             var adviser = items[0];
             adviser.GetProperty("id").GetGuid().ShouldBe(AdviserBalancesId);
@@ -79,7 +79,18 @@ public class GetReportCatalogTests : TestBase
             bank.GetProperty("scope").GetString().ShouldBe("Tenant");
             bank.GetProperty("name").GetString().ShouldBe("Bank reconciliation");
 
-            var fif = items[2];
+            // Custodian-reconciliation-report R1: scope Tenant, manual and scheduled.
+            var custodian = items[2];
+            custodian.GetProperty("id").GetGuid().ShouldBe(Guid.Parse("8b2e6d47-4f9a-4c13-a8e5-7d0c2f6a1ebb"));
+            custodian.GetProperty("name").GetString().ShouldBe("Custodian Reconciliation Report");
+            custodian.GetProperty("function").GetString().ShouldBe(
+                "One stored custodian reconciliation of a safekeeping account: the custodian's position and the platform's quantity in each instrument, and what explains each difference.");
+            custodian.GetProperty("scope").GetString().ShouldBe("Tenant");
+            custodian.GetProperty("isActive").GetBoolean().ShouldBeTrue();
+            custodian.GetProperty("allowedTriggers").EnumerateArray().Select(trigger => trigger.GetString())
+                .ShouldBe(["manual", "scheduled"]);
+
+            var fif = items[3];
             fif.GetProperty("id").GetGuid().ShouldBe(Guid.Parse("7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44"));
             fif.GetProperty("name").GetString().ShouldBe("FIF Report");
             fif.GetProperty("scope").GetString().ShouldBe("Customer");
@@ -87,7 +98,7 @@ public class GetReportCatalogTests : TestBase
             fif.GetProperty("allowedTriggers").EnumerateArray().Select(trigger => trigger.GetString())
                 .ShouldBe(["manual"]);
 
-            var income = items[3];
+            var income = items[4];
             income.GetProperty("id").GetGuid().ShouldBe(Guid.Parse("4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55"));
             income.GetProperty("name").GetString().ShouldBe("Tax Year Income Summary");
             income.GetProperty("function").GetString().ShouldBe(
@@ -98,7 +109,7 @@ public class GetReportCatalogTests : TestBase
                 .ShouldBe(["manual"]);
 
             // Performance-report R6; report-schedule-period R13: manual and scheduled.
-            var performance = items[4];
+            var performance = items[5];
             performance.GetProperty("id").GetGuid().ShouldBe(Guid.Parse("2c8f5a36-9e1d-4b74-8a63-1f5d9c2e7b66"));
             performance.GetProperty("name").GetString().ShouldBe("Performance Report");
             performance.GetProperty("function").GetString().ShouldBe(
@@ -109,7 +120,7 @@ public class GetReportCatalogTests : TestBase
                 .ShouldBe(["manual", "scheduled"]);
 
             // Customer-statement R1: manual and scheduled.
-            var statement = items[5];
+            var statement = items[6];
             statement.GetProperty("id").GetGuid().ShouldBe(Guid.Parse("9a3d7e15-5c2b-4f80-b6e4-3d1f8a0c2e77"));
             statement.GetProperty("name").GetString().ShouldBe("Customer Statement");
             statement.GetProperty("function").GetString().ShouldBe(
@@ -119,7 +130,7 @@ public class GetReportCatalogTests : TestBase
             statement.GetProperty("allowedTriggers").EnumerateArray().Select(trigger => trigger.GetString())
                 .ShouldBe(["manual", "scheduled"]);
 
-            var customer = items[7];
+            var customer = items[8];
             customer.GetProperty("id").GetGuid().ShouldBe(CustomerTransactionsId);
             customer.GetProperty("isActive").GetBoolean().ShouldBeFalse();
             customer.GetProperty("scope").GetString().ShouldBe("Customer");

@@ -47,8 +47,10 @@ public abstract record PerformanceBlock;
 /// <summary>A line of text. A heading starts a part of a section.</summary>
 public sealed record PerformanceText(string Text, bool Heading = false) : PerformanceBlock;
 
-/// <summary>A table: its column titles and its rows, each row a cell per column.</summary>
-public sealed record PerformanceTable(IReadOnlyList<string> Columns, IReadOnlyList<IReadOnlyList<string>> Rows) : PerformanceBlock;
+/// <summary>A table: its column titles and its rows, each row a cell per column. <paramref name="Widths"/>, when given,
+/// are the relative widths of the columns; otherwise each column is as wide as its longest cell.</summary>
+public sealed record PerformanceTable(
+    IReadOnlyList<string> Columns, IReadOnlyList<IReadOnlyList<string>> Rows, IReadOnlyList<float>? Widths = null) : PerformanceBlock;
 
 /// <summary>A row of charts side by side, each with its title (R29, R32–R34).</summary>
 public sealed record PerformanceCharts(IReadOnlyList<PerformanceChart> Charts) : PerformanceBlock;
