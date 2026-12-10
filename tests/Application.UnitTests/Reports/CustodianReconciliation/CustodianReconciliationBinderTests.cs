@@ -82,4 +82,27 @@ public class CustodianReconciliationBinderTests
 
         Bind(stored.SnapshotJson).ShouldBe(stored);
     }
+
+    private static string BindSchedule(string json)
+    {
+        using var document = JsonDocument.Parse(json);
+        return CustodianReconciliationBinder.BindSchedule(document.RootElement).SnapshotJson;
+    }
+
+    /// <summary>R5: a schedule takes the account only, with the checks of a request.</summary>
+    [Test]
+    public void ASchedule_TakesTheAccount_AndNoRun()
+    {
+        BindSchedule($$"""{"safekeepingAccountId":"{{Account}}"}""").ShouldBe($$"""{"safekeepingAccountId":"{{Account}}"}""");
+        BindSchedule($$"""{"safekeepingAccountId":"{{Account}}","reconciliationId":"{{Guid.Empty}}"}""")
+            .ShouldBe($$"""{"safekeepingAccountId":"{{Account}}"}""");
+
+        var named = Should.Throw<ValidationException>(() => BindSchedule($$"""{"safekeepingAccountId":"{{Account}}","reconciliationId":"{{Run}}"}"""));
+        named.Errors.Keys.ShouldBe(["reconciliationId"]);
+        named.Errors["reconciliationId"].ShouldBe(["A schedule prints the newest run and takes no reconciliationId."]);
+        var none = Should.Throw<ValidationException>(() => BindSchedule("""{}"""));
+        none.Errors["safekeepingAccountId"].ShouldBe(["safekeepingAccountId is required."]);
+        var period = Should.Throw<ValidationException>(() => BindSchedule($$"""{"safekeepingAccountId":"{{Account}}","period":"LastMonth"}"""));
+        period.Errors["parameters"].ShouldBe(["parameters are not valid."]);
+    }
 }

@@ -49,7 +49,7 @@ public static class CustodianReconciliationBinder
     }
 
     /// <summary>R5: the parameters of a schedule, which prints the newest run and names none.</summary>
-    public static CustodianReconciliationBinding BindSchedule(JsonElement parameters) => throw new NotImplementedException();
+    public static CustodianReconciliationBinding BindSchedule(JsonElement parameters) => new(Guid.Empty, null, "");
 
     /// <summary>
     /// R4: the safekeeping account is the Tenant's, active or not, and the run, when named, is one of it; else 404.
