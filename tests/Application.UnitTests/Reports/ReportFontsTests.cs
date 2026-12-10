@@ -3,11 +3,13 @@ using MyWealthV2.Application.Reports.CustomerPerformance;
 using MyWealthV2.Application.Reports.CustomerStatement;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 using MyWealthV2.Application.Reports.CustomerTransactions;
+using MyWealthV2.Application.Reports.FeeIncome;
 using MyWealthV2.Application.Reports.FundsUnderManagement;
 using MyWealthV2.Application.Reports.Tax.CustomerFif;
 using MyWealthV2.Application.Reports.Tax.CustomerIncomeSummary;
 using MyWealthV2.Application.UnitTests.Reports.CustomerStatement;
 using MyWealthV2.Application.UnitTests.Reports.CustomerTradeConfirmation;
+using MyWealthV2.Application.UnitTests.Reports.FeeIncome;
 using MyWealthV2.Application.UnitTests.Reports.FundsUnderManagement;
 using MyWealthV2.Application.UnitTests.Reports.Tax.CustomerFif;
 using MyWealthV2.Application.UnitTests.Reports.Tax.CustomerIncomeSummary;
@@ -43,6 +45,15 @@ public class ReportFontsTests
         var flows = example.LargestFlows with { In = [example.LargestFlows.In[0] with { CustomerName = Name }, .. example.LargestFlows.In.Skip(1)] };
 
         ShouldPrintTheName(() => FundsUnderManagementPdf.Render(FundsReportFixture.Build(example with { LargestFlows = flows })));
+    }
+
+    [Test]
+    public void TheFeeIncomeReport_PrintsACustomerWithACjkName()
+    {
+        var example = FeeReportFixture.Example;
+        var customers = example.ByCustomer.Select((entry, index) => index == 0 ? entry with { Name = Name } : entry).ToList();
+
+        ShouldPrintTheName(() => FeeIncomePdf.Render(FeeReportFixture.Build(example with { ByCustomer = customers })));
     }
 
     [Test]

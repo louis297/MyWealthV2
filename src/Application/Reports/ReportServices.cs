@@ -51,6 +51,7 @@ public static class ReportServices
         services.AddScoped<IReportGenerator, FundsUnderManagementReportGenerator>();
 
         services.AddScoped<IReportRequests, FeeIncomeReportRequests>();
+        services.AddScoped<IReportGenerator, FeeIncomeReportGenerator>();
 
         services.AddScoped<IReportRequestsRegistry, ReportRequestsRegistry>();
         services.AddScoped<IReportGeneratorRegistry, ReportGeneratorRegistry>();
