@@ -5,6 +5,7 @@ using MyWealthV2.Application.Reports.CustomerPerformance;
 using MyWealthV2.Application.Reports.CustomerStatement;
 using MyWealthV2.Application.Reports.CustomerTradeConfirmation;
 using MyWealthV2.Application.Reports.CustomerTransactions;
+using MyWealthV2.Application.Reports.FeeIncome;
 using MyWealthV2.Application.Reports.FundsUnderManagement;
 using MyWealthV2.Application.Reports.Tax.CustomerFif;
 using MyWealthV2.Application.Reports.Tax.CustomerIncomeSummary;
@@ -48,6 +49,9 @@ public static class ReportServices
 
         services.AddScoped<IReportRequests, FundsUnderManagementReportRequests>();
         services.AddScoped<IReportGenerator, FundsUnderManagementReportGenerator>();
+
+        services.AddScoped<IReportRequests, FeeIncomeReportRequests>();
+        services.AddScoped<IReportGenerator, FeeIncomeReportGenerator>();
 
         services.AddScoped<IReportRequestsRegistry, ReportRequestsRegistry>();
         services.AddScoped<IReportGeneratorRegistry, ReportGeneratorRegistry>();

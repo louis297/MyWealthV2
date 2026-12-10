@@ -302,14 +302,7 @@ public class FundsUnderManagementMovement(
                         customer.Id, customer.PublicId, customer.Name, customer.AdviserId, adviser == null ? null : (Guid?)adviser.PublicId)
                 })
             .ToListAsync(cancellationToken);
-        var firstStored = await (
-                from row in db.StoredValuations.IgnoreQueryFilters()
-                join account in accounts on row.AccountId equals account.Id
-                where row.TenantId == tenantId
-                group row by row.AccountId
-                into grouped
-                select new { AccountId = grouped.Key, First = grouped.Min(row => row.Date) })
-            .ToDictionaryAsync(row => row.AccountId, row => row.First, cancellationToken);
+        var firstStored = await ScopeFlowSlices.FirstStoredAsync(db, tenantId, accounts, cancellationToken);
         var closedIds = rows.Where(row => row.Account.Status == AccountStatus.Closed).Select(row => row.Account.Id).ToList();
         var closures = await ValuationDays.LastClosuresAsync(db, tenantId, closedIds, cancellationToken);
         return new Scope(rows
@@ -330,10 +323,7 @@ public class FundsUnderManagementMovement(
 
         /// <summary>R6: the legs of the period; a leg booked before the account's first stored day counts on that day,
         /// as in the performance of its Customer (customer-performance R10).</summary>
-        public AccountFlowSlice Slice(DateOnly from, DateOnly to) =>
-            FirstStored is { } first && first >= from && first <= to
-                ? new AccountFlowSlice(Account, first, to, true)
-                : new AccountFlowSlice(Account, from, to, false);
+        public AccountFlowSlice Slice(DateOnly from, DateOnly to) => ScopeFlowSlices.Slice(Account, FirstStored, from, to);
     }
 
     private sealed record Scope(IReadOnlyList<ScopeAccount> Accounts)

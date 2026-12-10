@@ -20,12 +20,15 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-10 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-10 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-10 | [Account performance](features/account-performance.md) | accepted | features |
+| 2026-12-10 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
+| 2026-12-10 | [Advisory fee collection](features/advisory-fee-collection.md) | accepted | features |
 | 2026-12-10 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
 | 2026-12-10 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-10 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
 | 2026-12-10 | [Customer performance](features/customer-performance.md) | accepted | features |
 | 2026-12-10 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-10 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
+| 2026-12-10 | [Fee income report](features/fee-income-report.md) | accepted | features |
 | 2026-12-10 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
 | 2026-12-10 | [Net worth](features/net-worth.md) | accepted | features |
 | 2026-12-10 | [Performance report](features/performance-report.md) | accepted | features |
@@ -33,11 +36,14 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-10 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
 | 2026-12-10 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-10 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
+| 2026-12-10 | [Trade fees](features/trade-fees.md) | accepted | features |
+| 2026-12-10 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-10 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-10 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-10 | [Future plans](future-plans.md) | note | . |
 | 2026-12-10 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-10 | [Documentation](README.md) | draft | . |
+| 2026-12-10 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
 | 2026-12-10 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-09 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-09 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
@@ -49,7 +55,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-09 | [Outbox](features/outbox.md) | accepted | features |
 | 2026-12-09 | [Report batches](features/report-batches.md) | accepted | features |
 | 2026-12-09 | [Trade confirmation](features/trade-confirmation.md) | accepted | features |
-| 2026-12-09 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-09 | [Valuation run](features/valuation-run.md) | accepted | features |
 | 2026-12-08 | [Back Office](backoffice/back-office.md) | accepted | backoffice |
 | 2026-12-08 | [Cost on a past day](features/cost-on-a-past-day.md) | accepted | features |
@@ -86,7 +91,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Account closure](features/account-closure.md) | accepted | features |
 | 2026-12-06 | [Adjustment review](features/adjustment-review.md) | accepted | features |
 | 2026-12-06 | [Adjustments](features/adjustments.md) | accepted | features |
-| 2026-12-06 | [Advisory fee collection](features/advisory-fee-collection.md) | accepted | features |
 | 2026-12-06 | [Backdated entries on External accounts](features/backdated-entries.md) | accepted | features |
 | 2026-12-06 | [Buy / Sell / Stock in-out](features/buy-sell.md) | accepted | features |
 | 2026-12-06 | [Corporate actions](features/corporate-actions.md) | accepted | features |
@@ -104,7 +108,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Period close](features/period-close.md) | accepted | features |
 | 2026-12-06 | [Posting](features/posting.md) | accepted | features |
 | 2026-12-06 | [Split / Bonus / Scrip](features/split.md) | accepted | features |
-| 2026-12-06 | [Trade fees](features/trade-fees.md) | accepted | features |
 | 2026-12-06 | [Transaction create routes](features/transaction-create-routes.md) | accepted | features |
 | 2026-12-06 | [Transaction source](features/transaction-source.md) | accepted | features |
 | 2026-12-06 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
@@ -119,7 +122,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-05 | [Fold of the net-worth breakdowns](features/net-worth-breakdown-fold.md) | accepted | features |
 | 2026-12-05 | [Known issue — EODHD does not cover NZX or Tokyo](known-issues/eodhd-nz-jp-coverage.md) | open | known-issues |
 | 2026-12-05 | [Adviser Portal interface roadmap](roadmaps/adviser-portal-interface-roadmap.md) | note | roadmaps |
-| 2026-12-05 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
 | 2026-12-05 | [Historical valuation roadmap](roadmaps/valuation-roadmap.md) | note | roadmaps |
 | 2026-12-04 | [Adviser Portal — Accounts list](adviser-portal/adviser-portal-accounts-list.md) | accepted | adviser-portal |
 | 2026-12-04 | [Adviser Portal — Advisory fees](adviser-portal/adviser-portal-advisory-fees.md) | accepted | adviser-portal |
@@ -142,7 +144,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-02 | [Back Office — Advisory fee runs](backoffice/back-office-advisory-fees.md) | accepted | backoffice |
 | 2026-12-02 | [Back Office](backoffice/README.md) | accepted | backoffice |
 | 2026-12-02 | [Customer Portal — Advisory fees](customer-portal/customer-portal-advisory-fees.md) | accepted | customer-portal |
-| 2026-12-02 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
 | 2026-12-02 | [Advisory fee at account closure](features/advisory-fee-at-closure.md) | accepted | features |
 | 2026-12-02 | [Receipt returns, recalls and other debit lines](features/bank-returns.md) | accepted | features |
 | 2026-12-02 | [Booking on the outside date](features/outside-date-booking.md) | accepted | features |
