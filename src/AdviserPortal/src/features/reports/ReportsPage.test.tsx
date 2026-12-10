@@ -2243,3 +2243,169 @@ describe("ReportsPage the Funds Under Management Report (D129)", () => {
     expect(await sent(fetchMock, "POST")).toEqual({ reportId: funds.id, parameters: { period }, cron, isActive: true });
   });
 });
+
+describe("ReportsPage the Fee Income Report (D130)", () => {
+  const funds = {
+    id: "5d8a2f60-3c1e-4a97-b2d4-9e6f1c7a3baa",
+    code: "fee-income",
+    name: "Fee Income Report",
+    function: "The fees of the firm over a period.",
+    scope: "Tenant",
+    allowedTriggers: ["manual", "scheduled"],
+  };
+  const fundsSchedule = {
+    id: "5d5d5d5d-0000-4000-8000-000000000002",
+    reportId: funds.id,
+    reportName: funds.name,
+    parameters: { period: "LastMonth" },
+    cron: "0 14 3 * *",
+    isActive: true,
+    rowVersion: "AAAAAAAAC9E=",
+  };
+
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+  });
+
+  afterEach(() => {
+    vi.useRealTimers();
+    vi.unstubAllGlobals();
+  });
+
+  // Sunday 6 December 2026 in UTC: the last final day is Friday 4 December.
+  function atSixDecember() {
+    vi.useFakeTimers({ toFake: ["Date"] });
+    vi.setSystemTime(new Date("2026-12-06T10:00:00Z"));
+  }
+
+  function serve(me: CurrentUser, path = "/reports", request: () => Response = () => json({ id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee" }, 202)) {
+    return renderReports(
+      me,
+      (url, method) => {
+        const parsed = new URL(url, "http://localhost");
+        const scope = parsed.searchParams.get("scope");
+        if (method === "GET" && parsed.pathname === "/api/reports") {
+          return json(scope === "Book" ? [adviserBalances] : scope === "Tenant" ? [funds] : []);
+        }
+        if (method === "GET" && parsed.pathname === "/api/reports/schedules") {
+          return json(scope === "Tenant" ? [fundsSchedule] : []);
+        }
+        if (method === "GET" && parsed.pathname === "/api/reports/executions") {
+          return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+        }
+        if (method === "POST" && parsed.pathname === "/api/reports/request") {
+          return request();
+        }
+        if (method === "POST" && parsed.pathname === "/api/reports/schedules") {
+          return json({ id: "ssssssss-ssss-ssss-ssss-ssssssssssss" }, 201);
+        }
+        return new Response("", { status: 404 });
+      },
+      path,
+    );
+  }
+
+  async function sent(fetchMock: ReturnType<typeof vi.fn>, method: string) {
+    const request = fetchMock.mock.calls
+      .map(([input]) => input)
+      .find((input): input is Request => input instanceof Request && input.method === method);
+    return JSON.parse(await request!.clone().text()) as unknown;
+  }
+
+  it("lists the report for a TenantAdmin, for the firm", async () => {
+    serve(user());
+
+    expect(await reportRows()).toEqual([
+      ["Adviser Balances", adviserBalances.function, "An adviser's book", "Run"],
+      ["Fee Income Report", funds.function, "The firm", "Run"],
+    ]);
+  });
+
+  it("does not list it for an Adviser", async () => {
+    serve(user({ role: "adviser", adviserId: "aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa" }));
+
+    expect(await reportRows()).toEqual([["Adviser Balances", adviserBalances.function, "Run"]]);
+  });
+
+  it.each([
+    ["Last month", "2026-11-01", "2026-11-30"],
+    ["Last quarter", "2026-07-01", "2026-09-30"],
+    ["Last half year", "2026-01-01", "2026-06-30"],
+    ["Last year", "2025-01-01", "2025-12-31"],
+  ])("sends the two days of %s, and Last month is selected", async (label, from, to) => {
+    atSixDecember();
+    const { fetchMock } = serve(user());
+
+    await runReport("Fee Income Report");
+    expect(await screen.findByLabelText("Period")).toHaveTextContent("Last month");
+    const form = generateForm();
+    expect(within(form).queryByLabelText("Customer")).not.toBeInTheDocument();
+    expect(within(form).queryByLabelText("Adviser")).not.toBeInTheDocument();
+    if (label !== "Last month") {
+      await chooseOption("Period", label);
+    }
+    expect(within(form).getByText(`${from} to ${to}`)).toBeInTheDocument();
+    fireEvent.click(within(form).getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
+    expect(await sent(fetchMock, "POST")).toEqual({ reportId: funds.id, parameters: { from, to } });
+  });
+
+  it("sends the dates chosen, with no date after the last final day offered", async () => {
+    atSixDecember();
+    const { fetchMock } = serve(user());
+
+    await runReport("Fee Income Report");
+    await chooseOption("Period", "Choose dates");
+    expect(screen.getByLabelText("From")).toHaveAttribute("max", "2026-12-04");
+    expect(screen.getByLabelText("To")).toHaveAttribute("max", "2026-12-04");
+    expect(screen.getByLabelText("From")).toBeRequired();
+    fireEvent.change(screen.getByLabelText("From"), { target: { value: "2026-10-01" } });
+    fireEvent.change(screen.getByLabelText("To"), { target: { value: "2026-11-15" } });
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByRole("region", { name: "Run queued" })).toBeInTheDocument();
+    expect(await sent(fetchMock, "POST")).toEqual({ reportId: funds.id, parameters: { from: "2026-10-01", to: "2026-11-15" } });
+  });
+
+  it("shows a 400 at the form with the server's message", async () => {
+    serve(user(), "/reports", () => json({ errors: { to: ["The advisory fee of the firm is not accrued through 2026-11-30 yet."] } }, 400));
+
+    await runReport("Fee Income Report");
+    fireEvent.click(within(generateForm()).getByRole("button", { name: "Generate now" }));
+
+    expect(await screen.findByText("The advisory fee of the firm is not accrued through 2026-11-30 yet.")).toBeInTheDocument();
+    expect(screen.queryByRole("region", { name: "Run queued" })).not.toBeInTheDocument();
+  });
+
+  it("lists its schedule for the firm, with its day and its period", async () => {
+    serve(user(), "/reports/schedules");
+
+    const table = await screen.findByRole("table", { name: "Schedules" });
+    const row = within(table).getByRole("row", { name: /Fee Income Report/ });
+    const cells = within(row).getAllByRole("cell").slice(0, 4).map((cell) => cell.textContent);
+    expect(cells).toEqual(["Fee Income Report", "The firm", "day 3 of each month at 14:00", "Last month"]);
+  });
+
+  it.each([
+    ["Last month", "LastMonth", "0 9 3 * *"],
+    ["Last quarter", "LastQuarter", "0 9 3 1,4,7,10 *"],
+  ])("schedules it with %s and the cron of its day, and sends only the period", async (label, period, cron) => {
+    const { fetchMock } = serve(user(), "/reports/schedules");
+
+    const form = within(await newSchedule("Fee Income Report"));
+    expect(form.getByLabelText("Period")).toHaveTextContent("Last month");
+    expect(form.getByLabelText("Run on day")).toHaveTextContent("3");
+    expect(form.queryByLabelText("Frequency")).not.toBeInTheDocument();
+    expect(form.queryByLabelText("Customer")).not.toBeInTheDocument();
+    expect(form.queryByLabelText("Include closed accounts")).not.toBeInTheDocument();
+    if (label !== "Last month") {
+      await chooseOption("Period", label, form);
+    }
+    fireEvent.click(form.getByRole("button", { name: "Create schedule" }));
+
+    expect(await screen.findByText("Schedule saved")).toBeInTheDocument();
+    expect(await sent(fetchMock, "POST")).toEqual({ reportId: funds.id, parameters: { period }, cron, isActive: true });
+  });
+});
