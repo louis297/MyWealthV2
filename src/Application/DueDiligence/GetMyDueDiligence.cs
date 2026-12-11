@@ -1,4 +1,8 @@
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
+using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
 namespace MyWealthV2.Application.DueDiligence;
 
@@ -7,8 +11,30 @@ namespace MyWealthV2.Application.DueDiligence;
 [Authorize(Policy = Policies.UsersMe)]
 public record GetMyDueDiligenceQuery : IRequest<MyDueDiligenceDto>;
 
-public class GetMyDueDiligenceQueryHandler : IRequestHandler<GetMyDueDiligenceQuery, MyDueDiligenceDto>
+public class GetMyDueDiligenceQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
+    : IRequestHandler<GetMyDueDiligenceQuery, MyDueDiligenceDto>
 {
-    public Task<MyDueDiligenceDto> Handle(GetMyDueDiligenceQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<MyDueDiligenceDto> Handle(GetMyDueDiligenceQuery request, CancellationToken cancellationToken)
+    {
+        if (currentUser.Role != UserRole.Customer || currentUser.Person is not { } person)
+        {
+            throw new NotFoundException("Due diligence record", currentUser.PublicId ?? Guid.Empty);
+        }
+
+        var record = await DueDiligenceReader.RecordAsync(db, person.Id, tracked: false, cancellationToken);
+        if (record is null)
+        {
+            return new MyDueDiligenceDto(null, [], DueDiligenceReader.Names(DueDiligenceRecord.MissingWithoutRecord), null);
+        }
+
+        var submission = record.InPreparation;
+        return new MyDueDiligenceDto(
+            record.HolderKind.ToString(),
+            record.Parties
+                .Select(party => new MyDueDiligencePartyDto(
+                    party.Kind.ToString(), party.Role.ToString(), DueDiligenceReader.Person(submission.ParticularsOf(party))))
+                .ToList(),
+            DueDiligenceReader.Names(record.Missing()),
+            submission.UpdatedAt);
+    }
 }
