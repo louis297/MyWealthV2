@@ -1,6 +1,13 @@
+using System.Globalization;
 using System.Text.Json.Serialization;
+using FluentValidation.Results;
+using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.DueDiligence;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Application.DueDiligence;
 
@@ -101,13 +108,217 @@ public class DueDiligenceAmountBody
 
 public class SaveCustomerDueDiligenceCommandValidator : AbstractValidator<SaveCustomerDueDiligenceCommand>
 {
+    public const string HolderKindMessage = "HolderKind must be Individual.";
+
+    public const string PartiesMessage = "Parties must hold the customer and nothing else.";
+
+    public const string AmountRequiredMessage = "Amount is required.";
+
+    public const string CurrencyMessage = "Currency must be an enabled currency of the catalog.";
+
+    public const string RowVersionMessage = "RowVersion is required; send null while the customer has no record.";
+
     public SaveCustomerDueDiligenceCommandValidator(ICurrencyCatalog catalog, TimeProvider time)
     {
+        // Every message names the field and the rule, never the value sent (R28). The keys are the field names of
+        // §8.2, not the paths of the body.
+        RuleFor(command => command).Custom((command, context) =>
+        {
+            if (command.HolderKind != nameof(Domain.Enums.HolderKind.Individual))
+            {
+                context.AddFailure(nameof(command.HolderKind), HolderKindMessage);
+            }
+
+            if (DueDiligenceBodies.CustomerPerson(command) is { } person)
+            {
+                var today = DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
+                var dateOfBirthIsDay = DueDiligenceBodies.TryParseDay(person.DateOfBirth, out var dateOfBirth);
+                if (!dateOfBirthIsDay)
+                {
+                    context.AddFailure(nameof(person.DateOfBirth), PersonParticulars.DateOfBirthMessage);
+                }
+
+                foreach (var refusal in PersonParticulars.RefusalsOf(
+                             person.FirstName, person.MiddleNames, person.FamilyName, dateOfBirth, today))
+                {
+                    context.AddFailure(refusal.Field, refusal.Message);
+                }
+
+                if (person.Address is { } address)
+                {
+                    foreach (var refusal in Address.RefusalsOf(address.Lines, address.Country))
+                    {
+                        context.AddFailure(refusal.Field, refusal.Message);
+                    }
+                }
+            }
+            else
+            {
+                context.AddFailure(nameof(command.Parties), PartiesMessage);
+            }
+
+            if (command.Relationship is { } relationship)
+            {
+                foreach (var (field, text) in new[]
+                         {
+                             (nameof(relationship.Purpose), relationship.Purpose),
+                             (nameof(relationship.SourceOfFunds), relationship.SourceOfFunds),
+                             (nameof(relationship.ExpectedActivity), relationship.ExpectedActivity)
+                         })
+                {
+                    if (DueDiligenceRelationship.TextRefusalOf(field, text) is { } refusal)
+                    {
+                        context.AddFailure(refusal.Field, refusal.Message);
+                    }
+                }
+
+                if (relationship.ExpectedDeposits is { } deposits)
+                {
+                    if (deposits.Amount is not { } amount)
+                    {
+                        context.AddFailure(nameof(deposits.Amount), AmountRequiredMessage);
+                    }
+                    else if (DueDiligenceRelationship.AmountRefusalOf(amount) is { } refusal)
+                    {
+                        context.AddFailure(refusal.Field, refusal.Message);
+                    }
+
+                    if (deposits.Currency?.Trim().ToUpperInvariant() is not { Length: > 0 } currency
+                        || !catalog.IsActive(currency))
+                    {
+                        context.AddFailure(nameof(deposits.Currency), CurrencyMessage);
+                    }
+                }
+            }
+
+            if (!command.RowVersionSent)
+            {
+                context.AddFailure(nameof(command.RowVersion), RowVersionMessage);
+            }
+        });
     }
 }
 
-public class SaveCustomerDueDiligenceCommandHandler : IRequestHandler<SaveCustomerDueDiligenceCommand>
+/// <summary>Reads the body of <see cref="SaveCustomerDueDiligenceCommand"/> into the values of the domain.</summary>
+internal static class DueDiligenceBodies
 {
-    public Task Handle(SaveCustomerDueDiligenceCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    /// <summary>R22: the person of the one party of the role Customer, or <c>null</c> when <c>parties</c> is anything
+    /// else.</summary>
+    public static DueDiligencePersonBody? CustomerPerson(SaveCustomerDueDiligenceCommand command) =>
+        command.Parties is [{ Role: nameof(PartyRole.Customer), Person: { } person }] ? person : null;
+
+    /// <summary>R10: <c>null</c>, or a day of the calendar as <c>yyyy-MM-dd</c>.</summary>
+    public static bool TryParseDay(string? text, out DateOnly? day)
+    {
+        day = null;
+        if (text is null)
+        {
+            return true;
+        }
+
+        if (!DateOnly.TryParseExact(text, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out var parsed))
+        {
+            return false;
+        }
+
+        day = parsed;
+        return true;
+    }
+
+    /// <summary>The particulars of the body, once the validator has passed it.</summary>
+    public static PersonParticulars Particulars(DueDiligencePersonBody person, DateOnly today)
+    {
+        TryParseDay(person.DateOfBirth, out var dateOfBirth);
+        return PersonParticulars.Create(
+            person.FirstName,
+            person.MiddleNames,
+            person.FamilyName,
+            dateOfBirth,
+            person.Address is { } address ? Address.Create(address.Lines, address.Country) : null,
+            today);
+    }
+
+    /// <summary>The relationship of the body, once the validator has passed it. A left-out relationship is empty.</summary>
+    public static DueDiligenceRelationship Relationship(DueDiligenceRelationshipBody? relationship) =>
+        relationship is null
+            ? DueDiligenceRelationship.Empty
+            : DueDiligenceRelationship.Create(
+                relationship.Purpose,
+                relationship.SourceOfFunds,
+                relationship.ExpectedDeposits is { Amount: { } amount, Currency: { } currency }
+                    ? Money.Create(amount, currency)
+                    : null,
+                relationship.ExpectedActivity);
+}
+
+public class SaveCustomerDueDiligenceCommandHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
+    : IRequestHandler<SaveCustomerDueDiligenceCommand>
+{
+    public async Task Handle(SaveCustomerDueDiligenceCommand request, CancellationToken cancellationToken)
+    {
+        var customer = await DueDiligenceReader.CustomerAsync(db, currentUser, request.Path, cancellationToken);
+        var at = timeProvider.GetUtcNow();
+        var party = request.Parties![0]!;
+        var particulars = DueDiligenceBodies.Particulars(party.Person!, DateOnly.FromDateTime(at.UtcDateTime));
+        var relationship = DueDiligenceBodies.Relationship(request.Relationship);
+        var by = currentUser.Person!.Id;
+
+        var record = await DueDiligenceReader.RecordAsync(db, customer.Id, tracked: true, cancellationToken);
+        if (record is null)
+        {
+            // R23: null while the Customer has no record.
+            if (request.RowVersion is not null)
+            {
+                throw new ConcurrencyException();
+            }
+
+            // R22: there is no stored party id to carry.
+            if (party.Id is not null)
+            {
+                throw PartiesRefused();
+            }
+
+            record = DueDiligenceRecord.Open(customer.TenantId!.Value, customer.Id, HolderKind.Individual, by, at);
+            record.Prepare(HolderKind.Individual, particulars, relationship, by, at);
+            db.DueDiligenceRecords.Add(record);
+        }
+        else
+        {
+            if (!string.Equals(Convert.ToBase64String(record.RowVersion ?? []), request.RowVersion, StringComparison.Ordinal))
+            {
+                throw new ConcurrencyException();
+            }
+
+            if (party.Id is { } partyId && partyId != record.CustomerParty.PublicId)
+            {
+                throw PartiesRefused();
+            }
+
+            record.Prepare(HolderKind.Individual, particulars, relationship, by, at);
+
+            // R23: the token is the record's; a write that changes only a child row still changes it.
+            db.MarkModified(record);
+        }
+
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConcurrencyException();
+        }
+        catch (Common.Exceptions.ValidationException) when (record.RowVersion is null)
+        {
+            // Another first write won the race on the Customer's one record (R4).
+            throw new ConcurrencyException();
+        }
+    }
+
+    private static Common.Exceptions.ValidationException PartiesRefused() =>
+        new([new ValidationFailure(
+            nameof(SaveCustomerDueDiligenceCommand.Parties), SaveCustomerDueDiligenceCommandValidator.PartiesMessage)]);
 }
