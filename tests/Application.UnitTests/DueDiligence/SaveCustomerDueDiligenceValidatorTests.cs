@@ -1,0 +1,345 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+using FluentValidation.Results;
+using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.DueDiligence;
+using MyWealthV2.Domain.Entities;
+using NUnit.Framework;
+using Shouldly;
+
+namespace MyWealthV2.Application.UnitTests.DueDiligence;
+
+/// <summary>Due-diligence-records R5, R9 to R11, R14 to R17, R22, R23: the 400s of §8.2, each at its field.</summary>
+public class SaveCustomerDueDiligenceValidatorTests
+{
+    private static readonly DateTimeOffset Now = new(2026, 12, 14, 2, 10, 0, TimeSpan.Zero);
+
+    private const string PartiesMessage = "Parties must hold the customer and nothing else.";
+
+    [Test]
+    public void TheWholeDocument_IsValid()
+    {
+        Validate(Body()).IsValid.ShouldBeTrue();
+    }
+
+    [Test]
+    public void ADocumentWithNothingFilledIn_IsValid()
+    {
+        var body = new JsonObject
+        {
+            ["holderKind"] = "Individual",
+            ["parties"] = new JsonArray(new JsonObject { ["role"] = "Customer", ["person"] = new JsonObject() }),
+            ["rowVersion"] = null
+        };
+
+        Validate(body).IsValid.ShouldBeTrue();
+    }
+
+    [TestCase(null)]
+    [TestCase("Company")]
+    [TestCase("Trust")]
+    [TestCase("individual")]
+    [TestCase("Martian")]
+    public void AHolderKindThatIsNotIndividual_IsRefused_AtHolderKind(string? holderKind)
+    {
+        var body = Body();
+        body["holderKind"] = holderKind;
+
+        Errors(body).ShouldBe([("HolderKind", "HolderKind must be Individual.")]);
+    }
+
+    [Test]
+    public void AMissingHolderKind_IsRefused_AtHolderKind()
+    {
+        var body = Body();
+        body.Remove("holderKind");
+
+        Errors(body).ShouldBe([("HolderKind", "HolderKind must be Individual.")]);
+    }
+
+    [Test]
+    public void PartiesMissingOrEmpty_AreRefused_AtParties()
+    {
+        var missing = Body();
+        missing.Remove("parties");
+        var empty = Body();
+        empty["parties"] = new JsonArray();
+        var nullParties = Body();
+        nullParties["parties"] = null;
+
+        foreach (var body in new[] { missing, empty, nullParties })
+        {
+            Errors(body).ShouldBe([("Parties", PartiesMessage)]);
+        }
+    }
+
+    [Test]
+    public void TwoParties_AreRefused_AtParties()
+    {
+        var body = Body();
+        Parties(body).Add(Party(body).DeepClone());
+
+        Errors(body).ShouldBe([("Parties", PartiesMessage)]);
+    }
+
+    [TestCase("Owner")]
+    [TestCase(null)]
+    public void ARoleThatIsNotCustomer_IsRefused_AtParties(string? role)
+    {
+        var body = Body();
+        Party(body)["role"] = role;
+
+        Errors(body).ShouldBe([("Parties", PartiesMessage)]);
+    }
+
+    [Test]
+    public void APartyWithoutPerson_OrANullParty_IsRefused_AtParties()
+    {
+        var withoutPerson = Body();
+        Party(withoutPerson).Remove("person");
+        var nullParty = Body();
+        nullParty["parties"] = new JsonArray((JsonNode?)null);
+
+        Errors(withoutPerson).ShouldBe([("Parties", PartiesMessage)]);
+        Errors(nullParty).ShouldBe([("Parties", PartiesMessage)]);
+    }
+
+    [TestCase("firstName", "FirstName")]
+    [TestCase("middleNames", "MiddleNames")]
+    [TestCase("familyName", "FamilyName")]
+    public void ANameOf101Characters_IsRefused_AtItsField(string json, string field)
+    {
+        var body = Body();
+        Person(body)[json] = new string('n', 101);
+
+        Errors(body).ShouldBe([(field, $"{field} must be at most 100 characters.")]);
+    }
+
+    [Test]
+    public void MiddleNamesWithoutAFirstName_AreRefused_AtMiddleNames()
+    {
+        var body = Body();
+        Person(body)["firstName"] = " ";
+
+        Errors(body).ShouldBe([("MiddleNames", "MiddleNames needs FirstName.")]);
+    }
+
+    [TestCase("1984-02-30")]
+    [TestCase("17/03/1984")]
+    [TestCase("1984-3-17")]
+    [TestCase("1899-12-31")]
+    [TestCase("2026-12-15")]
+    [TestCase("")]
+    public void ADateOfBirthThatIsNoDay_Before1900_OrAfterToday_IsRefused_AtDateOfBirth(string dateOfBirth)
+    {
+        var body = Body();
+        Person(body)["dateOfBirth"] = dateOfBirth;
+
+        Errors(body).ShouldBe([("DateOfBirth", "DateOfBirth must be a date from 1900-01-01 to today.")]);
+    }
+
+    [TestCase("1900-01-01")]
+    [TestCase("2026-12-14")]
+    public void ADateOfBirthOnTheBounds_IsValid(string dateOfBirth)
+    {
+        var body = Body();
+        Person(body)["dateOfBirth"] = dateOfBirth;
+
+        Validate(body).IsValid.ShouldBeTrue();
+    }
+
+    [Test]
+    public void AnAddressWithNoLineAnEmptyLineAFifthLineOrALongLine_IsRefused_AtLines()
+    {
+        var cases = new JsonNode?[]
+        {
+            null,
+            new JsonArray(),
+            new JsonArray("12 Example Street", ""),
+            new JsonArray("1", "2", "3", "4", "5"),
+            new JsonArray(new string('l', 101))
+        };
+        foreach (var lines in cases)
+        {
+            var body = Body();
+            Address(body)["lines"] = lines?.DeepClone();
+
+            Errors(body).ShouldBe([("Lines", "Lines must hold 1 to 4 lines, each of 1 to 100 characters.")]);
+        }
+    }
+
+    [TestCase(null)]
+    [TestCase("XX")]
+    [TestCase("New Zealand")]
+    public void AnAddressWithNoCountryOrACodeNotInCountries_IsRefused_AtCountry(string? country)
+    {
+        var body = Body();
+        Address(body)["country"] = country;
+
+        Errors(body).ShouldBe([("Country", "Country must be an ISO 3166-1 alpha-2 country code.")]);
+    }
+
+    [Test]
+    public void ALowerCaseCountry_IsValid()
+    {
+        var body = Body();
+        Address(body)["country"] = "nz";
+
+        Validate(body).IsValid.ShouldBeTrue();
+    }
+
+    [TestCase("purpose", "Purpose")]
+    [TestCase("sourceOfFunds", "SourceOfFunds")]
+    [TestCase("expectedActivity", "ExpectedActivity")]
+    public void ATextOf1000Characters_IsValid_AndOf1001_IsRefused_AtItsField(string json, string field)
+    {
+        var body = Body();
+        Relationship(body)[json] = new string('t', 1000);
+        Validate(body).IsValid.ShouldBeTrue();
+
+        Relationship(body)[json] = new string('t', 1001);
+
+        Errors(body).ShouldBe([(field, $"{field} must be at most 1000 characters.")]);
+    }
+
+    [TestCase("60000.12345")]
+    [TestCase("-1")]
+    [TestCase("1000000000000")]
+    public void AnAmountWithFiveDecimalPlaces_Negative_OrTooLarge_IsRefused_AtAmount(string amount)
+    {
+        var body = Body();
+        Deposits(body)["amount"] = JsonNode.Parse(amount);
+
+        Errors(body).ShouldBe([("Amount", "Amount must be 0 or more, below 1,000,000,000,000, with at most 4 decimal places.")]);
+    }
+
+    [Test]
+    public void ExpectedDepositsWithoutAnAmount_AreRefused_AtAmount()
+    {
+        var body = Body();
+        Deposits(body).Remove("amount");
+
+        Errors(body).ShouldBe([("Amount", "Amount is required.")]);
+    }
+
+    [TestCase(null)]
+    [TestCase("XYZ")]
+    [TestCase("JPY")]
+    public void ExpectedDepositsWithoutAnEnabledCurrency_AreRefused_AtCurrency(string? currency)
+    {
+        var body = Body();
+        Deposits(body)["currency"] = currency;
+
+        Errors(body).ShouldBe([("Currency", "Currency must be an enabled currency of the catalog.")]);
+    }
+
+    [Test]
+    public void ALowerCaseEnabledCurrency_IsValid()
+    {
+        var body = Body();
+        Deposits(body)["currency"] = "nzd";
+
+        Validate(body).IsValid.ShouldBeTrue();
+    }
+
+    [Test]
+    public void NoRowVersionInTheBody_IsRefused_AtRowVersion()
+    {
+        var body = Body();
+        body.Remove("rowVersion");
+
+        Errors(body).ShouldBe([("RowVersion", "RowVersion is required; send null while the customer has no record.")]);
+    }
+
+    [Test]
+    public void NoMessage_RepeatsAValueThatWasSent()
+    {
+        var body = Body();
+        Person(body)["familyName"] = "Q" + new string('z', 100);
+        Person(body)["dateOfBirth"] = "2099-01-01";
+        Address(body)["lines"] = new JsonArray("Zyx " + new string('z', 100));
+        Address(body)["country"] = "QQ";
+        Relationship(body)["purpose"] = "Q" + new string('z', 1000);
+        Deposits(body)["currency"] = "QQQ";
+
+        var messages = Validate(body).Errors.Select(error => error.ErrorMessage).ToList();
+
+        messages.Count.ShouldBe(6);
+        messages.ShouldAllBe(message => !message.Contains("zz") && !message.Contains("QQ") && !message.Contains("2099"));
+    }
+
+    private static JsonObject Body() => new()
+    {
+        ["holderKind"] = "Individual",
+        ["parties"] = new JsonArray(new JsonObject
+        {
+            ["role"] = "Customer",
+            ["person"] = new JsonObject
+            {
+                ["firstName"] = "Jordan",
+                ["middleNames"] = "Mere",
+                ["familyName"] = "Lee",
+                ["dateOfBirth"] = "1984-03-17",
+                ["address"] = new JsonObject
+                {
+                    ["lines"] = new JsonArray("12 Example Street", "Kelburn", "Wellington 6012"),
+                    ["country"] = "NZ"
+                }
+            }
+        }),
+        ["relationship"] = new JsonObject
+        {
+            ["purpose"] = "Long-term savings.",
+            ["sourceOfFunds"] = "Salary.",
+            ["expectedDeposits"] = new JsonObject { ["amount"] = 60000, ["currency"] = "NZD" },
+            ["expectedActivity"] = "Monthly."
+        },
+        ["rowVersion"] = null
+    };
+
+    private static JsonArray Parties(JsonObject body) => body["parties"]!.AsArray();
+
+    private static JsonObject Party(JsonObject body) => Parties(body)[0]!.AsObject();
+
+    private static JsonObject Person(JsonObject body) => Party(body)["person"]!.AsObject();
+
+    private static JsonObject Address(JsonObject body) => Person(body)["address"]!.AsObject();
+
+    private static JsonObject Relationship(JsonObject body) => body["relationship"]!.AsObject();
+
+    private static JsonObject Deposits(JsonObject body) => Relationship(body)["expectedDeposits"]!.AsObject();
+
+    private static (string Field, string Message)[] Errors(JsonObject body) =>
+        Validate(body).Errors.Select(error => (error.PropertyName, error.ErrorMessage)).ToArray();
+
+    private static ValidationResult Validate(JsonObject body)
+    {
+        var command = body.Deserialize<SaveCustomerDueDiligenceCommand>(JsonSerializerOptions.Web)!;
+        return new SaveCustomerDueDiligenceCommandValidator(new Catalog(), new FixedTime(Now)).Validate(command);
+    }
+
+    private sealed class FixedTime(DateTimeOffset now) : TimeProvider
+    {
+        public override DateTimeOffset GetUtcNow() => now;
+    }
+
+    /// <summary>NZD and USD are enabled; JPY is in the catalog and disabled.</summary>
+    private sealed class Catalog : ICurrencyCatalog
+    {
+        private static readonly Currency[] Currencies =
+        [
+            Currency.Create("NZD", "New Zealand Dollar", 2),
+            Currency.Create("USD", "US Dollar", 2),
+            Currency.Create("JPY", "Japanese Yen", 0, isActive: false)
+        ];
+
+        public Currency? TryGet(string code) => Currencies.FirstOrDefault(currency => currency.Code == code);
+
+        public IReadOnlyList<Currency> List(bool enabledOnly = false) =>
+            Currencies.Where(currency => !enabledOnly || currency.IsActive).ToList();
+
+        public bool IsActive(string code) => TryGet(code)?.IsActive == true;
+
+        public Task ReloadAsync(CancellationToken cancellationToken = default) => Task.CompletedTask;
+    }
+}
