@@ -6,7 +6,7 @@ owner: ""
 created: 2026-12-07
 last_updated: 2026-12-07
 related:
-  - ../known-issues/development-seed-gaps.md
+  - ../known-issues/resolved/development-seed-gaps.md
   - ../known-issues/eodhd-nz-jp-coverage.md
   - ../glossary.md
   - ../deployment.md
@@ -23,7 +23,7 @@ related:
 
 # Market data on demand
 
-Two commands that a person starts bring the stored prices and rates up to date without a wait. A second run of `webapi --seed-rich` tops up the series the rich seed invented. A new command, `worker --sync-market-data`, runs the three sync jobs at once and exits. It is the fix of gaps 3 and 4 of [known-issues/development-seed-gaps.md](../known-issues/development-seed-gaps.md). It adds no script, no route, no policy and no page.
+Two commands that a person starts bring the stored prices and rates up to date without a wait. A second run of `webapi --seed-rich` tops up the series the rich seed invented. A new command, `worker --sync-market-data`, runs the three sync jobs at once and exits. It is the fix of gaps 3 and 4 of [known-issues/resolved/development-seed-gaps.md](../known-issues/resolved/development-seed-gaps.md). It adds no script, no route, no policy and no page.
 
 **Status is `accepted` (2026-12-07), landed 2026-12-07.** The direction of gap 3 was decided on 2026-12-06 (the known issue, "Planned fix"). Gap 4 was raised on 2026-12-07 with one question: can a new database be filled with invented prices and rates, and at what cost. §1.1 answers it; the decision of 2026-12-07 is to leave invented data aside and store the real data at once. The twelve points of §11 were confirmed on 2026-12-07, every one as recommended, and are written into the rules. The changes to the docs listed in §12 were made when it was accepted; those that change with the code were made when it landed.
 
@@ -301,7 +301,7 @@ Each doc was changed in place when this spec was accepted (2026-12-07), except [
 | [glossary.md](../glossary.md) | *Top-up run*, *Seed-fed series*, *Market data sync command*: accepted. *Rich seed*: "Runs once per database" becomes "its full run once per database; a later run is a top-up run". *Live series*: contrast with *Seed-fed series* |
 | [features/README.md](README.md) | The row of this spec: accepted |
 | [README.md](../README.md) | "Current work" names this spec while it is accepted and not landed |
-| [known-issues/development-seed-gaps.md](../known-issues/development-seed-gaps.md), [known-issues/README.md](../known-issues/README.md) | At acceptance: the spec is named as accepted and not built. With the code: gaps 3 and 4 marked fixed with the date; the workaround of gap 3 becomes "start `seed-rich` again" |
+| [known-issues/resolved/development-seed-gaps.md](../known-issues/resolved/development-seed-gaps.md), [known-issues/README.md](../known-issues/README.md) | At acceptance: the spec is named as accepted and not built. With the code: gaps 3 and 4 marked fixed with the date; the workaround of gap 3 becomes "start `seed-rich` again" |
 | [deployment.md](../deployment.md) | With the code. §5: the command. §12 step 14: the command after the demo seed. Step 15: no wait; the top-up later, without password or backup |
 
 No change to [domain-model.md](../domain-model.md), [database-design.md](../database-design.md), [api-design.md](../api-design.md), [orders.md](orders.md), the roadmaps, the portal specs or `CLAUDE.md`.

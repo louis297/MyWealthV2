@@ -5,19 +5,19 @@ language: en
 created: 2026-12-06
 updated: 2026-12-07
 related:
-  - ../features/in-kind-transfers.md
-  - ../features/valuation-run.md
-  - ../features/instrument-tax-attributes.md
-  - ../features/demo-catalog-tax-years.md
-  - ../features/demo-tenant-seed.md
-  - ../features/rich-demo-seed.md
-  - ../features/rich-seed-outside-development.md
-  - ../features/market-data-on-demand.md
+  - ../../features/in-kind-transfers.md
+  - ../../features/valuation-run.md
+  - ../../features/instrument-tax-attributes.md
+  - ../../features/demo-catalog-tax-years.md
+  - ../../features/demo-tenant-seed.md
+  - ../../features/rich-demo-seed.md
+  - ../../features/rich-seed-outside-development.md
+  - ../../features/market-data-on-demand.md
 ---
 
 # Known issue: gaps in the Development seed
 
-**Status: resolved.** Gaps 1 to 3 were found in manual testing on 2026-12-06; gap 4 was added on 2026-12-07. All four were fixed on 2026-12-07, gaps 3 and 4 by one spec, [market-data-on-demand](../features/market-data-on-demand.md). Gaps 1 to 3 affected Development and demo data only. Gap 4 was also seen on the VPS, on a new database. No production rule was wrong.
+**Status: resolved.** Gaps 1 to 3 were found in manual testing on 2026-12-06; gap 4 was added on 2026-12-07. All four were fixed on 2026-12-07, gaps 3 and 4 by one spec, [market-data-on-demand](../../features/market-data-on-demand.md). Gaps 1 to 3 affected Development and demo data only. Gap 4 was also seen on the VPS, on a new database. No production rule was wrong.
 
 ## 1. The simulator custodian starts with 40 VTI, the books with 30
 
@@ -45,7 +45,7 @@ Change the code, not the spec: the AppHost gives VTI 30. The rule of in-kind tra
 
 ## 2. The demo catalog is classified for tax year 2027 only
 
-**Fixed on 2026-12-07** by [demo-catalog-tax-years](../features/demo-catalog-tax-years.md). The seeds write a row for tax year 2026 beside the row of 2027, with the same issuer country and treatment; the three ASX rows of 2026 say a person checked them. A seed also adds the row of 2026 to an existing instrument that is exactly as a seed wrote it before, so `TestSeed` completes every Development database on its next start, and `webapi --seed-demo` completes the demo tenant on the VPS when an operator runs it ([deployment.md](../deployment.md) §12 step 14). `TestSeedAccountsTests.Seed_ClassifiesEveryInstrumentItsTransactionsNameForTheirTaxYear` checks that every instrument a Transaction of `TestSeed` names is classified for the tax year it is booked in. The workaround below is still needed in two cases: an instrument a person classified or changed, which no seed touches (demo-catalog-tax-years R6), and `ACME.SIM` and `KIWI.SIM` on a database outside Development where the rich seed has already run (its R10).
+**Fixed on 2026-12-07** by [demo-catalog-tax-years](../../features/demo-catalog-tax-years.md). The seeds write a row for tax year 2026 beside the row of 2027, with the same issuer country and treatment; the three ASX rows of 2026 say a person checked them. A seed also adds the row of 2026 to an existing instrument that is exactly as a seed wrote it before, so `TestSeed` completes every Development database on its next start, and `webapi --seed-demo` completes the demo tenant on the VPS when an operator runs it ([deployment.md](../../deployment.md) §12 step 14). `TestSeedAccountsTests.Seed_ClassifiesEveryInstrumentItsTransactionsNameForTheirTaxYear` checks that every instrument a Transaction of `TestSeed` names is classified for the tax year it is booked in. The workaround below is still needed in two cases: an instrument a person classified or changed, which no seed touches (demo-catalog-tax-years R6), and `ACME.SIM` and `KIWI.SIM` on a database outside Development where the rich seed has already run (its R10).
 
 ### Problem
 
@@ -65,11 +65,11 @@ Add a tax year 2026 row for each instrument the report needs, in the Back Office
 
 Decided on 2026-12-06: the seeds also write a row for tax year 2026, with the same issuer country and treatment as the 2027 row. For BHP, CBA and WOW the 2026 row is the year Inland Revenue's tool did confirm (instrument-tax-attributes §11 point 9), so it needs no "assumed" note. This amends instrument-tax-attributes R24 and R25 and demo-tenant-seed R6: the spec change comes first, as its own docs step, then the code.
 
-The spec is [demo-catalog-tax-years](../features/demo-catalog-tax-years.md), accepted and landed on 2026-12-07. It found that the decision alone reaches only a new database: under instrument-tax-attributes R24 a seed wrote on an instrument with no tax attribute at all, and every existing demo instrument had its row of 2027. So a seed also adds the row of 2026 to an instrument that is exactly as a seed wrote it before, and leaves any instrument a person changed as it is.
+The spec is [demo-catalog-tax-years](../../features/demo-catalog-tax-years.md), accepted and landed on 2026-12-07. It found that the decision alone reaches only a new database: under instrument-tax-attributes R24 a seed wrote on an instrument with no tax attribute at all, and every existing demo instrument had its row of 2027. So a seed also adds the row of 2026 to an instrument that is exactly as a seed wrote it before, and leaves any instrument a person changed as it is.
 
 ## 3. No fresh price for the real instruments without an EODHD key
 
-**Fixed on 2026-12-07** by [market-data-on-demand](../features/market-data-on-demand.md). A series the rich seed writes in full now ends on the run day, and a run of `webapi --seed-rich` on a seeded database is a top-up run: it continues every seed-fed price and rate series of tenant `demo` through the day of the run, in one transaction, and touches no series a job feeds. An order is accepted for four days after a top-up (its §1.2). `RichSeedTopUpTests.ARebalanceRefusedForAStalePriceBeforeTheTopUp_IsAcceptedAfterIt` holds the rebalance of the symptom below. A database seeded by `TestSeed` alone, without the rich seed, still has no recent price for the real instruments: the top-up does not run there (its §2 Out).
+**Fixed on 2026-12-07** by [market-data-on-demand](../../features/market-data-on-demand.md). A series the rich seed writes in full now ends on the run day, and a run of `webapi --seed-rich` on a seeded database is a top-up run: it continues every seed-fed price and rate series of tenant `demo` through the day of the run, in one transaction, and touches no series a job feeds. An order is accepted for four days after a top-up (its §1.2). `RichSeedTopUpTests.ARebalanceRefusedForAStalePriceBeforeTheTopUp_IsAcceptedAfterIt` holds the rebalance of the symptom below. A database seeded by `TestSeed` alone, without the rich seed, still has no recent price for the real instruments: the top-up does not run there (its §2 Out).
 
 ### Problem
 
@@ -99,7 +99,7 @@ Decided on 2026-12-06: the rich seed writes these prices relative to the run day
 
 This is a change to an accepted spec (rich-seed-outside-development) and needs its own docs step first. Relaxing the 4-day rule is not an option.
 
-The spec is [market-data-on-demand](../features/market-data-on-demand.md), accepted and landed on 2026-12-07. What it says on the three points:
+The spec is [market-data-on-demand](../../features/market-data-on-demand.md), accepted and landed on 2026-12-07. What it says on the three points:
 
 - A run that finds the marker is a top-up run: it writes prices and rates only, in one transaction, and needs no password and no backup (its R1, R6).
 - The top-up does not use the live rule. It continues a series whose latest stored row has the source `Seed`, and never writes after a row a job stored (its R2–R4). R12 stays as it is.
@@ -107,7 +107,7 @@ The spec is [market-data-on-demand](../features/market-data-on-demand.md), accep
 
 ## 4. Real prices and rate history arrive only with the next scheduled run
 
-**Fixed on 2026-12-07** by [market-data-on-demand](../features/market-data-on-demand.md). The operator command `worker --sync-market-data` (AppHost resource `sync-market-data`) runs the code of `fx-rate-sync`, `fx-rate-history-sync` and `instrument-price-sync` once, at once, by their own rules, logs which pairs and symbols are current and exits. The runbook runs it after the demo seed ([deployment.md](../deployment.md) §12 step 14), so the rich seed no longer waits for 12:00 UTC.
+**Fixed on 2026-12-07** by [market-data-on-demand](../../features/market-data-on-demand.md). The operator command `worker --sync-market-data` (AppHost resource `sync-market-data`) runs the code of `fx-rate-sync`, `fx-rate-history-sync` and `instrument-price-sync` once, at once, by their own rules, logs which pairs and symbols are current and exits. The runbook runs it after the demo seed ([deployment.md](../../deployment.md) §12 step 14), so the rich seed no longer waits for 12:00 UTC.
 
 Added on 2026-12-07. Not a gap of a seed: it is seen on any new database that jobs feed, the VPS after a rebuild and a Development database with a real EODHD key.
 
@@ -129,4 +129,4 @@ Before the fix: wait for 12:00 UTC before the rich seed. Now: run `docker compos
 
 ### Fix (built 2026-12-07)
 
-[market-data-on-demand](../features/market-data-on-demand.md), accepted and landed on 2026-12-07, adds a command, `worker --sync-market-data`, that runs the code of the three jobs at once. It also answers the question raised with this gap, whether a new database could be filled with invented prices instead: it could, and its §1.1 lists the cost. The largest is the third symptom above. Decided on 2026-12-07: invented data is left aside. On the free plan of EODHD the command spends 18 of the 20 calls of a day, so it fits once a day.
+[market-data-on-demand](../../features/market-data-on-demand.md), accepted and landed on 2026-12-07, adds a command, `worker --sync-market-data`, that runs the code of the three jobs at once. It also answers the question raised with this gap, whether a new database could be filled with invented prices instead: it could, and its §1.1 lists the cost. The largest is the third symptom above. Decided on 2026-12-07: invented data is left aside. On the free plan of EODHD the command spends 18 of the 20 calls of a day, so it fits once a day.

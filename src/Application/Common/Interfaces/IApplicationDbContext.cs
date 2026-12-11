@@ -30,6 +30,8 @@ public interface IApplicationDbContext
 
     DbSet<CustomerTaxProfile> CustomerTaxProfiles { get; }
 
+    DbSet<DueDiligenceRecord> DueDiligenceRecords { get; }
+
     DbSet<InterestRateSchedule> InterestRateSchedules { get; }
 
     DbSet<InterestRateBand> InterestRateBands { get; }

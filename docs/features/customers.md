@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-09-14
-last_updated: 2026-12-09
+last_updated: 2026-12-12
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -90,7 +90,7 @@ A Customer may complete authorization-server login (tests / reserved). There is 
 | --- | --- |
 | R1 | Enter the handler with `customers.manage` (TenantAdmin) **or** `customers.manage-own` (Adviser). Missing / dead Bearer → 401, never 302. SystemAdmin / Customer → 403. Authorize with an either-or of the two existing names. Do not register a third policy. |
 | R2 | Path `{id}` and JSON `id` are the person’s PublicId. Internal ints never appear. Create returns `201 { "id" }` only. |
-| R3 | `Name` required, 1–200, trim, preserve caller casing. |
+| R3 | `Name` required, 1–200, trim, preserve caller casing. It is the name the portals, the lists and the reports show. It is not a legal name: that is on the due diligence record ([due-diligence-records.md](due-diligence-records.md) R9, R26; accepted 2026-12-12, landed 2026-12-12). |
 | R4 | `Email` required, trim, preserve casing, compare CI, must look like an email. Unique inside the tenant (collision with a TenantAdmin or Adviser is also 400). Repeatable across tenants. |
 | R5 | Create requires `password` (minimum 8). Lands `Active`, raises `UserActivated` + `UserCreated`. No password-less create. Create does **not** raise `CustomerAdviserReassigned`. |
 | R6 | Create does **not** take `tenantId`. Tenant = current user’s TenantId. Missing current tenant (should not happen) → 404. Current tenant `IsActive = false` → 403 on every verb, reads included (identity-auth §4.5). The handler keeps `TargetDisabledException("tenant", tenant.PublicId, "Tenant is disabled", "Cannot create a Customer while the tenant is disabled. Enable the tenant first.")` as a backstop; HTTP callers no longer reach it. |
@@ -112,6 +112,7 @@ What belongs to a Customer besides the person. Creating, updating, disabling and
 
 - **Nominated bank accounts** (`/nominated-bank-accounts`): the Customer's own bank accounts that withdrawals may be paid to. They belong to the Customer, not to an Account, and do not need a Custodial account. An Adviser or TenantAdmin adds them; a TenantAdmin other than the adder verifies or rejects them. The Customer reads their own and cannot change them. Disabling a Customer does not change them; adding one for a Disabled Customer, or verifying one, → 400 `disabled` / `target=user` ([withdrawals.md](withdrawals.md)).
 - **Tax profile**: every Customer has one (interest-run R2): `taxResidency` (`NewZealand` or `Overseas`), `irdNumberHeld` and `rwtRatePercent` (10.5, 17.5, 30, 33, 39, or `null`). A Customer whose profile was never saved reads as `NewZealand`, `false`, `null` ("not provided"). The IRD number itself is never stored. Tax residency is the first attribute that tells a New Zealand Customer from an overseas one. It decides the withholding tax on interest (interest-run R1–R8) and on a dividend when it is posted: RWT 33 % for a New Zealand Customer, NRWT 30 % for an overseas Customer on a New Zealand company's dividend; `irdNumberHeld` and `rwtRatePercent` are not used for dividends (dividends R33). It decides withholding on Custodial accounts only: on an External account the caller enters the tax an outside payer withheld and the profile is not read ([external-income.md](external-income.md) R4). Sub-resource `GET` / `PUT /users/customers/{customerId}/tax-profile`, with the policies and scope of every `/users/customers` route (TenantAdmin: the tenant; Adviser: assigned Customers; else 404; a Customer → 403); `PUT` takes all three attributes and `rowVersion` (`null` for the first write) and answers 204; stale → 409 `stale_row_version`. `GET /users/me/tax-profile` (`users.me`) is the caller's own profile when the caller is a Customer, without `updatedBy`; any other role → 404. A Disabled Customer's profile may be changed. No domain event.
+- **Due diligence record** (accepted 2026-12-12, landed 2026-12-12; [due-diligence-records.md](due-diligence-records.md)): what the firm holds to know who the Customer is and why they are with the firm. A Customer has at most one, created by the first write. It holds the kind of holder (`Individual` only), one party, the Customer, with the particulars of a person (first name, middle names, family name, date of birth, an address of 1 to 4 lines and a country), and the relationship (purpose, source of funds, expected deposits in a year, expected activity). Sub-resource `GET` / `PUT /users/customers/{customerId}/due-diligence`, with the policies and scope of every `/users/customers` route (a Customer → 403); `PUT` takes the whole document and the row version of the record (`null` for the first write) and answers 204; stale → 409 `stale_row_version`. A write may leave things empty, and both reads say what is `missing` (family name, date of birth, address, purpose). `GET /users/me/due-diligence` (`users.me`) is the caller's own particulars and what is missing when the caller is a Customer, without the relationship; any other role → 404. A Customer with no record reads as an empty item, not as 404. `Users.Name` is not changed by it, and nothing of it is on the Customer item, in a list or in a log. A Disabled Customer's record may be changed. No domain event, no second person, no gate on any account.
 
 ---
 
@@ -301,6 +302,8 @@ Ordinary validation (missing field, email format, short password, Adviser assign
 
 Keep [api-design.md](../api-design.md) §7.4 pointing here for Customer field rules.
 
+The due diligence record of a Customer is a sub-resource of another spec: `GET` / `PUT /users/customers/{customerId}/due-diligence` and `GET /users/me/due-diligence` ([due-diligence-records.md](due-diligence-records.md) R20 to R24; accepted 2026-12-12, landed 2026-12-12). They change no field of a Customer.
+
 The automatic reports of a Customer are a sub-resource of another spec: `GET /users/customers/{id}/automatic-reports` and `PUT /users/customers/{id}/automatic-reports/{reportId}` ([report-batches.md](report-batches.md) R32; accepted 2026-12-08, landed 2026-12-09). They change no field of a Customer.
 
 ---
@@ -350,6 +353,7 @@ Still open, not this slice:
 - Open-Account guard
 - Customer Portal as a second client
 - Audit persistence / as-of reporting (later subscribers of this event)
+- A phone number of a Customer, as a contact detail beside the email address. Asked for on 2026-12-12 and left out of the due diligence record ([due-diligence-records.md](due-diligence-records.md) §11, point 7): it needs a column of `Users`, a field of the Customer item, of create and update and of `/users/me`, and a rule that an update without the field leaves a stored number alone
 
 Locked 2026-09-14:
 
@@ -373,3 +377,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-28 | [tax-year-events.md](tax-year-events.md) | §8: the tax year read under `/users/customers/{customerId}` |
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | §8: the performance read under `/users/customers/{id}` |
 | 2026-12-08 | [report-batches.md](report-batches.md) | §8: the automatic reports under `/users/customers/{id}`. Accepted, not landed |
+| 2026-12-12 | [due-diligence-records.md](due-diligence-records.md) | R3: `Name` is not the legal name. The due diligence record of a Customer, and §8: its routes. "Still open": a phone number. Accepted, not landed |

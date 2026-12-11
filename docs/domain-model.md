@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-11
+updated: 2026-12-12
 related:
   - README.md
   - glossary.md
@@ -212,7 +212,8 @@ Do not model OpenIddict token revocation itself as a domain event.
 Do not create entities, tables, or empty aggregate roots for:
 
 - Account, Holding, CashEntry, Journal, Transaction
-- Household / KYC / an invitation domain service (`UserTokens` table may exist with no behaviour)
+- Household / an invitation domain service (`UserTokens` table may exist with no behaviour)
+- KYC beyond the due diligence record of §8.31: evidence of identity, a status and a decision, screening, a company or a trust ([roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md))
 - Account balances, holding quantities, net worth
 - Refresh tokens, OIDC clients, authorization codes
 
@@ -854,6 +855,26 @@ Types in `src/Domain/Performance`. Functions with no I/O; nothing is stored and 
 
 Invariants: a day has a factor if and only if it is complete and closes a sub-period with capital above 0; a figure exists only with status `Ok`, and none is made from an incomplete total or from a flow with no value; with no external flow and no incomplete day the two returns are equal; a factor and an index have 10 decimals, a return 4 decimals of a percent; an `Internal` leg is in no factor, no money-weighted equation and no amount; a sum of the amounts that holds a leg with no value is none.
 
+### 8.31 Due diligence record (accepted 2026-12-12, landed 2026-12-12 — due-diligence-records slice)
+
+[features/due-diligence-records.md](features/due-diligence-records.md) §5. What a firm holds to know who a Customer is and why the Customer is with the firm. It is beside the `User` and changes nothing of it.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `DueDiligenceRecord` | Aggregate, at most one per Customer | Tenant, Customer, `HolderKind`, its submissions and its parties, `RowVersion`. `Open(tenant, customer, holderKind, by, at)` creates it with submission 1 and the Customer party. `Prepare(holderKind, customerParticulars, relationship, by, at)` replaces the content of the submission in preparation. `Missing()` lists what a complete record still lacks |
+| `DueDiligenceSubmission` | Entity, child | `Number`, the relationship (`Purpose`, `SourceOfFunds`, `ExpectedDeposits` as `Money?`, `ExpectedActivity`), the particulars of each party, who last wrote it and when. No status in this slice |
+| `DueDiligenceParty` | Entity, child | `PublicId`, `Kind`, `Role`. A person the record is about, not an outside party |
+| `PersonParticulars` | Value object | `FirstName`, `MiddleNames`, `FamilyName`, `DateOfBirth`, `Address?`. Middle names need a first name; a date of birth is from 1900-01-01 to the current UTC day |
+| `Address` | Value object | 1 to 4 lines and a country code of `Countries` |
+| `DueDiligenceRelationship` | Value object | `Purpose`, `SourceOfFunds`, `ExpectedDeposits` (`Money?`), `ExpectedActivity`: the relationship of a submission. Holds R14 to R17 except whether the currency is enabled, which the catalog answers |
+| `DueDiligencePersonParticulars` | Entity, child of the submission | The stored particulars of one party in one submission, keyed by the two (the fourth table). `Person` gives them as `PersonParticulars` |
+| `DueDiligenceRefusal` | Record | A field and a message that names the field and the rule, never the value: what `PersonParticulars`, `Address` and `DueDiligenceRelationship` refuse, and what the validator reports |
+| `HolderKind` | Enum | `Individual`. Reserved, accepted by no write: `Company`, `Trust` |
+| `PartyKind`, `PartyRole` | Enums | `Person` (reserved: `Entity`); `Customer` |
+| `DueDiligenceItem` | Enum | `FamilyName`, `DateOfBirth`, `Address`, `Purpose`: what `Missing()` names |
+
+Invariants: a Customer has at most one record, of the Customer's Tenant; a record has exactly one party of the role `Customer`, of the kind `Person` for `Individual`; a record has at least one submission, and in this slice exactly one; a submission has one set of particulars per party of the kind `Person`; an address has a country and at least one line; expected deposits have an amount and a currency. No domain event.
+
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
 | Object | Rules |
@@ -976,3 +997,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-10 | Funds under management report (§8.30, §11): the rule of an internal movement is read for the accounts of a scope, and the amounts of `AccountReturn` are taken for a scope; a ninth catalog row `funds-under-management`, scope `Tenant`, manual and scheduled, no `asOf`. Accepted, not landed. No type, entity or event ([features/funds-under-management-report.md](features/funds-under-management-report.md)) |
 | 2026-12-10 | Fee income report (§8.29, §11): `UnpaidAdvisoryFee`, the unpaid part of an advisory fee charge at a past instant; a tenth catalog row `fee-income`, scope `Tenant`, manual and scheduled, no `asOf`. Accepted, not landed. No entity or event ([features/fee-income-report.md](features/fee-income-report.md)) |
 | 2026-12-11 | Custodian reconciliation report (§11): an eleventh catalog row `custodian-reconciliation`, scope `Tenant`, manual and scheduled, no `asOf`; it prints a stored custodian reconciliation. Accepted, not landed. No entity or event ([features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md)) |
+| 2026-12-12 | Due diligence record (§7, §8.31): `DueDiligenceRecord` with `DueDiligenceSubmission` and `DueDiligenceParty`, `PersonParticulars`, `Address`, `HolderKind`, `PartyKind`, `PartyRole`, `DueDiligenceItem`. Accepted, and landed on that day with three more types: `DueDiligenceRelationship`, `DueDiligencePersonParticulars` and `DueDiligenceRefusal`. No event ([features/due-diligence-records.md](features/due-diligence-records.md)) |

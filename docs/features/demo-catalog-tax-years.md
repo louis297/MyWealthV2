@@ -6,7 +6,7 @@ owner: ""
 created: 2026-12-07
 last_updated: 2026-12-07
 related:
-  - ../known-issues/development-seed-gaps.md
+  - ../known-issues/resolved/development-seed-gaps.md
   - ../glossary.md
   - ../deployment.md
   - instrument-tax-attributes.md
@@ -24,7 +24,7 @@ related:
 
 # Tax years of the demo catalog
 
-The seeds classify the demo catalog and the two simulated instruments for tax year 2026 as well as for tax year 2027. It is the fix of gap 2 of [known-issues/development-seed-gaps.md](../known-issues/development-seed-gaps.md). It changes what `DemoCatalog`, the demo seed, `TestSeed` and the seed base write, and nothing else: no rule of the tax attributes, no script, no route, no policy and no page.
+The seeds classify the demo catalog and the two simulated instruments for tax year 2026 as well as for tax year 2027. It is the fix of gap 2 of [known-issues/resolved/development-seed-gaps.md](../known-issues/resolved/development-seed-gaps.md). It changes what `DemoCatalog`, the demo seed, `TestSeed` and the seed base write, and nothing else: no rule of the tax attributes, no script, no route, no policy and no page.
 
 **Status is `accepted` (2026-12-07).** The direction was decided on 2026-12-06 (the known issue, "Decided fix"). The seven points this spec adds to that decision were confirmed on 2026-12-07, every one as recommended, and are written into the rules (§11, "Points confirmed"). The changes to the docs listed in §12 were made when it was accepted, except those that changed with the code. It is a build contract. Landed 2026-12-07.
 
@@ -295,7 +295,7 @@ Each doc was changed in place when this spec was accepted (2026-12-07), except t
 | [glossary.md](../glossary.md) | *Demo catalog*: "FIF treatment for tax years 2026 and 2027". *Demo seed*: "…except that it classifies a demo catalog instrument that has no tax attribute, and adds the row of tax year 2026 to one that has only the row an earlier seed wrote". No new term |
 | [features/README.md](README.md) | The row of this spec: accepted. The row of demo-tenant-seed: the exception for an existing instrument, and "six report grants" |
 | [README.md](../README.md) | "Current work" names this spec while it is accepted and not landed |
-| [known-issues/development-seed-gaps.md](../known-issues/development-seed-gaps.md), [known-issues/README.md](../known-issues/README.md) | With the code: gap 2 marked fixed with its date, as gap 1 was; the workaround kept for an instrument a person changed (R6) and for the simulated instruments of R10 |
+| [known-issues/resolved/development-seed-gaps.md](../known-issues/resolved/development-seed-gaps.md), [known-issues/README.md](../known-issues/README.md) | With the code: gap 2 marked fixed with its date, as gap 1 was; the workaround kept for an instrument a person changed (R6) and for the simulated instruments of R10 |
 | [deployment.md](../deployment.md) | With the code. §12 step 14: a later run of the demo seed also adds the rows of tax year 2026 to a demo tenant classified before |
 
 No change to [domain-model.md](../domain-model.md), [database-design.md](../database-design.md), [api-design.md](../api-design.md), the roadmaps, the portal specs or `CLAUDE.md`.

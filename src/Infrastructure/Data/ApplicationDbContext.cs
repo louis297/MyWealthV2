@@ -77,6 +77,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<CustomerTaxProfile> CustomerTaxProfiles => Set<CustomerTaxProfile>();
 
+    public DbSet<DueDiligenceRecord> DueDiligenceRecords => Set<DueDiligenceRecord>();
+
     public DbSet<InterestRateSchedule> InterestRateSchedules => Set<InterestRateSchedule>();
 
     public DbSet<InterestRateBand> InterestRateBands => Set<InterestRateBand>();

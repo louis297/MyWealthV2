@@ -3,7 +3,7 @@ title: Function plan
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-12-11
+updated: 2026-12-12
 related:
   - README.md
   - glossary.md
@@ -16,6 +16,7 @@ related:
   - roadmaps/advisory-fee-roadmap.md
   - roadmaps/performance-roadmap.md
   - roadmaps/fif-roadmap.md
+  - roadmaps/kyc-roadmap.md
   - adr/0013-roles-authorization-single-user-table.md
   - adr/0014-openiddict-authorization-code-pkce.md
   - adr/0016-bff-for-first-party-portals.md
@@ -121,7 +122,7 @@ The rules are in the specs. This table says only what exists.
 | Identity and session | Hosted login on `identity` (email, password, tenantCode). Authorization code + PKCE, refresh, logout and revocation on the OpenIddict default paths. `UserStatus` gates login. `/users/me` for the profile and the password. | [features/identity-auth.md](features/identity-auth.md), ADR 0014 |
 | Session edge | One BFF per portal holds the tokens; the browser holds a cookie. | [features/bff-adviser-portal.md](features/bff-adviser-portal.md), [features/bff-customer-portal.md](features/bff-customer-portal.md), ADR 0016 |
 | Tenants | `/tenants`: create, update, enable and disable, with the reporting currency and the tenant settings later slices added. | [features/tenants.md](features/tenants.md) |
-| People | `/users/tenant-admins`, `/users/advisers`, `/users/customers`. A Customer has one Adviser. An Adviser caller may assign only self. | [features/tenant-admins.md](features/tenant-admins.md), [features/advisers.md](features/advisers.md), [features/customers.md](features/customers.md) |
+| People | `/users/tenant-admins`, `/users/advisers`, `/users/customers`. A Customer has one Adviser. An Adviser caller may assign only self. A Customer has at most one due diligence record ([features/due-diligence-records.md](features/due-diligence-records.md)). | [features/tenant-admins.md](features/tenant-admins.md), [features/advisers.md](features/advisers.md), [features/customers.md](features/customers.md) |
 | Currency catalog | Platform list, read-only over HTTP, held in memory by `ICurrencyCatalog`. | [features/currencies.md](features/currencies.md), ADR 0009 |
 | Authorization | Named policies per endpoint, role → permission in code, scope checks in handlers. Roles and the tenant are JWT claims, not scopes. | ADR 0013 |
 | Tenant isolation | Cross-tenant reads and writes fail as 404. Every tenant-scoped slice has isolation tests. | ADR 0005 |
@@ -237,7 +238,7 @@ Not built, and not decided. A row with a section in [future-plans.md](future-pla
 
 - Invitation and activation delivery, forgot password. The seams exist (§0).
 - MFA, self-registration, social login, an external IdP or SSO. An external IdP (for example Entra) would attach only to the authorization server `identity`.
-- KYC / AML. The tax profile of a Customer exists: tax residency and whether the firm holds the IRD number ([features/interest-run.md](features/interest-run.md)). The IRD number itself is not stored.
+- KYC / AML. The tax profile of a Customer exists: tax residency and whether the firm holds the IRD number ([features/interest-run.md](features/interest-run.md)). The IRD number itself is not stored. Customer due diligence is planned in [kyc-roadmap.md](roadmaps/kyc-roadmap.md) (`note`); its first item, the due diligence record of a Customer, is built ([features/due-diligence-records.md](features/due-diligence-records.md), landed 2026-12-12): who a Customer is and why they are with the firm, written by an Adviser or a TenantAdmin and read by the Customer, with what is still missing. It verifies nothing, nobody approves it and it stops no flow. No other item has a spec, and none is built.
 - Households, joint accounts, trusts.
 - Advice documents / SoA.
 - Real custody and bank connections. Custodial accounts reach the outside parties through ports, driven by the simulator (§5 item 10).
@@ -302,6 +303,9 @@ The six steps. Each depended only on earlier steps. All have landed. No seventh 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-12 | §4, §7: the due diligence record of a Customer landed ([features/due-diligence-records.md](features/due-diligence-records.md)); the row "KYC / AML" says it is built and the rest is planned. No rule changed |
+| 2026-12-11 | §7: the row "KYC / AML" points to the KYC roadmap ([roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md), `note`). Nothing is built and no rule changed |
+| 2026-12-12 | §7: the row "KYC / AML" names the spec of the roadmap's first item ([features/due-diligence-records.md](features/due-diligence-records.md)), accepted on that day and not built. No rule changed |
 | 2026-12-11 | §8: the content-type reports that came later were planned in the reports roadmap, whose order has landed. No rule changed |
 | 2026-12-11 | §3, §6: an eleventh report, the third of the firm about itself, the Custodian Reconciliation Report, which prints a stored custodian reconciliation ([features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md), landed). The table of catalog reports gets it; §3 counts eleven catalog reports. |
 | 2026-12-10 | §3, §6: a tenth report, the second of the firm about itself, the Fee Income Report, and the fee income it prints ([features/fee-income-report.md](features/fee-income-report.md), landed). The table of catalog reports gets it; §3 counts ten catalog reports. |

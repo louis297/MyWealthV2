@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-10-01
-last_updated: 2026-12-11
+last_updated: 2026-12-12
 related:
   - ../function-plan.md
   - ../architecture.md
@@ -244,7 +244,7 @@ The same mapping, `/api{prefix}` → `{prefix}`, holds for every prefix on the a
 
 | Prefix | Methods | Who has a permission under it | Routes of |
 | --- | --- | --- | --- |
-| `/users`, `/tenants`, `/currencies`, `/accounts`, `/instruments`, `/transactions` | As the routes | TenantAdmin, Adviser | The Phase 1 and ledger specs. `GET /tenants/{tenantId}/ledger-check` is under `/tenants` (TenantAdmin; [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md)), no change to the list. The advisory fee reads of an account and the waive route are under `/accounts` ([adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md)). `GET /users/customers/{id}/performance` is under `/users` ([customer-performance.md](customer-performance.md)), no change to the list. The Adviser Portal reads it on the tab Performance of a Customer, and `GET /accounts/{id}/performance`, under `/accounts`, on the tab Overview of a Custodial account ([adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md)), no change to the list |
+| `/users`, `/tenants`, `/currencies`, `/accounts`, `/instruments`, `/transactions` | As the routes | TenantAdmin, Adviser | The Phase 1 and ledger specs. `GET /tenants/{tenantId}/ledger-check` is under `/tenants` (TenantAdmin; [tenant-admin-ledger-reads.md](tenant-admin-ledger-reads.md)), no change to the list. The advisory fee reads of an account and the waive route are under `/accounts` ([adviser-portal-advisory-fees.md](../adviser-portal/adviser-portal-advisory-fees.md)). `GET /users/customers/{id}/performance` is under `/users` ([customer-performance.md](customer-performance.md)), no change to the list. The Adviser Portal reads it on the tab Performance of a Customer, and `GET /accounts/{id}/performance`, under `/accounts`, on the tab Overview of a Custodial account ([adviser-portal-performance.md](../adviser-portal/adviser-portal-performance.md)), no change to the list. The due diligence record of a Customer, `GET` and `PUT /users/customers/{customerId}/due-diligence` ([due-diligence-records.md](due-diligence-records.md); accepted 2026-12-12, landed 2026-12-12), is under `/users`: no page calls it yet, no change to the list |
 | `/net-worth` | GET | TenantAdmin, Adviser | [net-worth.md](net-worth.md); `GET /net-worth/funds-under-management` is under the same prefix ([valuation-history.md](valuation-history.md)), and so is `GET /net-worth/funds-under-management/movement` ([funds-under-management-report.md](funds-under-management-report.md); accepted 2026-12-10, landed 2026-12-10), which no page calls yet; no change to the list |
 | `/reports` | GET, POST, PUT, DELETE | TenantAdmin, Adviser | [reports.md](reports.md) |
 | `/portfolios` | GET, POST, PUT, DELETE | TenantAdmin, Adviser | [portfolios.md](portfolios.md) |
@@ -418,3 +418,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-10 | [funds-under-management-report.md](funds-under-management-report.md) | §8.3: `/net-worth/funds-under-management/movement` is under the existing prefix. The allow-list does not change. Accepted, not landed |
 | 2026-12-10 | [fee-income-report.md](fee-income-report.md) | §8.3: `/fees/income` is under the existing prefix. The allow-list does not change. Accepted, not landed |
 | 2026-12-11 | [custodian-reconciliation-report.md](custodian-reconciliation-report.md) | §8.3: the form of the report reads `/custodian-reconciliations` under the existing prefix. The allow-list does not change. Accepted, not landed |
+| 2026-12-12 | [due-diligence-records.md](due-diligence-records.md) | §8.3: the `/users` row names the due diligence record of a Customer; no page calls it yet. The allow-list does not change. Accepted, not landed |
