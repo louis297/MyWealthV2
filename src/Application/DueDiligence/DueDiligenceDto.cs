@@ -1,0 +1,38 @@
+namespace MyWealthV2.Application.DueDiligence;
+
+/// <summary>Due-diligence-records R20, R21: the staff item of a Customer's due diligence record.</summary>
+public sealed record DueDiligenceDto(
+    string? HolderKind,
+    IReadOnlyList<DueDiligencePartyDto> Parties,
+    DueDiligenceRelationshipDto Relationship,
+    IReadOnlyList<string> Missing,
+    DueDiligenceUpdatedByDto? UpdatedBy,
+    DateTimeOffset? UpdatedAt,
+    string? RowVersion);
+
+/// <summary>A party of the staff item, with the PublicId evidence will hang on.</summary>
+public sealed record DueDiligencePartyDto(Guid Id, string Kind, string Role, DueDiligencePersonDto Person);
+
+/// <summary>Due-diligence-records §4.3: the particulars of a person.</summary>
+public sealed record DueDiligencePersonDto(
+    string? FirstName,
+    string? MiddleNames,
+    string? FamilyName,
+    DateOnly? DateOfBirth,
+    DueDiligenceAddressDto? Address);
+
+/// <summary>R11: the lines, the code and the English short name of the country.</summary>
+public sealed record DueDiligenceAddressDto(IReadOnlyList<string> Lines, string Country, string CountryName);
+
+/// <summary>Due-diligence-records §4.4: the relationship.</summary>
+public sealed record DueDiligenceRelationshipDto(
+    string? Purpose,
+    string? SourceOfFunds,
+    DueDiligenceAmountDto? ExpectedDeposits,
+    string? ExpectedActivity);
+
+/// <summary>R16: an amount in a currency.</summary>
+public sealed record DueDiligenceAmountDto(decimal Amount, string Currency);
+
+/// <summary>R30: who last wrote the record.</summary>
+public sealed record DueDiligenceUpdatedByDto(Guid Id, string Name);
