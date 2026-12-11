@@ -25,12 +25,33 @@ public sealed class Address : ValueObject
     public string Country { get; }
 
     /// <summary>The refusals of R11 for the lines and the country as sent; empty when they can be stored.</summary>
-    public static IReadOnlyList<DueDiligenceRefusal> RefusalsOf(IReadOnlyList<string?>? lines, string? country) =>
-        throw new NotImplementedException();
+    public static IReadOnlyList<DueDiligenceRefusal> RefusalsOf(IReadOnlyList<string?>? lines, string? country)
+    {
+        var refusals = new List<DueDiligenceRefusal>();
+        if (lines is not { Count: >= 1 and <= MaxLines }
+            || lines.Any(line => line?.Trim() is not { Length: >= 1 and <= LineMaxLength }))
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(Lines), LinesMessage));
+        }
+
+        if (!Instruments.Countries.IsKnown(country?.Trim().ToUpperInvariant()))
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(Country), CountryMessage));
+        }
+
+        return refusals;
+    }
 
     /// <summary>The address of R11, trimmed, the country upper case; a refusal throws a <see cref="DomainException"/>.</summary>
-    public static Address Create(IReadOnlyList<string?>? lines, string? country) =>
-        throw new NotImplementedException();
+    public static Address Create(IReadOnlyList<string?>? lines, string? country)
+    {
+        if (RefusalsOf(lines, country) is [var refusal, ..])
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        return new Address([.. lines!.Select(line => line!.Trim())], country!.Trim().ToUpperInvariant());
+    }
 
     protected override IEnumerable<object> GetEqualityComponents()
     {

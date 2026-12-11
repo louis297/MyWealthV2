@@ -48,8 +48,24 @@ public sealed class PersonParticulars : ValueObject
         string? middleNames,
         string? familyName,
         DateOnly? dateOfBirth,
-        DateOnly today) =>
-        throw new NotImplementedException();
+        DateOnly today)
+    {
+        var refusals = new List<DueDiligenceRefusal>();
+        AddNameRefusal(refusals, nameof(FirstName), firstName);
+        AddNameRefusal(refusals, nameof(MiddleNames), middleNames);
+        AddNameRefusal(refusals, nameof(FamilyName), familyName);
+        if (Normalise(middleNames) is not null && Normalise(firstName) is null)
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(MiddleNames), MiddleNamesNeedFirstNameMessage));
+        }
+
+        if (dateOfBirth is { } day && (day < EarliestDateOfBirth || day > today))
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(DateOfBirth), DateOfBirthMessage));
+        }
+
+        return refusals;
+    }
 
     /// <summary>R9, R10: the particulars, trimmed, an empty string as <c>null</c>; a refusal throws a
     /// <see cref="DomainException"/>.</summary>
@@ -59,8 +75,27 @@ public sealed class PersonParticulars : ValueObject
         string? familyName,
         DateOnly? dateOfBirth,
         Address? address,
-        DateOnly today) =>
-        throw new NotImplementedException();
+        DateOnly today)
+    {
+        if (RefusalsOf(firstName, middleNames, familyName, dateOfBirth, today) is [var refusal, ..])
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        return new PersonParticulars(
+            Normalise(firstName), Normalise(middleNames), Normalise(familyName), dateOfBirth, address);
+    }
+
+    /// <summary>A string trimmed, or <c>null</c> when nothing is left.</summary>
+    public static string? Normalise(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
+
+    private static void AddNameRefusal(List<DueDiligenceRefusal> refusals, string field, string? value)
+    {
+        if (Normalise(value) is { Length: > NameMaxLength })
+        {
+            refusals.Add(new DueDiligenceRefusal(field, $"{field} must be at most {NameMaxLength} characters."));
+        }
+    }
 
     protected override IEnumerable<object> GetEqualityComponents()
     {
