@@ -18,6 +18,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-12 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-12 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-12 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-12 | [Known issues](known-issues/README.md) | draft | known-issues |
+| 2026-12-12 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
 | 2026-12-12 | [Documentation](README.md) | draft | . |
 | 2026-12-12 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
@@ -39,7 +41,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [Future plans](future-plans.md) | note | . |
 | 2026-12-11 | [Known issue — a fill in another currency stores no FX detail](known-issues/order-fill-no-fx-detail.md) | open | known-issues |
 | 2026-12-11 | [Known issue — a dead-lettered outbox event is silent](known-issues/outbox-dead-letter-silent.md) | open | known-issues |
-| 2026-12-11 | [Known issues](known-issues/README.md) | draft | known-issues |
 | 2026-12-11 | [Known issue — a failed report is not explained or told to anyone](known-issues/report-failures-not-shown.md) | open | known-issues |
 | 2026-12-11 | [Known issue — two jobs for one report execution can leave it Succeeded with no file](known-issues/report-job-runs-twice.md) | open | known-issues |
 | 2026-12-11 | [Known issue — the lists of report executions and schedules page in memory](known-issues/report-lists-page-in-memory.md) | open | known-issues |

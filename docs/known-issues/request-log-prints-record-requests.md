@@ -1,0 +1,73 @@
+---
+title: "Known issue — the request log prints the values of a request declared as a record"
+status: open
+language: en
+created: 2026-12-12
+updated: 2026-12-12
+related:
+  - ../architecture.md
+  - ../features/customers.md
+  - ../features/due-diligence-records.md
+  - ../roadmaps/kyc-roadmap.md
+---
+
+# Known issue: the request log prints the values of a request declared as a record
+
+**Status: open.** Found on 2026-12-12 while writing [due-diligence-records.md](../features/due-diligence-records.md). No fix is decided. No password and no bank account number is logged today; a search text is.
+
+## Problem
+
+Three pipeline behaviours of `src/Application/Common/Behaviours/` put the request object in a log line with the placeholder `{@Request}`:
+
+| Behaviour | When it logs | Level |
+| --- | --- | --- |
+| `LoggingBehaviour` | Every command and query, before it runs | Information |
+| `UnhandledExceptionBehaviour` | A request that throws | Error |
+| `PerformanceBehaviour` | A request that takes longer than 500 ms | Warning |
+
+The hosts log through `Microsoft.Extensions.Logging` (console, and OpenTelemetry with `IncludeFormattedMessage` in `src/ServiceDefaults/Extensions.cs`). That logger does not take an object apart: it writes `ToString()` of the argument. What `ToString()` gives depends on how the request type is declared:
+
+| Declared as | The log line holds |
+| --- | --- |
+| `class` | The type name only |
+| `record` | The type name and every property with its value |
+
+Checked on 2026-12-12 with a console program outside the repository, same logger, same placeholder:
+
+```text
+Request: RecordQuery RecordQuery { Search = jordan@north.example, Page = 1 }
+Request: ClassCommand ClassCommand
+```
+
+Of the 246 commands and queries in `src/Application/`, 121 are records and 125 are classes. Nothing says which a request should be, and nothing checks what a request prints.
+
+## What is logged today
+
+- **A search text.** `GetCustomersQuery`, `GetAdvisersQuery` and `GetTenantAdminsQuery` are records with `Search`. A name or an email address typed into the search of a people list is in the log of every such read.
+- **Ids, dates, filters and amounts** of the other record requests. Most carry ids and paging only.
+- **Not logged:** a password (`CreateCustomerCommand`, `ChangeCurrentUserPasswordCommand` and the other create commands are classes) and the number of a nominated bank account (`AddNominatedBankAccountCommand` is a class). This is so by chance of how each was written, not by a rule.
+
+## Symptoms
+
+| Symptom | Cause |
+| --- | --- |
+| A Customer's name or email address is in the logs of `webapi` after someone searched for them | The three list queries are records |
+| A new command that carries personal information is written as a record, and its values are in the log from its first call | No rule, no test |
+
+## Why it matters now
+
+The due diligence record ([due-diligence-records.md](../features/due-diligence-records.md), in review) is the first request that carries a date of birth and an address, and the later items of the [KYC roadmap](../roadmaps/kyc-roadmap.md) carry document numbers and screening results. Its rule R28 asks that its own command prints no value and that a test proves it. That covers one command. The roadmap's principle P5, "nothing of a file appears in a log", needs a rule for every request.
+
+## Workaround
+
+Declare a request that carries personal information, a secret or an account number as a `class`, and do not override `ToString()`. Treat the logs of `webapi` and `worker` as holding names and email addresses.
+
+## Fix (not decided)
+
+One of:
+
+- The three behaviours log the name of the request and the caller, and no longer the request itself.
+- They keep the request, and a test over every `IRequest` type of the Application assembly fails when a type that is marked as sensitive, or that is a record with a string property, would print a value.
+- A marker on a property, and a formatter that leaves marked values out.
+
+The first is the smallest and loses the ids that the log shows today for a failed request.
