@@ -14,6 +14,10 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-12 | [Due diligence records](features/due-diligence-records.md) | review | features |
+| 2026-12-12 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-12 | [Function plan](function-plan.md) | draft | . |
+| 2026-12-12 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-12 | [Documentation](README.md) | draft | . |
 | 2026-12-12 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
@@ -29,13 +33,10 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-11 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-11 | [Performance report](features/performance-report.md) | accepted | features |
-| 2026-12-11 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-11 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
 | 2026-12-11 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-11 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
-| 2026-12-11 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-11 | [Future plans](future-plans.md) | note | . |
-| 2026-12-11 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-11 | [Known issue — a fill in another currency stores no FX detail](known-issues/order-fill-no-fx-detail.md) | open | known-issues |
 | 2026-12-11 | [Known issue — a dead-lettered outbox event is silent](known-issues/outbox-dead-letter-silent.md) | open | known-issues |
 | 2026-12-11 | [Known issues](known-issues/README.md) | draft | known-issues |

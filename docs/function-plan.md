@@ -3,7 +3,7 @@ title: Function plan
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-12-11
+updated: 2026-12-12
 related:
   - README.md
   - glossary.md
@@ -238,7 +238,7 @@ Not built, and not decided. A row with a section in [future-plans.md](future-pla
 
 - Invitation and activation delivery, forgot password. The seams exist (§0).
 - MFA, self-registration, social login, an external IdP or SSO. An external IdP (for example Entra) would attach only to the authorization server `identity`.
-- KYC / AML. The tax profile of a Customer exists: tax residency and whether the firm holds the IRD number ([features/interest-run.md](features/interest-run.md)). The IRD number itself is not stored. Customer due diligence is planned in [kyc-roadmap.md](roadmaps/kyc-roadmap.md) (`note`); none of its items has a spec.
+- KYC / AML. The tax profile of a Customer exists: tax residency and whether the firm holds the IRD number ([features/interest-run.md](features/interest-run.md)). The IRD number itself is not stored. Customer due diligence is planned in [kyc-roadmap.md](roadmaps/kyc-roadmap.md) (`note`); its first item, the due diligence record of a Customer, has a spec in review ([features/due-diligence-records.md](features/due-diligence-records.md)). No other item has a spec, and none is built.
 - Households, joint accounts, trusts.
 - Advice documents / SoA.
 - Real custody and bank connections. Custodial accounts reach the outside parties through ports, driven by the simulator (§5 item 10).
@@ -304,6 +304,7 @@ The six steps. Each depended only on earlier steps. All have landed. No seventh 
 | Date | Change |
 | --- | --- |
 | 2026-12-11 | §7: the row "KYC / AML" points to the KYC roadmap ([roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md), `note`). Nothing is built and no rule changed |
+| 2026-12-12 | §7: the row "KYC / AML" names the spec in review of the roadmap's first item ([features/due-diligence-records.md](features/due-diligence-records.md)). Nothing is built and no rule changed |
 | 2026-12-11 | §8: the content-type reports that came later were planned in the reports roadmap, whose order has landed. No rule changed |
 | 2026-12-11 | §3, §6: an eleventh report, the third of the firm about itself, the Custodian Reconciliation Report, which prints a stored custodian reconciliation ([features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md), landed). The table of catalog reports gets it; §3 counts eleven catalog reports. |
 | 2026-12-10 | §3, §6: a tenth report, the second of the firm about itself, the Fee Income Report, and the fee income it prints ([features/fee-income-report.md](features/fee-income-report.md), landed). The table of catalog reports gets it; §3 counts ten catalog reports. |
