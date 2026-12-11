@@ -89,6 +89,7 @@ public static class TestApp
         FunctionalTestSetup.WebApiServices.GetRequiredService<CorporateActions.InMemoryCustodianElections>().Reset();
         FunctionalTestSetup.WebApiServices.GetRequiredService<InMemoryMarketPrices>().Reset();
         FunctionalTestSetup.WebApiServices.GetRequiredService<CorporateActions.InMemoryCorporateActionFeed>().Reset();
+        FunctionalTestSetup.WebApiServices.GetRequiredService<CapturedWebApiLogs>().Clear();
         _userId = null;
         _roles = null;
     }

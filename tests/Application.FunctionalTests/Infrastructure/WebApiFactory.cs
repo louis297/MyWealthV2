@@ -54,6 +54,8 @@ public class WebApiFactory(
             // The count is stored in each hash, so IdentityHost still verifies these hashes.
             services.Configure<PasswordHasherOptions>(o => o.IterationCount = 1);
             services.AddTransient<IStartupFilter, TestConnection>();
+            services.AddSingleton<CapturedWebApiLogs>();
+            services.AddSingleton<Microsoft.Extensions.Logging.ILoggerProvider>(sp => sp.GetRequiredService<CapturedWebApiLogs>());
 
             services.RemoveAll<IReportScheduler>();
             services.AddSingleton<RecordingReportScheduler>();
