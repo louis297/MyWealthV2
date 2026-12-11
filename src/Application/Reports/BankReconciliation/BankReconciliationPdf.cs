@@ -36,8 +36,14 @@ public static class BankReconciliationPdf
         ["BankInterest"] = "Interest paid by the bank",
         ["InterestCredited"] = "Interest credited to customers",
         ["TaxWithheld"] = "Tax withheld from customers' interest and dividends",
+        ["UnsettledTrades"] = "Trades waiting for settlement",
+        ["TradesNeedingAction"] = "Trades that need action",
+        ["UnbookedFills"] = "Settled trades not booked yet",
+        ["TradeFees"] = "Trade fees held in the trust account",
+        ["MigrationNotPosted"] = "Received for a migration batch not posted yet",
         ["DividendsNotPosted"] = "Dividends received, not paid to customers yet",
-        ["DividendDifference"] = "Dividends: difference between the custodian's payment and the customers' credits"
+        ["DividendDifference"] = "Dividends: difference between the custodian's payment and the customers' credits",
+        ["AdvisoryFees"] = "Advisory fees held in the trust account"
     };
 
     private static readonly (string Class, string Heading)[] Classes =

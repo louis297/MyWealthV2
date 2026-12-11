@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-24
-last_updated: 2026-12-06
+last_updated: 2026-12-11
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../future-plans.md
@@ -645,7 +645,7 @@ Page contracts: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-d
 | D98 | On the Suspense page a credit line offers "Match to a dividend" next to the account and migration batch choices: a list of the Tenant's dividends that wait for their payment in the line's currency, each with its expected amount, and a required note. When the amounts differ: "The custodian paid <amount> and the customers are owed <expectedAmount>. Matching pays the customers in full." A `DividendMismatch` line is labelled "Names a dividend but does not fit it". A line matched to a dividend links to it and offers no action. |
 | D99 | The page of a Custodial account shows "Reinvest dividends" with a switch for a caller with `accounts.manage`, and under it "Applies to dividends that offer a reinvestment plan. Tax is still paid in cash." An account that follows a portfolio shows "Not used while the account follows a portfolio." With `pendingDividends` above 0: "<n> dividend(s) to be paid". The closure refusal of R46 is shown as its sentence. |
 | D100 | `/transactions/:id` of a `Dividend` shows "Dividend <symbol>", "<quantity> shares × <amountPerShare>", the gross, each tax leg ("Foreign tax <rate> %", "RWT 33 %", "NRWT 30 %"), "Imputation credit <amount>" when above 0, "Reinvested: <reinvestedQuantity> shares at <reinvestmentPrice>" when present, the net cash, the three dates and a link to the corporate action; the Source line (D26) shows "Corporate action". Reverse is not offered (D27). The transactions list and account activity show "Dividend <symbol>" with the net. The new transaction form never offers `Dividend`. |
-| D101 | The bank reconciliation page labels `DividendsNotPosted` "Dividends received, not paid to customers yet" and `DividendDifference` "Dividends: difference between the custodian's payment and the customers' credits", each with a link to the Corporate actions list filtered to dividends. |
+| D101 | The bank reconciliation page labels `DividendsNotPosted` "Dividends received, not paid to customers yet" and `DividendDifference` "Dividends: difference between the custodian's payment and the customers' credits", each with a link to the Corporate actions list filtered to dividends; and `TaxWithheld` "Tax withheld from customers' interest and dividends" in place of interest-run D63's "Tax withheld from customers' interest", because R45 counts the tax of a dividend in it. |
 
 **Customer Portal**
 
@@ -767,3 +767,4 @@ What changed in this file after it landed. The text of each change is in git (`g
 | 2026-11-28 | [income-summary.md](income-summary.md) | §2 Out and R37: a dividend and the tax taken from it are listed in the income summary |
 | 2026-11-30 | [outside-date-booking.md](outside-date-booking.md) | R37: a note that the platform time stays |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R43, §7, §8.2: the refusal of `Dividend` on `POST /transactions` is removed with that route; a hand `Scrip` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/scrip` |
+| 2026-12-11 | — | D101: the label of `TaxWithheld` names dividends, as the PDF of the Bank Reconciliation Report already did. No rule changed |

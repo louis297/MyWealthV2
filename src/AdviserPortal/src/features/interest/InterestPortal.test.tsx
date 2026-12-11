@@ -534,7 +534,7 @@ describe("Interest (interest-run D58–D63)", () => {
     it("labels the three reconciliation kinds", () => {
       expect(kindLabel("BankInterest")).toBe("Interest paid by the bank");
       expect(kindLabel("InterestCredited")).toBe("Interest credited to customers");
-      expect(kindLabel("TaxWithheld")).toBe("Tax withheld from customers' interest");
+      expect(kindLabel("TaxWithheld")).toBe("Tax withheld from customers' interest and dividends");
     });
   });
 

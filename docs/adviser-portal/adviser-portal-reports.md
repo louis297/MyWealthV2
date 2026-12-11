@@ -66,7 +66,7 @@ Backend prerequisites (landed):
 **Out**
 
 - Catalog or tenant-grant management (Back Office tenant configuration and Scalar, `tenants.manage`).
-- Customer Portal (Customer has `reports.customer.read` but no portal client).
+- The Customer's own Reports page. A Customer has the Customer Portal ([customer-portal.md](../customer-portal/customer-portal.md)), where they request and download their own Customer-scoped reports (reports R5).
 - Raw cron string editor.
 - Email delivery of the PDF.
 - FX fold, live vendor prices. A schedule names a period by [A period in a schedule](#a-period-in-a-schedule). The Adviser Balances Report for a past date is [Adviser Balances for a past date](#adviser-balances-for-a-past-date).
@@ -88,7 +88,7 @@ Backend prerequisites (landed):
 | `/reports/batches/:id` | TenantAdmin | The page of a report batch (D124). Accepted 2026-12-08, landed 2026-12-09. |
 | `/` | TenantAdmin, Adviser | Unchanged (Dashboard). Reports is a peer nav item, not the default home. |
 
-SystemAdmin still has no workspace and receives none of the report policies. Customer role has no portal client. Unassigned or other-tenant customer id on `/customers/:id` remains 404 (existing rule).
+SystemAdmin still has no workspace and receives none of the report policies. A Customer does not use this portal; their reports are on the Reports page of the Customer Portal ([customer-portal.md](../customer-portal/customer-portal.md)). Unassigned or other-tenant customer id on `/customers/:id` remains 404 (existing rule).
 
 ---
 
@@ -287,11 +287,11 @@ Use the existing portal empty / error patterns. Do not invent a second toast lib
 
 | Action | Adviser | TenantAdmin | SystemAdmin | Customer |
 | --- | --- | --- | --- | --- |
-| See the Reports tab of the customer page | yes (assigned customers) | yes | no | no portal |
-| See the Reports page | yes | yes | no | no portal |
-| Generate / schedule Customer-scoped | yes (assigned) | yes | no | no |
+| See the Reports tab of the customer page | yes (assigned customers) | yes | no | no; the Reports page of the Customer Portal |
+| See the Reports page | yes | yes | no | no; the Reports page of the Customer Portal |
+| Generate / schedule Customer-scoped | yes (assigned) | yes | no | generate for self in the Customer Portal; no schedule |
 | Generate / schedule Book-scoped | yes (self only; no adviser picker) | yes (must pick Adviser) | no | no |
-| Download Succeeded PDF | yes (in scope) | yes | no | no |
+| Download Succeeded PDF | yes (in scope) | yes | no | their own, in the Customer Portal |
 | Make, read and retry a report batch; a schedule for every Customer (D121–D124) | no | yes | no | no |
 | Turn an automatic report on or off for a Customer (D125) | reads it (assigned customers) | yes | no | no |
 | Open a trade document of a fill (D126, D127) | yes (assigned customers) | yes | no | in the Customer Portal |
@@ -451,3 +451,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-10 | [funds-under-management-report](../features/funds-under-management-report.md) | Tenant-scoped reports: the Funds Under Management Report (D129), its form and its schedule form on `/reports`. Backend prerequisites: a ninth seeded report and its PublicId. D119: a schedule period for a Tenant-scoped report. Tests, Still open. Accepted, not landed |
 | 2026-12-10 | [fee-income-report](../features/fee-income-report.md) | Tenant-scoped reports: the Fee Income Report (D130), with the form and the schedule form of D129. Backend prerequisites: a tenth seeded report and its PublicId. Tests and "Still open". Accepted, not landed |
 | 2026-12-11 | [custodian-reconciliation-report](../features/custodian-reconciliation-report.md) | Tenant-scoped reports: the Custodian Reconciliation Report (D131), its form, its schedule form and its rows on `/reports`, and its two calls to `/custodian-reconciliations`. Backend prerequisites: an eleventh seeded report and its PublicId. Tests and "Still open". Accepted, not landed |
+| 2026-12-11 | — | Current slice Out, the note under Routes and the Role matrix: a Customer has the Customer Portal, which replaced "no portal client" (found by report-batches). No behaviour changed |

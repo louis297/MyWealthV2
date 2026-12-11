@@ -23,15 +23,26 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-11 | [Custodian reconciliation report](features/custodian-reconciliation-report.md) | accepted | features |
 | 2026-12-11 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
+| 2026-12-11 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-11 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
+| 2026-12-11 | [Interest run](features/interest-run.md) | accepted | features |
+| 2026-12-11 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-11 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-11 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
 | 2026-12-11 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-11 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
+| 2026-12-11 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-11 | [Future plans](future-plans.md) | note | . |
 | 2026-12-11 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-11 | [Known issue — a fill in another currency stores no FX detail](known-issues/order-fill-no-fx-detail.md) | open | known-issues |
+| 2026-12-11 | [Known issue — a dead-lettered outbox event is silent](known-issues/outbox-dead-letter-silent.md) | open | known-issues |
+| 2026-12-11 | [Known issues](known-issues/README.md) | draft | known-issues |
+| 2026-12-11 | [Known issue — a failed report is not explained or told to anyone](known-issues/report-failures-not-shown.md) | open | known-issues |
+| 2026-12-11 | [Known issue — two jobs for one report execution can leave it Succeeded with no file](known-issues/report-job-runs-twice.md) | open | known-issues |
+| 2026-12-11 | [Known issue — the lists of report executions and schedules page in memory](known-issues/report-lists-page-in-memory.md) | open | known-issues |
 | 2026-12-11 | [Documentation](README.md) | draft | . |
 | 2026-12-11 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
+| 2026-12-11 | [Performance report roadmap](roadmaps/performance-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-10 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-10 | [Account performance](features/account-performance.md) | accepted | features |
@@ -43,11 +54,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-10 | [Fee income report](features/fee-income-report.md) | accepted | features |
 | 2026-12-10 | [Funds under management report](features/funds-under-management-report.md) | accepted | features |
 | 2026-12-10 | [Net worth](features/net-worth.md) | accepted | features |
-| 2026-12-10 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-10 | [Trade fees](features/trade-fees.md) | accepted | features |
 | 2026-12-10 | [Trade settlement cash and broken trades](features/trade-settlement.md) | accepted | features |
 | 2026-12-10 | [Valuation history](features/valuation-history.md) | accepted | features |
-| 2026-12-10 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-10 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
 | 2026-12-09 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
 | 2026-12-09 | [Architecture](architecture.md) | draft | . |
@@ -77,7 +86,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-07 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-07 | [Cost in NZD and the threshold test](features/tax-cost-threshold.md) | accepted | features |
 | 2026-12-07 | [Known issue — gaps in the Development seed](known-issues/development-seed-gaps.md) | resolved | known-issues |
-| 2026-12-07 | [Known issues](known-issues/README.md) | draft | known-issues |
 | 2026-12-07 | [Known issue — two hosts run the schema applicator without a lock](known-issues/schema-applicator-two-hosts.md) | resolved | known-issues |
 | 2026-12-06 | [ADR 0015: Idempotency-Key on mutating creates](adr/0015-idempotency-keys.md) | accepted | adr |
 | 2026-12-06 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |
@@ -98,12 +106,10 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Cross-currency trades](features/cross-currency-trades.md) | draft | features |
 | 2026-12-06 | [Custody modes](features/custody-modes.md) | accepted | features |
 | 2026-12-06 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
-| 2026-12-06 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-06 | [Caller numbers on External accounts](features/external-caller-numbers.md) | accepted | features |
 | 2026-12-06 | [Income on External accounts](features/external-income.md) | accepted | features |
 | 2026-12-06 | [FX conversions](features/fx-conversions.md) | accepted | features |
 | 2026-12-06 | [Holdings](features/holdings.md) | accepted | features |
-| 2026-12-06 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-06 | [Internal transfers](features/internal-transfers.md) | accepted | features |
 | 2026-12-06 | [Migration batches](features/migration-batches.md) | accepted | features |
 | 2026-12-06 | [Period close](features/period-close.md) | accepted | features |
@@ -115,7 +121,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Fix - Reversal order, cash decimal places and future bookedAt](fixes/ledger-write-guards.md) | accepted | fixes |
 | 2026-12-06 | [Fix - UTC instants on the wire, in storage and for business dates](fixes/utc-instants.md) | accepted | fixes |
 | 2026-12-06 | [Known issue — some Adviser Portal pages show Loading… for ever on a 404](known-issues/detail-pages-hang-on-404.md) | open | known-issues |
-| 2026-12-06 | [Performance report roadmap](roadmaps/performance-roadmap.md) | note | roadmaps |
 | 2026-12-06 | [Transaction create routes roadmap](roadmaps/transaction-create-routes-roadmap.md) | note | roadmaps |
 | 2026-12-05 | [Frontend conventions](adviser-portal/frontend-conventions.md) | review | adviser-portal |
 | 2026-12-05 | [Account valuation](features/account-valuation.md) | accepted | features |

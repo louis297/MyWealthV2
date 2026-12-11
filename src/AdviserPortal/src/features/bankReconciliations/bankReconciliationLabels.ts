@@ -42,7 +42,7 @@ export function kindLabel(kind: string) {
     case "InterestCredited":
       return "Interest credited to customers";
     case "TaxWithheld":
-      return "Tax withheld from customers' interest";
+      return "Tax withheld from customers' interest and dividends";
     case "StatementDifference":
       return "Bank balance differs from the statement lines";
     case "Suspense":

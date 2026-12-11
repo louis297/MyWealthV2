@@ -3,7 +3,7 @@ title: Performance report roadmap
 status: note
 language: en
 created: 2026-12-05
-updated: 2026-12-06
+updated: 2026-12-11
 related:
   - ../future-plans.md
   - ../function-plan.md
@@ -295,7 +295,7 @@ For one account. PF1 writes this as a rule; the questions in the last column dec
 | Stored returns, and a return frozen at a period close | Later, if a firm's figures must not move (§1.3). Period close already keeps a closed day's prices and rates (closed-day-market-data) |
 | Income earned and a fee accrued as part of a value | Not in the first version (Q7, Q8). It would change the stored valuation, not this step |
 | A return up to today | Not planned. A return ends at the last final day (valuation-run R4) |
-| A scheduled performance report | With a relative date in a report schedule (valuation-history "Still open") |
+| A scheduled performance report | Built: a schedule names a period ([report-schedule-period.md](../features/report-schedule-period.md), landed 2026-12-08), and a report batch makes one for every Customer it is turned on for ([report-batches.md](../features/report-batches.md), landed 2026-12-09) |
 | GST on the advisory fee | An item of its own (advisory-fee-roadmap §6). When it lands, the fee a gross return adds back includes it |
 | NZX and Tokyo prices | Unchanged. The known issue stays open |
 

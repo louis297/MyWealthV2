@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-05
-last_updated: 2026-12-10
+last_updated: 2026-12-11
 related:
   - ../roadmaps/performance-roadmap.md
   - ../future-plans.md
@@ -42,7 +42,7 @@ It has three parts. The two performance reads gain the **return of each month** 
 
 New: fields `months` and, on each day, `contributed` on `GET /accounts/{id}/performance` and `GET /users/customers/{id}/performance`; Domain value `ReturnMonth` and function `ReturnMonths.Of`; catalog report `customer-performance` (script `0073_performance_report.sql`, one row); Application types `CustomerPerformanceBinder`, `CustomerPerformanceReport`, `CustomerPerformancePdf`, `CustomerPerformanceReportGenerator`, `ReportChart` and `ReportChartTicks`; a period check on `CustomerPerformance` that the request calls; a branch in `RequestReport`; the sixth grant of the demo seed and of `TestSeed`; a form in each portal. No route, table, permission, problem code, domain event, `TransactionType`, port, job or setting. No write to the ledger. No simulator change.
 
-**Status is `accepted` (2026-12-06), landed 2026-12-06.** It is a build contract. Where the code and its tests are: §13. The twenty-four points of §11 were confirmed as recommended on 2026-12-06 and are written into the rules. The changes to the docs listed in §12 were made when it was accepted. Regulations 210 and 211 were not read when it was accepted; that stays open (§11).
+**Status is `accepted` (2026-12-06), landed 2026-12-06.** It is a build contract. Where the code and its tests are: §13. The twenty-four points of §11 were confirmed as recommended on 2026-12-06 and are written into the rules. The changes to the docs listed in §12 were made when it was accepted. Regulations 210 and 211 were not read when it was accepted. They were read on 2026-12-08 for the Customer statement, and the annual report they ask for is reports roadmap F5 (§11). This report does not change.
 
 The measures of §4.6 were looked at on a page before they were written (roadmap PF3, "Worked example"): a throwaway program drew the first page of §1.1, and the same page for a made-up year, with QuestPDF 2026.9.1, in both orientations. What it showed is in §11, "Found on the page". The program is not in the repository.
 
@@ -689,3 +689,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-08 | [customer-statement.md](customer-statement.md), [reports-roadmap.md](../roadmaps/reports-roadmap.md) | §11: regulations 210 and 211 read; the annual report of regulation 211 is reports roadmap F5. No rule changes |
 | 2026-12-08 | [report-batches.md](report-batches.md) | R8: the report takes a report batch. Accepted, not landed |
 | 2026-12-10 | [funds-under-management-report.md](funds-under-management-report.md) | R31: a second report draws a chart with these measures. Accepted, not landed |
+| 2026-12-11 | — | The status note: regulations 210 and 211 were read on 2026-12-08, as §11 says. No rule changed |
