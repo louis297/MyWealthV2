@@ -571,3 +571,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-10 | [funds-under-management-report.md](funds-under-management-report.md) | R22: a second report of scope `Tenant`. Accepted, not landed |
 | 2026-12-10 | [fee-income-report.md](fee-income-report.md) | R10: the fees taken to date of the Fee Income Report are the legs of `AdvisoryFees` and of the trade fees. R22: a third report of scope `Tenant`. Accepted, not landed |
 | 2026-12-11 | [custodian-reconciliation-report.md](custodian-reconciliation-report.md) | R22: a fourth report of scope `Tenant`. §2 Out, "Still open": the position reconciliation has its own report. Accepted, not landed |
+| 2026-12-11 | — | R25: the PDF printed six item kinds (`UnsettledTrades`, `TradesNeedingAction`, `UnbookedFills`, `TradeFees`, `MigrationNotPosted`, `AdvisoryFees`) as their names; the code now prints their labels, as the rule says. No rule changed |

@@ -400,7 +400,7 @@ One glossary term is new: **Custodian reconciliation report**. It is in [glossar
 
 - **Regulation 229T was not read again.** The roadmap's §2 summarises it from the regulator's guide: a custodian reconciles its records of client property and puts right every difference. This report prints a reconciliation the platform made; whether that reconciliation is the one the regulation asks for is not decided here (R15 (f)).
 - **The Bank Reconciliation Report differs from this spec in four places**, all in the code and its spec as they are today. Its schedule takes a `reconciliationId`. A request for an account with no run is accepted and its execution fails with the failure kind `Faulted`, so the reason is not a stored refusal. Its rows in Schedules and History have no words for their parameters, so two client money accounts cannot be told apart. Its catalog name is "Bank reconciliation", without "Report". None is changed here.
-- **The PDF of the Bank Reconciliation Report has no label for six item kinds**: `UnsettledTrades`, `TradesNeedingAction`, `UnbookedFills`, `TradeFees`, `MigrationNotPosted` and `AdvisoryFees` print as their enum names (`BankReconciliationPdf.KindLabels`), while the page has a label for each (`bankReconciliationLabels.ts`). bank-reconciliation R25 says the PDF prints "the item labels of D51". It is a disagreement between the code and an accepted doc, reported here and not fixed.
+- **The PDF of the Bank Reconciliation Report has no label for six item kinds**: `UnsettledTrades`, `TradesNeedingAction`, `UnbookedFills`, `TradeFees`, `MigrationNotPosted` and `AdvisoryFees` print as their enum names (`BankReconciliationPdf.KindLabels`), while the page has a label for each (`bankReconciliationLabels.ts`). bank-reconciliation R25 says the PDF prints "the item labels of D51". It was a disagreement between the code and an accepted doc, reported here and not fixed; the PDF has printed the six labels since 2026-12-11.
 - **report-schedule-period R16 names a message the Bank Reconciliation Report does not give.** It says that `period` on that report is refused with `unknown field.`; the binder of the report answers `parameters are not valid.` for every field it does not know. R3 of this spec gives its report the message of the binder. report-schedule-period R16 and §8.2 now name the binder's message (2026-12-11).
 - **The Adviser Portal has no label for the feed failure `InvalidItem`**: `custodianFailureLabel` prints the enum name. R13 gives the PDF its own words for it.
 - **A line stores its symbol and not the name of its Instrument.** The name on the page and on the PDF is the name of now, so it is the one field of a line that can differ between two reports of one run (R9).
@@ -421,7 +421,7 @@ One glossary term is new: **Custodian reconciliation report**. It is in [glossar
 Still open, not this slice:
 
 - Regulation 229T read from the primary source, and what a firm's daily record of a reconciliation must hold
-- The four differences of the Bank Reconciliation Report above, and the six labels of its PDF
+- The four differences of the Bank Reconciliation Report above
 - A notification when a run has a break, or when the daily job did not run
 - A report of both reconciliations of a day, and a report over every safekeeping account
 - The movements, the fills and the transfers behind a line on paper
