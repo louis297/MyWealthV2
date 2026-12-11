@@ -3,7 +3,7 @@ title: Function plan
 status: draft
 language: en
 created: 2026-09-05
-updated: 2026-12-10
+updated: 2026-12-11
 related:
   - README.md
   - glossary.md
@@ -271,7 +271,7 @@ Decided in discussion (2026-11-15): pause new technical infrastructure and move 
 Scope of the direction. It holds for later business work too:
 
 - **Jurisdiction:** New Zealand. Rule sources are IRD guidance, the FMA and the GIPS standards. Each tax rule is checked against the primary source when its spec is written. This document does not settle any rate or threshold.
-- **Focus:** algorithmic topics first, where published worked examples can become tests. Content-type reports (what a client statement must contain, adviser conduct duties) come later.
+- **Focus:** algorithmic topics first, where published worked examples can become tests. Content-type reports (what a client statement must contain, adviser conduct duties) come later. The client statement and the reports of the firm were then planned in [reports-roadmap.md](roadmaps/reports-roadmap.md), and every item of its order has landed (2026-12-11); adviser conduct duties stay in [future-plans.md](future-plans.md) §10.
 - **Not the main line:** a general ledger. A one-off exercise that maps existing postings to debit and credit entries and a trial balance may check that the ledger is consistent. It does not add a GL module.
 - **Working method:** work each topic out by hand in a spreadsheet with a real or synthetic data set before its spec is written. The worked numbers become the tests.
 
@@ -302,6 +302,7 @@ The six steps. Each depended only on earlier steps. All have landed. No seventh 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-11 | §8: the content-type reports that came later were planned in the reports roadmap, whose order has landed. No rule changed |
 | 2026-12-11 | §3, §6: an eleventh report, the third of the firm about itself, the Custodian Reconciliation Report, which prints a stored custodian reconciliation ([features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md), landed). The table of catalog reports gets it; §3 counts eleven catalog reports. |
 | 2026-12-10 | §3, §6: a tenth report, the second of the firm about itself, the Fee Income Report, and the fee income it prints ([features/fee-income-report.md](features/fee-income-report.md), landed). The table of catalog reports gets it; §3 counts ten catalog reports. |
 | 2026-12-10 | §3, §6: a ninth report, the first of the firm about itself, the Funds Under Management Report, and the movement of funds under management it prints ([features/funds-under-management-report.md](features/funds-under-management-report.md), landed). The table of catalog reports gets it; §3 counts nine catalog reports. |
