@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-22
-last_updated: 2026-12-06
+last_updated: 2026-12-11
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../future-plans.md
@@ -603,7 +603,7 @@ Page contracts: [adviser-portal-dashboard.md](../adviser-portal/adviser-portal-d
 | D60 | A TenantAdmin sees "Interest runs" (`/interest/runs`) from the Interest rates page; an Adviser does not, and a 403 shows "Only a firm administrator can see interest runs." The page lists `GET /interest/runs`: As of, Trigger (Scheduled "Daily run", Manual "Run by the platform team", AccountClosure "Account closure"), Accounts, Failed (in red when above 0), Interest paid and Tax withheld per currency. A run page shows the same with the posting date. Above the table and on the run page: "The daily run works out interest up to the last final day, two days before the day it runs. The run of the 2nd pays the month before." There is no start button: a run is started by the platform team (R32). |
 | D61 | `/transactions/:id` of an interest posting shows "Interest <periodFrom> to <periodTo> (<days> days)", Gross, Tax withheld with kind and rate, and Net; the Source line (D26) shows "Interest run". An expandable "Daily interest" table reads `GET /accounts/{id}/interest-accruals?transactionId=`: Day, Balance, Rate, Interest. Reverse is not offered (D27). The transactions list and account activity show the net amount with "incl. tax <amount>" under it, as they show a fee (adviser-portal-fees F13). |
 | D62 | The page of a Custodial account shows "Interest accrued, not yet paid: <accruedInterest>" (4 decimals) with "up to <interestAccruedThrough>" when `accruedInterest` is above 0, and under it: "The daily run adds each day two days later, when the day is final. Days are UTC days." The Close account page (D54) adds, when it is above 0: "Interest accrued so far is added before the payout. The amount to pay out may be higher than shown." |
-| D63 | The Bank receipts list (D34) shows a "Bank interest" tag on a line of kind `Interest` and offers a Kind filter. The bank reconciliation run page (D51) labels the new kinds: BankInterest "Interest paid by the bank", InterestCredited "Interest credited to customers", TaxWithheld "Tax withheld from customers' interest". |
+| D63 | The Bank receipts list (D34) shows a "Bank interest" tag on a line of kind `Interest` and offers a Kind filter. The bank reconciliation run page (D51) labels the new kinds: BankInterest "Interest paid by the bank", InterestCredited "Interest credited to customers", TaxWithheld "Tax withheld from customers' interest and dividends" (the words "and dividends" by dividends D101). |
 
 **Customer Portal**
 
@@ -722,3 +722,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R16: a `Fee` leg counts in the day balance (note) |
 | 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | R33: the advisory fee step follows the interest step (note) |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R29, §8.2: a hand `Interest` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/interest` |
+| 2026-12-11 | — | D63: the label of `TaxWithheld` names dividends, which the item counts since dividends R45. No rule changed |

@@ -23,7 +23,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-11 | [Custodian reconciliation report](features/custodian-reconciliation-report.md) | accepted | features |
 | 2026-12-11 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
+| 2026-12-11 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-11 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
+| 2026-12-11 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-11 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-11 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-11 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
@@ -104,12 +106,10 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-06 | [Cross-currency trades](features/cross-currency-trades.md) | draft | features |
 | 2026-12-06 | [Custody modes](features/custody-modes.md) | accepted | features |
 | 2026-12-06 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
-| 2026-12-06 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-06 | [Caller numbers on External accounts](features/external-caller-numbers.md) | accepted | features |
 | 2026-12-06 | [Income on External accounts](features/external-income.md) | accepted | features |
 | 2026-12-06 | [FX conversions](features/fx-conversions.md) | accepted | features |
 | 2026-12-06 | [Holdings](features/holdings.md) | accepted | features |
-| 2026-12-06 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-06 | [Internal transfers](features/internal-transfers.md) | accepted | features |
 | 2026-12-06 | [Migration batches](features/migration-batches.md) | accepted | features |
 | 2026-12-06 | [Period close](features/period-close.md) | accepted | features |
