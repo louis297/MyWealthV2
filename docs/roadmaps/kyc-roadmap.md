@@ -33,6 +33,7 @@ related:
   - ../customer-portal/customer-portal.md
   - ../adviser-portal/adviser-portal.md
   - ../known-issues/four-eyes-rule-separates-accounts.md
+  - ../known-issues/request-log-prints-record-requests.md
   - ../adr/0012-user-activation-invite-deferred.md
   - ../adr/0013-roles-authorization-single-user-table.md
   - ../adr/0017-background-worker.md
@@ -113,6 +114,7 @@ What the plan has to add or work around. Each has a question in §8:
 | No notice reaches anyone. `IEmailSender` is a no-op and there are no in-app notifications | A file that is due is a row in a list for a person who looks | Q12 |
 | Nothing is purged, and nothing has a retention period (function-plan §7) | The safe side for the years a record must be kept. The wrong side after them: the law asks that a record is then destroyed (§2) | Q14 |
 | The showcase is a public host with seeded people | It must never hold a real person's identity document | Q16 |
+| The request log prints every value of a request that is declared as a `record` ([known issue](../known-issues/request-log-prints-record-requests.md)) | A date of birth or a document number could be in a log from the first call of a new command | P5 |
 | Every functional test and both seeds open Custodial accounts for Customers that have no record | The gate (KY3) changes the fixtures of every Custodial flow | Q5 |
 | The tax rates of the interest run are those of individuals (interest-run §11) | A company or a trust as a Customer is also a tax question | KY8 |
 | The platform keeps no history of which Adviser a Customer was assigned to | "Who looked after this Customer when the file was approved" is the Adviser of now, unless the record keeps the names itself | P4 |
@@ -277,7 +279,7 @@ KY1 to KY11 have an order (§9). KY12 to KY16 are candidates: each is worth doin
 - **Why first:** every later item hangs on a party and its particulars. It is also the first address of a Customer, which the delivery of a statement waits for (reports-roadmap F1).
 - **Changes:** a sub-resource of a Customer, as the tax profile is; new tables; the Customer page of the Adviser Portal and the Profile page of the Customer Portal, in the pages item.
 - **Depends on:** nothing.
-- **Also decide:** Q3 (the kinds of holder, and which are reserved names, as the account types `Property` and `Credit` are); Q15 (how a change is kept); whether the legal name replaces `Users.Name` or stands beside it (recommended: beside; `Name` stays the name the portals show); the shape of an address (recommended: lines and a country from the constant list, since the Customer statement prints lines); whether a phone number belongs here; whether tax residency moves from the tax profile into the particulars (recommended: no, it stays where the interest run reads it).
+- **Also decide:** Q3 (the kinds of holder, and which are reserved names, as the account types `Property` and `Credit` are); Q15 (how a change is kept); whether the legal name replaces `Users.Name` or stands beside it (recommended: beside; `Name` stays the name the portals show); the shape of an address (recommended: lines and a country from the constant list, since the Customer statement prints lines); whether a phone number belongs here (answered on 2026-12-12: a phone number is wanted, and it goes on the Customer beside the email address, not on the record: §7); whether tax residency moves from the tax profile into the particulars (recommended: no, it stays where the interest run reads it).
 - **Amends:** customers, domain-model, database-design, api-design, glossary; function-plan §7.
 - **Spec:** [due-diligence-records.md](../features/due-diligence-records.md) (`review`, 2026-12-12). What it proposes: a record with submissions and parties from the start, one submission in preparation and one party in this item; the particulars as given names, family name, date of birth and an address of lines and a country; the relationship as purpose, source of funds, expected deposits in a year and expected activity; a write that may be partial and a read that says what is missing; the Customer permissions of today; no page, no seed and no gate. Its eighteen points wait for confirmation.
 
@@ -384,6 +386,7 @@ Not in the order. Each needs its own discussion before it gets a number in §9.
 | Reading a document by machine, comparing a face with a photo, a liveness check | Not planned. A provider behind KY9 may do it; the platform stores the answer |
 | Advice-side knowledge of a client: goals, risk tolerance, a fact find, suitability, a statement of advice | Not this plan. It is "adviser conduct duties" of future-plans §10 and "Advice documents / SoA" of function-plan §7. §2 has two lines on it so that the two are not confused |
 | Due diligence on a firm before it becomes a Tenant, and on its Advisers | The platform operator's own duty, if it has one. Not planned |
+| A phone number of a Customer, and other ways to reach them | Wanted (2026-12-12). It is a contact detail, not a particular of a due diligence record: a new number must not wait for a second person's approval. It goes on the Customer beside the email address, in a change to [customers.md](../features/customers.md) that is a slice of its own. No spec yet |
 | Households and joint accounts | Not built (function-plan §7). KY8 names joint holders and leaves them out |
 | Invitation, multi-factor sign-in, a Customer who registers themself | function-plan §7. KY12 would need the first |
 | A request by a person to read or correct what is held about them | The Customer reads their particulars from KY1. A formal request under the Privacy Act is handled by the firm |
@@ -425,7 +428,7 @@ Each step depends only on earlier steps.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
-| 1 | KY1 the due diligence record and a person's particulars | The address that reports-roadmap F1 waits for | [features/due-diligence-records.md](../features/due-diligence-records.md) | spec in review (2026-12-12). It changes one working field of KY1: the legal name is given names and a family name, not one field |
+| 1 | KY1 the due diligence record and a person's particulars | The address that reports-roadmap F1 waits for | [features/due-diligence-records.md](../features/due-diligence-records.md) | spec in review (2026-12-12). It changes one working field of KY1: the legal name is given names and a family name, not one field. It holds no phone number (§7) |
 | 2 | KY2 evidence of identity | — | — | not started |
 | 3 | KY3 the decision and the gate | "KYC / AML" of function-plan §7, for one person | — | not started |
 | 4 | KY4 pages for the first three items | — | — | not started |
