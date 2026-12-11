@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2026-12-11
+updated: 2026-12-12
 ---
 
 # Docs index
@@ -14,6 +14,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-12 | [Documentation](README.md) | draft | . |
+| 2026-12-12 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-11 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-11 | [API design](api-design.md) | accepted | . |
@@ -40,9 +42,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [Known issue — a failed report is not explained or told to anyone](known-issues/report-failures-not-shown.md) | open | known-issues |
 | 2026-12-11 | [Known issue — two jobs for one report execution can leave it Succeeded with no file](known-issues/report-job-runs-twice.md) | open | known-issues |
 | 2026-12-11 | [Known issue — the lists of report executions and schedules page in memory](known-issues/report-lists-page-in-memory.md) | open | known-issues |
-| 2026-12-11 | [Documentation](README.md) | draft | . |
 | 2026-12-11 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
-| 2026-12-11 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Performance report roadmap](roadmaps/performance-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-10 | [Deployment](deployment.md) | accepted | . |
