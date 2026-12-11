@@ -54,7 +54,7 @@ Nothing in this spec claims that a firm which fills in a record has met the law 
 
 | | Today | After this slice |
 | --- | --- | --- |
-| The legal name of a Customer | Not held. `Users.Name` is what a person typed | `givenNames` and `familyName` on the record, beside `Users.Name`, which does not change (R9, R26) |
+| The legal name of a Customer | Not held. `Users.Name` is what a person typed | `firstName`, `middleNames` and `familyName` on the record, beside `Users.Name`, which does not change (R9, R26) |
 | The date of birth | Not held | On the record (R10) |
 | An address | Not held | On the record: up to four lines and a country (R11) |
 | Why the Customer is with the firm | Not held | The purpose of the relationship, the source of funds in the Customer's words, the deposits the firm expects in a year, the activity it expects (R14 to R17) |
@@ -98,7 +98,8 @@ Adviser A has met Jordan once and knows the name and the purpose. A sends `PUT /
     {
       "role": "Customer",
       "person": {
-        "givenNames": "Jordan Mere",
+        "firstName": "Jordan",
+        "middleNames": "Mere",
         "familyName": "Lee",
         "dateOfBirth": null,
         "address": null
@@ -121,7 +122,7 @@ On 2026-12-15 Jordan gives the rest. A sends the whole document again, with the 
 
 | Who asks | Route | Answer |
 | --- | --- | --- |
-| Jordan, in the Customer Portal's session | `GET /users/me/due-diligence` | 200: the kind of holder, the two names, the date of birth, the address, `"missing": []`. No purpose, no source of funds, no expected deposits, no name of who wrote it |
+| Jordan, in the Customer Portal's session | `GET /users/me/due-diligence` | 200: the kind of holder, the three name fields, the date of birth, the address, `"missing": []`. No purpose, no source of funds, no expected deposits, no name of who wrote it |
 | Jordan | `GET /users/customers/{customerId}/due-diligence` | 403, as on every `/users/customers` route |
 | Adviser B, who is not Jordan's Adviser | the same route | 404 |
 | A TenantAdmin of the Tenant | the same route | 200, the full item |
@@ -208,7 +209,7 @@ Each may be `null`, which means "not provided yet". A string that is empty after
 
 | ID | Rule |
 | --- | --- |
-| R9 | **Name.** `givenNames` and `familyName`: the person's full legal name, as the identity document shows it that the firm will verify it from. Each is trimmed, 1 to 100 characters, and stored as typed, with its case. `givenNames` holds every given name, the first name and any middle names, in the order the document prints them and separated by spaces. A middle name has no field of its own. A person who has one name has it in `familyName`, and `givenNames` is `null`. Longer than 100 → 400 `errors.GivenNames` or `errors.FamilyName`. |
+| R9 | **Name.** `firstName`, `middleNames` and `familyName`: the person's full legal name, as the identity document shows it that the firm will verify it from. Each is trimmed, 1 to 100 characters, and stored as typed, with its case. `firstName` is the first given name; it may be more than one word ("Mary Anne"). `middleNames` holds every other given name, in the order the document prints them and separated by spaces. Where a document prints the given names together, the person who writes the record says where the first name ends. A person who has one name has it in `familyName`, and the other two are `null`. `middleNames` without `firstName` → 400 `errors.MiddleNames`, `MiddleNames needs FirstName.` Longer than 100 → 400 `errors.FirstName`, `errors.MiddleNames` or `errors.FamilyName`. |
 | R10 | **Date of birth.** `dateOfBirth`, a day as `yyyy-MM-dd`. It must be a day of the calendar, on or after 1900-01-01 and on or before the current UTC day, else 400 `errors.DateOfBirth`, `DateOfBirth must be a date from 1900-01-01 to today.` The platform does not work out an age and refuses none. |
 | R11 | **Address.** `address` is `null` or `{ "lines": [...], "country": "NZ" }`: where the person lives. `lines` has 1 to 4 entries, each trimmed and 1 to 100 characters; an empty entry, no entry or a fifth → 400 `errors.Lines`. `country` is a code of `Countries` (instrument-tax-attributes R5, R6), trimmed and stored upper case, else 400 `errors.Country`, `Country must be an ISO 3166-1 alpha-2 country code.` Both are required when `address` is not `null`. The platform does not check that the address exists or that it is not a postal box. A read also returns `countryName`, the English short name of the code, because neither BFF proxies `/countries`. |
 | R12 | **Nothing else.** The record holds no occupation, nationality, place of birth, gender, title or former name, no number of an identity document and no tax number. Tax residency stays in the tax profile and is not copied (interest-run R2). A firm whose programme asks for more writes it in the texts of §4.4. The record holds no phone number either: a phone number is a way to reach the Customer, as the email address is, and belongs with it on the `User` (point 7). |
@@ -229,16 +230,16 @@ Each may be `null`. The texts are free text: the platform holds no list of purpo
 
 | ID | Rule |
 | --- | --- |
-| R18 | **Missing.** Both reads return `missing`: the items the record still lacks, as a list of names in this order: `FamilyName`, `DateOfBirth`, `Address`, `Purpose`. A record with no item missing is **complete**. A Customer with no record lacks all four. The list is worked out at the read from the submission in preparation and is not stored. The four are what the Act asks a firm to obtain for a customer who is one person: the full name, the date of birth and the address (section 15(a), (b) and (d)) and the nature and purpose of the relationship (section 17(a)). `givenNames`, `sourceOfFunds`, `expectedDeposits` and `expectedActivity` are never in the list. |
+| R18 | **Missing.** Both reads return `missing`: the items the record still lacks, as a list of names in this order: `FamilyName`, `DateOfBirth`, `Address`, `Purpose`. A record with no item missing is **complete**. A Customer with no record lacks all four. The list is worked out at the read from the submission in preparation and is not stored. The four are what the Act asks a firm to obtain for a customer who is one person: the full name, the date of birth and the address (section 15(a), (b) and (d)) and the nature and purpose of the relationship (section 17(a)). `firstName`, `middleNames`, `sourceOfFunds`, `expectedDeposits` and `expectedActivity` are never in the list. |
 | R19 | **What complete does not mean.** No flow reads `missing` in this slice: a write is never refused because the record is incomplete, and nothing is opened or stopped by it. KY3 will refuse to submit an incomplete record. Complete means that four items are filled in. It does not mean that they are true, verified, or enough for the firm's programme (roadmap P1, P9). |
 
 ### 4.6 The reads and the write
 
 | ID | Rule |
 | --- | --- |
-| R20 | **The staff read.** `GET /users/customers/{customerId}/due-diligence` → 200 with the item of §8.1: `holderKind`; `parties`, one entry with `id`, `kind`, `role` and `person` (`givenNames`, `familyName`, `dateOfBirth`, `address` with `lines`, `country`, `countryName`); `relationship` (`purpose`, `sourceOfFunds`, `expectedDeposits`, `expectedActivity`); `missing`; `updatedBy` (`{ id, name }` of the person who last wrote); `updatedAt`; `rowVersion`. It returns the submission in preparation. |
+| R20 | **The staff read.** `GET /users/customers/{customerId}/due-diligence` → 200 with the item of §8.1: `holderKind`; `parties`, one entry with `id`, `kind`, `role` and `person` (`firstName`, `middleNames`, `familyName`, `dateOfBirth`, `address` with `lines`, `country`, `countryName`); `relationship` (`purpose`, `sourceOfFunds`, `expectedDeposits`, `expectedActivity`); `missing`; `updatedBy` (`{ id, name }` of the person who last wrote); `updatedAt`; `rowVersion`. It returns the submission in preparation. |
 | R21 | **No record.** For a Customer with no record the staff read returns 200 with `holderKind` `null`, `parties` empty, a `relationship` whose four fields are `null`, all four names in `missing`, and `null` for `updatedBy`, `updatedAt` and `rowVersion`. It is not a 404: 404 means that the caller cannot see the Customer (R1). |
-| R22 | **The write.** `PUT /users/customers/{customerId}/due-diligence` → 204. The body is the whole document: `holderKind` (R5), `parties`, `relationship` and `rowVersion`. `parties` has exactly one entry, with `role` `Customer` and a `person` object with the four fields of §4.3; anything else → 400 `errors.Parties`, `Parties must hold the customer and nothing else.` An entry may carry the `id` the read returned; an `id` that is not the stored one → 400 `errors.Parties`. `relationship` is an object with the four fields of §4.4. A field that is left out is read as `null`, so a write replaces everything: what the body does not carry is cleared. The first write creates the record, its submission number 1 and its Customer party; a later write replaces the content of the submission in preparation. A body with `tenantId`, `customerId`, `kind`, `missing` or any field this rule does not name → 400. |
+| R22 | **The write.** `PUT /users/customers/{customerId}/due-diligence` → 204. The body is the whole document: `holderKind` (R5), `parties`, `relationship` and `rowVersion`. `parties` has exactly one entry, with `role` `Customer` and a `person` object with the fields of §4.3; anything else → 400 `errors.Parties`, `Parties must hold the customer and nothing else.` An entry may carry the `id` the read returned; an `id` that is not the stored one → 400 `errors.Parties`. `relationship` is an object with the four fields of §4.4. A field that is left out is read as `null`, so a write replaces everything: what the body does not carry is cleared. The first write creates the record, its submission number 1 and its Customer party; a later write replaces the content of the submission in preparation. A body with `tenantId`, `customerId`, `kind`, `missing` or any field this rule does not name → 400. |
 | R23 | **Row version.** `rowVersion` is required on the write: the value the read returned, and `null` while the Customer has no record. A stale value, `null` when a record exists, and a value when none exists → 409 `stale_row_version`. The token is that of the record: every write changes it, whichever table the change falls in. |
 | R24 | **The Customer's own read.** `GET /users/me/due-diligence` → 200 for a caller who is a Customer: `holderKind`; `parties`, one entry with `kind`, `role` and `person`; `missing`; `updatedAt`. It has no `relationship`, no `updatedBy`, no party `id` and no `rowVersion`: the texts of §4.4 are written by the firm and may hold what the firm thinks, and a Customer sees none of that (roadmap P8, Q13). A Customer with no record gets the empty form of R21 with the same fields left out. A caller of any other role → 404, as on `GET /users/me/tax-profile` (interest-run R5). |
 | R25 | **No list.** No route lists records, and `GET /users/customers` gains no field and no filter. Which Customers have no record or an incomplete one is asked by KY3 and KY4. |
@@ -264,7 +265,7 @@ Policies: none added.
 | `DueDiligenceRecord` | aggregate (new), at most one per Customer | Tenant, Customer, `HolderKind`, its submissions and its parties, `RowVersion`. `Open(tenant, customer, holderKind, by, at)` creates it with submission 1 and the Customer party. `Prepare(holderKind, customerParticulars, relationship, by, at)` replaces the content of the submission in preparation and refreshes the record (R22, R23). `Missing()` is R18 |
 | `DueDiligenceSubmission` | entity (new), child | `Number`, the relationship (`Purpose`, `SourceOfFunds`, `ExpectedDeposits` as `Money?`, `ExpectedActivity`), the particulars of each party, `UpdatedByUserId`, `UpdatedAt`. No status in this slice |
 | `DueDiligenceParty` | entity (new), child | `PublicId`, `Kind`, `Role` |
-| `PersonParticulars` | value object (new) | `GivenNames`, `FamilyName`, `DateOfBirth` (`DateOnly?`), `Address?`. Holds R9 and R10 |
+| `PersonParticulars` | value object (new) | `FirstName`, `MiddleNames`, `FamilyName`, `DateOfBirth` (`DateOnly?`), `Address?`. Holds R9 and R10 |
 | `Address` | value object (new) | 1 to 4 lines and a country code of `Countries`. Holds R11 |
 | `HolderKind` | enum (new) | `Individual`. Reserved names, accepted by no write: `Company`, `Trust` |
 | `PartyKind` | enum (new) | `Person`. Reserved name: `Entity` |
@@ -296,7 +297,7 @@ Update [domain-model.md](../domain-model.md) in the same change.
 | `DueDiligenceRecords` | add. `Id`, `TenantId`, `CustomerId`, `HolderKind int`. RowVersion + audit. No PublicId: a record is reached through its Customer | Unique `(CustomerId)`. Unique `(TenantId, Id)`. FK `(TenantId, CustomerId)` → `Users (TenantId, Id)`. CHECK `HolderKind = 0` |
 | `DueDiligenceSubmissions` | add. `Id`, `TenantId`, `RecordId`, `Number int`, `Purpose nvarchar(1000) NULL`, `SourceOfFunds nvarchar(1000) NULL`, `ExpectedDepositsAmount decimal(18,4) NULL`, `ExpectedDepositsCurrency char(3) NULL`, `ExpectedActivity nvarchar(1000) NULL`, `UpdatedByUserId`, `UpdatedAt`. Audit | Unique `(RecordId, Number)`. Unique `(TenantId, Id)`. FK `(TenantId, RecordId)` → `DueDiligenceRecords`; `(TenantId, UpdatedByUserId)` → `Users`; `ExpectedDepositsCurrency` → `Currencies`. CHECK `Number >= 1`; CHECK amount and currency both set or both null; CHECK `ExpectedDepositsAmount >= 0` |
 | `DueDiligenceParties` | add. `Id`, `PublicId`, `TenantId`, `RecordId`, `Kind int`, `Role int`. Audit | `PublicId` unique. Unique `(TenantId, Id)`. FK `(TenantId, RecordId)` → `DueDiligenceRecords`. CHECK `Kind = 0`; CHECK `Role = 0`. Unique filtered `(RecordId) WHERE Role = 0`: one Customer party per record |
-| `DueDiligencePersonParticulars` | add. `SubmissionId`, `PartyId`, `TenantId`, `GivenNames nvarchar(100) NULL`, `FamilyName nvarchar(100) NULL`, `DateOfBirth date NULL`, `AddressLine1` to `AddressLine4 nvarchar(100) NULL`, `AddressCountry char(2) NULL` | PK `(SubmissionId, PartyId)`. FK `(TenantId, SubmissionId)` → `DueDiligenceSubmissions`; `(TenantId, PartyId)` → `DueDiligenceParties`. CHECK `DateOfBirth >= '1900-01-01'`; CHECK `AddressCountry` and `AddressLine1` both set or both null; CHECK a later address line only when the line before it is set |
+| `DueDiligencePersonParticulars` | add. `SubmissionId`, `PartyId`, `TenantId`, `FirstName nvarchar(100) NULL`, `MiddleNames nvarchar(100) NULL`, `FamilyName nvarchar(100) NULL`, `DateOfBirth date NULL`, `AddressLine1` to `AddressLine4 nvarchar(100) NULL`, `AddressCountry char(2) NULL` | PK `(SubmissionId, PartyId)`. FK `(TenantId, SubmissionId)` → `DueDiligenceSubmissions`; `(TenantId, PartyId)` → `DueDiligenceParties`. CHECK `MiddleNames` only when `FirstName` is set; CHECK `DateOfBirth >= '1900-01-01'`; CHECK `AddressCountry` and `AddressLine1` both set or both null; CHECK a later address line only when the line before it is set |
 
 Every FK is RESTRICT. No back-fill: a Customer without a row has no record (R4). The CHECKs on `HolderKind`, `Kind` and `Role` allow one value each; the item that opens a reserved name widens its CHECK.
 
@@ -353,7 +354,8 @@ The write, `PUT /users/customers/{customerId}/due-diligence`, for a record that 
       "id": "0b9f3c52-7d1e-4a86-9c15-2e6a4f7b8d90",
       "role": "Customer",
       "person": {
-        "givenNames": "Jordan Mere",
+        "firstName": "Jordan",
+        "middleNames": "Mere",
         "familyName": "Lee",
         "dateOfBirth": "1984-03-17",
         "address": {
@@ -384,7 +386,8 @@ The staff item, `GET /users/customers/{customerId}/due-diligence`, after that wr
       "kind": "Person",
       "role": "Customer",
       "person": {
-        "givenNames": "Jordan Mere",
+        "firstName": "Jordan",
+        "middleNames": "Mere",
         "familyName": "Lee",
         "dateOfBirth": "1984-03-17",
         "address": {
@@ -420,7 +423,8 @@ The Customer's own item, `GET /users/me/due-diligence`:
       "kind": "Person",
       "role": "Customer",
       "person": {
-        "givenNames": "Jordan Mere",
+        "firstName": "Jordan",
+        "middleNames": "Mere",
         "familyName": "Lee",
         "dateOfBirth": "1984-03-17",
         "address": {
@@ -451,7 +455,8 @@ All refusals are ordinary validation (400 with `errors`), except the stale row v
 | `GET /users/me/due-diligence` by a caller who is not a Customer | 404 |
 | `holderKind` missing, `Company`, `Trust` or unknown | 400 `errors.HolderKind` |
 | `parties` missing, empty, with two entries, with a role that is not `Customer`, without `person`, or with an `id` that is not the stored one | 400 `errors.Parties` |
-| A name longer than 100 characters | 400 `errors.GivenNames` / `errors.FamilyName` |
+| A name longer than 100 characters | 400 `errors.FirstName` / `errors.MiddleNames` / `errors.FamilyName` |
+| `middleNames` without `firstName` | 400 `errors.MiddleNames` |
 | A date of birth that is no day, before 1900-01-01 or after today | 400 `errors.DateOfBirth` |
 | An address with no line, an empty line, a fifth line or a line longer than 100 characters | 400 `errors.Lines` |
 | An address with no country, or a code that is not in `Countries` | 400 `errors.Country` |
@@ -487,13 +492,13 @@ Suggested layout; the tests are the executable form of §4. The feature partitio
 | Project | Where | Assert |
 | --- | --- | --- |
 | Domain.UnitTests | `DueDiligence/DueDiligenceRecordTests` | R4 to R8: `Open` makes submission 1 and one Customer party of the kind `Person`; `Prepare` replaces the content and keeps the party and its PublicId; a second Customer party cannot be added; R18: `Missing()` for nothing filled, each of the four alone, all four, and the four items that never count |
-| Domain.UnitTests | `DueDiligence/PersonParticularsTests`, `AddressTests` | R9 to R11: trimming, an empty string as `null`, 100 and 101 characters, one name only; a date before 1900, on today, after today; 1, 4 and 5 lines, an empty line, a code in and out of `Countries`, lower case stored upper |
+| Domain.UnitTests | `DueDiligence/PersonParticularsTests`, `AddressTests` | R9 to R11: trimming, an empty string as `null`, 100 and 101 characters, one name only, a middle name without a first name; a date before 1900, on today, after today; 1, 4 and 5 lines, an empty line, a code in and out of `Countries`, lower case stored upper |
 | Application.UnitTests | `DueDiligence/SaveCustomerDueDiligenceValidatorTests` | R5, R14 to R17, R22: each 400 of §8.2 at its field with its message; a reserved kind; two parties; a wrong role; a text of 1,000 and of 1,001 characters; an amount with 5 decimal places; amount without currency |
 | Application.FunctionalTests | `DueDiligence/GetCustomerDueDiligenceTests` | R1, R20, R21: the empty item for a Customer with no record; the item after a write, with `countryName` and `updatedBy`; a TenantAdmin and the assigned Adviser → 200; another Adviser → 404; a SystemAdmin and a Customer → 403; no Bearer → 401 not 302; the two-tenant fixture: another Tenant's Customer id → 404 |
 | Application.FunctionalTests | `DueDiligence/SaveCustomerDueDiligenceTests` | R2, R3, R22, R23, R26, R30: the first write creates the record and the read returns it; a partial write, then a full one; a field left out is cleared; the party id stays across writes; a Disabled Customer is written; `Users.Name` and the Customer item are unchanged; each 409 of R23; the 400s over HTTP for one case per field; another Adviser → 404 and nothing stored; the two-tenant fixture: a write to another Tenant's Customer → 404 and nothing stored; a currency that is not enabled → 400 |
 | Application.FunctionalTests | `DueDiligence/GetMyDueDiligenceTests` | R24: a Customer reads their own particulars and `missing`; the item has no `relationship`, `updatedBy`, party `id` or `rowVersion`; with no record the empty form; a TenantAdmin, an Adviser and a SystemAdmin → 404; a Customer cannot reach another Customer's record by any route |
 | Application.FunctionalTests | `DueDiligence/DueDiligencePrivacyTests` | R27, R28: after a write that succeeds and one that fails validation, no captured log line holds the family name, the date of birth, an address line or a text of the relationship; no outbox row was written; `GET /users/customers` and `GET /users/customers/{id}` hold none of them |
-| Infrastructure.IntegrationTests | All of it (the change touches `database/schema/`); `AppliedSchema/DueDiligenceSchemaTests` | The four tables with their keys and CHECKs; the tenant composite keys; one record per Customer; one Customer party per record; a reserved `HolderKind`, `Kind` or `Role` refused by the CHECK; address lines in order; amount and currency together |
+| Infrastructure.IntegrationTests | All of it (the change touches `database/schema/`); `AppliedSchema/DueDiligenceSchemaTests` | The four tables with their keys and CHECKs; the tenant composite keys; one record per Customer; one Customer party per record; a reserved `HolderKind`, `Kind` or `Role` refused by the CHECK; address lines in order; no middle names without a first name; amount and currency together |
 
 No Simulator.Tests: the simulator does not change. No portal test: no page changes. The new functional fixtures are `[Parallelizable]`.
 
@@ -509,7 +514,7 @@ No new ADR. [ADR 0020](../adr/0020-account-custody-mode.md) left "the legal stru
 | Its shape | A record has submissions and parties; the particulars of a person belong to a party in a submission; the relationship belongs to the submission |
 | In this slice | One submission, in preparation; one party, the Customer, of the kind `Person` |
 | Kind of holder | `Individual`; `Company` and `Trust` reserved |
-| Particulars | Given names, family name, date of birth, an address of 1 to 4 lines and a country |
+| Particulars | First name, middle names, family name, date of birth, an address of 1 to 4 lines and a country |
 | Relationship | Purpose, source of funds, expected deposits in a year, expected activity |
 | Complete | Family name, date of birth, address and purpose are filled. Read, not stored; nothing depends on it yet |
 | Who | The Customer permissions of today; one person; the Customer reads their own particulars |
@@ -543,7 +548,7 @@ Each point states the recommendation, written into the rules above, and the alte
 
 1. **A record has submissions and parties from this slice on** (R6 to R8; roadmap P4, P11, Q15). Recommended: four tables now. The roadmap's confirmed answer is that each approved submission is a whole snapshot and that a change after an approval is a new submission beside it. With the particulars on a party in a submission, KY3 adds a status and freezes rows, KY2 hangs evidence on a party, and KY8 adds parties; none of them moves a column. Alternative: the particulars as columns of one row per Customer, as the tax profile is, and a snapshot table added by KY3 that copies them at approval. It is smaller today and leaves two sets of the same columns later.
 2. **The name "submission" for a set that is still being prepared** (R6). Recommended: it is the roadmap's word for the unit that is approved and kept, and one name for one row through its life is simpler than two. "A submission in preparation" reads a little oddly. Alternative: "version", which collides with the row version in the same JSON; or "draft" until it is submitted and "submission" after, which is two names for one row.
-3. **Given names and family name, in place of one full name** (R9). The roadmap's working field is "the full legal name". Recommended: two fields. Two fields can always be joined into one, and one field cannot be split without asking the person again; the identity documents of KY2 print the two apart, and a provider of electronic identity checks (KY9) is likely to ask for them apart. A person with one name has it in the family name. A middle name is a given name and gets no field of its own: a passport prints the given names together, so the document does not say where the first name ends, and a person who splits "Mary Anne" is guessing. Alternatives: one field `fullName` of 1 to 200 characters, which fits every naming custom without a rule; or three fields, first name, middle names and family name, which is what some providers of identity checks ask for and which KY9 can add when it knows its provider.
+3. **First name, middle names and family name, in place of one full name** (R9). Decided by the user on 2026-12-12: three fields. The roadmap's working field is "the full legal name", and the first form of this spec had two fields, given names and family name. Fields can always be joined into one name, and one name cannot be split without asking the person again; a provider of electronic identity checks (KY9) is likely to ask for the three apart. A person with one name has it in the family name. The cost: a passport prints the given names together, so the person who writes the record decides where the first name ends. Alternatives that were not taken: one field `fullName` of 1 to 200 characters, which fits every naming custom without a rule; two fields, given names and family name, which follow the document and leave the split to KY9.
 4. **An address is 1 to 4 lines and a country** (R11; roadmap KY1 "Also decide"). Recommended: as the roadmap. Lines fit every country and are what a statement prints; the country is the one part a later item reads (the facts of KY5, the non-resident count of the annual report in KY11). Alternative: street, suburb, city, region and postcode as fields, which suits New Zealand and Australia and fits other countries badly.
 5. **A write may be partial, and "complete" is four items** (R18, R19, R22). Recommended: a file is gathered over days, and the roadmap's "smallest file that is complete" names these four beside what KY2 and KY3 add. Alternative: every write must carry the four, as a tax profile write carries all three attributes; then nothing can be saved until the Customer has given everything.
 6. **Expected deposits are an amount in a currency** (R16). Recommended: the roadmap asks for "the deposits and activity the firm expects", and a rule of KY10 ("deposits far beyond the activity the file expects") can only compare a number. One figure a year in one currency is an estimate, and the text beside it holds the rest. Alternative: text only, and KY10 adds a figure when it knows what it compares.
@@ -594,7 +599,7 @@ The plan. Each doc is changed in place when this spec is accepted, except the ro
 
 | Doc | Change |
 | --- | --- |
-| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 1: accepted. KY1: its spec and what it decided, the two name fields in place of one among them. §8: Q2, Q3 and Q15 are written as rules, with the rule ids. §1.1 and §3: what the platform now holds. §1.2: the row on the name of a Customer |
+| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 1: accepted. KY1: its spec and what it decided, the three name fields in place of one among them. §8: Q2, Q3 and Q15 are written as rules, with the rule ids. §1.1 and §3: what the platform now holds. §1.2: the row on the name of a Customer |
 | [customers.md](customers.md) | "What belongs to a Customer besides the person": a third entry, the due diligence record, with its three routes, who writes and what the Customer reads. R3: `Name` is not the legal name. §8: the sub-resource. "Still open": a phone number of a Customer (point 7). History row |
 | [interest-run.md](interest-run.md) | R2: tax residency stays in the tax profile and is not on the due diligence record. History row |
 | [accounts.md](accounts.md), [custody-modes.md](custody-modes.md) | None. A Custodial account opens as today; the gate is KY3 |

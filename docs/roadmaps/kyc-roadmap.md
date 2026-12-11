@@ -281,7 +281,7 @@ KY1 to KY11 have an order (§9). KY12 to KY16 are candidates: each is worth doin
 - **Depends on:** nothing.
 - **Also decide:** Q3 (the kinds of holder, and which are reserved names, as the account types `Property` and `Credit` are); Q15 (how a change is kept); whether the legal name replaces `Users.Name` or stands beside it (recommended: beside; `Name` stays the name the portals show); the shape of an address (recommended: lines and a country from the constant list, since the Customer statement prints lines); whether a phone number belongs here (answered on 2026-12-12: a phone number is wanted, and it goes on the Customer beside the email address, not on the record: §7); whether tax residency moves from the tax profile into the particulars (recommended: no, it stays where the interest run reads it).
 - **Amends:** customers, domain-model, database-design, api-design, glossary; function-plan §7.
-- **Spec:** [due-diligence-records.md](../features/due-diligence-records.md) (`review`, 2026-12-12). What it proposes: a record with submissions and parties from the start, one submission in preparation and one party in this item; the particulars as given names, family name, date of birth and an address of lines and a country; the relationship as purpose, source of funds, expected deposits in a year and expected activity; a write that may be partial and a read that says what is missing; the Customer permissions of today; no page, no seed and no gate. Its eighteen points wait for confirmation.
+- **Spec:** [due-diligence-records.md](../features/due-diligence-records.md) (`review`, 2026-12-12). What it proposes: a record with submissions and parties from the start, one submission in preparation and one party in this item; the particulars as first name, middle names, family name, date of birth and an address of lines and a country; the relationship as purpose, source of funds, expected deposits in a year and expected activity; a write that may be partial and a read that says what is missing; the Customer permissions of today; no page, no seed and no gate. Its eighteen points wait for confirmation.
 
 ### KY2. Evidence of identity
 
@@ -428,7 +428,7 @@ Each step depends only on earlier steps.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
-| 1 | KY1 the due diligence record and a person's particulars | The address that reports-roadmap F1 waits for | [features/due-diligence-records.md](../features/due-diligence-records.md) | spec in review (2026-12-12). It changes one working field of KY1: the legal name is given names and a family name, not one field. It holds no phone number (§7) |
+| 1 | KY1 the due diligence record and a person's particulars | The address that reports-roadmap F1 waits for | [features/due-diligence-records.md](../features/due-diligence-records.md) | spec in review (2026-12-12). It changes one working field of KY1: the legal name is a first name, middle names and a family name, not one field. It holds no phone number (§7) |
 | 2 | KY2 evidence of identity | — | — | not started |
 | 3 | KY3 the decision and the gate | "KYC / AML" of function-plan §7, for one person | — | not started |
 | 4 | KY4 pages for the first three items | — | — | not started |
