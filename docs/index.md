@@ -42,6 +42,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [Known issue — the lists of report executions and schedules page in memory](known-issues/report-lists-page-in-memory.md) | open | known-issues |
 | 2026-12-11 | [Documentation](README.md) | draft | . |
 | 2026-12-11 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
+| 2026-12-11 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Performance report roadmap](roadmaps/performance-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-10 | [Deployment](deployment.md) | accepted | . |
