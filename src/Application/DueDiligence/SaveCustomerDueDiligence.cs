@@ -14,8 +14,8 @@ namespace MyWealthV2.Application.DueDiligence;
 /// <summary>
 /// Due-diligence-records R2, R3, R5, R9 to R11, R14 to R17, R22, R23:
 /// <c>PUT /users/customers/{customerId}/due-diligence</c>, the whole document. A field left out is read as
-/// <c>null</c>; a field the rule does not name is refused. Declared as a class, not a record, and without a
-/// <c>ToString</c>, so the request log prints its name and none of its values (R28).
+/// <c>null</c>; a field the rule does not name is refused. Declared as a class, not a record, with a
+/// <see cref="ToString"/> that names the Customer only, so the request log prints none of its values (R28).
 /// </summary>
 [Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
@@ -46,6 +46,9 @@ public class SaveCustomerDueDiligenceCommand : IRequest
     /// <summary>True when the body carried <c>rowVersion</c>, a value or <c>null</c>.</summary>
     [JsonIgnore]
     public bool RowVersionSent { get; private init; }
+
+    /// <summary>R28: what the request log prints, the command and the Customer and none of the values of the body.</summary>
+    public override string ToString() => $"{nameof(SaveCustomerDueDiligenceCommand)} {{ CustomerId = {Path} }}";
 }
 
 /// <summary>R22: one entry of <c>parties</c>.</summary>
