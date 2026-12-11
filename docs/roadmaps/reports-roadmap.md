@@ -65,7 +65,7 @@ How to use this document:
 - The rules in §2 are a summary for planning, read on 2026-12-08 from the guidance in §11 and, for the rows of regulations 229Q to 229V and 210 to 212, from the regulations themselves (S2, read for RP2). Each spec reads its rules again from the primary source and cites it. This file settles no rule, and no report of this plan claims to meet a regulation until its spec has read it.
 - The answers in §8 are recommendations. Ten are confirmed: Q1, by the spec of RP1, Q2 to Q5, by the spec of RP2, and Q6, by the spec of RP3 (all 2026-12-08), and Q8 and Q9, by the spec of RP4 (2026-12-09), and Q10 and Q11, by the spec of RP5 (2026-12-10). The spec of RP6 confirmed Q10 and Q11 for its report too (2026-12-10). The first spec that needs another writes it as a rule and may refine it.
 - The order in §9 is a recommendation. When an item gets a spec, or lands, update its row in §9.
-- Every item of the order has landed; RP7 was the last, on 2026-12-11. The catalog now has eleven reports. What is left of this plan: the discussion of the follow-ups F1 to F6 (§6), which comes next; the candidates RP8 to RP12; and the questions Q7 and Q12 to Q15 (§8).
+- Every item of the order has landed; RP7 was the last, on 2026-12-11. The catalog now has eleven reports. What is left of this plan: the discussion of the follow-ups F1 to F6 (§6), which comes next; the candidates RP8 to RP12; and the questions Q7 and Q12 to Q15 (§8). What the specs found in the report pipeline and did not fix is in [known-issues](../known-issues/README.md): a report job that runs twice, the lists that page in memory, a dead-lettered event, a fill with no FX detail, and failures nobody is told of.
 
 ---
 

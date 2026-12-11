@@ -32,6 +32,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-11 | [Future plans](future-plans.md) | note | . |
 | 2026-12-11 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-11 | [Known issue — a fill in another currency stores no FX detail](known-issues/order-fill-no-fx-detail.md) | open | known-issues |
+| 2026-12-11 | [Known issue — a dead-lettered outbox event is silent](known-issues/outbox-dead-letter-silent.md) | open | known-issues |
+| 2026-12-11 | [Known issues](known-issues/README.md) | draft | known-issues |
+| 2026-12-11 | [Known issue — a failed report is not explained or told to anyone](known-issues/report-failures-not-shown.md) | open | known-issues |
+| 2026-12-11 | [Known issue — two jobs for one report execution can leave it Succeeded with no file](known-issues/report-job-runs-twice.md) | open | known-issues |
+| 2026-12-11 | [Known issue — the lists of report executions and schedules page in memory](known-issues/report-lists-page-in-memory.md) | open | known-issues |
 | 2026-12-11 | [Documentation](README.md) | draft | . |
 | 2026-12-11 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Performance report roadmap](roadmaps/performance-roadmap.md) | note | roadmaps |
@@ -78,7 +84,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-07 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-07 | [Cost in NZD and the threshold test](features/tax-cost-threshold.md) | accepted | features |
 | 2026-12-07 | [Known issue — gaps in the Development seed](known-issues/development-seed-gaps.md) | resolved | known-issues |
-| 2026-12-07 | [Known issues](known-issues/README.md) | draft | known-issues |
 | 2026-12-07 | [Known issue — two hosts run the schema applicator without a lock](known-issues/schema-applicator-two-hosts.md) | resolved | known-issues |
 | 2026-12-06 | [ADR 0015: Idempotency-Key on mutating creates](adr/0015-idempotency-keys.md) | accepted | adr |
 | 2026-12-06 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |
