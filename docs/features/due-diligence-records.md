@@ -1,6 +1,6 @@
 ---
 title: "Due diligence records"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-12
@@ -44,7 +44,7 @@ It is a form and a store. It verifies nothing (KY2), nobody approves it (KY3), i
 
 New: the tables `DueDiligenceRecords`, `DueDiligenceSubmissions`, `DueDiligenceParties` and `DueDiligencePersonParticulars` (one script); the routes `GET` and `PUT /users/customers/{customerId}/due-diligence` and `GET /users/me/due-diligence`; five glossary terms. No permission, problem code, domain event, outbox event, setting, port, job or AppHost resource. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `review`.** It is not a build contract. The eighteen points of §11 wait for confirmation. The docs listed in §12 change when it is accepted.
+**Status is `accepted` (2026-12-12).** It is a build contract and has not landed. Point 3 of §11 was decided by the user on 2026-12-12: the legal name has three fields. The other seventeen points were confirmed as recommended on the same day, point 7 by name and the rest with the acceptance. The docs listed in §12 were changed with the acceptance, except the rows marked "with the code".
 
 Nothing in this spec claims that a firm which fills in a record has met the law (roadmap P9). §11 names the sections of the law that were read for it.
 
@@ -542,9 +542,9 @@ Read on 2026-12-12 from local copies (roadmap §11, S17 and S18): the Anti-Money
 
 Not read for this spec, because it does not rest on them: the regulations, the identity verification code of practice (KY2), and anything on companies and trusts (KY8). No rule made under section 156B of the Act was looked for; one could add to what section 15 asks (section 15(f)).
 
-### Points waiting for confirmation
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. Point 3 was decided by the user; the other seventeen were confirmed as recommended on 2026-12-12.
 
 1. **A record has submissions and parties from this slice on** (R6 to R8; roadmap P4, P11, Q15). Recommended: four tables now. The roadmap's confirmed answer is that each approved submission is a whole snapshot and that a change after an approval is a new submission beside it. With the particulars on a party in a submission, KY3 adds a status and freezes rows, KY2 hangs evidence on a party, and KY8 adds parties; none of them moves a column. Alternative: the particulars as columns of one row per Customer, as the tax profile is, and a snapshot table added by KY3 that copies them at approval. It is smaller today and leaves two sets of the same columns later.
 2. **The name "submission" for a set that is still being prepared** (R6). Recommended: it is the roadmap's word for the unit that is approved and kept, and one name for one row through its life is simpler than two. "A submission in preparation" reads a little oddly. Alternative: "version", which collides with the row version in the same JSON; or "draft" until it is submitted and "submission" after, which is two names for one row.
@@ -565,7 +565,7 @@ Each point states the recommendation, written into the rules above, and the alte
 17. **The reserved names** (R5, R7). Recommended: `Company` and `Trust` for the kind of holder and `Entity` for the kind of party, named now and accepted by nothing, as the roadmap's Q3 asks. KY8 may add others (a partnership, an estate). Alternative: no reserved name until KY8.
 18. **The routes are under `/users/customers` and `/users/me`** (§8; roadmap KY1 "Changes"). Recommended: "a sub-resource of a Customer, as the tax profile is". Both BFFs proxy the prefix. Alternative: a namespace `/due-diligence`, which the later items (a list for a TenantAdmin, alerts) may want anyway and can add then.
 
-Five glossary terms are new, in [glossary.md](../glossary.md) as "In review": **Due diligence record**, **Submission (of a due diligence record)**, **Party (of a due diligence record)**, **Particulars** and **Kind of holder**.
+Five glossary terms are new, in [glossary.md](../glossary.md): **Due diligence record**, **Submission (of a due diligence record)**, **Party (of a due diligence record)**, **Particulars** and **Kind of holder**.
 
 ### Found while writing
 
@@ -595,23 +595,24 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted, except the rows marked "with the code".
+Each doc was changed in place when this spec was accepted (2026-12-12), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
-| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 1: accepted. KY1: its spec and what it decided, the three name fields in place of one among them. §8: Q2, Q3 and Q15 are written as rules, with the rule ids. §1.1 and §3: what the platform now holds. §1.2: the row on the name of a Customer |
+| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 1: accepted. KY1: its spec and what it decided, the three name fields in place of one among them. §8: Q2, Q3 and Q15 are written as rules, with the rule ids. With the code: §1.1 and §3, what the platform holds; §1.2, the row on the name of a Customer |
 | [customers.md](customers.md) | "What belongs to a Customer besides the person": a third entry, the due diligence record, with its three routes, who writes and what the Customer reads. R3: `Name` is not the legal name. §8: the sub-resource. "Still open": a phone number of a Customer (point 7). History row |
 | [interest-run.md](interest-run.md) | R2: tax residency stays in the tax profile and is not on the due diligence record. History row |
-| [accounts.md](accounts.md), [custody-modes.md](custody-modes.md) | None. A Custodial account opens as today; the gate is KY3 |
+| [accounts.md](accounts.md), [custody-modes.md](custody-modes.md) | None. Checked at acceptance (2026-12-12): a Custodial account opens as today; the gate is KY3 |
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | The route tables: the new routes under the prefix `/users`, with "no page calls it yet" |
-| [customer-portal.md](../customer-portal/customer-portal.md), [adviser-portal.md](../adviser-portal/adviser-portal.md) | None. Checked at acceptance |
+| [customer-portal.md](../customer-portal/customer-portal.md), [adviser-portal.md](../adviser-portal/adviser-portal.md) | None. Checked at acceptance (2026-12-12): no page reads or writes a record before KY4 |
 | [api-design.md](../api-design.md) | §6: the Customers row gains the sub-resource. §7.4: the three routes, the item, the 400 and 409 cases. Change log |
-| [domain-model.md](../domain-model.md) | A new section: `DueDiligenceRecord`, its submission, its party, `PersonParticulars`, `Address`, the three enums. §7: "KYC" leaves the list of what is out. Change log |
-| [database-design.md](../database-design.md) | §9: the script. A new section for the four tables. Change log |
-| [adr/0020-account-custody-mode.md](../adr/0020-account-custody-mode.md) | A dated note at the end: the legal structure of the holder is `holderKind` on the due diligence record (R5). The body is not rewritten |
-| [glossary.md](../glossary.md) | The five terms: accepted. "Customer": has at most one due diligence record. "Tax profile": the line that it is not a KYC record points here |
-| [function-plan.md](../function-plan.md) §7 | The row "KYC / AML": the record exists; the rest is planned. With the code: §3, what is built |
-| [features/README.md](README.md), [README.md](../README.md) | Status: KY1 accepted. "Current work" of the README names this spec |
+| [domain-model.md](../domain-model.md) | A new section §8.31: `DueDiligenceRecord`, its submission, its party, `PersonParticulars`, `Address`, the enums. §7: the line on KYC names what is still out. Change log |
+| [database-design.md](../database-design.md) | §9: the script, not written yet. A new section §11.26 for the four tables. Change log |
+| [adr/0020-account-custody-mode.md](../adr/0020-account-custody-mode.md) | A line under "Links": the legal structure of the holder is `holderKind` on the due diligence record (R5). The body is not rewritten |
+| [glossary.md](../glossary.md) | The five terms: accepted, not landed. "Customer": has at most one due diligence record. "Tax profile": it is not a due diligence record |
+| [function-plan.md](../function-plan.md) §7 | The row "KYC / AML": the spec of the record is accepted and not built; the rest is planned. With the code: §3, what is built |
+| [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: KY1 accepted. "Current work" of the README names this spec |
+| [known-issues/request-log-prints-record-requests.md](../known-issues/request-log-prints-record-requests.md) | The status of this spec |
 | [reports-roadmap.md](../roadmaps/reports-roadmap.md) | With the code: F1 has an address to send to |
 
 ---

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-02
-last_updated: 2026-12-10
+last_updated: 2026-12-12
 related:
   - ../function-plan.md
   - ../architecture.md
@@ -216,6 +216,7 @@ Cross-tenant or wrong-collection resource ids remain **404** from `webapi`, pass
 | `/api/transactions` | `/transactions` |
 | `/api/net-worth` | `/net-worth` |
 | `/api/users/customers/{id}/net-worth` | `/users/customers/{id}/net-worth` |
+| `/api/users/me/due-diligence` | `/users/me/due-diligence` ([due-diligence-records.md](due-diligence-records.md) R24: the Customer's own particulars and what is missing; under the existing prefix; no page calls it yet; accepted 2026-12-12, not landed) |
 | `/api/users/customers/{id}/performance` | `/users/customers/{id}/performance` ([customer-performance.md](customer-performance.md); under the existing prefix; the Dashboard card of [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) C92) |
 | `/api/accounts/{id}/performance` | `/accounts/{id}/performance` ([account-performance.md](account-performance.md); under the existing prefix; the account page of [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) C89) |
 | `/api/net-worth/funds-under-management` | `/net-worth/funds-under-management` (self scope, [valuation-history.md](valuation-history.md); under the existing prefix; the portal no longer calls it since [customer-portal-performance.md](../customer-portal/customer-portal-performance.md)) |
@@ -323,3 +324,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-05 | [customer-performance.md](customer-performance.md) | Route table: the performance of the Customer, under the existing `/users` prefix. R20 does not change |
 | 2026-12-06 | [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) | Route table: the performance of an own account, under the existing `/accounts` prefix; the pages that read the two performance routes; the series is no longer called. R20 does not change |
 | 2026-12-10 | [funds-under-management-report.md](funds-under-management-report.md) | Route table: the movement of funds under management, under the existing `/net-worth` prefix. R20 does not change. Accepted, not landed |
+| 2026-12-12 | [due-diligence-records.md](due-diligence-records.md) | Route table: the Customer's own due diligence read, under the existing `/users` prefix; no page calls it yet. R20 does not change. Accepted, not landed |

@@ -14,7 +14,15 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
-| 2026-12-12 | [Due diligence records](features/due-diligence-records.md) | review | features |
+| 2026-12-12 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
+| 2026-12-12 | [API design](api-design.md) | accepted | . |
+| 2026-12-12 | [Database design](database-design.md) | draft | . |
+| 2026-12-12 | [Domain model](domain-model.md) | accepted | . |
+| 2026-12-12 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
+| 2026-12-12 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
+| 2026-12-12 | [Customers](features/customers.md) | accepted | features |
+| 2026-12-12 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
+| 2026-12-12 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-12 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-12 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-12 | [Glossary](glossary.md) | accepted | . |
@@ -24,16 +32,11 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-12 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-11 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
-| 2026-12-11 | [API design](api-design.md) | accepted | . |
-| 2026-12-11 | [Database design](database-design.md) | draft | . |
-| 2026-12-11 | [Domain model](domain-model.md) | accepted | . |
 | 2026-12-11 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
-| 2026-12-11 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-11 | [Custodian reconciliation report](features/custodian-reconciliation-report.md) | accepted | features |
 | 2026-12-11 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-11 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-11 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
-| 2026-12-11 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-11 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-11 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
 | 2026-12-11 | [Reports](features/reports.md) | accepted | features |
@@ -51,7 +54,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-10 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-10 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
 | 2026-12-10 | [Advisory fee collection](features/advisory-fee-collection.md) | accepted | features |
-| 2026-12-10 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
 | 2026-12-10 | [Customer performance](features/customer-performance.md) | accepted | features |
 | 2026-12-10 | [Customer statement](features/customer-statement.md) | accepted | features |
 | 2026-12-10 | [Fee income report](features/fee-income-report.md) | accepted | features |
@@ -65,7 +67,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-09 | [Architecture](architecture.md) | draft | . |
 | 2026-12-09 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2026-12-09 | [A held broken trade tried again](features/broken-trade-retry.md) | accepted | features |
-| 2026-12-09 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-09 | [Orders and settlement](features/orders.md) | accepted | features |
 | 2026-12-09 | [Outbox](features/outbox.md) | accepted | features |
 | 2026-12-09 | [Report batches](features/report-batches.md) | accepted | features |
@@ -192,7 +193,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-11-23 | [Smoke test](smoke-test.md) | accepted | . |
 | 2026-11-20 | [ADR 0021: Outside parties behind ports, and the simulator](adr/0021-outside-parties-behind-ports.md) | accepted | adr |
 | 2026-11-19 | [ADR 0013: Four roles, code-mapped policies, one table per layer](adr/0013-roles-authorization-single-user-table.md) | accepted | adr |
-| 2026-11-19 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
 | 2026-11-13 | [ADR 0005: Shared database plus row-level TenantId](adr/0005-shared-database-tenantid-isolation.md) | accepted | adr |
 | 2026-11-13 | [Fix - Tenant composite foreign keys and TenantId on child tables](fixes/tenant-composite-keys.md) | accepted | fixes |
 | 2026-11-13 | [Known issue — Data Protection keys are not encrypted at rest](known-issues/dataprotection-keys-unencrypted.md) | open | known-issues |

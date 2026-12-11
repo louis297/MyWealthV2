@@ -3,7 +3,7 @@ title: Database design
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-11
+updated: 2026-12-12
 related:
   - README.md
   - glossary.md
@@ -411,6 +411,9 @@ Beyond PK / unique constraints already listed:
 0077_report_batches.sql                     -- ReportBatches, ReportBatchItems, CustomerAutomaticReports; ReportSchedules.EveryCustomer; ReportExecutions.FailureKind
 0078_trade_confirmation.sql                 -- ReportExecutions.EventKey with its CHECK and two indexes; report customer-trade-confirmation (one Reports row, event only)
 0079_funds_under_management_report.sql      -- report funds-under-management (one Reports row, scope Tenant, manual and scheduled); no table or index
+0080_fee_income_report.sql                  -- report fee-income (one Reports row, scope Tenant); no table or index
+0081_custodian_reconciliation_report.sql    -- report custodian-reconciliation (one Reports row, scope Tenant); no table or index
+0082_due_diligence_records.sql              -- not written yet (accepted 2026-12-12): DueDiligenceRecords, DueDiligenceSubmissions, DueDiligenceParties, DueDiligencePersonParticulars
 ```
 
 Do **not** back-fill `0002_currencies.sql`. identity-auth stopped at `0007`. Currencies scripts are forward-only `0008` / `0009`.
@@ -814,6 +817,17 @@ Script `0072_advisory_fee_at_closure.sql` ([features/advisory-fee-at-closure.md]
 
 No back-fill: every existing run gets `AccountId` `NULL` and every existing closure `0` for both amounts. No index is added.
 
+### 11.26 Due diligence records (accepted 2026-12-12, not landed)
+
+Feature spec: [features/due-diligence-records.md](features/due-diligence-records.md) §6. Script `0082_due_diligence_records.sql`, not written yet; the number is the next free one when it is built:
+
+- `DueDiligenceRecords` — `Id`, `TenantId`, `CustomerId` (unique; FK `(TenantId, CustomerId)` → `Users (TenantId, Id)`), `HolderKind int` (CHECK `= 0`), audit, `RowVersion`. UQ `(TenantId, Id)`. No PublicId: a record is reached through its Customer.
+- `DueDiligenceSubmissions` — `Id`, `TenantId`, `RecordId` (tenant composite FK), `Number int` (CHECK `≥ 1`; UQ `(RecordId, Number)`), `Purpose nvarchar(1000) NULL`, `SourceOfFunds nvarchar(1000) NULL`, `ExpectedDepositsAmount decimal(18,4) NULL` (CHECK `≥ 0`) and `ExpectedDepositsCurrency char(3) NULL` (FK `Currencies`; both set or both null), `ExpectedActivity nvarchar(1000) NULL`, `UpdatedByUserId` (FK `(TenantId, UpdatedByUserId)` → `Users`), `UpdatedAt`, audit. UQ `(TenantId, Id)`.
+- `DueDiligenceParties` — `Id`, `PublicId` (unique), `TenantId`, `RecordId` (tenant composite FK), `Kind int` (CHECK `= 0`), `Role int` (CHECK `= 0`), audit. UQ `(TenantId, Id)`. Unique filtered `(RecordId) WHERE Role = 0`.
+- `DueDiligencePersonParticulars` — PK `(SubmissionId, PartyId)`, `TenantId`, tenant composite FKs to the submission and the party, `FirstName`, `MiddleNames`, `FamilyName` (each `nvarchar(100) NULL`; middle names only with a first name), `DateOfBirth date NULL` (CHECK `≥ 1900-01-01`), `AddressLine1` to `AddressLine4 nvarchar(100) NULL` (a later line only when the line before it is set), `AddressCountry char(2) NULL` (set iff `AddressLine1` is set; a code of the constant list `Countries`, no FK).
+
+All FKs RESTRICT. No back-fill: a Customer without a row has no record. The CHECKs on `HolderKind`, `Kind` and `Role` allow one value each; the item that opens a reserved name widens its CHECK. The particulars are plain columns; nothing encrypts them in the application.
+
 ## 12. Still not a schema decision
 
 These stay open in the function plan and do not change tables:
@@ -867,6 +881,7 @@ One row per change. §9 lists what each script did. The text of each change is i
 | 2026-12-09 | `0078` | Trade confirmation (§14): `ReportExecutions.EventKey nvarchar(100) NULL` with a CHECK against `TriggerKind`, a unique filtered index and a lookup index; the catalog row `customer-trade-confirmation`; eight demo grants. No table. Accepted, not landed; the number is the next free one when it is built ([features/trade-confirmation.md](features/trade-confirmation.md)) |
 | 2026-12-10 | `0079` | Funds under management report (§14): the catalog row `funds-under-management`, scope `Tenant`; nine demo grants. No table, column or index; the read stores nothing. Accepted, not landed; the number is the next free one when it is built ([features/funds-under-management-report.md](features/funds-under-management-report.md) §6) |
 | 2026-12-10 | `0080` | Fee income report (§14): the catalog row `fee-income`, scope `Tenant`; ten demo grants. No table, column or index; the read stores nothing. Accepted, not landed; the number is the next free one when it is built ([features/fee-income-report.md](features/fee-income-report.md) §6) |
+| 2026-12-12 | `0082`, not written yet | Due diligence records (§11.26): tables `DueDiligenceRecords`, `DueDiligenceSubmissions`, `DueDiligenceParties` and `DueDiligencePersonParticulars`. Accepted, not landed; the number is the next free one when it is built ([features/due-diligence-records.md](features/due-diligence-records.md) §6). §9 also lists `0080` and `0081`, which it had missed |
 | 2026-12-11 | `0081` | Custodian reconciliation report (§14): the catalog row `custodian-reconciliation`, scope `Tenant`; eleven demo grants. No table, column or index: the newest run of an account is read through the index of `0056`. Accepted, not landed; the number is the next free one when it is built ([features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md) §6) |
 
 ---

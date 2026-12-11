@@ -56,7 +56,7 @@ Of the 246 commands and queries in `src/Application/`, 121 are records and 125 a
 
 ## Why it matters now
 
-The due diligence record ([due-diligence-records.md](../features/due-diligence-records.md), in review) is the first request that carries a date of birth and an address, and the later items of the [KYC roadmap](../roadmaps/kyc-roadmap.md) carry document numbers and screening results. Its rule R28 asks that its own command prints no value and that a test proves it. That covers one command. The roadmap's principle P5, "nothing of a file appears in a log", needs a rule for every request.
+The due diligence record ([due-diligence-records.md](../features/due-diligence-records.md), accepted 2026-12-12, not landed) is the first request that carries a date of birth and an address, and the later items of the [KYC roadmap](../roadmaps/kyc-roadmap.md) carry document numbers and screening results. Its rule R28 asks that its own command prints no value and that a test proves it. That covers one command. The roadmap's principle P5, "nothing of a file appears in a log", needs a rule for every request.
 
 ## Workaround
 

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-22
-last_updated: 2026-12-11
+last_updated: 2026-12-12
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../future-plans.md
@@ -167,7 +167,7 @@ Amendment to [customers.md](customers.md).
 
 | ID | Rule |
 | --- | --- |
-| R2 | **What it is.** Every Customer has one **tax profile** with three attributes: `taxResidency` (`NewZealand` or `Overseas`), `irdNumberHeld` (the firm holds the Customer's IRD number: `true` / `false`) and `rwtRatePercent` (the RWT rate the Customer chose: `10.5`, `17.5`, `30`, `33`, `39`, or `null` for none chosen). A Customer whose profile was never saved reads as `NewZealand`, `false`, `null`. The platform never stores the IRD number. Before this slice no attribute tells a New Zealand Customer from an overseas one ([function-plan.md](../function-plan.md) §5 lists tax residency under "Still later"); `taxResidency` is the first, and it decides the withholding of R4, and whether a FIF report is made ([fif-report.md](fif-report.md) R8: not for `Overseas`), and nothing else. |
+| R2 | **What it is.** Every Customer has one **tax profile** with three attributes: `taxResidency` (`NewZealand` or `Overseas`), `irdNumberHeld` (the firm holds the Customer's IRD number: `true` / `false`) and `rwtRatePercent` (the RWT rate the Customer chose: `10.5`, `17.5`, `30`, `33`, `39`, or `null` for none chosen). A Customer whose profile was never saved reads as `NewZealand`, `false`, `null`. The platform never stores the IRD number. Before this slice no attribute tells a New Zealand Customer from an overseas one ([function-plan.md](../function-plan.md) §5 lists tax residency under "Still later"); `taxResidency` is the first, and it decides the withholding of R4, and whether a FIF report is made ([fif-report.md](fif-report.md) R8: not for `Overseas`), and nothing else. The due diligence record of a Customer holds an address with a country and no tax residency; tax residency stays here and is not copied ([due-diligence-records.md](due-diligence-records.md) R12; accepted 2026-12-12, not landed). |
 | R3 | **Shape.** `rwtRatePercent` must be one of the five values or `null` (else 400 `errors.RwtRatePercent`). It may be set only with `taxResidency` `NewZealand` and `irdNumberHeld` `true` (else 400 `errors.RwtRatePercent`, `A rate can be chosen only when the IRD number is held.` or `An overseas customer has no RWT rate.`). With `Overseas`, `irdNumberHeld` is stored as sent and not used. |
 | R4 | **Withholding.** The profile gives the tax kind and rate that R24 applies. The rates are constants in Domain (`WithholdingRates`) and change only with an amendment to this spec. Sources, read 2026-11-22: Inland Revenue, "Using the right resident withholding tax rate" (`ird.govt.nz/rwt-rate`, last updated 23 Sep 2026) for the five rates an individual may choose, the 33 % default and the 45 % non-declaration rate; "Deduct NRWT at the right rate" (last updated 29 Jun 2021) for 15 % on interest where no double tax agreement applies. |
 
@@ -723,3 +723,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-02 | [advisory-fee-at-closure.md](advisory-fee-at-closure.md) | R33: the advisory fee step follows the interest step (note) |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R29, §8.2: a hand `Interest` on a Custodial account is refused at `errors.AccountId` on `POST /transactions/interest` |
 | 2026-12-11 | — | D63: the label of `TaxWithheld` names dividends, which the item counts since dividends R45. No rule changed |
+| 2026-12-12 | [due-diligence-records.md](due-diligence-records.md) | R2: tax residency stays in the tax profile and is not on the due diligence record (note). Accepted, not landed |
