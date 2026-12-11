@@ -34,7 +34,11 @@ public class TenantQueryFilterTests
         typeof(PortfolioLine),
         typeof(TradeFeeSchedule),
         typeof(TradeFeeBand),
-        typeof(TransactionFeeDetail)
+        typeof(TransactionFeeDetail),
+        typeof(DueDiligenceRecord),
+        typeof(DueDiligenceSubmission),
+        typeof(DueDiligenceParty),
+        typeof(DueDiligencePersonParticulars)
     ];
 
     private static readonly Type[] UnfilteredTypes =

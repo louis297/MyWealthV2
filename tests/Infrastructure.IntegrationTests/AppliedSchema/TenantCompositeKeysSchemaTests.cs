@@ -871,8 +871,64 @@ public class TenantCompositeKeysSchemaTests
             INSERT INTO [TransactionFeeDetails]
                 ([CashLegId], [TenantId], [TransactionId], [Kind], [TradeFeeScheduleId], [AdvisoryFeeChargeId], [BasisAmount], [FeeAmount], [Currency])
             VALUES (@a_feeleg, @a_tenant, @a_buy, 1, NULL, @acharge, 1000, 0.85, 'USD');
-            """)
+            """),
+        ("FK_DueDiligenceRecords_Users_TenantId_CustomerId", "Users", """
+            INSERT INTO [DueDiligenceRecords] ([TenantId], [CustomerId], [HolderKind], [Created], [CreatedBy])
+            VALUES (@a_tenant, @{p}_customer, 0, SYSDATETIMEOFFSET(), N'test');
+            """),
+        ("FK_DueDiligenceSubmissions_DueDiligenceRecords_TenantId_RecordId", "DueDiligenceRecords",
+            DueDiligenceRows() + DueDiligenceSubmissionRow(record: "@{p}_ddrecord")),
+        ("FK_DueDiligenceSubmissions_Users_TenantId_UpdatedByUserId", "Users",
+            DueDiligenceRows() + DueDiligenceSubmissionRow(updatedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceParties_DueDiligenceRecords_TenantId_RecordId", "DueDiligenceRecords",
+            DueDiligenceRecordRows() + """
+            INSERT INTO [DueDiligenceParties] ([PublicId], [TenantId], [RecordId], [Kind], [Role], [Created], [CreatedBy])
+            VALUES (NEWID(), @a_tenant, @{p}_ddrecord, 0, 0, SYSDATETIMEOFFSET(), N'test');
+            """),
+        ("FK_DueDiligencePersonParticulars_DueDiligenceSubmissions_TenantId_SubmissionId", "DueDiligenceSubmissions",
+            DueDiligenceRows() + DueDiligenceParticularsRow(submission: "@{p}_ddsubmission")),
+        ("FK_DueDiligencePersonParticulars_DueDiligenceParties_TenantId_PartyId", "DueDiligenceParties",
+            DueDiligenceRows() + DueDiligenceParticularsRow(party: "@{p}_ddparty"))
     ];
+
+    /// <summary>A due diligence record of the Customer of each tenant, in <c>@a_ddrecord</c> and <c>@b_ddrecord</c>
+    /// (script 0082).</summary>
+    private static string DueDiligenceRecordRows() =>
+        string.Concat(new[] { "a", "b" }.Select(prefix => $"""
+            INSERT INTO [DueDiligenceRecords] ([TenantId], [CustomerId], [HolderKind], [Created], [CreatedBy])
+            VALUES (@{prefix}_tenant, @{prefix}_customer, 0, SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_ddrecord int = SCOPE_IDENTITY();
+
+            """));
+
+    /// <summary><see cref="DueDiligenceRecordRows"/> with submission 1 (<c>@{prefix}_ddsubmission</c>) and the Customer
+    /// party (<c>@{prefix}_ddparty</c>) of each record.</summary>
+    private static string DueDiligenceRows() =>
+        DueDiligenceRecordRows() + string.Concat(new[] { "a", "b" }.Select(prefix => $"""
+            INSERT INTO [DueDiligenceSubmissions]
+                ([TenantId], [RecordId], [Number], [UpdatedByUserId], [UpdatedAt], [Created], [CreatedBy])
+            VALUES (@{prefix}_tenant, @{prefix}_ddrecord, 1, @{prefix}_adviser, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_ddsubmission int = SCOPE_IDENTITY();
+            INSERT INTO [DueDiligenceParties] ([PublicId], [TenantId], [RecordId], [Kind], [Role], [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_ddrecord, 0, 0, SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_ddparty int = SCOPE_IDENTITY();
+
+            """));
+
+    /// <summary>Submission 2 of a record of tenant <c>a</c>; the optional columns point at the parent under test.</summary>
+    private static string DueDiligenceSubmissionRow(string record = "@a_ddrecord", string updatedBy = "@a_adviser") => $"""
+        INSERT INTO [DueDiligenceSubmissions]
+            ([TenantId], [RecordId], [Number], [UpdatedByUserId], [UpdatedAt], [Created], [CreatedBy])
+        VALUES (@a_tenant, {record}, 2, {updatedBy}, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>The particulars of a party in a submission of tenant <c>a</c>.</summary>
+    private static string DueDiligenceParticularsRow(string submission = "@a_ddsubmission", string party = "@a_ddparty") => $"""
+        INSERT INTO [DueDiligencePersonParticulars] ([SubmissionId], [PartyId], [TenantId], [FamilyName])
+        VALUES ({submission}, {party}, @a_tenant, N'Lee');
+
+        """;
 
     /// <summary>A Scheduled advisory fee run of tenant <paramref name="prefix"/> for a charge, in
     /// <c>@{prefix}_crun</c> (script 0070).</summary>
@@ -1059,7 +1115,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>
