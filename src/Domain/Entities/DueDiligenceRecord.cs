@@ -31,10 +31,10 @@ public class DueDiligenceRecord : BaseAuditableEntity
     public IReadOnlyList<DueDiligenceParty> Parties => _parties;
 
     /// <summary>R7: the party of the role Customer, the Customer itself.</summary>
-    public DueDiligenceParty CustomerParty => throw new NotImplementedException();
+    public DueDiligenceParty CustomerParty => _parties.Single(party => party.Role == PartyRole.Customer);
 
-    /// <summary>R6: the submission in preparation, the one every write replaces.</summary>
-    public DueDiligenceSubmission InPreparation => throw new NotImplementedException();
+    /// <summary>R6: the submission in preparation, the one every write replaces. In this slice the only one.</summary>
+    public DueDiligenceSubmission InPreparation => _submissions.MaxBy(submission => submission.Number)!;
 
     /// <summary>R18 for a Customer with no record: all four items.</summary>
     public static IReadOnlyList<DueDiligenceItem> MissingWithoutRecord { get; } =
@@ -52,8 +52,17 @@ public class DueDiligenceRecord : BaseAuditableEntity
         HolderKind holderKind,
         int updatedByUserId,
         DateTimeOffset updatedAt,
-        Guid? customerPartyPublicId = null) =>
-        throw new NotImplementedException();
+        Guid? customerPartyPublicId = null)
+    {
+        EnsureDefined(holderKind);
+        var record = new DueDiligenceRecord { TenantId = tenantId, CustomerId = customerId, HolderKind = holderKind };
+        var party = DueDiligenceParty.Create(tenantId, PartyKind.Person, PartyRole.Customer, customerPartyPublicId);
+        var submission = DueDiligenceSubmission.Create(tenantId, 1, updatedByUserId, updatedAt);
+        submission.AddParticularsOf(party);
+        record._parties.Add(party);
+        record._submissions.Add(submission);
+        return record;
+    }
 
     /// <summary>R22: replaces the content of the submission in preparation.</summary>
     public void Prepare(
@@ -61,12 +70,58 @@ public class DueDiligenceRecord : BaseAuditableEntity
         PersonParticulars customerParticulars,
         DueDiligenceRelationship relationship,
         int updatedByUserId,
-        DateTimeOffset updatedAt) =>
-        throw new NotImplementedException();
+        DateTimeOffset updatedAt)
+    {
+        EnsureDefined(holderKind);
+        HolderKind = holderKind;
+        InPreparation.Replace(CustomerParty, customerParticulars, relationship, updatedByUserId, updatedAt);
+    }
 
     /// <summary>R7: adds a party. A record has exactly one party of the role Customer, so in this slice it always refuses.</summary>
-    public void AddParty(PartyKind kind, PartyRole role) => throw new NotImplementedException();
+    public void AddParty(PartyKind kind, PartyRole role)
+    {
+        if (role == PartyRole.Customer)
+        {
+            throw new DomainException("A due diligence record has exactly one Customer party.");
+        }
+
+        throw new DomainException("A due diligence record has no party of that role.");
+    }
 
     /// <summary>R18: what the submission in preparation still lacks, in the order of <see cref="DueDiligenceItem"/>.</summary>
-    public IReadOnlyList<DueDiligenceItem> Missing() => throw new NotImplementedException();
+    public IReadOnlyList<DueDiligenceItem> Missing()
+    {
+        var submission = InPreparation;
+        var person = submission.ParticularsOf(CustomerParty);
+        var missing = new List<DueDiligenceItem>(4);
+        if (person.FamilyName is null)
+        {
+            missing.Add(DueDiligenceItem.FamilyName);
+        }
+
+        if (person.DateOfBirth is null)
+        {
+            missing.Add(DueDiligenceItem.DateOfBirth);
+        }
+
+        if (person.Address is null)
+        {
+            missing.Add(DueDiligenceItem.Address);
+        }
+
+        if (submission.Purpose is null)
+        {
+            missing.Add(DueDiligenceItem.Purpose);
+        }
+
+        return missing;
+    }
+
+    private static void EnsureDefined(HolderKind holderKind)
+    {
+        if (!Enum.IsDefined(holderKind))
+        {
+            throw new DomainException("HolderKind must be Individual.");
+        }
+    }
 }

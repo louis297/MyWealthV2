@@ -40,11 +40,15 @@ public sealed class DueDiligenceRelationship : ValueObject
 
     /// <summary>R14, R15, R17: the refusal of one text of the relationship, at <paramref name="field"/>, or <c>null</c>.</summary>
     public static DueDiligenceRefusal? TextRefusalOf(string field, string? text) =>
-        throw new NotImplementedException();
+        PersonParticulars.Normalise(text) is { Length: > TextMaxLength }
+            ? new DueDiligenceRefusal(field, $"{field} must be at most {TextMaxLength} characters.")
+            : null;
 
     /// <summary>R16: the refusal of the amount of the expected deposits, or <c>null</c>.</summary>
     public static DueDiligenceRefusal? AmountRefusalOf(decimal amount) =>
-        throw new NotImplementedException();
+        amount < 0m || amount >= AmountLimit || amount != decimal.Round(amount, 4)
+            ? new DueDiligenceRefusal("Amount", AmountMessage)
+            : null;
 
     /// <summary>R14 to R17: the relationship, the texts trimmed and an empty one as <c>null</c>; a refusal throws a
     /// <see cref="DomainException"/>. Whether the currency is enabled is the caller's.</summary>
@@ -52,8 +56,23 @@ public sealed class DueDiligenceRelationship : ValueObject
         string? purpose,
         string? sourceOfFunds,
         Money? expectedDeposits,
-        string? expectedActivity) =>
-        throw new NotImplementedException();
+        string? expectedActivity)
+    {
+        var refusal = TextRefusalOf(nameof(Purpose), purpose)
+                      ?? TextRefusalOf(nameof(SourceOfFunds), sourceOfFunds)
+                      ?? TextRefusalOf(nameof(ExpectedActivity), expectedActivity)
+                      ?? (expectedDeposits is null ? null : AmountRefusalOf(expectedDeposits.Amount));
+        if (refusal is not null)
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        return new DueDiligenceRelationship(
+            PersonParticulars.Normalise(purpose),
+            PersonParticulars.Normalise(sourceOfFunds),
+            expectedDeposits,
+            PersonParticulars.Normalise(expectedActivity));
+    }
 
     protected override IEnumerable<object> GetEqualityComponents()
     {

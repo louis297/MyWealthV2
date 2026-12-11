@@ -40,10 +40,31 @@ public class DueDiligencePersonParticulars
     public string? AddressCountry { get; private set; }
 
     /// <summary>The particulars as the value of §4.3.</summary>
-    public PersonParticulars Person => throw new NotImplementedException();
+    public PersonParticulars Person => PersonParticulars.FromStored(
+        FirstName,
+        MiddleNames,
+        FamilyName,
+        DateOfBirth,
+        AddressCountry is null
+            ? null
+            : Address.FromStored(
+                new[] { AddressLine1, AddressLine2, AddressLine3, AddressLine4 }.OfType<string>().ToArray(),
+                AddressCountry));
 
     internal static DueDiligencePersonParticulars Create(int tenantId, DueDiligenceParty party) =>
         new() { TenantId = tenantId, Party = party };
 
-    internal void Set(PersonParticulars person) => throw new NotImplementedException();
+    internal void Set(PersonParticulars person)
+    {
+        FirstName = person.FirstName;
+        MiddleNames = person.MiddleNames;
+        FamilyName = person.FamilyName;
+        DateOfBirth = person.DateOfBirth;
+        var lines = person.Address?.Lines ?? [];
+        AddressLine1 = lines.ElementAtOrDefault(0);
+        AddressLine2 = lines.ElementAtOrDefault(1);
+        AddressLine3 = lines.ElementAtOrDefault(2);
+        AddressLine4 = lines.ElementAtOrDefault(3);
+        AddressCountry = person.Address?.Country;
+    }
 }

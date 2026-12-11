@@ -86,6 +86,15 @@ public sealed class PersonParticulars : ValueObject
             Normalise(firstName), Normalise(middleNames), Normalise(familyName), dateOfBirth, address);
     }
 
+    /// <summary>Particulars as they were stored, checked when they were written.</summary>
+    internal static PersonParticulars FromStored(
+        string? firstName,
+        string? middleNames,
+        string? familyName,
+        DateOnly? dateOfBirth,
+        Address? address) =>
+        new(firstName, middleNames, familyName, dateOfBirth, address);
+
     /// <summary>A string trimmed, or <c>null</c> when nothing is left.</summary>
     public static string? Normalise(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 

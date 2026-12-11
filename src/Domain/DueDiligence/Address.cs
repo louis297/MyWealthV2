@@ -53,6 +53,9 @@ public sealed class Address : ValueObject
         return new Address([.. lines!.Select(line => line!.Trim())], country!.Trim().ToUpperInvariant());
     }
 
+    /// <summary>An address as it was stored, checked when it was written.</summary>
+    internal static Address FromStored(IReadOnlyList<string> lines, string country) => new(lines, country);
+
     protected override IEnumerable<object> GetEqualityComponents()
     {
         yield return Country;

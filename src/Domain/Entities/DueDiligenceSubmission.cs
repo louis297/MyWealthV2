@@ -1,4 +1,5 @@
 using MyWealthV2.Domain.DueDiligence;
+using MyWealthV2.Domain.ValueObjects;
 
 namespace MyWealthV2.Domain.Entities;
 
@@ -39,8 +40,37 @@ public class DueDiligenceSubmission : BaseAuditableEntity
     public IReadOnlyList<DueDiligencePersonParticulars> Particulars => _particulars;
 
     /// <summary>The relationship as the value of §4.4.</summary>
-    public DueDiligenceRelationship Relationship => throw new NotImplementedException();
+    public DueDiligenceRelationship Relationship => DueDiligenceRelationship.Create(
+        Purpose,
+        SourceOfFunds,
+        ExpectedDepositsAmount is { } amount && ExpectedDepositsCurrency is { } currency ? Money.Create(amount, currency) : null,
+        ExpectedActivity);
 
     /// <summary>The particulars of <paramref name="party"/> in this submission.</summary>
-    public PersonParticulars ParticularsOf(DueDiligenceParty party) => throw new NotImplementedException();
+    public PersonParticulars ParticularsOf(DueDiligenceParty party) =>
+        _particulars.Single(row => ReferenceEquals(row.Party, party)).Person;
+
+    internal static DueDiligenceSubmission Create(int tenantId, int number, int updatedByUserId, DateTimeOffset updatedAt) =>
+        new() { TenantId = tenantId, Number = number, UpdatedByUserId = updatedByUserId, UpdatedAt = updatedAt };
+
+    internal void AddParticularsOf(DueDiligenceParty party) =>
+        _particulars.Add(DueDiligencePersonParticulars.Create(TenantId, party));
+
+    /// <summary>R22: replaces the particulars of <paramref name="party"/> and the relationship.</summary>
+    internal void Replace(
+        DueDiligenceParty party,
+        PersonParticulars particulars,
+        DueDiligenceRelationship relationship,
+        int updatedByUserId,
+        DateTimeOffset updatedAt)
+    {
+        _particulars.Single(row => ReferenceEquals(row.Party, party)).Set(particulars);
+        Purpose = relationship.Purpose;
+        SourceOfFunds = relationship.SourceOfFunds;
+        ExpectedDepositsAmount = relationship.ExpectedDeposits?.Amount;
+        ExpectedDepositsCurrency = relationship.ExpectedDeposits?.Currency;
+        ExpectedActivity = relationship.ExpectedActivity;
+        UpdatedByUserId = updatedByUserId;
+        UpdatedAt = updatedAt;
+    }
 }
