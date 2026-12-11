@@ -216,7 +216,7 @@ Cross-tenant or wrong-collection resource ids remain **404** from `webapi`, pass
 | `/api/transactions` | `/transactions` |
 | `/api/net-worth` | `/net-worth` |
 | `/api/users/customers/{id}/net-worth` | `/users/customers/{id}/net-worth` |
-| `/api/users/me/due-diligence` | `/users/me/due-diligence` ([due-diligence-records.md](due-diligence-records.md) R24: the Customer's own particulars and what is missing; under the existing prefix; no page calls it yet; accepted 2026-12-12, not landed) |
+| `/api/users/me/due-diligence` | `/users/me/due-diligence` ([due-diligence-records.md](due-diligence-records.md) R24: the Customer's own particulars and what is missing; under the existing prefix; no page calls it yet; accepted 2026-12-12, landed 2026-12-12) |
 | `/api/users/customers/{id}/performance` | `/users/customers/{id}/performance` ([customer-performance.md](customer-performance.md); under the existing prefix; the Dashboard card of [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) C92) |
 | `/api/accounts/{id}/performance` | `/accounts/{id}/performance` ([account-performance.md](account-performance.md); under the existing prefix; the account page of [customer-portal-performance.md](../customer-portal/customer-portal-performance.md) C89) |
 | `/api/net-worth/funds-under-management` | `/net-worth/funds-under-management` (self scope, [valuation-history.md](valuation-history.md); under the existing prefix; the portal no longer calls it since [customer-portal-performance.md](../customer-portal/customer-portal-performance.md)) |

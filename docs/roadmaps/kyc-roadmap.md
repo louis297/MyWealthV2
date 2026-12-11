@@ -63,13 +63,14 @@ How to use this document:
 
 | The platform holds | Where | What it is for |
 | --- | --- | --- |
-| A name of 1 to 200 characters, an email address, a status, one Adviser | customers R3, R4, R15 | The login and the Adviser's book. The name is what a person typed; nothing says it is a legal name |
+| A name of 1 to 200 characters, an email address, a status, one Adviser | customers R3, R4, R15 | The login and the Adviser's book. The name is what a person typed; nothing says it is a legal name. Since KY1 the legal name stands beside it, on the due diligence record |
+| A due diligence record (since KY1, 2026-12-12): the kind of holder, the Customer party with its particulars (first name, middle names, family name, date of birth, an address of lines and a country) and the relationship (purpose, source of funds, expected deposits in a year, expected activity), with what is still missing | [due-diligence-records.md](../features/due-diligence-records.md) | Who a Customer is and why they are with the firm, as a person of the firm was told. Nothing is verified (KY2) or approved (KY3), and no page shows it (KY4) |
 | A tax profile: tax residency (`NewZealand` or `Overseas`), whether the firm holds the IRD number, the chosen RWT rate | interest-run R2; customers §4 | Withholding tax on interest and dividends. The IRD number itself is not stored, and the spec says it is "not a KYC module" |
 | Nominated bank accounts: bank name, account name, full number, checked by a second TenantAdmin | withdrawals R1 to R8 | Where a withdrawal may be paid. The check is of a bank account, not of a person |
 | On a deposit, the payer's name and the masked payer account as the bank gave them | deposit-matching R11; glossary "Bank receipt detail" | Tracing. Nothing compares the payer with the Customer |
 | On an in-kind transfer, the counterparty's holder name and whether the beneficial owner changes | in-kind-transfers R21 | Tracing and the tax year read. Nothing is decided from it |
 
-What a firm that takes on a Customer knows and records, and the platform does not have:
+What a firm that takes on a Customer knows and records, and the platform does not have. The first row and the purpose and expected activity of the third are held since KY1 landed (2026-12-12), as typed and not verified; the rest is still missing:
 
 | Missing | Why it matters |
 | --- | --- |
@@ -106,7 +107,7 @@ What the plan has to add or work around. Each has a question in §8:
 | --- | --- | --- |
 | No file comes into the platform from a person. The only file store holds PDFs the `worker` wrote (`IReportFileStore`, the key `{tenantPublicId}/{executionPublicId}.pdf` on a shared volume) | A copy of a passport needs an upload route with limits, and a store whose files are not reports | Q7 |
 | Every operator who can read a Customer reads all of that Customer. Nothing records who read what | A copy of an identity document and a screening result need a narrower reader than a name and a balance | Q8, Q9 |
-| A Customer is one login and one name. There is no company, no trust, no second person on a Customer | The people behind a trust have nowhere to be recorded, and a company has no date of birth | Q3 |
+| A Customer is one login and one name; since KY1 the legal name stands beside it on the due diligence record, whose kind of holder is `Individual` only. There is no company, no trust, no second person on a Customer | The people behind a trust have nowhere to be recorded, and a company has no date of birth | Q3 |
 | The Customer Portal is read-only by decision ([custodial-roadmap.md](custodial-roadmap.md) D6) | A Customer cannot type their own details or send a document. An Adviser enters everything | Q13 |
 | A Customer is created with a password and is `Active` at once; invitation is not built (function-plan §7) | A person who is still being checked already has a login. The due diligence status must not be the `UserStatus` | P2 |
 | The four roles do not include a compliance officer; operations work goes to the TenantAdmin (custodial-roadmap D5) | The approver, the reader of screening results and the reader of alerts are all the TenantAdmin | Q6 |
@@ -210,6 +211,7 @@ What this means for the plan:
 - A withdrawal is paid only to a nominated bank account that a second TenantAdmin verified. That is the one check of a Customer's details the platform has.
 - A Customer reads their own tax profile and nominated bank accounts in the Customer Portal and writes nothing but a report request.
 - No copy of a document about a Customer is stored anywhere.
+- Since 2026-12-12 (KY1): an Adviser or a TenantAdmin writes a Customer's legal name, date of birth, address and why they are with the firm on a due diligence record, a part at a time, and the Customer reads their own particulars over the API. Both reads say what is missing. Nothing is verified or approved, nothing is stopped, and no page shows it yet.
 
 ---
 
@@ -281,7 +283,7 @@ KY1 to KY11 have an order (§9). KY12 to KY16 are candidates: each is worth doin
 - **Depends on:** nothing.
 - **Also decide:** Q3 (the kinds of holder, and which are reserved names, as the account types `Property` and `Credit` are); Q15 (how a change is kept); whether the legal name replaces `Users.Name` or stands beside it (recommended: beside; `Name` stays the name the portals show); the shape of an address (recommended: lines and a country from the constant list, since the Customer statement prints lines); whether a phone number belongs here (answered on 2026-12-12: a phone number is wanted, and it goes on the Customer beside the email address, not on the record: §7); whether tax residency moves from the tax profile into the particulars (recommended: no, it stays where the interest run reads it).
 - **Amends:** customers, domain-model, database-design, api-design, glossary; function-plan §7.
-- **Spec:** [due-diligence-records.md](../features/due-diligence-records.md) (`accepted`, 2026-12-12; not landed). What it decides: a record with submissions and parties from the start, one submission in preparation and one party in this item; the kind of holder on the record, `Individual` only, with `Company` and `Trust` reserved; the particulars as first name, middle names, family name, date of birth and an address of lines and a country; the relationship as purpose, source of funds, expected deposits in a year and expected activity; a write that may be partial and a read that says what is missing; the Customer permissions of today, and the Customer's own read without the relationship; the legal name beside `Users.Name`; tax residency left in the tax profile; no phone number on the record (§7); no page, no seed and no gate. How it answers the questions it was given: Q2 by R4, Q3 by R5 and R7, Q15 by R6 and R8.
+- **Spec:** [due-diligence-records.md](../features/due-diligence-records.md) (`accepted`, 2026-12-12; landed 2026-12-12). What it decides: a record with submissions and parties from the start, one submission in preparation and one party in this item; the kind of holder on the record, `Individual` only, with `Company` and `Trust` reserved; the particulars as first name, middle names, family name, date of birth and an address of lines and a country; the relationship as purpose, source of funds, expected deposits in a year and expected activity; a write that may be partial and a read that says what is missing; the Customer permissions of today, and the Customer's own read without the relationship; the legal name beside `Users.Name`; tax residency left in the tax profile; no phone number on the record (§7); no page, no seed and no gate. How it answers the questions it was given: Q2 by R4, Q3 by R5 and R7, Q15 by R6 and R8.
 
 ### KY2. Evidence of identity
 
@@ -428,7 +430,7 @@ Each step depends only on earlier steps.
 
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
-| 1 | KY1 the due diligence record and a person's particulars | The address that reports-roadmap F1 waits for | [features/due-diligence-records.md](../features/due-diligence-records.md) | accepted (2026-12-12); not landed. It changes one working field of KY1: the legal name is a first name, middle names and a family name, not one field. It holds no phone number (§7) |
+| 1 | KY1 the due diligence record and a person's particulars | The address that reports-roadmap F1 waits for | [features/due-diligence-records.md](../features/due-diligence-records.md) | accepted (2026-12-12); landed 2026-12-12. It changes one working field of KY1: the legal name is a first name, middle names and a family name, not one field. It holds no phone number (§7) |
 | 2 | KY2 evidence of identity | — | — | not started |
 | 3 | KY3 the decision and the gate | "KYC / AML" of function-plan §7, for one person | — | not started |
 | 4 | KY4 pages for the first three items | — | — | not started |

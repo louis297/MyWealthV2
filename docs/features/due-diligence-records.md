@@ -44,7 +44,7 @@ It is a form and a store. It verifies nothing (KY2), nobody approves it (KY3), i
 
 New: the tables `DueDiligenceRecords`, `DueDiligenceSubmissions`, `DueDiligenceParties` and `DueDiligencePersonParticulars` (one script); the routes `GET` and `PUT /users/customers/{customerId}/due-diligence` and `GET /users/me/due-diligence`; five glossary terms. No permission, problem code, domain event, outbox event, setting, port, job or AppHost resource. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `accepted` (2026-12-12).** It is a build contract and has not landed. Point 3 of §11 was decided by the user on 2026-12-12: the legal name has three fields. The other seventeen points were confirmed as recommended on the same day, point 7 by name and the rest with the acceptance. The docs listed in §12 were changed with the acceptance, except the rows marked "with the code".
+**Status is `accepted` (2026-12-12), landed 2026-12-12.** It is a build contract. Where the code and its tests are: §13. Point 3 of §11 was decided by the user on 2026-12-12: the legal name has three fields. The other seventeen points were confirmed as recommended on the same day, point 7 by name and the rest with the acceptance. The docs listed in §12 were changed with the acceptance, and the rows marked "with the code" when it landed. What building it found is in §11, "Found while building".
 
 Nothing in this spec claims that a firm which fills in a record has met the law (roadmap P9). §11 names the sections of the law that were read for it.
 
@@ -303,7 +303,7 @@ Every FK is RESTRICT. No back-fill: a Customer without a row has no record (R4).
 
 The country is not a foreign key: `Countries` is a constant list in Domain and has no table (instrument-tax-attributes R6).
 
-Script: `database/schema/0082_due_diligence_records.sql`, or the next free number when it is built.
+Script: `database/schema/0082_due_diligence_records.sql`. It also has the index `IX_DueDiligencePersonParticulars_PartyId`, for the FK to the party.
 
 Update [database-design.md](../database-design.md) in the same change. Do not add EF migrations.
 
@@ -328,7 +328,7 @@ Where each rule lives:
 | What is missing (R18) | `DueDiligenceRecord.Missing()` in Domain, and one static form of it for a Customer with no record |
 | One Customer party; one submission in preparation (R6, R7) | `DueDiligenceRecord` |
 | Who may, and the 404s (R1) | The command and the two queries |
-| Nothing of a value in the request log (R28) | The command is declared so that the request log prints its name and not its properties |
+| Nothing of a value in the request log (R28) | The command is a class, not a record, and its `ToString()` names the command and the Customer and none of its properties |
 
 ---
 
@@ -578,6 +578,18 @@ Five glossary terms are new, in [glossary.md](../glossary.md): **Due diligence r
 - **`customers.md` §1 still says that there is no Customer Portal client.** The glossary and [customer-portal.md](../customer-portal/customer-portal.md) say otherwise. Not changed here.
 - **The Customer Statement prints no address.** The address of this slice is the one [reports-roadmap.md](../roadmaps/reports-roadmap.md) F1 waits for; printing it and sending to it stay with F1. Whether that address is where a person lives or where their post goes is a question for F1.
 
+### Found while building
+
+- **The request log named the command and not the Customer.** A command declared as a class prints its type name and nothing else, so the Customer that R28 asks the log to name was not in it. `SaveCustomerDueDiligenceCommand.ToString()` prints the name of the command and the Customer's PublicId. The [known issue](../known-issues/request-log-prints-record-requests.md) says so in its workaround.
+- **The test of R28 reads what the host logged.** The functional web host captures every line it logs (`CapturedWebApiLogs`, cleared before each test). The test writes a record, then sends a write that fails validation, one with a stale row version and one with an unknown field, and finds none of the values in any line.
+- **A field the rule does not name is refused by the reader of the body**, as on the tax profile: 400 with a title and no `errors`. Each object of the body refuses its own unknown fields, so `kind` on a party and `occupation` on a person are refused the same way.
+- **A party `id` on the first write is 400 `errors.Parties`**: there is no stored id for it to match. The row version is checked first, so a `rowVersion` sent with no record is 409.
+- **A `dateOfBirth` that is an empty string is 400 `errors.DateOfBirth`.** It is not a day, and it is not read as `null`.
+- **An amount is read by its value.** `60000.00000` has five decimal places as typed and is taken, since it is an amount of four. The read returns the amount as the column `decimal(18,4)` holds it.
+- **Every write changes the record's row version.** The handler marks the record changed, so a write that changes only the submission or the particulars still changes the token (R23).
+- **Three domain types more than §5 names:** `DueDiligenceRelationship`, the value of §4.4 that holds R14 to R17; `DueDiligencePersonParticulars`, the entity of the fourth table; and `DueDiligenceRefusal`, a field and a message. The validator reports what the domain refuses, so a rule and its message are written once.
+- **The load of the Customer is the tax profile's**, written again in `DueDiligenceReader.CustomerAsync`: the same query and the same 404. One helper for both is a refactor of its own.
+
 Still open, not this slice:
 
 - Evidence of identity and the store of documents (KY2)
@@ -595,7 +607,7 @@ Still open, not this slice:
 
 ## 12. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-12), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-12), except the rows marked "with the code", which changed when it landed (2026-12-12). Each changed rule says that it is accepted and landed.
 
 | Doc | Change |
 | --- | --- |
@@ -617,15 +629,14 @@ Each doc was changed in place when this spec was accepted (2026-12-12), except t
 
 ---
 
-## 13. Suggested commits
+## 13. Where the code and its tests are
 
-Removed when the slice lands. The repository builds after each commit. Agents split each line into red then green.
-
-1. `PersonParticulars` and `Address` in Domain (R9 to R11).
-2. `DueDiligenceRecord` with its submission and its Customer party, and what is missing (R4 to R8, R18).
-3. The script and the mapping of the four tables (§6).
-4. The staff read: access, the scope and its 404s, the empty item (R1, R20, R21).
-5. The write: the validation, the first write and a later one, the row version (R2, R3, R5, R14 to R17, R22, R23, R26, R30).
-6. The Customer's own read (R24).
-7. Nothing of a value in a log, an event or another item (R27, R28).
-8. Landing: this spec loses its suggested commits and gets its landing notes; the roadmap row and the indexes.
+| Part | Code | Tests |
+| --- | --- | --- |
+| Particulars and address (R9 to R11) | `src/Domain/DueDiligence/PersonParticulars.cs`, `Address.cs`, `DueDiligenceRefusal.cs` | unit `tests/Domain.UnitTests/DueDiligence/PersonParticularsTests.cs`, `AddressTests.cs` |
+| Record, submission, party, relationship, what is missing (R4 to R8, R14 to R18) | `src/Domain/Entities/DueDiligenceRecord.cs`, `DueDiligenceSubmission.cs`, `DueDiligenceParty.cs`, `DueDiligencePersonParticulars.cs`; `src/Domain/DueDiligence/DueDiligenceRelationship.cs`; `src/Domain/Enums/HolderKind.cs`, `PartyKind.cs`, `PartyRole.cs`, `DueDiligenceItem.cs` | unit `DueDiligenceRecordTests.cs`, `DueDiligenceRelationshipTests.cs` |
+| Tables and mapping (§6) | `database/schema/0082_due_diligence_records.sql`; `src/Infrastructure/Data/Configurations/DueDiligenceRecordConfiguration.cs` | integration `AppliedSchema/DueDiligenceSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs`; `Data/TenantQueryFilterTests.cs` |
+| Staff read (R1, R20, R21) | `src/Application/DueDiligence/GetCustomerDueDiligence.cs`, `DueDiligenceReader.cs`, `DueDiligenceDto.cs`; `src/Web/Endpoints/DueDiligenceRecords.cs` | functional `tests/Application.FunctionalTests/DueDiligence/GetCustomerDueDiligenceTests.cs` (with `DueDiligenceHttp.cs`) |
+| Write (R2, R3, R5, R9 to R11, R14 to R17, R22, R23, R26, R30) | `SaveCustomerDueDiligence.cs`; `DueDiligenceRecords.cs` | unit `tests/Application.UnitTests/DueDiligence/SaveCustomerDueDiligenceValidatorTests.cs`; functional `SaveCustomerDueDiligenceTests.cs` |
+| The Customer's own read (R24) | `GetMyDueDiligence.cs`; `src/Web/Endpoints/Users.cs` | functional `GetMyDueDiligenceTests.cs` |
+| Nothing in a log, an event or another item (R27, R28) | `SaveCustomerDueDiligence.cs` (`ToString()`) | functional `DueDiligencePrivacyTests.cs`; `tests/Application.FunctionalTests/Infrastructure/CapturedWebApiLogs.cs` |
