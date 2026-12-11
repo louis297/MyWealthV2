@@ -47,8 +47,11 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         ExpectedActivity);
 
     /// <summary>The particulars of <paramref name="party"/> in this submission.</summary>
-    public PersonParticulars ParticularsOf(DueDiligenceParty party) =>
-        _particulars.Single(row => ReferenceEquals(row.Party, party)).Person;
+    public PersonParticulars ParticularsOf(DueDiligenceParty party) => RowOf(party).Person;
+
+    /// <summary>The row of <paramref name="party"/>: the same instance, or the same stored id once both are saved.</summary>
+    private DueDiligencePersonParticulars RowOf(DueDiligenceParty party) =>
+        _particulars.Single(row => ReferenceEquals(row.Party, party) || (party.Id != 0 && row.PartyId == party.Id));
 
     internal static DueDiligenceSubmission Create(int tenantId, int number, int updatedByUserId, DateTimeOffset updatedAt) =>
         new() { TenantId = tenantId, Number = number, UpdatedByUserId = updatedByUserId, UpdatedAt = updatedAt };
@@ -64,7 +67,7 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         int updatedByUserId,
         DateTimeOffset updatedAt)
     {
-        _particulars.Single(row => ReferenceEquals(row.Party, party)).Set(particulars);
+        RowOf(party).Set(particulars);
         Purpose = relationship.Purpose;
         SourceOfFunds = relationship.SourceOfFunds;
         ExpectedDepositsAmount = relationship.ExpectedDeposits?.Amount;

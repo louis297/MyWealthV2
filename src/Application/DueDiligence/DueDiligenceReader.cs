@@ -1,0 +1,104 @@
+using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Users;
+using MyWealthV2.Domain.DueDiligence;
+using MyWealthV2.Domain.Entities;
+using MyWealthV2.Domain.Enums;
+using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
+
+namespace MyWealthV2.Application.DueDiligence;
+
+/// <summary>Due-diligence-records R1, R20, R21: the Customer in the caller's scope, its record, and the item.</summary>
+internal static class DueDiligenceReader
+{
+    /// <summary>The Customer for a TenantAdmin (the tenant) or the assigned Adviser; else 404. The same load as the
+    /// tax profile routes.</summary>
+    public static async Task<User> CustomerAsync(
+        IApplicationDbContext db,
+        ICurrentUser currentUser,
+        Guid customerId,
+        CancellationToken cancellationToken)
+    {
+        var assignedAdviserId = CustomerScope.AssignedAdviserInternalId(currentUser);
+        return await db.Users.AsNoTracking().SingleOrDefaultAsync(
+                   row => row.PublicId == customerId
+                          && row.Role == UserRole.Customer
+                          && row.TenantId == currentUser.TenantId
+                          && (assignedAdviserId == null || row.AdviserId == assignedAdviserId),
+                   cancellationToken)
+               ?? throw new NotFoundException("Customer", customerId);
+    }
+
+    /// <summary>The record of <paramref name="customerId"/> with its parties, submissions and particulars, or
+    /// <c>null</c>.</summary>
+    public static Task<DueDiligenceRecord?> RecordAsync(
+        IApplicationDbContext db,
+        int customerId,
+        bool tracked,
+        CancellationToken cancellationToken)
+    {
+        var records = tracked ? db.DueDiligenceRecords : db.DueDiligenceRecords.AsNoTrackingWithIdentityResolution();
+        return records
+            .Include(record => record.Parties)
+            .Include(record => record.Submissions).ThenInclude(submission => submission.Particulars)
+            .SingleOrDefaultAsync(record => record.CustomerId == customerId, cancellationToken);
+    }
+
+    /// <summary>R20, R21 for one Customer.</summary>
+    public static async Task<DueDiligenceDto> ItemAsync(
+        IApplicationDbContext db,
+        int customerId,
+        CancellationToken cancellationToken)
+    {
+        var record = await RecordAsync(db, customerId, tracked: false, cancellationToken);
+        if (record is null)
+        {
+            return new DueDiligenceDto(
+                null,
+                [],
+                new DueDiligenceRelationshipDto(null, null, null, null),
+                Names(DueDiligenceRecord.MissingWithoutRecord),
+                null,
+                null,
+                null);
+        }
+
+        var submission = record.InPreparation;
+        var updatedBy = await db.Users.AsNoTracking().IgnoreQueryFilters()
+            .Where(user => user.Id == submission.UpdatedByUserId)
+            .Select(user => new DueDiligenceUpdatedByDto(user.PublicId, user.Name))
+            .SingleOrDefaultAsync(cancellationToken);
+        var relationship = submission.Relationship;
+        return new DueDiligenceDto(
+            record.HolderKind.ToString(),
+            record.Parties
+                .Select(party => new DueDiligencePartyDto(
+                    party.PublicId, party.Kind.ToString(), party.Role.ToString(), Person(submission.ParticularsOf(party))))
+                .ToList(),
+            new DueDiligenceRelationshipDto(
+                relationship.Purpose,
+                relationship.SourceOfFunds,
+                relationship.ExpectedDeposits is { } deposits
+                    ? new DueDiligenceAmountDto(deposits.Amount, deposits.Currency)
+                    : null,
+                relationship.ExpectedActivity),
+            Names(record.Missing()),
+            updatedBy,
+            submission.UpdatedAt,
+            Convert.ToBase64String(record.RowVersion ?? []));
+    }
+
+    public static DueDiligencePersonDto Person(PersonParticulars person) => new(
+        person.FirstName,
+        person.MiddleNames,
+        person.FamilyName,
+        person.DateOfBirth,
+        person.Address is { } address
+            ? new DueDiligenceAddressDto(address.Lines, address.Country, CountryName(address.Country))
+            : null);
+
+    public static IReadOnlyList<string> Names(IReadOnlyList<DueDiligenceItem> items) =>
+        items.Select(item => item.ToString()).ToList();
+
+    private static string CountryName(string code) =>
+        Domain.Instruments.Countries.All.FirstOrDefault(country => country.Code == code)?.Name ?? code;
+}

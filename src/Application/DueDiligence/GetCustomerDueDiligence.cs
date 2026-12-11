@@ -7,9 +7,12 @@ namespace MyWealthV2.Application.DueDiligence;
 [Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
 public record GetCustomerDueDiligenceQuery(Guid CustomerId) : IRequest<DueDiligenceDto>;
 
-public class GetCustomerDueDiligenceQueryHandler
+public class GetCustomerDueDiligenceQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetCustomerDueDiligenceQuery, DueDiligenceDto>
 {
-    public Task<DueDiligenceDto> Handle(GetCustomerDueDiligenceQuery request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task<DueDiligenceDto> Handle(GetCustomerDueDiligenceQuery request, CancellationToken cancellationToken)
+    {
+        var customer = await DueDiligenceReader.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        return await DueDiligenceReader.ItemAsync(db, customer.Id, cancellationToken);
+    }
 }
