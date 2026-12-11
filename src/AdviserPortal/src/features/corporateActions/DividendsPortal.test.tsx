@@ -381,4 +381,8 @@ describe("Dividends (dividends D94–D101)", () => {
     expect(reconciliationKindLabel("DividendDifference")).toBe(
       "Dividends: difference between the custodian's payment and the customers' credits");
   });
+
+  it("D101 names dividends in the label of the tax withheld, which also counts the tax of a dividend", () => {
+    expect(reconciliationKindLabel("TaxWithheld")).toBe("Tax withheld from customers' interest and dividends");
+  });
 });
