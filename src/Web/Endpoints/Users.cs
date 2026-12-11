@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Application.Interest.TaxProfiles;
 using MyWealthV2.Application.Users;
 using MyWealthV2.Application.Users.Commands.ChangeCurrentUserPassword;
@@ -18,7 +19,13 @@ public class Users : IEndpointGroup
         groupBuilder.MapPut(UpdateMe, "me").RequireAuthorization(Policies.UsersMe);
         groupBuilder.MapPut(ChangePassword, "me/password").RequireAuthorization(Policies.UsersMe);
         groupBuilder.MapGet(GetMyTaxProfile, "me/tax-profile").RequireAuthorization(Policies.UsersMe);
+        groupBuilder.MapGet(GetMyDueDiligence, "me/due-diligence").RequireAuthorization(Policies.UsersMe);
     }
+
+    [EndpointSummary("Get my due diligence particulars")]
+    [EndpointDescription("The signed-in Customer's own particulars as the firm holds them, and what is still missing. Not the relationship, who wrote it or the row version. Any other role gets 404.")]
+    public static async Task<Ok<MyDueDiligenceDto>> GetMyDueDiligence(ISender sender) =>
+        TypedResults.Ok(await sender.Send(new GetMyDueDiligenceQuery()));
 
     [EndpointSummary("Get my tax profile")]
     [EndpointDescription("The signed-in Customer's own tax profile, without who last changed it. Any other role gets 404.")]

@@ -36,3 +36,14 @@ public sealed record DueDiligenceAmountDto(decimal Amount, string Currency);
 
 /// <summary>R30: who last wrote the record.</summary>
 public sealed record DueDiligenceUpdatedByDto(Guid Id, string Name);
+
+/// <summary>Due-diligence-records R24: the Customer's own item. No relationship, no <c>updatedBy</c>, no party id and
+/// no row version.</summary>
+public sealed record MyDueDiligenceDto(
+    string? HolderKind,
+    IReadOnlyList<MyDueDiligencePartyDto> Parties,
+    IReadOnlyList<string> Missing,
+    DateTimeOffset? UpdatedAt);
+
+/// <summary>A party of the Customer's own item, without its id.</summary>
+public sealed record MyDueDiligencePartyDto(string Kind, string Role, DueDiligencePersonDto Person);
