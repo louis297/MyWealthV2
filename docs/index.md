@@ -85,8 +85,8 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-07 | [Market data on demand](features/market-data-on-demand.md) | accepted | features |
 | 2026-12-07 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-07 | [Cost in NZD and the threshold test](features/tax-cost-threshold.md) | accepted | features |
-| 2026-12-07 | [Known issue — gaps in the Development seed](known-issues/development-seed-gaps.md) | resolved | known-issues |
-| 2026-12-07 | [Known issue — two hosts run the schema applicator without a lock](known-issues/schema-applicator-two-hosts.md) | resolved | known-issues |
+| 2026-12-07 | [Known issue — gaps in the Development seed](known-issues/resolved/development-seed-gaps.md) | resolved | known-issues/resolved |
+| 2026-12-07 | [Known issue — two hosts run the schema applicator without a lock](known-issues/resolved/schema-applicator-two-hosts.md) | resolved | known-issues/resolved |
 | 2026-12-06 | [ADR 0015: Idempotency-Key on mutating creates](adr/0015-idempotency-keys.md) | accepted | adr |
 | 2026-12-06 | [Adviser Portal — Chart look](adviser-portal/adviser-portal-chart-look.md) | accepted | adviser-portal |
 | 2026-12-06 | [Adviser Portal — Stored days of an External account](adviser-portal/adviser-portal-closed-day-valuations.md) | accepted | adviser-portal |
