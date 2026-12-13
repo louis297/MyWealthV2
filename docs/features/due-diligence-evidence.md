@@ -1,6 +1,6 @@
 ---
 title: "Evidence of identity"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-13
@@ -46,7 +46,7 @@ It records, and decides nothing. The platform does not judge whether a document 
 
 New: the tables `DueDiligenceDocuments`, `DueDiligenceDocumentFiles`, `DueDiligenceVerifications`, `DueDiligenceVerificationDocuments` and `DueDiligenceDocumentReads` (one script); ten routes under `/users/customers/{customerId}/due-diligence`; the field `unverified` on the two reads of KY1 and `documents` on the Customer's own read; the port `IIdentityDocumentStore` with a file store of its own; three host settings; three problem codes; five glossary terms. No permission, domain event, outbox event, job or AppHost resource. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `review` (2026-12-13).** It is not a build contract. The twenty-one points of §11 wait for confirmation; each states a recommendation, which the rules below are written from, and the alternative. The docs listed in §13 change when this spec is accepted.
+**Status is `accepted` (2026-12-13), not landed.** It is a build contract. The twenty-one points of §11 were confirmed as recommended on 2026-12-13. The docs listed in §13 were changed with the acceptance; the rows marked "with the code" change when it lands.
 
 Nothing in this spec claims that a firm which records evidence here has verified an identity as the law asks (roadmap P9). §11 names what was read for it.
 
@@ -676,9 +676,9 @@ Read on 2026-12-13 from local copies (roadmap §11, S2, S17 and S18): the Identi
 
 Not read for this spec: the regulations; the supervisor's guidance beyond the fact sheet; Part 2 of the code is read and not used, since reduced steps are for the people behind a company or a trust (KY8). Not checked: whether a rule made under section 156B of the Act prescribes how records are kept (section 52(1)(b)) or another basis for verification (section 13(b)); whether the code has been amended since its notice of 28 May 2026; how the Act as amended on 1 July 2026, when section 64 was replaced, carries over a code approved before that day; where the bill of the roadmap's S21 stands. The legislation site refuses a fetch, so these need a person.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, which the rules above are written from, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-one were confirmed as recommended on 2026-12-13.
 
 1. **Evidence belongs to a party, and a verification keeps what it verified** (R5, R23, R28; roadmap P4, P11). Recommended. A passport seen once supports every later submission (section 11(4)), so the evidence is not a child of a submission. A verification copies the name and the date of birth it verified and names the submission it read; a later change of the particulars leaves it as it was and it stops covering them. KY1's write stays as free as it is. The cost: the name and the date of birth are stored once more, in each verification. Alternative: the evidence in the submission, copied forward into each new one; or a verification with no values, and a KY1 write that refuses to change a verified name.
 2. **`unverified` beside `missing`, not inside it** (R28, R29, R35, R36). Recommended: `missing` of KY1 stays "four things are filled in", and each party gains `unverified`. The two say different things, and KY8 needs it per party. Alternative: two more names in `missing`, which changes what "complete" means in an accepted spec.
@@ -754,25 +754,25 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-The plan while this spec is in review. Each doc is changed in place when the spec is accepted; the rows marked "with the code" change when it lands. Changed now, with this spec: the roadmap's pointers, the two READMEs, function-plan §7, the glossary terms as "in review", and the index.
+Each doc was changed in place when this spec was accepted (2026-12-13), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 2 and KY2: its spec and what it decided. §8: Q7, Q8, Q9 and Q16 are written as rules, with the rule ids. With the code: §1.1 and §3, what the platform holds; §1.2, the rows on files and on readers |
-| [due-diligence-records.md](due-diligence-records.md) | R20 and R24: `unverified` on the party entry, and `documents` on the Customer's own. R23: a write of the evidence does not change the row version of the record. R27: the evidence read returns the name and the date of birth a verification kept. §8.1: the two items. "Still open": KY2 leaves the list. History row |
+| [due-diligence-records.md](due-diligence-records.md) | R20 and R24: `unverified` on the party entry, and `documents` on the Customer's own. R23: a write of the evidence does not change the row version of the record. R27: the evidence read returns the name and the date of birth a verification kept. §8.1: a note on the new fields. "Still open": KY2 has its spec. A new section, History. With the code: the two items of §8.1 with the fields; KY2 leaves "Still open" |
 | [customers.md](customers.md) | "What belongs to a Customer besides the person": the evidence of identity under the due diligence record, with who reads a copy. §8: the sub-resource. History row |
 | [reports.md](reports.md) | §6.3: one line, the report store holds reports only; copies of identity documents are in a store of their own. History row |
-| [withdrawals.md](withdrawals.md), [deposit-matching.md](deposit-matching.md) | None. To check at acceptance: the mask of R10 is the shape of deposit-matching R11 |
+| [withdrawals.md](withdrawals.md), [deposit-matching.md](deposit-matching.md) | None. Checked at acceptance (2026-12-13): the mask of R10 is the shape of deposit-matching R11, which withdrawals R25 uses too |
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | The route tables: the new routes under the prefix `/users`, with "no page calls it yet"; for the Customer Portal, that `webapi` answers 403 |
-| [customer-portal.md](../customer-portal/customer-portal.md), [adviser-portal.md](../adviser-portal/adviser-portal.md) | None. No page reads or writes evidence before KY4 |
+| [customer-portal.md](../customer-portal/customer-portal.md), [adviser-portal.md](../adviser-portal/adviser-portal.md) | None. Checked at acceptance (2026-12-13): no page reads or writes evidence before KY4 |
 | [api-design.md](../api-design.md) | §4: the rows for 413 and for 415 on an upload. §4.2: the three codes. §6: the Customers row gains the sub-resource. §7.4: the ten routes, the items, the cases. Change log |
-| [architecture.md](../architecture.md) | §6: the port `IIdentityDocumentStore`, and that it is not an outside party port. §5: a second file store, with what must never be logged from it. Changelog |
+| [architecture.md](../architecture.md) | §6: the port `IIdentityDocumentStore`, and that it is not an outside party port; the row also names `IReportFileStore`, which the table did not list. §5: a row on the two file stores, with what must never be logged from them. Changelog |
 | [domain-model.md](../domain-model.md) | A new section §8.32: `IdentityDocument`, its files, `IdentityVerification`, `DocumentRead`, the enums. Change log |
 | [database-design.md](../database-design.md) | §9: the script. A new section §11.27 for the five tables. Change log |
-| [deployment.md](../deployment.md) | §5: the three keys of `webapi` and the `.env` key. §7: the folder `data/due-diligence-documents/`, its owner, and that it cannot be rebuilt. §11: the copies and the numbers are not encrypted at rest. §12: the folder in the runbook. §14: encryption and a backup before a real firm uses the platform |
-| [production-hosting.md](production-hosting.md), [rich-seed-outside-development.md](rich-seed-outside-development.md) | One line each: the showcase runs with the upload off. History row |
-| [glossary.md](../glossary.md) | The five terms: accepted. "Due diligence record", "Party" and "Particulars": evidence of identity now exists. "Four-eyes rule": unchanged; a verification is not under it |
-| [function-plan.md](../function-plan.md) §7 | The row "KYC / AML": the spec of the evidence is accepted. With the code: §3, what is built |
-| [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status. "Current work" of the README names this spec when it is accepted |
+| [deployment.md](../deployment.md) | With the code, because it describes the hosts as they run: §5: the three keys of `webapi` and the `.env` key. §7: the folder `data/due-diligence-documents/`, its owner, and that it cannot be rebuilt. §11: the copies and the numbers are not encrypted at rest. §12: the folder in the runbook. §14: encryption and a backup before a real firm uses the platform |
+| [production-hosting.md](production-hosting.md), [rich-seed-outside-development.md](rich-seed-outside-development.md) | With the code: one line each, the showcase runs with the upload off. History row |
+| [glossary.md](../glossary.md) | The five terms: accepted, not landed. "Due diligence record", "Party" and "Particulars": evidence of identity has its spec. "Four-eyes rule": unchanged; a verification is not under it |
+| [function-plan.md](../function-plan.md) §7 | The row "KYC / AML": the spec of the evidence is accepted and not built. With the code: §3, what is built |
+| [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: KY2 accepted. "Current work" of the README names this spec |
 | [known-issues/request-log-prints-record-requests.md](../known-issues/request-log-prints-record-requests.md) | "Why it matters now": the six commands of this slice |
 | [adr/0013-roles-authorization-single-user-table.md](../adr/0013-roles-authorization-single-user-table.md), [adr/0021-outside-parties-behind-ports.md](../adr/0021-outside-parties-behind-ports.md) | None: no permission, and no outside party |

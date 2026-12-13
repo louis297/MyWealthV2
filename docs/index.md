@@ -14,23 +14,25 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
-| 2026-12-13 | [Evidence of identity](features/due-diligence-evidence.md) | review | features |
+| 2026-12-13 | [API design](api-design.md) | accepted | . |
+| 2026-12-13 | [Architecture](architecture.md) | draft | . |
+| 2026-12-13 | [Database design](database-design.md) | draft | . |
+| 2026-12-13 | [Domain model](domain-model.md) | accepted | . |
+| 2026-12-13 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
+| 2026-12-13 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
+| 2026-12-13 | [Customers](features/customers.md) | accepted | features |
+| 2026-12-13 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
+| 2026-12-13 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
 | 2026-12-13 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-13 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-13 | [Function plan](function-plan.md) | draft | . |
 | 2026-12-13 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-13 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
 | 2026-12-13 | [Documentation](README.md) | draft | . |
 | 2026-12-13 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-12 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
-| 2026-12-12 | [API design](api-design.md) | accepted | . |
-| 2026-12-12 | [Database design](database-design.md) | draft | . |
-| 2026-12-12 | [Domain model](domain-model.md) | accepted | . |
-| 2026-12-12 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
-| 2026-12-12 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
-| 2026-12-12 | [Customers](features/customers.md) | accepted | features |
-| 2026-12-12 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
 | 2026-12-12 | [Interest run](features/interest-run.md) | accepted | features |
 | 2026-12-12 | [Known issues](known-issues/README.md) | draft | known-issues |
-| 2026-12-12 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
 | 2026-12-12 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-11 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
@@ -41,7 +43,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-11 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-11 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
-| 2026-12-11 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-11 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-11 | [Future plans](future-plans.md) | note | . |
 | 2026-12-11 | [Known issue — a fill in another currency stores no FX detail](known-issues/order-fill-no-fx-detail.md) | open | known-issues |
@@ -65,7 +66,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-10 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-10 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
 | 2026-12-09 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
-| 2026-12-09 | [Architecture](architecture.md) | draft | . |
 | 2026-12-09 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2026-12-09 | [A held broken trade tried again](features/broken-trade-retry.md) | accepted | features |
 | 2026-12-09 | [Orders and settlement](features/orders.md) | accepted | features |
