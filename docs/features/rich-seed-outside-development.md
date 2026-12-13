@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-04
-last_updated: 2026-12-07
+last_updated: 2026-12-14
 related:
   - ../glossary.md
   - ../future-plans.md
@@ -223,6 +223,7 @@ Locally the two AppHost resources of rich-demo-seed §8.1 stay; starting `seed-r
 - **The data ages.** The history ends on `D − 1`. The worker's daily runs carry the Custodial accounts on; the External accounts get no new entries.
 - **NZD and JPY prices end on the last run.** No job feeds them. The full run writes them through `D`, and each top-up run continues them through its own run day ([market-data-on-demand.md](market-data-on-demand.md) R3). Between two runs those six instruments keep their last invented price and their value stays flat; four days after the last row an order for one is refused.
 - **A year in production is not one seed number.** The plans are deterministic for a database in a given state (rich-demo-seed R6), and the stored real prices are part of that state. Two runs on two days, or on two servers, differ.
+- **No seeded person has evidence of identity.** The showcase runs with the upload of copies off ([due-diligence-evidence.md](due-diligence-evidence.md) R18, §9.1), and the rich seed records no identity document, copy or verification (that spec's point 19).
 - **How long a run takes on the VPS is not measured.** A whole run takes minutes on a development machine; the VPS has 2 vCPUs and SQL Server Express.
 
 ---
@@ -335,3 +336,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-12-07 | [demo-catalog-tax-years.md](demo-catalog-tax-years.md) | R7: the tax attributes of the two simulated instruments for tax years 2026 and 2027, and a database where the rich seed has already run |
 | 2026-12-07 | [market-data-on-demand.md](market-data-on-demand.md) | §1, R3, R14, R18, R20, §8.1, §9, §10, §13, "Found while building": a run on a seeded database is a top-up run; a series written in full ends on the run day; the market data sync command before the full run |
+| 2026-12-14 | [due-diligence-evidence.md](due-diligence-evidence.md) | §9: no seeded person has evidence of identity, and the showcase takes no copy. No rule changed |

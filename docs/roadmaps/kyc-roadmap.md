@@ -3,7 +3,7 @@ title: KYC roadmap
 status: note
 language: en
 created: 2026-12-11
-updated: 2026-12-13
+updated: 2026-12-14
 related:
   - ../function-plan.md
   - ../future-plans.md
@@ -66,12 +66,13 @@ How to use this document:
 | --- | --- | --- |
 | A name of 1 to 200 characters, an email address, a status, one Adviser | customers R3, R4, R15 | The login and the Adviser's book. The name is what a person typed; nothing says it is a legal name. Since KY1 the legal name stands beside it, on the due diligence record |
 | A due diligence record (since KY1, 2026-12-12): the kind of holder, the Customer party with its particulars (first name, middle names, family name, date of birth, an address of lines and a country) and the relationship (purpose, source of funds, expected deposits in a year, expected activity), with what is still missing | [due-diligence-records.md](../features/due-diligence-records.md) | Who a Customer is and why they are with the firm, as a person of the firm was told. Nothing is verified (KY2) or approved (KY3), and no page shows it (KY4) |
+| The evidence of identity of each party (since KY2, 2026-12-14): identity documents as fields written once, with the number masked on every read but one; copies of them in a document store of their own; verifications, each keeping the name and the date of birth it verified; what each party still has unverified | [due-diligence-evidence.md](../features/due-diligence-evidence.md) | How the firm knew who a party is, as a person of the firm stated it. The platform judges no document and checks no pathway; nothing depends on what is unverified (KY3), and no page shows it (KY4) |
 | A tax profile: tax residency (`NewZealand` or `Overseas`), whether the firm holds the IRD number, the chosen RWT rate | interest-run R2; customers §4 | Withholding tax on interest and dividends. The IRD number itself is not stored, and the spec says it is "not a KYC module" |
 | Nominated bank accounts: bank name, account name, full number, checked by a second TenantAdmin | withdrawals R1 to R8 | Where a withdrawal may be paid. The check is of a bank account, not of a person |
 | On a deposit, the payer's name and the masked payer account as the bank gave them | deposit-matching R11; glossary "Bank receipt detail" | Tracing. Nothing compares the payer with the Customer |
 | On an in-kind transfer, the counterparty's holder name and whether the beneficial owner changes | in-kind-transfers R21 | Tracing and the tax year read. Nothing is decided from it |
 
-What a firm that takes on a Customer knows and records, and the platform does not have. The first row and the purpose and expected activity of the third are held since KY1 landed (2026-12-12), as typed and not verified; the rest is still missing:
+What a firm that takes on a Customer knows and records, and the platform does not have. The first row and the purpose and expected activity of the third are held since KY1 landed (2026-12-12), as typed. The second row is held since KY2 landed (2026-12-14), as a person of the firm stated it; the rest is still missing:
 
 | Missing | Why it matters |
 | --- | --- |
@@ -106,8 +107,8 @@ What the plan has to add or work around. Each has a question in §8:
 
 | Gap | Effect | Question |
 | --- | --- | --- |
-| No file comes into the platform from a person. The only file store holds PDFs the `worker` wrote (`IReportFileStore`, the key `{tenantPublicId}/{executionPublicId}.pdf` on a shared volume) | A copy of a passport needs an upload route with limits, and a store whose files are not reports | Q7 |
-| Every operator who can read a Customer reads all of that Customer. Nothing records who read what | A copy of an identity document and a screening result need a narrower reader than a name and a balance | Q8, Q9 |
+| No file comes into the platform from a person. The only file store holds PDFs the `worker` wrote (`IReportFileStore`, the key `{tenantPublicId}/{executionPublicId}.pdf` on a shared volume). Since KY2 (2026-12-14) a person of the firm uploads a copy of an identity document to a store of its own (`IIdentityDocumentStore`, on `webapi` only), off unless the host turns it on | A copy of a passport needs an upload route with limits, and a store whose files are not reports | Q7 |
+| Every operator who can read a Customer reads all of that Customer. Nothing records who read what. Since KY2 (2026-12-14) each read of a full document number or of a copy is recorded, and a TenantAdmin reads who read what; the readers are still those of the Customer | A copy of an identity document and a screening result need a narrower reader than a name and a balance | Q8, Q9 |
 | A Customer is one login and one name; since KY1 the legal name stands beside it on the due diligence record, whose kind of holder is `Individual` only. There is no company, no trust, no second person on a Customer | The people behind a trust have nowhere to be recorded, and a company has no date of birth | Q3 |
 | The Customer Portal is read-only by decision ([custodial-roadmap.md](custodial-roadmap.md) D6) | A Customer cannot type their own details or send a document. An Adviser enters everything | Q13 |
 | A Customer is created with a password and is `Active` at once; invitation is not built (function-plan §7) | A person who is still being checked already has a login. The due diligence status must not be the `UserStatus` | P2 |
@@ -213,6 +214,7 @@ What this means for the plan:
 - A Customer reads their own tax profile and nominated bank accounts in the Customer Portal and writes nothing but a report request.
 - No copy of a document about a Customer is stored anywhere.
 - Since 2026-12-12 (KY1): an Adviser or a TenantAdmin writes a Customer's legal name, date of birth, address and why they are with the firm on a due diligence record, a part at a time, and the Customer reads their own particulars over the API. Both reads say what is missing. Nothing is verified or approved, nothing is stopped, and no page shows it yet.
+- Since 2026-12-14 (KY2): for each party of a record, an Adviser or a TenantAdmin records the identity documents the firm saw, uploads copies of them on a host that takes them, and records a verification of the name or the date of birth; each party reads as `unverified` for what no verification covers. A Customer reads which particulars are unverified and the type of each document. Nothing is judged, approved or stopped, and no page shows it yet.
 
 ---
 
@@ -294,7 +296,7 @@ KY1 to KY11 have an order (§9). KY12 to KY16 are candidates: each is worth doin
 - **Depends on:** KY1.
 - **Also decide:** Q7 (where the files live and whether they are encrypted at rest), Q8 (what of a document is stored as fields), Q9 (who reads a copy); whether the platform checks that the evidence adds up to one of the pathways of the identity verification code of practice (§2), or records the method a person chose (recommended: records, P1; the pathways become a help text first and a check later); the check that an identity is not already another Customer's, which the code asks for, and across what it looks (recommended: the Tenant); what an expired document means, since §2 says it reopens nothing by itself; whether a file is scanned for malware before anyone can open it, and by what; what the Customer sees of it (recommended: that a document of a type was received on a date, not the copy).
 - **Reads before the spec:** S2 in full.
-- **Spec:** [due-diligence-evidence.md](../features/due-diligence-evidence.md) (`accepted`, 2026-12-13; not landed). What it decides: evidence that belongs to a party, as identity documents recorded in fields and written once, copies of them as files, and verifications; a verification as the statement of the person who made it, which keeps the name and the date of birth it verified and is withdrawn, never deleted; four methods, with an electronic check typed by a person until KY9, and no check of a pathway of the code; `unverified` on each party beside `missing`; a document number masked on every read but one, and each read of a full number or of a copy recorded; a document store of its own behind a port, on `webapi` only; one file per upload, a JPEG, a PNG or a PDF of at most 10 MiB, with the upload off unless the host turns it on; the same document number under another Customer of the Tenant shown and not refused; an expired document stored, marked and refused nowhere; the Customer sees the type and the time of each document; no scan for malware, no new permission, no page, no seed and no gate. S2 was read in full for it on 2026-12-13. Its twenty-one points were confirmed as recommended on that day. How it answers the questions it was given: Q7 by R17, R18 and §7.1, Q8 by R9, R10 and R32, Q9 by R1 and R31 to R35 for the particulars and the copies, Q16 by R18.
+- **Spec:** [due-diligence-evidence.md](../features/due-diligence-evidence.md) (`accepted`, 2026-12-13; landed 2026-12-14). What it decides: evidence that belongs to a party, as identity documents recorded in fields and written once, copies of them as files, and verifications; a verification as the statement of the person who made it, which keeps the name and the date of birth it verified and is withdrawn, never deleted; four methods, with an electronic check typed by a person until KY9, and no check of a pathway of the code; `unverified` on each party beside `missing`; a document number masked on every read but one, and each read of a full number or of a copy recorded; a document store of its own behind a port, on `webapi` only; one file per upload, a JPEG, a PNG or a PDF of at most 10 MiB, with the upload off unless the host turns it on; the same document number under another Customer of the Tenant shown and not refused; an expired document stored, marked and refused nowhere; the Customer sees the type and the time of each document; no scan for malware, no new permission, no page, no seed and no gate. S2 was read in full for it on 2026-12-13. Its twenty-one points were confirmed as recommended on that day. How it answers the questions it was given: Q7 by R17, R18 and §7.1, Q8 by R9, R10 and R32, Q9 by R1 and R31 to R35 for the particulars and the copies, Q16 by R18.
 
 ### KY3. The decision and the gate
 
@@ -433,7 +435,7 @@ Each step depends only on earlier steps.
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
 | 1 | KY1 the due diligence record and a person's particulars | The address that reports-roadmap F1 waits for | [features/due-diligence-records.md](../features/due-diligence-records.md) | accepted (2026-12-12); landed 2026-12-12. It changes one working field of KY1: the legal name is a first name, middle names and a family name, not one field. It holds no phone number (§7) |
-| 2 | KY2 evidence of identity | — | [features/due-diligence-evidence.md](../features/due-diligence-evidence.md) | accepted (2026-12-13); not landed |
+| 2 | KY2 evidence of identity | — | [features/due-diligence-evidence.md](../features/due-diligence-evidence.md) | accepted (2026-12-13); landed 2026-12-14 |
 | 3 | KY3 the decision and the gate | "KYC / AML" of function-plan §7, for one person | — | not started |
 | 4 | KY4 pages for the first three items | — | — | not started |
 | 5 | KY5 enhanced due diligence | — | — | not started |

@@ -3,7 +3,7 @@ title: "Known issue — the request log prints the values of a request declared 
 status: open
 language: en
 created: 2026-12-12
-updated: 2026-12-13
+updated: 2026-12-14
 related:
   - ../architecture.md
   - ../features/customers.md
@@ -57,7 +57,7 @@ Of the 246 commands and queries in `src/Application/`, 121 are records and 125 a
 
 ## Why it matters now
 
-The due diligence record ([due-diligence-records.md](../features/due-diligence-records.md), accepted 2026-12-12, landed 2026-12-12) is the first request that carries a date of birth and an address, and the later items of the [KYC roadmap](../roadmaps/kyc-roadmap.md) carry document numbers and screening results. Its rule R28 asks that its own command prints no value and that a test proves it. It landed so: `SaveCustomerDueDiligenceCommand` is a class whose `ToString()` names the command and the Customer's PublicId and nothing of the body, and `DueDiligence/DueDiligencePrivacyTests` reads every line the functional web host logged (`CapturedWebApiLogs`) after a write that succeeds and three that fail. That covers one command. The evidence of identity ([due-diligence-evidence.md](../features/due-diligence-evidence.md), accepted 2026-12-13, not landed) adds six more that carry a document number, a certifier's name, a note or the bytes of a file; its rule R38 asks the same of each, a class with its own `ToString()` and a test that reads the logs. The roadmap's principle P5, "nothing of a file appears in a log", needs a rule for every request.
+The due diligence record ([due-diligence-records.md](../features/due-diligence-records.md), accepted 2026-12-12, landed 2026-12-12) is the first request that carries a date of birth and an address, and the later items of the [KYC roadmap](../roadmaps/kyc-roadmap.md) carry document numbers and screening results. Its rule R28 asks that its own command prints no value and that a test proves it. It landed so: `SaveCustomerDueDiligenceCommand` is a class whose `ToString()` names the command and the Customer's PublicId and nothing of the body, and `DueDiligence/DueDiligencePrivacyTests` reads every line the functional web host logged (`CapturedWebApiLogs`) after a write that succeeds and three that fail. That covers one command. The evidence of identity ([due-diligence-evidence.md](../features/due-diligence-evidence.md), accepted 2026-12-13, landed 2026-12-14) adds six more that carry a document number, a certifier's name, a note or the bytes of a file; its rule R38 asks the same of each. It landed so: the four that carry a body or a file are classes whose `ToString()` names the command, the Customer and the ids of the path, the two removals are records that carry the ids of the path only, and `DueDiligencePrivacyTests` reads the logs after writes of the evidence that succeed and that fail. That covers seven commands. The roadmap's principle P5, "nothing of a file appears in a log", needs a rule for every request.
 
 ## Workaround
 

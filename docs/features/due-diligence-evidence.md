@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-13
-last_updated: 2026-12-13
+last_updated: 2026-12-14
 related:
   - ../roadmaps/kyc-roadmap.md
   - ../function-plan.md
@@ -46,7 +46,7 @@ It records, and decides nothing. The platform does not judge whether a document 
 
 New: the tables `DueDiligenceDocuments`, `DueDiligenceDocumentFiles`, `DueDiligenceVerifications`, `DueDiligenceVerificationDocuments` and `DueDiligenceDocumentReads` (one script); ten routes under `/users/customers/{customerId}/due-diligence`; the field `unverified` on the two reads of KY1 and `documents` on the Customer's own read; the port `IIdentityDocumentStore` with a file store of its own; three host settings; three problem codes; five glossary terms. No permission, domain event, outbox event, job or AppHost resource. No change to a portal, a BFF allow-list, a report, a seed or the simulator.
 
-**Status is `accepted` (2026-12-13), not landed.** It is a build contract. The twenty-one points of §11 were confirmed as recommended on 2026-12-13. The docs listed in §13 were changed with the acceptance; the rows marked "with the code" change when it lands.
+**Status is `accepted` (2026-12-13), landed 2026-12-14.** It is a build contract. Where the code and its tests are: §14. The twenty-one points of §11 were confirmed as recommended on 2026-12-13. The docs listed in §13 were changed with the acceptance, and the rows marked "with the code" when it landed. What building it found is in §11, "Found while building".
 
 Nothing in this spec claims that a firm which records evidence here has verified an identity as the law asks (roadmap P9). §11 names what was read for it.
 
@@ -716,6 +716,21 @@ Five glossary terms are new, in [glossary.md](../glossary.md): **Evidence of ide
 - **The request log.** Six commands of this slice carry values that must not be logged. Each is a class with its own `ToString()`, as KY1's command is. The [known issue](../known-issues/request-log-prints-record-requests.md) is still open; a rule for every request would make these six overrides unnecessary.
 - **The four-eyes rule is not used here.** One person records and may withdraw. The [known issue](../known-issues/four-eyes-rule-separates-accounts.md) of that rule matters from KY3.
 
+
+### Found while building
+
+- **Two of the six commands are records.** The removal of a document and the removal of a copy carry the ids of the path and nothing else, so a record prints only what R38 allows. The other four, which carry a body or the bytes of a file, are classes whose `ToString()` names the command, the Customer and the other ids of the path. The tests of R38 passed when they were written; a command that printed the number and the description made two of them fail.
+- **The order of the checks of an upload:** the Customer and the document (404), the upload off (409 `document_upload_off`), the `Content-Type` (415), the length (413, read up to the limit and one byte more), an empty body or the wrong first bytes (400 `errors.Content`), the eleventh copy (400 `errors.Files`). So a host with the upload off answers 409 whatever is sent, and nothing is read past the limit. A `Content-Type` with parameters (`application/pdf; charset=binary`) is taken by its media type.
+- **The validator answers before the scope of the Customer**, as in KY1: a body that fails validation is 400 on any Customer, also one the caller cannot read. A valid body on such a Customer is 404.
+- **A document of another Tenant named by a verification is 400 `errors.Documents`**, as an unknown id is: the lookup runs under the tenant filter, so it finds nothing, and the answer does not tell that it exists.
+- **A verification takes no `rowVersion` of `null`.** A party exists only with a record, so `null` can never be the record's row version; it is refused at `errors.RowVersion` with a body that leaves the field out.
+- **A verification's 201 points at the evidence read** in its `Location`: no route reads one verification.
+- **The list of reads is paged** with `page` (from 1) and `pageSize` (1 to 100, default 20), as the other lists.
+- **The mask is the one of deposit-matching R11** (`AccountNumberMask`), shared, not copied.
+- **Two domain types more than §5 names:** `IdentityVerificationDocument`, the row of the fourth table, and `EvidenceDays`, the bounds of a typed day of R11, R12 and R25.
+- **The functional host has a document store of its own** in a temporary folder, with the upload on, deleted with the host. The folder outlives the reset of the database between tests, so a test counts files under the folder of the Tenant it made. The test of the upload off starts a second `webapi` on the same database, identity and folder.
+- **The BFFs buffer a request body for a retry.** Both `ApiProxy`s call `EnableBuffering()` so that a request can be sent again after a refresh of the token, and ASP.NET keeps a buffered body above 30 KiB in a temporary file of the BFF host for the length of the request. A copy uploaded through a BFF would be on that disk for that time. No page uploads before KY4; the BFFs were not changed. KY4 decides whether an upload skips the buffer, for instance by not retrying a request with a body of a file. The body itself is forwarded as a stream, and 25 MiB is below the limit of Kestrel on both hosts.
+
 Still open, not this slice:
 
 - The status, the decision, the risk rating and the gate, and whether something unverified stops a submission (KY3)
@@ -728,6 +743,7 @@ Still open, not this slice:
 - The end of retention (KY16)
 - A scan of uploaded files for malware
 - Encryption of the copies and the numbers at rest, and a backup of the folder (with deployment.md, roadmap Q7)
+- A copy uploaded through a BFF is buffered in a temporary file of the BFF host for the length of the request (KY4)
 - A match on the same name and date of birth
 - Removing a copy from a document on which a verification rests, for a copy that should never have been stored
 - A time zone of a Tenant
@@ -754,7 +770,7 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-13), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-13), except the rows marked "with the code", which changed when it landed (2026-12-14). Each changed rule says that it is accepted and landed.
 
 | Doc | Change |
 | --- | --- |
@@ -776,3 +792,22 @@ Each doc was changed in place when this spec was accepted (2026-12-13), except t
 | [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: KY2 accepted. "Current work" of the README names this spec |
 | [known-issues/request-log-prints-record-requests.md](../known-issues/request-log-prints-record-requests.md) | "Why it matters now": the six commands of this slice |
 | [adr/0013-roles-authorization-single-user-table.md](../adr/0013-roles-authorization-single-user-table.md), [adr/0021-outside-parties-behind-ports.md](../adr/0021-outside-parties-behind-ports.md) | None: no permission, and no outside party |
+
+---
+
+## 14. Where the code and its tests are
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| Document, copy, certification (R8 to R15, R19) | `src/Domain/Entities/IdentityDocument.cs` (with `IdentityDocumentFile`); `src/Domain/DueDiligence/DocumentCertification.cs` (with `EvidenceDays`); `src/Domain/Enums/IdentityDocumentType.cs` | unit `tests/Domain.UnitTests/DueDiligence/IdentityDocumentTests.cs`, `DocumentCertificationTests.cs` |
+| Verification, what it covers, a read (R23 to R28, R34) | `src/Domain/Entities/IdentityVerification.cs` (with `IdentityVerificationDocument`, `DocumentRead`); `src/Domain/Enums/VerificationMethod.cs`, `VerifiedParticular.cs`, `DocumentReadKind.cs` | unit `IdentityVerificationTests.cs` |
+| Tables and mapping (§6) | `database/schema/0083_due_diligence_evidence.sql`; `src/Infrastructure/Data/Configurations/DueDiligenceEvidenceConfiguration.cs` | integration `AppliedSchema/DueDiligenceEvidenceSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs`; `Data/TenantQueryFilterTests.cs` |
+| Document store and its settings (§7.1, R18) | `src/Application/Common/Interfaces/IIdentityDocumentStore.cs`; `src/Application/DueDiligence/IdentityDocumentStorageOptions.cs`; `src/Infrastructure/DueDiligence/IdentityDocumentFileStore.cs`; `AddIdentityDocumentStore` in `src/Infrastructure/DependencyInjection.cs`; the check in `src/Web/Program.cs` | integration `DueDiligence/IdentityDocumentFileStoreTests.cs`; functional `DueDiligence/DocumentStoreHostingTests.cs` |
+| Record, read and remove a document (R1, R4, R7 to R14, R31) | `src/Application/DueDiligence/RecordIdentityDocument.cs`, `RemoveIdentityDocument.cs`, `GetCustomerEvidence.cs`, `EvidenceReader.cs`, `EvidenceDto.cs`; `src/Web/Endpoints/DueDiligenceEvidence.cs` | unit `tests/Application.UnitTests/DueDiligence/RecordIdentityDocumentValidatorTests.cs`; functional `IdentityDocumentTests.cs` (with `EvidenceHttp.cs`) |
+| One document in full and the reads (R32 to R34) | `GetIdentityDocument.cs`, `GetIdentityDocumentReads.cs` | functional `DocumentReadTests.cs` |
+| Copies (R15 to R21) | `UploadIdentityDocumentFile.cs`, `DownloadIdentityDocumentFile.cs`, `RemoveIdentityDocumentFile.cs`, `FileSignature.cs`; the three codes in `src/Application/Common/Exceptions/`; 413 and 415 in `src/Web/Infrastructure/ProblemDetailsExceptionHandler.cs` | unit `FileSignatureTests.cs`; functional `IdentityDocumentFileTests.cs` |
+| Verifications and `unverified` (R22 to R29, R36) | `RecordIdentityVerification.cs`, `WithdrawIdentityVerification.cs`; `DueDiligenceReader.cs`, `DueDiligenceDto.cs` | unit `RecordIdentityVerificationValidatorTests.cs`; functional `IdentityVerificationTests.cs` |
+| The same number (R30) | `EvidenceReader.SameNumberAsync` | functional `SameDocumentNumberTests.cs` |
+| The Customer's own read (R35) | `GetMyDueDiligence.cs` | functional `GetMyDueDiligenceTests.cs` |
+| Nothing in a log, an event or another item (R37, R38) | the `ToString()` of the four command classes | functional `DueDiligencePrivacyTests.cs` |
+| Hosting (§9.1) | `src/AppHost/Program.cs`; `deploy/compose.yml`; the functional host's folder in `tests/Application.FunctionalTests/Infrastructure/WebApiFactory.cs` | — |

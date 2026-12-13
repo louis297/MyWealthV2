@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-13
+updated: 2026-12-14
 related:
   - README.md
   - glossary.md
@@ -875,7 +875,7 @@ Invariants: a day has a factor if and only if it is complete and closes a sub-pe
 
 Invariants: a Customer has at most one record, of the Customer's Tenant; a record has exactly one party of the role `Customer`, of the kind `Person` for `Individual`; a record has at least one submission, and in this slice exactly one; a submission has one set of particulars per party of the kind `Person`; an address has a country and at least one line; expected deposits have an amount and a currency. No domain event.
 
-### 8.32 Evidence of identity (accepted 2026-12-13, not landed — due-diligence-evidence slice)
+### 8.32 Evidence of identity (accepted 2026-12-13, landed 2026-12-14 — due-diligence-evidence slice)
 
 [features/due-diligence-evidence.md](features/due-diligence-evidence.md) §5. What a firm keeps to show how it knew that a party of a due diligence record is who the particulars say. It refers to a `DueDiligenceParty` and reads its particulars; it is not a child of `DueDiligenceRecord`, and its writes do not change that record's row version.
 
@@ -1017,3 +1017,4 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-11 | Custodian reconciliation report (§11): an eleventh catalog row `custodian-reconciliation`, scope `Tenant`, manual and scheduled, no `asOf`; it prints a stored custodian reconciliation. Accepted, not landed. No entity or event ([features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md)) |
 | 2026-12-12 | Due diligence record (§7, §8.31): `DueDiligenceRecord` with `DueDiligenceSubmission` and `DueDiligenceParty`, `PersonParticulars`, `Address`, `HolderKind`, `PartyKind`, `PartyRole`, `DueDiligenceItem`. Accepted, and landed on that day with three more types: `DueDiligenceRelationship`, `DueDiligencePersonParticulars` and `DueDiligenceRefusal`. No event ([features/due-diligence-records.md](features/due-diligence-records.md)) |
 | 2026-12-13 | Evidence of identity (§7, §8.32): `IdentityDocument` with `IdentityDocumentFile` and `DocumentCertification`, `IdentityVerification`, `DocumentRead`, `IdentityDocumentType`, `VerificationMethod`, `VerifiedParticular`, `DocumentReadKind`. Accepted, not landed. No event ([features/due-diligence-evidence.md](features/due-diligence-evidence.md)) |
+| 2026-12-14 | Evidence of identity landed (§8.32). Two types more than the spec named: `IdentityVerificationDocument`, the row of a document a verification rests on, and `EvidenceDays`, the bounds of a typed day. No invariant changed |
