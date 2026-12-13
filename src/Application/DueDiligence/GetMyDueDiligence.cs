@@ -28,11 +28,25 @@ public class GetMyDueDiligenceQueryHandler(IApplicationDbContext db, ICurrentUse
         }
 
         var submission = record.InPreparation;
+        var partyIds = record.Parties.Select(party => party.Id).ToList();
+        var verifications = await EvidenceReader.VerificationsAsync(db, partyIds, cancellationToken);
+        var documents = await db.IdentityDocuments.AsNoTracking()
+            .Where(row => partyIds.Contains(row.PartyId) && row.RemovedAt == null)
+            .OrderBy(row => row.RecordedAt).ThenBy(row => row.Id)
+            .Select(row => new { row.PartyId, row.Type, row.RecordedAt })
+            .ToListAsync(cancellationToken);
         return new MyDueDiligenceDto(
             record.HolderKind.ToString(),
             record.Parties
                 .Select(party => new MyDueDiligencePartyDto(
-                    party.Kind.ToString(), party.Role.ToString(), DueDiligenceReader.Person(submission.ParticularsOf(party))))
+                    party.Kind.ToString(),
+                    party.Role.ToString(),
+                    DueDiligenceReader.Person(submission.ParticularsOf(party)),
+                    EvidenceReader.Unverified(party, submission, verifications),
+                    documents
+                        .Where(document => document.PartyId == party.Id)
+                        .Select(document => new MyIdentityDocumentDto(document.Type.ToString(), document.RecordedAt))
+                        .ToList()))
                 .ToList(),
             DueDiligenceReader.Names(record.Missing()),
             submission.UpdatedAt);

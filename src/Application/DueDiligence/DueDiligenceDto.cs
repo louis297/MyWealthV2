@@ -51,5 +51,11 @@ public sealed record MyDueDiligenceDto(
     IReadOnlyList<string> Missing,
     DateTimeOffset? UpdatedAt);
 
-/// <summary>A party of the Customer's own item, without its id.</summary>
-public sealed record MyDueDiligencePartyDto(string Kind, string Role, DueDiligencePersonDto Person);
+/// <summary>A party of the Customer's own item, without its id; with what no verification covers and the type and the
+/// time of each identity document, and nothing else of the evidence (due-diligence-evidence R35).</summary>
+public sealed record MyDueDiligencePartyDto(
+    string Kind,
+    string Role,
+    DueDiligencePersonDto Person,
+    IReadOnlyList<string> Unverified,
+    IReadOnlyList<MyIdentityDocumentDto> Documents);
