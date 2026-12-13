@@ -1,3 +1,4 @@
+using MyWealthV2.Application.FunctionalTests.DueDiligence;
 using MyWealthV2.Application.FunctionalTests.ClientMoneyAccounts;
 using System.Net;
 using System.Text.Json;
@@ -74,6 +75,7 @@ public class AccountCustodyModeCreateTests : TestBase
     public async Task Adviser_CustodialBrokerage_Returns201AndGetReturnsCustodial()
     {
         var (_, _, customer, tokens) = await AccountHttp.SignInAdviser();
+    await DueDiligenceFixture.ApproveAsync(customer.PublicId);
         await ClientMoneyHttp.EnsureActiveForCustomerAsync(customer.PublicId, "NZD");
 
         var response = await AccountHttp.Send(HttpMethod.Post, "/accounts", tokens.AccessToken,
@@ -87,6 +89,7 @@ public class AccountCustodyModeCreateTests : TestBase
     public async Task TenantAdmin_CustodialBrokerage_Returns201()
     {
         var (_, _, customer, tokens) = await AccountHttp.SignInTenantAdmin();
+    await DueDiligenceFixture.ApproveAsync(customer.PublicId);
         await ClientMoneyHttp.EnsureActiveForCustomerAsync(customer.PublicId, "NZD");
 
         var response = await AccountHttp.Send(HttpMethod.Post, "/accounts", tokens.AccessToken,
@@ -142,6 +145,7 @@ public class AccountCustodyModeCreateTests : TestBase
     public async Task SystemAdmin_FollowsTheSameRules()
     {
         var (tenant, _, customer, _) = await AccountHttp.SignInAdviser();
+    await DueDiligenceFixture.ApproveAsync(customer.PublicId);
         var tokens = await AccountHttp.SignInSystemAdmin();
 
         await AssertCustodyModeErrorAsync(await AccountHttp.Send(HttpMethod.Post, "/accounts", tokens.AccessToken, new

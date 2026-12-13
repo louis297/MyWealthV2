@@ -1,6 +1,7 @@
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
@@ -46,6 +47,13 @@ public class ReopenAccountCommandHandler(IApplicationDbContext db, ICurrentUser 
                 customer.PublicId,
                 "User is disabled",
                 "Cannot reopen an account while the customer is disabled. Enable the customer first.");
+        }
+
+        // Due-diligence-decision R27: a Closed Custodial account takes receipts again once reopened, so it meets the
+        // gate; an account that is already Open answers as today.
+        if (account.Status == AccountStatus.Closed && account.CustodyMode == CustodyMode.Custodial)
+        {
+            await DueDiligenceGate.EnsureApprovedAsync(db, customer.Id, cancellationToken);
         }
 
         account.Reopen();
