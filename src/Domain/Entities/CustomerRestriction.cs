@@ -49,7 +49,7 @@ public class CustomerRestriction : BaseAuditableEntity
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>R32: not lifted.</summary>
-    public bool InForce => throw new NotImplementedException();
+    public bool InForce => LiftedAt is null;
 
     /// <summary>R30: a restriction in force, with the reason trimmed.</summary>
     public static CustomerRestriction Set(
@@ -60,9 +60,32 @@ public class CustomerRestriction : BaseAuditableEntity
         string setByName,
         DateTimeOffset setAt,
         Guid? publicId = null) =>
-        throw new NotImplementedException();
+        new()
+        {
+            PublicId = publicId ?? Guid.NewGuid(),
+            TenantId = tenantId,
+            CustomerId = customerId,
+            Reason = Text(reason, ReasonMaxLength) ?? throw new DomainException(ReasonMessage),
+            SetByUserId = setByUserId,
+            SetByName = setByName,
+            SetAt = setAt
+        };
 
     /// <summary>R31: lifts it with who, when and the note, trimmed. Refuses a restriction that is already lifted.</summary>
-    public void Lift(int liftedByUserId, string liftedByName, DateTimeOffset liftedAt, string? note) =>
-        throw new NotImplementedException();
+    public void Lift(int liftedByUserId, string liftedByName, DateTimeOffset liftedAt, string? note)
+    {
+        if (!InForce)
+        {
+            throw new DomainException(LiftedMessage);
+        }
+
+        LiftNote = Text(note, NoteMaxLength) ?? throw new DomainException(NoteMessage);
+        LiftedByUserId = liftedByUserId;
+        LiftedByName = liftedByName;
+        LiftedAt = liftedAt;
+    }
+
+    /// <summary>The text trimmed when it is 1 to <paramref name="maxLength"/> characters, else null.</summary>
+    public static string? Text(string? text, int maxLength) =>
+        text?.Trim() is { Length: > 0 } trimmed && trimmed.Length <= maxLength ? trimmed : null;
 }

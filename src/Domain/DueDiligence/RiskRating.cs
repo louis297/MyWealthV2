@@ -22,6 +22,27 @@ public sealed record RiskRating(string Name, RiskBand Band)
     ];
 
     /// <summary>R23: the list with each name trimmed, or null when it is not a list of risk ratings.</summary>
-    public static IReadOnlyList<RiskRating>? Clean(IReadOnlyList<RiskRating>? ratings) =>
-        throw new NotImplementedException();
+    public static IReadOnlyList<RiskRating>? Clean(IReadOnlyList<RiskRating>? ratings)
+    {
+        if (ratings is null || ratings.Count is 0 or > MaxCount)
+        {
+            return null;
+        }
+
+        var clean = new List<RiskRating>(ratings.Count);
+        foreach (var rating in ratings)
+        {
+            var name = rating?.Name?.Trim();
+            if (name is not { Length: > 0 and <= NameMaxLength } || !Enum.IsDefined(rating!.Band))
+            {
+                return null;
+            }
+
+            clean.Add(new RiskRating(name, rating.Band));
+        }
+
+        return clean.Select(rating => rating.Name).Distinct(StringComparer.OrdinalIgnoreCase).Count() == clean.Count
+            ? clean
+            : null;
+    }
 }

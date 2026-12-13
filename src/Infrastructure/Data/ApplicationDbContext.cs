@@ -335,6 +335,7 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
         base.OnModelCreating(builder);
         builder.UseOpenIddict();
         builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
+        builder.Ignore<TenantRiskRating>();
         ApplyTenantQueryFilters(builder);
     }
 

@@ -20,6 +20,8 @@ public class TenantConfiguration : IEntityTypeConfiguration<Tenant>
         builder.Property(tenant => tenant.RowVersion).IsRowVersion();
         builder.Ignore(tenant => tenant.AllowedCustodyModes);
         builder.Ignore(tenant => tenant.FirmDetails);
+        builder.Ignore(tenant => tenant.RiskRatings);
+        builder.Ignore(tenant => tenant.RiskRatingRows);
         builder.Property(tenant => tenant.FirmName).HasMaxLength(FirmDetails.NameMaxLength);
         builder.Property(tenant => tenant.FirmAddress).HasMaxLength(FirmDetails.AddressMaxLength);
         builder.Property(tenant => tenant.FirmContact).HasMaxLength(FirmDetails.ContactMaxLength);
