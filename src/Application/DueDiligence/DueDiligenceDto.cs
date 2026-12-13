@@ -52,8 +52,10 @@ public sealed record DueDiligenceAmountDto(decimal Amount, string Currency);
 public sealed record DueDiligenceUpdatedByDto(Guid Id, string Name);
 
 /// <summary>Due-diligence-records R24: the Customer's own item. No relationship, no <c>updatedBy</c>, no party id and
-/// no row version.</summary>
+/// no row version. Due-diligence-decision R43: <c>status</c> is <c>Approved</c> or <c>InProgress</c>, and nothing else
+/// of the decision reaches a Customer.</summary>
 public sealed record MyDueDiligenceDto(
+    string Status,
     string? HolderKind,
     IReadOnlyList<MyDueDiligencePartyDto> Parties,
     IReadOnlyList<string> Missing,
