@@ -106,6 +106,12 @@ public static class MigrationBatchValidation
             yield return AboutEntry(MigrationIssueCode.CustomerDisabled, account, $"The customer of {account.Name} is disabled.");
         }
 
+        // Due-diligence-decision R33: a migration brings money and securities in.
+        if (account.CustomerRestricted)
+        {
+            yield return AboutEntry(MigrationIssueCode.CustomerRestricted, account, $"The customer of {account.Name} is restricted.");
+        }
+
         if (account.HasTransactions)
         {
             yield return AboutEntry(MigrationIssueCode.AccountNotEmpty, account,

@@ -15,12 +15,13 @@ public static class CustomerRestrictions
         db.CustomerRestrictions.AsNoTracking().IgnoreQueryFilters()
             .AnyAsync(restriction => restriction.CustomerId == customerId && restriction.LiftedAt == null, cancellationToken);
 
-    /// <summary>The customers of <paramref name="customerIds"/> that are restricted.</summary>
+    /// <summary>The customers of <paramref name="customerIds"/> that are restricted; they are customers the caller has
+    /// already found.</summary>
     public static async Task<HashSet<int>> RestrictedAmongAsync(
         IApplicationDbContext db,
         IReadOnlyCollection<int> customerIds,
         CancellationToken cancellationToken) =>
-        (await db.CustomerRestrictions.AsNoTracking()
+        (await db.CustomerRestrictions.AsNoTracking().IgnoreQueryFilters()
             .Where(restriction => customerIds.Contains(restriction.CustomerId) && restriction.LiftedAt == null)
             .Select(restriction => restriction.CustomerId)
             .ToListAsync(cancellationToken))
