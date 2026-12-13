@@ -3,6 +3,7 @@ using MyWealthV2.Application.AccountClosures;
 using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Custodian;
+using MyWealthV2.Application.Users;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
@@ -25,6 +26,17 @@ internal static class InKindTransferRules
         $"{symbol} is quoted in {quote} and this account is in {accountCurrency}. Transfer it into a {quote} Custodial account.";
 
     /// <summary>R22: Open, not closing, and its Customer not Disabled. Custodial is checked by the request only.</summary>
+    /// <summary>Due-diligence-decision R33, R36: a transfer in brings securities in, so a restricted Customer gets none;
+    /// a transfer out is the way out and goes on. Checked directly after the Disabled-Customer check.</summary>
+    public static async Task EnsureCustomerTakesTransferInAsync(
+        IApplicationDbContext db, Account account, TransferDirection direction, CancellationToken cancellationToken)
+    {
+        if (direction == TransferDirection.In)
+        {
+            await CustomerRestrictions.EnsureNotRestrictedAsync(db, account.CustomerId, "transfer securities in", cancellationToken);
+        }
+    }
+
     public static async Task EnsureAccountTakesTransfersAsync(IApplicationDbContext db, Account account, CancellationToken cancellationToken)
     {
         if (account.Status == AccountStatus.Closed)

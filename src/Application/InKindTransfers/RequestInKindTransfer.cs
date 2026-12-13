@@ -202,6 +202,7 @@ public class RequestInKindTransferCommandHandler(
         }
 
         await InKindTransferRules.EnsureAccountTakesTransfersAsync(db, account, cancellationToken);
+        await InKindTransferRules.EnsureCustomerTakesTransferInAsync(db, account, request.ParsedDirection, cancellationToken);
 
         // R24: on an assigned account only its rebalance changes holdings.
         if (await InKindTransferRules.IsAssignedAsync(db, account.Id, cancellationToken))

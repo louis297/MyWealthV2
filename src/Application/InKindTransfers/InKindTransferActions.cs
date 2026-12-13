@@ -150,6 +150,7 @@ public class ApproveInKindTransferCommandHandler(
 
             var account = await db.Accounts.AsNoTracking().SingleAsync(row => row.Id == transfer.AccountId, token);
             await InKindTransferRules.EnsureAccountTakesTransfersAsync(db, account, token);
+            await InKindTransferRules.EnsureCustomerTakesTransferInAsync(db, account, transfer.Direction, token);
             var instrument = await db.Instruments.AsNoTracking().SingleAsync(row => row.Id == transfer.InstrumentId, token);
             var safekeeping = await InKindTransferRules.SafekeepingAccountAsync(
                 db, connections, transfer.TenantId, transfer.Currency.Trim(), instrument.Symbol, token);
