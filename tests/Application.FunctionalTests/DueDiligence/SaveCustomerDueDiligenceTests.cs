@@ -324,11 +324,15 @@ public class SaveCustomerDueDiligenceTests : TestBase
         (await ProblemResponse.ReadAsync(response)).Code.ShouldBe("stale_row_version");
     }
 
+    /// <summary>The Customer item without <c>dueDiligence</c>, the state of the record that a write changes
+    /// (due-diligence-decision R42).</summary>
     private static async Task<string> CustomerItemAsync(string token, Guid customerId)
     {
         var response = await Send(HttpMethod.Get, $"/users/customers/{customerId}", token);
         var content = await response.Content.ReadAsStringAsync();
         response.StatusCode.ShouldBe(HttpStatusCode.OK, content);
-        return content;
+        var item = System.Text.Json.Nodes.JsonNode.Parse(content)!.AsObject();
+        item.Remove("dueDiligence");
+        return item.ToJsonString();
     }
 }
