@@ -102,6 +102,11 @@ public static class RichSeed
                 "Rich seed: External accounts done, {Accounts} accounts and {Entries} entries",
                 external.Accounts.Count, external.Entries.Count);
 
+            // Due-diligence-decision §9.1: a Custodial account opens only for a Customer whose record is approved.
+            step = "due diligence";
+            await RichSeedDueDiligence.RunAsync(services, settings, people, directory, cancellationToken);
+            logger.LogInformation("Rich seed: due diligence records approved for the Customers of the Custodial accounts");
+
             step = "Custodial accounts";
             var custodial = await RichSeedCustodial.RunAsync(services, settings, window, people, directory, cancellationToken);
             logger.LogInformation("Rich seed: Custodial accounts done, the ledger check agrees");
