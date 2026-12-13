@@ -3,7 +3,7 @@ title: Domain model
 status: accepted
 language: en
 created: 2026-09-11
-updated: 2026-12-12
+updated: 2026-12-14
 related:
   - README.md
   - glossary.md
@@ -213,7 +213,7 @@ Do not create entities, tables, or empty aggregate roots for:
 
 - Account, Holding, CashEntry, Journal, Transaction
 - Household / an invitation domain service (`UserTokens` table may exist with no behaviour)
-- KYC beyond the due diligence record of §8.31: evidence of identity, a status and a decision, screening, a company or a trust ([roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md))
+- KYC beyond the due diligence record of §8.31 and the evidence of identity of §8.32: a status and a decision, screening, a company or a trust ([roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md))
 - Account balances, holding quantities, net worth
 - Refresh tokens, OIDC clients, authorization codes
 
@@ -875,6 +875,24 @@ Invariants: a day has a factor if and only if it is complete and closes a sub-pe
 
 Invariants: a Customer has at most one record, of the Customer's Tenant; a record has exactly one party of the role `Customer`, of the kind `Person` for `Individual`; a record has at least one submission, and in this slice exactly one; a submission has one set of particulars per party of the kind `Person`; an address has a country and at least one line; expected deposits have an amount and a currency. No domain event.
 
+### 8.32 Evidence of identity (accepted 2026-12-13, landed 2026-12-14 — due-diligence-evidence slice)
+
+[features/due-diligence-evidence.md](features/due-diligence-evidence.md) §5. What a firm keeps to show how it knew that a party of a due diligence record is who the particulars say. It refers to a `DueDiligenceParty` and reads its particulars; it is not a child of `DueDiligenceRecord`, and its writes do not change that record's row version.
+
+| Type | Kind | Notes |
+| --- | --- | --- |
+| `IdentityDocument` | Aggregate | Tenant, the party, `Type`, `Description`, `IssuingCountry`, `Number` and its normalised form, `IssueDate`, `ExpiryDate`, `DocumentCertification?`, its files, who recorded it and when, who removed it and when. `Record(…)` writes it once; no method changes a field. `AddFile(…)`. `Remove(by, at)` clears the number, the description, the dates and the certification and removes each file; `RemoveFile(…)`. Both only while no verification rests on it, which the handler tells it. `MaskedNumber()`; `IsExpired(today)` |
+| `IdentityDocumentFile` | Entity, child | `PublicId`, `ContentType`, `SizeBytes`, `Sha256`, `StorageKey`, who uploaded it and when, who removed it and when. The bytes are in the document store, not in the database |
+| `DocumentCertification` | Value object | `CertifierName`, `Capacity`, `CertifiedOn` |
+| `IdentityVerification` | Aggregate | Tenant, the party, the submission it read, `Method`, what it verifies, the name and the date of birth it kept, the documents it rests on, `VerifiedOn`, `Source`, `SourceReference`, `Note`, the verifier's id and name, the time, and the withdrawal. `Record(…)` copies the values from the particulars it is given. `Withdraw(by, at, reason)`. `Covers(particular, PersonParticulars)`: in force, verified that particular, and the value it kept equals the one given |
+| `DocumentRead` | Entity, written once | The document, the copy if any, `Kind`, who, when |
+| `IdentityDocumentType` | Enum | `Passport`, `TravelDocument`, `NationalIdentityCard`, `DriverLicence`, `FirearmsLicence`, `BirthCertificate`, `CitizenshipCertificate`, `PhotoCard`, `BankDocument`, `GovernmentDocument`, `Other` |
+| `VerificationMethod` | Enum | `InPerson`, `CertifiedCopy`, `Electronic`, `Other` |
+| `VerifiedParticular` | Enum | `Name`, `DateOfBirth`. Reserved, accepted by no write: `Address` |
+| `DocumentReadKind` | Enum | `Number`, `Copy` |
+
+Invariants: a document, a verification and the party they name are of one Tenant and of one record; a removed document has no number, description, date or certification, and each of its files is removed; a document on which a verification rests is not removed and loses no file; a verification verifies at least one particular, keeps a family name when it verifies `Name` and a day when it verifies `DateOfBirth`, and rests only on documents of its own party; a withdrawn verification has who, when and why; `Covers` depends on the verification and the particulars it is given, on no clock and no store. No domain event.
+
 ## 9. Value objects (Domain assembly; may exist in Phase 1)
 
 | Object | Rules |
@@ -998,3 +1016,5 @@ Generator registry maps Report Code / PublicId to `IReportGenerator`. Hangfire e
 | 2026-12-10 | Fee income report (§8.29, §11): `UnpaidAdvisoryFee`, the unpaid part of an advisory fee charge at a past instant; a tenth catalog row `fee-income`, scope `Tenant`, manual and scheduled, no `asOf`. Accepted, not landed. No entity or event ([features/fee-income-report.md](features/fee-income-report.md)) |
 | 2026-12-11 | Custodian reconciliation report (§11): an eleventh catalog row `custodian-reconciliation`, scope `Tenant`, manual and scheduled, no `asOf`; it prints a stored custodian reconciliation. Accepted, not landed. No entity or event ([features/custodian-reconciliation-report.md](features/custodian-reconciliation-report.md)) |
 | 2026-12-12 | Due diligence record (§7, §8.31): `DueDiligenceRecord` with `DueDiligenceSubmission` and `DueDiligenceParty`, `PersonParticulars`, `Address`, `HolderKind`, `PartyKind`, `PartyRole`, `DueDiligenceItem`. Accepted, and landed on that day with three more types: `DueDiligenceRelationship`, `DueDiligencePersonParticulars` and `DueDiligenceRefusal`. No event ([features/due-diligence-records.md](features/due-diligence-records.md)) |
+| 2026-12-13 | Evidence of identity (§7, §8.32): `IdentityDocument` with `IdentityDocumentFile` and `DocumentCertification`, `IdentityVerification`, `DocumentRead`, `IdentityDocumentType`, `VerificationMethod`, `VerifiedParticular`, `DocumentReadKind`. Accepted, not landed. No event ([features/due-diligence-evidence.md](features/due-diligence-evidence.md)) |
+| 2026-12-14 | Evidence of identity landed (§8.32). Two types more than the spec named: `IdentityVerificationDocument`, the row of a document a verification rests on, and `EvidenceDays`, the bounds of a typed day. No invariant changed |

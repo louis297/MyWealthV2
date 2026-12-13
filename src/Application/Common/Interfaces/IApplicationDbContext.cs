@@ -32,6 +32,14 @@ public interface IApplicationDbContext
 
     DbSet<DueDiligenceRecord> DueDiligenceRecords { get; }
 
+    DbSet<IdentityDocument> IdentityDocuments { get; }
+
+    DbSet<IdentityVerification> IdentityVerifications { get; }
+
+    DbSet<IdentityVerificationDocument> IdentityVerificationDocuments { get; }
+
+    DbSet<DocumentRead> DocumentReads { get; }
+
     DbSet<InterestRateSchedule> InterestRateSchedules { get; }
 
     DbSet<InterestRateBand> InterestRateBands { get; }

@@ -38,7 +38,12 @@ public class TenantQueryFilterTests
         typeof(DueDiligenceRecord),
         typeof(DueDiligenceSubmission),
         typeof(DueDiligenceParty),
-        typeof(DueDiligencePersonParticulars)
+        typeof(DueDiligencePersonParticulars),
+        typeof(IdentityDocument),
+        typeof(IdentityDocumentFile),
+        typeof(IdentityVerification),
+        typeof(IdentityVerificationDocument),
+        typeof(DocumentRead)
     ];
 
     private static readonly Type[] UnfilteredTypes =

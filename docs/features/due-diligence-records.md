@@ -4,9 +4,10 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-12
-last_updated: 2026-12-12
+last_updated: 2026-12-14
 related:
   - ../roadmaps/kyc-roadmap.md
+  - due-diligence-evidence.md
   - ../roadmaps/reports-roadmap.md
   - ../function-plan.md
   - ../future-plans.md
@@ -237,11 +238,11 @@ Each may be `null`. The texts are free text: the platform holds no list of purpo
 
 | ID | Rule |
 | --- | --- |
-| R20 | **The staff read.** `GET /users/customers/{customerId}/due-diligence` → 200 with the item of §8.1: `holderKind`; `parties`, one entry with `id`, `kind`, `role` and `person` (`firstName`, `middleNames`, `familyName`, `dateOfBirth`, `address` with `lines`, `country`, `countryName`); `relationship` (`purpose`, `sourceOfFunds`, `expectedDeposits`, `expectedActivity`); `missing`; `updatedBy` (`{ id, name }` of the person who last wrote); `updatedAt`; `rowVersion`. It returns the submission in preparation. |
+| R20 | **The staff read.** `GET /users/customers/{customerId}/due-diligence` → 200 with the item of §8.1: `holderKind`; `parties`, one entry with `id`, `kind`, `role` and `person` (`firstName`, `middleNames`, `familyName`, `dateOfBirth`, `address` with `lines`, `country`, `countryName`); `relationship` (`purpose`, `sourceOfFunds`, `expectedDeposits`, `expectedActivity`); `missing`; `updatedBy` (`{ id, name }` of the person who last wrote); `updatedAt`; `rowVersion`. It returns the submission in preparation. Each party entry also gets `unverified`: which of `Name` and `DateOfBirth` no verification in force covers ([due-diligence-evidence.md](due-diligence-evidence.md) R28, R36; accepted 2026-12-13, landed 2026-12-14). The write does not take the field. |
 | R21 | **No record.** For a Customer with no record the staff read returns 200 with `holderKind` `null`, `parties` empty, a `relationship` whose four fields are `null`, all four names in `missing`, and `null` for `updatedBy`, `updatedAt` and `rowVersion`. It is not a 404: 404 means that the caller cannot see the Customer (R1). |
 | R22 | **The write.** `PUT /users/customers/{customerId}/due-diligence` → 204. The body is the whole document: `holderKind` (R5), `parties`, `relationship` and `rowVersion`. `parties` has exactly one entry, with `role` `Customer` and a `person` object with the fields of §4.3; anything else → 400 `errors.Parties`, `Parties must hold the customer and nothing else.` An entry may carry the `id` the read returned; an `id` that is not the stored one → 400 `errors.Parties`. `relationship` is an object with the four fields of §4.4. A field that is left out is read as `null`, so a write replaces everything: what the body does not carry is cleared. The first write creates the record, its submission number 1 and its Customer party; a later write replaces the content of the submission in preparation. A body with `tenantId`, `customerId`, `kind`, `missing` or any field this rule does not name → 400. |
-| R23 | **Row version.** `rowVersion` is required on the write: the value the read returned, and `null` while the Customer has no record. A stale value, `null` when a record exists, and a value when none exists → 409 `stale_row_version`. The token is that of the record: every write changes it, whichever table the change falls in. |
-| R24 | **The Customer's own read.** `GET /users/me/due-diligence` → 200 for a caller who is a Customer: `holderKind`; `parties`, one entry with `kind`, `role` and `person`; `missing`; `updatedAt`. It has no `relationship`, no `updatedBy`, no party `id` and no `rowVersion`: the texts of §4.4 are written by the firm and may hold what the firm thinks, and a Customer sees none of that (roadmap P8, Q13). A Customer with no record gets the empty form of R21 with the same fields left out. A caller of any other role → 404, as on `GET /users/me/tax-profile` (interest-run R5). |
+| R23 | **Row version.** `rowVersion` is required on the write: the value the read returned, and `null` while the Customer has no record. A stale value, `null` when a record exists, and a value when none exists → 409 `stale_row_version`. The token is that of the record: every write of this spec changes it, whichever table the change falls in. A write of the evidence of identity does not change it; a verification names it, so that it is of the particulars the person read ([due-diligence-evidence.md](due-diligence-evidence.md) R23; accepted 2026-12-13, landed 2026-12-14). |
+| R24 | **The Customer's own read.** `GET /users/me/due-diligence` → 200 for a caller who is a Customer: `holderKind`; `parties`, one entry with `kind`, `role` and `person`; `missing`; `updatedAt`. It has no `relationship`, no `updatedBy`, no party `id` and no `rowVersion`: the texts of §4.4 are written by the firm and may hold what the firm thinks, and a Customer sees none of that (roadmap P8, Q13). A Customer with no record gets the empty form of R21 with the same fields left out. A caller of any other role → 404, as on `GET /users/me/tax-profile` (interest-run R5). The party entry also gets `unverified` and `documents`, the type and the time of each identity document of the party, and nothing else of the evidence ([due-diligence-evidence.md](due-diligence-evidence.md) R35; accepted 2026-12-13, landed 2026-12-14). |
 | R25 | **No list.** No route lists records, and `GET /users/customers` gains no field and no filter. Which Customers have no record or an incomplete one is asked by KY3 and KY4. |
 
 ### 4.7 What stays, and what never leaves
@@ -249,7 +250,7 @@ Each may be `null`. The texts are free text: the platform holds no list of purpo
 | ID | Rule |
 | --- | --- |
 | R26 | **The name of a Customer does not change.** `Users.Name` stays the name the portals, the lists and the reports show, and stays 1 to 200 characters in one field (customers R3). A write to a record does not read or change it, and renaming a Customer does not change the record. The Customer item of customers §8.1 gains no field. |
-| R27 | **Nowhere else.** The particulars and the relationship are returned by the three routes of this spec and by nothing else: no list, no report, no export, no other item. No domain event and no outbox event is raised by a write, so nothing carries them to another process. |
+| R27 | **Nowhere else.** The particulars and the relationship are returned by the three routes of this spec and by nothing else: no list, no report, no export, no other item. No domain event and no outbox event is raised by a write, so nothing carries them to another process. One more response holds a name and a date of birth: the evidence read returns, in a verification, the ones that verification kept, to the callers of the staff read ([due-diligence-evidence.md](due-diligence-evidence.md) R31; accepted 2026-12-13, landed 2026-12-14). |
 | R28 | **Not in a log.** No log line, validation message or problem detail carries a value of §4.3 or §4.4. A validation message names the field and the rule, never the value that was sent. The request log names the command, the caller and the Customer, and none of the values of the body (§11, "Found while writing", says why this needs care). A test proves it for a write that succeeds and for one that fails. |
 | R29 | **No event.** A write raises no domain event. No job runs for a record. |
 | R30 | **Who and when.** A record keeps who last wrote it and when (`updatedBy`, `updatedAt`). What a write replaced is not kept: the submission is in preparation, and what was approved is what must be kept as it was (roadmap P4), which starts in KY3. |
@@ -395,7 +396,8 @@ The staff item, `GET /users/customers/{customerId}/due-diligence`, after that wr
           "country": "NZ",
           "countryName": "New Zealand"
         }
-      }
+      },
+      "unverified": ["Name", "DateOfBirth"]
     }
   ],
   "relationship": {
@@ -432,7 +434,9 @@ The Customer's own item, `GET /users/me/due-diligence`:
           "country": "NZ",
           "countryName": "New Zealand"
         }
-      }
+      },
+      "unverified": ["Name", "DateOfBirth"],
+      "documents": []
     }
   ],
   "missing": [],
@@ -441,6 +445,8 @@ The Customer's own item, `GET /users/me/due-diligence`:
 ```
 
 With no record: `"holderKind": null`, `"parties": []`, all four names in `missing`, `"updatedAt": null`.
+
+`unverified` on the party entry of both items, and `documents` on the party entry of the Customer's own, are the fields of [due-diligence-evidence.md](due-diligence-evidence.md) (R35, R36; landed 2026-12-14). The blocks above show a record with no verification and no document; that spec's §8.1 shows them after a verification.
 
 ### 8.2 Errors
 
@@ -592,7 +598,6 @@ Five glossary terms are new, in [glossary.md](../glossary.md): **Due diligence r
 
 Still open, not this slice:
 
-- Evidence of identity and the store of documents (KY2)
 - The status, the decision, the risk rating and the gate (KY3)
 - The pages (KY4)
 - Companies, trusts and further parties (KY8)
@@ -640,3 +645,14 @@ Each doc was changed in place when this spec was accepted (2026-12-12), except t
 | Write (R2, R3, R5, R9 to R11, R14 to R17, R22, R23, R26, R30) | `SaveCustomerDueDiligence.cs`; `DueDiligenceRecords.cs` | unit `tests/Application.UnitTests/DueDiligence/SaveCustomerDueDiligenceValidatorTests.cs`; functional `SaveCustomerDueDiligenceTests.cs` |
 | The Customer's own read (R24) | `GetMyDueDiligence.cs`; `src/Web/Endpoints/Users.cs` | functional `GetMyDueDiligenceTests.cs` |
 | Nothing in a log, an event or another item (R27, R28) | `SaveCustomerDueDiligence.cs` (`ToString()`) | functional `DueDiligencePrivacyTests.cs`; `tests/Application.FunctionalTests/Infrastructure/CapturedWebApiLogs.cs` |
+
+---
+
+## 14. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/due-diligence-records.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-14 | [due-diligence-evidence.md](due-diligence-evidence.md) | That spec landed: R20, R23, R24 and R27 say so. §8.1: the two items show `unverified` and `documents`. "Still open": KY2 leaves it. No rule changed |
+| 2026-12-13 | [due-diligence-evidence.md](due-diligence-evidence.md) | R20, R24: `unverified` on a party entry, and `documents` on the Customer's own. R23: a write of the evidence does not change the row version. R27: the evidence read returns the name and the date of birth a verification kept. §8.1: a note on the new fields. Accepted, not landed |

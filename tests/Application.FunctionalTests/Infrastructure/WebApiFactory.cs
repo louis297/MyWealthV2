@@ -23,6 +23,7 @@ using MyWealthV2.Application.MarketData;
 using MyWealthV2.Domain.MarketData;
 using MyWealthV2.Application.FunctionalTests.Portfolios;
 using MyWealthV2.Application.FunctionalTests.Reports;
+using MyWealthV2.Application.DueDiligence;
 
 namespace MyWealthV2.Application.FunctionalTests.Infrastructure;
 
@@ -33,10 +34,17 @@ public class WebApiFactory(
     string environment = "Development",
     IReadOnlyDictionary<string, string>? settings = null) : WebApplicationFactory<WebHost::Program>
 {
+    /// <summary>Due-diligence-evidence §10: the document store of this host, a temporary folder of its own, with the
+    /// upload on. A test that needs other values passes them in <c>settings</c>.</summary>
+    public string DocumentStoreRoot { get; } =
+        Directory.CreateTempSubdirectory("mywealth-identity-documents-functional-").FullName;
+
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting($"ConnectionStrings:{MyWealthV2.Shared.Services.Database}", connectionString);
         builder.UseSetting("Reports:StorageRoot", ReportStoragePaths.Root);
+        builder.UseSetting(IdentityDocumentStorageOptions.UploadEnabledKey, "true");
+        builder.UseSetting(IdentityDocumentStorageOptions.StorageRootKey, DocumentStoreRoot);
         builder.UseEnvironment(environment);
         foreach (var (key, value) in settings ?? new Dictionary<string, string>())
         {
@@ -114,6 +122,26 @@ public class WebApiFactory(
                     new JwtBearerBackchannelPostConfigure(authority, handler));
             }
         });
+    }
+
+    public override async ValueTask DisposeAsync()
+    {
+        await base.DisposeAsync();
+        DeleteDocumentStore();
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        base.Dispose(disposing);
+        DeleteDocumentStore();
+    }
+
+    private void DeleteDocumentStore()
+    {
+        if (Directory.Exists(DocumentStoreRoot))
+        {
+            Directory.Delete(DocumentStoreRoot, recursive: true);
+        }
     }
 }
 

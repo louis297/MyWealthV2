@@ -3,7 +3,7 @@ title: Architecture
 status: draft
 language: en
 created: 2026-09-11
-updated: 2026-12-09
+updated: 2026-12-14
 related:
   - README.md
   - glossary.md
@@ -253,6 +253,7 @@ identity-auth scripts: SchemaVersions, Identity user tables, OpenIddict tables, 
 | Errors | Rule / validation 400; unauthenticated or cannot complete login 401; policy 403; invisible / cross-tenant 404; concurrency 409 | `webapi` |
 | Observability | Aspire / OpenTelemetry defaults | ServiceDefaults |
 | CORS | No portal CORS on `webapi` (`5e85e9c`). BFF does not add credentialed CORS. Scalar stays on the `webapi` origin | `webapi` |
+| Files | Two file stores, each behind a port and under a root of its own: reports (`IReportFileStore`; `worker` writes, `webapi` reads) and copies of identity documents (`IIdentityDocumentStore`; `webapi` only; accepted 2026-12-13, landed 2026-12-14). A key is made of ids and names no person. No byte of a file, no file name and no document number goes to a log | [features/reports.md](features/reports.md) §6.3, [features/due-diligence-evidence.md](features/due-diligence-evidence.md) §7.1 |
 | Ports | See §6 | Defined in Application, implemented in Infrastructure |
 
 Tenant resolution: login requires tenantCode except for SystemAdmin. The JWT carries tenant PublicId and `tenantCode` (empty for SystemAdmin). An EF global query filter on tenant-scoped entities acts as a safety net. The filter is engaged only after a tenant id is known (`ITenantIdAccessor` on the `DbContext`). Until then it matches every row, so login lookup, the current-user load, schema tests, and seeders keep working. A tenant-code login and a MediatR request engage it before the user or handler query. The report job and the disabled-tenant token revoke engage it from the row they just loaded. SystemAdmin has no tenant, so the filter stays disengaged and the handler predicate remains the control. `IgnoreQueryFilters()` is the escape hatch for a query that must cross tenants while the filter is engaged. Request handling must **not** trust only the filter. Repositories / handlers tighten to the current tenant again (dual check). Isolation tests are a CI gate.
@@ -283,6 +284,7 @@ Password change, disable, and logout revoke that subject’s OpenIddict tokens. 
 | `ICustodianTransfers` | Custodial roadmap step 14 (in-kind-transfers) | The custodian's outgoing port ([ADR 0021](adr/0021-outside-parties-behind-ports.md) rules 12–14). `SendAsync(request)` sends one in-kind transfer instruction with the transfer's PublicId as the instruction id → `Accepted(custodianTransferId)`, `Rejected(reason)` or a failure kind. Adapter `SimulatorCustodianTransfers`. |
 | `ICustodianElections` | Custodial roadmap step 15 (dividends) | The custodian's port for reinvestment elections ([ADR 0021](adr/0021-outside-parties-behind-ports.md) rules 12–14). `SubmitAsync` sends how many shares of a safekeeping account take part in a dividend's reinvestment plan, keyed by the corporate action's PublicId; the answer is `Accepted`, `Rejected` with a reason, or a failure. One adapter, `SimulatorCustodianElections`, on `worker` only ([features/dividends.md](features/dividends.md)) |
 | `IFxRate` | Phase 3 fx-rates | `GetRate(from, to, asOf?)`. Same currency = 1. Missing pair → `FxRateNotFoundException`. `ListRatesAsync` lists the stored rows of one directed pair, newest first ([features/market-data-history.md](features/market-data-history.md)). Implemented against local `FxRates` table (Frankfurter hourly job, and the daily `fx-rate-history-sync`). See [features/fx-rates.md](features/fx-rates.md). |
+| `IIdentityDocumentStore` | KYC roadmap KY2 (due-diligence-evidence), accepted 2026-12-13, landed 2026-12-14 | The store of the copies of identity documents: `SaveAsync`, `OpenReadAsync` and `DeleteIfExistsAsync` by a key `{tenantPublicId}/{filePublicId}`. A port to the platform's own disk, not to an outside party, so ADR 0021 does not apply. One adapter, `IdentityDocumentFileStore`, on the folder `DueDiligence:Documents:StorageRoot`, registered on `webapi` only. It shares nothing with `IReportFileStore`, the port of the report files ([features/reports.md](features/reports.md) §6.3), which this table did not list. See [features/due-diligence-evidence.md](features/due-diligence-evidence.md) §7.1 |
 
 Do not add a port whose surface is still open. Do add a port (or value object) when later use is certain and omitting it would force a Phase-1 redesign (`Money`, `ICurrencyCatalog`, no-op `IEmailSender`).
 
@@ -443,3 +445,5 @@ Locked conclusions follow function-plan §0 and these ADRs. The `docs/adr/` fold
 | 2026-12-08 | §9: one folder per report under `src/Application/Reports`, with group folders only for shared code. No port, job or queue. |
 | 2026-12-08 | [features/report-batches.md](features/report-batches.md) accepted. §9: the batch side of a report, and one `worker` job per report batch on the queue `reports`. No port to an outside party, no queue, no setting. Not landed. |
 | 2026-12-09 | [features/trade-confirmation.md](features/trade-confirmation.md) accepted. §9: the event side of a report and the handlers of its domain events in the report's folder. §10: the outbox job makes report executions from the events of an order fill. No port, job, queue or setting. Not landed. |
+| 2026-12-13 | [features/due-diligence-evidence.md](features/due-diligence-evidence.md) accepted, not landed. §5: a row on the two file stores. §6: `IIdentityDocumentStore`, the store of the copies of identity documents, not an outside party port; the row also names `IReportFileStore`. No job, queue or host. |
+| 2026-12-14 | [features/due-diligence-evidence.md](features/due-diligence-evidence.md) landed. §5, §6: the document store says so. `AddIdentityDocumentStore` registers it on `webapi` only, and `webapi` checks its three settings before it listens. No rule changed |

@@ -62,6 +62,10 @@ services:
       ConnectionStrings__MyWealthDbV2: *connection-string
       Identity__Authority: https://id.${DOMAIN:?}
       Reports__StorageRoot: /reports
+      # Copies of identity documents (docs/features/due-diligence-evidence.md R18, §9.1): webapi only. Empty means off; the
+      # showcase leaves it empty, so it holds no file.
+      DueDiligence__Documents__UploadEnabled: ${DUE_DILIGENCE_UPLOAD_ENABLED:-false}
+      DueDiligence__Documents__StorageRoot: /due-diligence-documents
       # Bank connection `simulator` (docs/features/deposit-matching.md R1): webapi knows only its name and adapter.
       BankConnections__simulator__Adapter: Simulator
       # Broker connection `simulator` (docs/features/orders.md R2): webapi knows only its name and adapter, and the
@@ -90,6 +94,7 @@ services:
       LUCKYPENNY_LICENSE_KEY: ${LUCKYPENNY_LICENSE_KEY:-}
     volumes:
       - ./data/reports:/reports
+      - ./data/due-diligence-documents:/due-diligence-documents
     depends_on:
       sql:
         condition: service_healthy

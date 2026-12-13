@@ -1,0 +1,75 @@
+using Microsoft.Extensions.Options;
+using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.Entities;
+
+namespace MyWealthV2.Application.DueDiligence;
+
+/// <summary>Due-diligence-evidence R1, R28, R30, R31: <c>GET /users/customers/{customerId}/due-diligence/evidence</c>.
+/// Not recorded: it holds no full number and no copy.</summary>
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+public record GetCustomerEvidenceQuery(Guid CustomerId) : IRequest<CustomerEvidenceDto>;
+
+public class GetCustomerEvidenceQueryHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider,
+    IOptions<IdentityDocumentStorageOptions> storage)
+    : IRequestHandler<GetCustomerEvidenceQuery, CustomerEvidenceDto>
+{
+    public async Task<CustomerEvidenceDto> Handle(GetCustomerEvidenceQuery request, CancellationToken cancellationToken)
+    {
+        var customer = await DueDiligenceReader.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var upload = new EvidenceUploadDto(
+            storage.Value.UploadEnabled, storage.Value.MaxFileBytes, IdentityDocumentFile.ContentTypes);
+        var record = await DueDiligenceReader.RecordAsync(db, customer.Id, tracked: false, cancellationToken);
+        if (record is null)
+        {
+            return new CustomerEvidenceDto([], upload);
+        }
+
+        var partyIds = record.Parties.Select(party => party.Id).ToList();
+        var documents = await db.IdentityDocuments.AsNoTracking()
+            .Include(row => row.Files)
+            .Where(row => partyIds.Contains(row.PartyId) && row.RemovedAt == null)
+            .OrderBy(row => row.RecordedAt).ThenBy(row => row.Id)
+            .ToListAsync(cancellationToken);
+        var verifications = await EvidenceReader.VerificationsAsync(db, partyIds, cancellationToken);
+        var documentIds = await db.IdentityDocuments.AsNoTracking()
+            .Where(row => partyIds.Contains(row.PartyId))
+            .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
+        var inEvidence = verifications.SelectMany(row => row.Documents).Select(row => row.DocumentId).ToHashSet();
+        var people = await EvidenceReader.PeopleAsync(
+            db,
+            documents.SelectMany(EvidenceReader.PeopleOf).Concat(verifications.SelectMany(EvidenceReader.PeopleOf)),
+            cancellationToken);
+        var today = EvidenceReader.Today(timeProvider);
+        var submission = record.InPreparation;
+        var sameNumber = await EvidenceReader.SameNumberAsync(db, currentUser, customer, documents, cancellationToken);
+
+        return new CustomerEvidenceDto(
+            record.Parties
+                .Select(party => new EvidencePartyDto(
+                    party.PublicId,
+                    party.Kind.ToString(),
+                    party.Role.ToString(),
+                    EvidenceReader.Unverified(party, submission, verifications),
+                    documents
+                        .Where(document => document.PartyId == party.Id)
+                        .Select(document => EvidenceReader.Document(
+                            document,
+                            fullNumber: false,
+                            inEvidence.Contains(document.Id),
+                            sameNumber.GetValueOrDefault(document.Id, SameNumberDto.None),
+                            people,
+                            today))
+                        .ToList(),
+                    verifications
+                        .Where(verification => verification.PartyId == party.Id)
+                        .Select(verification => EvidenceReader.Verification(
+                            verification, submission.ParticularsOf(party), documentIds, people))
+                        .ToList()))
+                .ToList(),
+            upload);
+    }
+}

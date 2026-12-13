@@ -155,6 +155,17 @@ public static class DependencyInjection
     /// Reads the history floor date and <c>Eodhd:HistoryDays</c> (market-data-history R1, R3) and registers them.
     /// Throws on a bad value, so call it before <c>Build()</c>.
     /// </summary>
+    /// <summary>
+    /// Due-diligence-evidence §7.1, R18: the document store and its three settings, on <c>webapi</c> only. No other host
+    /// reads or writes a copy of an identity document.
+    /// </summary>
+    public static void AddIdentityDocumentStore(this IHostApplicationBuilder builder)
+    {
+        builder.Services.Configure<MyWealthV2.Application.DueDiligence.IdentityDocumentStorageOptions>(
+            builder.Configuration.GetSection(MyWealthV2.Application.DueDiligence.IdentityDocumentStorageOptions.SectionName));
+        builder.Services.AddSingleton<IIdentityDocumentStore, MyWealthV2.Infrastructure.DueDiligence.IdentityDocumentFileStore>();
+    }
+
     public static void AddMarketDataHistory(this IHostApplicationBuilder builder)
     {
         var today = DateOnly.FromDateTime(TimeProvider.System.GetUtcNow().UtcDateTime);

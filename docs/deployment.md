@@ -3,7 +3,7 @@ title: Deployment
 status: accepted
 language: en
 created: 2026-11-11
-updated: 2026-12-10
+updated: 2026-12-14
 related:
   - README.md
   - smoke-test.md
@@ -35,7 +35,7 @@ The owner keeps a private operator runbook with the exact shell commands. It fol
 
 GitHub Actions builds one container image per .NET host and pushes it to GHCR. It then copies the `deploy/` folder to the VPS over SSH and runs `deploy.sh`, which pulls the images and starts them with `docker compose`. A reverse proxy (Caddy) is the only public entry. It terminates TLS, rate-limits hosted login, and forwards to the hosts on an internal Docker network. SQL Server runs in the same compose project. After each deploy, a post-deploy smoke test signs in to both portals as the smoke tenant's accounts. A failed smoke test rolls back the image tag and fails the deploy.
 
-There is no scheduled database backup. Every piece of state can be rebuilt from an empty VPS (§12). The one backup the operator takes is the one before the rich seed (§7, §12 step 15).
+There is no scheduled database backup. Every piece of state can be rebuilt from an empty VPS (§12), except the copies of identity documents on a host that takes them (§7); the showcase takes none. The one backup the operator takes is the one before the rich seed (§7, §12 step 15).
 
 Every .NET host sends traces, metrics and logs over OTLP to a standalone Aspire Dashboard in the same compose project. The owner opens it through an SSH tunnel (§5.1).
 
@@ -146,7 +146,7 @@ The table lists the keys the compose file sets. Keys marked † are introduced b
 
 | Host | Keys |
 | --- | --- |
-| `webapi` | `ConnectionStrings__MyWealthDbV2`, `Identity__Authority`, `Reports__StorageRoot`, `Bootstrap__SystemAdmin__Email` ‡, `Bootstrap__SystemAdmin__Password` ‡, `RichSeed__Password`, `LUCKYPENNY_LICENSE_KEY` |
+| `webapi` | `ConnectionStrings__MyWealthDbV2`, `Identity__Authority`, `Reports__StorageRoot`, `DueDiligence__Documents__UploadEnabled`, `DueDiligence__Documents__StorageRoot`, `Bootstrap__SystemAdmin__Email` ‡, `Bootstrap__SystemAdmin__Password` ‡, `RichSeed__Password`, `LUCKYPENNY_LICENSE_KEY` |
 | `identity` | `ConnectionStrings__MyWealthDbV2`, `Identity__AdviserPortalClientSecret`, `Identity__CustomerPortalClientSecret`, `Identity__BackOfficeClientSecret`, `Identity__PortalOrigins__0`, `Identity__CustomerPortalOrigins__0`, `Identity__BackOfficeOrigin`, `Identity__Issuer` †, `Identity__SigningCertificatePath` †, `Identity__EncryptionCertificatePath` †, `Identity__CertificatePassword` †, `DataProtection__KeysPath` †, `ForwardedHeaders__KnownNetworks__0` † |
 | `bff-adviser-portal` | `Authentication__Authority`, `Authentication__ClientSecret`, `Authentication__PublicOrigin`, `Api__BaseAddress`, `DataProtection__KeysPath` †, `ForwardedHeaders__KnownNetworks__0` † |
 | `bff-customer-portal` | same keys as `bff-adviser-portal`, with its own secret and origin |
@@ -168,6 +168,8 @@ Custodian connection `simulator` ([features/in-kind-transfers.md](features/in-ki
 
 Rich seed ([features/rich-seed-outside-development.md](features/rich-seed-outside-development.md) R2, §8.1, landed 2026-12-04): `compose.yml` gives `webapi` `RichSeed__Password` from `RICH_SEED_PASSWORD` (empty by default). Only `webapi --seed-rich` reads it: every person that command creates gets it as their password. A normal start of `webapi` ignores it. `simulator --seed-rich` needs no key; it checks that the simulator has the standing accounts `SIM-DEMO-USD`, `SIM-DEMO-NZD`, `SIM-DEMO-CUSTODY-USD`, `SIM-DEMO-CUSTODY-NZD` and the instruments `ACME.SIM`, `KIWI.SIM`, so a `.env` that renames a standing account cannot run the rich seed. A later run of `webapi --seed-rich` on the seeded database is a top-up run ([features/market-data-on-demand.md](features/market-data-on-demand.md) R1, landed 2026-12-07): it continues the prices and rates the seed invented through that day and reads no `RICH_SEED_PASSWORD`.
 
+Document store ([features/due-diligence-evidence.md](features/due-diligence-evidence.md) R18, §9.1, landed 2026-12-14): `compose.yml` gives `webapi` `DueDiligence__Documents__UploadEnabled` from `DUE_DILIGENCE_UPLOAD_ENABLED` (empty: `false`) and `DueDiligence__Documents__StorageRoot=/due-diligence-documents`, with `data/due-diligence-documents/` mounted there. `DueDiligence__Documents__MaxFileBytes` is not set, so a copy is at most 10 MiB. `worker` and `simulator` get none of it. The showcase leaves `DUE_DILIGENCE_UPLOAD_ENABLED` empty: an upload answers 409 `document_upload_off`, and every other route of the evidence works. With the upload on and no folder, `webapi` stops at start-up and names the key.
+
 Market data sync command ([features/market-data-on-demand.md](features/market-data-on-demand.md) R9–R14, §8.1, landed 2026-12-07): `docker compose run --rm worker --sync-market-data` runs the code of `fx-rate-sync`, `fx-rate-history-sync` and `instrument-price-sync` once, with the configuration of `worker`, and exits. It needs no new key or setting. It does not listen and starts no Hangfire server. Its last line is `Market data sync: rates current for {n} of {m} directed pairs; prices current for {p} of {q} symbols; no current price: {symbols}`; it exits 1 when a rate part failed or no symbol is current. On the free plan of EODHD it spends 18 of the 20 calls of a day, so the scheduled price run of that day is refused after two symbols. Do not start it at the full hour or between 11:30 and 12:15 UTC. Nothing runs it automatically.
 
 - `Api__BaseAddress` is `http://webapi:8080`. Traffic between containers on the internal network is plain HTTP.
@@ -175,6 +177,7 @@ Market data sync command ([features/market-data-on-demand.md](features/market-da
 - `ForwardedHeaders__KnownNetworks__0` is `172.30.0.0/24` (§3).
 - `DataProtection__KeysPath` is `/keys`. Each host mounts its own folder there (§7).
 - `webapi` and `worker` share the `reports` folder, mounted at the same `Reports__StorageRoot`.
+- Only `webapi` mounts `due-diligence-documents`. It is not under the reports folder, and no other host can read it.
 - `LUCKYPENNY_LICENSE_KEY` is read by MediatR and AutoMapper themselves, not by our configuration. Only `webapi` registers them. When it is empty they log a license warning on start and keep working.
 - Every .NET host also gets `OTEL_EXPORTER_OTLP_ENDPOINT` = `http://aspire-dashboard:18889` and `OTEL_SERVICE_NAME` = its container name from §3 (§5.1).
 
@@ -245,6 +248,7 @@ Everything lives under `/opt/mywealth` on the VPS, owned by the deploy user, exc
 | --- | --- | --- | --- |
 | `sql-data` | Named volume | `MyWealthDbV2` and `MyWealthSimulatorDb` | Rebuild (§12). Smoke data is recreated. The simulator starts a new world |
 | `data/reports/` | Bind mount | Generated report files | Reports re-run on schedule or on request |
+| `data/due-diligence-documents/` | Bind mount, `webapi` only | Copies of identity documents, one folder per Tenant, files named by ids ([features/due-diligence-evidence.md](features/due-diligence-evidence.md) §7.1). Empty while `DUE_DILIGENCE_UPLOAD_ENABLED` is not `true` | Cannot be rebuilt: a copy has no source. The records of the documents and the verifications stay in the database, and each lost copy answers 409 `document_copy_unavailable` |
 | `data/dataprotection/<host>/` | Bind mount, one folder per host | ASP.NET Core Data Protection key ring of that host | Everyone signs in again |
 | `certs/` | Bind mount, read-only | OpenIddict PFX files | Generate new ones; tokens issued earlier stop validating; everyone signs in again |
 | `caddy-data`, `caddy-config` | Named volumes | TLS certificates from the ACME issuer, Caddy state | Caddy requests new ones |
@@ -252,10 +256,10 @@ Everything lives under `/opt/mywealth` on the VPS, owned by the deploy user, exc
 The `aspire-dashboard` container has no volume. Its telemetry is not state (§5.1).
 
 - The `<host>` folders are `identity`, `bff-adviser-portal`, `bff-customer-portal`, `back-office` and `simulator`. Each host mounts only its own folder at `/keys`, so no host can read another host's keys.
-- The .NET hosts run as UID 1654. `data/reports/`, every `data/dataprotection/<host>/` and `certs/` must belong to UID 1654, or the host fails on first read or write.
+- The .NET hosts run as UID 1654. `data/reports/`, `data/due-diligence-documents/`, every `data/dataprotection/<host>/` and `certs/` must belong to UID 1654, or the host fails on first read or write.
 - SQL Server runs as UID 10001. Docker sets the ownership of a new named volume, so `sql-data` needs no `chown`.
 
-No scheduled backup is taken. A weekly `BACKUP DATABASE` to the VPS disk is a cheap later option, not part of this doc.
+No scheduled backup is taken. A weekly `BACKUP DATABASE` to the VPS disk is a cheap later option, not part of this doc. A host that takes copies of identity documents needs a backup of `data/due-diligence-documents/` with the database (§14); the showcase takes none.
 
 The one backup the operator takes is before the rich seed (§12 step 15, [features/rich-seed-outside-development.md](features/rich-seed-outside-development.md) R20): a `BACKUP DATABASE` of both `MyWealthDbV2` and `MyWealthSimulatorDb`, copied off the `sql-data` volume. The rich seed writes through many commands, each in its own transaction, so a run that fails after its checks can leave part of its data. Restoring both backups is the only way back, and the only way to remove the rich seed later; it also removes everything written since the backup.
 
@@ -323,6 +327,7 @@ Known gaps, accepted for the showcase. Each is recorded in [known-issues/](known
 
 - Anyone who knows a tenantCode and an email can keep that account locked, and the smoke accounts are listed in [smoke-test.md](smoke-test.md). A locked smoke account fails the post-deploy smoke test and rolls back the deploy ([known-issues/hosted-login-lockout.md](known-issues/hosted-login-lockout.md)).
 - A refresh grant does not re-check user status or the tenant flag. Revocation after disable or password change waits for the outbox ([identity-auth.md](features/identity-auth.md) §4.5). A dead-lettered event leaves a refresh token valid for up to 14 days, but after a disable `webapi` refuses every access token it mints: the current-user load re-checks person and tenant status on each request ([known-issues/refresh-grant-skips-status-check.md](known-issues/refresh-grant-skips-status-check.md)).
+- The copies of identity documents in `data/due-diligence-documents/` and the document numbers in the database are not encrypted by the application ([features/due-diligence-evidence.md](features/due-diligence-evidence.md) point 13). Anyone with root or `docker` access on the VPS, or a copy of the database, can read them. The showcase takes no copy, and nothing stops a signed-in person from typing a real number, as for any particular.
 - Data Protection keys are stored unencrypted at rest in `data/dataprotection/`. Anyone with root or `docker` access on the VPS can read them, which already gives full control of the hosts ([known-issues/dataprotection-keys-unencrypted.md](known-issues/dataprotection-keys-unencrypted.md)).
 
 ---
@@ -334,7 +339,7 @@ The operator runbook holds the commands. This list is the order and the outcome 
 1. Install the OS updates, create the deploy user with key-only SSH, turn off password login, configure the firewall (§11) and 2 GB of swap.
 2. Install Docker Engine 28 or later from Docker's own package repository, with the compose plugin (§11). Add the deploy user to the `docker` group. Cap container logs (`json-file`, 20 MB × 5).
 3. Point the five hostnames at the VPS (`sim.<domain>` included). Wait until all five resolve before Caddy starts; failed ACME validations count against the issuer's rate limit.
-4. Create `/opt/mywealth` with `certs/`, `data/reports/` and one `data/dataprotection/<host>/` per host, `simulator` included (§7). Give `certs/` and `data/` to UID 1654.
+4. Create `/opt/mywealth` with `certs/`, `data/reports/`, `data/due-diligence-documents/` and one `data/dataprotection/<host>/` per host, `simulator` included (§7). Give `certs/` and `data/` to UID 1654.
 5. Create `.env` from `deploy/.env.example` (§6). Keep a copy in the owner's password manager.
 6. Generate the OpenIddict certificates into `certs/` (§6).
 7. `docker login ghcr.io` with the read token.
@@ -375,4 +380,6 @@ Suggested build order: 1, 3, 2, 5 (all in host start-up, mostly ServiceDefaults)
 
 ## 14. Open decisions
 
-None. The domain name was the last one. It is chosen and kept out of this doc (§3). The compose file and the Caddyfile take it from `DOMAIN` in `.env`.
+None for the showcase. The domain name was the last one. It is chosen and kept out of this doc (§3). The compose file and the Caddyfile take it from `DOMAIN` in `.env`.
+
+Before a real firm uses the platform, and before `DUE_DILIGENCE_UPLOAD_ENABLED` is `true` on any host: how the copies of identity documents and the document numbers are encrypted at rest (by the volume or by the application), and a backup of `data/due-diligence-documents/` taken with the database ([features/due-diligence-evidence.md](features/due-diligence-evidence.md) point 13, [roadmaps/kyc-roadmap.md](roadmaps/kyc-roadmap.md) Q7).

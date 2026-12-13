@@ -9,7 +9,8 @@ namespace MyWealthV2.Web.Infrastructure;
 /// Converts well-known application exceptions into RFC 9110-compliant <see cref="ProblemDetails"/> responses,
 /// mapping <see cref="ValidationException"/> → 400, <see cref="NotFoundException"/> → 404,
 /// <see cref="UnauthorizedAccessException"/> → 401, <see cref="ForbiddenAccessException"/> → 403, and every
-/// <see cref="ProblemException"/> → 400 or 409 with its problem code (api-design §4.2), and a request body that
+/// <see cref="ProblemException"/> → 400 or 409 with its problem code (api-design §4.2), an upload of another
+/// content type → 415 and one that is too long → 413 (due-diligence-evidence R16), and a request body that
 /// cannot be read → 400 (an instant without an offset → <c>errors.&lt;Field&gt;</c>, fixes/utc-instants.md).
 /// Unrecognised exceptions are not handled and fall through to the default middleware.
 /// </summary>
@@ -44,6 +45,18 @@ public class ProblemDetailsExceptionHandler : IExceptionHandler
                 Type = "https://tools.ietf.org/html/rfc9110#section-15.5.4"
             }),
             ProblemException problem => (StatusOf(problem.Kind), CodedProblem(problem)),
+            UnsupportedMediaTypeException => (StatusCodes.Status415UnsupportedMediaType, new ProblemDetails
+            {
+                Status = StatusCodes.Status415UnsupportedMediaType,
+                Title = "Unsupported Media Type",
+                Type = "https://tools.ietf.org/html/rfc9110#section-15.5.16"
+            }),
+            PayloadTooLargeException => (StatusCodes.Status413PayloadTooLarge, new ProblemDetails
+            {
+                Status = StatusCodes.Status413PayloadTooLarge,
+                Title = "Content Too Large",
+                Type = "https://tools.ietf.org/html/rfc9110#section-15.5.14"
+            }),
             BadHttpRequestException { InnerException: InstantFormatException instant } =>
                 (StatusCodes.Status400BadRequest, new ValidationProblemDetails(new Dictionary<string, string[]>
                 {

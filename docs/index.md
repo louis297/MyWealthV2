@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2026-12-12
+updated: 2026-12-14
 ---
 
 # Docs index
@@ -14,22 +14,29 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-14 | [API design](api-design.md) | accepted | . |
+| 2026-12-14 | [Architecture](architecture.md) | draft | . |
+| 2026-12-14 | [Database design](database-design.md) | draft | . |
+| 2026-12-14 | [Deployment](deployment.md) | accepted | . |
+| 2026-12-14 | [Domain model](domain-model.md) | accepted | . |
+| 2026-12-14 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
+| 2026-12-14 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
+| 2026-12-14 | [Customers](features/customers.md) | accepted | features |
+| 2026-12-14 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
+| 2026-12-14 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
+| 2026-12-14 | [Production hosting](features/production-hosting.md) | accepted | features |
+| 2026-12-14 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-14 | [Reports](features/reports.md) | accepted | features |
+| 2026-12-14 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
+| 2026-12-14 | [Function plan](function-plan.md) | draft | . |
+| 2026-12-14 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-14 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
+| 2026-12-14 | [Documentation](README.md) | draft | . |
+| 2026-12-14 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-12 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
-| 2026-12-12 | [API design](api-design.md) | accepted | . |
-| 2026-12-12 | [Database design](database-design.md) | draft | . |
-| 2026-12-12 | [Domain model](domain-model.md) | accepted | . |
-| 2026-12-12 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
-| 2026-12-12 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
-| 2026-12-12 | [Customers](features/customers.md) | accepted | features |
-| 2026-12-12 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
 | 2026-12-12 | [Interest run](features/interest-run.md) | accepted | features |
-| 2026-12-12 | [Feature Specs](features/README.md) | draft | features |
-| 2026-12-12 | [Function plan](function-plan.md) | draft | . |
-| 2026-12-12 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-12 | [Known issues](known-issues/README.md) | draft | known-issues |
-| 2026-12-12 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
-| 2026-12-12 | [Documentation](README.md) | draft | . |
-| 2026-12-12 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
+| 2026-12-12 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-11 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-11 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
@@ -39,7 +46,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-11 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-11 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
-| 2026-12-11 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-11 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-11 | [Future plans](future-plans.md) | note | . |
 | 2026-12-11 | [Known issue — a fill in another currency stores no FX detail](known-issues/order-fill-no-fx-detail.md) | open | known-issues |
@@ -49,8 +55,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [Known issue — the lists of report executions and schedules page in memory](known-issues/report-lists-page-in-memory.md) | open | known-issues |
 | 2026-12-11 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Performance report roadmap](roadmaps/performance-roadmap.md) | note | roadmaps |
-| 2026-12-11 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
-| 2026-12-10 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-10 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-10 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |
 | 2026-12-10 | [Advisory fee collection](features/advisory-fee-collection.md) | accepted | features |
@@ -64,7 +68,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-10 | [Valuation history](features/valuation-history.md) | accepted | features |
 | 2026-12-10 | [Advisory fee roadmap](roadmaps/advisory-fee-roadmap.md) | note | roadmaps |
 | 2026-12-09 | [Adviser Portal — Page structure](adviser-portal/adviser-portal-page-structure.md) | accepted | adviser-portal |
-| 2026-12-09 | [Architecture](architecture.md) | draft | . |
 | 2026-12-09 | [Customer Portal](customer-portal/customer-portal.md) | accepted | customer-portal |
 | 2026-12-09 | [A held broken trade tried again](features/broken-trade-retry.md) | accepted | features |
 | 2026-12-09 | [Orders and settlement](features/orders.md) | accepted | features |
@@ -87,7 +90,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-07 | [Instruments](features/instruments.md) | accepted | features |
 | 2026-12-07 | [Market data history](features/market-data-history.md) | accepted | features |
 | 2026-12-07 | [Market data on demand](features/market-data-on-demand.md) | accepted | features |
-| 2026-12-07 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-07 | [Cost in NZD and the threshold test](features/tax-cost-threshold.md) | accepted | features |
 | 2026-12-07 | [Known issue — gaps in the Development seed](known-issues/resolved/development-seed-gaps.md) | resolved | known-issues/resolved |
 | 2026-12-07 | [Known issue — two hosts run the schema applicator without a lock](known-issues/resolved/schema-applicator-two-hosts.md) | resolved | known-issues/resolved |
@@ -184,7 +186,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-11-26 | [Advisers](features/advisers.md) | accepted | features |
 | 2026-11-26 | [Client money accounts and deposit references](features/client-money-accounts.md) | accepted | features |
 | 2026-11-26 | [Currencies](features/currencies.md) | accepted | features |
-| 2026-11-26 | [Production hosting](features/production-hosting.md) | accepted | features |
 | 2026-11-26 | [Simulated instruments](features/simulated-instruments.md) | accepted | features |
 | 2026-11-26 | [Simulator](features/simulator.md) | accepted | features |
 | 2026-11-26 | [TenantAdmins](features/tenant-admins.md) | accepted | features |

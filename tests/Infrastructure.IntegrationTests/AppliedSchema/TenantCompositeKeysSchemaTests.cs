@@ -888,8 +888,120 @@ public class TenantCompositeKeysSchemaTests
         ("FK_DueDiligencePersonParticulars_DueDiligenceSubmissions_TenantId_SubmissionId", "DueDiligenceSubmissions",
             DueDiligenceRows() + DueDiligenceParticularsRow(submission: "@{p}_ddsubmission")),
         ("FK_DueDiligencePersonParticulars_DueDiligenceParties_TenantId_PartyId", "DueDiligenceParties",
-            DueDiligenceRows() + DueDiligenceParticularsRow(party: "@{p}_ddparty"))
+            DueDiligenceRows() + DueDiligenceParticularsRow(party: "@{p}_ddparty")),
+        ("FK_DueDiligenceDocuments_DueDiligenceParties_TenantId_PartyId", "DueDiligenceParties",
+            EvidenceRows() + DueDiligenceDocumentRow(party: "@{p}_ddparty")),
+        ("FK_DueDiligenceDocuments_Users_TenantId_RecordedByUserId", "Users",
+            EvidenceRows() + DueDiligenceDocumentRow(recordedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceDocuments_Users_TenantId_RemovedByUserId", "Users",
+            EvidenceRows() + DueDiligenceDocumentRow(removedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceDocumentFiles_DueDiligenceDocuments_TenantId_DocumentId", "DueDiligenceDocuments",
+            EvidenceRows() + DueDiligenceFileRow(document: "@{p}_dddocument")),
+        ("FK_DueDiligenceDocumentFiles_Users_TenantId_UploadedByUserId", "Users",
+            EvidenceRows() + DueDiligenceFileRow(uploadedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceDocumentFiles_Users_TenantId_RemovedByUserId", "Users",
+            EvidenceRows() + DueDiligenceFileRow(removedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceVerifications_DueDiligenceParties_TenantId_PartyId", "DueDiligenceParties",
+            EvidenceRows() + DueDiligenceVerificationRow(party: "@{p}_ddparty", submission: "@{p}_ddsubmission")),
+        ("FK_DueDiligenceVerifications_Users_TenantId_VerifiedByUserId", "Users",
+            EvidenceRows() + DueDiligenceVerificationRow(verifiedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceVerifications_Users_TenantId_WithdrawnByUserId", "Users",
+            EvidenceRows() + DueDiligenceVerificationRow(withdrawnBy: "@{p}_adviser")),
+        ("FK_DueDiligenceVerificationDocuments_DueDiligenceVerifications_TenantId_VerificationId", "DueDiligenceVerifications",
+            EvidenceRows() + DueDiligenceVerificationDocumentRow(verification: "@{p}_ddverification")),
+        ("FK_DueDiligenceVerificationDocuments_DueDiligenceDocuments_TenantId_DocumentId", "DueDiligenceDocuments",
+            EvidenceRows() + DueDiligenceVerificationDocumentRow(document: "@{p}_dddocument")),
+        ("FK_DueDiligenceDocumentReads_DueDiligenceDocuments_TenantId_DocumentId", "DueDiligenceDocuments",
+            EvidenceRows() + DueDiligenceDocumentReadRow(document: "@{p}_dddocument")),
+        ("FK_DueDiligenceDocumentReads_DueDiligenceDocumentFiles_TenantId_FileId", "DueDiligenceDocumentFiles",
+            EvidenceRows() + DueDiligenceDocumentReadRow(file: "@{p}_ddfile")),
+        ("FK_DueDiligenceDocumentReads_Users_TenantId_ReadByUserId", "Users",
+            EvidenceRows() + DueDiligenceDocumentReadRow(readBy: "@{p}_adviser"))
     ];
+
+    /// <summary><see cref="DueDiligenceRows"/> with the particulars of the Customer party, a document
+    /// (<c>@{prefix}_dddocument</c>), a copy of it (<c>@{prefix}_ddfile</c>) and a verification
+    /// (<c>@{prefix}_ddverification</c>) of each tenant (script 0083).</summary>
+    private static string EvidenceRows() =>
+        DueDiligenceRows() + string.Concat(new[] { "a", "b" }.Select(prefix => $"""
+            INSERT INTO [DueDiligencePersonParticulars] ([SubmissionId], [PartyId], [TenantId], [FamilyName], [DateOfBirth])
+            VALUES (@{prefix}_ddsubmission, @{prefix}_ddparty, @{prefix}_tenant, N'Lee', '1984-03-17');
+            INSERT INTO [DueDiligenceDocuments]
+                ([PublicId], [TenantId], [PartyId], [Type], [IssuingCountry], [Number], [NumberNormalized], [ExpiryDate],
+                 [RecordedByUserId], [RecordedAt], [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_ddparty, 0, 'NZ', N'LM654321', N'LM654321', '2032-05-04',
+                    @{prefix}_adviser, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_dddocument int = SCOPE_IDENTITY();
+            INSERT INTO [DueDiligenceDocumentFiles]
+                ([PublicId], [TenantId], [DocumentId], [ContentType], [SizeBytes], [Sha256], [StorageKey],
+                 [UploadedByUserId], [UploadedAt], [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_dddocument, 'image/jpeg', 10, 0x00, CONVERT(varchar(36), NEWID()),
+                    @{prefix}_adviser, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_ddfile int = SCOPE_IDENTITY();
+            INSERT INTO [DueDiligenceVerifications]
+                ([PublicId], [TenantId], [PartyId], [SubmissionId], [Method], [VerifiesName], [VerifiesDateOfBirth],
+                 [DateOfBirth], [VerifiedOn], [VerifiedByUserId], [VerifiedByName], [RecordedAt], [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_ddparty, @{prefix}_ddsubmission, 0, 0, 1, '1984-03-17',
+                    '2026-12-16', @{prefix}_adviser, N'Alex Adviser', SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_ddverification int = SCOPE_IDENTITY();
+
+            """));
+
+    /// <summary>A document of tenant <c>a</c>; the optional columns point at the parent under test. A removed one keeps
+    /// no number.</summary>
+    private static string DueDiligenceDocumentRow(
+        string party = "@a_ddparty", string recordedBy = "@a_adviser", string removedBy = "NULL") => $"""
+        INSERT INTO [DueDiligenceDocuments]
+            ([PublicId], [TenantId], [PartyId], [Type], [IssuingCountry], [RecordedByUserId], [RecordedAt],
+             [RemovedByUserId], [RemovedAt], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {party}, 5, 'NZ', {recordedBy}, SYSDATETIMEOFFSET(),
+                {removedBy}, {(removedBy == "NULL" ? "NULL" : "SYSDATETIMEOFFSET()")}, SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>A copy of a document of tenant <c>a</c>.</summary>
+    private static string DueDiligenceFileRow(
+        string document = "@a_dddocument", string uploadedBy = "@a_adviser", string removedBy = "NULL") => $"""
+        INSERT INTO [DueDiligenceDocumentFiles]
+            ([PublicId], [TenantId], [DocumentId], [ContentType], [SizeBytes], [Sha256], [StorageKey],
+             [UploadedByUserId], [UploadedAt], [RemovedByUserId], [RemovedAt], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {document}, 'image/png', 10, 0x00, CONVERT(varchar(36), NEWID()),
+                {uploadedBy}, SYSDATETIMEOFFSET(), {removedBy}, {(removedBy == "NULL" ? "NULL" : "SYSDATETIMEOFFSET()")},
+                SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>A verification of the date of birth of a party of tenant <c>a</c>.</summary>
+    private static string DueDiligenceVerificationRow(
+        string party = "@a_ddparty",
+        string submission = "@a_ddsubmission",
+        string verifiedBy = "@a_adviser",
+        string withdrawnBy = "NULL") => $"""
+        INSERT INTO [DueDiligenceVerifications]
+            ([PublicId], [TenantId], [PartyId], [SubmissionId], [Method], [VerifiesName], [VerifiesDateOfBirth],
+             [DateOfBirth], [VerifiedOn], [VerifiedByUserId], [VerifiedByName], [RecordedAt],
+             [WithdrawnByUserId], [WithdrawnAt], [WithdrawalReason], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {party}, {submission}, 0, 0, 1, '1984-03-17', '2026-12-16', {verifiedBy},
+                N'Alex Adviser', SYSDATETIMEOFFSET(), {withdrawnBy},
+                {(withdrawnBy == "NULL" ? "NULL, NULL" : "SYSDATETIMEOFFSET(), N'Wrong person.'")}, SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>A document a verification of tenant <c>a</c> rests on.</summary>
+    private static string DueDiligenceVerificationDocumentRow(
+        string verification = "@a_ddverification", string document = "@a_dddocument") => $"""
+        INSERT INTO [DueDiligenceVerificationDocuments] ([VerificationId], [DocumentId], [TenantId])
+        VALUES ({verification}, {document}, @a_tenant);
+
+        """;
+
+    /// <summary>A read of a copy of a document of tenant <c>a</c>.</summary>
+    private static string DueDiligenceDocumentReadRow(
+        string document = "@a_dddocument", string file = "@a_ddfile", string readBy = "@a_adviser") => $"""
+        INSERT INTO [DueDiligenceDocumentReads] ([TenantId], [DocumentId], [FileId], [Kind], [ReadByUserId], [ReadAt])
+        VALUES (@a_tenant, {document}, {file}, 1, {readBy}, SYSDATETIMEOFFSET());
+
+        """;
 
     /// <summary>A due diligence record of the Customer of each tenant, in <c>@a_ddrecord</c> and <c>@b_ddrecord</c>
     /// (script 0082).</summary>
@@ -1115,7 +1227,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>

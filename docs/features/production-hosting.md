@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-12
-last_updated: 2026-11-26
+last_updated: 2026-12-14
 related:
   - ../deployment.md
   - ../architecture.md
@@ -18,6 +18,8 @@ related:
 # Production hosting
 
 How the .NET hosts start outside Development, behind the TLS-terminating reverse proxy of [deployment.md](../deployment.md). Covers items 1, 2, 3 and 5 of deployment §13: OpenIddict certificates and issuer on `identity`, Data Protection key persistence, forwarded headers and HTTPS redirection, and health endpoints with a container health check. No resource API, no table, no schema script. Development behaviour does not change, except that hosts set an explicit Data Protection application name (R9).
+
+The showcase runs `webapi` with the upload of copies of identity documents off: `DUE_DILIGENCE_UPLOAD_ENABLED` stays empty, so it holds no identity document ([due-diligence-evidence.md](due-diligence-evidence.md) R18, §9.1; [deployment.md](../deployment.md) §5).
 
 Serving the SPA build from the BFFs is [bff-adviser-portal.md](bff-adviser-portal.md) §8.5 and [bff-customer-portal.md](bff-customer-portal.md) §8.5. The bootstrap SystemAdmin is [identity-auth.md](identity-auth.md) §4.6.
 
@@ -174,3 +176,13 @@ Still open, not this slice:
 - Certificate rotation with two signing keys loaded at once
 - Data Protection key encryption at rest
 - Readiness checks for SQL and `identity` in `/health`
+
+---
+
+## 12. History
+
+What changed in this file after it was accepted. The text of each change is in git (`git log -p -- docs/features/production-hosting.md`).
+
+| Date | With | Change here |
+| --- | --- | --- |
+| 2026-12-14 | [due-diligence-evidence.md](due-diligence-evidence.md) | The introduction: the showcase runs with the upload of copies of identity documents off. No rule changed |

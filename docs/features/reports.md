@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-10-12
-last_updated: 2026-12-11
+last_updated: 2026-12-14
 related:
   - ../function-plan.md
   - ../domain-model.md
@@ -240,6 +240,7 @@ PDF bytes are not stored in SQL. The file name is stored in the database as part
 - Failed runs leave no file and no key. Only Succeeded executions are downloadable.
 - No automatic purge in this phase.
 - A later environment may use a named Docker volume or object storage; the relative key does not change.
+- The report store holds reports only. Copies of identity documents are in a store of their own, behind another port and under another root ([due-diligence-evidence.md](due-diligence-evidence.md) §7.1; accepted 2026-12-13, landed 2026-12-14).
 
 Hangfire tables: created by Hangfire in schema `Hangfire` (documented exception to script-only schema).
 
@@ -678,3 +679,5 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-10 | [fee-income-report.md](fee-income-report.md) | Intro, §6, §6.1, §7.1, new §9.2h, §10, §12: a tenth report `fee-income`, scope `Tenant`, manual with two required dates and scheduled by a schedule period; a tenth demo grant; its form on `/reports`. Accepted, not landed |
 | 2026-12-11 | [custodian-reconciliation-report.md](custodian-reconciliation-report.md) | Intro, §6, §6.1, §7.1, new §9.2i, §10, §12: an eleventh report `custodian-reconciliation`, scope `Tenant`, manual and scheduled; an eleventh demo grant; its form on `/reports`. §8, §8.1: the scope is `Customer`, `Book` or `Tenant` in the three places that named two. Accepted, not landed |
 | 2026-12-11 | — | §2: the event enqueue hook has landed, so the sentence about the time before it goes. §6.1: the demo grants are eleven, not seven. No rule changed |
+| 2026-12-13 | [due-diligence-evidence.md](due-diligence-evidence.md) | §6.3: the report store holds reports only; the copies of identity documents have a store of their own. No rule changed. Accepted, not landed |
+| 2026-12-14 | [due-diligence-evidence.md](due-diligence-evidence.md) | That spec landed; §6.3 says so. No rule changed |
