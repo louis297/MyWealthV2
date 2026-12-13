@@ -59,6 +59,9 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedExternalChecks.Run_TransactionsAreEnteredByTheAccountsAdviser();
 
         await RichSeedDueDiligenceChecks.Run_GivesEveryRichCustomerWithACustodialAccountAnApprovedRecord_ByTheirAdviserAndTheTenantAdmin();
+        await RichSeedDueDiligenceChecks.Run_LeavesAChangeInPreparation_AndOneSubmitted_BesideTheirApprovals();
+        await RichSeedDueDiligenceChecks.Run_RestrictsOneCustomer_AndRestrictsAndLiftsAnother_AsTheSecondTenantAdmin();
+        await RichSeedDueDiligenceChecks.Run_GivesEachSeededDocumentOneCopy_OnAHostThatTakesThem();
 
         await RichSeedCustodialChecks.Run_OpensCustodialAccounts_InTheFirstHalfOfTheWindow();
         await RichSeedCustodialChecks.Run_GivesEachCustodialAccountAFundedHistoryInTheWindow();
@@ -96,6 +99,17 @@ public class RichSeedWholeRunTests : TestBase
         (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
         (await CountsAsync()).ShouldBe(before);
         await RichSeedFirmWorkChecks.Run_TurnsTheStatementOnForOneCustomer_AndSchedulesItForEveryCustomer();
+
+        // Due-diligence-decision §9.1: on a database the seed ran on before records existed, the top-up run gives the
+        // rich seed's Customers their records once.
+        var records = await RichSeedDueDiligenceChecks.RecordCountAsync();
+        await RichSeedDueDiligenceChecks.RemoveTheRecordsOfTheRichCustomersAsync();
+        (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
+        await RichSeedDueDiligenceChecks.Run_GivesEveryRichCustomerWithACustodialAccountAnApprovedRecord_ByTheirAdviserAndTheTenantAdmin();
+        await RichSeedDueDiligenceChecks.Run_LeavesAChangeInPreparation_AndOneSubmitted_BesideTheirApprovals();
+        (await RichSeedDueDiligenceChecks.RecordCountAsync()).ShouldBe(records);
+        (await RunAsync()).ShouldBe(RichSeedResult.AlreadySeeded);
+        (await RichSeedDueDiligenceChecks.RecordCountAsync()).ShouldBe(records);
     }
 
     internal static Task<RichSeedResult> RunAsync() =>

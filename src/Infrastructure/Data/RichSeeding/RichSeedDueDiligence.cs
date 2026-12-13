@@ -27,6 +27,18 @@ public static class RichSeedDueDiligence
             .ToList();
     }
 
+    /// <summary>The states of a record seeded on the active Customers without a Custodial account, in order.</summary>
+    public static IReadOnlyList<string> OtherStateOrder { get; } = ["None", "InPreparation", "Ready", "Submitted", "Declined"];
+
+    public static IReadOnlyList<(PlannedCustomer Customer, string State)> OtherStates(RichSeedSettings settings, PeoplePlan people) =>
+        throw new NotImplementedException();
+
+    public static (PlannedCustomer InPreparation, PlannedCustomer Submitted) ChangeCustomers(RichSeedSettings settings, PeoplePlan people) =>
+        throw new NotImplementedException();
+
+    public static (PlannedCustomer Restricted, PlannedCustomer Lifted) RestrictedCustomers(RichSeedSettings settings, PeoplePlan people) =>
+        throw new NotImplementedException();
+
     /// <summary>Approves a record for each Customer of <see cref="CustodialCustomers"/>: mostly Low, some Medium, one
     /// High.</summary>
     public static async Task RunAsync(
