@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
@@ -22,6 +23,11 @@ public class RemoveIdentityDocumentFileCommandHandler(
             db, currentUser, request.CustomerId, request.DocumentId, tracked: true, cancellationToken);
         var file = document.Copies.SingleOrDefault(copy => copy.PublicId == request.FileId)
                    ?? throw new NotFoundException("Copy", request.FileId);
+
+        if (await EvidenceReader.InEvidenceAsync(db, document.Id, cancellationToken))
+        {
+            throw new DocumentInEvidenceException();
+        }
 
         await store.DeleteIfExistsAsync(file.StorageKey, cancellationToken);
         document.RemoveFile(file.PublicId, inEvidence: false, currentUser.Person!.Id, timeProvider.GetUtcNow());

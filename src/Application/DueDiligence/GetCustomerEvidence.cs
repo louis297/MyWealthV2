@@ -2,7 +2,6 @@ using Microsoft.Extensions.Options;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Domain.Entities;
-using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Application.DueDiligence;
 
@@ -35,8 +34,17 @@ public class GetCustomerEvidenceQueryHandler(
             .Where(row => partyIds.Contains(row.PartyId) && row.RemovedAt == null)
             .OrderBy(row => row.RecordedAt).ThenBy(row => row.Id)
             .ToListAsync(cancellationToken);
-        var people = await EvidenceReader.PeopleAsync(db, documents.SelectMany(EvidenceReader.PeopleOf), cancellationToken);
+        var verifications = await EvidenceReader.VerificationsAsync(db, partyIds, cancellationToken);
+        var documentIds = await db.IdentityDocuments.AsNoTracking()
+            .Where(row => partyIds.Contains(row.PartyId))
+            .ToDictionaryAsync(row => row.Id, row => row.PublicId, cancellationToken);
+        var inEvidence = verifications.SelectMany(row => row.Documents).Select(row => row.DocumentId).ToHashSet();
+        var people = await EvidenceReader.PeopleAsync(
+            db,
+            documents.SelectMany(EvidenceReader.PeopleOf).Concat(verifications.SelectMany(EvidenceReader.PeopleOf)),
+            cancellationToken);
         var today = EvidenceReader.Today(timeProvider);
+        var submission = record.InPreparation;
 
         return new CustomerEvidenceDto(
             record.Parties
@@ -44,13 +52,22 @@ public class GetCustomerEvidenceQueryHandler(
                     party.PublicId,
                     party.Kind.ToString(),
                     party.Role.ToString(),
-                    EvidenceReader.Unverified(Enum.GetValues<VerifiedParticular>()),
+                    EvidenceReader.Unverified(party, submission, verifications),
                     documents
                         .Where(document => document.PartyId == party.Id)
                         .Select(document => EvidenceReader.Document(
-                            document, fullNumber: false, inEvidence: false, SameNumberDto.None, people, today))
+                            document,
+                            fullNumber: false,
+                            inEvidence.Contains(document.Id),
+                            SameNumberDto.None,
+                            people,
+                            today))
                         .ToList(),
-                    []))
+                    verifications
+                        .Where(verification => verification.PartyId == party.Id)
+                        .Select(verification => EvidenceReader.Verification(
+                            verification, submission.ParticularsOf(party), documentIds, people))
+                        .ToList()))
                 .ToList(),
             upload);
     }

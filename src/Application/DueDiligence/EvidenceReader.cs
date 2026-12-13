@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
@@ -112,9 +113,55 @@ internal static class EvidenceReader
         people[document.RecordedByUserId],
         document.RecordedAt);
 
-    /// <summary>R28 for a party: the names of what no verification covers.</summary>
-    public static IReadOnlyList<string> Unverified(IEnumerable<VerifiedParticular> particulars) =>
-        particulars.Select(particular => particular.ToString()).ToList();
+    /// <summary>The verifications of <paramref name="partyIds"/>, withdrawn ones too, with their documents, oldest
+    /// first.</summary>
+    public static async Task<List<IdentityVerification>> VerificationsAsync(
+        IApplicationDbContext db,
+        IReadOnlyCollection<int> partyIds,
+        CancellationToken cancellationToken) =>
+        await db.IdentityVerifications.AsNoTracking()
+            .Include(row => row.Documents)
+            .Where(row => partyIds.Contains(row.PartyId))
+            .OrderBy(row => row.RecordedAt).ThenBy(row => row.Id)
+            .ToListAsync(cancellationToken);
+
+    /// <summary>R28: the names of what no verification of <paramref name="party"/> covers in
+    /// <paramref name="submission"/>, the submission in preparation.</summary>
+    public static IReadOnlyList<string> Unverified(
+        DueDiligenceParty party,
+        DueDiligenceSubmission submission,
+        IEnumerable<IdentityVerification> verifications) =>
+        IdentityVerification
+            .Unverified(verifications.Where(row => row.PartyId == party.Id), submission.ParticularsOf(party))
+            .Select(particular => particular.ToString())
+            .ToList();
+
+    /// <summary>R31: a verification as it was written.</summary>
+    public static IdentityVerificationDto Verification(
+        IdentityVerification verification,
+        PersonParticulars now,
+        IReadOnlyDictionary<int, Guid> documentIds,
+        IReadOnlyDictionary<int, EvidencePersonDto> people) => new(
+        verification.PublicId,
+        verification.Method.ToString(),
+        verification.Verifies.Select(particular => particular.ToString()).ToList(),
+        new VerifiedParticularsDto(
+            verification.FirstName, verification.MiddleNames, verification.FamilyName, verification.DateOfBirth),
+        verification.MatchesParticulars(now),
+        verification.Documents.Select(document => documentIds[document.DocumentId]).ToList(),
+        verification.VerifiedOn,
+        verification.Source,
+        verification.SourceReference,
+        verification.Note,
+        new EvidencePersonDto(people[verification.VerifiedByUserId].Id, verification.VerifiedByName),
+        verification.RecordedAt,
+        verification is { WithdrawnByUserId: { } by, WithdrawnAt: { } at, WithdrawalReason: { } reason }
+            ? new VerificationWithdrawalDto(people[by], at, reason)
+            : null);
+
+    /// <summary>The user ids a verification item names.</summary>
+    public static IEnumerable<int> PeopleOf(IdentityVerification verification) =>
+        verification.WithdrawnByUserId is { } by ? [verification.VerifiedByUserId, by] : [verification.VerifiedByUserId];
 
     public static DateOnly Today(TimeProvider time) => DateOnly.FromDateTime(time.GetUtcNow().UtcDateTime);
 

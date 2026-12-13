@@ -33,14 +33,34 @@ public class WithdrawIdentityVerificationCommandValidator : AbstractValidator<Wi
 {
     public WithdrawIdentityVerificationCommandValidator()
     {
+        RuleFor(command => command.Reason)
+            .Must(reason => PersonParticulars.Normalise(reason) is { Length: <= IdentityVerification.ReasonMaxLength })
+            .WithMessage(IdentityVerification.ReasonMessage);
     }
 }
 
-public class WithdrawIdentityVerificationCommandHandler
+public class WithdrawIdentityVerificationCommandHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
     : IRequestHandler<WithdrawIdentityVerificationCommand>
 {
-    public Task Handle(WithdrawIdentityVerificationCommand request, CancellationToken cancellationToken)
+    public async Task Handle(WithdrawIdentityVerificationCommand request, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var customer = await DueDiligenceReader.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var partyIds = EvidenceReader.PartyIdsOf(db, customer.Id);
+        var verification = await db.IdentityVerifications
+                               .SingleOrDefaultAsync(
+                                   row => row.PublicId == request.VerificationId && partyIds.Contains(row.PartyId),
+                                   cancellationToken)
+                           ?? throw new NotFoundException("Verification", request.VerificationId);
+        if (!verification.IsInForce)
+        {
+            throw new Common.Exceptions.ValidationException(
+                [new ValidationFailure("Verification", IdentityVerification.WithdrawnMessage)]);
+        }
+
+        verification.Withdraw(currentUser.Person!.Id, timeProvider.GetUtcNow(), request.Reason);
+        await db.SaveChangesAsync(cancellationToken);
     }
 }

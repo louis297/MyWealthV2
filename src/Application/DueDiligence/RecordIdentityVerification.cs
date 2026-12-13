@@ -65,7 +65,55 @@ public class RecordIdentityVerificationCommandValidator : AbstractValidator<Reco
 
     public RecordIdentityVerificationCommandValidator(TimeProvider time)
     {
-        _ = time;
+        // Every message names the field and the rule, never the value sent (R38).
+        RuleFor(command => command).Custom((command, context) =>
+        {
+            var refusals = new List<DueDiligenceRefusal>();
+            var verifiesAreNames = VerificationBodies.TryParseVerifies(command.Verifies, out var verifies);
+            if (!verifiesAreNames)
+            {
+                refusals.Add(new DueDiligenceRefusal(nameof(command.Verifies), IdentityVerification.VerifiesMessage));
+            }
+
+            var documents = command.Documents ?? [];
+            if (documents.Distinct().Count() != documents.Count)
+            {
+                refusals.Add(new DueDiligenceRefusal(nameof(command.Documents), IdentityVerification.DocumentsMessage));
+            }
+
+            var verifiedOnIsDay = DueDiligenceBodies.TryParseDay(command.VerifiedOn, out var verifiedOn);
+            if (!verifiedOnIsDay)
+            {
+                refusals.Add(new DueDiligenceRefusal(nameof(command.VerifiedOn), IdentityVerification.VerifiedOnMessage));
+            }
+
+            if (!EvidenceBodies.TryParseEnum<VerificationMethod>(command.Method, out var method))
+            {
+                refusals.Add(new DueDiligenceRefusal(nameof(command.Method), IdentityVerification.MethodMessage));
+            }
+            else
+            {
+                refusals.AddRange(IdentityVerification.ShapeRefusalsOf(
+                    verifiesAreNames ? verifies : [VerifiedParticular.Name],
+                    method,
+                    documents.Count,
+                    command.Source,
+                    command.SourceReference,
+                    command.Note,
+                    verifiedOnIsDay ? verifiedOn : EvidenceReader.Today(time),
+                    EvidenceReader.Today(time)));
+            }
+
+            if (!command.RowVersionSent || command.RowVersion is null)
+            {
+                refusals.Add(new DueDiligenceRefusal(nameof(command.RowVersion), RowVersionMessage));
+            }
+
+            foreach (var refusal in refusals.DistinctBy(refusal => refusal.Field))
+            {
+                context.AddFailure(refusal.Field, refusal.Message);
+            }
+        });
     }
 }
 
@@ -96,11 +144,56 @@ internal static class VerificationBodies
     }
 }
 
-public class RecordIdentityVerificationCommandHandler
+public class RecordIdentityVerificationCommandHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
     : IRequestHandler<RecordIdentityVerificationCommand, Guid>
 {
-    public Task<Guid> Handle(RecordIdentityVerificationCommand request, CancellationToken cancellationToken)
+    public async Task<Guid> Handle(RecordIdentityVerificationCommand request, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var (customer, record, party) = await EvidenceReader.PartyAsync(
+            db, currentUser, request.CustomerId, request.PartyId, cancellationToken);
+
+        // R23: the particulars the person had in front of them.
+        if (!string.Equals(Convert.ToBase64String(record.RowVersion ?? []), request.RowVersion, StringComparison.Ordinal))
+        {
+            throw new ConcurrencyException();
+        }
+
+        VerificationBodies.TryParseVerifies(request.Verifies, out var verifies);
+        EvidenceBodies.TryParseEnum<VerificationMethod>(request.Method, out var method);
+        var ids = request.Documents ?? [];
+        var found = await db.IdentityDocuments
+            .Where(document => ids.Contains(document.PublicId))
+            .ToDictionaryAsync(document => document.PublicId, cancellationToken);
+        var documents = ids.Select(id => found.GetValueOrDefault(id)).ToList();
+        var submission = record.InPreparation;
+        var particulars = submission.ParticularsOf(party);
+        if (IdentityVerification.EvidenceRefusalsOf(party.Id, particulars, verifies, method, documents) is { Count: > 0 } refusals)
+        {
+            throw new Common.Exceptions.ValidationException(
+                refusals.Select(refusal => new ValidationFailure(refusal.Field, refusal.Message)));
+        }
+
+        var caller = currentUser.Person!;
+        var verification = IdentityVerification.Record(
+            customer.TenantId!.Value,
+            party.Id,
+            submission.Id,
+            particulars,
+            verifies,
+            method,
+            documents!,
+            EvidenceBodies.Day(request.VerifiedOn)!.Value,
+            request.Source,
+            request.SourceReference,
+            request.Note,
+            caller.Id,
+            caller.Name,
+            timeProvider.GetUtcNow());
+        db.IdentityVerifications.Add(verification);
+        await db.SaveChangesAsync(cancellationToken);
+        return verification.PublicId;
     }
 }

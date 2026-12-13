@@ -1,3 +1,4 @@
+using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 
@@ -19,6 +20,11 @@ public class RemoveIdentityDocumentCommandHandler(
     {
         var (_, document) = await EvidenceReader.DocumentAsync(
             db, currentUser, request.CustomerId, request.DocumentId, tracked: true, cancellationToken);
+        if (await EvidenceReader.InEvidenceAsync(db, document.Id, cancellationToken))
+        {
+            throw new DocumentInEvidenceException();
+        }
+
         // R14: the bytes of every copy go from the store first.
         foreach (var file in document.Copies)
         {

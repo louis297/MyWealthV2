@@ -68,11 +68,17 @@ internal static class DueDiligenceReader
             .Select(user => new DueDiligenceUpdatedByDto(user.PublicId, user.Name))
             .SingleOrDefaultAsync(cancellationToken);
         var relationship = submission.Relationship;
+        var verifications = await EvidenceReader.VerificationsAsync(
+            db, record.Parties.Select(party => party.Id).ToList(), cancellationToken);
         return new DueDiligenceDto(
             record.HolderKind.ToString(),
             record.Parties
                 .Select(party => new DueDiligencePartyDto(
-                    party.PublicId, party.Kind.ToString(), party.Role.ToString(), Person(submission.ParticularsOf(party)), []))
+                    party.PublicId,
+                    party.Kind.ToString(),
+                    party.Role.ToString(),
+                    Person(submission.ParticularsOf(party)),
+                    EvidenceReader.Unverified(party, submission, verifications)))
                 .ToList(),
             new DueDiligenceRelationshipDto(
                 relationship.Purpose,
