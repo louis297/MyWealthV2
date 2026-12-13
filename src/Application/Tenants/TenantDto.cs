@@ -26,6 +26,9 @@ public sealed class TenantDto
     /// <summary>The firm details, each a string or null (customer-statement R30).</summary>
     public required FirmDetailsDto FirmDetails { get; init; }
 
+    /// <summary>The risk ratings of the firm, in their order (due-diligence-decision R44).</summary>
+    public required IReadOnlyList<RiskRatingDto> RiskRatings { get; init; }
+
     public required bool IsActive { get; init; }
 
     public required string RowVersion { get; init; }
@@ -43,6 +46,7 @@ public sealed class TenantDto
         BrokerConnection = tenant.BrokerConnection,
         ClosedThrough = tenant.ClosedThrough,
         FirmDetails = FirmDetailsDto.From(tenant.FirmDetails),
+        RiskRatings = RiskRatingsRule.ToDto(tenant.RiskRatings),
         IsActive = tenant.IsActive,
         RowVersion = Convert.ToBase64String(tenant.RowVersion ?? []),
         Created = tenant.Created

@@ -1,4 +1,5 @@
 using MyWealthV2.Domain.DueDiligence;
+using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Application.Tenants;
 
@@ -20,10 +21,21 @@ public sealed record RiskRatingDto(string Name, string Band);
 /// </summary>
 public static class RiskRatingsRule
 {
+    private static readonly string[] Bands = Enum.GetNames<RiskBand>();
+
     public static IRuleBuilderOptions<T, IReadOnlyList<RiskRatingInput>?> MustBeRiskRatings<T>(
         this IRuleBuilder<T, IReadOnlyList<RiskRatingInput>?> rule) =>
-        throw new NotImplementedException();
+        rule.Must(IsValid).WithMessage(RiskRating.ListMessage);
 
+    /// <summary>The ratings of a list that <see cref="MustBeRiskRatings{T}"/> took.</summary>
     public static IReadOnlyList<RiskRating> Parse(IReadOnlyList<RiskRatingInput> ratings) =>
-        throw new NotImplementedException();
+        ratings.Select(rating => new RiskRating(rating.Name!, Enum.Parse<RiskBand>(rating.Band!))).ToList();
+
+    public static IReadOnlyList<RiskRatingDto> ToDto(IEnumerable<RiskRating> ratings) =>
+        ratings.Select(rating => new RiskRatingDto(rating.Name, rating.Band.ToString())).ToList();
+
+    private static bool IsValid(IReadOnlyList<RiskRatingInput>? ratings) =>
+        ratings is not null
+        && ratings.All(rating => rating?.Name is not null && rating.Band is not null && Bands.Contains(rating.Band, StringComparer.Ordinal))
+        && RiskRating.Clean(Parse(ratings)) is not null;
 }

@@ -135,12 +135,12 @@ public class TenantRiskRatingsTests : TestBase
 
         var created = await TenantHttp.Send(HttpMethod.Post, "/tenants", system, CreateBody(code, riskRatings));
         created.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await CustodialErrors(created)).ShouldContainKeyAndValue("RiskRatings", [RiskRating.ListMessage]);
+        (await CustodialErrors(created))["RiskRatings"].ShouldBe([RiskRating.ListMessage]);
 
         var id = await CreateAsync(system, code, null);
         var updated = await UpdateAsync(system, id, code, riskRatings);
         updated.StatusCode.ShouldBe(HttpStatusCode.BadRequest);
-        (await CustodialErrors(updated)).ShouldContainKeyAndValue("RiskRatings", [RiskRating.ListMessage]);
+        (await CustodialErrors(updated))["RiskRatings"].ShouldBe([RiskRating.ListMessage]);
         Ratings(await GetAsync(system, $"/tenants/{id}")).ShouldBe(StartingList);
     }
 

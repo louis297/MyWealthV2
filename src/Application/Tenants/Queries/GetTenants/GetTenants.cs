@@ -56,6 +56,7 @@ public class GetTenantsQueryHandler(IApplicationDbContext db)
 
         var totalCount = await query.CountAsync(cancellationToken);
         var items = await query
+            .Include(tenant => tenant.RiskRatingRows)
             .OrderBy(tenant => tenant.Name)
             .ThenBy(tenant => tenant.Code)
             .Skip((request.Page - 1) * request.PageSize)
