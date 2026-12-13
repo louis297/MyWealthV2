@@ -12,7 +12,7 @@ public class DueDiligenceRecordConfiguration : IEntityTypeConfiguration<DueDilig
     {
         builder.ToTable("DueDiligenceRecords");
         builder.Ignore(record => record.CustomerParty);
-        builder.Ignore(record => record.InPreparation);
+        builder.Ignore(record => record.CurrentSubmission);
         builder.Property(record => record.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(record => record.RowVersion).IsRowVersion();
         builder.HasIndex(record => record.CustomerId).IsUnique();

@@ -27,7 +27,7 @@ public class GetMyDueDiligenceQueryHandler(IApplicationDbContext db, ICurrentUse
             return new MyDueDiligenceDto(null, [], DueDiligenceReader.Names(DueDiligenceRecord.MissingWithoutRecord), null);
         }
 
-        var submission = record.InPreparation;
+        var submission = record.CurrentSubmission;
         var partyIds = record.Parties.Select(party => party.Id).ToList();
         var verifications = await EvidenceReader.VerificationsAsync(db, partyIds, cancellationToken);
         var documents = await db.IdentityDocuments.AsNoTracking()

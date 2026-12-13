@@ -62,7 +62,7 @@ internal static class DueDiligenceReader
                 null);
         }
 
-        var submission = record.InPreparation;
+        var submission = record.CurrentSubmission;
         var updatedBy = await db.Users.AsNoTracking().IgnoreQueryFilters()
             .Where(user => user.Id == submission.UpdatedByUserId)
             .Select(user => new DueDiligenceUpdatedByDto(user.PublicId, user.Name))

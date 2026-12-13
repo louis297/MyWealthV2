@@ -23,18 +23,18 @@ public class DueDiligenceRecordTests
         record.CustomerId.ShouldBe(42);
         record.HolderKind.ShouldBe(HolderKind.Individual);
         record.Submissions.Count.ShouldBe(1);
-        record.InPreparation.Number.ShouldBe(1);
-        record.InPreparation.TenantId.ShouldBe(7);
-        record.InPreparation.UpdatedByUserId.ShouldBe(5);
-        record.InPreparation.UpdatedAt.ShouldBe(At);
+        record.CurrentSubmission.Number.ShouldBe(1);
+        record.CurrentSubmission.TenantId.ShouldBe(7);
+        record.CurrentSubmission.UpdatedByUserId.ShouldBe(5);
+        record.CurrentSubmission.UpdatedAt.ShouldBe(At);
         var party = record.Parties.ShouldHaveSingleItem();
         party.ShouldBeSameAs(record.CustomerParty);
         party.Role.ShouldBe(PartyRole.Customer);
         party.Kind.ShouldBe(PartyKind.Person);
         party.TenantId.ShouldBe(7);
         party.PublicId.ShouldNotBe(Guid.Empty);
-        record.InPreparation.ParticularsOf(party).ShouldBe(PersonParticulars.Empty);
-        record.InPreparation.Relationship.ShouldBe(DueDiligenceRelationship.Empty);
+        record.CurrentSubmission.ParticularsOf(party).ShouldBe(PersonParticulars.Empty);
+        record.CurrentSubmission.Relationship.ShouldBe(DueDiligenceRelationship.Empty);
     }
 
     [Test]
@@ -67,13 +67,13 @@ public class DueDiligenceRecordTests
         record.Submissions.ShouldHaveSingleItem().Number.ShouldBe(1);
         record.Parties.ShouldHaveSingleItem().ShouldBeSameAs(party);
         party.PublicId.ShouldBe(publicId);
-        record.InPreparation.ParticularsOf(party).ShouldBe(person);
-        record.InPreparation.Particulars.ShouldHaveSingleItem();
-        record.InPreparation.Relationship.ShouldBe(relationship);
-        record.InPreparation.ExpectedDepositsAmount.ShouldBe(60000m);
-        record.InPreparation.ExpectedDepositsCurrency.ShouldBe("NZD");
-        record.InPreparation.UpdatedByUserId.ShouldBe(6);
-        record.InPreparation.UpdatedAt.ShouldBe(later);
+        record.CurrentSubmission.ParticularsOf(party).ShouldBe(person);
+        record.CurrentSubmission.Particulars.ShouldHaveSingleItem();
+        record.CurrentSubmission.Relationship.ShouldBe(relationship);
+        record.CurrentSubmission.ExpectedDepositsAmount.ShouldBe(60000m);
+        record.CurrentSubmission.ExpectedDepositsCurrency.ShouldBe("NZD");
+        record.CurrentSubmission.UpdatedByUserId.ShouldBe(6);
+        record.CurrentSubmission.UpdatedAt.ShouldBe(later);
     }
 
     [Test]
@@ -84,10 +84,10 @@ public class DueDiligenceRecordTests
 
         record.Prepare(HolderKind.Individual, PersonParticulars.Empty, DueDiligenceRelationship.Empty, 5, At);
 
-        record.InPreparation.ParticularsOf(record.CustomerParty).ShouldBe(PersonParticulars.Empty);
-        record.InPreparation.Relationship.ShouldBe(DueDiligenceRelationship.Empty);
-        record.InPreparation.Purpose.ShouldBeNull();
-        record.InPreparation.ExpectedDepositsAmount.ShouldBeNull();
+        record.CurrentSubmission.ParticularsOf(record.CustomerParty).ShouldBe(PersonParticulars.Empty);
+        record.CurrentSubmission.Relationship.ShouldBe(DueDiligenceRelationship.Empty);
+        record.CurrentSubmission.Purpose.ShouldBeNull();
+        record.CurrentSubmission.ExpectedDepositsAmount.ShouldBeNull();
     }
 
     [Test]

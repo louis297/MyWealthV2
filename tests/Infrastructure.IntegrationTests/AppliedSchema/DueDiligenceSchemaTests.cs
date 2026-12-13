@@ -209,11 +209,11 @@ public class DueDiligenceSchemaTests
             stored.HolderKind.ShouldBe(HolderKind.Individual);
             stored.RowVersion.ShouldNotBe(firstVersion);
             stored.CustomerParty.PublicId.ShouldBe(partyId);
-            stored.InPreparation.Number.ShouldBe(1);
-            stored.InPreparation.ParticularsOf(stored.CustomerParty).ShouldBe(person);
-            stored.InPreparation.Relationship.ShouldBe(relationship);
-            stored.InPreparation.UpdatedByUserId.ShouldBe(adviserId);
-            stored.InPreparation.UpdatedAt.ShouldBe(at.AddDays(1));
+            stored.CurrentSubmission.Number.ShouldBe(1);
+            stored.CurrentSubmission.ParticularsOf(stored.CustomerParty).ShouldBe(person);
+            stored.CurrentSubmission.Relationship.ShouldBe(relationship);
+            stored.CurrentSubmission.UpdatedByUserId.ShouldBe(adviserId);
+            stored.CurrentSubmission.UpdatedAt.ShouldBe(at.AddDays(1));
             stored.Missing().ShouldBeEmpty();
         }
     }
@@ -228,7 +228,7 @@ public class DueDiligenceSchemaTests
     {
         record.CreatedBy = "test";
         record.CustomerParty.CreatedBy = "test";
-        record.InPreparation.CreatedBy = "test";
+        record.CurrentSubmission.CreatedBy = "test";
     }
 
     private static async Task ShouldViolate(string statement, string constraint)

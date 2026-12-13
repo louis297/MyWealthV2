@@ -4,12 +4,39 @@ namespace MyWealthV2.Domain.Entities;
 
 /// <summary>
 /// Due-diligence-records R4 to R8: what a firm holds to know who a Customer is and why the Customer is with the firm.
-/// At most one per Customer, created by the first write, never deleted. It has submissions and parties; in this slice
-/// one submission, in preparation, and one party, the Customer. Who last wrote it and when are on the submission
-/// (R30). No domain event (R29).
+/// At most one per Customer, created by the first write, never deleted. It has submissions and parties; one party, the
+/// Customer. Due-diligence-decision R4 to R21: each submission has a status, and the record keeps its own status, the
+/// state of a change that waits beside an approval, and the time either last changed. No domain event (R45).
 /// </summary>
 public class DueDiligenceRecord : BaseAuditableEntity
 {
+    public const int NoteMaxLength = 1000;
+
+    public const int ReasonMaxLength = 1000;
+
+    public const string NoRecordMessage = "The customer has no due diligence record.";
+
+    public const string SubmittedWriteMessage = "The record is submitted and cannot be changed. Return it to preparation first.";
+
+    public const string StartMessage = "A new submission can be started only when the record is approved or declined.";
+
+    public const string DiscardFirstMessage = "Only a submission started after a decision can be discarded.";
+
+    public const string FourEyesMessage =
+        "A due diligence record must be approved by someone other than the person who submitted it.";
+
+    public const string SubmittedEvidenceMessage = "The record is submitted. Return it to preparation to change its evidence.";
+
+    public const string NotReadyMessage = "The record has something missing or unverified and cannot be submitted.";
+
+    public const string NoteMessage = "Note is required and must be at most 1000 characters.";
+
+    public const string OptionalNoteMessage = "Note must be 1 to 1000 characters.";
+
+    public const string RiskRatingReasonMessage = "RiskRatingReason is required and must be at most 1000 characters.";
+
+    public const string LevelMessage = "Level must be Standard.";
+
     private readonly List<DueDiligenceSubmission> _submissions = [];
     private readonly List<DueDiligenceParty> _parties = [];
 
@@ -24,6 +51,15 @@ public class DueDiligenceRecord : BaseAuditableEntity
 
     public HolderKind HolderKind { get; private set; }
 
+    /// <summary>R5: <c>Approved</c> once a submission is approved, else the status of the current submission.</summary>
+    public DueDiligenceSubmissionStatus Status { get; private set; }
+
+    /// <summary>R5: what waits beside an approval, or null.</summary>
+    public DueDiligenceSubmissionStatus? ChangeStatus { get; private set; }
+
+    /// <summary>R5: when <see cref="Status"/> or <see cref="ChangeStatus"/> last changed.</summary>
+    public DateTimeOffset StatusAt { get; private set; }
+
     public byte[] RowVersion { get; private set; } = null!;
 
     public IReadOnlyList<DueDiligenceSubmission> Submissions => _submissions;
@@ -33,8 +69,11 @@ public class DueDiligenceRecord : BaseAuditableEntity
     /// <summary>R7: the party of the role Customer, the Customer itself.</summary>
     public DueDiligenceParty CustomerParty => _parties.Single(party => party.Role == PartyRole.Customer);
 
-    /// <summary>R6: the submission in preparation, the one every write replaces. In this slice the only one.</summary>
-    public DueDiligenceSubmission InPreparation => _submissions.MaxBy(submission => submission.Number)!;
+    /// <summary>R4: the submission with the highest number that is not discarded.</summary>
+    public DueDiligenceSubmission CurrentSubmission => _submissions.MaxBy(submission => submission.Number)!;
+
+    /// <summary>R5: the approved submission with the highest number, or null.</summary>
+    public DueDiligenceSubmission? ApprovedSubmission => throw new NotImplementedException();
 
     /// <summary>R18 for a Customer with no record: all four items.</summary>
     public static IReadOnlyList<DueDiligenceItem> MissingWithoutRecord { get; } =
@@ -45,7 +84,8 @@ public class DueDiligenceRecord : BaseAuditableEntity
         DueDiligenceItem.Purpose
     ];
 
-    /// <summary>R4, R6, R7: a record with submission 1, empty, and the Customer party of the kind <c>Person</c>.</summary>
+    /// <summary>R4, R6, R7: a record with submission 1, empty and in preparation, and the Customer party of the kind
+    /// <c>Person</c>.</summary>
     public static DueDiligenceRecord Open(
         int tenantId,
         int customerId,
@@ -55,7 +95,14 @@ public class DueDiligenceRecord : BaseAuditableEntity
         Guid? customerPartyPublicId = null)
     {
         EnsureDefined(holderKind);
-        var record = new DueDiligenceRecord { TenantId = tenantId, CustomerId = customerId, HolderKind = holderKind };
+        var record = new DueDiligenceRecord
+        {
+            TenantId = tenantId,
+            CustomerId = customerId,
+            HolderKind = holderKind,
+            Status = DueDiligenceSubmissionStatus.InPreparation,
+            StatusAt = updatedAt
+        };
         var party = DueDiligenceParty.Create(tenantId, PartyKind.Person, PartyRole.Customer, customerPartyPublicId);
         var submission = DueDiligenceSubmission.Create(tenantId, 1, updatedByUserId, updatedAt);
         submission.AddParticularsOf(party);
@@ -64,7 +111,20 @@ public class DueDiligenceRecord : BaseAuditableEntity
         return record;
     }
 
-    /// <summary>R22: replaces the content of the submission in preparation.</summary>
+    /// <summary>The word of a status in a message: "in preparation", "submitted", "approved", "declined", "discarded".</summary>
+    public static string Word(DueDiligenceSubmissionStatus status) => status switch
+    {
+        DueDiligenceSubmissionStatus.InPreparation => "in preparation",
+        _ => status.ToString().ToLowerInvariant()
+    };
+
+    /// <summary>R6: the refusal of a write of the content of the current submission, or null when it is in preparation.</summary>
+    public string? WriteRefusal() => throw new NotImplementedException();
+
+    /// <summary>R8: the refusal of a change of the evidence, or null. Only a submitted record refuses one.</summary>
+    public string? EvidenceRefusal() => throw new NotImplementedException();
+
+    /// <summary>R22, R6: replaces the content of the current submission, which must be in preparation.</summary>
     public void Prepare(
         HolderKind holderKind,
         PersonParticulars customerParticulars,
@@ -74,7 +134,7 @@ public class DueDiligenceRecord : BaseAuditableEntity
     {
         EnsureDefined(holderKind);
         HolderKind = holderKind;
-        InPreparation.Replace(CustomerParty, customerParticulars, relationship, updatedByUserId, updatedAt);
+        CurrentSubmission.Replace(CustomerParty, customerParticulars, relationship, updatedByUserId, updatedAt);
     }
 
     /// <summary>R7: adds a party. A record has exactly one party of the role Customer, so in this slice it always refuses.</summary>
@@ -88,10 +148,10 @@ public class DueDiligenceRecord : BaseAuditableEntity
         throw new DomainException("A due diligence record has no party of that role.");
     }
 
-    /// <summary>R18: what the submission in preparation still lacks, in the order of <see cref="DueDiligenceItem"/>.</summary>
+    /// <summary>R18: what the current submission still lacks, in the order of <see cref="DueDiligenceItem"/>.</summary>
     public IReadOnlyList<DueDiligenceItem> Missing()
     {
-        var submission = InPreparation;
+        var submission = CurrentSubmission;
         var person = submission.ParticularsOf(CustomerParty);
         var missing = new List<DueDiligenceItem>(4);
         if (person.FamilyName is null)
@@ -115,6 +175,91 @@ public class DueDiligenceRecord : BaseAuditableEntity
         }
 
         return missing;
+    }
+
+    /// <summary>R7: nothing missing and, as the handler worked it out, nothing unverified.</summary>
+    public bool IsReady(bool anythingUnverified) => throw new NotImplementedException();
+
+    /// <summary>R9: submits the current submission, which rests on <paramref name="restsOn"/>.</summary>
+    public void Submit(DueDiligenceActor by, DateTimeOffset at, bool anythingUnverified, IEnumerable<int> restsOn)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <summary>R10: takes the current submission back into preparation with a note.</summary>
+    public void Return(DueDiligenceActor by, DateTimeOffset at, string? note)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <summary>R15, R17 to R20: approves the current submission.</summary>
+    public void Approve(
+        DueDiligenceActor by,
+        DateTimeOffset at,
+        DueDiligenceLevel level,
+        RiskRating rating,
+        string? reason,
+        string? note,
+        DueDiligenceActor adviser)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <summary>R16, R17, R20: declines the current submission with a note.</summary>
+    public void Decline(DueDiligenceActor by, DateTimeOffset at, string? note, DueDiligenceActor adviser)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <summary>R11, R14: a new submission in preparation, a copy of the current one, with the next number.</summary>
+    public DueDiligenceSubmission StartSubmission(DueDiligenceActor by, DateTimeOffset at)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <summary>R12: gives up a submission in preparation that follows a decided one, and clears its content.</summary>
+    public void Discard(DueDiligenceActor by, DateTimeOffset at)
+    {
+        throw new NotImplementedException();
+    }
+
+    /// <summary>The text trimmed when it is 1 to <paramref name="maxLength"/> characters, else null.</summary>
+    public static string? Text(string? text, int maxLength) =>
+        text?.Trim() is { Length: > 0 } trimmed && trimmed.Length <= maxLength ? trimmed : null;
+
+    private DueDiligenceSubmission Expect(DueDiligenceSubmissionStatus from, string action)
+    {
+        var submission = CurrentSubmission;
+        if (submission.Status != from)
+        {
+            throw new DueDiligenceStatusException($"The record is {Word(submission.Status)} and cannot be {action}.");
+        }
+
+        return submission;
+    }
+
+    private static void EnsureFourEyes(DueDiligenceSubmission submission, DueDiligenceActor by)
+    {
+        if (submission.SubmittedByUserId == by.UserId)
+        {
+            throw new DueDiligenceStatusException(FourEyesMessage);
+        }
+    }
+
+    /// <summary>R5: works the status and the change out from the submissions, and moves the time when either changed.</summary>
+    private void Refresh(DateTimeOffset at)
+    {
+        var approved = ApprovedSubmission;
+        var current = CurrentSubmission;
+        var status = approved is null ? current.Status : DueDiligenceSubmissionStatus.Approved;
+        DueDiligenceSubmissionStatus? change =
+            approved is null || ReferenceEquals(current, approved) ? null : current.Status;
+        if (status != Status || change != ChangeStatus)
+        {
+            Status = status;
+            ChangeStatus = change;
+            StatusAt = at;
+        }
     }
 
     private static void EnsureDefined(HolderKind holderKind)

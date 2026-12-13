@@ -168,7 +168,7 @@ public class RecordIdentityVerificationCommandHandler(
             .Where(document => ids.Contains(document.PublicId))
             .ToDictionaryAsync(document => document.PublicId, cancellationToken);
         var documents = ids.Select(id => found.GetValueOrDefault(id)).ToList();
-        var submission = record.InPreparation;
+        var submission = record.CurrentSubmission;
         var particulars = submission.ParticularsOf(party);
         if (IdentityVerification.EvidenceRefusalsOf(party.Id, particulars, verifies, method, documents) is { Count: > 0 } refusals)
         {

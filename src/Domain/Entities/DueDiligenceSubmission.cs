@@ -5,12 +5,14 @@ namespace MyWealthV2.Domain.Entities;
 
 /// <summary>
 /// Due-diligence-records R6, R13: one whole set of what the firm holds for a record, the particulars of each party and
-/// the relationship, numbered from 1. In this slice a record has one, in preparation, and every write replaces its
-/// content. It has no status yet.
+/// the relationship, numbered from 1. Due-diligence-decision R4, R9 to R12, R20: it has a status; only one in
+/// preparation is written, and a decided one keeps its content, who submitted and decided it with their names as they
+/// were, the rating and the Adviser of that day, and the verifications it rests on.
 /// </summary>
 public class DueDiligenceSubmission : BaseAuditableEntity
 {
     private readonly List<DueDiligencePersonParticulars> _particulars = [];
+    private readonly List<DueDiligenceSubmissionVerification> _restsOn = [];
 
     private DueDiligenceSubmission()
     {
@@ -21,6 +23,8 @@ public class DueDiligenceSubmission : BaseAuditableEntity
     public int RecordId { get; private set; }
 
     public int Number { get; private set; }
+
+    public DueDiligenceSubmissionStatus Status { get; private set; }
 
     public string? Purpose { get; private set; }
 
@@ -36,8 +40,50 @@ public class DueDiligenceSubmission : BaseAuditableEntity
 
     public DateTimeOffset UpdatedAt { get; private set; }
 
+    public int? SubmittedByUserId { get; private set; }
+
+    public string? SubmittedByName { get; private set; }
+
+    public DateTimeOffset? SubmittedAt { get; private set; }
+
+    public int? ReturnedByUserId { get; private set; }
+
+    public string? ReturnedByName { get; private set; }
+
+    public DateTimeOffset? ReturnedAt { get; private set; }
+
+    public string? ReturnNote { get; private set; }
+
+    public int? DecidedByUserId { get; private set; }
+
+    public string? DecidedByName { get; private set; }
+
+    public DateTimeOffset? DecidedAt { get; private set; }
+
+    public string? DecisionNote { get; private set; }
+
+    public DueDiligenceLevel? Level { get; private set; }
+
+    public string? RiskRatingName { get; private set; }
+
+    public RiskBand? RiskRatingBand { get; private set; }
+
+    public string? RiskRatingReason { get; private set; }
+
+    /// <summary>R20: the Adviser of the Customer at the decision.</summary>
+    public int? AdviserUserId { get; private set; }
+
+    public string? AdviserName { get; private set; }
+
+    public int? DiscardedByUserId { get; private set; }
+
+    public DateTimeOffset? DiscardedAt { get; private set; }
+
     /// <summary>One set of particulars per party of the kind <c>Person</c>.</summary>
     public IReadOnlyList<DueDiligencePersonParticulars> Particulars => _particulars;
+
+    /// <summary>R9: the verifications it rests on, kept when it was submitted.</summary>
+    public IReadOnlyList<DueDiligenceSubmissionVerification> RestsOn => _restsOn;
 
     /// <summary>The relationship as the value of §4.4.</summary>
     public DueDiligenceRelationship Relationship => DueDiligenceRelationship.Create(
@@ -45,6 +91,10 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         SourceOfFunds,
         ExpectedDepositsAmount is { } amount && ExpectedDepositsCurrency is { } currency ? Money.Create(amount, currency) : null,
         ExpectedActivity);
+
+    /// <summary>R20: the rating an approval gave, as the list had it, or null.</summary>
+    public RiskRating? RiskRating =>
+        RiskRatingName is { } name && RiskRatingBand is { } band ? new RiskRating(name, band) : null;
 
     /// <summary>The particulars of <paramref name="party"/> in this submission.</summary>
     public PersonParticulars ParticularsOf(DueDiligenceParty party) => RowOf(party).Person;
@@ -54,7 +104,14 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         _particulars.Single(row => ReferenceEquals(row.Party, party) || (party.Id != 0 && row.PartyId == party.Id));
 
     internal static DueDiligenceSubmission Create(int tenantId, int number, int updatedByUserId, DateTimeOffset updatedAt) =>
-        new() { TenantId = tenantId, Number = number, UpdatedByUserId = updatedByUserId, UpdatedAt = updatedAt };
+        new()
+        {
+            TenantId = tenantId,
+            Number = number,
+            Status = DueDiligenceSubmissionStatus.InPreparation,
+            UpdatedByUserId = updatedByUserId,
+            UpdatedAt = updatedAt
+        };
 
     internal void AddParticularsOf(DueDiligenceParty party) =>
         _particulars.Add(DueDiligencePersonParticulars.Create(TenantId, party));
@@ -68,12 +125,100 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         DateTimeOffset updatedAt)
     {
         RowOf(party).Set(particulars);
+        SetRelationship(relationship);
+        UpdatedByUserId = updatedByUserId;
+        UpdatedAt = updatedAt;
+    }
+
+    /// <summary>R11: the content of <paramref name="source"/>, for each party.</summary>
+    internal void CopyFrom(DueDiligenceSubmission source, IEnumerable<DueDiligenceParty> parties)
+    {
+        foreach (var party in parties)
+        {
+            RowOf(party).Set(source.ParticularsOf(party));
+        }
+
+        SetRelationship(source.Relationship);
+    }
+
+    internal void Submit(DueDiligenceActor by, DateTimeOffset at, IEnumerable<int> restsOn)
+    {
+        Status = DueDiligenceSubmissionStatus.Submitted;
+        SubmittedByUserId = by.UserId;
+        SubmittedByName = by.Name;
+        SubmittedAt = at;
+        _restsOn.Clear();
+        _restsOn.AddRange(restsOn.Distinct().Select(id => DueDiligenceSubmissionVerification.Create(TenantId, id)));
+    }
+
+    internal void Return(DueDiligenceActor by, DateTimeOffset at, string note)
+    {
+        Status = DueDiligenceSubmissionStatus.InPreparation;
+        ReturnedByUserId = by.UserId;
+        ReturnedByName = by.Name;
+        ReturnedAt = at;
+        ReturnNote = note;
+        SubmittedByUserId = null;
+        SubmittedByName = null;
+        SubmittedAt = null;
+        _restsOn.Clear();
+    }
+
+    internal void Approve(
+        DueDiligenceActor by,
+        DateTimeOffset at,
+        DueDiligenceLevel level,
+        RiskRating rating,
+        string reason,
+        string? note,
+        DueDiligenceActor adviser)
+    {
+        Decide(DueDiligenceSubmissionStatus.Approved, by, at, note, adviser);
+        Level = level;
+        RiskRatingName = rating.Name;
+        RiskRatingBand = rating.Band;
+        RiskRatingReason = reason;
+    }
+
+    internal void Decline(DueDiligenceActor by, DateTimeOffset at, string note, DueDiligenceActor adviser) =>
+        Decide(DueDiligenceSubmissionStatus.Declined, by, at, note, adviser);
+
+    /// <summary>R12: discarded with who and when; what it held is cleared.</summary>
+    internal void Discard(DueDiligenceActor by, DateTimeOffset at, IEnumerable<DueDiligenceParty> parties)
+    {
+        Status = DueDiligenceSubmissionStatus.Discarded;
+        DiscardedByUserId = by.UserId;
+        DiscardedAt = at;
+        foreach (var party in parties)
+        {
+            RowOf(party).Set(PersonParticulars.Empty);
+        }
+
+        SetRelationship(DueDiligenceRelationship.Empty);
+    }
+
+    private void Decide(
+        DueDiligenceSubmissionStatus outcome,
+        DueDiligenceActor by,
+        DateTimeOffset at,
+        string? note,
+        DueDiligenceActor adviser)
+    {
+        Status = outcome;
+        DecidedByUserId = by.UserId;
+        DecidedByName = by.Name;
+        DecidedAt = at;
+        DecisionNote = note;
+        AdviserUserId = adviser.UserId;
+        AdviserName = adviser.Name;
+    }
+
+    private void SetRelationship(DueDiligenceRelationship relationship)
+    {
         Purpose = relationship.Purpose;
         SourceOfFunds = relationship.SourceOfFunds;
         ExpectedDepositsAmount = relationship.ExpectedDeposits?.Amount;
         ExpectedDepositsCurrency = relationship.ExpectedDeposits?.Currency;
         ExpectedActivity = relationship.ExpectedActivity;
-        UpdatedByUserId = updatedByUserId;
-        UpdatedAt = updatedAt;
     }
 }
