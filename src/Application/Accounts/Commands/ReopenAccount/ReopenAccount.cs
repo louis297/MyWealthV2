@@ -2,6 +2,7 @@ using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.DueDiligence;
+using MyWealthV2.Application.Users;
 using MyWealthV2.Domain.Enums;
 using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
@@ -53,6 +54,7 @@ public class ReopenAccountCommandHandler(IApplicationDbContext db, ICurrentUser 
         // gate; an account that is already Open answers as today.
         if (account.Status == AccountStatus.Closed && account.CustodyMode == CustodyMode.Custodial)
         {
+            await CustomerRestrictions.EnsureNotRestrictedAsync(db, customer.Id, "reopen a Custodial account", cancellationToken);
             await DueDiligenceGate.EnsureApprovedAsync(db, customer.Id, cancellationToken);
         }
 
