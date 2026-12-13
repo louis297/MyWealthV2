@@ -58,6 +58,8 @@ public class RichSeedWholeRunTests : TestBase
         await RichSeedExternalChecks.Run_EachLateStockIn_CausesALedgerReplayOfItsHolding();
         await RichSeedExternalChecks.Run_TransactionsAreEnteredByTheAccountsAdviser();
 
+        await RichSeedDueDiligenceChecks.Run_GivesEveryRichCustomerWithACustodialAccountAnApprovedRecord_ByTheirAdviserAndTheTenantAdmin();
+
         await RichSeedCustodialChecks.Run_OpensCustodialAccounts_InTheFirstHalfOfTheWindow();
         await RichSeedCustodialChecks.Run_GivesEachCustodialAccountAFundedHistoryInTheWindow();
         await RichSeedCustodialChecks.Run_KeepsEachHoldingRowEqualToItsLegs();
