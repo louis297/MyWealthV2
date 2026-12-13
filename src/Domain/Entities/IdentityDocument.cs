@@ -130,7 +130,64 @@ public class IdentityDocument : BaseAuditableEntity
         DateOnly? expiryDate,
         DateOnly today)
     {
-        throw new NotImplementedException();
+        var refusals = new List<DueDiligenceRefusal>();
+        if (!Enum.IsDefined(type))
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(Type), TypeMessage));
+            return refusals;
+        }
+
+        switch (PersonParticulars.Normalise(description))
+        {
+            case null when type == IdentityDocumentType.Other:
+                refusals.Add(new DueDiligenceRefusal(nameof(Description), DescriptionRequiredMessage));
+                break;
+            case { Length: > DescriptionMaxLength }:
+                refusals.Add(new DueDiligenceRefusal(nameof(Description), DescriptionLengthMessage));
+                break;
+        }
+
+        switch (PersonParticulars.Normalise(issuingCountry))
+        {
+            case null when type != IdentityDocumentType.Other:
+                refusals.Add(new DueDiligenceRefusal(nameof(IssuingCountry), IssuingCountryRequiredMessage));
+                break;
+            case { } code when !Instruments.Countries.All.Any(country => country.Code == code.ToUpperInvariant()):
+                refusals.Add(new DueDiligenceRefusal(nameof(IssuingCountry), IssuingCountryMessage));
+                break;
+        }
+
+        switch (PersonParticulars.Normalise(number))
+        {
+            case { } when type == IdentityDocumentType.BankDocument:
+                refusals.Add(new DueDiligenceRefusal(nameof(Number), BankDocumentNumberMessage));
+                break;
+            case null when NumberRequired.Contains(type):
+                refusals.Add(new DueDiligenceRefusal(nameof(Number), NumberRequiredMessage));
+                break;
+            case { Length: > NumberMaxLength }:
+                refusals.Add(new DueDiligenceRefusal(nameof(Number), NumberLengthMessage));
+                break;
+        }
+
+        if (issueDate is { } issued && !EvidenceDays.IsTypedDay(issued, today))
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(IssueDate), IssueDateMessage));
+        }
+
+        if (expiryDate is { } expires)
+        {
+            if (expires < EvidenceDays.Earliest || expires > EvidenceDays.LatestExpiry || expires < issueDate)
+            {
+                refusals.Add(new DueDiligenceRefusal(nameof(ExpiryDate), ExpiryDateMessage));
+            }
+        }
+        else if (ExpiryRequired.Contains(type))
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(ExpiryDate), ExpiryDateRequiredMessage));
+        }
+
+        return refusals;
     }
 
     /// <summary>R7 to R12: records a document of <paramref name="partyId"/>, its texts trimmed and its country upper
@@ -149,18 +206,43 @@ public class IdentityDocument : BaseAuditableEntity
         DateTimeOffset recordedAt,
         Guid? publicId = null)
     {
-        throw new NotImplementedException();
+        var today = DateOnly.FromDateTime(recordedAt.UtcDateTime);
+        if (RefusalsOf(type, description, issuingCountry, number, issueDate, expiryDate, today) is [var refusal, ..])
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        var trimmedNumber = PersonParticulars.Normalise(number);
+        return new IdentityDocument
+        {
+            PublicId = publicId ?? Guid.NewGuid(),
+            TenantId = tenantId,
+            PartyId = partyId,
+            Type = type,
+            Description = PersonParticulars.Normalise(description),
+            IssuingCountry = PersonParticulars.Normalise(issuingCountry)?.ToUpperInvariant(),
+            Number = trimmedNumber,
+            NumberNormalized = trimmedNumber is null ? null : NormaliseNumber(trimmedNumber),
+            IssueDate = issueDate,
+            ExpiryDate = expiryDate,
+            CertifierName = certification?.CertifierName,
+            CertifierCapacity = certification?.Capacity,
+            CertifiedOn = certification?.CertifiedOn,
+            RecordedByUserId = recordedByUserId,
+            RecordedAt = recordedAt
+        };
     }
 
     /// <summary>R10: the letters and digits of a number, upper case.</summary>
-    public static string NormaliseNumber(string number) => throw new NotImplementedException();
+    public static string NormaliseNumber(string number) =>
+        new string(number.Where(char.IsLetterOrDigit).ToArray()).ToUpperInvariant();
 
     /// <summary>R10: the last four letters or digits as <c>****4321</c>, <c>****</c> for fewer than five, <c>null</c>
     /// with no number. The mask of deposit-matching R11.</summary>
-    public string? MaskedNumber() => throw new NotImplementedException();
+    public string? MaskedNumber() => AccountNumberMask.Mask(Number);
 
     /// <summary>R11: <c>true</c> when the expiry date is before <paramref name="today"/>, <c>null</c> without one.</summary>
-    public bool? IsExpired(DateOnly today) => throw new NotImplementedException();
+    public bool? IsExpired(DateOnly today) => ExpiryDate is { } expires ? expires < today : null;
 
     /// <summary>The copies that are not removed, oldest first.</summary>
     public IReadOnlyList<IdentityDocumentFile> Copies =>
@@ -177,29 +259,64 @@ public class IdentityDocument : BaseAuditableEntity
         int uploadedByUserId,
         DateTimeOffset uploadedAt)
     {
-        throw new NotImplementedException();
+        EnsureNotRemoved();
+        if (_files.Count(file => !file.IsRemoved) >= MaxFiles)
+        {
+            throw new DomainException(FilesMessage);
+        }
+
+        var file = IdentityDocumentFile.Create(
+            TenantId, publicId, contentType, sizeBytes, sha256, storageKey, uploadedByUserId, uploadedAt);
+        _files.Add(file);
+        return file;
     }
 
     /// <summary>R14: clears every value, removes each copy, and marks the document removed.</summary>
     public void Remove(bool inEvidence, int removedByUserId, DateTimeOffset removedAt)
     {
-        throw new NotImplementedException();
+        EnsureNotRemoved();
+        EnsureNotInEvidence(inEvidence);
+        foreach (var file in _files.Where(file => !file.IsRemoved))
+        {
+            file.Remove(removedByUserId, removedAt);
+        }
+
+        Description = null;
+        Number = null;
+        NumberNormalized = null;
+        IssueDate = null;
+        ExpiryDate = null;
+        CertifierName = null;
+        CertifierCapacity = null;
+        CertifiedOn = null;
+        RemovedByUserId = removedByUserId;
+        RemovedAt = removedAt;
     }
 
     /// <summary>R19: marks one copy removed.</summary>
     public void RemoveFile(Guid filePublicId, bool inEvidence, int removedByUserId, DateTimeOffset removedAt)
     {
-        throw new NotImplementedException();
+        EnsureNotRemoved();
+        var file = _files.SingleOrDefault(file => file.PublicId == filePublicId && !file.IsRemoved)
+                   ?? throw new DomainException("The document holds no such copy.");
+        EnsureNotInEvidence(inEvidence);
+        file.Remove(removedByUserId, removedAt);
     }
 
     private void EnsureNotRemoved()
     {
-        throw new NotImplementedException();
+        if (IsRemoved)
+        {
+            throw new DomainException("The document is removed.");
+        }
     }
 
     private static void EnsureNotInEvidence(bool inEvidence)
     {
-        throw new NotImplementedException();
+        if (inEvidence)
+        {
+            throw new DomainException("A verification rests on the document.");
+        }
     }
 }
 
@@ -247,7 +364,13 @@ public class IdentityDocumentFile : BaseAuditableEntity
     public bool IsRemoved => RemovedAt is not null;
 
     /// <summary>R20: the extension of the file name of a download.</summary>
-    public static string ExtensionOf(string contentType) => throw new NotImplementedException();
+    public static string ExtensionOf(string contentType) => contentType switch
+    {
+        Jpeg => ".jpg",
+        Png => ".png",
+        Pdf => ".pdf",
+        _ => throw new DomainException("A copy is a JPEG, a PNG or a PDF.")
+    };
 
     internal static IdentityDocumentFile Create(
         int tenantId,
@@ -259,11 +382,32 @@ public class IdentityDocumentFile : BaseAuditableEntity
         int uploadedByUserId,
         DateTimeOffset uploadedAt)
     {
-        throw new NotImplementedException();
+        if (!ContentTypes.Contains(contentType))
+        {
+            throw new DomainException("A copy is a JPEG, a PNG or a PDF.");
+        }
+
+        if (sizeBytes <= 0 || sha256.Length != 32)
+        {
+            throw new DomainException("A copy has bytes and their SHA-256.");
+        }
+
+        return new IdentityDocumentFile
+        {
+            TenantId = tenantId,
+            PublicId = publicId,
+            ContentType = contentType,
+            SizeBytes = sizeBytes,
+            Sha256 = sha256,
+            StorageKey = storageKey,
+            UploadedByUserId = uploadedByUserId,
+            UploadedAt = uploadedAt
+        };
     }
 
     internal void Remove(int removedByUserId, DateTimeOffset removedAt)
     {
-        throw new NotImplementedException();
+        RemovedByUserId = removedByUserId;
+        RemovedAt = removedAt;
     }
 }

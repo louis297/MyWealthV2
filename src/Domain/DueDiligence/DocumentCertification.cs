@@ -37,21 +37,45 @@ public sealed class DocumentCertification : ValueObject
         DateOnly? certifiedOn,
         DateOnly today)
     {
-        throw new NotImplementedException();
+        var refusals = new List<DueDiligenceRefusal>();
+        if (PersonParticulars.Normalise(certifierName) is not { Length: <= CertifierNameMaxLength })
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(CertifierName), CertifierNameMessage));
+        }
+
+        if (PersonParticulars.Normalise(capacity) is not { Length: <= CapacityMaxLength })
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(Capacity), CapacityMessage));
+        }
+
+        if (certifiedOn is not { } day || !EvidenceDays.IsTypedDay(day, today))
+        {
+            refusals.Add(new DueDiligenceRefusal(nameof(CertifiedOn), CertifiedOnMessage));
+        }
+
+        return refusals;
     }
 
     /// <summary>R12: a certification, its texts trimmed; a refusal throws a <see cref="DomainException"/>.</summary>
     public static DocumentCertification Create(string? certifierName, string? capacity, DateOnly? certifiedOn, DateOnly today)
     {
-        throw new NotImplementedException();
+        if (RefusalsOf(certifierName, capacity, certifiedOn, today) is [var refusal, ..])
+        {
+            throw new DomainException(refusal.Message);
+        }
+
+        return new DocumentCertification(certifierName!.Trim(), capacity!.Trim(), certifiedOn!.Value);
     }
 
     /// <summary>A certification as it was stored, checked when it was written.</summary>
-    internal static DocumentCertification FromStored(string certifierName, string capacity, DateOnly certifiedOn) => throw new NotImplementedException();
+    internal static DocumentCertification FromStored(string certifierName, string capacity, DateOnly certifiedOn) =>
+        new(certifierName, capacity, certifiedOn);
 
     protected override IEnumerable<object> GetEqualityComponents()
     {
-        throw new NotImplementedException();
+        yield return CertifierName;
+        yield return Capacity;
+        yield return CertifiedOn;
     }
 }
 
@@ -65,5 +89,5 @@ public static class EvidenceDays
 
     /// <summary>A day from 1900-01-01 to the day after <paramref name="today"/>, the current UTC day: a day begins in
     /// New Zealand before it begins in UTC (R25).</summary>
-    public static bool IsTypedDay(DateOnly day, DateOnly today) => throw new NotImplementedException();
+    public static bool IsTypedDay(DateOnly day, DateOnly today) => day >= Earliest && day <= today.AddDays(1);
 }
