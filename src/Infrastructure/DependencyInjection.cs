@@ -161,6 +161,9 @@ public static class DependencyInjection
     /// </summary>
     public static void AddIdentityDocumentStore(this IHostApplicationBuilder builder)
     {
+        builder.Services.Configure<MyWealthV2.Application.DueDiligence.IdentityDocumentStorageOptions>(
+            builder.Configuration.GetSection(MyWealthV2.Application.DueDiligence.IdentityDocumentStorageOptions.SectionName));
+        builder.Services.AddSingleton<IIdentityDocumentStore, MyWealthV2.Infrastructure.DueDiligence.IdentityDocumentFileStore>();
     }
 
     public static void AddMarketDataHistory(this IHostApplicationBuilder builder)

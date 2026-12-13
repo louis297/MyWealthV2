@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Application.Interest.Runs;
 using MyWealthV2.Infrastructure.BankFeed;
 using MyWealthV2.Infrastructure.Broker;
@@ -34,6 +35,7 @@ builder.AddBankConnections(BankConnectionHost.WebApi);
 builder.AddBrokerConnections(BrokerConnectionHost.WebApi);
 builder.AddCustodianConnections(MyWealthV2.Infrastructure.Custodian.CustodianConnectionHost.WebApi);
 builder.AddMarketDataConnections(MarketDataHost.WebApi);
+builder.AddIdentityDocumentStore();
 builder.AddWebServices();
 
 var app = builder.Build();
@@ -41,6 +43,10 @@ var app = builder.Build();
 // interest-run R32: the future as-of option is refused outside Development, before the host listens.
 InterestOptions.EnsureAllowedOnHost(
     app.Environment.IsDevelopment(), app.Configuration.GetValue<bool>(InterestOptions.AllowFutureAsOfDatesKey));
+
+// Due-diligence-evidence R18: the document store's settings are checked before the host listens.
+IdentityDocumentStorageOptions.EnsureValid(
+    app.Services.GetRequiredService<Microsoft.Extensions.Options.IOptions<IdentityDocumentStorageOptions>>().Value);
 
 await using (var scope = app.Services.CreateAsyncScope())
 {

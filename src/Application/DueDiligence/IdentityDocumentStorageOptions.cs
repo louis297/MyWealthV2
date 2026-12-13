@@ -23,11 +23,22 @@ public sealed class IdentityDocumentStorageOptions
     public int MaxFileBytes { get; set; } = DefaultMaxFileBytes;
 
     /// <summary>The key of a store under <paramref name="tenantPublicId"/> for the copy <paramref name="filePublicId"/>.</summary>
-    public static string KeyOf(Guid tenantPublicId, Guid filePublicId) => throw new NotImplementedException();
+    public static string KeyOf(Guid tenantPublicId, Guid filePublicId) => $"{tenantPublicId:D}/{filePublicId:D}";
 
     /// <summary>R18: throws, naming the key, when the upload is on with no <see cref="StorageRoot"/>, or when
     /// <see cref="MaxFileBytes"/> is out of its range; <c>webapi</c> then stops before it listens.</summary>
     public static void EnsureValid(IdentityDocumentStorageOptions options)
     {
+        if (options.UploadEnabled && string.IsNullOrWhiteSpace(options.StorageRoot))
+        {
+            throw new InvalidOperationException(
+                $"{UploadEnabledKey} is on and {StorageRootKey} is not set. Set the folder of the document store, or turn the upload off.");
+        }
+
+        if (options.MaxFileBytes is < 1 or > LargestMaxFileBytes)
+        {
+            throw new InvalidOperationException(
+                $"{MaxFileBytesKey} must be from 1 to {LargestMaxFileBytes}.");
+        }
     }
 }
