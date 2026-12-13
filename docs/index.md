@@ -27,6 +27,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
 | 2026-12-14 | [Custody modes](features/custody-modes.md) | accepted | features |
 | 2026-12-14 | [Customers](features/customers.md) | accepted | features |
+| 2026-12-14 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-14 | [Bank feed and deposit matching](features/deposit-matching.md) | accepted | features |
 | 2026-12-14 | [Due diligence decision and the gate](features/due-diligence-decision.md) | accepted | features |
 | 2026-12-14 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
@@ -38,6 +39,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Feature Specs](features/README.md) | draft | features |
 | 2026-12-14 | [Rebalance through orders](features/rebalances.md) | accepted | features |
 | 2026-12-14 | [Reports](features/reports.md) | accepted | features |
+| 2026-12-14 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-14 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
 | 2026-12-14 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-14 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
@@ -55,11 +57,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-11 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
 | 2026-12-11 | [Custodian reconciliation report](features/custodian-reconciliation-report.md) | accepted | features |
-| 2026-12-11 | [Demo tenant seed](features/demo-tenant-seed.md) | accepted | features |
 | 2026-12-11 | [Dividends and dividend reinvestment](features/dividends.md) | accepted | features |
 | 2026-12-11 | [Performance report](features/performance-report.md) | accepted | features |
 | 2026-12-11 | [A period in a report schedule](features/report-schedule-period.md) | accepted | features |
-| 2026-12-11 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-11 | [Future plans](future-plans.md) | note | . |
 | 2026-12-11 | [Known issue — a fill in another currency stores no FX detail](known-issues/order-fill-no-fx-detail.md) | open | known-issues |
 | 2026-12-11 | [Known issue — a dead-lettered outbox event is silent](known-issues/outbox-dead-letter-silent.md) | open | known-issues |

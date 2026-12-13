@@ -59,7 +59,7 @@ It is the first item of the roadmap that changes what a flow does. It has no pag
 
 New: the status of a submission and of a record; six actions and two reads under `/users/customers/{customerId}/due-diligence`; three routes under `/users/customers/{customerId}/restrictions`; the list of risk ratings on a Tenant; fields and two filters on the Customer item and list; the permissions `due-diligence.approve` and `customers.restrict`; the problem codes `due_diligence_not_ready`, `due_diligence_not_approved` and `customer_restricted`; the unmatched reason `CustomerRestricted` and the migration issue of the same name; one script; six glossary terms. No domain event, outbox event, job, port, setting of a host or AppHost resource. No change to a BFF allow-list, a report or the simulator.
 
-**Status is `accepted` (2026-12-14), not landed.** It is a build contract. The twenty-four points of §11 were confirmed as recommended on 2026-12-14. Point 15 among them refines the wording of the roadmap's Q4: a restriction refuses a buy order and not a sell order. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code".
+**Status is `accepted` (2026-12-14), landed 2026-12-14.** It is a build contract. Where the code and its tests are: §14. The twenty-four points of §11 were confirmed as recommended on 2026-12-14. Point 15 among them refines the wording of the roadmap's Q4: a restriction refuses a buy order and not a sell order. The docs listed in §13 were changed with the acceptance, and the rows marked "with the code" when it landed. What building it found is in §11, "Found while building".
 
 Nothing in this spec claims that a firm which approves a record here has conducted customer due diligence as the law asks (roadmap P9). §11 names what was read for it.
 
@@ -337,7 +337,7 @@ Update [domain-model.md](../domain-model.md) in the same change.
 
 | Table | Change | Index / FK |
 | --- | --- | --- |
-| `DueDiligenceRecords` | alter. Add `Status int` (0 for every row that exists), `ChangeStatus int NULL`, `StatusAt datetime2` (the row's last change for every row that exists) | CHECK `Status` 0 to 3; CHECK `ChangeStatus` is null, 0, 1 or 3; CHECK `ChangeStatus` only when `Status = 2`. Index `(TenantId, Status)` |
+| `DueDiligenceRecords` | alter. Add `Status int` (0 for every row that exists), `ChangeStatus int NULL`, `StatusAt datetimeoffset` (the row's last change for every row that exists) | CHECK `Status` 0 to 3; CHECK `ChangeStatus` is null, 0, 1 or 3; CHECK `ChangeStatus` only when `Status = 2`. Index `(TenantId, Status)` |
 | `DueDiligenceSubmissions` | alter. Add `Status int` (0 for every row that exists); `SubmittedByUserId NULL`, `SubmittedByName nvarchar(200) NULL`, `SubmittedAt NULL`; `ReturnedByUserId NULL`, `ReturnedByName nvarchar(200) NULL`, `ReturnedAt NULL`, `ReturnNote nvarchar(1000) NULL`; `DecidedByUserId NULL`, `DecidedByName nvarchar(200) NULL`, `DecidedAt NULL`, `DecisionNote nvarchar(1000) NULL`; `Level int NULL`, `RiskRatingName nvarchar(50) NULL`, `RiskRatingBand int NULL`, `RiskRatingReason nvarchar(1000) NULL`; `AdviserUserId NULL`, `AdviserName nvarchar(200) NULL`; `DiscardedByUserId NULL`, `DiscardedAt NULL` | FK of each user column, with `TenantId`, → `Users`. Unique filtered `(RecordId) WHERE Status IN (0, 1)`. CHECK `Status` 0 to 4; CHECK the three submit columns all set when `Status` is 1, 2 or 3 and all null otherwise; CHECK the four return columns all set or all null; CHECK who decided, when and the Adviser set exactly when `Status` is 2 or 3; CHECK `Level`, the rating name, its band and its reason all set when `Status = 2` and all null otherwise; CHECK `Level = 0`; CHECK `RiskRatingBand` 0 to 2; CHECK `DecisionNote` set when `Status = 3`; CHECK the two discard columns set exactly when `Status = 4`; CHECK `Number > 1` when `Status = 4` |
 | `DueDiligenceSubmissionVerifications` | add. `SubmissionId`, `VerificationId`, `TenantId` | PK `(SubmissionId, VerificationId)`. FK `(TenantId, SubmissionId)` → `DueDiligenceSubmissions`; `(TenantId, VerificationId)` → `DueDiligenceVerifications`. Index `(VerificationId)` |
 | `TenantRiskRatings` | add. `TenantId`, `Position int`, `Name nvarchar(50)`, `Band int`. Three rows for every Tenant that exists | PK `(TenantId, Position)`. Unique `(TenantId, Name)`. FK `TenantId` → `Tenants`. CHECK `Position` 0 to 9; CHECK `Band` 0 to 2 |
@@ -724,8 +724,26 @@ Six glossary terms are new, in [glossary.md](../glossary.md): **Due diligence st
 - **The Customer reads the particulars of the current submission**, also when it is a change that nobody has approved yet. It is what the firm holds about them now. KY4 may want to show the approved ones instead.
 - **`customers.md` R19 says "Do not seed a demo Customer".** The seeds have created Customers since the custodial work. Not changed here.
 
+### Found while building
+
+- **`StatusAt` is a `datetimeoffset`**, as every time column of the schema, not the `datetime2` §6 first named. `Status` and `StatusAt` have defaults (0 and the time of the insert), so the script needs no second pass over the rows and a row written without them by an older reader is in preparation.
+- **The tables of §6 are kept, and four domain types more than §5 names:** `DueDiligenceActor` (a person with the name of that moment, which every action takes), `DueDiligenceStatusException` (a refusal of the status, which the handlers turn into `errors.Status`), `DueDiligenceSubmissionVerification` (a row of the verifications a submission rests on) and `TenantRiskRating` (a row of the list of a Tenant).
+- **A replaced list of risk ratings deletes the stored rows first**, in the transaction of the update, then writes the new ones: a name may move to another position, and the unique key on the name would refuse an update row by row. An update that changes only the list leaves the row version of the Tenant as it was.
+- **A discard keeps no name.** §6 names no column for it, so the reads show who discarded a submission with the name the person has now. Every other person a submission names is shown with the name it kept.
+- **The decision leaves fields out, not null.** An approval read by a caller without `due-diligence.approve` has no `note`, `riskRating` or `riskRatingReason`; a decline has its `note` for everyone; a caller who decides reads all of them, `null` where a decline has none. Three shapes of the same object do it.
+- **The order of the checks of an approval:** the validator (400 before 404, as in KY1), the Customer in scope (404), the row version (409), the rating on the Tenant's list (`errors.RiskRating`), then the status and the four-eyes rule (`errors.Status`). A rating that is not on the list is refused before the status.
+- **The submissions are a paged list**, with `page` (from 1) and `pageSize` (1 to 100, default 20), as the other lists.
+- **One load of the Customer for every route under `/users/customers/{customerId}`**, `CustomerScope.CustomerAsync`; the reader of KY1 calls it, and so do the routes of a restriction.
+- **The restriction is read without the tenant filter** once the flow has found the Customer, so that the bank feed job, which runs for every Tenant, reads it too. A preview of a buy order is refused as a buy order is, because both run the same order checks. The detail of `customer_restricted` names these actions: open a Custodial account, reopen a Custodial account, match a receipt to an account of the customer, place a buy order, transfer securities in. The migration issue says "The customer of … is restricted."
+- **Two pages meet a name they have no label for** (§9). The Bank receipts page shows `CustomerRestricted` as it is, since its label falls back to the name; the migration batch page shows the message of an issue, not a label of its code. KY4 writes the labels.
+- **The rich seed approves before it opens.** The records step runs before the Custodial accounts of rich-demo-seed R19 and the two of the firm work; the restrictions run after the firm work and before the close. The states of a Customer without a Custodial account are written as far as the scale has such Customers: every one at scale 1, none at the scale of the whole-run test (0.125), where every active Customer gets a Custodial account. A unit test checks them at scale 1. The copy of a seeded document is a PNG that QuestPDF draws, which says "SAMPLE" and that it is no identity document.
+- **The fixtures.** `DueDiligenceFixture.ApproveAsync` is called by the shared helper that opens a Custodial account, and by the five fixtures that post the account themselves. The full functional suite was run with the gate in place before it was committed.
+- **Tests of earlier slices that changed with this one:** a KY1 test compares the Customer item before and after a write and leaves `dueDiligence` out of it now; the schema tests that used the unmatched reason 15 as out of range use 16; the integration tests that delete a Tenant delete its risk ratings first.
+- **The tests of R34, R35, R45 and R46 held when they were written.** Each was checked to fail once on a local change that was not committed: the R34 tests with a helper that also disabled the Customer (the fill of R35 is booked even then, as R34 says), and the privacy tests with two commands that printed their texts.
+
 Still open, not this slice:
 
+- The states of a Customer without a Custodial account in the rich seed at a scale too small to have such Customers
 - The pages, the labels of the new reasons and the Back Office form for the risk ratings (KY4, and a Back Office spec)
 - The enhanced level and an approval reserved for a senior person (KY5)
 - Whether an approval waits for a screening answer (KY6)
@@ -763,7 +781,7 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-14), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-14), except the rows marked "with the code", which changed when it landed (2026-12-14). Each changed rule says that it is accepted and landed.
 
 | Doc | Change |
 | --- | --- |
@@ -791,3 +809,25 @@ Each doc was changed in place when this spec was accepted (2026-12-14), except t
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | The route tables: the new routes under the prefix `/users`, with "no page calls it yet"; for the Customer Portal, that `webapi` answers 403 |
 | [function-plan.md](../function-plan.md) | §7, the row "KYC / AML": the spec is accepted and not built. With the code: §3 and §4, what is built; §7: "KYC / AML" is built for one person |
 | [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: KY3 accepted. "Current work" of the README names this spec as open |
+
+---
+
+## 14. Where the code and its tests are
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| Statuses and actions of a record (R4 to R21) | `src/Domain/Entities/DueDiligenceRecord.cs`, `DueDiligenceSubmission.cs`, `DueDiligenceSubmissionVerification.cs`; `src/Domain/DueDiligence/DueDiligenceActor.cs`, `DueDiligenceStatusException.cs`; `src/Domain/Enums/DueDiligenceSubmissionStatus.cs`, `DueDiligenceLevel.cs` | unit `tests/Domain.UnitTests/DueDiligence/DueDiligenceDecisionTests.cs` |
+| Risk ratings and the restriction in the domain (R23, R30, R31) | `src/Domain/DueDiligence/RiskRating.cs`; `src/Domain/Entities/Tenant.cs`, `TenantRiskRating.cs`, `CustomerRestriction.cs`; `src/Domain/Enums/RiskBand.cs` | unit `tests/Domain.UnitTests/Entities/TenantRiskRatingsTests.cs`, `CustomerRestrictionTests.cs` |
+| Tables and mapping (§6) | `database/schema/0084_due_diligence_decision.sql`; `src/Infrastructure/Data/Configurations/DueDiligenceRecordConfiguration.cs`, `TenantConfiguration.cs` | integration `AppliedSchema/DueDiligenceDecisionSchemaTests.cs`, `TenantCompositeKeysSchemaTests.cs` |
+| Risk ratings on the tenant routes (R23 to R25, R44) | `src/Application/Tenants/RiskRatingsRule.cs`, `TenantDto.cs`, `Commands/CreateTenant`, `Commands/UpdateTenant`, `Queries/` | functional `Tenants/TenantRiskRatingsTests.cs`; `DueDiligence/DueDiligenceDecisionTests.cs` (R25) |
+| Submit, return and the refusals of the write and the evidence (R6 to R10, R13) | `src/Application/DueDiligence/SubmitDueDiligence.cs`, `ReturnDueDiligence.cs`, `DueDiligenceActions.cs`; `SaveCustomerDueDiligence.cs`, `RecordIdentityVerification.cs`, `WithdrawIdentityVerification.cs`; `src/Application/Common/Exceptions/DueDiligenceNotReadyException.cs`; `src/Web/Endpoints/DueDiligenceRecords.cs` | functional `DueDiligence/DueDiligenceSubmitTests.cs` (with `DecisionHttp.cs`) |
+| The decision and `due-diligence.approve` (R15 to R22) | `DecideDueDiligence.cs`; `src/Application/Common/Security/Policies.cs`, `RolePermissions.cs`; `src/Web/DependencyInjection.cs` | unit `tests/Application.UnitTests/DueDiligence/DecisionValidatorTests.cs`, `Common/Security/RolePermissionsTests.cs`; functional `DueDiligenceDecisionTests.cs` |
+| Start, discard and the reads (R11, R12, R14, R39 to R41) | `StartAndDiscardSubmission.cs`, `GetDueDiligenceSubmissions.cs`, `SubmissionView.cs`, `DueDiligenceReader.cs`, `DueDiligenceDto.cs` | functional `DueDiligenceSubmissionsTests.cs` |
+| The Customer's own read (R43) | `GetMyDueDiligence.cs` | functional `GetMyDueDiligenceTests.cs` |
+| The Customer item and list (R42) | `src/Application/Users/CustomerDto.cs`, `CustomerStates.cs`, `CustomerScope.cs`, `Queries/GetCustomers`, `Queries/GetCustomerById` | functional `Users/Customers/CustomerDueDiligenceStateTests.cs` |
+| The gate (R26 to R29) | `src/Application/DueDiligence/DueDiligenceGate.cs`; `DueDiligenceNotApprovedException.cs`; `src/Application/Accounts/Commands/CreateAccount`, `Commands/ReopenAccount` | functional `Accounts/CustodialGateTests.cs`; the helper `DueDiligence/DueDiligenceFixture.cs` |
+| The restriction (R30 to R32, R38) | `src/Application/Users/Restrictions/CustomerRestrictionCommands.cs`, `src/Application/Users/CustomerRestrictions.cs`; `CustomerRestrictedException.cs`; `src/Web/Endpoints/CustomerRestrictions.cs` | functional `Users/Customers/CustomerRestrictionTests.cs` (with `DueDiligence/RestrictionHttp.cs`) |
+| What a restriction refuses (R33, R36) | `CreateAccount`, `ReopenAccount`; `src/Application/BankFeed/ProcessStatementLines.cs`; `src/Application/StatementLines/Commands/StatementLineCommands.cs`; `src/Application/Orders/OrderChecks.cs`; `src/Application/Rebalances/ProposeRebalance.cs`; `src/Application/InKindTransfers/InKindTransferRules.cs`; `src/Domain/Migrations/MigrationBatchValidation.cs`, `src/Application/MigrationBatches/MigrationBatchValidator.cs` | functional `Accounts/RestrictedCustomerOpenTests.cs`, `BankFeed/RestrictedCustomerDepositTests.cs`, `Orders/RestrictedCustomerOrderTests.cs`, `Rebalances/RestrictedCustomerRebalanceTests.cs`, `InKindTransfers/RestrictedCustomerTransferTests.cs`, `MigrationBatches/RestrictedCustomerMigrationTests.cs`; unit `tests/Domain.UnitTests/Migrations/MigrationBatchValidationTests.cs` |
+| What a restriction never refuses (R34, R35) | — | functional `DueDiligence/RestrictionWayOutTests.cs` |
+| Nothing in a log, an event or another item (R45, R46) | the `ToString()` of the command classes | functional `DueDiligencePrivacyTests.cs` |
+| Seeds (§9.1) | `src/Infrastructure/Data/TestSeed.cs`; `src/Infrastructure/Data/RichSeeding/RichSeedDueDiligence.cs`, `RichSeed.cs` | integration `AppliedSchema/TestSeedDueDiligenceTests.cs`; unit `tests/Application.UnitTests/RichSeeding/RichSeedDueDiligencePlanTests.cs`; functional `RichSeed/RichSeedDueDiligenceChecks.cs` in `RichSeedWholeRunTests.cs` |

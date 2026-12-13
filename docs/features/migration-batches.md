@@ -185,7 +185,7 @@ The rule that distinguishes this slice: a migration batch posts all of its entri
 | `AccountNotCustodial` | Entry | The Account is External |
 | `AccountNotOpen` | Entry | The Account is Closed |
 | `CustomerDisabled` | Entry | The Account's Customer is Disabled |
-| `CustomerRestricted` | Entry | The Account's Customer is restricted ([due-diligence-decision.md](due-diligence-decision.md) R33; accepted 2026-12-14, not landed) |
+| `CustomerRestricted` | Entry | The Account's Customer is restricted ([due-diligence-decision.md](due-diligence-decision.md) R33; accepted 2026-12-14, landed 2026-12-14) |
 | `AccountNotEmpty` | Entry | The Account is not empty (R10) |
 | `CashPrecision` | Entry | `cash` has more decimal places than the Account currency's `DecimalPlaces` (posting R8) |
 | `InstrumentInactive` | Holding | The Instrument is disabled (holdings R7) |
