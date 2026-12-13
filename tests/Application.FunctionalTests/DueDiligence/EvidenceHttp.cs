@@ -156,8 +156,18 @@ internal static class EvidenceHttp
         return await (client ?? FunctionalTestSetup.WebClient).SendAsync(request);
     }
 
-    public static async Task<Guid> AddCopyAsync(string accessToken, Guid customerId, Guid documentId, byte[]? bytes = null) =>
-        await CreatedIdAsync(await UploadAsync(accessToken, customerId, documentId, bytes ?? Jpeg));
+    /// <summary>Uploads a copy, its content type read from its first byte.</summary>
+    public static async Task<Guid> AddCopyAsync(string accessToken, Guid customerId, Guid documentId, byte[]? bytes = null)
+    {
+        bytes ??= Jpeg;
+        var contentType = bytes[0] switch
+        {
+            0x89 => "image/png",
+            (byte)'%' => "application/pdf",
+            _ => "image/jpeg"
+        };
+        return await CreatedIdAsync(await UploadAsync(accessToken, customerId, documentId, bytes, contentType));
+    }
 
     /// <summary>The row of a document, removed or not, as stored.</summary>
     public static async Task<IdentityDocument> StoredDocumentAsync(Guid documentId)

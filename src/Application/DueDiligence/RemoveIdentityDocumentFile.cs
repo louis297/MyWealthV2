@@ -1,0 +1,19 @@
+using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Common.Security;
+using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
+
+namespace MyWealthV2.Application.DueDiligence;
+
+/// <summary>Due-diligence-evidence R1, R19: <c>DELETE …/documents/{documentId}/files/{fileId}</c>. The bytes are deleted
+/// from the store first, then the copy is marked removed. It carries the ids of the path only (R38).</summary>
+[Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
+public record RemoveIdentityDocumentFileCommand(Guid CustomerId, Guid DocumentId, Guid FileId) : IRequest;
+
+public class RemoveIdentityDocumentFileCommandHandler
+    : IRequestHandler<RemoveIdentityDocumentFileCommand>
+{
+    public Task Handle(RemoveIdentityDocumentFileCommand request, CancellationToken cancellationToken)
+    {
+        throw new NotImplementedException();
+    }
+}

@@ -34,6 +34,9 @@ public class DueDiligenceEvidence : IEndpointGroup
         groupBuilder.MapGet(GetIdentityDocument, $"{Base}/documents/{{documentId:guid}}").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapDelete(RemoveIdentityDocument, $"{Base}/documents/{{documentId:guid}}").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapGet(GetIdentityDocumentReads, $"{Base}/documents/{{documentId:guid}}/reads").RequireAuthorization(Manage);
+        groupBuilder.MapPost(UploadIdentityDocumentFile, $"{Base}/documents/{{documentId:guid}}/files").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapGet(DownloadIdentityDocumentFile, $"{Base}/documents/{{documentId:guid}}/files/{{fileId:guid}}/content").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapDelete(RemoveIdentityDocumentFile, $"{Base}/documents/{{documentId:guid}}/files/{{fileId:guid}}").RequireAuthorization(ManageOrOwn);
     }
 
     [EndpointSummary("Get a customer's evidence of identity")]
@@ -77,4 +80,46 @@ public class DueDiligenceEvidence : IEndpointGroup
         int page = 1,
         int pageSize = 20) =>
         TypedResults.Ok(await sender.Send(new GetIdentityDocumentReadsQuery(customerId, documentId, page, pageSize)));
+
+    [EndpointSummary("Upload a copy of an identity document")]
+    [EndpointDescription("The body is the bytes of one JPEG, PNG or PDF, with its Content-Type; not a form. No file name is kept. 409 document_upload_off when the host takes no copies.")]
+    public static async Task<Created<CreatedIdDto>> UploadIdentityDocumentFile(
+        ISender sender,
+        HttpRequest request,
+        Guid customerId,
+        Guid documentId)
+    {
+        var id = await sender.Send(new UploadIdentityDocumentFileCommand
+        {
+            CustomerId = customerId,
+            DocumentId = documentId,
+            ContentType = request.ContentType,
+            Content = request.Body
+        });
+        return TypedResults.Created(
+            $"{RoutePrefix}/{customerId}/due-diligence/documents/{documentId}/files/{id}", new CreatedIdDto(id));
+    }
+
+    [EndpointSummary("Download a copy of an identity document")]
+    [EndpointDescription("The bytes as an attachment, never cached. Each call is recorded before the bytes are returned. 409 document_copy_unavailable when the bytes are missing or changed.")]
+    public static async Task<IResult> DownloadIdentityDocumentFile(
+        ISender sender,
+        HttpResponse response,
+        Guid customerId,
+        Guid documentId,
+        Guid fileId)
+    {
+        var file = await sender.Send(new DownloadIdentityDocumentFileQuery(customerId, documentId, fileId));
+        response.Headers.CacheControl = "no-store";
+        response.Headers.XContentTypeOptions = "nosniff";
+        return Results.File(file.Content, file.ContentType, file.FileName);
+    }
+
+    [EndpointSummary("Remove a copy of an identity document")]
+    [EndpointDescription("Deletes the bytes from the store and marks the copy removed, while no verification rests on the document.")]
+    public static async Task<NoContent> RemoveIdentityDocumentFile(ISender sender, Guid customerId, Guid documentId, Guid fileId)
+    {
+        await sender.Send(new RemoveIdentityDocumentFileCommand(customerId, documentId, fileId));
+        return TypedResults.NoContent();
+    }
 }
