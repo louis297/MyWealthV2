@@ -78,6 +78,10 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     public DbSet<CustomerTaxProfile> CustomerTaxProfiles => Set<CustomerTaxProfile>();
 
     public DbSet<DueDiligenceRecord> DueDiligenceRecords => Set<DueDiligenceRecord>();
+    public DbSet<IdentityDocument> IdentityDocuments => Set<IdentityDocument>();
+    public DbSet<IdentityVerification> IdentityVerifications => Set<IdentityVerification>();
+    public DbSet<IdentityVerificationDocument> IdentityVerificationDocuments => Set<IdentityVerificationDocument>();
+    public DbSet<DocumentRead> DocumentReads => Set<DocumentRead>();
 
     public DbSet<InterestRateSchedule> InterestRateSchedules => Set<InterestRateSchedule>();
 
