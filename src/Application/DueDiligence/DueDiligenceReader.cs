@@ -21,21 +21,12 @@ internal static class DueDiligenceReader
 
     /// <summary>The Customer for a TenantAdmin (the tenant) or the assigned Adviser; else 404. The same load as the
     /// tax profile routes.</summary>
-    public static async Task<User> CustomerAsync(
+    public static Task<User> CustomerAsync(
         IApplicationDbContext db,
         ICurrentUser currentUser,
         Guid customerId,
-        CancellationToken cancellationToken)
-    {
-        var assignedAdviserId = CustomerScope.AssignedAdviserInternalId(currentUser);
-        return await db.Users.AsNoTracking().SingleOrDefaultAsync(
-                   row => row.PublicId == customerId
-                          && row.Role == UserRole.Customer
-                          && row.TenantId == currentUser.TenantId
-                          && (assignedAdviserId == null || row.AdviserId == assignedAdviserId),
-                   cancellationToken)
-               ?? throw new NotFoundException("Customer", customerId);
-    }
+        CancellationToken cancellationToken) =>
+        CustomerScope.CustomerAsync(db, currentUser, customerId, cancellationToken);
 
     /// <summary>The record of <paramref name="customerId"/> with its parties, submissions and particulars, or
     /// <c>null</c>.</summary>

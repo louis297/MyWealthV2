@@ -79,9 +79,11 @@ public class Customers : IEndpointGroup
         string? enabledOnly = null,
         string? search = null,
         Guid? adviserId = null,
-        string? dueDiligenceStatus = null)
+        string? dueDiligenceStatus = null,
+        string? restricted = null)
     {
-        var result = await sender.Send(new GetCustomersQuery(page, pageSize, enabledOnly, search, adviserId, dueDiligenceStatus));
+        var result = await sender.Send(
+            new GetCustomersQuery(page, pageSize, enabledOnly, search, adviserId, dueDiligenceStatus, restricted));
         return TypedResults.Ok(result);
     }
 

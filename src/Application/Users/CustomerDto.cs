@@ -25,7 +25,11 @@ public sealed class CustomerDto
     /// <summary>Due-diligence-decision R42: the state of the Customer's due diligence record.</summary>
     public required CustomerDueDiligenceDto DueDiligence { get; init; }
 
-    public static CustomerDto From(User user, Tenant tenant, User adviser, CustomerDueDiligenceDto dueDiligence) => new()
+    /// <summary>Due-diligence-decision R38, R42: the Customer has a restriction in force. Never the reason.</summary>
+    public required bool Restricted { get; init; }
+
+    public static CustomerDto From(
+        User user, Tenant tenant, User adviser, CustomerDueDiligenceDto dueDiligence, bool restricted) => new()
     {
         Id = user.PublicId,
         TenantId = tenant.PublicId,
@@ -36,7 +40,8 @@ public sealed class CustomerDto
         IsActive = user.IsActive,
         RowVersion = Convert.ToBase64String(user.RowVersion ?? []),
         Created = user.Created,
-        DueDiligence = dueDiligence
+        DueDiligence = dueDiligence,
+        Restricted = restricted
     };
 
     private static string ToCamelCase(string value) =>

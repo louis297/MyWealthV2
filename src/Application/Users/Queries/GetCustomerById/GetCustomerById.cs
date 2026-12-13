@@ -29,6 +29,7 @@ public class GetCustomerByIdQueryHandler(IApplicationDbContext db, ICurrentUser 
                   ?? throw new NotFoundException("Customer", request.Id);
 
         var dueDiligence = await CustomerStates.DueDiligenceAsync(db, [row.user.Id], cancellationToken);
-        return CustomerDto.From(row.user, row.tenant, row.adviser, dueDiligence[row.user.Id]);
+        var restricted = await CustomerRestrictions.IsRestrictedAsync(db, row.user.Id, cancellationToken);
+        return CustomerDto.From(row.user, row.tenant, row.adviser, dueDiligence[row.user.Id], restricted);
     }
 }

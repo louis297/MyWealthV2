@@ -12,7 +12,8 @@ public record GetCustomersQuery(
     string? EnabledOnly = null,
     string? Search = null,
     Guid? AdviserId = null,
-    string? DueDiligenceStatus = null) : IRequest<PagedList<CustomerDto>>;
+    string? DueDiligenceStatus = null,
+    string? Restricted = null) : IRequest<PagedList<CustomerDto>>;
 
 public class GetCustomersQueryValidator : AbstractValidator<GetCustomersQuery>
 {
@@ -26,6 +27,9 @@ public class GetCustomersQueryValidator : AbstractValidator<GetCustomersQuery>
         RuleFor(query => query.DueDiligenceStatus)
             .Must(CustomerStates.IsDueDiligenceFilter)
             .WithMessage(CustomerStates.DueDiligenceStatusMessage);
+        RuleFor(query => query.Restricted)
+            .Must(value => value is null or "true" or "false")
+            .WithMessage("Restricted must be true or false.");
         When(_ => !CustomerScope.ManagesTenant(currentUser), () =>
         {
             RuleFor(query => query.AdviserId)
@@ -92,6 +96,15 @@ public class GetCustomersQueryHandler(IApplicationDbContext db, ICurrentUser cur
                 || records.Any(record => record.CustomerId == row.user.Id && statuses.Contains(record.Status)));
         }
 
+        // Due-diligence-decision R42: a restriction in force.
+        if (request.Restricted is { } restrictedFilter)
+        {
+            var restricted = restrictedFilter == "true";
+            var restrictions = db.CustomerRestrictions.AsNoTracking();
+            query = query.Where(row =>
+                restrictions.Any(restriction => restriction.CustomerId == row.user.Id && restriction.LiftedAt == null) == restricted);
+        }
+
         var search = request.Search?.Trim();
         if (!string.IsNullOrEmpty(search))
         {
@@ -118,11 +131,15 @@ public class GetCustomersQueryHandler(IApplicationDbContext db, ICurrentUser cur
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);
 
-        var dueDiligence = await CustomerStates.DueDiligenceAsync(
-            db, items.Select(row => row.user.Id).ToList(), cancellationToken);
+        var ids = items.Select(row => row.user.Id).ToList();
+        var dueDiligence = await CustomerStates.DueDiligenceAsync(db, ids, cancellationToken);
+        var restrictedIds = await CustomerRestrictions.RestrictedAmongAsync(db, ids, cancellationToken);
         return new PagedList<CustomerDto>
         {
-            Items = items.Select(row => CustomerDto.From(row.user, row.tenant, row.adviser, dueDiligence[row.user.Id])).ToList(),
+            Items = items
+                .Select(row => CustomerDto.From(
+                    row.user, row.tenant, row.adviser, dueDiligence[row.user.Id], restrictedIds.Contains(row.user.Id)))
+                .ToList(),
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = totalCount
