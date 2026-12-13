@@ -18,6 +18,10 @@ var solutionRoot = Path.GetFullPath(Path.Combine(builder.AppHostDirectory, "..",
 var reportsPath = Path.Combine(solutionRoot, "artifacts", "reports");
 Directory.CreateDirectory(reportsPath);
 
+// Due-diligence-evidence §9.1: the copies of identity documents, beside the reports and not inside them. webapi only.
+var identityDocumentsPath = Path.Combine(solutionRoot, "artifacts", "due-diligence-documents");
+Directory.CreateDirectory(identityDocumentsPath);
+
 var web = builder.AddProject<Projects.Web>(Services.WebApi)
     .WithReference(databaseServer)
     .WaitFor(databaseServer)
@@ -31,6 +35,9 @@ var web = builder.AddProject<Projects.Web>(Services.WebApi)
     })
     //.WithBindMount(reportsPath, "/data/reports")
     .WithEnvironment("Reports__StorageRoot", reportsPath)
+    // Due-diligence-evidence R18, §9.1: Development takes copies of identity documents.
+    .WithEnvironment("DueDiligence__Documents__UploadEnabled", "true")
+    .WithEnvironment("DueDiligence__Documents__StorageRoot", identityDocumentsPath)
     // Interest run R32, §9.1: a SystemAdmin may run interest for a day that has not ended, in Development only.
     .WithEnvironment("Interest__AllowFutureAsOfDates", "true");
     //.WithVolume("reports", "/data/reports", env: "Reports__StorageRoot");
