@@ -12,11 +12,23 @@ namespace MyWealthV2.Application.DueDiligence;
 [Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
 public record GetIdentityDocumentQuery(Guid CustomerId, Guid DocumentId) : IRequest<IdentityDocumentDto>;
 
-public class GetIdentityDocumentQueryHandler
+public class GetIdentityDocumentQueryHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
     : IRequestHandler<GetIdentityDocumentQuery, IdentityDocumentDto>
 {
-    public Task<IdentityDocumentDto> Handle(GetIdentityDocumentQuery request, CancellationToken cancellationToken)
+    public async Task<IdentityDocumentDto> Handle(GetIdentityDocumentQuery request, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var (customer, document) = await EvidenceReader.DocumentAsync(
+            db, currentUser, request.CustomerId, request.DocumentId, tracked: false, cancellationToken);
+        db.DocumentReads.Add(DocumentRead.OfNumber(
+            customer.TenantId!.Value, document.Id, currentUser.Person!.Id, timeProvider.GetUtcNow()));
+        await db.SaveChangesAsync(cancellationToken);
+
+        var inEvidence = await EvidenceReader.InEvidenceAsync(db, document.Id, cancellationToken);
+        var people = await EvidenceReader.PeopleAsync(db, EvidenceReader.PeopleOf(document), cancellationToken);
+        return EvidenceReader.Document(
+            document, fullNumber: true, inEvidence, SameNumberDto.None, people, EvidenceReader.Today(timeProvider));
     }
 }

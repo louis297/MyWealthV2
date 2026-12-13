@@ -19,13 +19,37 @@ public class GetIdentityDocumentReadsQueryValidator : AbstractValidator<GetIdent
     }
 }
 
-public class GetIdentityDocumentReadsQueryHandler
+public class GetIdentityDocumentReadsQueryHandler(IApplicationDbContext db, ICurrentUser currentUser)
     : IRequestHandler<GetIdentityDocumentReadsQuery, PagedList<DocumentReadDto>>
 {
-    public Task<PagedList<DocumentReadDto>> Handle(
+    public async Task<PagedList<DocumentReadDto>> Handle(
         GetIdentityDocumentReadsQuery request,
         CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var (_, document) = await EvidenceReader.DocumentAsync(
+            db, currentUser, request.CustomerId, request.DocumentId, tracked: false, cancellationToken,
+            includeRemoved: true);
+        var reads = db.DocumentReads.AsNoTracking().Where(read => read.DocumentId == document.Id);
+        var totalCount = await reads.CountAsync(cancellationToken);
+        var page = await reads
+            .OrderByDescending(read => read.ReadAt).ThenByDescending(read => read.Id)
+            .Skip((request.Page - 1) * request.PageSize)
+            .Take(request.PageSize)
+            .ToListAsync(cancellationToken);
+        var people = await EvidenceReader.PeopleAsync(db, page.Select(read => read.ReadByUserId), cancellationToken);
+        var files = document.Files.ToDictionary(file => file.Id, file => file.PublicId);
+        return new PagedList<DocumentReadDto>
+        {
+            Items = page
+                .Select(read => new DocumentReadDto(
+                    read.Kind.ToString(),
+                    read.FileId is { } fileId ? files[fileId] : null,
+                    people[read.ReadByUserId],
+                    read.ReadAt))
+                .ToList(),
+            Page = request.Page,
+            PageSize = request.PageSize,
+            TotalCount = totalCount
+        };
     }
 }
