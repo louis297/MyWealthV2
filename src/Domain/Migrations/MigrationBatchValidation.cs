@@ -11,7 +11,8 @@ public sealed record MigrationAccountState(
     bool CustomerDisabled,
     bool HasTransactions,
     string Currency,
-    int CurrencyDecimalPlaces);
+    int CurrencyDecimalPlaces,
+    bool CustomerRestricted = false);
 
 /// <summary>The state of a holding's Instrument that the issues read (R9).</summary>
 public sealed record MigrationInstrumentState(int InstrumentId, string Symbol, bool IsActive, string QuoteCurrency);

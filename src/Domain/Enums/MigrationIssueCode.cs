@@ -31,5 +31,9 @@ public enum MigrationIssueCode
     ControlTotalMismatch = 8,
 
     /// <summary>The funding of a currency differs from the cash of that currency.</summary>
-    FundingMismatch = 9
+    FundingMismatch = 9,
+
+    /// <summary>The Account's Customer is restricted (due-diligence-decision R33); reported after
+    /// <see cref="CustomerDisabled"/>.</summary>
+    CustomerRestricted = 10
 }

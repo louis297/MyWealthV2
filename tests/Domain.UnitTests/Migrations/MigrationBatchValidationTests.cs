@@ -101,6 +101,8 @@ public class MigrationBatchValidationTests
             MigrationIssueCode.AccountNotOpen, "J Smith brokerage is closed.");
         yield return new TestCaseData(Account(Smith, "J Smith brokerage") with { CustomerDisabled = true },
             MigrationIssueCode.CustomerDisabled, "The customer of J Smith brokerage is disabled.");
+        yield return new TestCaseData(Account(Smith, "J Smith brokerage") with { CustomerRestricted = true },
+            MigrationIssueCode.CustomerRestricted, "The customer of J Smith brokerage is restricted.");
         yield return new TestCaseData(Account(Smith, "J Smith brokerage") with { HasTransactions = true },
             MigrationIssueCode.AccountNotEmpty,
             "J Smith brokerage already has transactions. A migration batch fills empty accounts only.");
@@ -128,6 +130,20 @@ public class MigrationBatchValidationTests
 
         issues.ShouldHaveSingleItem();
         (issues[0].Code, issues[0].AccountId, issues[0].InstrumentId, issues[0].Message).ShouldBe((code, (int?)Smith, (int?)null, message));
+    }
+
+    [Test]
+    public void ARestrictedCustomer_IsReportedAfterADisabledOne()
+    {
+        var issues = Issues(Valid() with
+        {
+            Accounts = new Dictionary<int, MigrationAccountState>(Accounts)
+            {
+                [Smith] = Account(Smith, "J Smith brokerage") with { CustomerDisabled = true, CustomerRestricted = true }
+            }
+        });
+
+        issues.Select(issue => issue.Code).ShouldBe([MigrationIssueCode.CustomerDisabled, MigrationIssueCode.CustomerRestricted]);
     }
 
     [Test]
