@@ -11,13 +11,20 @@ public record RemoveIdentityDocumentCommand(Guid CustomerId, Guid DocumentId) : 
 public class RemoveIdentityDocumentCommandHandler(
     IApplicationDbContext db,
     ICurrentUser currentUser,
-    TimeProvider timeProvider)
+    TimeProvider timeProvider,
+    IIdentityDocumentStore store)
     : IRequestHandler<RemoveIdentityDocumentCommand>
 {
     public async Task Handle(RemoveIdentityDocumentCommand request, CancellationToken cancellationToken)
     {
         var (_, document) = await EvidenceReader.DocumentAsync(
             db, currentUser, request.CustomerId, request.DocumentId, tracked: true, cancellationToken);
+        // R14: the bytes of every copy go from the store first.
+        foreach (var file in document.Copies)
+        {
+            await store.DeleteIfExistsAsync(file.StorageKey, cancellationToken);
+        }
+
         document.Remove(inEvidence: false, currentUser.Person!.Id, timeProvider.GetUtcNow());
         await db.SaveChangesAsync(cancellationToken);
     }

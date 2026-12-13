@@ -9,11 +9,22 @@ namespace MyWealthV2.Application.DueDiligence;
 [Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
 public record RemoveIdentityDocumentFileCommand(Guid CustomerId, Guid DocumentId, Guid FileId) : IRequest;
 
-public class RemoveIdentityDocumentFileCommandHandler
+public class RemoveIdentityDocumentFileCommandHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider,
+    IIdentityDocumentStore store)
     : IRequestHandler<RemoveIdentityDocumentFileCommand>
 {
-    public Task Handle(RemoveIdentityDocumentFileCommand request, CancellationToken cancellationToken)
+    public async Task Handle(RemoveIdentityDocumentFileCommand request, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var (_, document) = await EvidenceReader.DocumentAsync(
+            db, currentUser, request.CustomerId, request.DocumentId, tracked: true, cancellationToken);
+        var file = document.Copies.SingleOrDefault(copy => copy.PublicId == request.FileId)
+                   ?? throw new NotFoundException("Copy", request.FileId);
+
+        await store.DeleteIfExistsAsync(file.StorageKey, cancellationToken);
+        document.RemoveFile(file.PublicId, inEvidence: false, currentUser.Person!.Id, timeProvider.GetUtcNow());
+        await db.SaveChangesAsync(cancellationToken);
     }
 }
