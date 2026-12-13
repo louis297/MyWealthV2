@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-25
-last_updated: 2026-12-06
+last_updated: 2026-12-14
 related:
   - ../roadmaps/custodial-roadmap.md
   - adjustments.md
@@ -130,7 +130,7 @@ stateDiagram-v2
 | --- | --- |
 | R7 | **Every action.** Body with `rowVersion`; missing → 400, stale → 409 `stale_row_version`. A request that is not `Requested` → 400 `errors.Status` with the message `This adjustment request is <status> and cannot be <approved / rejected / cancelled>.` Success → 204. No `Idempotency-Key`: the status and `rowVersion` make a repeat a 400 or a 409. `note`: trimmed, 1–200; required on reject (400 `errors.Note`), optional on approve and cancel. |
 | R8 | **Approve and reject, by a second person.** `POST /adjustment-requests/{id}/approve` and `…/reject` are refused when the caller requested the adjustment → 400 `errors.Status` with the message `An adjustment must be approved by someone other than the person who requested it.` This holds for every Tenant, also one with a single TenantAdmin: such a firm keeps a second TenantAdmin login (withdrawals R28). |
-| R9 | **Approval posts.** Approve runs in one database transaction on `webapi`. It locks the Account, reads the clock after the lock (custody-modes R12), and runs the checks of R4 again on the locked state, except the request shape. A refusal answers as it would on the request (for example 400 with `Available cash cannot become negative: …`), nothing is written, and the request stays `Requested`: it can be approved later, rejected or cancelled. Otherwise the platform posts one `Adjustment` with `Transaction.PostAdjustment`: the request's reason, memo, reference, cash amount and holding change; `bookedAt` = that clock reading; source `AdjustmentRequest` with the request's PublicId (R13); `CreatedBy` = the approver. The holdings projection follows in the same transaction (holdings R14), and the Transaction raises `TransactionPosted` as today. The request becomes `Approved` with the person, the time, the note and the Transaction. The check again counts the unpaid advisory fee for a negative amount (advisory-fee-collection R17). |
+| R9 | **Approval posts.** Approve runs in one database transaction on `webapi`. It locks the Account, reads the clock after the lock (custody-modes R12), and runs the checks of R4 again on the locked state, except the request shape. A refusal answers as it would on the request (for example 400 with `Available cash cannot become negative: …`), nothing is written, and the request stays `Requested`: it can be approved later, rejected or cancelled. Otherwise the platform posts one `Adjustment` with `Transaction.PostAdjustment`: the request's reason, memo, reference, cash amount and holding change; `bookedAt` = that clock reading; source `AdjustmentRequest` with the request's PublicId (R13); `CreatedBy` = the approver. The holdings projection follows in the same transaction (holdings R14), and the Transaction raises `TransactionPosted` as today. The request becomes `Approved` with the person, the time, the note and the Transaction. The check again counts the unpaid advisory fee for a negative amount (advisory-fee-collection R17). A restriction of the Customer stops neither a request nor its approval ([due-diligence-decision.md](due-diligence-decision.md) R34; accepted 2026-12-14, not landed). |
 | R10 | **Reject.** The request becomes `Rejected` with the person, the time and the note. Nothing is posted. |
 | R11 | **Cancel.** `POST /adjustment-requests/{id}/cancel`, by any holder of the permission, the requester included. The request becomes `Cancelled` with the person, the time and the note. Nothing is posted. |
 | R12 | **Reject and cancel need no Account check.** They are allowed whatever the state of the Account, its Customer or the Instrument, so that a request can always be ended. |
@@ -406,3 +406,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | --- | --- | --- |
 | 2026-12-02 | [advisory-fee-collection.md](advisory-fee-collection.md) | R4, R9: a negative amount counts the unpaid advisory fee |
 | 2026-12-06 | [transaction-create-routes.md](transaction-create-routes.md) | R14: the refusal on `POST /transactions` is removed with that route |
+| 2026-12-14 | [due-diligence-decision.md](due-diligence-decision.md) | R9: a restriction of the Customer does not stop an adjustment request. No rule changed. Accepted, not landed |

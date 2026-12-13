@@ -1,6 +1,6 @@
 ---
 title: "Due diligence decision and the gate"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-14
@@ -59,7 +59,7 @@ It is the first item of the roadmap that changes what a flow does. It has no pag
 
 New: the status of a submission and of a record; six actions and two reads under `/users/customers/{customerId}/due-diligence`; three routes under `/users/customers/{customerId}/restrictions`; the list of risk ratings on a Tenant; fields and two filters on the Customer item and list; the permissions `due-diligence.approve` and `customers.restrict`; the problem codes `due_diligence_not_ready`, `due_diligence_not_approved` and `customer_restricted`; the unmatched reason `CustomerRestricted` and the migration issue of the same name; one script; six glossary terms. No domain event, outbox event, job, port, setting of a host or AppHost resource. No change to a BFF allow-list, a report or the simulator.
 
-**Status is `review` (2026-12-14).** It is not a build contract. The twenty-four points of §11 wait for confirmation; point 15 differs from the wording of the roadmap's Q4 and needs a decision. §13 lists the docs that change when it is accepted; none of them is changed yet, except the pointers to this file.
+**Status is `accepted` (2026-12-14), not landed.** It is a build contract. The twenty-four points of §11 were confirmed as recommended on 2026-12-14. Point 15 among them refines the wording of the roadmap's Q4: a restriction refuses a buy order and not a sell order. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code".
 
 Nothing in this spec claims that a firm which approves a record here has conducted customer due diligence as the law asks (roadmap P9). §11 names what was read for it.
 
@@ -637,9 +637,7 @@ The fixtures of every Custodial flow change by one call (§9.1). They are in the
 
 No new ADR. [ADR 0013](../adr/0013-roles-authorization-single-user-table.md) keeps its decision; the two permissions are rows of the role permission table in [api-design.md](../api-design.md) §3.1.
 
-Nothing is locked while the status is `review`. What the rules above propose:
-
-| Item | Proposal |
+| Item | Lock |
 | --- | --- |
 | Status | On a submission: `InPreparation`, `Submitted`, `Approved`, `Declined`, `Discarded`. On a record: `None`, `InPreparation`, `Submitted`, `Declined`, `Approved`, with `change` |
 | Actions | Submit, return, approve, decline, start, discard; each with the row version of the record |
@@ -680,9 +678,9 @@ Read on 2026-12-14 from local copies (roadmap §11, S2, S18): of the Anti-Money 
 
 Not read for this spec: the supervisor's programme guidance and its guidance on customer due diligence beyond the risk-rating guideline; sections 39A to 48 on suspicious activity reports past their first lines; the Privacy Act again. Not checked: whether a rule made under section 156B adds to what section 14 or regulation 12AC ask; whether a later version of the Act or of the regulations exists; where the bill stands. The legislation site refuses a fetch, so these need a person.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-four were confirmed as recommended on 2026-12-14.
 
 1. **The status is on the submission, and the record's status is worked out from it** (R4, R5; roadmap Q15, P4). Recommended. KY1 built submissions for this. A record is `Approved` once it has an approved submission, and `change` says what waits beside it, so the roadmap's "approved, with a change waiting" needs no sixth status. Alternative: one status on the record and a copy of the particulars at approval.
 2. **A new submission is started by an action, and a submission in preparation can be discarded** (R6, R11, R12). Recommended. After a decision the `PUT` of KY1 is refused until a person starts a new submission, so saving a form by mistake never creates something that needs an approval. A discard clears what the working paper held and keeps the row, because a verification may name it. Alternative: the first `PUT` after a decision creates the next submission by itself; then a discard is still needed, and a submission equal to the approved one cannot be told from a mistake.
@@ -698,7 +696,7 @@ Each point states the recommendation, written into the rules above, and the alte
 12. **What a decided submission keeps** (R20; roadmap P4). Recommended: the content, the names as they were, the Adviser of that day, and the verifications it rests on. Alternative: ids only, with the names read at the time of the read; then a person who is renamed changes the history.
 13. **The gate is on opening and on reopening a Custodial account** (R26, R27; roadmap KY3 "Also decide"). Recommended: yes for reopening. A reopened account takes money under its old deposit reference, which is what the gate is for. It differs from a Tenant that stops allowing a custody mode, where a reopen is not refused (tenant-custody-modes R9): that setting is about new business of the firm, and this is about one Customer. Alternative: the gate on opening only.
 14. **Customers that exist keep everything, and nothing is back-filled** (R29; roadmap Q5). Recommended, as Q5. Alternative: a restriction on every Customer with no approved record from a date the firm sets; that is the firm's decision, which it can make by hand today with R30.
-15. **A restriction refuses a buy order and not a sell order** (R33, R34; roadmap Q4). **This differs from the wording of Q4, which says "orders".** Recommended. Q4's reason is that the way out must stay open. Cash leaves by a withdrawal; a holding leaves as cash only after it is sold, and an account closure needs an account that holds nothing. With every order refused, a restricted Customer's securities could leave only in kind, or the restriction would have to be lifted for the sale, which lets receipts and buys in for that time. The proceeds of a sale stay in the account until a second person approves a withdrawal, so the sale lets nothing out by itself. Alternative: every order is refused, as Q4 was worded, and a firm that must not deal in a Customer's assets at all has that from the platform.
+15. **A restriction refuses a buy order and not a sell order** (R33, R34; roadmap Q4). This refines the wording of Q4, which says "orders"; it was confirmed with the others, and the roadmap's Q4 says so now. Recommended. Q4's reason is that the way out must stay open. Cash leaves by a withdrawal; a holding leaves as cash only after it is sold, and an account closure needs an account that holds nothing. With every order refused, a restricted Customer's securities could leave only in kind, or the restriction would have to be lifted for the sale, which lets receipts and buys in for that time. The proceeds of a sale stay in the account until a second person approves a withdrawal, so the sale lets nothing out by itself. Alternative: every order is refused, as Q4 was worded, and a firm that must not deal in a Customer's assets at all has that from the platform.
 16. **A transfer or a conversion between the Customer's own Custodial accounts, and an adjustment request, are not refused** (R34). Recommended: none brings anything in, and a conversion may be needed to pay out in the currency of the bank account. Alternative: a restricted Customer is treated as a Disabled one, for whom all three are refused.
 17. **One TenantAdmin sets and lifts a restriction, and only the mark is shown to an Adviser** (R30, R31, R38; roadmap P7). Recommended. Setting one is urgent, and one set by mistake must be liftable. The reason may say what the firm suspects, so it stays with the people who restrict. Alternative: a lift by a TenantAdmin other than the one who set it; or the reason shown to the Adviser of the Customer.
 18. **A receipt for a restricted Customer waits in suspense, and a match by hand is refused** (R33; roadmap Q4). Recommended: the same place as a receipt for a Disabled Customer, with a reason of its own. The TenantAdmin returns it with the routes of bank-returns, or lifts the restriction and matches it. Alternative: the receipt is posted and the cash is held in the account, which puts money the firm did not want into the ledger.
@@ -714,10 +712,10 @@ Six glossary terms are new, in [glossary.md](../glossary.md): **Due diligence st
 ### Found while writing
 
 - **The kind of holder is on the record, not in a submission.** An approved submission therefore does not freeze it. With one value that changes nothing. KY8 decides whether a record can change its kind, and puts the kind into the snapshot if it can.
-- **Regulation 15N(2) names the time for the records of section 51(1)(a) and (c).** The roadmap's §2, row "Records", says that the Act names a time only for the records of the programme and that the guidance gives the rest the same 5 years. The regulation gives it. The row is corrected when this spec is accepted (§13).
+- **Regulation 15N(2) names the time for the records of section 51(1)(a) and (c).** The roadmap's §2, row "Records", says that the Act names a time only for the records of the programme and that the guidance gives the rest the same 5 years. The regulation gives it. The row was corrected when this spec was accepted (§13).
 - **The risk-rating guidance was read in full for the first time.** Nothing in it changes an answer of the roadmap. It asks that the dates of a review or an update of a rating are kept (paragraph 27), which each approval does.
 - **The platform does not know when a business relationship starts or ends.** The gate treats the opening of a Custodial account as the start. A firm that advises on External accounts has a relationship before that, and decides for itself when to approve (roadmap Q2). The end is a question of reports-roadmap F2 and of KY16.
-- **The gate is as strong as the four-eyes rule.** A TenantAdmin who knows an Adviser's password can submit as the Adviser and approve as themselves ([known issue](../known-issues/four-eyes-rule-separates-accounts.md)). The issue gains this approval in its list when the spec is accepted.
+- **The gate is as strong as the four-eyes rule.** A TenantAdmin who knows an Adviser's password can submit as the Adviser and approve as themselves ([known issue](../known-issues/four-eyes-rule-separates-accounts.md)). The issue names this approval in its list since the acceptance.
 - **A Tenant with one TenantAdmin and no Adviser can approve nothing.** As it can pay no withdrawal today (withdrawals R28).
 - **A restricted Customer with an Active portfolio assignment.** The assignment stays and no rebalance runs. A rebalance that is between two waves when the restriction is set fails at its next wave, as it does when a Customer is disabled.
 - **Reinvested dividends.** A dividend that a company pays in shares to an account that reinvests is booked for a restricted Customer too: it is a fact of the outside (R34).
@@ -765,24 +763,25 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-The plan. Each doc is changed in place when this spec is accepted, except the rows marked "with the code", which change when it lands. Changed already, as pointers to this file: the roadmap's §9 row 3 and its KY3 "Spec" line, [README.md](../README.md), [features/README.md](README.md), [function-plan.md](../function-plan.md) §7, [glossary.md](../glossary.md) (the six terms, in review) and [index.md](../index.md).
+Each doc was changed in place when this spec was accepted (2026-12-14), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
-| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 3 and KY3: its spec and what it decided. §8: Q4, Q5, Q6 and Q11 are written as rules, with the rule ids; Q4 with the refinement of point 15 if it is confirmed; Q2, Q9 and Q15 gain their rule ids. §2, row "Records": regulation 15N(2). §11: S19, the risk-rating guidance, read in full. With the code: §1.1, §1.2 and §3, what the platform holds and does |
-| [due-diligence-records.md](due-diligence-records.md) | R6: the status and the actions are here. R19: an incomplete record is not submitted. R20, R24: the new fields. R22: the write is refused outside preparation. R25: the Customer list carries the state of a record. "Still open": KY3 leaves it. History row |
-| [due-diligence-evidence.md](due-diligence-evidence.md) | R23, R28: "the current submission". R22, R27: refused while the record is submitted. R29: `unverified` now stops a submit. History row |
+| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 3 and KY3: its spec and what it decided. §8: Q4, Q5, Q6 and Q11 are written as rules, with the rule ids; Q4 with the refinement of point 15; Q2, Q9 and Q15 gain their rule ids. §2, row "Records": regulation 15N(2). §11: S19, the risk-rating guidance, read in full. With the code: §1.1, §1.2 and §3, what the platform holds and does |
+| [due-diligence-records.md](due-diligence-records.md) | R6: the status and the actions are here. R19: an incomplete record is not submitted. R20, R24: the new fields. R22: the write is refused outside preparation. R25, R26: the Customer item and list carry the state of a record. "Still open": KY3 has its spec. History row |
+| [due-diligence-evidence.md](due-diligence-evidence.md) | R23, R28: "the current submission". R22, R27: refused while the record is submitted. R29: `unverified` now stops a submit. "Still open": KY3 has its spec. A new section, History |
 | [customers.md](customers.md) | "What belongs to a Customer besides the person": the decision under the due diligence record, and a new entry, the restriction. R18: the two filters. §8.1, §8.2: `dueDiligence` and `restricted`. §8: the routes of a restriction. History row |
 | [tenants.md](tenants.md) | The risk ratings: the rule, the item, the two bodies. History row |
-| [accounts.md](accounts.md), [custody-modes.md](custody-modes.md), [tenant-custody-modes.md](tenant-custody-modes.md), [client-money-accounts.md](client-money-accounts.md) | accounts R6 and R22, custody-modes R4, tenant-custody-modes R8: the restriction and the gate, last in the order of an open; accounts R6: both on a reopen of a Custodial account. client-money-accounts: a reader only. History rows |
-| [deposit-matching.md](deposit-matching.md) | R17, R18: a Customer who is not restricted; the reason `CustomerRestricted` (15), after `CustomerDisabled`. The match by hand refuses a restricted Customer. §5: the value. History row |
+| [accounts.md](accounts.md), [custody-modes.md](custody-modes.md) | accounts R6 and R22, custody-modes R4: the restriction and the gate, last in the order of an open; accounts R6: both on a reopen of a Custodial account. History rows |
+| [tenant-custody-modes.md](tenant-custody-modes.md), [client-money-accounts.md](client-money-accounts.md) | None. Checked at acceptance (2026-12-14): the order of an open after their checks is in accounts R22 and custody-modes R4 |
+| [deposit-matching.md](deposit-matching.md) | R17, R18: a Customer who is not restricted; the reason `CustomerRestricted` (15), after `CustomerDisabled`. R20: a lift matches nothing again. R26: the match by hand refuses a restricted Customer. History row |
 | [withdrawals.md](withdrawals.md), [account-closure.md](account-closure.md), [adjustment-review.md](adjustment-review.md), [bank-returns.md](bank-returns.md) | One line each: a restriction does not stop it (R34); bank-returns: a receipt that waits with `CustomerRestricted` is returned as any other. History rows |
 | [orders.md](orders.md), [rebalances.md](rebalances.md) | orders R7: a buy order for a restricted Customer. rebalances R6: the Customer is not restricted. History rows |
 | [in-kind-transfers.md](in-kind-transfers.md) | R22, R31: a transfer `In` for a restricted Customer, at the request and at the approval. History row |
 | [migration-batches.md](migration-batches.md) | R9: the issue `CustomerRestricted`. History row |
 | [api-design.md](../api-design.md) | §3.1: the two permissions. §4.2: the three codes. §6: the Customers and Tenants rows. §7.3, §7.4, §7.6: the routes, the items, the cases. Change log |
-| [domain-model.md](../domain-model.md) | §8.31: the status and the actions of a record, the decision. A new section for `CustomerRestriction`. The Tenant: its risk ratings. Change log |
-| [database-design.md](../database-design.md) | §9: the script. §11.26: the new columns and the table of what a submission rests on. New sections for `TenantRiskRatings` and `CustomerRestrictions`. Change log |
+| [domain-model.md](../domain-model.md) | A new section §8.33: the status and the actions of a record, the decision, `CustomerRestriction`, the risk ratings of a Tenant. §8.31 points to it. §4.1: the risk ratings. §7: the line on KYC. Change log |
+| [database-design.md](../database-design.md) | §9: the script, not written yet. A new section §11.28: the new columns, and the tables `DueDiligenceSubmissionVerifications`, `TenantRiskRatings` and `CustomerRestrictions`. Change log |
 | [adr/0013-roles-authorization-single-user-table.md](../adr/0013-roles-authorization-single-user-table.md) | None: the table of permissions is in api-design. Checked at acceptance |
 | [glossary.md](../glossary.md) | The six terms: accepted. "Submission": its five statuses. "Four-eyes rule": it applies to the decision on a due diligence record. "Due diligence record", "Customer", "Suspense": one clause each |
 | [known-issues/four-eyes-rule-separates-accounts.md](../known-issues/four-eyes-rule-separates-accounts.md) | "Problem": the approval of a due diligence record is a fourth rule with the same gap |
@@ -791,4 +790,4 @@ The plan. Each doc is changed in place when this spec is accepted, except the ro
 | [smoke-test.md](../smoke-test.md) | None: the smoke account is External. Checked at acceptance |
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | The route tables: the new routes under the prefix `/users`, with "no page calls it yet"; for the Customer Portal, that `webapi` answers 403 |
 | [function-plan.md](../function-plan.md) | §7, the row "KYC / AML": the spec is accepted and not built. With the code: §3 and §4, what is built; §7: "KYC / AML" is built for one person |
-| [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: KY3 accepted. "Current work" of the README names this spec |
+| [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: KY3 accepted. "Current work" of the README names this spec as open |
