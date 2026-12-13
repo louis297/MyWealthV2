@@ -64,6 +64,16 @@ internal static class DueDiligenceActions
         }
     }
 
+    /// <summary>R20: the Adviser of the Customer at the decision, with the name as it is now.</summary>
+    public static async Task<DueDiligenceActor> AdviserAsync(
+        IApplicationDbContext db,
+        User customer,
+        CancellationToken cancellationToken) =>
+        await db.Users.AsNoTracking()
+            .Where(user => user.Id == customer.AdviserId)
+            .Select(user => new DueDiligenceActor(user.Id, user.Name))
+            .SingleAsync(cancellationToken);
+
     /// <summary>R13: every action changes the row version of the record.</summary>
     public static async Task SaveAsync(IApplicationDbContext db, DueDiligenceRecord record, CancellationToken cancellationToken)
     {

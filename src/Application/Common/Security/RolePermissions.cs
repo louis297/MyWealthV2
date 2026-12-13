@@ -45,7 +45,8 @@ public static class RolePermissions
             Policies.CustodyMovementsManage, Policies.CustodianReconciliationsManage,
             Policies.ReportsCustomerRead, Policies.ReportsCustomerCreate,
             Policies.ReportsBookRead, Policies.ReportsBookCreate,
-            Policies.ReportsTenantRead, Policies.ReportsTenantCreate
+            Policies.ReportsTenantRead, Policies.ReportsTenantCreate,
+            Policies.DueDiligenceApprove
         ],
         [UserRole.Adviser] =
         [
