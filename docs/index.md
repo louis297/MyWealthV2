@@ -3,7 +3,7 @@ title: Docs index
 status: draft
 language: en
 created: 2026-12-07
-updated: 2026-12-12
+updated: 2026-12-13
 ---
 
 # Docs index
@@ -14,6 +14,12 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-13 | [Evidence of identity](features/due-diligence-evidence.md) | review | features |
+| 2026-12-13 | [Feature Specs](features/README.md) | draft | features |
+| 2026-12-13 | [Function plan](function-plan.md) | draft | . |
+| 2026-12-13 | [Glossary](glossary.md) | accepted | . |
+| 2026-12-13 | [Documentation](README.md) | draft | . |
+| 2026-12-13 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
 | 2026-12-12 | [ADR 0020: Custody mode on the Account](adr/0020-account-custody-mode.md) | accepted | adr |
 | 2026-12-12 | [API design](api-design.md) | accepted | . |
 | 2026-12-12 | [Database design](database-design.md) | draft | . |
@@ -23,13 +29,9 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-12 | [Customers](features/customers.md) | accepted | features |
 | 2026-12-12 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
 | 2026-12-12 | [Interest run](features/interest-run.md) | accepted | features |
-| 2026-12-12 | [Feature Specs](features/README.md) | draft | features |
-| 2026-12-12 | [Function plan](function-plan.md) | draft | . |
-| 2026-12-12 | [Glossary](glossary.md) | accepted | . |
 | 2026-12-12 | [Known issues](known-issues/README.md) | draft | known-issues |
 | 2026-12-12 | [Known issue — the request log prints the values of a request declared as a record](known-issues/request-log-prints-record-requests.md) | open | known-issues |
-| 2026-12-12 | [Documentation](README.md) | draft | . |
-| 2026-12-12 | [KYC roadmap](roadmaps/kyc-roadmap.md) | note | roadmaps |
+| 2026-12-12 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-11 | [Adviser Portal — Reports](adviser-portal/adviser-portal-reports.md) | accepted | adviser-portal |
 | 2026-12-11 | [Bank reconciliation](features/bank-reconciliation.md) | accepted | features |
@@ -49,7 +51,6 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-11 | [Known issue — the lists of report executions and schedules page in memory](known-issues/report-lists-page-in-memory.md) | open | known-issues |
 | 2026-12-11 | [Custodial accounts roadmap](roadmaps/custodial-roadmap.md) | note | roadmaps |
 | 2026-12-11 | [Performance report roadmap](roadmaps/performance-roadmap.md) | note | roadmaps |
-| 2026-12-11 | [Reports roadmap](roadmaps/reports-roadmap.md) | note | roadmaps |
 | 2026-12-10 | [Deployment](deployment.md) | accepted | . |
 | 2026-12-10 | [Account performance](features/account-performance.md) | accepted | features |
 | 2026-12-10 | [Advisory fee accrual](features/advisory-fee-accrual.md) | accepted | features |

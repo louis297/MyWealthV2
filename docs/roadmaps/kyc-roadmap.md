@@ -3,13 +3,14 @@ title: KYC roadmap
 status: note
 language: en
 created: 2026-12-11
-updated: 2026-12-12
+updated: 2026-12-13
 related:
   - ../function-plan.md
   - ../future-plans.md
   - custodial-roadmap.md
   - reports-roadmap.md
   - ../features/due-diligence-records.md
+  - ../features/due-diligence-evidence.md
   - ../features/customers.md
   - ../features/identity-auth.md
   - ../features/accounts.md
@@ -293,6 +294,7 @@ KY1 to KY11 have an order (§9). KY12 to KY16 are candidates: each is worth doin
 - **Depends on:** KY1.
 - **Also decide:** Q7 (where the files live and whether they are encrypted at rest), Q8 (what of a document is stored as fields), Q9 (who reads a copy); whether the platform checks that the evidence adds up to one of the pathways of the identity verification code of practice (§2), or records the method a person chose (recommended: records, P1; the pathways become a help text first and a check later); the check that an identity is not already another Customer's, which the code asks for, and across what it looks (recommended: the Tenant); what an expired document means, since §2 says it reopens nothing by itself; whether a file is scanned for malware before anyone can open it, and by what; what the Customer sees of it (recommended: that a document of a type was received on a date, not the copy).
 - **Reads before the spec:** S2 in full.
+- **Spec:** [due-diligence-evidence.md](../features/due-diligence-evidence.md) (`review`, 2026-12-13). What it proposes: evidence that belongs to a party, as identity documents recorded in fields and written once, copies of them as files, and verifications; a verification as the statement of the person who made it, which keeps the name and the date of birth it verified and is withdrawn, never deleted; four methods, with an electronic check typed by a person until KY9, and no check of a pathway of the code; `unverified` on each party beside `missing`; a document number masked on every read but one, and each read of a full number or of a copy recorded; a document store of its own behind a port, on `webapi` only; one file per upload, a JPEG, a PNG or a PDF of at most 10 MiB, with the upload off unless the host turns it on; the same document number under another Customer of the Tenant shown and not refused; no scan for malware, no new permission, no page, no seed and no gate. S2 was read in full for it on 2026-12-13. Its twenty-one points wait for confirmation.
 
 ### KY3. The decision and the gate
 
@@ -431,7 +433,7 @@ Each step depends only on earlier steps.
 | Step | Item | Closes | Spec | Status |
 | --- | --- | --- | --- | --- |
 | 1 | KY1 the due diligence record and a person's particulars | The address that reports-roadmap F1 waits for | [features/due-diligence-records.md](../features/due-diligence-records.md) | accepted (2026-12-12); landed 2026-12-12. It changes one working field of KY1: the legal name is a first name, middle names and a family name, not one field. It holds no phone number (§7) |
-| 2 | KY2 evidence of identity | — | — | not started |
+| 2 | KY2 evidence of identity | — | [features/due-diligence-evidence.md](../features/due-diligence-evidence.md) | spec in review (2026-12-13). Its twenty-one points wait for confirmation |
 | 3 | KY3 the decision and the gate | "KYC / AML" of function-plan §7, for one person | — | not started |
 | 4 | KY4 pages for the first three items | — | — | not started |
 | 5 | KY5 enhanced due diligence | — | — | not started |
