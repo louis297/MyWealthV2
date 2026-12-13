@@ -21,11 +21,19 @@ public class DueDiligenceEvidence : IEndpointGroup
         .AddRequirements(new AnyPermissionRequirement(Policies.CustomersManage, Policies.CustomersManageOwn))
         .Build();
 
+    private static readonly AuthorizationPolicy Manage = new AuthorizationPolicyBuilder()
+        .AddAuthenticationSchemes(JwtBearerDefaults.AuthenticationScheme)
+        .RequireAuthenticatedUser()
+        .AddRequirements(new AnyPermissionRequirement(Policies.CustomersManage))
+        .Build();
+
     public static void Map(RouteGroupBuilder groupBuilder)
     {
         groupBuilder.MapGet(GetCustomerEvidence, $"{Base}/evidence").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(RecordIdentityDocument, $"{Base}/parties/{{partyId:guid}}/documents").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapGet(GetIdentityDocument, $"{Base}/documents/{{documentId:guid}}").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapDelete(RemoveIdentityDocument, $"{Base}/documents/{{documentId:guid}}").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapGet(GetIdentityDocumentReads, $"{Base}/documents/{{documentId:guid}}/reads").RequireAuthorization(Manage);
     }
 
     [EndpointSummary("Get a customer's evidence of identity")]
@@ -54,4 +62,19 @@ public class DueDiligenceEvidence : IEndpointGroup
         await sender.Send(new RemoveIdentityDocumentCommand(customerId, documentId));
         return TypedResults.NoContent();
     }
+
+    [EndpointSummary("Get an identity document with its full number")]
+    [EndpointDescription("The only response that holds a full document number. Each call is recorded before the response is produced.")]
+    public static async Task<Ok<IdentityDocumentDto>> GetIdentityDocument(ISender sender, Guid customerId, Guid documentId) =>
+        TypedResults.Ok(await sender.Send(new GetIdentityDocumentQuery(customerId, documentId)));
+
+    [EndpointSummary("List the reads of an identity document")]
+    [EndpointDescription("Who read the full number or a copy of the document, and when, newest first. For a TenantAdmin; also for a removed document.")]
+    public static async Task<Ok<PagedList<DocumentReadDto>>> GetIdentityDocumentReads(
+        ISender sender,
+        Guid customerId,
+        Guid documentId,
+        int page = 1,
+        int pageSize = 20) =>
+        TypedResults.Ok(await sender.Send(new GetIdentityDocumentReadsQuery(customerId, documentId, page, pageSize)));
 }
