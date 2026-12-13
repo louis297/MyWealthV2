@@ -59,3 +59,88 @@ public sealed record MyDueDiligencePartyDto(
     DueDiligencePersonDto Person,
     IReadOnlyList<string> Unverified,
     IReadOnlyList<MyIdentityDocumentDto> Documents);
+
+/// <summary>Due-diligence-decision R39: a person as a submission kept them.</summary>
+public sealed record DueDiligencePersonRefDto(Guid Id, string Name);
+
+/// <summary>Due-diligence-decision R10, R39: the last return of a submission.</summary>
+public sealed record DueDiligenceReturnedDto(DueDiligencePersonRefDto By, DateTimeOffset At, string Note);
+
+/// <summary>Due-diligence-decision R41: who discarded a submission and when.</summary>
+public sealed record DueDiligenceDiscardedDto(DueDiligencePersonRefDto By, DateTimeOffset At);
+
+/// <summary>Due-diligence-decision R39: the name and the band of a rating as the approval kept them.</summary>
+public sealed record DueDiligenceRiskRatingDto(string Name, string Band);
+
+/// <summary>
+/// Due-diligence-decision R39, R40: a decision as everyone who reads the record reads it. A decline adds its note
+/// (<see cref="DueDiligenceDeclineDto"/>); the people who decide read the note, the rating and its reason of an approval
+/// too (<see cref="DueDiligenceRatedDecisionDto"/>). A field a reader may not read is left out, not null.
+/// </summary>
+[System.Text.Json.Serialization.JsonDerivedType(typeof(DueDiligenceDecisionDto))]
+[System.Text.Json.Serialization.JsonDerivedType(typeof(DueDiligenceDeclineDto))]
+[System.Text.Json.Serialization.JsonDerivedType(typeof(DueDiligenceRatedDecisionDto))]
+public record DueDiligenceDecisionDto(
+    string Outcome,
+    DueDiligencePersonRefDto By,
+    DateTimeOffset At,
+    DueDiligencePersonRefDto Adviser,
+    string? Level);
+
+/// <summary>R40: a decline, whose note everyone who reads the record reads.</summary>
+public sealed record DueDiligenceDeclineDto(
+    string Outcome,
+    DueDiligencePersonRefDto By,
+    DateTimeOffset At,
+    DueDiligencePersonRefDto Adviser,
+    string? Level,
+    string? Note) : DueDiligenceDecisionDto(Outcome, By, At, Adviser, Level);
+
+/// <summary>R40: a decision for a reader who holds <c>due-diligence.approve</c>.</summary>
+public sealed record DueDiligenceRatedDecisionDto(
+    string Outcome,
+    DueDiligencePersonRefDto By,
+    DateTimeOffset At,
+    DueDiligencePersonRefDto Adviser,
+    string? Level,
+    string? Note,
+    DueDiligenceRiskRatingDto? RiskRating,
+    string? RiskRatingReason) : DueDiligenceDecisionDto(Outcome, By, At, Adviser, Level);
+
+/// <summary>Due-diligence-decision R39: the current submission on the staff read.</summary>
+public sealed record DueDiligenceCurrentSubmissionDto(
+    int Number,
+    string Status,
+    DueDiligencePersonRefDto? SubmittedBy,
+    DateTimeOffset? SubmittedAt,
+    DueDiligenceReturnedDto? Returned,
+    DueDiligenceDecisionDto? Decision);
+
+/// <summary>Due-diligence-decision R39: the approved submission on the staff read.</summary>
+public sealed record DueDiligenceApprovedDto(int Number, DueDiligenceDecisionDto Decision, bool EvidenceWithdrawn);
+
+/// <summary>Due-diligence-decision R41: one line of the submissions of a record.</summary>
+public record DueDiligenceSubmissionDto(
+    int Number,
+    string Status,
+    DueDiligencePersonRefDto? SubmittedBy,
+    DateTimeOffset? SubmittedAt,
+    DueDiligenceReturnedDto? Returned,
+    DueDiligenceDecisionDto? Decision,
+    DueDiligenceDiscardedDto? Discarded);
+
+/// <summary>Due-diligence-decision R41: a party of a submission, with its content.</summary>
+public sealed record DueDiligenceSubmissionPartyDto(Guid Id, string Kind, string Role, DueDiligencePersonDto Person);
+
+/// <summary>Due-diligence-decision R41: one submission with its content and the verifications it rests on.</summary>
+public sealed record DueDiligenceSubmissionItemDto(
+    int Number,
+    string Status,
+    DueDiligencePersonRefDto? SubmittedBy,
+    DateTimeOffset? SubmittedAt,
+    DueDiligenceReturnedDto? Returned,
+    DueDiligenceDecisionDto? Decision,
+    DueDiligenceDiscardedDto? Discarded,
+    IReadOnlyList<DueDiligenceSubmissionPartyDto> Parties,
+    DueDiligenceRelationshipDto Relationship,
+    IReadOnlyList<Guid> RestsOn);

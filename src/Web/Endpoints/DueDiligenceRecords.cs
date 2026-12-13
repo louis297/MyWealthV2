@@ -1,6 +1,7 @@
 using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Http.HttpResults;
+using MyWealthV2.Application.Common.Models;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.DueDiligence;
 
@@ -27,6 +28,11 @@ public class DueDiligenceRecords : IEndpointGroup
             .RequireAuthorization(Policies.DueDiligenceApprove);
         groupBuilder.MapPost(DeclineDueDiligence, "{customerId:guid}/due-diligence/decline")
             .RequireAuthorization(Policies.DueDiligenceApprove);
+        groupBuilder.MapPost(StartDueDiligenceSubmission, "{customerId:guid}/due-diligence/submissions").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(DiscardDueDiligenceSubmission, "{customerId:guid}/due-diligence/discard").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapGet(GetDueDiligenceSubmissions, "{customerId:guid}/due-diligence/submissions").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapGet(GetDueDiligenceSubmission, "{customerId:guid}/due-diligence/submissions/{number:int}")
+            .RequireAuthorization(ManageOrOwn);
     }
 
     [EndpointSummary("Get a customer's due diligence record")]
@@ -78,4 +84,36 @@ public class DueDiligenceRecords : IEndpointGroup
         await sender.Send(command);
         return TypedResults.NoContent();
     }
+
+    [EndpointSummary("Start a new submission of a customer's due diligence record")]
+    [EndpointDescription("After an approval or a decline: a new submission in preparation, a copy of the current one, with the next number. An approved submission stands until the new one is approved.")]
+    public static async Task<Created<StartedSubmissionDto>> StartDueDiligenceSubmission(
+        ISender sender, Guid customerId, StartDueDiligenceSubmissionCommand command)
+    {
+        command.CustomerId = customerId;
+        var started = await sender.Send(command);
+        return TypedResults.Created($"{RoutePrefix}/{customerId}/due-diligence/submissions/{started.Number}", started);
+    }
+
+    [EndpointSummary("Discard the submission in preparation of a customer's due diligence record")]
+    [EndpointDescription("Gives up a submission started after a decision and clears what it held. The submission before it is the current one again.")]
+    public static async Task<NoContent> DiscardDueDiligenceSubmission(
+        ISender sender, Guid customerId, DiscardDueDiligenceSubmissionCommand command)
+    {
+        command.CustomerId = customerId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("List the submissions of a customer's due diligence record")]
+    [EndpointDescription("Newest number first. The rating, its reason and the note of an approval are read by a holder of due-diligence.approve only.")]
+    public static async Task<Ok<PagedList<DueDiligenceSubmissionDto>>> GetDueDiligenceSubmissions(
+        ISender sender, Guid customerId, int page = 1, int pageSize = 20) =>
+        TypedResults.Ok(await sender.Send(new GetDueDiligenceSubmissionsQuery(customerId, page, pageSize)));
+
+    [EndpointSummary("Get one submission of a customer's due diligence record")]
+    [EndpointDescription("With its content and the verifications it rests on. A discarded submission has empty content.")]
+    public static async Task<Ok<DueDiligenceSubmissionItemDto>> GetDueDiligenceSubmission(
+        ISender sender, Guid customerId, int number) =>
+        TypedResults.Ok(await sender.Send(new GetDueDiligenceSubmissionQuery(customerId, number)));
 }
