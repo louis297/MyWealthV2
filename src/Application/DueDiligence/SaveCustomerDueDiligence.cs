@@ -295,6 +295,12 @@ public class SaveCustomerDueDiligenceCommandHandler(
                 throw new ConcurrencyException();
             }
 
+            // Due-diligence-decision R6: only a current submission in preparation is written.
+            if (record.WriteRefusal() is { } refusal)
+            {
+                throw DueDiligenceActions.StatusRefused(refusal);
+            }
+
             if (party.Id is { } partyId && partyId != record.CustomerParty.PublicId)
             {
                 throw PartiesRefused();

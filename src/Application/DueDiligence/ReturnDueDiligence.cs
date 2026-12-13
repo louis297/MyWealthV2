@@ -1,6 +1,7 @@
 using System.Text.Json.Serialization;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.Entities;
 
 namespace MyWealthV2.Application.DueDiligence;
 
@@ -22,9 +23,24 @@ public class ReturnDueDiligenceCommand : IRequest
     public override string ToString() => $"{nameof(ReturnDueDiligenceCommand)} {{ CustomerId = {CustomerId} }}";
 }
 
-public class ReturnDueDiligenceCommandHandler
+public class ReturnDueDiligenceCommandValidator : AbstractValidator<ReturnDueDiligenceCommand>
+{
+    public ReturnDueDiligenceCommandValidator()
+    {
+        RuleFor(command => command.Note).Must(DueDiligenceActions.IsNote).WithMessage(DueDiligenceRecord.NoteMessage);
+        RuleFor(command => command.RowVersion).NotEmpty().WithMessage(DueDiligenceActions.RowVersionMessage);
+    }
+}
+
+public class ReturnDueDiligenceCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
     : IRequestHandler<ReturnDueDiligenceCommand>
 {
-    public Task Handle(ReturnDueDiligenceCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task Handle(ReturnDueDiligenceCommand request, CancellationToken cancellationToken)
+    {
+        var (_, record) = await DueDiligenceActions.LoadAsync(
+            db, currentUser, request.CustomerId, request.RowVersion, cancellationToken);
+        var caller = DueDiligenceActions.Caller(currentUser);
+        DueDiligenceActions.Act(() => record.Return(caller, timeProvider.GetUtcNow(), request.Note));
+        await DueDiligenceActions.SaveAsync(db, record, cancellationToken);
+    }
 }

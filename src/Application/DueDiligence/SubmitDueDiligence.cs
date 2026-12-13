@@ -1,6 +1,8 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.Common.Exceptions;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.Enums;
 
 namespace MyWealthV2.Application.DueDiligence;
 
@@ -20,9 +22,36 @@ public class SubmitDueDiligenceCommand : IRequest
     public override string ToString() => $"{nameof(SubmitDueDiligenceCommand)} {{ CustomerId = {CustomerId} }}";
 }
 
-public class SubmitDueDiligenceCommandHandler
+public class SubmitDueDiligenceCommandValidator : AbstractValidator<SubmitDueDiligenceCommand>
+{
+    public SubmitDueDiligenceCommandValidator()
+    {
+        RuleFor(command => command.RowVersion).NotEmpty().WithMessage(DueDiligenceActions.RowVersionMessage);
+    }
+}
+
+public class SubmitDueDiligenceCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
     : IRequestHandler<SubmitDueDiligenceCommand>
 {
-    public Task Handle(SubmitDueDiligenceCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public async Task Handle(SubmitDueDiligenceCommand request, CancellationToken cancellationToken)
+    {
+        var (_, record) = await DueDiligenceActions.LoadOrNoneAsync(
+            db, currentUser, request.CustomerId, request.RowVersion, cancellationToken);
+
+        // R13: with no record everything is missing.
+        if (record is null)
+        {
+            throw new DueDiligenceNotReadyException();
+        }
+
+        var (anythingUnverified, covering) = await DueDiligenceActions.EvidenceAsync(db, record, cancellationToken);
+        if (record.CurrentSubmission.Status == DueDiligenceSubmissionStatus.InPreparation && !record.IsReady(anythingUnverified))
+        {
+            throw new DueDiligenceNotReadyException();
+        }
+
+        var caller = DueDiligenceActions.Caller(currentUser);
+        DueDiligenceActions.Act(() => record.Submit(caller, timeProvider.GetUtcNow(), anythingUnverified, covering));
+        await DueDiligenceActions.SaveAsync(db, record, cancellationToken);
+    }
 }
