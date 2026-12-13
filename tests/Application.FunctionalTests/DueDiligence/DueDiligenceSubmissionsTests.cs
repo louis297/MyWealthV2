@@ -114,7 +114,7 @@ public class DueDiligenceSubmissionsTests : TestBase
     [Test]
     public async Task Start_AfterAnApproval_CopiesTheContent_AndTheChangeGoesThroughItsStates()
     {
-        var (world, _, _) = await ApprovedWorldAsync();
+        var (world, party, _) = await ApprovedWorldAsync();
         var adviser = world.AdviserToken.AccessToken;
 
         (await StartAsync(adviser, world.Customer.PublicId)).ShouldBe(2);
@@ -128,6 +128,10 @@ public class DueDiligenceSubmissionsTests : TestBase
         var body = DueDiligenceHttp.Body();
         DueDiligenceHttp.PersonOf(body)["familyName"] = "Lee-Tane";
         await DueDiligenceHttp.SaveAsync(adviser, world.Customer.PublicId, body);
+        var passport = await EvidenceHttp.AddDocumentAsync(adviser, world.Customer.PublicId, party, EvidenceHttp.Passport("LM222222"));
+        var name = EvidenceHttp.InPerson(passport);
+        name["verifies"] = new[] { "Name" };
+        await EvidenceHttp.AddVerificationAsync(adviser, world.Customer.PublicId, party, name);
         await SubmitAsync(adviser, world.Customer.PublicId);
         (await DueDiligenceHttp.GetAsync(adviser, world.Customer.PublicId)).GetProperty("change").GetString().ShouldBe("Submitted");
 

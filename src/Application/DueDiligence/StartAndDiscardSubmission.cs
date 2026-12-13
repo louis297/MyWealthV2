@@ -1,4 +1,5 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 
 namespace MyWealthV2.Application.DueDiligence;
@@ -32,14 +33,46 @@ public class DiscardDueDiligenceSubmissionCommand : IRequest
 /// <summary>R11: the number of the submission that was started.</summary>
 public sealed record StartedSubmissionDto(int Number);
 
-public class StartDueDiligenceSubmissionCommandHandler : IRequestHandler<StartDueDiligenceSubmissionCommand, StartedSubmissionDto>
+public class StartDueDiligenceSubmissionCommandValidator : AbstractValidator<StartDueDiligenceSubmissionCommand>
 {
-    public Task<StartedSubmissionDto> Handle(StartDueDiligenceSubmissionCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public StartDueDiligenceSubmissionCommandValidator()
+    {
+        RuleFor(command => command.RowVersion).NotEmpty().WithMessage(DueDiligenceActions.RowVersionMessage);
+    }
 }
 
-public class DiscardDueDiligenceSubmissionCommandHandler : IRequestHandler<DiscardDueDiligenceSubmissionCommand>
+public class DiscardDueDiligenceSubmissionCommandValidator : AbstractValidator<DiscardDueDiligenceSubmissionCommand>
 {
-    public Task Handle(DiscardDueDiligenceSubmissionCommand request, CancellationToken cancellationToken) =>
-        throw new NotImplementedException();
+    public DiscardDueDiligenceSubmissionCommandValidator()
+    {
+        RuleFor(command => command.RowVersion).NotEmpty().WithMessage(DueDiligenceActions.RowVersionMessage);
+    }
+}
+
+public class StartDueDiligenceSubmissionCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
+    : IRequestHandler<StartDueDiligenceSubmissionCommand, StartedSubmissionDto>
+{
+    public async Task<StartedSubmissionDto> Handle(StartDueDiligenceSubmissionCommand request, CancellationToken cancellationToken)
+    {
+        var (_, record) = await DueDiligenceActions.LoadAsync(
+            db, currentUser, request.CustomerId, request.RowVersion, cancellationToken);
+        var caller = DueDiligenceActions.Caller(currentUser);
+        var number = 0;
+        DueDiligenceActions.Act(() => number = record.StartSubmission(caller, timeProvider.GetUtcNow()).Number);
+        await DueDiligenceActions.SaveAsync(db, record, cancellationToken);
+        return new StartedSubmissionDto(number);
+    }
+}
+
+public class DiscardDueDiligenceSubmissionCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
+    : IRequestHandler<DiscardDueDiligenceSubmissionCommand>
+{
+    public async Task Handle(DiscardDueDiligenceSubmissionCommand request, CancellationToken cancellationToken)
+    {
+        var (_, record) = await DueDiligenceActions.LoadAsync(
+            db, currentUser, request.CustomerId, request.RowVersion, cancellationToken);
+        var caller = DueDiligenceActions.Caller(currentUser);
+        DueDiligenceActions.Act(() => record.Discard(caller, timeProvider.GetUtcNow()));
+        await DueDiligenceActions.SaveAsync(db, record, cancellationToken);
+    }
 }

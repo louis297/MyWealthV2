@@ -1,4 +1,5 @@
 using MyWealthV2.Application.Common.Interfaces;
+using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Users;
 using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Entities;
@@ -10,6 +11,14 @@ namespace MyWealthV2.Application.DueDiligence;
 /// <summary>Due-diligence-records R1, R20, R21: the Customer in the caller's scope, its record, and the item.</summary>
 internal static class DueDiligenceReader
 {
+    /// <summary>Due-diligence-decision R5: the status of a Customer with no record.</summary>
+    public const string NoneStatus = "None";
+
+    /// <summary>Due-diligence-decision R40: whether the caller reads the rating, its reason and the note of an
+    /// approval.</summary>
+    public static bool ReadsRating(ICurrentUser currentUser) =>
+        currentUser.Role is { } role && RolePermissions.Has(role, Policies.DueDiligenceApprove);
+
     /// <summary>The Customer for a TenantAdmin (the tenant) or the assigned Adviser; else 404. The same load as the
     /// tax profile routes.</summary>
     public static async Task<User> CustomerAsync(
@@ -48,6 +57,7 @@ internal static class DueDiligenceReader
     public static async Task<DueDiligenceDto> ItemAsync(
         IApplicationDbContext db,
         int customerId,
+        bool readsRating,
         CancellationToken cancellationToken)
     {
         var record = await RecordAsync(db, customerId, tracked: false, cancellationToken);
@@ -58,6 +68,12 @@ internal static class DueDiligenceReader
                 [],
                 new DueDiligenceRelationshipDto(null, null, null, null),
                 Names(DueDiligenceRecord.MissingWithoutRecord),
+                NoneStatus,
+                null,
+                null,
+                false,
+                null,
+                null,
                 null,
                 null,
                 null);
@@ -71,24 +87,33 @@ internal static class DueDiligenceReader
         var relationship = submission.Relationship;
         var verifications = await EvidenceReader.VerificationsAsync(
             db, record.Parties.Select(party => party.Id).ToList(), cancellationToken);
+        var parties = record.Parties
+            .Select(party => new DueDiligencePartyDto(
+                party.PublicId,
+                party.Kind.ToString(),
+                party.Role.ToString(),
+                Person(submission.ParticularsOf(party)),
+                EvidenceReader.Unverified(party, submission, verifications)))
+            .ToList();
+        var approved = record.ApprovedSubmission;
+        var view = await SubmissionView.CreateAsync(db, record.Submissions, readsRating, cancellationToken);
+        var withdrawn = verifications.Where(row => !row.IsInForce).Select(row => row.Id).ToHashSet();
         return new DueDiligenceDto(
             record.HolderKind.ToString(),
-            record.Parties
-                .Select(party => new DueDiligencePartyDto(
-                    party.PublicId,
-                    party.Kind.ToString(),
-                    party.Role.ToString(),
-                    Person(submission.ParticularsOf(party)),
-                    EvidenceReader.Unverified(party, submission, verifications)))
-                .ToList(),
-            new DueDiligenceRelationshipDto(
-                relationship.Purpose,
-                relationship.SourceOfFunds,
-                relationship.ExpectedDeposits is { } deposits
-                    ? new DueDiligenceAmountDto(deposits.Amount, deposits.Currency)
-                    : null,
-                relationship.ExpectedActivity),
+            parties,
+            Relationship(relationship),
             Names(record.Missing()),
+            record.Status.ToString(),
+            record.ChangeStatus?.ToString(),
+            record.StatusAt,
+            record.IsReady(parties.Any(party => party.Unverified.Count > 0)),
+            view.Current(submission),
+            approved is null
+                ? null
+                : new DueDiligenceApprovedDto(
+                    approved.Number,
+                    view.Decision(approved)!,
+                    approved.RestsOn.Any(row => withdrawn.Contains(row.VerificationId))),
             updatedBy,
             submission.UpdatedAt,
             Convert.ToBase64String(record.RowVersion ?? []));
@@ -102,6 +127,12 @@ internal static class DueDiligenceReader
         person.Address is { } address
             ? new DueDiligenceAddressDto(address.Lines, address.Country, CountryName(address.Country))
             : null);
+
+    public static DueDiligenceRelationshipDto Relationship(DueDiligenceRelationship relationship) => new(
+        relationship.Purpose,
+        relationship.SourceOfFunds,
+        relationship.ExpectedDeposits is { } deposits ? new DueDiligenceAmountDto(deposits.Amount, deposits.Currency) : null,
+        relationship.ExpectedActivity);
 
     public static IReadOnlyList<string> Names(IReadOnlyList<DueDiligenceItem> items) =>
         items.Select(item => item.ToString()).ToList();

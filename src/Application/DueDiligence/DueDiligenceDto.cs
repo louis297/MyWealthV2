@@ -1,11 +1,19 @@
 namespace MyWealthV2.Application.DueDiligence;
 
-/// <summary>Due-diligence-records R20, R21: the staff item of a Customer's due diligence record.</summary>
+/// <summary>Due-diligence-records R20, R21: the staff item of a Customer's due diligence record; due-diligence-decision
+/// R39: with its status, the change beside an approval, whether it is ready, the current submission and the approved
+/// one.</summary>
 public sealed record DueDiligenceDto(
     string? HolderKind,
     IReadOnlyList<DueDiligencePartyDto> Parties,
     DueDiligenceRelationshipDto Relationship,
     IReadOnlyList<string> Missing,
+    string Status,
+    string? Change,
+    DateTimeOffset? Since,
+    bool Ready,
+    DueDiligenceCurrentSubmissionDto? Submission,
+    DueDiligenceApprovedDto? Approved,
     DueDiligenceUpdatedByDto? UpdatedBy,
     DateTimeOffset? UpdatedAt,
     string? RowVersion);

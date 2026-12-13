@@ -13,6 +13,7 @@ public class GetCustomerDueDiligenceQueryHandler(IApplicationDbContext db, ICurr
     public async Task<DueDiligenceDto> Handle(GetCustomerDueDiligenceQuery request, CancellationToken cancellationToken)
     {
         var customer = await DueDiligenceReader.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
-        return await DueDiligenceReader.ItemAsync(db, customer.Id, cancellationToken);
+        return await DueDiligenceReader.ItemAsync(
+            db, customer.Id, DueDiligenceReader.ReadsRating(currentUser), cancellationToken);
     }
 }
