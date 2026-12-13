@@ -71,4 +71,7 @@ public static class Policies
 
     /// <summary>Due-diligence-decision R1: approve or decline a due diligence record, and read its risk rating.</summary>
     public const string DueDiligenceApprove = "due-diligence.approve";
+
+    /// <summary>Due-diligence-decision R1, R38: set and lift a restriction of a Customer, and read its reasons.</summary>
+    public const string CustomersRestrict = "customers.restrict";
 }

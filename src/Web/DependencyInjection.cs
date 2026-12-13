@@ -92,7 +92,8 @@ public static class DependencyInjection
                      Policies.ReportsBookCreate,
                      Policies.ReportsTenantRead,
                      Policies.ReportsTenantCreate,
-                     Policies.DueDiligenceApprove
+                     Policies.DueDiligenceApprove,
+                     Policies.CustomersRestrict
                  })
         {
             var name = policy;
