@@ -7,6 +7,7 @@ using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Fees.TradeSchedules;
 using MyWealthV2.Application.MarketData;
 using MyWealthV2.Application.Transactions;
+using MyWealthV2.Application.Users;
 using MyWealthV2.Domain.Custody;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
@@ -88,6 +89,12 @@ internal static class OrderChecks
                 customer.PublicId,
                 "User is disabled",
                 "Cannot place an order while the customer is disabled. Enable the customer first.");
+        }
+
+        // Due-diligence-decision R33: a restriction refuses what comes in, a buy; a sale is the way out.
+        if (side == OrderSide.Buy)
+        {
+            await CustomerRestrictions.EnsureNotRestrictedAsync(db, customer.Id, "place a buy order", cancellationToken);
         }
 
         // R7: the Tenant names a broker connection that is configured on this host.
