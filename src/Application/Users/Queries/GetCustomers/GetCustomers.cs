@@ -11,7 +11,8 @@ public record GetCustomersQuery(
     int PageSize = 20,
     string? EnabledOnly = null,
     string? Search = null,
-    Guid? AdviserId = null) : IRequest<PagedList<CustomerDto>>;
+    Guid? AdviserId = null,
+    string? DueDiligenceStatus = null) : IRequest<PagedList<CustomerDto>>;
 
 public class GetCustomersQueryValidator : AbstractValidator<GetCustomersQuery>
 {
@@ -22,6 +23,9 @@ public class GetCustomersQueryValidator : AbstractValidator<GetCustomersQuery>
         RuleFor(query => query.EnabledOnly)
             .Must(value => value is null || bool.TryParse(value, out _))
             .WithMessage("enabledOnly must be true or false.");
+        RuleFor(query => query.DueDiligenceStatus)
+            .Must(CustomerStates.IsDueDiligenceFilter)
+            .WithMessage(CustomerStates.DueDiligenceStatusMessage);
         When(_ => !CustomerScope.ManagesTenant(currentUser), () =>
         {
             RuleFor(query => query.AdviserId)
@@ -78,6 +82,16 @@ public class GetCustomersQueryHandler(IApplicationDbContext db, ICurrentUser cur
             query = query.Where(row => row.user.IsActive);
         }
 
+        // Due-diligence-decision R42: None is a Customer with no record.
+        if (request.DueDiligenceStatus is { } dueDiligenceFilter)
+        {
+            var (includeNone, statuses) = CustomerStates.ParseDueDiligence(dueDiligenceFilter);
+            var records = db.DueDiligenceRecords.AsNoTracking();
+            query = query.Where(row =>
+                (includeNone && !records.Any(record => record.CustomerId == row.user.Id))
+                || records.Any(record => record.CustomerId == row.user.Id && statuses.Contains(record.Status)));
+        }
+
         var search = request.Search?.Trim();
         if (!string.IsNullOrEmpty(search))
         {
@@ -104,9 +118,11 @@ public class GetCustomersQueryHandler(IApplicationDbContext db, ICurrentUser cur
             .Take(request.PageSize)
             .ToListAsync(cancellationToken);
 
+        var dueDiligence = await CustomerStates.DueDiligenceAsync(
+            db, items.Select(row => row.user.Id).ToList(), cancellationToken);
         return new PagedList<CustomerDto>
         {
-            Items = items.Select(row => CustomerDto.From(row.user, row.tenant, row.adviser)).ToList(),
+            Items = items.Select(row => CustomerDto.From(row.user, row.tenant, row.adviser, dueDiligence[row.user.Id])).ToList(),
             Page = request.Page,
             PageSize = request.PageSize,
             TotalCount = totalCount

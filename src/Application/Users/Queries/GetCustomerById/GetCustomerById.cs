@@ -28,6 +28,7 @@ public class GetCustomerByIdQueryHandler(IApplicationDbContext db, ICurrentUser 
                   ).SingleOrDefaultAsync(cancellationToken)
                   ?? throw new NotFoundException("Customer", request.Id);
 
-        return CustomerDto.From(row.user, row.tenant, row.adviser);
+        var dueDiligence = await CustomerStates.DueDiligenceAsync(db, [row.user.Id], cancellationToken);
+        return CustomerDto.From(row.user, row.tenant, row.adviser, dueDiligence[row.user.Id]);
     }
 }
