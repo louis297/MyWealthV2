@@ -22,6 +22,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Adviser Portal BFF](features/bff-adviser-portal.md) | accepted | features |
 | 2026-12-14 | [Customer Portal BFF](features/bff-customer-portal.md) | accepted | features |
 | 2026-12-14 | [Customers](features/customers.md) | accepted | features |
+| 2026-12-14 | [Due diligence decision and the gate](features/due-diligence-decision.md) | review | features |
 | 2026-12-14 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
 | 2026-12-14 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
 | 2026-12-14 | [Production hosting](features/production-hosting.md) | accepted | features |

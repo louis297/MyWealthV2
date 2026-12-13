@@ -11,6 +11,7 @@ related:
   - reports-roadmap.md
   - ../features/due-diligence-records.md
   - ../features/due-diligence-evidence.md
+  - ../features/due-diligence-decision.md
   - ../features/customers.md
   - ../features/identity-auth.md
   - ../features/accounts.md
@@ -306,6 +307,7 @@ KY1 to KY11 have an order (§9). KY12 to KY16 are candidates: each is worth doin
 - **Depends on:** KY1 and KY2.
 - **Also decide:** Q4 (what is stopped, and what is never stopped), Q5 (the Customers and accounts that exist on the day the gate lands), Q6 (who approves), Q11 (a person's rating or a computed one); the list of risk ratings, its starting values (the identity verification code words its steps for low, medium and high, and a firm with another scale maps it to those three: §2) and who writes it (a SystemAdmin with the tenant configuration, or a TenantAdmin); whether an account may open before verification is complete, which §2 allows as an exception (recommended: no); whether a declined file can be prepared again; whether a Customer with a declined file can be disabled while an External account is open; what a refused open says without saying too much (P8); whether reopening a closed Custodial account asks for the gate again.
 - **Amends:** custody-modes, accounts, deposit-matching, withdrawals, orders, in-kind-transfers, migration-batches, customers; ADR 0013 for the permission.
+- **Spec:** [due-diligence-decision.md](../features/due-diligence-decision.md) (`review`, 2026-12-14). What it proposes: a status on each submission and, worked out from it, on the record, with the state of a change that waits beside an approval; submit, return, approve, decline, and a new submission that a person starts or discards; only a record with nothing missing and nothing unverified is submitted, and the evidence does not move while it waits; a TenantAdmin other than the submitter decides, with the level `Standard` and a risk rating that a person sets with a reason; a decided submission kept as it was, with the names, the Adviser of the day and the verifications it rests on; the risk ratings of a Tenant as 1 to 10 names with a band of low, medium or high, written by a SystemAdmin with the Tenant; the gate on opening and on reopening a Custodial account, and nothing else; Customers from before keep everything; a restriction that a TenantAdmin sets and lifts, which stops a new Custodial account, receipts, buy orders, rebalances and transfers in, and never a withdrawal, a sell order, a transfer out or an account closure; the state of a record and the mark of a restriction on the Customer list; two permissions and three problem codes; no page. The sections of the Act, regulation 12AC and the supervisor's risk-rating guidance were read for it on 2026-12-14. Its twenty-four points wait for confirmation. One differs from the wording of Q4: a restriction refuses a buy order and not a sell order.
 
 ### KY4. Pages for the first three items
 
@@ -436,7 +438,7 @@ Each step depends only on earlier steps.
 | --- | --- | --- | --- | --- |
 | 1 | KY1 the due diligence record and a person's particulars | The address that reports-roadmap F1 waits for | [features/due-diligence-records.md](../features/due-diligence-records.md) | accepted (2026-12-12); landed 2026-12-12. It changes one working field of KY1: the legal name is a first name, middle names and a family name, not one field. It holds no phone number (§7) |
 | 2 | KY2 evidence of identity | — | [features/due-diligence-evidence.md](../features/due-diligence-evidence.md) | accepted (2026-12-13); landed 2026-12-14 |
-| 3 | KY3 the decision and the gate | "KYC / AML" of function-plan §7, for one person | — | not started |
+| 3 | KY3 the decision and the gate | "KYC / AML" of function-plan §7, for one person | [features/due-diligence-decision.md](../features/due-diligence-decision.md) | spec in review (2026-12-14). Its twenty-four points wait for confirmation |
 | 4 | KY4 pages for the first three items | — | — | not started |
 | 5 | KY5 enhanced due diligence | — | — | not started |
 | 6 | KY6 screening | — | — | not started |
