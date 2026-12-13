@@ -28,7 +28,13 @@ public class GetIdentityDocumentQueryHandler(
 
         var inEvidence = await EvidenceReader.InEvidenceAsync(db, document.Id, cancellationToken);
         var people = await EvidenceReader.PeopleAsync(db, EvidenceReader.PeopleOf(document), cancellationToken);
+        var sameNumber = await EvidenceReader.SameNumberAsync(db, currentUser, customer, [document], cancellationToken);
         return EvidenceReader.Document(
-            document, fullNumber: true, inEvidence, SameNumberDto.None, people, EvidenceReader.Today(timeProvider));
+            document,
+            fullNumber: true,
+            inEvidence,
+            sameNumber.GetValueOrDefault(document.Id, SameNumberDto.None),
+            people,
+            EvidenceReader.Today(timeProvider));
     }
 }

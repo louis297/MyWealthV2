@@ -45,6 +45,7 @@ public class GetCustomerEvidenceQueryHandler(
             cancellationToken);
         var today = EvidenceReader.Today(timeProvider);
         var submission = record.InPreparation;
+        var sameNumber = await EvidenceReader.SameNumberAsync(db, currentUser, customer, documents, cancellationToken);
 
         return new CustomerEvidenceDto(
             record.Parties
@@ -59,7 +60,7 @@ public class GetCustomerEvidenceQueryHandler(
                             document,
                             fullNumber: false,
                             inEvidence.Contains(document.Id),
-                            SameNumberDto.None,
+                            sameNumber.GetValueOrDefault(document.Id, SameNumberDto.None),
                             people,
                             today))
                         .ToList(),

@@ -75,6 +75,71 @@ internal static class EvidenceReader
             .ToDictionaryAsync(user => user.Id, user => new EvidencePersonDto(user.PublicId, user.Name), cancellationToken);
     }
 
+    /// <summary>
+    /// R30: for each of <paramref name="documents"/>, the other Customers of the Tenant with a document of the same type,
+    /// issuing country and normalised number that is not removed. A TenantAdmin reads every one; an Adviser reads their
+    /// own, and learns only that another exists. A document with no number matches nothing.
+    /// </summary>
+    public static async Task<IReadOnlyDictionary<int, SameNumberDto>> SameNumberAsync(
+        IApplicationDbContext db,
+        ICurrentUser currentUser,
+        User customer,
+        IReadOnlyCollection<IdentityDocument> documents,
+        CancellationToken cancellationToken)
+    {
+        var numbers = documents
+            .Select(document => document.NumberNormalized)
+            .OfType<string>()
+            .Where(number => number.Length > 0)
+            .Distinct()
+            .ToList();
+        if (numbers.Count == 0)
+        {
+            return new Dictionary<int, SameNumberDto>();
+        }
+
+        var tenantId = customer.TenantId;
+        var matches = await (
+                from document in db.IdentityDocuments.AsNoTracking()
+                where document.TenantId == tenantId
+                      && document.RemovedAt == null
+                      && document.NumberNormalized != null
+                      && numbers.Contains(document.NumberNormalized)
+                from record in db.DueDiligenceRecords
+                where record.CustomerId != customer.Id && record.Parties.Any(party => party.Id == document.PartyId)
+                join user in db.Users on record.CustomerId equals user.Id
+                select new
+                {
+                    document.Type,
+                    document.IssuingCountry,
+                    document.NumberNormalized,
+                    user.Id,
+                    user.PublicId,
+                    user.Name,
+                    user.AdviserId
+                })
+            .ToListAsync(cancellationToken);
+        var assignedAdviserId = Users.CustomerScope.AssignedAdviserInternalId(currentUser);
+        return documents.ToDictionary(
+            document => document.Id,
+            document =>
+            {
+                var same = matches
+                    .Where(match => match.Type == document.Type
+                                    && match.IssuingCountry == document.IssuingCountry
+                                    && match.NumberNormalized == document.NumberNormalized
+                                    && !string.IsNullOrEmpty(document.NumberNormalized))
+                    .DistinctBy(match => match.Id)
+                    .ToList();
+                var readable = same.Where(match => assignedAdviserId is null || match.AdviserId == assignedAdviserId).ToList();
+                return new SameNumberDto(
+                    readable.OrderBy(match => match.Name, StringComparer.Ordinal).ThenBy(match => match.Id)
+                        .Select(match => new EvidencePersonDto(match.PublicId, match.Name))
+                        .ToList(),
+                    readable.Count < same.Count);
+            });
+    }
+
     /// <summary>The user ids a document item names.</summary>
     public static IEnumerable<int> PeopleOf(IdentityDocument document) =>
         document.Copies.Select(file => file.UploadedByUserId).Append(document.RecordedByUserId);
