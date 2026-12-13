@@ -21,6 +21,8 @@ public class DueDiligenceRecords : IEndpointGroup
     {
         groupBuilder.MapGet(GetCustomerDueDiligence, "{customerId:guid}/due-diligence").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPut(SaveCustomerDueDiligence, "{customerId:guid}/due-diligence").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(SubmitDueDiligence, "{customerId:guid}/due-diligence/submit").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(ReturnDueDiligence, "{customerId:guid}/due-diligence/return").RequireAuthorization(ManageOrOwn);
     }
 
     [EndpointSummary("Get a customer's due diligence record")]
@@ -33,6 +35,24 @@ public class DueDiligenceRecords : IEndpointGroup
     public static async Task<NoContent> SaveCustomerDueDiligence(ISender sender, Guid customerId, SaveCustomerDueDiligenceCommand command)
     {
         command.Path = customerId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Submit a customer's due diligence record")]
+    [EndpointDescription("Submits the current submission for a decision. The record must have nothing missing and nothing unverified, else 400 due_diligence_not_ready.")]
+    public static async Task<NoContent> SubmitDueDiligence(ISender sender, Guid customerId, SubmitDueDiligenceCommand command)
+    {
+        command.CustomerId = customerId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Return a customer's due diligence record to preparation")]
+    [EndpointDescription("Takes a submitted record back into preparation with a note. Not a decision: the submitter or a TenantAdmin may return it.")]
+    public static async Task<NoContent> ReturnDueDiligence(ISender sender, Guid customerId, ReturnDueDiligenceCommand command)
+    {
+        command.CustomerId = customerId;
         await sender.Send(command);
         return TypedResults.NoContent();
     }
