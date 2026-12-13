@@ -6,7 +6,8 @@ using static MyWealthV2.Application.FunctionalTests.DueDiligence.DueDiligenceHtt
 
 namespace MyWealthV2.Application.FunctionalTests.DueDiligence;
 
-/// <summary>Due-diligence-records R24: the Customer reads their own particulars and what is missing.</summary>
+/// <summary>Due-diligence-records R24, due-diligence-evidence R35: the Customer reads their own particulars, what is
+/// missing and what is unverified, and the type and the time of each identity document.</summary>
 [Parallelizable]
 public class GetMyDueDiligenceTests : TestBase
 {
@@ -101,6 +102,79 @@ public class GetMyDueDiligenceTests : TestBase
         Missing(mine).ShouldBe(AllMissing);
         (await Send(HttpMethod.Get, Path(world.Customer.PublicId), other)).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
         (await PutAsync(other, world.Customer.PublicId, Body())).StatusCode.ShouldBe(HttpStatusCode.Forbidden);
+    }
+
+    [Test]
+    public async Task ACustomer_ReadsWhatIsUnverified_AndTheTypeAndTimeOfEachDocument_AndNothingElseOfTheEvidence()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var token = world.AdviserToken.AccessToken;
+        var party = await EvidenceHttp.RecordAsync(token, world.Customer.PublicId);
+        var passport = await EvidenceHttp.AddDocumentAsync(token, world.Customer.PublicId, party);
+        var copy = await EvidenceHttp.AddCopyAsync(token, world.Customer.PublicId, passport);
+        var licence = await EvidenceHttp.AddDocumentAsync(token, world.Customer.PublicId, party, EvidenceHttp.CertifiedLicence());
+        var removed = await EvidenceHttp.AddDocumentAsync(token, world.Customer.PublicId, party, EvidenceHttp.Passport("ZZ998877"));
+        (await Send(HttpMethod.Delete, EvidenceHttp.DocumentPath(world.Customer.PublicId, removed), token))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        var name = EvidenceHttp.InPerson(passport);
+        name["verifies"] = new[] { "Name" };
+        name["note"] = "Seen at the Kelburn office.";
+        var verification = await EvidenceHttp.AddVerificationAsync(token, world.Customer.PublicId, party, name);
+        var staff = EvidenceHttp.Documents(await EvidenceHttp.GetEvidenceAsync(token, world.Customer.PublicId));
+
+        var mine = await GetMineAsync(world.CustomerToken.AccessToken);
+
+        var entry = mine.GetProperty("parties").EnumerateArray().ShouldHaveSingleItem();
+        entry.EnumerateObject().Select(property => property.Name)
+            .ShouldBe(["kind", "role", "person", "unverified", "documents"]);
+        EvidenceHttp.Unverified(entry).ShouldBe(["DateOfBirth"]);
+        var documents = entry.GetProperty("documents").EnumerateArray().ToArray();
+        documents.Select(document => document.GetProperty("type").GetString()).ShouldBe(["Passport", "DriverLicence"]);
+        documents.Select(document => document.GetProperty("recordedAt").GetDateTimeOffset())
+            .ShouldBe(staff.Select(document => document.GetProperty("recordedAt").GetDateTimeOffset()));
+        documents.ShouldAllBe(document => document.EnumerateObject().Select(property => property.Name)
+            .SequenceEqual(new[] { "type", "recordedAt" }));
+        var text = mine.GetRawText();
+        foreach (var value in new[]
+                 {
+                     EvidenceHttp.Number, "4321", "DX123456", "3456", passport.ToString(), licence.ToString(), copy.ToString(),
+                     verification.ToString(), "Alex Referee", "Kelburn office", "InPerson", world.Adviser.Name, "verifications"
+                 })
+        {
+            text.ShouldNotContain(value);
+        }
+    }
+
+    [Test]
+    public async Task EveryRouteOfTheEvidence_Returns403ForACustomer_EvenTheirOwn()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        var staffToken = world.TenantAdmin.AccessToken;
+        var customer = world.Customer.PublicId;
+        var party = await EvidenceHttp.RecordAsync(staffToken, customer);
+        var document = await EvidenceHttp.AddDocumentAsync(staffToken, customer, party);
+        var file = await EvidenceHttp.AddCopyAsync(staffToken, customer, document);
+        var verification = await EvidenceHttp.AddVerificationAsync(staffToken, customer, party, EvidenceHttp.ElectronicCheck());
+        var token = world.CustomerToken.AccessToken;
+        var withRowVersion = EvidenceHttp.ElectronicCheck();
+        withRowVersion["rowVersion"] = StaleRowVersion;
+
+        var responses = new[]
+        {
+            await Send(HttpMethod.Get, EvidenceHttp.EvidencePath(customer), token),
+            await Send(HttpMethod.Post, EvidenceHttp.DocumentsPath(customer, party), token, EvidenceHttp.Passport()),
+            await Send(HttpMethod.Get, EvidenceHttp.DocumentPath(customer, document), token),
+            await Send(HttpMethod.Delete, EvidenceHttp.DocumentPath(customer, document), token),
+            await Send(HttpMethod.Get, EvidenceHttp.ReadsPath(customer, document), token),
+            await EvidenceHttp.UploadAsync(token, customer, document, EvidenceHttp.Jpeg),
+            await Send(HttpMethod.Get, EvidenceHttp.ContentPath(customer, document, file), token),
+            await Send(HttpMethod.Delete, EvidenceHttp.FilePath(customer, document, file), token),
+            await Send(HttpMethod.Post, EvidenceHttp.VerificationsPath(customer, party), token, withRowVersion),
+            await EvidenceHttp.WithdrawAsync(token, customer, verification)
+        };
+
+        responses.Select(response => response.StatusCode).ShouldAllBe(status => status == HttpStatusCode.Forbidden);
+        (await EvidenceHttp.StoredDocumentAsync(document)).Files.ShouldHaveSingleItem().IsRemoved.ShouldBeFalse();
     }
 
     private static void ShouldHaveNoStaffFields(JsonElement mine)
