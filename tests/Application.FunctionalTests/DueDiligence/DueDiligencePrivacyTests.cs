@@ -206,6 +206,142 @@ public class DueDiligencePrivacyTests : TestBase
         }
     }
 
+    /// <summary>Due-diligence-decision R45, R46: what no log line, problem or other item may hold.</summary>
+    private static readonly string[] DecisionValues =
+    [
+        "KESTREL-RATING", "RATING-REASON-SECRET", "APPROVAL-NOTE-SECRET", "DECLINE-NOTE-SECRET", "RETURN-NOTE-SECRET",
+        "RESTRICTION-REASON-SECRET", "LIFT-NOTE-SECRET"
+    ];
+
+    /// <summary>The ready world of the decision tests, on a firm whose only risk rating is <c>KESTREL-RATING</c>.</summary>
+    private static async Task<NominatedWorld> DecisionWorldAsync()
+    {
+        var (world, _, _) = await DecisionHttp.ReadyWorldAsync();
+        var system = (await Tenants.TenantHttp.SignInSystemAdmin()).AccessToken;
+        var tenant = await EvidenceHttp.ReadAsync(await Tenants.TenantHttp.Send(HttpMethod.Get, $"/tenants/{world.Tenant.PublicId}", system));
+        var update = await Tenants.TenantHttp.Send(HttpMethod.Put, $"/tenants/{world.Tenant.PublicId}", system, new
+        {
+            name = world.Tenant.Name,
+            riskRatings = new[] { new { name = "KESTREL-RATING", band = "Medium" } },
+            rowVersion = tenant.GetProperty("rowVersion").GetString()
+        });
+        update.StatusCode.ShouldBe(HttpStatusCode.NoContent, await update.Content.ReadAsStringAsync());
+        return world;
+    }
+
+    private static Dictionary<string, object?> SecretApproval() => new()
+    {
+        ["level"] = "Standard",
+        ["riskRating"] = "KESTREL-RATING",
+        ["riskRatingReason"] = "RATING-REASON-SECRET",
+        ["note"] = "APPROVAL-NOTE-SECRET"
+    };
+
+    [Test]
+    public async Task DecisionsAndRestrictionsThatSucceed_LogTheCommandAndTheCustomer_AndNoText_AndRaiseNoOutboxMessage()
+    {
+        var world = await DecisionWorldAsync();
+        var adviser = world.AdviserToken.AccessToken;
+        var admin = world.TenantAdmin.AccessToken;
+        var customer = world.Customer.PublicId;
+        var before = await OutboxCountAsync();
+        Logs().Clear();
+
+        await DecisionHttp.SubmitAsync(adviser, customer);
+        await DecisionHttp.ReturnAsync(admin, customer, "RETURN-NOTE-SECRET");
+        await DecisionHttp.SubmitAsync(adviser, customer);
+        await DecisionHttp.DeclineAsync(admin, customer, "DECLINE-NOTE-SECRET");
+        await DecisionHttp.StartAsync(adviser, customer);
+        await DecisionHttp.SubmitAsync(adviser, customer);
+        await DecisionHttp.ShouldBeNoContent(await DecisionHttp.PostAsync(admin, customer, "approve", SecretApproval()));
+        await DecisionHttp.StartAsync(adviser, customer);
+        await DecisionHttp.DiscardAsync(adviser, customer);
+        var restriction = await EvidenceHttp.CreatedIdAsync(await Send(
+            HttpMethod.Post, RestrictionHttp.Path(customer), admin, new { reason = "RESTRICTION-REASON-SECRET" }));
+        (await Send(HttpMethod.Post, $"{RestrictionHttp.Path(customer)}/{restriction}/lift", admin, new { note = "LIFT-NOTE-SECRET" }))
+            .StatusCode.ShouldBe(HttpStatusCode.NoContent);
+
+        var lines = Logs().Lines;
+        foreach (var command in new[]
+                 {
+                     "SubmitDueDiligenceCommand", "ReturnDueDiligenceCommand", "DeclineDueDiligenceCommand",
+                     "StartDueDiligenceSubmissionCommand", "ApproveDueDiligenceCommand", "DiscardDueDiligenceSubmissionCommand",
+                     "RestrictCustomerCommand", "LiftCustomerRestrictionCommand"
+                 })
+        {
+            lines.ShouldContain(line => line.Contains(command) && line.Contains(customer.ToString()), command);
+        }
+
+        ShouldHoldNoDecisionValue(lines);
+        (await OutboxCountAsync()).ShouldBe(before);
+        foreach (var (path, token) in new[]
+                 {
+                     ("/users/customers", admin), ($"/users/customers/{customer}", admin), ("/users/me", world.CustomerToken.AccessToken),
+                     (MePath, world.CustomerToken.AccessToken), ($"/accounts?customerId={customer}", admin)
+                 })
+        {
+            var response = await Send(HttpMethod.Get, path, token);
+            var content = await response.Content.ReadAsStringAsync();
+            response.StatusCode.ShouldBe(HttpStatusCode.OK, content);
+            foreach (var value in DecisionValues)
+            {
+                content.ShouldNotContain(value, customMessage: path);
+            }
+        }
+    }
+
+    [Test]
+    public async Task DecisionsAndRestrictionsThatFail_LogNoText_AndTheirProblemsHoldNone()
+    {
+        var world = await DecisionWorldAsync();
+        var admin = world.TenantAdmin.AccessToken;
+        var customer = world.Customer.PublicId;
+        await DecisionHttp.SubmitAsync(admin, customer);
+        var restriction = await RestrictionHttp.RestrictAsync(admin, customer);
+        await RestrictionHttp.LiftAsync(admin, customer, restriction);
+        Logs().Clear();
+        var longReason = SecretApproval();
+        longReason["riskRatingReason"] = "RATING-REASON-SECRET" + new string('r', 1000);
+        var stale = SecretApproval();
+        stale["rowVersion"] = StaleRowVersion;
+        var unknown = SecretApproval();
+        unknown["riskRating"] = "KESTREL-RATING-UNKNOWN";
+
+        var responses = new[]
+        {
+            await DecisionHttp.PostAsync(admin, customer, "approve", SecretApproval()),
+            await DecisionHttp.PostAsync(world.SecondTenantAdmin.AccessToken, customer, "approve", longReason),
+            await DecisionHttp.PostAsync(world.SecondTenantAdmin.AccessToken, customer, "approve", stale),
+            await DecisionHttp.PostAsync(world.SecondTenantAdmin.AccessToken, customer, "approve", unknown),
+            await DecisionHttp.PostAsync(admin, customer, "decline", new() { ["note"] = "DECLINE-NOTE-SECRET" }),
+            await DecisionHttp.PostAsync(admin, customer, "return", new() { ["note"] = "RETURN-NOTE-SECRET", ["rowVersion"] = StaleRowVersion }),
+            await Send(HttpMethod.Post, RestrictionHttp.Path(customer), admin, new { reason = "RESTRICTION-REASON-SECRET" + new string('r', 1000) }),
+            await Send(HttpMethod.Post, $"{RestrictionHttp.Path(customer)}/{restriction}/lift", admin, new { note = "LIFT-NOTE-SECRET" })
+        };
+
+        responses.ShouldAllBe(response => !response.IsSuccessStatusCode);
+        foreach (var response in responses)
+        {
+            var content = await response.Content.ReadAsStringAsync();
+            foreach (var value in DecisionValues)
+            {
+                content.ShouldNotContain(value, customMessage: content);
+            }
+        }
+
+        var lines = Logs().Lines;
+        lines.ShouldNotBeEmpty();
+        ShouldHoldNoDecisionValue(lines);
+    }
+
+    private static void ShouldHoldNoDecisionValue(IReadOnlyList<string> lines)
+    {
+        foreach (var value in DecisionValues)
+        {
+            lines.ShouldAllBe(line => !line.Contains(value), value);
+        }
+    }
+
     /// <summary>A JPEG whose bytes carry a marker a log could show.</summary>
     private static byte[] MarkedJpeg() => [.. EvidenceHttp.Jpeg, .. "EVIDENCE-BYTES"u8.ToArray()];
 
