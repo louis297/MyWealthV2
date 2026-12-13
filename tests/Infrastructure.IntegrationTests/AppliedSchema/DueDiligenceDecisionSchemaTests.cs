@@ -3,6 +3,7 @@ using Microsoft.EntityFrameworkCore;
 using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
+using MyWealthV2.Domain.ValueObjects;
 using MyWealthV2.Infrastructure.Data;
 using MyWealthV2.Schema;
 using NUnit.Framework;
@@ -198,8 +199,10 @@ public class DueDiligenceDecisionSchemaTests
         await db.ApplyAllAsync();
         var ids = (await db.ReadAsync($"""
             {ScratchSchemaDatabase.TenantRows("a", Code())}
+            INSERT INTO [AspNetUsers] ([Id], [EmailConfirmed], [PhoneNumberConfirmed], [TwoFactorEnabled], [LockoutEnabled], [AccessFailedCount], [TenantId])
+            VALUES (N'taylor-admin', 1, 0, 0, 0, 0, @a_tenant);
             INSERT INTO [Users] ([PublicId], [TenantId], [Name], [Email], [Role], [Status], [AdviserId], [IdentityUserId], [Created], [LastModified])
-            VALUES (NEWID(), @a_tenant, N'Taylor Admin', N'taylor@example.test', 1, 1, NULL, NULL, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET());
+            VALUES (NEWID(), @a_tenant, N'Taylor Admin', N'taylor@example.test', 1, 1, NULL, N'taylor-admin', SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET());
             SELECT @a_tenant, @a_customer, @a_adviser, SCOPE_IDENTITY();
             """)).Single().Select(Convert.ToInt32).ToArray();
         var (tenantId, customerId, adviserId, adminId) = (ids[0], ids[1], ids[2], ids[3]);
@@ -249,10 +252,26 @@ public class DueDiligenceDecisionSchemaTests
             stored.CurrentSubmission.Number.ShouldBe(2);
             stored.CurrentSubmission.ParticularsOf(stored.CustomerParty).FamilyName.ShouldBe("Lee");
 
-            var tenant = await context.Tenants.IgnoreQueryFilters().Include(row => row.RiskRatingRows)
-                .SingleAsync(row => row.Id == tenantId);
-            tenant.RiskRatings.ShouldBe(RiskRating.StartingList);
             (await context.Set<CustomerRestriction>().SingleAsync(row => row.CustomerId == customerId)).InForce.ShouldBeTrue();
+        }
+    }
+
+    [Test]
+    public async Task EfRoundTrip_ATenantFromTheFactory_KeepsItsRiskRatings_AndALaterList()
+    {
+        await using var db = await ScratchSchemaDatabase.CreateAsync("DueDiligenceDecisionTenantEf");
+        await db.ApplyAllAsync();
+        var tenant = Tenant.Create("Rated", "rated", Currency.Create("NZD", "New Zealand dollar", 2));
+        await using (var context = OpenDb(db.ConnectionString))
+        {
+            context.Tenants.Add(tenant);
+            await context.SaveChangesAsync();
+        }
+
+        await using (var context = OpenDb(db.ConnectionString))
+        {
+            var stored = await context.Tenants.Include(row => row.RiskRatingRows).SingleAsync(row => row.Id == tenant.Id);
+            stored.RiskRatings.ShouldBe(RiskRating.StartingList);
         }
     }
 

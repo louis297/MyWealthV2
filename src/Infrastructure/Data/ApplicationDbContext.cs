@@ -82,6 +82,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
     public DbSet<IdentityVerification> IdentityVerifications => Set<IdentityVerification>();
     public DbSet<IdentityVerificationDocument> IdentityVerificationDocuments => Set<IdentityVerificationDocument>();
     public DbSet<DocumentRead> DocumentReads => Set<DocumentRead>();
+    public DbSet<CustomerRestriction> CustomerRestrictions => Set<CustomerRestriction>();
+    public DbSet<TenantRiskRating> TenantRiskRatings => Set<TenantRiskRating>();
 
     public DbSet<InterestRateSchedule> InterestRateSchedules => Set<InterestRateSchedule>();
 
@@ -335,7 +337,6 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
         base.OnModelCreating(builder);
         builder.UseOpenIddict();
         builder.ApplyConfigurationsFromAssembly(Assembly.GetExecutingAssembly());
-        builder.Ignore<TenantRiskRating>();
         ApplyTenantQueryFilters(builder);
     }
 

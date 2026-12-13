@@ -40,6 +40,10 @@ public interface IApplicationDbContext
 
     DbSet<DocumentRead> DocumentReads { get; }
 
+    DbSet<CustomerRestriction> CustomerRestrictions { get; }
+
+    DbSet<TenantRiskRating> TenantRiskRatings { get; }
+
     DbSet<InterestRateSchedule> InterestRateSchedules { get; }
 
     DbSet<InterestRateBand> InterestRateBands { get; }

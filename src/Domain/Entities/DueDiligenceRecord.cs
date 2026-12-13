@@ -70,10 +70,14 @@ public class DueDiligenceRecord : BaseAuditableEntity
     public DueDiligenceParty CustomerParty => _parties.Single(party => party.Role == PartyRole.Customer);
 
     /// <summary>R4: the submission with the highest number that is not discarded.</summary>
-    public DueDiligenceSubmission CurrentSubmission => _submissions.MaxBy(submission => submission.Number)!;
+    public DueDiligenceSubmission CurrentSubmission =>
+        _submissions.Where(submission => submission.Status != DueDiligenceSubmissionStatus.Discarded)
+            .MaxBy(submission => submission.Number)!;
 
     /// <summary>R5: the approved submission with the highest number, or null.</summary>
-    public DueDiligenceSubmission? ApprovedSubmission => throw new NotImplementedException();
+    public DueDiligenceSubmission? ApprovedSubmission =>
+        _submissions.Where(submission => submission.Status == DueDiligenceSubmissionStatus.Approved)
+            .MaxBy(submission => submission.Number);
 
     /// <summary>R18 for a Customer with no record: all four items.</summary>
     public static IReadOnlyList<DueDiligenceItem> MissingWithoutRecord { get; } =
@@ -119,10 +123,16 @@ public class DueDiligenceRecord : BaseAuditableEntity
     };
 
     /// <summary>R6: the refusal of a write of the content of the current submission, or null when it is in preparation.</summary>
-    public string? WriteRefusal() => throw new NotImplementedException();
+    public string? WriteRefusal() => CurrentSubmission.Status switch
+    {
+        DueDiligenceSubmissionStatus.InPreparation => null,
+        DueDiligenceSubmissionStatus.Submitted => SubmittedWriteMessage,
+        var status => $"The record is {Word(status)}. Start a new submission to change it."
+    };
 
     /// <summary>R8: the refusal of a change of the evidence, or null. Only a submitted record refuses one.</summary>
-    public string? EvidenceRefusal() => throw new NotImplementedException();
+    public string? EvidenceRefusal() =>
+        CurrentSubmission.Status == DueDiligenceSubmissionStatus.Submitted ? SubmittedEvidenceMessage : null;
 
     /// <summary>R22, R6: replaces the content of the current submission, which must be in preparation.</summary>
     public void Prepare(
@@ -133,6 +143,11 @@ public class DueDiligenceRecord : BaseAuditableEntity
         DateTimeOffset updatedAt)
     {
         EnsureDefined(holderKind);
+        if (WriteRefusal() is { } refusal)
+        {
+            throw new DueDiligenceStatusException(refusal);
+        }
+
         HolderKind = holderKind;
         CurrentSubmission.Replace(CustomerParty, customerParticulars, relationship, updatedByUserId, updatedAt);
     }
@@ -178,18 +193,27 @@ public class DueDiligenceRecord : BaseAuditableEntity
     }
 
     /// <summary>R7: nothing missing and, as the handler worked it out, nothing unverified.</summary>
-    public bool IsReady(bool anythingUnverified) => throw new NotImplementedException();
+    public bool IsReady(bool anythingUnverified) => !anythingUnverified && Missing().Count == 0;
 
     /// <summary>R9: submits the current submission, which rests on <paramref name="restsOn"/>.</summary>
     public void Submit(DueDiligenceActor by, DateTimeOffset at, bool anythingUnverified, IEnumerable<int> restsOn)
     {
-        throw new NotImplementedException();
+        var submission = Expect(DueDiligenceSubmissionStatus.InPreparation, "submitted");
+        if (!IsReady(anythingUnverified))
+        {
+            throw new DomainException(NotReadyMessage);
+        }
+
+        submission.Submit(by, at, restsOn);
+        Refresh(at);
     }
 
     /// <summary>R10: takes the current submission back into preparation with a note.</summary>
     public void Return(DueDiligenceActor by, DateTimeOffset at, string? note)
     {
-        throw new NotImplementedException();
+        var submission = Expect(DueDiligenceSubmissionStatus.Submitted, "returned");
+        submission.Return(by, at, Text(note, NoteMaxLength) ?? throw new DomainException(NoteMessage));
+        Refresh(at);
     }
 
     /// <summary>R15, R17 to R20: approves the current submission.</summary>
@@ -202,25 +226,68 @@ public class DueDiligenceRecord : BaseAuditableEntity
         string? note,
         DueDiligenceActor adviser)
     {
-        throw new NotImplementedException();
+        var submission = Expect(DueDiligenceSubmissionStatus.Submitted, "approved");
+        EnsureFourEyes(submission, by);
+        if (!Enum.IsDefined(level))
+        {
+            throw new DomainException(LevelMessage);
+        }
+
+        if (rating is null || !Enum.IsDefined(rating.Band) || string.IsNullOrWhiteSpace(rating.Name))
+        {
+            throw new DomainException("RiskRating must be a risk rating of the firm.");
+        }
+
+        var cleanReason = Text(reason, ReasonMaxLength) ?? throw new DomainException(RiskRatingReasonMessage);
+        var cleanNote = note is null ? null : Text(note, NoteMaxLength) ?? throw new DomainException(OptionalNoteMessage);
+        submission.Approve(by, at, level, rating, cleanReason, cleanNote, adviser);
+        Refresh(at);
     }
 
     /// <summary>R16, R17, R20: declines the current submission with a note.</summary>
     public void Decline(DueDiligenceActor by, DateTimeOffset at, string? note, DueDiligenceActor adviser)
     {
-        throw new NotImplementedException();
+        var submission = Expect(DueDiligenceSubmissionStatus.Submitted, "declined");
+        EnsureFourEyes(submission, by);
+        submission.Decline(by, at, Text(note, NoteMaxLength) ?? throw new DomainException(NoteMessage), adviser);
+        Refresh(at);
     }
 
     /// <summary>R11, R14: a new submission in preparation, a copy of the current one, with the next number.</summary>
     public DueDiligenceSubmission StartSubmission(DueDiligenceActor by, DateTimeOffset at)
     {
-        throw new NotImplementedException();
+        var current = CurrentSubmission;
+        if (current.Status is not (DueDiligenceSubmissionStatus.Approved or DueDiligenceSubmissionStatus.Declined))
+        {
+            throw new DueDiligenceStatusException(StartMessage);
+        }
+
+        var next = DueDiligenceSubmission.Create(TenantId, _submissions.Max(submission => submission.Number) + 1, by.UserId, at);
+        foreach (var party in _parties)
+        {
+            next.AddParticularsOf(party);
+        }
+
+        next.CopyFrom(current, _parties);
+        _submissions.Add(next);
+        Refresh(at);
+        return next;
     }
 
     /// <summary>R12: gives up a submission in preparation that follows a decided one, and clears its content.</summary>
     public void Discard(DueDiligenceActor by, DateTimeOffset at)
     {
-        throw new NotImplementedException();
+        var submission = Expect(DueDiligenceSubmissionStatus.InPreparation, "discarded");
+        var decidedBefore = _submissions.Any(other =>
+            other.Number < submission.Number
+            && other.Status is DueDiligenceSubmissionStatus.Approved or DueDiligenceSubmissionStatus.Declined);
+        if (!decidedBefore)
+        {
+            throw new DueDiligenceStatusException(DiscardFirstMessage);
+        }
+
+        submission.Discard(by, at, _parties);
+        Refresh(at);
     }
 
     /// <summary>The text trimmed when it is 1 to <paramref name="maxLength"/> characters, else null.</summary>

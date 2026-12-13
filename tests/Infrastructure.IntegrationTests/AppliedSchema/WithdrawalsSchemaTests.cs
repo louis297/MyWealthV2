@@ -164,7 +164,7 @@ public class WithdrawalsSchemaTests
             """)).ShouldBe(2);
     }
 
-    [TestCase("[UnmatchedReason]", "15")]
+    [TestCase("[UnmatchedReason]", "16")]
     [TestCase("[MatchMethod]", "6")]
     public async Task StatementLineValueOutsideItsWidenedCheck_IsRejected(string column, string value)
     {

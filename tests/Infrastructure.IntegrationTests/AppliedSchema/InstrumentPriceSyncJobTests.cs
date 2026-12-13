@@ -311,7 +311,7 @@ public class InstrumentPriceSyncJobTests
             tenantA,
             tenantB);
         await db.Database.ExecuteSqlRawAsync(
-            "DELETE FROM [Tenants] WHERE [Id] IN ({0}, {1})",
+            "DELETE FROM [TenantRiskRatings] WHERE [TenantId] IN ({0}, {1}); DELETE FROM [Tenants] WHERE [Id] IN ({0}, {1})",
             tenantA,
             tenantB);
     }

@@ -13,6 +13,7 @@ public class DueDiligenceRecordConfiguration : IEntityTypeConfiguration<DueDilig
         builder.ToTable("DueDiligenceRecords");
         builder.Ignore(record => record.CustomerParty);
         builder.Ignore(record => record.CurrentSubmission);
+        builder.Ignore(record => record.ApprovedSubmission);
         builder.Property(record => record.CreatedBy).HasMaxLength(450).IsRequired();
         builder.Property(record => record.RowVersion).IsRowVersion();
         builder.HasIndex(record => record.CustomerId).IsUnique();
@@ -46,6 +47,15 @@ public class DueDiligenceSubmissionConfiguration : IEntityTypeConfiguration<DueD
     {
         builder.ToTable("DueDiligenceSubmissions");
         builder.Ignore(submission => submission.Relationship);
+        builder.Ignore(submission => submission.RiskRating);
+        builder.Property(submission => submission.SubmittedByName).HasMaxLength(200);
+        builder.Property(submission => submission.ReturnedByName).HasMaxLength(200);
+        builder.Property(submission => submission.ReturnNote).HasMaxLength(DueDiligenceRecord.NoteMaxLength);
+        builder.Property(submission => submission.DecidedByName).HasMaxLength(200);
+        builder.Property(submission => submission.DecisionNote).HasMaxLength(DueDiligenceRecord.NoteMaxLength);
+        builder.Property(submission => submission.RiskRatingName).HasMaxLength(RiskRating.NameMaxLength);
+        builder.Property(submission => submission.RiskRatingReason).HasMaxLength(DueDiligenceRecord.ReasonMaxLength);
+        builder.Property(submission => submission.AdviserName).HasMaxLength(200);
         builder.Property(submission => submission.Purpose).HasMaxLength(DueDiligenceRelationship.TextMaxLength);
         builder.Property(submission => submission.SourceOfFunds).HasMaxLength(DueDiligenceRelationship.TextMaxLength);
         builder.Property(submission => submission.ExpectedActivity).HasMaxLength(DueDiligenceRelationship.TextMaxLength);
@@ -65,6 +75,53 @@ public class DueDiligenceSubmissionConfiguration : IEntityTypeConfiguration<DueD
         builder.Navigation(submission => submission.Particulars)
             .HasField("_particulars")
             .UsePropertyAccessMode(PropertyAccessMode.Field);
+        builder.HasMany(submission => submission.RestsOn)
+            .WithOne()
+            .HasForeignKey(row => row.SubmissionId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceSubmissionVerifications_DueDiligenceSubmissions_TenantId_SubmissionId");
+        builder.Navigation(submission => submission.RestsOn)
+            .HasField("_restsOn")
+            .UsePropertyAccessMode(PropertyAccessMode.Field);
+    }
+}
+
+/// <summary>Due-diligence-decision §6: the verifications a submission rests on (script 0084).</summary>
+public class DueDiligenceSubmissionVerificationConfiguration : IEntityTypeConfiguration<DueDiligenceSubmissionVerification>
+{
+    public void Configure(EntityTypeBuilder<DueDiligenceSubmissionVerification> builder)
+    {
+        builder.ToTable("DueDiligenceSubmissionVerifications");
+        builder.HasKey(row => new { row.SubmissionId, row.VerificationId });
+        builder.HasOne<IdentityVerification>()
+            .WithMany()
+            .HasForeignKey(row => row.VerificationId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_DueDiligenceSubmissionVerifications_DueDiligenceVerifications_TenantId_VerificationId");
+    }
+}
+
+/// <summary>Due-diligence-decision §6: the restrictions of a Customer (script 0084).</summary>
+public class CustomerRestrictionConfiguration : IEntityTypeConfiguration<CustomerRestriction>
+{
+    public void Configure(EntityTypeBuilder<CustomerRestriction> builder)
+    {
+        builder.ToTable("CustomerRestrictions");
+        builder.Ignore(restriction => restriction.InForce);
+        builder.Property(restriction => restriction.PublicId).IsRequired();
+        builder.Property(restriction => restriction.Reason).HasMaxLength(CustomerRestriction.ReasonMaxLength).IsRequired();
+        builder.Property(restriction => restriction.SetByName).HasMaxLength(200).IsRequired();
+        builder.Property(restriction => restriction.LiftedByName).HasMaxLength(200);
+        builder.Property(restriction => restriction.LiftNote).HasMaxLength(CustomerRestriction.NoteMaxLength);
+        builder.Property(restriction => restriction.CreatedBy).HasMaxLength(450).IsRequired();
+        builder.Property(restriction => restriction.RowVersion).IsRowVersion();
+        builder.HasIndex(restriction => restriction.PublicId).IsUnique();
+        builder.HasIndex(restriction => restriction.CustomerId).IsUnique().HasFilter("[LiftedAt] IS NULL");
+        builder.HasOne<User>()
+            .WithMany()
+            .HasForeignKey(restriction => restriction.CustomerId)
+            .OnDelete(DeleteBehavior.Restrict)
+            .HasConstraintName("FK_CustomerRestrictions_Users_TenantId_CustomerId");
     }
 }
 

@@ -877,9 +877,26 @@ public class TenantCompositeKeysSchemaTests
             VALUES (@a_tenant, @{p}_customer, 0, SYSDATETIMEOFFSET(), N'test');
             """),
         ("FK_DueDiligenceSubmissions_DueDiligenceRecords_TenantId_RecordId", "DueDiligenceRecords",
-            DueDiligenceRows() + DueDiligenceSubmissionRow(record: "@{p}_ddrecord")),
+            DueDiligenceRecordRows() + DueDiligenceSubmissionRow(record: "@{p}_ddrecord")),
         ("FK_DueDiligenceSubmissions_Users_TenantId_UpdatedByUserId", "Users",
-            DueDiligenceRows() + DueDiligenceSubmissionRow(updatedBy: "@{p}_adviser")),
+            DueDiligenceRecordRows() + DueDiligenceSubmissionRow(updatedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceSubmissions_Users_TenantId_SubmittedByUserId", "Users",
+            DueDiligenceRecordRows() + DueDiligenceDecidedSubmissionRow(status: 1, submittedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceSubmissions_Users_TenantId_ReturnedByUserId", "Users",
+            DueDiligenceRecordRows() + DueDiligenceDecidedSubmissionRow(status: 0, returnedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceSubmissions_Users_TenantId_DecidedByUserId", "Users",
+            DueDiligenceRecordRows() + DueDiligenceDecidedSubmissionRow(status: 3, decidedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceSubmissions_Users_TenantId_AdviserUserId", "Users",
+            DueDiligenceRecordRows() + DueDiligenceDecidedSubmissionRow(status: 3, adviser: "@{p}_adviser")),
+        ("FK_DueDiligenceSubmissions_Users_TenantId_DiscardedByUserId", "Users",
+            DueDiligenceRecordRows() + DueDiligenceDecidedSubmissionRow(status: 4, discardedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceSubmissionVerifications_DueDiligenceSubmissions_TenantId_SubmissionId", "DueDiligenceSubmissions",
+            EvidenceRows() + DueDiligenceSubmissionVerificationRow(submission: "@{p}_ddsubmission")),
+        ("FK_DueDiligenceSubmissionVerifications_DueDiligenceVerifications_TenantId_VerificationId", "DueDiligenceVerifications",
+            EvidenceRows() + DueDiligenceSubmissionVerificationRow(verification: "@{p}_ddverification")),
+        ("FK_CustomerRestrictions_Users_TenantId_CustomerId", "Users", CustomerRestrictionRow(customer: "@{p}_customer")),
+        ("FK_CustomerRestrictions_Users_TenantId_SetByUserId", "Users", CustomerRestrictionRow(setBy: "@{p}_adviser")),
+        ("FK_CustomerRestrictions_Users_TenantId_LiftedByUserId", "Users", CustomerRestrictionRow(liftedBy: "@{p}_adviser")),
         ("FK_DueDiligenceParties_DueDiligenceRecords_TenantId_RecordId", "DueDiligenceRecords",
             DueDiligenceRecordRows() + """
             INSERT INTO [DueDiligenceParties] ([PublicId], [TenantId], [RecordId], [Kind], [Role], [Created], [CreatedBy])
@@ -1032,6 +1049,56 @@ public class TenantCompositeKeysSchemaTests
         INSERT INTO [DueDiligenceSubmissions]
             ([TenantId], [RecordId], [Number], [UpdatedByUserId], [UpdatedAt], [Created], [CreatedBy])
         VALUES (@a_tenant, {record}, 2, {updatedBy}, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>Submission 2 of a record of tenant <c>a</c> in <paramref name="status"/>, with the columns that status
+    /// needs; the optional columns point at the parent under test (script 0084).</summary>
+    private static string DueDiligenceDecidedSubmissionRow(
+        int status,
+        string submittedBy = "@a_adviser",
+        string returnedBy = "@a_adviser",
+        string decidedBy = "@a_adviser",
+        string adviser = "@a_adviser",
+        string discardedBy = "@a_adviser")
+    {
+        var submitted = status is 1 or 2 or 3;
+        var decided = status is 2 or 3;
+        var returned = status == 0;
+        var discarded = status == 4;
+        return "INSERT INTO [DueDiligenceSubmissions]\n"
+            + "    ([TenantId], [RecordId], [Number], [Status], [UpdatedByUserId], [UpdatedAt],\n"
+            + "     [SubmittedByUserId], [SubmittedByName], [SubmittedAt],\n"
+            + "     [ReturnedByUserId], [ReturnedByName], [ReturnedAt], [ReturnNote],\n"
+            + "     [DecidedByUserId], [DecidedByName], [DecidedAt], [DecisionNote], [AdviserUserId], [AdviserName],\n"
+            + "     [DiscardedByUserId], [DiscardedAt], [Created], [CreatedBy])\n"
+            + $"VALUES (@a_tenant, @a_ddrecord, 2, {status}, @a_adviser, SYSDATETIMEOFFSET(),\n"
+            + (submitted ? $"    {submittedBy}, N'Adviser', SYSDATETIMEOFFSET(),\n" : "    NULL, NULL, NULL,\n")
+            + (returned ? $"    {returnedBy}, N'Adviser', SYSDATETIMEOFFSET(), N'Note.',\n" : "    NULL, NULL, NULL, NULL,\n")
+            + (decided
+                ? $"    {decidedBy}, N'Admin', SYSDATETIMEOFFSET(), N'Note.', {adviser}, N'Adviser',\n"
+                : "    NULL, NULL, NULL, NULL, NULL, NULL,\n")
+            + (discarded ? $"    {discardedBy}, SYSDATETIMEOFFSET(),\n" : "    NULL, NULL,\n")
+            + "    SYSDATETIMEOFFSET(), N'test');\n";
+    }
+
+    /// <summary>A verification a submission of tenant <c>a</c> rests on (script 0084).</summary>
+    private static string DueDiligenceSubmissionVerificationRow(
+        string submission = "@a_ddsubmission", string verification = "@a_ddverification") => $"""
+        INSERT INTO [DueDiligenceSubmissionVerifications] ([SubmissionId], [VerificationId], [TenantId])
+        VALUES ({submission}, {verification}, @a_tenant);
+
+        """;
+
+    /// <summary>A lifted restriction of a Customer of tenant <c>a</c>; the optional columns point at the parent under
+    /// test (script 0084).</summary>
+    private static string CustomerRestrictionRow(
+        string customer = "@a_customer", string setBy = "@a_adviser", string liftedBy = "@a_adviser") => $"""
+        INSERT INTO [CustomerRestrictions]
+            ([PublicId], [TenantId], [CustomerId], [Reason], [SetByUserId], [SetByName], [SetAt],
+             [LiftedByUserId], [LiftedByName], [LiftedAt], [LiftNote], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {customer}, N'Reason.', {setBy}, N'Adviser', SYSDATETIMEOFFSET(),
+                {liftedBy}, N'Adviser', SYSDATETIMEOFFSET(), N'Lifted.', SYSDATETIMEOFFSET(), N'test');
 
         """;
 
@@ -1227,7 +1294,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>
