@@ -8,11 +8,17 @@ namespace MyWealthV2.Application.DueDiligence;
 [Authorize(Policy = Policies.CustomersManage + "," + Policies.CustomersManageOwn)]
 public record RemoveIdentityDocumentCommand(Guid CustomerId, Guid DocumentId) : IRequest;
 
-public class RemoveIdentityDocumentCommandHandler
+public class RemoveIdentityDocumentCommandHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
     : IRequestHandler<RemoveIdentityDocumentCommand>
 {
-    public Task Handle(RemoveIdentityDocumentCommand request, CancellationToken cancellationToken)
+    public async Task Handle(RemoveIdentityDocumentCommand request, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var (_, document) = await EvidenceReader.DocumentAsync(
+            db, currentUser, request.CustomerId, request.DocumentId, tracked: true, cancellationToken);
+        document.Remove(inEvidence: false, currentUser.Person!.Id, timeProvider.GetUtcNow());
+        await db.SaveChangesAsync(cancellationToken);
     }
 }

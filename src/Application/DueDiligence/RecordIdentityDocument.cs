@@ -58,7 +58,46 @@ public class RecordIdentityDocumentCommandValidator : AbstractValidator<RecordId
 {
     public RecordIdentityDocumentCommandValidator(TimeProvider time)
     {
-        _ = time;
+        // Every message names the field and the rule, never the value sent (R38).
+        RuleFor(command => command).Custom((command, context) =>
+        {
+            var today = EvidenceReader.Today(time);
+            if (!EvidenceBodies.TryParseEnum<IdentityDocumentType>(command.Type, out var type))
+            {
+                context.AddFailure(nameof(command.Type), IdentityDocument.TypeMessage);
+                return;
+            }
+
+            var issueDateIsDay = DueDiligenceBodies.TryParseDay(command.IssueDate, out var issueDate);
+            var expiryDateIsDay = DueDiligenceBodies.TryParseDay(command.ExpiryDate, out var expiryDate);
+            if (!issueDateIsDay)
+            {
+                context.AddFailure(nameof(command.IssueDate), IdentityDocument.IssueDateMessage);
+            }
+
+            if (!expiryDateIsDay)
+            {
+                context.AddFailure(nameof(command.ExpiryDate), IdentityDocument.ExpiryDateMessage);
+            }
+
+            foreach (var refusal in IdentityDocument.RefusalsOf(
+                         type, command.Description, command.IssuingCountry, command.Number, issueDate, expiryDate, today)
+                         .Where(refusal => (refusal.Field != nameof(command.IssueDate) || issueDateIsDay)
+                                           && (refusal.Field != nameof(command.ExpiryDate) || expiryDateIsDay)))
+            {
+                context.AddFailure(refusal.Field, refusal.Message);
+            }
+
+            if (command.Certification is { } certification)
+            {
+                var certifiedOnIsDay = DueDiligenceBodies.TryParseDay(certification.CertifiedOn, out var certifiedOn);
+                foreach (var refusal in DocumentCertification.RefusalsOf(
+                             certification.CertifierName, certification.Capacity, certifiedOnIsDay ? certifiedOn : null, today))
+                {
+                    context.AddFailure(refusal.Field, refusal.Message);
+                }
+            }
+        });
     }
 }
 
@@ -82,11 +121,46 @@ internal static class EvidenceBodies
     }
 }
 
-public class RecordIdentityDocumentCommandHandler
+public class RecordIdentityDocumentCommandHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider)
     : IRequestHandler<RecordIdentityDocumentCommand, Guid>
 {
-    public Task<Guid> Handle(RecordIdentityDocumentCommand request, CancellationToken cancellationToken)
+    public async Task<Guid> Handle(RecordIdentityDocumentCommand request, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var (customer, _, party) = await EvidenceReader.PartyAsync(
+            db, currentUser, request.CustomerId, request.PartyId, cancellationToken);
+        var at = timeProvider.GetUtcNow();
+        var today = DateOnly.FromDateTime(at.UtcDateTime);
+
+        // R13: at most 20 documents of a party that are not removed.
+        var held = await db.IdentityDocuments.CountAsync(
+            row => row.PartyId == party.Id && row.RemovedAt == null, cancellationToken);
+        if (held >= IdentityDocument.MaxPerParty)
+        {
+            throw new Common.Exceptions.ValidationException(
+                [new ValidationFailure(nameof(IdentityVerification.Documents), IdentityDocument.DocumentsMessage)]);
+        }
+
+        EvidenceBodies.TryParseEnum<IdentityDocumentType>(request.Type, out var type);
+        var certification = request.Certification is { } body
+            ? DocumentCertification.Create(body.CertifierName, body.Capacity, EvidenceBodies.Day(body.CertifiedOn), today)
+            : null;
+        var document = IdentityDocument.Record(
+            customer.TenantId!.Value,
+            party.Id,
+            type,
+            request.Description,
+            request.IssuingCountry,
+            request.Number,
+            EvidenceBodies.Day(request.IssueDate),
+            EvidenceBodies.Day(request.ExpiryDate),
+            certification,
+            currentUser.Person!.Id,
+            at);
+        db.IdentityDocuments.Add(document);
+        await db.SaveChangesAsync(cancellationToken);
+        return document.PublicId;
     }
 }
