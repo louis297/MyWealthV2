@@ -72,7 +72,7 @@ internal static class DueDiligenceReader
             record.HolderKind.ToString(),
             record.Parties
                 .Select(party => new DueDiligencePartyDto(
-                    party.PublicId, party.Kind.ToString(), party.Role.ToString(), Person(submission.ParticularsOf(party))))
+                    party.PublicId, party.Kind.ToString(), party.Role.ToString(), Person(submission.ParticularsOf(party)), []))
                 .ToList(),
             new DueDiligenceRelationshipDto(
                 relationship.Purpose,

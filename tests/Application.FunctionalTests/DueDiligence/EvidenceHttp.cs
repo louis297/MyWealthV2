@@ -169,6 +169,48 @@ internal static class EvidenceHttp
         return await CreatedIdAsync(await UploadAsync(accessToken, customerId, documentId, bytes, contentType));
     }
 
+    /// <summary>§1.1 step 3: Name and DateOfBirth, in person, from <paramref name="documents"/>; the row version is filled
+    /// in by <see cref="PostVerificationAsync"/> when not given.</summary>
+    public static Dictionary<string, object?> InPerson(params Guid[] documents) => new()
+    {
+        ["verifies"] = new[] { "Name", "DateOfBirth" },
+        ["method"] = "InPerson",
+        ["documents"] = documents,
+        ["verifiedOn"] = "2026-12-01"
+    };
+
+    /// <summary>§8.1: a check a provider made outside the platform.</summary>
+    public static Dictionary<string, object?> ElectronicCheck() => new()
+    {
+        ["verifies"] = new[] { "Name", "DateOfBirth" },
+        ["method"] = "Electronic",
+        ["documents"] = Array.Empty<Guid>(),
+        ["verifiedOn"] = "2026-12-01",
+        ["source"] = "Example Identity Service",
+        ["sourceReference"] = "CHK-0000123",
+        ["note"] = "Linked by a first payment from a bank account in the Customer's name."
+    };
+
+    /// <summary>Posts <paramref name="body"/>, with the record's current row version unless the body has one.</summary>
+    public static async Task<HttpResponseMessage> PostVerificationAsync(
+        string accessToken, Guid customerId, Guid partyId, Dictionary<string, object?> body)
+    {
+        if (!body.ContainsKey("rowVersion"))
+        {
+            body["rowVersion"] = DueDiligenceHttp.RowVersionOf(await DueDiligenceHttp.GetAsync(accessToken, customerId));
+        }
+
+        return await Send(HttpMethod.Post, VerificationsPath(customerId, partyId), accessToken, body);
+    }
+
+    public static async Task<Guid> AddVerificationAsync(
+        string accessToken, Guid customerId, Guid partyId, Dictionary<string, object?> body) =>
+        await CreatedIdAsync(await PostVerificationAsync(accessToken, customerId, partyId, body));
+
+    public static Task<HttpResponseMessage> WithdrawAsync(
+        string accessToken, Guid customerId, Guid verificationId, string? reason = "The passport was recorded for the wrong Customer.") =>
+        Send(HttpMethod.Post, WithdrawPath(customerId, verificationId), accessToken, new Dictionary<string, object?> { ["reason"] = reason });
+
     /// <summary>The row of a document, removed or not, as stored.</summary>
     public static async Task<IdentityDocument> StoredDocumentAsync(Guid documentId)
     {

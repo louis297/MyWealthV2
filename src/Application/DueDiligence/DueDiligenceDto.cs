@@ -10,8 +10,14 @@ public sealed record DueDiligenceDto(
     DateTimeOffset? UpdatedAt,
     string? RowVersion);
 
-/// <summary>A party of the staff item, with the PublicId evidence will hang on.</summary>
-public sealed record DueDiligencePartyDto(Guid Id, string Kind, string Role, DueDiligencePersonDto Person);
+/// <summary>A party of the staff item, with the PublicId the evidence hangs on, and what no verification covers
+/// (due-diligence-evidence R36).</summary>
+public sealed record DueDiligencePartyDto(
+    Guid Id,
+    string Kind,
+    string Role,
+    DueDiligencePersonDto Person,
+    IReadOnlyList<string> Unverified);
 
 /// <summary>Due-diligence-records §4.3: the particulars of a person.</summary>
 public sealed record DueDiligencePersonDto(

@@ -37,6 +37,8 @@ public class DueDiligenceEvidence : IEndpointGroup
         groupBuilder.MapPost(UploadIdentityDocumentFile, $"{Base}/documents/{{documentId:guid}}/files").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapGet(DownloadIdentityDocumentFile, $"{Base}/documents/{{documentId:guid}}/files/{{fileId:guid}}/content").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapDelete(RemoveIdentityDocumentFile, $"{Base}/documents/{{documentId:guid}}/files/{{fileId:guid}}").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(RecordIdentityVerification, $"{Base}/parties/{{partyId:guid}}/verifications").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(WithdrawIdentityVerification, $"{Base}/verifications/{{verificationId:guid}}/withdraw").RequireAuthorization(ManageOrOwn);
     }
 
     [EndpointSummary("Get a customer's evidence of identity")]
@@ -120,6 +122,34 @@ public class DueDiligenceEvidence : IEndpointGroup
     public static async Task<NoContent> RemoveIdentityDocumentFile(ISender sender, Guid customerId, Guid documentId, Guid fileId)
     {
         await sender.Send(new RemoveIdentityDocumentFileCommand(customerId, documentId, fileId));
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Record a verification of identity")]
+    [EndpointDescription("The caller's statement that they verified the name or the date of birth of a party, by a method, from documents of the party, on a day. The platform copies the values from the record. rowVersion is the record's, as the staff read returned it.")]
+    public static async Task<Created<CreatedIdDto>> RecordIdentityVerification(
+        ISender sender,
+        Guid customerId,
+        Guid partyId,
+        RecordIdentityVerificationCommand command)
+    {
+        command.CustomerId = customerId;
+        command.PartyId = partyId;
+        var id = await sender.Send(command);
+        return TypedResults.Created($"{RoutePrefix}/{customerId}/due-diligence/evidence", new CreatedIdDto(id));
+    }
+
+    [EndpointSummary("Withdraw a verification of identity")]
+    [EndpointDescription("Withdraws a verification with who, when and why. It stays on the record; a withdrawal is not undone.")]
+    public static async Task<NoContent> WithdrawIdentityVerification(
+        ISender sender,
+        Guid customerId,
+        Guid verificationId,
+        WithdrawIdentityVerificationCommand command)
+    {
+        command.CustomerId = customerId;
+        command.VerificationId = verificationId;
+        await sender.Send(command);
         return TypedResults.NoContent();
     }
 }
