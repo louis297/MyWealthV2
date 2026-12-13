@@ -3,6 +3,7 @@ using Microsoft.Extensions.Logging;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
 using MyWealthV2.Application.Transactions;
+using MyWealthV2.Application.Users;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using MyWealthV2.Domain.ValueObjects;
@@ -173,6 +174,12 @@ public sealed class ProcessStatementLines(
         if (BankDeposits.IsDisabled(await BankDeposits.CustomerAsync(db, account, cancellationToken)))
         {
             return (null, UnmatchedReason.CustomerDisabled);
+        }
+
+        // Due-diligence-decision R33, R36: nothing comes in for a restricted Customer; the receipt waits in suspense.
+        if (await CustomerRestrictions.IsRestrictedAsync(db, account.CustomerId, cancellationToken))
+        {
+            return (null, UnmatchedReason.CustomerRestricted);
         }
 
         if (!BankDeposits.AmountFits(catalog, line))
