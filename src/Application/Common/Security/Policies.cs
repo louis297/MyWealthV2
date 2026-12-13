@@ -68,4 +68,7 @@ public static class Policies
     public const string ReportsBookCreate = "reports.book.create";
     public const string ReportsTenantRead = "reports.tenant.read";
     public const string ReportsTenantCreate = "reports.tenant.create";
+
+    /// <summary>Due-diligence-decision R1: approve or decline a due diligence record, and read its risk rating.</summary>
+    public const string DueDiligenceApprove = "due-diligence.approve";
 }

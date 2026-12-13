@@ -40,6 +40,16 @@ public class RolePermissionsTests
         RolePermissions.Has(role, policy).ShouldBe(expected);
     }
 
+    [TestCase(UserRole.SystemAdmin, false)]
+    [TestCase(UserRole.TenantAdmin, true)]
+    [TestCase(UserRole.Adviser, false)]
+    [TestCase(UserRole.Customer, false)]
+    [TestCase(UserRole.SimulatorOperator, false)]
+    public void DueDiligenceApprove_IsTheTenantAdminsOnly(UserRole role, bool expected)
+    {
+        RolePermissions.Has(role, Policies.DueDiligenceApprove).ShouldBe(expected);
+    }
+
     [TestCase(UserRole.SystemAdmin, Policies.InstrumentsRead, true)]
     [TestCase(UserRole.SystemAdmin, Policies.InstrumentsCreate, true)]
     [TestCase(UserRole.SystemAdmin, Policies.InstrumentsManage, true)]

@@ -23,6 +23,10 @@ public class DueDiligenceRecords : IEndpointGroup
         groupBuilder.MapPut(SaveCustomerDueDiligence, "{customerId:guid}/due-diligence").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(SubmitDueDiligence, "{customerId:guid}/due-diligence/submit").RequireAuthorization(ManageOrOwn);
         groupBuilder.MapPost(ReturnDueDiligence, "{customerId:guid}/due-diligence/return").RequireAuthorization(ManageOrOwn);
+        groupBuilder.MapPost(ApproveDueDiligence, "{customerId:guid}/due-diligence/approve")
+            .RequireAuthorization(Policies.DueDiligenceApprove);
+        groupBuilder.MapPost(DeclineDueDiligence, "{customerId:guid}/due-diligence/decline")
+            .RequireAuthorization(Policies.DueDiligenceApprove);
     }
 
     [EndpointSummary("Get a customer's due diligence record")]
@@ -51,6 +55,24 @@ public class DueDiligenceRecords : IEndpointGroup
     [EndpointSummary("Return a customer's due diligence record to preparation")]
     [EndpointDescription("Takes a submitted record back into preparation with a note. Not a decision: the submitter or a TenantAdmin may return it.")]
     public static async Task<NoContent> ReturnDueDiligence(ISender sender, Guid customerId, ReturnDueDiligenceCommand command)
+    {
+        command.CustomerId = customerId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Approve a customer's due diligence record")]
+    [EndpointDescription("Approves the submitted record with the level of due diligence and a risk rating of the firm's list with its reason. The person who submitted it cannot approve it.")]
+    public static async Task<NoContent> ApproveDueDiligence(ISender sender, Guid customerId, ApproveDueDiligenceCommand command)
+    {
+        command.CustomerId = customerId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
+    }
+
+    [EndpointSummary("Decline a customer's due diligence record")]
+    [EndpointDescription("Declines the submitted record with a note that says why. The person who submitted it cannot decline it.")]
+    public static async Task<NoContent> DeclineDueDiligence(ISender sender, Guid customerId, DeclineDueDiligenceCommand command)
     {
         command.CustomerId = customerId;
         await sender.Send(command);
