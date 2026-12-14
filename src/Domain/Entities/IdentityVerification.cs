@@ -390,7 +390,9 @@ public class IdentityVerification : BaseAuditableEntity
     /// <paramref name="verifications"/> covers.</summary>
     public static IReadOnlyList<VerifiedParticular> Unverified(
         IEnumerable<IdentityVerification> verifications,
-        PersonParticulars now)
+        PersonParticulars now,
+        IReadOnlyList<VerifiedParticular>? asksFor = null,
+        DueDiligenceRelationship? relationship = null)
     {
         var list = verifications.ToList();
         return new[] { VerifiedParticular.Name, VerifiedParticular.DateOfBirth }

@@ -184,4 +184,38 @@ public class EnhancedEvidenceTests : TestBase
 
     private static JsonElement VerificationOf(JsonElement evidence, Guid id) =>
         Verifications(evidence).Single(verification => verification.GetProperty("id").GetGuid() == id);
+
+    [Test]
+    public async Task TheAddress_IsUnverifiedAgain_AfterALineChanges_OrTheVerificationIsWithdrawn()
+    {
+        var enhanced = await EnhancedHttp.PreparedWorldAsync();
+        var token = enhanced.World.AdviserToken.AccessToken;
+        var customer = enhanced.World.Customer.PublicId;
+        var (address, _) = await EnhancedHttp.VerifyAddressAndSourcesAsync(enhanced);
+        (await EnhancedHttp.UnverifiedAsync(token, customer)).ShouldBeEmpty();
+
+        var moved = EnhancedHttp.Body();
+        DueDiligenceHttp.AddressOf(moved)["lines"] = new List<object?> { DueDiligenceHttp.AddressLine, "Kelburn", "Wellington 6013" };
+        await DueDiligenceHttp.SaveAsync(token, customer, moved);
+        (await EnhancedHttp.UnverifiedAsync(token, customer)).ShouldBe(["Address"]);
+
+        await DueDiligenceHttp.SaveAsync(token, customer, EnhancedHttp.Body());
+        (await EnhancedHttp.UnverifiedAsync(token, customer)).ShouldBeEmpty();
+        (await WithdrawAsync(token, customer, address, "The bill was of another address.")).StatusCode.ShouldBe(HttpStatusCode.NoContent);
+        (await EnhancedHttp.UnverifiedAsync(token, customer)).ShouldBe(["Address"]);
+    }
+
+    [Test]
+    public async Task AVerificationOfTheAddress_AtTheStandardLevel_LeavesUnverifiedAsItWas()
+    {
+        var (world, party, _) = await DecisionHttp.ReadyWorldAsync();
+        var token = world.AdviserToken.AccessToken;
+        var bill = await AddDocumentAsync(token, world.Customer.PublicId, party, EnhancedHttp.Supporting("UtilityDocument"));
+        (await EnhancedHttp.UnverifiedAsync(token, world.Customer.PublicId)).ShouldBeEmpty();
+
+        await AddVerificationAsync(token, world.Customer.PublicId, party, EnhancedHttp.AddressVerification(bill));
+
+        (await EnhancedHttp.UnverifiedAsync(token, world.Customer.PublicId)).ShouldBeEmpty();
+        (await DueDiligenceHttp.GetAsync(token, world.Customer.PublicId)).GetProperty("ready").GetBoolean().ShouldBeTrue();
+    }
 }

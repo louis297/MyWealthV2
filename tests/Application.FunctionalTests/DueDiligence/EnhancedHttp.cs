@@ -1,4 +1,5 @@
 using System.Text.Json;
+using MyWealthV2.Application.FunctionalTests.NominatedBankAccounts;
 
 namespace MyWealthV2.Application.FunctionalTests.DueDiligence;
 
@@ -63,8 +64,68 @@ internal static class EnhancedHttp
     public static Dictionary<string, object?> SourcesVerification(params Guid[] documents) =>
         Verification(["SourceOfWealth", "SourceOfFunds"], documents);
 
+    /// <summary>§1.1 steps 1 to 3: Ned's record prepared at the enhanced level by Tess, examining both sources, with
+    /// the passport and a verification of the name and the date of birth by Ann, a bill, a sale agreement and a bank
+    /// statement. The address and the sources are not verified yet.</summary>
+    public static async Task<EnhancedWorld> PreparedWorldAsync(string name = "North Advisory", string code = "north-advisory")
+    {
+        var world = await NominatedWorld.CreateAsync(name, code);
+        var customer = world.Customer.PublicId;
+        var token = world.AdviserToken.AccessToken;
+        var party = await EvidenceHttp.RecordAsync(world.TenantAdmin.AccessToken, customer, Body());
+        var passport = await EvidenceHttp.AddDocumentAsync(token, customer, party);
+        var identity = await EvidenceHttp.AddVerificationAsync(token, customer, party, EvidenceHttp.InPerson(passport));
+        var bill = await EvidenceHttp.AddDocumentAsync(token, customer, party, Supporting("UtilityDocument"));
+        var agreement = await EvidenceHttp.AddDocumentAsync(token, customer, party, Supporting("SaleAgreement"));
+        var statement = await EvidenceHttp.AddDocumentAsync(token, customer, party, new Dictionary<string, object?>
+        {
+            ["type"] = "BankDocument", ["description"] = "Statement of April 2026", ["issuingCountry"] = "AU"
+        });
+        return new EnhancedWorld(world, party, identity, bill, agreement, statement);
+    }
+
+    /// <summary>§1.1 step 4: verifies the address from the bill and both sources from the agreement and the
+    /// statement; the record is then ready.</summary>
+    public static async Task<(Guid Address, Guid Sources)> VerifyAddressAndSourcesAsync(EnhancedWorld enhanced)
+    {
+        var token = enhanced.World.AdviserToken.AccessToken;
+        var customer = enhanced.World.Customer.PublicId;
+        var address = await EvidenceHttp.AddVerificationAsync(token, customer, enhanced.Party, AddressVerification(enhanced.Bill));
+        var sources = await EvidenceHttp.AddVerificationAsync(
+            token, customer, enhanced.Party, SourcesVerification(enhanced.Agreement, enhanced.Statement));
+        return (address, sources);
+    }
+
+    /// <summary><see cref="PreparedWorldAsync"/>, verified and submitted by Ann: it waits for a decision.</summary>
+    public static async Task<EnhancedWorld> SubmittedWorldAsync(string name = "North Advisory", string code = "north-advisory")
+    {
+        var enhanced = await PreparedWorldAsync(name, code);
+        await VerifyAddressAndSourcesAsync(enhanced);
+        await DecisionHttp.SubmitAsync(enhanced.World.AdviserToken.AccessToken, enhanced.World.Customer.PublicId);
+        return enhanced;
+    }
+
+    /// <summary>The <c>unverified</c> of the Customer party on the staff read of the record and on the evidence read,
+    /// which must agree.</summary>
+    public static async Task<string[]> UnverifiedAsync(string token, Guid customerId)
+    {
+        var onRecord = EvidenceHttp.Unverified((await DueDiligenceHttp.GetAsync(token, customerId)).GetProperty("parties")[0]);
+        var onEvidence = EvidenceHttp.Unverified((await EvidenceHttp.GetEvidenceAsync(token, customerId)).GetProperty("parties")[0]);
+        onEvidence.ShouldBe(onRecord);
+        return onRecord;
+    }
+
     public static string Level(JsonElement item) => item.GetProperty("level").GetString()!;
 
     public static string[] Names(JsonElement array) =>
         array.EnumerateArray().Select(entry => entry.GetString()!).ToArray();
 }
+
+/// <summary>A world of <see cref="EnhancedHttp.PreparedWorldAsync"/>.</summary>
+internal sealed record EnhancedWorld(
+    NominatedWorld World,
+    Guid Party,
+    Guid Identity,
+    Guid Bill,
+    Guid Agreement,
+    Guid Statement);

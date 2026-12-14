@@ -197,6 +197,10 @@ public class DueDiligenceRecord : BaseAuditableEntity
         return missing;
     }
 
+    /// <summary>Due-diligence-enhanced R17.</summary>
+    public IReadOnlyList<VerifiedParticular> AsksFor(DueDiligenceParty party) =>
+        [VerifiedParticular.Name, VerifiedParticular.DateOfBirth];
+
     /// <summary>R7: nothing missing and, as the handler worked it out, nothing unverified.</summary>
     public bool IsReady(bool anythingUnverified) => !anythingUnverified && Missing().Count == 0;
 

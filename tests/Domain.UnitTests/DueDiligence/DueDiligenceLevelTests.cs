@@ -97,4 +97,77 @@ public class DueDiligenceLevelTests
         next.SourceOfWealth.ShouldBeNull();
         record.ApprovedSubmission!.Enhanced.ShouldBe(Enhanced);
     }
+
+    [Test]
+    public void Missing_AtTheEnhancedLevel_ListsEachExaminedSourceThatIsNotStated_AfterTheFour()
+    {
+        Prepared(Enhanced).Missing().ShouldBeEmpty();
+        Prepared(Enhanced, Relationship(sourceOfWealth: null)).Missing().ShouldBe([DueDiligenceItem.SourceOfWealth]);
+        Prepared(Enhanced, Relationship(sourceOfWealth: null, sourceOfFunds: null)).Missing()
+            .ShouldBe([DueDiligenceItem.SourceOfWealth, DueDiligenceItem.SourceOfFunds]);
+
+        var fundsOnly = EnhancedDueDiligence.Create([EnhancedCircumstance.AssessedRisk], "Reason.", [ExaminedSource.SourceOfFunds]);
+        Prepared(fundsOnly, Relationship(sourceOfWealth: null)).Missing().ShouldBeEmpty();
+
+        var record = DueDiligenceRecord.Open(7, 42, HolderKind.Individual, 5, At);
+        record.Prepare(HolderKind.Individual, PersonParticulars.Empty, DueDiligenceRelationship.Empty, 5, At, Enhanced);
+        record.Missing().ShouldBe(
+        [
+            DueDiligenceItem.FamilyName, DueDiligenceItem.DateOfBirth, DueDiligenceItem.Address, DueDiligenceItem.Purpose,
+            DueDiligenceItem.SourceOfWealth, DueDiligenceItem.SourceOfFunds
+        ]);
+    }
+
+    [Test]
+    public void Missing_AtTheStandardLevel_NeverListsASource()
+    {
+        Prepared(null, Relationship(sourceOfWealth: null, sourceOfFunds: null)).Missing().ShouldBeEmpty();
+    }
+
+    [Test]
+    public void AsksFor_IsTheNameAndTheDateOfBirth_AtTheStandardLevel()
+    {
+        var record = Prepared(null);
+
+        record.AsksFor(record.CustomerParty).ShouldBe([VerifiedParticular.Name, VerifiedParticular.DateOfBirth]);
+    }
+
+    [Test]
+    public void AsksFor_AddsTheAddressAndEachExaminedSource_AtTheEnhancedLevel()
+    {
+        var both = Prepared(Enhanced);
+        both.AsksFor(both.CustomerParty).ShouldBe(Enum.GetValues<VerifiedParticular>());
+
+        var fundsOnly = Prepared(EnhancedDueDiligence.Create([EnhancedCircumstance.HighRiskCountry], "Reason.", [ExaminedSource.SourceOfFunds]));
+        fundsOnly.AsksFor(fundsOnly.CustomerParty).ShouldBe(
+            [VerifiedParticular.Name, VerifiedParticular.DateOfBirth, VerifiedParticular.Address, VerifiedParticular.SourceOfFunds]);
+    }
+
+    [Test]
+    public void Unverified_ListsOnlyWhatTheLevelAsksFor()
+    {
+        var record = Prepared(Enhanced);
+        var party = record.CustomerParty;
+        var particulars = record.CurrentSubmission.ParticularsOf(party);
+        var relationship = record.CurrentSubmission.Relationship;
+        var identity = IdentityVerification.Record(
+            7, 1, 11, particulars, [VerifiedParticular.Name, VerifiedParticular.DateOfBirth], VerificationMethod.Other, [],
+            Today, null, null, "Seen.", 5, "Alex Adviser", At);
+        var address = IdentityVerification.Record(
+            7, 1, 11, particulars, [VerifiedParticular.Address], VerificationMethod.Other, [], Today, null, null, "Bill.", 5,
+            "Alex Adviser", At);
+
+        IdentityVerification.Unverified([identity], particulars, record.AsksFor(party), relationship)
+            .ShouldBe([VerifiedParticular.Address, VerifiedParticular.SourceOfWealth, VerifiedParticular.SourceOfFunds]);
+        IdentityVerification.Unverified([identity, address], particulars, Prepared(null).AsksFor(party), relationship).ShouldBeEmpty();
+    }
+
+    [Test]
+    public void IsReady_AtTheEnhancedLevel_NeedsEachExaminedSourceStated()
+    {
+        Prepared(Enhanced).IsReady(anythingUnverified: false).ShouldBeTrue();
+        Prepared(Enhanced, Relationship(sourceOfFunds: null)).IsReady(anythingUnverified: false).ShouldBeFalse();
+        Should.Throw<DomainException>(() =>
+            Prepared(Enhanced, Relationship(sourceOfFunds: null)).Submit(Adviser, At, anythingUnverified: false, []));
+    }
 }
