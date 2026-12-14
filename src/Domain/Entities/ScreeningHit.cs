@@ -12,6 +12,9 @@ public class ScreeningHit : BaseAuditableEntity
 {
     public const int OutsideIdMaxLength = 100;
 
+    public const string FourEyesMessage =
+        "A hit must be confirmed as not a match by someone other than the person who proposed it.";
+
     private readonly List<ScreeningResult> _results = [];
 
     private readonly List<ScreeningHitAction> _actions = [];
@@ -67,6 +70,18 @@ public class ScreeningHit : BaseAuditableEntity
 
     /// <summary>R25: <c>NotAMatch</c> or <c>Match</c>.</summary>
     public bool IsDecided => Status is ScreeningHitStatus.NotAMatch or ScreeningHitStatus.Match;
+
+    /// <summary>R26: a person says that the entry is the party. One person is enough.</summary>
+    public void Match(DueDiligenceActor by, DateTimeOffset at, string? note) => throw new NotImplementedException();
+
+    /// <summary>R27: a person proposes that the entry is not the party, and writes why.</summary>
+    public void Dismiss(DueDiligenceActor by, DateTimeOffset at, string? note) => throw new NotImplementedException();
+
+    /// <summary>R28: a second person confirms that the entry is not the party.</summary>
+    public void Confirm(DueDiligenceActor by, DateTimeOffset at, string? note) => throw new NotImplementedException();
+
+    /// <summary>R29: the hit is open again.</summary>
+    public void Reopen(DueDiligenceActor by, DateTimeOffset at, string? note) => throw new NotImplementedException();
 
     /// <summary>
     /// R21, R24: a new hit of <paramref name="partyId"/>, <c>Open</c>, with the result <paramref name="screening"/>

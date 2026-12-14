@@ -19,6 +19,10 @@ public class DueDiligenceScreenings : IEndpointGroup
         groupBuilder.MapGet(GetCustomerScreenings, $"{Base}/screenings").RequireAuthorization(Policies.DueDiligenceScreen);
         groupBuilder.MapPost(RecordOwnSearch, $"{Base}/parties/{{partyId:guid}}/screenings")
             .RequireAuthorization(Policies.DueDiligenceScreen);
+        groupBuilder.MapPost(MatchScreeningHit, $"{Base}/hits/{{hitId:guid}}/match").RequireAuthorization(Policies.DueDiligenceScreen);
+        groupBuilder.MapPost(DismissScreeningHit, $"{Base}/hits/{{hitId:guid}}/dismiss").RequireAuthorization(Policies.DueDiligenceScreen);
+        groupBuilder.MapPost(ConfirmScreeningHit, $"{Base}/hits/{{hitId:guid}}/confirm").RequireAuthorization(Policies.DueDiligenceScreen);
+        groupBuilder.MapPost(ReopenScreeningHit, $"{Base}/hits/{{hitId:guid}}/reopen").RequireAuthorization(Policies.DueDiligenceScreen);
     }
 
     [EndpointSummary("Get the screening of a customer's due diligence record")]
@@ -47,5 +51,33 @@ public class DueDiligenceScreenings : IEndpointGroup
         command.PartyId = partyId;
         var id = await sender.Send(command);
         return TypedResults.Created($"{RoutePrefix}/{customerId}/due-diligence/screenings", new CreatedIdDto(id));
+    }
+
+    [EndpointSummary("Mark a screening hit as a match")]
+    [EndpointDescription("One person says that the entry of the list is the party, with a note. A match on a sanctions list also takes customers.restrict and sets a restriction on the Customer. TenantAdmin only.")]
+    public static Task<NoContent> MatchScreeningHit(ISender sender, Guid customerId, Guid hitId, MatchScreeningHitCommand command) =>
+        ActAsync(sender, customerId, hitId, command);
+
+    [EndpointSummary("Propose that a screening hit is not a match")]
+    [EndpointDescription("One person proposes that the entry of the list is not the party, with a note; a second person confirms it. TenantAdmin only.")]
+    public static Task<NoContent> DismissScreeningHit(ISender sender, Guid customerId, Guid hitId, DismissScreeningHitCommand command) =>
+        ActAsync(sender, customerId, hitId, command);
+
+    [EndpointSummary("Confirm that a screening hit is not a match")]
+    [EndpointDescription("A second person confirms a colleague's proposal that the entry is not the party; the person who proposed it cannot. TenantAdmin only.")]
+    public static Task<NoContent> ConfirmScreeningHit(ISender sender, Guid customerId, Guid hitId, ConfirmScreeningHitCommand command) =>
+        ActAsync(sender, customerId, hitId, command);
+
+    [EndpointSummary("Reopen a screening hit")]
+    [EndpointDescription("Makes a hit Open again, with a note; it holds an approval again. A reopening lifts no restriction. TenantAdmin only.")]
+    public static Task<NoContent> ReopenScreeningHit(ISender sender, Guid customerId, Guid hitId, ReopenScreeningHitCommand command) =>
+        ActAsync(sender, customerId, hitId, command);
+
+    private static async Task<NoContent> ActAsync(ISender sender, Guid customerId, Guid hitId, ScreeningHitActionCommand command)
+    {
+        command.CustomerId = customerId;
+        command.HitId = hitId;
+        await sender.Send(command);
+        return TypedResults.NoContent();
     }
 }

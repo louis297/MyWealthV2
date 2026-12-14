@@ -120,6 +120,55 @@ public class ScreeningReaderTests
     }
 
     [Test]
+    public void AHitProposedAsNotAMatch_StillWaitsForADecision()
+    {
+        var own = OwnSearch();
+        var hit = Hit(own);
+        hit.Dismiss(Taylor, At, "Born 1961.");
+
+        var screening = ScreeningReader.Of(Record(), [own], [hit]);
+
+        screening.Screened.ShouldBeFalse();
+        screening.HitsToDecide.ShouldBe(1);
+    }
+
+    [TestCase(true)]
+    [TestCase(false)]
+    public void ADecidedHit_LetsThePartyBeScreened(bool match)
+    {
+        var own = OwnSearch();
+        var hit = Hit(own);
+        if (match)
+        {
+            hit.Match(Taylor, At, "Our customer.");
+        }
+        else
+        {
+            hit.Dismiss(Taylor, At, "Born 1961.");
+            hit.Confirm(new DueDiligenceActor(9, "Riley Admin"), At, null);
+        }
+
+        var screening = ScreeningReader.Of(Record(), [own], [hit]);
+
+        screening.Screened.ShouldBeTrue();
+        screening.HitsToDecide.ShouldBe(0);
+    }
+
+    [Test]
+    public void TheMatches_ListTheirKinds_InTheirOrder()
+    {
+        var own = OwnSearch();
+        var sanctions = Hit(own, ScreeningHitKind.Sanctions);
+        var exposed = Hit(own);
+        var notOne = Hit(own, ScreeningHitKind.Sanctions);
+        sanctions.Match(Taylor, At, "Our customer.");
+        exposed.Match(Taylor, At, "Our customer.");
+
+        ScreeningReader.Of(Record(), [own], [sanctions, exposed, notOne]).Matches
+            .ShouldBe([ScreeningHitKind.PoliticallyExposedPerson, ScreeningHitKind.Sanctions]);
+    }
+
+    [Test]
     public void NoMatch_ListsNoKind()
     {
         var own = OwnSearch();
