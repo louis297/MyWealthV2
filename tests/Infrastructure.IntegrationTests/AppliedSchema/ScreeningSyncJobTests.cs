@@ -206,9 +206,9 @@ public class ScreeningSyncJobTests
             VALUES (@submission, @party, @a_tenant, N'Sam', N'Rivers', '1990-08-12');
             INSERT INTO [DueDiligenceScreenings]
                 ([PublicId], [TenantId], [RecordId], [PartyId], [Kind], [Status], [FirstName], [FamilyName], [DateOfBirth],
-                 [SubmissionId], [Trigger], [Connection], [RequestedAt], [Created], [CreatedBy])
+                 [SubmissionId], [Trigger], [Connection], [RequestedAt], [Created], [CreatedBy], [LastModified])
             VALUES ('{publicId}', @a_tenant, @record, @party, 0, 0, N'Sam', N'Rivers', '1990-08-12',
-                    @submission, 0, N'{connection}', SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+                    @submission, 0, N'{connection}', SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test', SYSDATETIMEOFFSET());
             """);
         return publicId;
     }
