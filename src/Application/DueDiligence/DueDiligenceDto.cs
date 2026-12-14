@@ -116,6 +116,10 @@ public record DueDiligenceDecisionDto(
 {
     /// <summary>Due-diligence-enhanced R29: the indicators the decision kept, as the reader may read them.</summary>
     public IReadOnlyList<string>? Indicators { get; init; }
+
+    /// <summary>Due-diligence-screening R39: whether the record was screened at the decision; null for a decision from
+    /// before that slice.</summary>
+    public bool? Screened { get; init; }
 }
 
 /// <summary>R40: a decline, whose note everyone who reads the record reads.</summary>
