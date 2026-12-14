@@ -74,7 +74,7 @@ public class ScreeningTests
     [TestCase("familyName", " ")]
     [TestCase("listName", null)]
     [TestCase("dateOfBirth", "02/05/1961")]
-    [TestCase("country", "XX")]
+    [TestCase("country", "nz")]
     public async Task AnEntryOutsideTheRules_IsRefused(string field, string? value)
     {
         var entry = new Dictionary<string, object?>
@@ -133,8 +133,8 @@ public class ScreeningTests
     [Test]
     public async Task AtMost50Hits_AreReturned_AndMoreSaysThereWereMore()
     {
-        var values = string.Join(",", Enumerable.Range(1, 51).Select(_ =>
-            "(N'x', 0, NULL, N'Many', NULL, NULL, N'Sample list', NULL, SYSDATETIMEOFFSET(), NULL)"));
+        var values = string.Join(",", Enumerable.Range(1, 51).Select(index =>
+            $"(N'many-{index}', 0, NULL, N'Many', NULL, NULL, N'Sample list', NULL, SYSDATETIMEOFFSET(), NULL)"));
         await Sql.ExecuteAsync(SimulatorTestSetup.ConnectionString, $"""
             INSERT INTO [ScreeningEntries] ([EntryId], [Kind], [FirstName], [FamilyName], [DateOfBirth], [Country], [ListName], [Detail], [AddedAt], [RemovedAt])
             VALUES {values};

@@ -43,7 +43,7 @@ public class ScreeningStandingEntriesTests
     [TestCase("FamilyName", "")]
     [TestCase("ListName", "")]
     [TestCase("DateOfBirth", "11/02/1958")]
-    [TestCase("Country", "XX")]
+    [TestCase("Country", "nz")]
     public void ABadEntry_StopsTheHostBeforeItListens(string field, string value)
     {
         var settings = new Dictionary<string, string?>(Standing)

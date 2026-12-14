@@ -42,6 +42,7 @@ public static class ControlEndpoints
         control.MapMarketControlEndpoints();
         control.MapBrokerControlEndpoints();
         control.MapCustodianControlEndpoints();
+        MyWealthV2.Simulator.Screening.ScreeningControlEndpoints.MapScreeningControlEndpoints(control);
 
         return app;
     }
@@ -111,7 +112,8 @@ public static class ControlEndpoints
         TimeProvider time,
         BankStandingAccounts standing,
         MarketStandingInstruments standingInstruments,
-        CustodianStandingAccounts standingCustody)
+        CustodianStandingAccounts standingCustody,
+        MyWealthV2.Simulator.Screening.ScreeningStandingEntries standingScreening)
     {
         var seed = body.Seed ?? SeededRandom.NewSeed();
 
@@ -167,8 +169,20 @@ public static class ControlEndpoints
                     .SetProperty(settings => settings.IncomeMode, CustodianIncomeMode.Pay),
                 http.RequestAborted);
             await standingCustody.OpenMissingAsync(db, time.GetUtcNow(), http.RequestAborted);
+            // Due-diligence-screening R53: the entries and the checks are emptied, the mode set back.
+            await db.ScreeningChecks.ExecuteDeleteAsync(http.RequestAborted);
+            await db.ScreeningEntries.ExecuteDeleteAsync(http.RequestAborted);
+            await db.ScreeningSettings.ExecuteUpdateAsync(
+                setters => setters.SetProperty(settings => settings.Mode, MyWealthV2.Simulator.Screening.ScreeningMode.Answer),
+                http.RequestAborted);
             var result = await WriteAsync(http, db, time, ControlActions.WorldReset, body, (world, now) =>
                 world.Reset(Guid.NewGuid(), seed, now));
+            if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK })
+            {
+                // R48, R53: the standing entries of the new world, with its id.
+                var reset = await db.Worlds.AsNoTracking().SingleAsync(http.RequestAborted);
+                await standingScreening.AddWhenEmptyAsync(db, reset.WorldId, reset.Now(time.GetUtcNow()), http.RequestAborted);
+            }
             if (result is IStatusCodeHttpResult { StatusCode: StatusCodes.Status200OK })
             {
                 await transaction.CommitAsync(http.RequestAborted);

@@ -40,6 +40,10 @@ public sealed class ControlLogEntry
 
 public static class ControlActions
 {
+    public const string ScreeningEntryAdded = "ScreeningEntryAdded";
+    public const string ScreeningEntryRemoved = "ScreeningEntryRemoved";
+    public const string ScreeningModeChanged = "ScreeningModeChanged";
+
     public const string ClockAdvanced = "ClockAdvanced";
     public const string ClockPaused = "ClockPaused";
     public const string ClockResumed = "ClockResumed";
