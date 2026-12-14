@@ -80,7 +80,38 @@ public class ScreeningHit : BaseAuditableEntity
         DateTimeOffset at,
         Guid? publicId = null)
     {
-        throw new NotImplementedException();
+        if (screening.Status != ScreeningStatus.Answered)
+        {
+            throw new DomainException("A hit comes from a screening that is answered.");
+        }
+
+        if ((screening.Kind == ScreeningKind.Provider) != (outsideId is not null)
+            || outsideId is { Length: 0 or > OutsideIdMaxLength })
+        {
+            throw new DomainException("A hit of a provider has an outside id of 1 to 100 characters; a hit of an own search has none.");
+        }
+
+        if (!entry.IsValid || (screening.Kind == ScreeningKind.OwnSearch && entry.Score is not null))
+        {
+            throw new DomainException(ScreeningEntry.Message);
+        }
+
+        var hit = new ScreeningHit
+        {
+            PublicId = publicId ?? Guid.NewGuid(),
+            TenantId = screening.TenantId,
+            RecordId = screening.RecordId,
+            PartyId = screening.PartyId,
+            Kind = entry.Kind,
+            Connection = screening.Connection,
+            OutsideId = outsideId,
+            Status = ScreeningHitStatus.Open,
+            FirstSeenAt = at,
+            LastSeenAt = at,
+            LatestScreeningId = screening.Id
+        };
+        hit._results.Add(ScreeningResult.Create(screening, outsideId, entry));
+        return hit;
     }
 }
 

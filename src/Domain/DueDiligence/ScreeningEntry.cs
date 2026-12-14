@@ -25,8 +25,20 @@ public sealed record ScreeningEntry(
         "An entry has a kind of PoliticallyExposedPerson or Sanctions, a name and a list name of 1 to 200 characters, a detail of at most 1,000, a country code or none, and a score from 0 to 100 or none.";
 
     /// <summary>True when the values may be stored as they are.</summary>
-    public bool IsValid => false;
+    public bool IsValid =>
+        Enum.IsDefined(Kind)
+        && Name.Length is >= 1 and <= NameMaxLength && Name == Name.Trim()
+        && ListName.Length is >= 1 and <= ListNameMaxLength && ListName == ListName.Trim()
+        && Detail is null or { Length: >= 1 and <= DetailMaxLength }
+        && (Country is null || Countries.IsKnown(Country))
+        && Score is null or (>= 0 and <= 100);
 
     /// <summary>The same content: everything but the score (R31).</summary>
-    public bool SameContentAs(ScreeningEntry other) => false;
+    public bool SameContentAs(ScreeningEntry other) =>
+        Kind == other.Kind
+        && Name == other.Name
+        && DateOfBirth == other.DateOfBirth
+        && Country == other.Country
+        && ListName == other.ListName
+        && Detail == other.Detail;
 }

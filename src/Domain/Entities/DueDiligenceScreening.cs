@@ -106,7 +106,36 @@ public class DueDiligenceScreening : BaseAuditableEntity
         DateTimeOffset at,
         Guid? publicId = null)
     {
-        throw new NotImplementedException();
+        var screened = ScreenedParticulars.Of(particulars) ?? throw new DomainException(NoParticularsMessage);
+        if (!Enum.IsDefined(trigger) || (trigger == ScreeningTrigger.Request) != (by is not null))
+        {
+            throw new DomainException("A request names who asked, and a screening of a submission or a repeat names nobody.");
+        }
+
+        if (!ValueObjects.BankConnectionName.IsValid(connection))
+        {
+            throw new DomainException("A screening connection name is 1 to 50 characters: a lower-case letter, then lower-case letters, digits and hyphens.");
+        }
+
+        return new DueDiligenceScreening
+        {
+            PublicId = publicId ?? Guid.NewGuid(),
+            TenantId = tenantId,
+            RecordId = recordId,
+            PartyId = partyId,
+            SubmissionId = submissionId,
+            Kind = ScreeningKind.Provider,
+            Status = ScreeningStatus.Pending,
+            FirstName = screened.FirstName,
+            MiddleNames = screened.MiddleNames,
+            FamilyName = screened.FamilyName,
+            DateOfBirth = screened.DateOfBirth,
+            Trigger = trigger,
+            Connection = connection,
+            RequestedAt = at,
+            RequestedByUserId = by?.UserId,
+            RequestedByName = by?.Name
+        };
     }
 
     /// <summary>
@@ -126,32 +155,76 @@ public class DueDiligenceScreening : BaseAuditableEntity
         DateTimeOffset at,
         Guid? publicId = null)
     {
-        throw new NotImplementedException();
+        var screened = ScreenedParticulars.Of(particulars) ?? throw new DomainException(NoParticularsMessage);
+        var text = DueDiligenceRecord.Text(searched, SearchedMaxLength) ?? throw new DomainException(SearchedMessage);
+        if (!EvidenceDays.IsTypedDay(searchedOn, DateOnly.FromDateTime(at.UtcDateTime)))
+        {
+            throw new DomainException(SearchedOnMessage);
+        }
+
+        return new DueDiligenceScreening
+        {
+            PublicId = publicId ?? Guid.NewGuid(),
+            TenantId = tenantId,
+            RecordId = recordId,
+            PartyId = partyId,
+            SubmissionId = submissionId,
+            Kind = ScreeningKind.OwnSearch,
+            Status = ScreeningStatus.Answered,
+            FirstName = screened.FirstName,
+            MiddleNames = screened.MiddleNames,
+            FamilyName = screened.FamilyName,
+            DateOfBirth = screened.DateOfBirth,
+            RequestedAt = at,
+            RequestedByUserId = by.UserId,
+            RequestedByName = by.Name,
+            AnsweredAt = at,
+            Searched = text,
+            SearchedOn = searchedOn
+        };
     }
 
     /// <summary>R18: an attempt to send it, before the call.</summary>
     public void RecordAttempt(DateTimeOffset at)
     {
-        throw new NotImplementedException();
+        EnsureWaiting();
+        Attempts++;
+        LastAttemptAt = at;
     }
 
     /// <summary>R19: the send failed; it waits for the next run.</summary>
     public void Fail(ScreeningFailure failure)
     {
-        throw new NotImplementedException();
+        EnsureWaiting();
+        LastFailure = failure;
     }
 
     /// <summary>R21: the answer of the provider. A screening is answered once.</summary>
     public void Answer(string reference, bool moreHits, DateTimeOffset at)
     {
-        throw new NotImplementedException();
+        if (Status == ScreeningStatus.Answered)
+        {
+            throw new DomainException(AnsweredMessage);
+        }
+
+        if (string.IsNullOrEmpty(reference) || reference.Length > ReferenceMaxLength)
+        {
+            throw new DomainException(ReferenceMessage);
+        }
+
+        Status = ScreeningStatus.Answered;
+        AnsweredAt = at;
+        Reference = reference;
+        MoreHits = moreHits;
     }
 
     /// <summary>R16: answered, of the same name and date of birth as <paramref name="current"/>.</summary>
-    public bool Covers(PersonParticulars current) => false;
+    public bool Covers(PersonParticulars current) =>
+        Status == ScreeningStatus.Answered && Particulars == ScreenedParticulars.Of(current);
 
     /// <summary>R11, R12: waiting for its answer, of the same name and date of birth as <paramref name="current"/>.</summary>
-    public bool WaitsFor(PersonParticulars current) => false;
+    public bool WaitsFor(PersonParticulars current) =>
+        Status == ScreeningStatus.Pending && Particulars == ScreenedParticulars.Of(current);
 
     private void EnsureWaiting()
     {

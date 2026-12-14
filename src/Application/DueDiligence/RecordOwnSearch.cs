@@ -69,7 +69,18 @@ public class RecordOwnSearchCommandValidator : AbstractValidator<RecordOwnSearch
 
     public RecordOwnSearchCommandValidator(TimeProvider time)
     {
-        _ = time;
+        // Every message names the field and the rule, never the value sent (R57).
+        RuleFor(command => command.Searched)
+            .Must(searched => DueDiligenceRecord.Text(searched, DueDiligenceScreening.SearchedMaxLength) is not null)
+            .WithMessage(DueDiligenceScreening.SearchedMessage);
+        RuleFor(command => command.SearchedOn)
+            .Must(searchedOn => OwnSearchBodies.Day(searchedOn) is { } day
+                                && EvidenceDays.IsTypedDay(day, EvidenceReader.Today(time)))
+            .WithMessage(DueDiligenceScreening.SearchedOnMessage);
+        RuleFor(command => command.Hits)
+            .Must(hits => OwnSearchBodies.Entries(hits) is not null)
+            .WithMessage(HitsMessage);
+        RuleFor(command => command.RowVersion).NotEmpty().WithMessage(DueDiligenceActions.RowVersionMessage);
     }
 }
 
@@ -85,15 +96,94 @@ public static class OwnSearchBodies
     /// <summary>R15: the entries of <c>hits</c>, trimmed, or null when the list or an entry has the wrong shape.</summary>
     public static IReadOnlyList<ScreeningEntry>? Entries(IReadOnlyList<OwnSearchHitBody?>? hits)
     {
-        return null;
+        if (hits is null || hits.Count > RecordOwnSearchCommandValidator.MaxHits)
+        {
+            return null;
+        }
+
+        var entries = new List<ScreeningEntry>(hits.Count);
+        foreach (var hit in hits)
+        {
+            if (hit is null
+                || !Enum.TryParse<ScreeningHitKind>(hit.Kind, ignoreCase: false, out var kind)
+                || !Enum.IsDefined(kind)
+                || hit.Kind != kind.ToString())
+            {
+                return null;
+            }
+
+            var name = DueDiligenceRecord.Text(hit.Name, ScreeningEntry.NameMaxLength);
+            var listName = DueDiligenceRecord.Text(hit.ListName, ScreeningEntry.ListNameMaxLength);
+            var detail = DueDiligenceRecord.Text(hit.Detail, ScreeningEntry.DetailMaxLength);
+            DateOnly? dateOfBirth = null;
+            if (hit.DateOfBirth is not null)
+            {
+                dateOfBirth = Day(hit.DateOfBirth);
+                if (dateOfBirth is null)
+                {
+                    return null;
+                }
+            }
+
+            if (name is null || listName is null || detail is null
+                || (hit.Country is not null && !Domain.Instruments.Countries.IsKnown(hit.Country)))
+            {
+                return null;
+            }
+
+            entries.Add(new ScreeningEntry(kind, name!, dateOfBirth, hit.Country, listName!, detail, null));
+        }
+
+        return entries;
     }
 }
 
-public class RecordOwnSearchCommandHandler
+public class RecordOwnSearchCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
     : IRequestHandler<RecordOwnSearchCommand, Guid>
 {
     public async Task<Guid> Handle(RecordOwnSearchCommand request, CancellationToken cancellationToken)
     {
-        throw new NotImplementedException();
+        var (customer, record, party) = await EvidenceReader.PartyAsync(
+            db, currentUser, request.CustomerId, request.PartyId, cancellationToken);
+
+        // R15: the particulars the person had in front of them.
+        if (!string.Equals(Convert.ToBase64String(record.RowVersion ?? []), request.RowVersion, StringComparison.Ordinal))
+        {
+            throw new ConcurrencyException();
+        }
+
+        var submission = record.CurrentSubmission;
+        var particulars = submission.ParticularsOf(party);
+        if (party.Kind != PartyKind.Person || ScreenedParticulars.Of(particulars) is null)
+        {
+            throw new ValidationException([new ValidationFailure("Party", DueDiligenceScreening.NoParticularsMessage)]);
+        }
+
+        var at = timeProvider.GetUtcNow();
+        var screening = DueDiligenceScreening.OwnSearch(
+            customer.TenantId!.Value,
+            record.Id,
+            party.Id,
+            submission.Id,
+            particulars,
+            request.Searched,
+            OwnSearchBodies.Day(request.SearchedOn)!.Value,
+            DueDiligenceActions.Caller(currentUser),
+            at);
+        var entries = OwnSearchBodies.Entries(request.Hits)!;
+        await db.ExecuteInTransactionAsync(async token =>
+        {
+            db.DueDiligenceScreenings.Add(screening);
+            await db.SaveChangesAsync(token);
+
+            // R15: each entry becomes a hit of the party, Open, decided with the actions of §4.5.
+            foreach (var entry in entries)
+            {
+                db.ScreeningHits.Add(ScreeningHit.Open(screening, null, entry, at));
+            }
+
+            await db.SaveChangesAsync(token);
+        }, cancellationToken);
+        return screening.PublicId;
     }
 }

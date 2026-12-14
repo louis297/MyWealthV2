@@ -7,5 +7,8 @@ namespace MyWealthV2.Domain.DueDiligence;
 public sealed record ScreenedParticulars(string? FirstName, string? MiddleNames, string FamilyName, DateOnly DateOfBirth)
 {
     /// <summary>The particulars of a party that can be screened: null without a family name or a date of birth.</summary>
-    public static ScreenedParticulars? Of(PersonParticulars particulars) => null;
+    public static ScreenedParticulars? Of(PersonParticulars particulars) =>
+        particulars.FamilyName is { } familyName && particulars.DateOfBirth is { } dateOfBirth
+            ? new ScreenedParticulars(particulars.FirstName, particulars.MiddleNames, familyName, dateOfBirth)
+            : null;
 }

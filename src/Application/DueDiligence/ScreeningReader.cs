@@ -83,7 +83,35 @@ public static class ScreeningReader
         IReadOnlyCollection<DueDiligenceScreening> screenings,
         IReadOnlyCollection<ScreeningHit> hits)
     {
-        return RecordScreening.None;
+        if (record is null)
+        {
+            return RecordScreening.None;
+        }
+
+        var submission = record.CurrentSubmission;
+        var parties = record.Parties
+            .Where(party => party.Kind == PartyKind.Person)
+            .OrderBy(party => party.Role)
+            .ThenBy(party => party.Id)
+            .Select(party =>
+            {
+                var current = submission.ParticularsOf(party);
+                var own = screenings.Where(screening => screening.PartyId == party.Id).ToList();
+                return new PartyScreening(
+                    party,
+                    current,
+                    own.Where(screening => screening.Covers(current))
+                        .OrderByDescending(screening => screening.AnsweredAt)
+                        .ThenByDescending(screening => screening.Id)
+                        .FirstOrDefault(),
+                    own.Where(screening => screening.Status == ScreeningStatus.Pending)
+                        .OrderBy(screening => screening.RequestedAt)
+                        .ThenBy(screening => screening.Id)
+                        .FirstOrDefault(),
+                    hits.Where(hit => hit.PartyId == party.Id).ToList());
+            })
+            .ToList();
+        return new RecordScreening(parties);
     }
 
     /// <summary>R16 for <paramref name="record"/>, with its screenings and hits read from the store.</summary>
