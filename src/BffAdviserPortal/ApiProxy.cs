@@ -17,6 +17,7 @@ public static class ApiProxy
         "/users",
         "/tenants",
         "/currencies",
+        "/countries",
         "/accounts",
         "/instruments",
         "/transactions",
