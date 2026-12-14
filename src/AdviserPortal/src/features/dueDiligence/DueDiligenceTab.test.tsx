@@ -239,7 +239,7 @@ describe("the tab Due diligence (adviser-portal-due-diligence)", () => {
       const relationship = card("Relationship");
       expect(within(relationship).getByText("Savings for retirement in a managed portfolio.")).toBeInTheDocument();
       expect(within(relationship).getByText("Salary as a nurse.")).toBeInTheDocument();
-      expect(within(relationship).getByText("60,000.00 NZD")).toBeInTheDocument();
+      expect(await within(relationship).findByText("60,000.00 NZD")).toBeInTheDocument();
       expect(within(relationship).getByText("Monthly deposits and a rebalance each quarter.")).toBeInTheDocument();
     });
 

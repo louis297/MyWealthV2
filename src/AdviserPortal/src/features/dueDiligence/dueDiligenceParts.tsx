@@ -1,0 +1,316 @@
+import type { ReactNode } from "react";
+import { Link } from "react-router";
+import { DetailGrid, DetailItem, Muted, recordLinkClass, Section, StatusBadge } from "@/components/portal";
+import { Card, CardContent } from "@/components/ui/card";
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
+import { useGetCurrenciesQuery } from "@/features/currencies/currenciesApi";
+import type {
+  CurrentSubmission,
+  Decision,
+  Discarded,
+  IdentityDocument,
+  Person,
+  Relationship,
+  Returned,
+  Verification,
+} from "@/features/dueDiligence/dueDiligenceApi";
+import {
+  documentTypeLabel,
+  legalName,
+  levelLabel,
+  methodLabel,
+  recordStatus,
+  riskRatingLabel,
+} from "@/features/dueDiligence/dueDiligenceLabels";
+import { formatMoney } from "@/shared/format/money";
+import { formatInstant } from "@/shared/time/instant";
+
+/** The routes under the tab Due diligence of a Customer. */
+export function dueDiligenceRoute(customerId: string, rest = "") {
+  return `/customers/${customerId}/due-diligence${rest}`;
+}
+
+export function documentRoute(customerId: string, documentId: string) {
+  return dueDiligenceRoute(customerId, `/documents/${documentId}`);
+}
+
+export function submissionRoute(customerId: string, number: number) {
+  return dueDiligenceRoute(customerId, `/submissions/${number}`);
+}
+
+/** A line of the status card. */
+export function Line({ children }: { children: ReactNode }) {
+  return <p className="text-sm">{children}</p>;
+}
+
+/** A sentence in the tone `attention`, as text. */
+export function AttentionText({ children }: { children: ReactNode }) {
+  return <span className="text-status-attention-foreground">{children}</span>;
+}
+
+export function StatusWord({ status }: { status: string }) {
+  const state = recordStatus(status);
+  return <StatusBadge status={state.word} tone={state.tone} />;
+}
+
+/** adviser-portal-due-diligence "The decision": what the read carries of it, and nothing in place of what it leaves out. */
+export function DecisionLines({ decision }: { decision: Decision }) {
+  const by = `${decision.by.name} on ${formatInstant(decision.at)}`;
+  if (decision.outcome === "Declined") {
+    return (
+      <>
+        <Line>Declined by {by}</Line>
+        <Line>Adviser at the decision: {decision.adviser.name}</Line>
+        {decision.note ? <Line>Note: {decision.note}</Line> : null}
+      </>
+    );
+  }
+  return (
+    <>
+      <Line>Approved by {by}</Line>
+      {decision.level ? <Line>{levelLabel(decision.level)}</Line> : null}
+      <Line>Adviser at the decision: {decision.adviser.name}</Line>
+      {decision.riskRating ? <Line>Risk rating: {riskRatingLabel(decision.riskRating)}</Line> : null}
+      {decision.riskRatingReason ? <Line>Reason for the rating: {decision.riskRatingReason}</Line> : null}
+      {decision.note ? <Line>Note: {decision.note}</Line> : null}
+    </>
+  );
+}
+
+/** The lines of a submission: submitted, returned, the decision, discarded. */
+export function SubmissionLines({
+  submission,
+}: {
+  submission: Pick<CurrentSubmission, "status" | "submittedBy" | "submittedAt" | "returned" | "decision"> & {
+    discarded?: Discarded | null;
+  };
+}) {
+  const decided = ["Submitted", "Approved", "Declined"].includes(submission.status);
+  return (
+    <>
+      {decided && submission.submittedBy && submission.submittedAt ? (
+        <Line>
+          Submitted by {submission.submittedBy.name} on {formatInstant(submission.submittedAt)}
+        </Line>
+      ) : null}
+      {submission.returned ? <ReturnedLines returned={submission.returned} /> : null}
+      {submission.decision ? <DecisionLines decision={submission.decision} /> : null}
+      {submission.discarded ? (
+        <Line>
+          Discarded by {submission.discarded.by.name} on {formatInstant(submission.discarded.at)}
+        </Line>
+      ) : null}
+    </>
+  );
+}
+
+function ReturnedLines({ returned }: { returned: Returned }) {
+  return (
+    <>
+      <Line>
+        Returned by {returned.by.name} on {formatInstant(returned.at)}
+      </Line>
+      <p className="text-sm text-muted-foreground">{returned.note}</p>
+    </>
+  );
+}
+
+/** The newest verification in force of a party that covers a particular. */
+function newestCovering(verifications: Verification[], particular: string) {
+  return verifications
+    .filter((item) => !item.withdrawn && item.verifies.includes(particular))
+    .sort((a, b) => (a.verifiedOn === b.verifiedOn ? b.recordedAt.localeCompare(a.recordedAt) : b.verifiedOn.localeCompare(a.verifiedOn)))[0];
+}
+
+/** Beside a particular: who verified it and when, or "Not verified" when `unverified` names it. */
+function VerifiedNote({
+  particular,
+  unverified,
+  verifications,
+}: {
+  particular: string;
+  unverified: string[];
+  verifications: Verification[];
+}) {
+  if (unverified.includes(particular)) {
+    return <span className="block text-xs text-status-attention-foreground">Not verified</span>;
+  }
+  const newest = newestCovering(verifications, particular);
+  if (!newest) {
+    return null;
+  }
+  return (
+    <span className="block text-xs text-muted-foreground">
+      verified by {newest.verifiedBy.name} on {newest.verifiedOn}
+    </span>
+  );
+}
+
+const notProvided = "Not provided";
+
+/**
+ * The block Particulars of one party. With `verification`, each of the name and the date of birth has the line of
+ * the newest verification in force that covers it, or "Not verified".
+ */
+export function ParticularsBlock({
+  holderKind,
+  person,
+  verification,
+}: {
+  holderKind: string | null;
+  person: Person;
+  verification?: { unverified: string[]; verifications: Verification[] };
+}) {
+  const name = legalName(person);
+  return (
+    <Section title="Particulars">
+      <Card>
+        <CardContent>
+          <DetailGrid>
+            <DetailItem label="Kind of holder">{holderKind ?? notProvided}</DetailItem>
+            <DetailItem label="Legal name">
+              {name || notProvided}
+              {verification ? <VerifiedNote particular="Name" {...verification} /> : null}
+            </DetailItem>
+            <DetailItem label="Date of birth">
+              {person.dateOfBirth ?? notProvided}
+              {verification ? <VerifiedNote particular="DateOfBirth" {...verification} /> : null}
+            </DetailItem>
+            <DetailItem label="Address">
+              {person.address ? (
+                <>
+                  {person.address.lines.map((line, index) => (
+                    <span key={index} className="block">
+                      {line}
+                    </span>
+                  ))}
+                  <span className="block">{person.address.countryName}</span>
+                </>
+              ) : (
+                notProvided
+              )}
+            </DetailItem>
+          </DetailGrid>
+        </CardContent>
+      </Card>
+    </Section>
+  );
+}
+
+export function RelationshipBlock({ relationship }: { relationship: Relationship }) {
+  const currencies = useGetCurrenciesQuery();
+  const deposits = relationship.expectedDeposits;
+  const places = currencies.data?.find((currency) => currency.code === deposits?.currency)?.decimalPlaces;
+  return (
+    <Section title="Relationship">
+      <Card>
+        <CardContent>
+          <DetailGrid>
+            <DetailItem label="Purpose">{relationship.purpose ?? notProvided}</DetailItem>
+            <DetailItem label="Source of funds">{relationship.sourceOfFunds ?? notProvided}</DetailItem>
+            <DetailItem label="Expected deposits in a year">
+              {deposits ? formatMoney(deposits.amount, deposits.currency, places) : notProvided}
+            </DetailItem>
+            <DetailItem label="Expected activity">{relationship.expectedActivity ?? notProvided}</DetailItem>
+          </DetailGrid>
+        </CardContent>
+      </Card>
+    </Section>
+  );
+}
+
+function verificationState(item: Verification) {
+  if (item.withdrawn) {
+    return `Withdrawn by ${item.withdrawn.by.name} on ${formatInstant(item.withdrawn.at)}: ${item.withdrawn.reason}`;
+  }
+  return item.matchesParticulars ? "In force" : "In force, for particulars that were changed since";
+}
+
+/** The verifications table of "Verifications"; `action` draws the last cell of a row. */
+export function VerificationsTable({
+  customerId,
+  verifications,
+  documents,
+  action,
+}: {
+  customerId: string;
+  verifications: Verification[];
+  documents: IdentityDocument[];
+  action?: (verification: Verification) => ReactNode;
+}) {
+  if (verifications.length === 0) {
+    return <Muted>No verification recorded.</Muted>;
+  }
+  return (
+    <Card className="gap-0 py-0">
+      <CardContent className="px-0">
+        <Table>
+          <TableHeader>
+            <TableRow>
+              <TableHead>Verified</TableHead>
+              <TableHead>Method</TableHead>
+              <TableHead>Documents</TableHead>
+              <TableHead>On</TableHead>
+              <TableHead>By</TableHead>
+              <TableHead>State</TableHead>
+              {action ? (
+                <TableHead>
+                  <span className="sr-only">Actions</span>
+                </TableHead>
+              ) : null}
+            </TableRow>
+          </TableHeader>
+          <TableBody>
+            {verifications.flatMap((item) => {
+              const rows = [
+                <TableRow key={item.id}>
+                  <TableCell>
+                    {item.verifies.includes("Name") ? <span className="block">Name: {legalName(item.verified)}</span> : null}
+                    {item.verifies.includes("DateOfBirth") ? (
+                      <span className="block">Date of birth: {item.verified.dateOfBirth}</span>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    <span className="block">{methodLabel(item.method)}</span>
+                    {item.method === "Electronic" && item.source ? (
+                      <span className="block text-xs text-muted-foreground">
+                        {[item.source, item.sourceReference].filter((part) => part).join(", ")}
+                      </span>
+                    ) : null}
+                  </TableCell>
+                  <TableCell>
+                    {item.documents.map((documentId) => {
+                      const document = documents.find((candidate) => candidate.id === documentId);
+                      return document ? (
+                        <Link key={documentId} to={documentRoute(customerId, documentId)} className={`block ${recordLinkClass}`}>
+                          {documentTypeLabel(document.type)}
+                        </Link>
+                      ) : null;
+                    })}
+                  </TableCell>
+                  <TableCell>{item.verifiedOn}</TableCell>
+                  <TableCell>
+                    <span className="block">{item.verifiedBy.name}</span>
+                    <span className="block text-xs text-muted-foreground">recorded {formatInstant(item.recordedAt)}</span>
+                  </TableCell>
+                  <TableCell>{verificationState(item)}</TableCell>
+                  {action ? <TableCell>{action(item)}</TableCell> : null}
+                </TableRow>,
+              ];
+              if (item.note) {
+                rows.push(
+                  <TableRow key={`${item.id}-note`}>
+                    <TableCell colSpan={action ? 7 : 6} className="text-xs text-muted-foreground">
+                      {item.note}
+                    </TableCell>
+                  </TableRow>,
+                );
+              }
+              return rows;
+            })}
+          </TableBody>
+        </Table>
+      </CardContent>
+    </Card>
+  );
+}
