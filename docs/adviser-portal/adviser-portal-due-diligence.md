@@ -40,7 +40,7 @@ This cut writes the roadmap's **Q13** as page rules, as far as it concerns the s
 
 It needs **three small server changes**, all in "Server part": one optional filter on the list of Customers, one prefix on the allow-list of this portal's BFF, and two rules of the BFF's proxy for the upload and the view of a copy. No table, script, permission, problem code, Domain type or job.
 
-**Status is `accepted`** (2026-12-14), not landed. It is the build contract of this cut. The eighteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. No mockup was drawn for it: the pages are looked at in a browser before the cut lands ("Tests").
+**Status is `accepted`** (2026-12-14), **landed 2026-12-14**. It is the build contract of this cut. The eighteen points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. No mockup was drawn for it: the pages were looked at in a browser before the cut landed ("Found while building"). Where the code and its tests are: "Where the code and its tests are" at the end of this file.
 
 Nothing on a page of this cut says that a Customer "is verified", "is compliant" or "passed" anything (roadmap P9). A page says what a person of the firm did, with their name and the day.
 
@@ -366,7 +366,7 @@ A copy is shown in the page and is not saved by the portal (point 9).
 - The dialog has no "Download" button, and the portal sets no file name.
 - 409 `document_copy_unavailable` shows "This copy is recorded, and its file is missing or damaged. It cannot be shown." in the dialog.
 
-To check when building: that a page of this origin may frame its own object URL under the frame policy of the BFF (bff-adviser-portal R23), in each browser the portal is looked at in. If it may not, a PDF opens in a new tab from the same object URL, which is revoked when the tab that made it is left.
+Checked when building (2026-12-14), in Chromium: a page served with the BFF's `Content-Security-Policy: frame-ancestors 'none'` (bff-adviser-portal R23) frames its own object URL, and the browser's viewer shows the PDF in the dialog. The policy says who may frame the page, not what the page frames. Firefox and Safari were not looked at; if one refuses, a PDF opens in a new tab from the same object URL, which is revoked when the tab that made it is left.
 
 ---
 
@@ -698,6 +698,18 @@ Accepted 2026-12-14 as recommended. Each point states the choice, written into t
 - **The tenant type of the portal has no `riskRatings` yet.** The read carries it since KY3; the type gains it in this cut.
 - **`customers.md` and the page contract gave a Customer page of five tabs.** PS16 and D5 were changed in place when this file was accepted.
 
+### Found while building
+
+- **The pages under the tab are child routes of the customer page.** The forms of the portal were pages of their own beside the customer page (`/customers/:id/edit`, `…/accounts/new`), so they showed no tabs. DD1 asks for the header and the tabs on the five pages, so they are children of `/customers/:id`, and the list of the customer page's routes is one constant (`customerPageRoutes`) that the router and the tests share.
+- **A full number and a copy are fetched with `fetch`, not with the store.** The store of reads (RTK Query) would keep both for as long as the tab is open (DB2). The two recorded calls and the upload are three functions of one file; the upload sends the bytes of the file read into memory (at most the limit of the read, 10 MB), which is what every browser and the test runner send alike.
+- **The country select has a choice "None".** Without it a country chosen once could not be cleared, and an address with no line and no country is `null` (DD13).
+- **The decision card has its own refusals.** A 400 of an approval is shown at its field on the card; a 409 shows the conflict notice there and reads the record again, as the actions of the status card do.
+- **Every write of a record re-reads the Customer list**, so the count of the nav (DD24) follows an action with no call of its own: the count is a read of the Customer list, and the writes of the record invalidate the Customer item and list, which carry the state of the record.
+- **The browser's PDF viewer has its own download button.** The dialog has none (point 9); the viewer of the browser is not the portal's, and point 9 says that nothing stops a person from saving what they see.
+- **Long text in the verifications table.** The state of a withdrawn verification and its note wrap, so that Withdraw stays in view; the browser look found the column cut off.
+- **Tests of earlier cuts that changed with this one:** the customer page has six tabs (PS16); the shell and the Dashboard read four counts, and the Dashboard's test of its reads names the call of the Customer list; the test of the bank receipts labels has the reason `CustomerRestricted`.
+- **The browser look**, 2026-12-14: Chromium, the calls answered from fixtures and not by the backend: the tab as a TenantAdmin and as an Adviser with a record submitted, with a change beside an approval and a restriction, and with no record; the form of the record with a four-line address; the form of a document and of a verification; the page of a document with the full number shown, a PNG and a PDF copy; the page of a submission; the Customers list; the New account form of a Customer not approved; at 1,400 and 420 px, in both themes.
+
 ---
 
 ## Still open
@@ -711,13 +723,13 @@ Accepted 2026-12-14 as recommended. Each point states the choice, written into t
 - A print view of a submission.
 - The Back Office form for the risk ratings of a firm.
 - Rule R25 on the Customer Portal BFF.
-- Whether a PDF can be framed from an object URL under the BFF's frame policy (to check when building).
+- Whether Firefox and Safari frame a PDF from an object URL under the BFF's frame policy, as Chromium does.
 
 ---
 
 ## Changes to other docs
 
-Made when this file was accepted (2026-12-14). Each doc is changed in place, and each changed rule says that it is accepted and not landed. The rows marked "with the code" change when the cut lands.
+Made when this file was accepted (2026-12-14). Each doc is changed in place, and each changed rule said that it is accepted and not landed; since the cut landed (2026-12-14) they say that it landed. The rows marked "with the code" changed when the cut landed.
 
 | Doc | Change |
 | --- | --- |
@@ -739,3 +751,25 @@ Made when this file was accepted (2026-12-14). Each doc is changed in place, and
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | KY4 and §9 step 4: accepted, for this portal. §8: Q13 is written as rules, for the staff. With the code: §1.1 and §3, a page shows the record |
 | [glossary.md](../glossary.md) | "Waiting for someone": four counts. "Due diligence status": the words a page shows |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md), [features/README.md](../features/README.md) | "Current work" names this file as open; the roadmap row; §7, the row "KYC / AML"; the paragraph on the roadmap |
+
+---
+
+## Where the code and its tests are
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| S1, the filter by the current submission (due-diligence-decision R48) | `src/Application/Users/Queries/GetCustomers/GetCustomers.cs`, `src/Application/Users/CustomerStates.cs`, `src/Web/Endpoints/Customers.cs` | functional `Users/Customers/CustomerDueDiligenceStateTests.cs` |
+| S2, the prefix `/countries`; S3, R25 and R26 | `src/BffAdviserPortal/ApiProxy.cs` | functional `Bff/BffApiTests.cs` (`Session_ProxiesCountries`), `Bff/BffFileBodyTests.cs` |
+| The calls and the words | `src/AdviserPortal/src/features/dueDiligence/dueDiligenceApi.ts`, `dueDiligenceLabels.ts`, `documentFiles.ts`, `problems.tsx`; `features/countries/countriesApi.ts` | the files below |
+| The Customers list (DD23, DD22) | `features/customers/CustomersListPage.tsx`, `customersApi.ts` | `features/customers/CustomersListPage.test.tsx` |
+| The tab, the six tabs, the submission page (DD1 to DD5, DD8 to DD12, DD21) | `features/dueDiligence/DueDiligenceTab.tsx`, `dueDiligenceParts.tsx`, `SubmissionPage.tsx`, `TextDialog.tsx`; `features/customers/CustomerDetailPage.tsx`, `customerPageRoutes.tsx`; `app/router.tsx` | `features/dueDiligence/DueDiligenceTab.test.tsx`, `DueDiligenceActions.test.tsx`, `SubmissionPage.test.tsx`; `features/customers/CustomerDetailPage.test.tsx` |
+| The form of the record (DD13, DD14) | `features/dueDiligence/DueDiligenceRecordForm.tsx` | `DueDiligenceRecordForm.test.tsx` |
+| A document, its copies (DD15 to DD19) | `IdentityDocumentForm.tsx`, `IdentityDocumentPage.tsx`, `CopyUpload.tsx`, `CopyViewer.tsx` | `IdentityDocumentPages.test.tsx` |
+| A verification (DD12, DD20) | `VerificationForm.tsx` | `VerificationForm.test.tsx` |
+| The decision card (DD6, DD7) | `DecisionCard.tsx`; `shared/types/tenant.ts` (`riskRatings`) | `DecisionCard.test.tsx` |
+| The restriction (DD22) | `RestrictionSection.tsx`; the badge in `features/customers/CustomerDetailPage.tsx` | `Restriction.test.tsx` |
+| The count and the line (DD24) | `layouts/navGroups.ts`, `navCounts.ts`, `ShellLayout.tsx`; `features/dashboard/WaitingPanel.tsx`; `features/session/roles.ts` | `layouts/ShellLayout.test.tsx`, `features/dashboard/DashboardPage.test.tsx` |
+| The gate (DD25), the label (DD26) | `features/dueDiligence/CustodialGate.tsx`; `features/accounts/CreateAccountPage.tsx`, `AccountDetailPage.tsx`; `features/statementLines/statementLineLabels.ts` | `features/dueDiligence/CustodialGate.test.tsx`; `features/statementLines/StatementLines.test.tsx` |
+| What stays in the browser, the words (DD27, DD28) | — | `features/dueDiligence/DueDiligenceBrowser.test.tsx`, `dueDiligenceWords.test.ts` |
+
+The portal paths are under `src/AdviserPortal/src/`. The fixtures of the portal tests are `src/AdviserPortal/src/test/dueDiligence.tsx`.

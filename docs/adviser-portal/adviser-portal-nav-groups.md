@@ -82,7 +82,7 @@ The nav is the first level of navigation of the portal. The second level is the 
 | --- | --- | --- | --- | --- | --- |
 | Overview | `overview` | Dashboard | `/dashboard` | TenantAdmin, Adviser | |
 | | | Reports | `/reports` | TenantAdmin, Adviser | |
-| Customers and accounts | `customers` | Customers | `/customers` | TenantAdmin, Adviser | Due diligence records waiting for a decision, for a TenantAdmin (DD24 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md); accepted 2026-12-14, not landed) |
+| Customers and accounts | `customers` | Customers | `/customers` | TenantAdmin, Adviser | Due diligence records waiting for a decision, for a TenantAdmin (DD24 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md); accepted 2026-12-14, landed 2026-12-14) |
 | | | Accounts | `/accounts` | TenantAdmin, Adviser | |
 | | | Portfolios | `/portfolios` | TenantAdmin, Adviser | |
 | Trading | `trading` | Orders | `/orders` | TenantAdmin, Adviser | |
@@ -290,3 +290,4 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-12-03 | [adviser-portal-place-order](adviser-portal-place-order.md) | Still open: Place order has no path before the title either (its point 9), so the line about a path goes |
 | 2026-12-04 | [adviser-portal-page-structure](adviser-portal-page-structure.md) | Groups: the nav is the first level of navigation and the page tabs the second; the item "Interest rates" is "Interest"; a later spec adds a nav item here or a tab there. The current item, NG6: the two additions are tabs of the page of their item |
 | 2026-12-14 | [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) | Groups: the item Customers has a count for a TenantAdmin. Counts, NG7: four calls. Accepted, not landed |
+| 2026-12-14 | [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) | Landed: the count of the item Customers for a TenantAdmin and the four calls of NG7 as built. No rule changed |

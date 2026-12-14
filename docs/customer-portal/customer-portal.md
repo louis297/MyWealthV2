@@ -84,7 +84,7 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 **In**
 
 - Role-filtered shell. Default home = `/dashboard`.
-- Profile: `PUT /users/me`, `PUT /users/me/password`. A read-only section "Your details", the Customer's own due diligence record in their words ([customer-portal-due-diligence.md](customer-portal-due-diligence.md) C101–C105; accepted 2026-12-14, not landed).
+- Profile: `PUT /users/me`, `PUT /users/me/password`. A read-only section "Your details", the Customer's own due diligence record in their words ([customer-portal-due-diligence.md](customer-portal-due-diligence.md) C101–C105; accepted 2026-12-14, landed 2026-12-14).
 - Dashboard: own current net worth: a net worth card with the total in the reporting currency and its two parts, held on platform and held elsewhere; By currency, Top holdings and By account type, each with a value in the reporting currency. Reuse `GET /users/customers/{id}/net-worth` or `GET /net-worth` (self). See [Look](#look). Under the net worth card, the value of the accounts held on the platform over a period, with the return of that period. See [Performance pages](#performance-pages).
 - Accounts: list of own accounts (`GET /accounts`). Detail (`GET /accounts/{id}`) shows cash balance, holdings (`GET /accounts/{id}/holdings`), and activity (`GET /transactions?accountId=`). An account held on the platform also shows its value over a period, with the return of that period. See [Performance pages](#performance-pages).
 - Advisory fee on the page of an account held on the platform: the fee owed in the cash figures, the rates now and later, the fee so far, the charges, the activity row of a fee and the fee an account closure took. See [Advisory fees](#advisory-fees).
@@ -115,12 +115,12 @@ Holdings read reuses `accounts.read` (existing rule). Instrument names and symbo
 | --- | --- | --- |
 | `/bff/login` | BFF, not React | Challenge. `returnUrl` is an in-app path. |
 | `/` | Customer | Redirect `/dashboard`. |
-| `/dashboard` | Customer | Own net worth: the net worth card with its two parts, the chart of C45 with "Your return" under it ([customer-portal-performance](customer-portal-performance.md) C92, C93), By currency and Top holdings side by side, and By account type ([customer-portal-look](customer-portal-look.md), "The Dashboard"). For a Customer with no account, one line that points to "Your details" while the firm has not approved them ([customer-portal-due-diligence.md](customer-portal-due-diligence.md) C106; accepted 2026-12-14, not landed). Top holdings in the order sent, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11). |
+| `/dashboard` | Customer | Own net worth: the net worth card with its two parts, the chart of C45 with "Your return" under it ([customer-portal-performance](customer-portal-performance.md) C92, C93), By currency and Top holdings side by side, and By account type ([customer-portal-look](customer-portal-look.md), "The Dashboard"). For a Customer with no account, one line that points to "Your details" while the firm has not approved them ([customer-portal-due-diligence.md](customer-portal-due-diligence.md) C106; accepted 2026-12-14, landed 2026-12-14). Top holdings in the order sent, at most 10 ([net-worth-breakdown-fold](../features/net-worth-breakdown-fold.md) R10, R11). |
 | `/accounts` | Customer | List of own accounts. |
 | `/accounts/:id` | Customer | Read-only detail: cash balance, holdings, activity, and on an account held on the platform the advisory fee ([Advisory fees](#advisory-fees)) and the section "Value and return" ([Performance pages](#performance-pages)). Activity shows the amount of the cash leg on this account (the sum of its `Principal` and `Fee` legs when a trade has a fee, [features/trade-fees.md](../features/trade-fees.md) R22). An `InternalTransfer` is labelled "Transfer"; no counterparty is shown ([internal-transfers](../features/internal-transfers.md) §9). An `FxConversion` is labelled "Currency exchange" on each of the Customer's two Accounts, with that Account's leg and the rate line ([fx-conversions](../features/fx-conversions.md) §9). |
 | `/accounts/:id/valuation` | Customer | Read only: the value of one day of an own account. Query `date` (`yyyy-MM-dd`). See [Value on a day](#value-on-a-day). |
 | `/reports` | Customer | Customer-scoped reports: list, generate, history, download. |
-| `/profile` | Customer | Name + password; the read-only sections "Your details" ([customer-portal-due-diligence.md](customer-portal-due-diligence.md) C101–C105; accepted 2026-12-14, not landed), "Bank accounts" (C22) and "Tax details" (C28). |
+| `/profile` | Customer | Name + password; the read-only sections "Your details" ([customer-portal-due-diligence.md](customer-portal-due-diligence.md) C101–C105; accepted 2026-12-14, landed 2026-12-14), "Bank accounts" (C22) and "Tax details" (C28). |
 | `/forbidden` | leftover wrong-role | Second line only. Non-Customer must not obtain a cookie. |
 | `/login` | — | Must not be a password page. |
 
@@ -161,8 +161,8 @@ All routes are under `/api`. Policy and self-scope are enforced by the backend.
 | `GET /users/me` | Session probe, shell | Same DTO as Adviser Portal. |
 | `PUT /users/me` | Profile name | |
 | `PUT /users/me/password` | Profile password | Then clear session and re-authorize. |
-| `GET /users/me/due-diligence` | Profile page; the Dashboard of a Customer with no account | Own record: the particulars, what is missing and unverified, the type and the time of each document, and `Approved` or `InProgress` ([customer-portal-due-diligence.md](customer-portal-due-diligence.md); accepted 2026-12-14, not landed) |
-| `GET /accounts?page=1&pageSize=1` | Dashboard | Only its `totalCount`: whether the Customer has an account (C106; accepted 2026-12-14, not landed) |
+| `GET /users/me/due-diligence` | Profile page; the Dashboard of a Customer with no account | Own record: the particulars, what is missing and unverified, the type and the time of each document, and `Approved` or `InProgress` ([customer-portal-due-diligence.md](customer-portal-due-diligence.md); accepted 2026-12-14, landed 2026-12-14) |
+| `GET /accounts?page=1&pageSize=1` | Dashboard | Only its `totalCount`: whether the Customer has an account (C106; accepted 2026-12-14, landed 2026-12-14) |
 | `GET /net-worth` or `GET /users/customers/{id}/net-worth` | Dashboard | Self only. Prefer the customer route with the id from `/users/me`. |
 | `GET /users/customers/{id}/performance?from=` | Dashboard, the card "Held on platform over time" | Self only, `id` from `/users/me`. The chart and "Your return" (C92, C93). No `to`; no `from` for "Since the first day". |
 | `GET /accounts` | Accounts list | Own accounts. Optional `enabledOnly`, `type`, `search`. |
@@ -541,7 +541,7 @@ Page scope, field bindings, the Customer's words and the acceptance (C89–C98):
 
 ### Due diligence
 
-Page scope, field bindings, the Customer's words and the acceptance (C101–C107): [customer-portal-due-diligence.md](customer-portal-due-diligence.md) (KYC roadmap KY4), accepted 2026-12-14 and not landed. Field rules: [due-diligence-records](../features/due-diligence-records.md) R24, [due-diligence-evidence](../features/due-diligence-evidence.md) R35 and [due-diligence-decision](../features/due-diligence-decision.md) R43. A section "Your details" on the Profile page, and one line on the Dashboard of a Customer with no account. Read only. The BFF does not change: the read is under `/users`.
+Page scope, field bindings, the Customer's words and the acceptance (C101–C107): [customer-portal-due-diligence.md](customer-portal-due-diligence.md) (KYC roadmap KY4), accepted 2026-12-14 and landed 2026-12-14. Field rules: [due-diligence-records](../features/due-diligence-records.md) R24, [due-diligence-evidence](../features/due-diligence-evidence.md) R35 and [due-diligence-decision](../features/due-diligence-decision.md) R43. A section "Your details" on the Profile page, and one line on the Dashboard of a Customer with no account. Read only. The BFF does not change: the read is under `/users`.
 
 ### Look
 
@@ -603,3 +603,4 @@ What changed in this file after it was accepted. Each row is a section above. Th
 | 2026-12-08 | [customer-statement](../features/customer-statement.md) | Reports page (field bindings): the statement form. Customer Statement (C99). Still open: a fourth form. Accepted, not landed |
 | 2026-12-09 | [trade-confirmation](../features/trade-confirmation.md) | Trade documents (C100). C7, C34, C36: the links on a fill and on its Reversal; a report made by an event is not on the Reports page. Accepted, not landed |
 | 2026-12-14 | [customer-portal-due-diligence.md](customer-portal-due-diligence.md) | Current slice, Routes: the section "Your details" on Profile and the line of the Dashboard. API calls used by the portal: the due diligence read, and one account read on the Dashboard. Due diligence (C101–C107). Accepted, not landed |
+| 2026-12-14 | [customer-portal-due-diligence.md](customer-portal-due-diligence.md) | Landed: the section "Your details" on Profile, the line of the Dashboard and the two reads, C101–C107, as built. No rule changed |

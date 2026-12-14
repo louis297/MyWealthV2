@@ -108,7 +108,7 @@ Each feature gains a tone function beside its label function (`withdrawalStatusT
 | A person: the customers list and page, the advisers list and page, Profile | `Active` | Active | `done` |
 | | `PendingActivation` | PendingActivation | `progress` |
 | | `Disabled` | Disabled | `neutral` |
-| The due diligence record of a Customer: the customers list, the tab Due diligence and the page of a submission ([adviser-portal-due-diligence.md](adviser-portal-due-diligence.md), "Words and tones"; accepted 2026-12-14, not landed) | `None` | No record | `neutral` |
+| The due diligence record of a Customer: the customers list, the tab Due diligence and the page of a submission ([adviser-portal-due-diligence.md](adviser-portal-due-diligence.md), "Words and tones"; accepted 2026-12-14, landed 2026-12-14) | `None` | No record | `neutral` |
 | | `InPreparation` | In preparation | `neutral` |
 | | `Submitted` | Waiting for a decision | `attention` |
 | | `Declined` | Declined | `failed` |

@@ -142,7 +142,7 @@ The card shows the net worth of now at today's rates, and the chart shows funds 
 
 ## Waiting for someone
 
-A panel of the counts of work that waits for a person of the firm. They are the four counts of the nav (three until [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) DD24 added the first line; accepted 2026-12-14, not landed), in the order of the nav ([nav groups](adviser-portal-nav-groups.md), "Groups").
+A panel of the counts of work that waits for a person of the firm. They are the four counts of the nav (three until [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) DD24 added the first line; accepted 2026-12-14, landed 2026-12-14), in the order of the nav ([nav groups](adviser-portal-nav-groups.md), "Groups").
 
 | Line | Words | Count | Link | Who |
 | --- | --- | --- | --- | --- |
@@ -250,7 +250,7 @@ The place of the two figures of D24 is row 3: under By currency and above By cus
 | WF3 | When `folded.complete` is `false` the card adds "Not counted: <currency> (no exchange rate)" or "(exchange rate too old)" for each line that is not `Folded`, by currency code, in the `attention` text colour. When it is `true` the card has no such line. |
 | WF4 | With no currency in the read the card shows 0 in the reporting currency and "No balances.", and By currency shows "No balances." |
 | WF5 | The chart of D107 is in row 1, after the card in the document and before By currency. Its title, range choice, sentence, points, figures table and call are as before. |
-| WF6 | A TenantAdmin sees the panel "Waiting for someone", first in row 1 in the document, with the lines Due diligence (DD24 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md); accepted 2026-12-14, not landed), Custody movements, Transfers and Adjustments in that order. Each line is a link to its page with its words and its count; a count above 0 is on the fill `count`. The title has the sum of the four counts on the fill `count` when it is above 0. |
+| WF6 | A TenantAdmin sees the panel "Waiting for someone", first in row 1 in the document, with the lines Due diligence (DD24 of [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md); accepted 2026-12-14, landed 2026-12-14), Custody movements, Transfers and Adjustments in that order. Each line is a link to its page with its words and its count; a count above 0 is on the fill `count`. The title has the sum of the four counts on the fill `count` when it is above 0. |
 | WF7 | The counts of the panel are those of the nav: with the shell and the Dashboard both drawn, each of the four list calls is sent once. With every count 0 the panel says "Nothing is waiting.", lists the four lines with 0, and the title has no sum. A line whose call failed shows "Not loaded", and the title has no sum. |
 | WF8 | An Adviser sees no panel, and the Dashboard sends none of the four list calls for an Adviser. Row 1 then holds the card and the chart. |
 | WF9 | By currency has the columns Currency, Cash, Holdings, Net, "In <reporting currency>" and "Share of net worth". Every column but Currency is numeric, in its header and its cells. An amount is written with the decimal places of its currency: the row's currency for Cash, Holdings and Net, the reporting currency for the value. There is no Assets column. |
@@ -352,3 +352,4 @@ What changed in this file after it landed. The text of each change is in git.
 | Date | With | Change here |
 | --- | --- | --- |
 | 2026-12-14 | [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) | "Waiting for someone": a line Due diligence, first, and four counts. WF6, WF7, WF8, WF15. Accepted, not landed |
+| 2026-12-14 | [adviser-portal-due-diligence.md](adviser-portal-due-diligence.md) | Landed: the line Due diligence of "Waiting for someone" and the four counts, WF6, WF7, WF8, WF15, as built. No rule changed |

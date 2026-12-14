@@ -28,7 +28,7 @@ This cut writes the roadmap's **Q13** as page rules: a Customer reads their own 
 
 It needs **no server change**: no route, field, permission or BFF prefix. The one read is `GET /users/me/due-diligence`, under `/users`, which the BFF already proxies ([bff-customer-portal.md](../features/bff-customer-portal.md) R20). It stays read only.
 
-**Status is `accepted`** (2026-12-14), not landed. It is the build contract of this cut. The eight points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made.
+**Status is `accepted`** (2026-12-14), **landed 2026-12-14**. It is the build contract of this cut. The eight points of "Points confirmed" were accepted as recommended, and the changes of "Changes to other docs" are made. Where the code and its tests are: the end of this file.
 
 Backend prerequisites (landed):
 
@@ -217,6 +217,15 @@ Accepted 2026-12-14 as recommended. Each point states the choice, written into t
 - **The page gives no notice of what is collected and why.** Principle 3 of the Privacy Act asks the firm for one (due-diligence-records, "Found while writing"). The section shows a Customer what is held; the notice stays the firm's.
 - **The Dashboard does not read the accounts today.** It reads the net worth of the Customer. The line needs one small read more, of one account, to know that there is none; a Customer with an account pays that read and sees nothing new.
 
+### Found while building
+
+- **The section has its own name in the code**, `YourDetailsSection`, and its title is a heading (`role="heading"`), as a screen reader expects of a section of the Profile page.
+- **The Dashboard counts the accounts with a read of its own**, `GET /accounts?page=1&pageSize=1` with no custody mode; the accounts list reads each custody mode with 100 rows and is not on the Dashboard.
+- **The line is drawn inside the page of the net worth.** While the net worth has not answered, the Dashboard shows its loading sentence and no line; the line comes with the cards.
+- **"To change these details, contact your adviser."** is the last line of the tax details too. The tax details test now reads it inside its own card.
+- **No word test of the sources.** C107 is proved on what the section shows, in three states, not on its source: the source names the fields of the read, such as `unverified`.
+- **The browser look**, 2026-12-14: Chromium, the calls answered from fixtures and not by the backend: the Profile page with an approved record and with one in progress, the Dashboard of a Customer with no account, at 1,280 and 400 px, in both themes.
+
 ---
 
 ## Still open
@@ -231,7 +240,7 @@ Accepted 2026-12-14 as recommended. Each point states the choice, written into t
 
 ## Changes to other docs
 
-Made when this file was accepted (2026-12-14). Each doc is changed in place, and each changed row says that it is accepted and not landed. The rows marked "with the code" change when the cut lands.
+Made when this file was accepted (2026-12-14). Each doc is changed in place, and each changed row said that it is accepted and not landed; since the cut landed (2026-12-14) they say that it landed. The rows marked "with the code" changed when the cut landed.
 
 | Doc | Change |
 | --- | --- |
@@ -242,3 +251,12 @@ Made when this file was accepted (2026-12-14). Each doc is changed in place, and
 | [features/due-diligence-records.md](../features/due-diligence-records.md), [features/due-diligence-evidence.md](../features/due-diligence-evidence.md), [features/due-diligence-decision.md](../features/due-diligence-decision.md) | §9: the Customer's page is this file. R43 of the last: the words of the two values are here |
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | KY4 and §9 step 4: accepted, for this portal. §8: Q13 is written as rules. With the code: §3, a Customer reads it on a page |
 | [docs/README.md](../README.md), [function-plan.md](../function-plan.md), [features/README.md](../features/README.md) | "Current work" names this file as open; the roadmap row; §7, the row "KYC / AML"; the paragraph on the roadmap |
+
+---
+
+## Where the code and its tests are
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| "Your details" (C101 to C105, C107) | `src/CustomerPortal/src/features/profile/YourDetailsSection.tsx`, `ProfilePage.tsx`, `profileApi.ts` (`getMyDueDiligence`) | `src/CustomerPortal/src/portal.test.tsx`, "Customer Portal due diligence (customer-portal-due-diligence C101–C107)" |
+| The line of the Dashboard (C106) | `src/CustomerPortal/src/features/dashboard/DetailsLine.tsx`, `DashboardPage.tsx`; `features/accounts/accountsApi.ts` (`getAccountCount`) | the same block, "the line of the Dashboard (C106)" |
