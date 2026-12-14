@@ -171,6 +171,29 @@ export function dueDiligencePath(customerId: string) {
   return `${customerPath(customerId)}/due-diligence`;
 }
 
+/** The tags every write of a record changes: the record, its evidence and submissions, and the Customer's item and
+ * list, which carry the state of the record (and the count of what waits). */
+function recordTags(customerId: string) {
+  return [
+    { type: "DueDiligence" as const, id: customerId },
+    { type: "DueDiligenceEvidence" as const, id: customerId },
+    { type: "DueDiligenceSubmission" as const, id: customerId },
+    { type: "Customer" as const, id: customerId },
+    "Customer" as const,
+  ];
+}
+
+/** The body of the record form, due-diligence-records R22. */
+export type SaveRecordBody = {
+  holderKind: string;
+  parties: { id?: string; role: string; person: { firstName: string | null; middleNames: string | null; familyName: string | null; dateOfBirth: string | null; address: { lines: string[]; country: string | null } | null } }[];
+  relationship: Relationship;
+  rowVersion: string | null;
+};
+
+/** The actions of a record: `submissions` starts a change. */
+export type RecordAction = "submit" | "return" | "discard" | "submissions" | "approve" | "decline";
+
 export const dueDiligenceApi = api.injectEndpoints({
   endpoints: (builder) => ({
     getDueDiligence: builder.query<DueDiligenceRecord, string>({
@@ -198,6 +221,14 @@ export const dueDiligenceApi = api.injectEndpoints({
         `${dueDiligencePath(customerId)}/documents/${documentId}/reads?page=${page}&pageSize=20`,
       providesTags: (_result, _error, args) => [{ type: "DueDiligenceEvidence", id: args.customerId }],
     }),
+    saveDueDiligence: builder.mutation<void, { customerId: string; body: SaveRecordBody }>({
+      query: ({ customerId, body }) => ({ url: dueDiligencePath(customerId), method: "PUT", body }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    recordAction: builder.mutation<unknown, { customerId: string; action: RecordAction; body: Record<string, unknown> }>({
+      query: ({ customerId, action, body }) => ({ url: `${dueDiligencePath(customerId)}/${action}`, method: "POST", body }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
   }),
 });
 
@@ -208,4 +239,6 @@ export const {
   useGetSubmissionQuery,
   useGetRestrictionsQuery,
   useGetDocumentReadsQuery,
+  useSaveDueDiligenceMutation,
+  useRecordActionMutation,
 } = dueDiligenceApi;
