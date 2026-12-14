@@ -7,14 +7,47 @@ import { SelectItem } from "@/components/ui/select";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { useGetAdvisersQuery } from "@/features/advisers/advisersApi";
-import { useGetCustomersQuery } from "@/features/customers/customersApi";
+import { useGetCustomersQuery, type Customer } from "@/features/customers/customersApi";
+import {
+  changeStatus,
+  dueDiligenceFilters,
+  localDay,
+  notApprovedStatuses,
+  recordStatus,
+  restrictedWord,
+} from "@/features/dueDiligence/dueDiligenceLabels";
 import { roles } from "@/features/session/roles";
+import { Button } from "@/components/ui/button";
 import { Pager } from "@/shared/components/Pager";
 import { cn } from "cn";
 import { personStatusTone } from "@/shared/status/personStatus";
 
 function createdDate(value: string) {
   return value.slice(0, 10);
+}
+
+/** The filters of the list kept in the address; "Clear filters" removes them all. */
+const filterKeys = ["search", "enabledOnly", "adviserId", "dueDiligence", "notApproved", "restricted"];
+
+/** adviser-portal-due-diligence "The Customers list": the state of the record, from the Customer item. */
+function DueDiligenceCell({ customer }: { customer: Customer }) {
+  const state = customer.dueDiligence;
+  if (!state) {
+    return null;
+  }
+  const status = recordStatus(state.status);
+  const change = state.change ? changeStatus(state.change) : null;
+  return (
+    <div className="flex flex-col gap-1">
+      <div className="flex flex-wrap gap-1">
+        <StatusBadge status={status.word} tone={status.tone} />
+        {change ? <StatusBadge status={change.word} tone={change.tone} /> : null}
+      </div>
+      {state.status !== "None" && state.since ? (
+        <span className="text-xs text-muted-foreground">since {localDay(state.since)}</span>
+      ) : null}
+    </div>
+  );
 }
 
 export function CustomersListPage() {
@@ -24,6 +57,11 @@ export function CustomersListPage() {
   const search = params.get("search") ?? "";
   const enabledOnly = params.get("enabledOnly") === "true";
   const adviserId = params.get("adviserId") ?? "";
+  const dueDiligenceParam = params.get("dueDiligence") ?? "";
+  const dueDiligence = dueDiligenceFilters.some((item) => item.value === dueDiligenceParam) ? dueDiligenceParam : "";
+  const notApproved = params.get("notApproved") === "true";
+  const restricted = params.get("restricted") === "true";
+  const filtered = filterKeys.some((key) => params.has(key));
   const isTenantAdmin = me?.role === roles.tenantAdmin;
   const [searchInput, setSearchInput] = useState(search);
 
@@ -54,6 +92,9 @@ export function CustomersListPage() {
     search: search || undefined,
     enabledOnly: enabledOnly || undefined,
     adviserId: isTenantAdmin && adviserId ? adviserId : undefined,
+    dueDiligenceSubmissionStatus: dueDiligence || undefined,
+    dueDiligenceStatus: notApproved ? notApprovedStatuses : undefined,
+    restricted: restricted || undefined,
   });
 
   const { data: advisers } = useGetAdvisersQuery(
@@ -82,6 +123,13 @@ export function CustomersListPage() {
     }
     setParams(updated);
   }
+
+  function clearFilters() {
+    setSearchInput("");
+    setParams(new URLSearchParams({ page: "1" }));
+  }
+
+  const items = data?.items ?? [];
 
   return (
     <Page>
@@ -118,6 +166,25 @@ export function CustomersListPage() {
             ))}
           </SelectField>
         ) : null}
+        <SelectField
+          id="customers-due-diligence"
+          label="Due diligence"
+          value={dueDiligence}
+          onChange={(event) => updateParam("dueDiligence", event.target.value || null)}
+        >
+          <SelectItem value="">All</SelectItem>
+          {dueDiligenceFilters.map((item) => (
+            <SelectItem key={item.value} value={item.value}>
+              {item.label}
+            </SelectItem>
+          ))}
+        </SelectField>
+        <CheckField checked={notApproved} onChange={(event) => updateParam("notApproved", event.target.checked ? "true" : null)}>
+          Not approved
+        </CheckField>
+        <CheckField checked={restricted} onChange={(event) => updateParam("restricted", event.target.checked ? "true" : null)}>
+          Restricted
+        </CheckField>
       </FilterBar>
       <Card className="gap-0 py-0">
         <CardContent className="px-0">
@@ -127,12 +194,13 @@ export function CustomersListPage() {
                 <TableHead>Name</TableHead>
                 <TableHead>Email</TableHead>
                 <TableHead>Status</TableHead>
+                <TableHead>Due diligence</TableHead>
                 <TableHead>Adviser</TableHead>
                 <TableHead>Created</TableHead>
               </TableRow>
             </TableHeader>
             <TableBody>
-              {(data?.items ?? []).map((item) => (
+              {items.map((item) => (
                 <TableRow key={item.id}>
                   <TableCell>
                     <Link to={`/customers/${item.id}`} className={recordLinkClass}>
@@ -141,7 +209,13 @@ export function CustomersListPage() {
                   </TableCell>
                   <TableCell>{item.email}</TableCell>
                   <TableCell>
-                    <StatusBadge status={item.status} tone={personStatusTone(item.status)} />
+                    <div className="flex flex-wrap gap-1">
+                      <StatusBadge status={item.status} tone={personStatusTone(item.status)} />
+                      {item.restricted ? <StatusBadge status={restrictedWord.word} tone={restrictedWord.tone} /> : null}
+                    </div>
+                  </TableCell>
+                  <TableCell>
+                    <DueDiligenceCell customer={item} />
                   </TableCell>
                   <TableCell>{adviserName(item.adviserId)}</TableCell>
                   <TableCell>{createdDate(item.created)}</TableCell>
@@ -149,6 +223,14 @@ export function CustomersListPage() {
               ))}
             </TableBody>
           </Table>
+          {data && items.length === 0 && filtered ? (
+            <div className="flex flex-wrap items-center gap-3 px-4 py-3">
+              <p className="text-sm text-muted-foreground">No customer matches these filters.</p>
+              <Button type="button" variant="outline" size="sm" onClick={clearFilters}>
+                Clear filters
+              </Button>
+            </div>
+          ) : null}
         </CardContent>
       </Card>
       <Pager
