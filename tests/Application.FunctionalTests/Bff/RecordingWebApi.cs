@@ -13,8 +13,12 @@ public sealed class RecordingWebApi : IWebApiTransport
 
     public Queue<(HttpStatusCode Status, string Body)> Next { get; } = new();
 
-    public Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
+    /// <summary>Response headers a scripted path answers with, beside its body.</summary>
+    public Dictionary<string, Dictionary<string, string>> ScriptHeaders { get; } = [];
+
+    public async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {
+        var body = request.Content is null ? null : await request.Content.ReadAsByteArrayAsync(cancellationToken);
         Calls.Add(new CapturedCall(
             request.Method,
             request.RequestUri?.AbsolutePath ?? "",
@@ -22,24 +26,31 @@ public sealed class RecordingWebApi : IWebApiTransport
             request.Headers.Contains("Cookie"),
             request.Headers.TryGetValues("Idempotency-Key", out var keys) ? keys.Single() : null,
             request.Headers.Accept.ToString(),
-            request.Content?.Headers.ContentType?.ToString()));
+            request.Content?.Headers.ContentType?.ToString(),
+            body));
 
         var path = request.RequestUri?.AbsolutePath ?? "";
         if (Next.Count > 0)
         {
             var next = Next.Dequeue();
-            return Task.FromResult(Json(next.Status, next.Body));
+            return Json(next.Status, next.Body);
         }
 
         if (Scripts.TryGetValue(path, out var script))
         {
-            return Task.FromResult(new HttpResponseMessage(script.Status)
+            var response = new HttpResponseMessage(script.Status)
             {
                 Content = new StringContent(script.Body, System.Text.Encoding.UTF8, "application/json")
-            });
+            };
+            foreach (var (name, value) in ScriptHeaders.GetValueOrDefault(path) ?? [])
+            {
+                response.Headers.TryAddWithoutValidation(name, value);
+            }
+
+            return response;
         }
 
-        return Task.FromResult(Json(HttpStatusCode.OK, "{}"));
+        return Json(HttpStatusCode.OK, "{}");
     }
 
     private static HttpResponseMessage Json(HttpStatusCode status, string body) =>
@@ -56,4 +67,5 @@ public sealed record CapturedCall(
     bool HasCookie,
     string? IdempotencyKey,
     string Accept,
-    string? ContentType);
+    string? ContentType,
+    byte[]? Body = null);
