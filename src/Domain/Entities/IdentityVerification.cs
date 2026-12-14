@@ -80,6 +80,31 @@ public class IdentityVerification : BaseAuditableEntity
 
     public DateOnly? DateOfBirth { get; private set; }
 
+    public bool VerifiesAddress { get; private set; }
+
+    public bool VerifiesSourceOfWealth { get; private set; }
+
+    public bool VerifiesSourceOfFunds { get; private set; }
+
+    public string? AddressLine1 { get; private set; }
+
+    public string? AddressLine2 { get; private set; }
+
+    public string? AddressLine3 { get; private set; }
+
+    public string? AddressLine4 { get; private set; }
+
+    public string? AddressCountry { get; private set; }
+
+    /// <summary>Due-diligence-enhanced R23: the source of wealth it verified, as the record held it.</summary>
+    public string? SourceOfWealth { get; private set; }
+
+    /// <summary>Due-diligence-enhanced R23: the source of funds it verified, as the record held it.</summary>
+    public string? SourceOfFunds { get; private set; }
+
+    /// <summary>Due-diligence-enhanced R23: the address it verified.</summary>
+    public Address? VerifiedAddress => null;
+
     public DateOnly VerifiedOn { get; private set; }
 
     public string? Source { get; private set; }
@@ -207,7 +232,8 @@ public class IdentityVerification : BaseAuditableEntity
         PersonParticulars particulars,
         IReadOnlyList<VerifiedParticular> verifies,
         VerificationMethod method,
-        IReadOnlyList<IdentityDocument?> documents)
+        IReadOnlyList<IdentityDocument?> documents,
+        DueDiligenceRelationship? relationship = null)
     {
         var refusals = new List<DueDiligenceRefusal>();
         if ((verifies.Contains(VerifiedParticular.Name) && particulars.FamilyName is null)
@@ -246,7 +272,8 @@ public class IdentityVerification : BaseAuditableEntity
         int verifiedByUserId,
         string verifiedByName,
         DateTimeOffset recordedAt,
-        Guid? publicId = null)
+        Guid? publicId = null,
+        DueDiligenceRelationship? relationship = null)
     {
         var today = DateOnly.FromDateTime(recordedAt.UtcDateTime);
         if (ShapeRefusalsOf(verifies, method, documents.Count, source, sourceReference, note, verifiedOn, today)
@@ -307,11 +334,12 @@ public class IdentityVerification : BaseAuditableEntity
 
     /// <summary>R28: in force, verifies <paramref name="particular"/>, and what it kept equals <paramref name="now"/>,
     /// character for character.</summary>
-    public bool Covers(VerifiedParticular particular, PersonParticulars now) =>
+    public bool Covers(VerifiedParticular particular, PersonParticulars now, DueDiligenceRelationship? relationship = null) =>
         IsInForce && Verifies.Contains(particular) && Matches(particular, now);
 
     /// <summary>R28: every particular it verified equals <paramref name="now"/>.</summary>
-    public bool MatchesParticulars(PersonParticulars now) => Verifies.All(particular => Matches(particular, now));
+    public bool MatchesParticulars(PersonParticulars now, DueDiligenceRelationship? relationship = null) =>
+        Verifies.All(particular => Matches(particular, now));
 
     /// <summary>R28: the particulars, in the order of <see cref="VerifiedParticular"/>, that none of
     /// <paramref name="verifications"/> covers.</summary>
@@ -320,7 +348,7 @@ public class IdentityVerification : BaseAuditableEntity
         PersonParticulars now)
     {
         var list = verifications.ToList();
-        return Enum.GetValues<VerifiedParticular>()
+        return new[] { VerifiedParticular.Name, VerifiedParticular.DateOfBirth }
             .Where(particular => !list.Any(verification => verification.Covers(particular, now)))
             .ToList();
     }

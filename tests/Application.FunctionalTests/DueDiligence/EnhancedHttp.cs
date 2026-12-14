@@ -42,6 +42,27 @@ internal static class EnhancedHttp
         ["issueDate"] = "2026-03-03"
     };
 
+    public const string SourcesNote =
+        "The agreement shows a sale to an unrelated buyer. The statement shows the proceeds arriving in the Customer's account.";
+
+    /// <summary>§1.1 step 4: a verification of <paramref name="verifies"/> by the method Other with a note.</summary>
+    public static Dictionary<string, object?> Verification(string[] verifies, params Guid[] documents) => new()
+    {
+        ["verifies"] = verifies,
+        ["method"] = "Other",
+        ["documents"] = documents,
+        ["verifiedOn"] = "2026-12-01",
+        ["note"] = verifies.Any(name => name.StartsWith("Source", StringComparison.Ordinal))
+            ? SourcesNote
+            : "Bill received by email from the Customer."
+    };
+
+    public static Dictionary<string, object?> AddressVerification(params Guid[] documents) =>
+        Verification(["Address"], documents);
+
+    public static Dictionary<string, object?> SourcesVerification(params Guid[] documents) =>
+        Verification(["SourceOfWealth", "SourceOfFunds"], documents);
+
     public static string Level(JsonElement item) => item.GetProperty("level").GetString()!;
 
     public static string[] Names(JsonElement array) =>

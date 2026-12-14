@@ -7,8 +7,8 @@ using Shouldly;
 
 namespace MyWealthV2.Application.UnitTests.DueDiligence;
 
-/// <summary>Due-diligence-evidence R23 to R25, R27: the 400s of §8.2 for a verification and a withdrawal, each at its
-/// field, none with the value sent.</summary>
+/// <summary>Due-diligence-evidence R23 to R25, R27; due-diligence-enhanced R23, R24: the 400s of §8.2 for a
+/// verification and a withdrawal, each at its field, none with the value sent.</summary>
 public class RecordIdentityVerificationValidatorTests
 {
     private static readonly DateTimeOffset Now = new(2026, 12, 16, 1, 33, 0, TimeSpan.Zero);
@@ -34,18 +34,43 @@ public class RecordIdentityVerificationValidatorTests
     [TestCase(null)]
     [TestCase("")]
     [TestCase("Name,Name")]
-    [TestCase("Address")]
-    [TestCase("Name,Address")]
+    [TestCase("address")]
+    [TestCase("Name,Occupation")]
     [TestCase("name")]
     [TestCase("Name,DateOfBirth,Name")]
-    public void VerifiesThatIsEmptyRepeatedReservedOrUnknown_IsRefused_AtVerifies(string? verifies)
+    public void VerifiesThatIsEmptyRepeatedOrUnknown_IsRefused_AtVerifies(string? verifies)
     {
         var body = Body();
         body["verifies"] = verifies is null
             ? null
             : new JsonArray(verifies.Split(',', StringSplitOptions.RemoveEmptyEntries).Select(name => (JsonNode?)name).ToArray());
 
-        Errors(body).ShouldBe([("Verifies", "Verifies must name Name, DateOfBirth or both, without a repeat.")]);
+        Errors(body).ShouldBe([(
+            "Verifies",
+            "Verifies must name one or more of Name, DateOfBirth, Address, SourceOfWealth and SourceOfFunds, without a repeat.")]);
+    }
+
+    [TestCase("Address")]
+    [TestCase("Name,Address")]
+    [TestCase("Name,DateOfBirth,Address,SourceOfWealth,SourceOfFunds")]
+    [TestCase("SourceOfFunds")]
+    public void TheFiveNames_AreValid_WithANoteForASource(string verifies)
+    {
+        var body = Body();
+        body["verifies"] = new JsonArray(verifies.Split(',').Select(name => (JsonNode?)name).ToArray());
+        body["note"] = "The statement shows the proceeds arriving in the Customer's account.";
+
+        Validate(body).IsValid.ShouldBeTrue();
+    }
+
+    [TestCase("SourceOfWealth")]
+    [TestCase("Address,SourceOfFunds")]
+    public void ASourceWithoutANote_IsRefused_AtNote(string verifies)
+    {
+        var body = Body("CertifiedCopy");
+        body["verifies"] = new JsonArray(verifies.Split(',').Select(name => (JsonNode?)name).ToArray());
+
+        Errors(body).ShouldBe([("Note", "Note is required when a source of wealth or of funds is verified.")]);
     }
 
     [TestCase(null)]

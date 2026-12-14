@@ -105,12 +105,13 @@ public class IdentityVerificationTests : TestBase
     }
 
     [Test]
-    public async Task AParticularTheRecordDoesNotHold_OrAddress_Returns400AtVerifies()
+    public async Task AParticularTheRecordDoesNotHold_Returns400AtVerifies()
     {
         var world = await NominatedBankAccounts.NominatedWorld.CreateAsync();
         var token = world.TenantAdmin.AccessToken;
         var body = DueDiligenceHttp.Body();
         DueDiligenceHttp.PersonOf(body)["dateOfBirth"] = null;
+        DueDiligenceHttp.PersonOf(body)["address"] = null;
         var party = await RecordAsync(token, world.Customer.PublicId, body);
         var birth = ElectronicCheck();
         birth["verifies"] = new[] { "DateOfBirth" };

@@ -76,4 +76,112 @@ public class EnhancedEvidenceTests : TestBase
 
         Documents(await GetEvidenceAsync(south.TenantAdmin.AccessToken, south.Customer.PublicId)).ShouldBeEmpty();
     }
+
+    [Test]
+    public async Task AVerificationOfTheAddress_KeepsTheAddress_AndMatchesUntilALineChanges()
+    {
+        var (world, party) = await RecordedWorldAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        var bill = await AddDocumentAsync(token, customer, party, EnhancedHttp.Supporting("UtilityDocument"));
+
+        var id = await AddVerificationAsync(token, customer, party, EnhancedHttp.AddressVerification(bill));
+
+        var verification = VerificationOf(await GetEvidenceAsync(token, customer), id);
+        EnhancedHttp.Names(verification.GetProperty("verifies")).ShouldBe(["Address"]);
+        var verified = verification.GetProperty("verified");
+        var address = verified.GetProperty("address");
+        EnhancedHttp.Names(address.GetProperty("lines")).ShouldBe([DueDiligenceHttp.AddressLine, "Kelburn", "Wellington 6012"]);
+        address.GetProperty("country").GetString().ShouldBe("NZ");
+        address.GetProperty("countryName").GetString().ShouldBe("New Zealand");
+        verified.GetProperty("familyName").ValueKind.ShouldBe(JsonValueKind.Null);
+        verified.GetProperty("sourceOfWealth").ValueKind.ShouldBe(JsonValueKind.Null);
+        verified.GetProperty("sourceOfFunds").ValueKind.ShouldBe(JsonValueKind.Null);
+        verification.GetProperty("matchesParticulars").GetBoolean().ShouldBeTrue();
+
+        var moved = DueDiligenceHttp.Body();
+        DueDiligenceHttp.AddressOf(moved)["lines"] = new List<object?> { "14 Kowhai Example Street", "Kelburn", "Wellington 6012" };
+        await DueDiligenceHttp.SaveAsync(token, customer, moved);
+
+        VerificationOf(await GetEvidenceAsync(token, customer), id).GetProperty("matchesParticulars").GetBoolean().ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task AVerificationOfBothSources_KeepsTheTextsAndTheNote_AndMatchesUntilOneCharacterChanges()
+    {
+        var (world, party) = await RecordedWorldAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        await DueDiligenceHttp.SaveAsync(token, customer, EnhancedHttp.Body());
+        var agreement = await AddDocumentAsync(token, customer, party, EnhancedHttp.Supporting("SaleAgreement"));
+        var statement = await AddDocumentAsync(token, customer, party, new Dictionary<string, object?>
+        {
+            ["type"] = "BankDocument", ["description"] = "Statement of April 2026", ["issuingCountry"] = "AU"
+        });
+
+        var id = await AddVerificationAsync(token, customer, party, EnhancedHttp.SourcesVerification(agreement, statement));
+
+        var verification = VerificationOf(await GetEvidenceAsync(world.TenantAdmin.AccessToken, customer), id);
+        EnhancedHttp.Names(verification.GetProperty("verifies")).ShouldBe(["SourceOfWealth", "SourceOfFunds"]);
+        verification.GetProperty("verified").GetProperty("sourceOfWealth").GetString().ShouldBe(EnhancedHttp.SourceOfWealth);
+        verification.GetProperty("verified").GetProperty("sourceOfFunds").GetString().ShouldBe(DueDiligenceHttp.SourceOfFunds);
+        verification.GetProperty("verified").GetProperty("address").ValueKind.ShouldBe(JsonValueKind.Null);
+        verification.GetProperty("note").GetString().ShouldBe(EnhancedHttp.SourcesNote);
+        verification.GetProperty("documents").GetArrayLength().ShouldBe(2);
+        verification.GetProperty("matchesParticulars").GetBoolean().ShouldBeTrue();
+
+        var comma = EnhancedHttp.Body();
+        DueDiligenceHttp.RelationshipOf(comma)["sourceOfWealth"] = EnhancedHttp.SourceOfWealth + ",";
+        await DueDiligenceHttp.SaveAsync(token, customer, comma);
+
+        VerificationOf(await GetEvidenceAsync(token, customer), id).GetProperty("matchesParticulars").GetBoolean().ShouldBeFalse();
+    }
+
+    [Test]
+    public async Task ASourceWithoutANote_Returns400AtNote_AndASourceTheRecordDoesNotHold_Returns400AtVerifies()
+    {
+        var (world, party) = await RecordedWorldAsync();
+        var token = world.AdviserToken.AccessToken;
+        var customer = world.Customer.PublicId;
+        var agreement = await AddDocumentAsync(token, customer, party, EnhancedHttp.Supporting("SaleAgreement"));
+        var noNote = EnhancedHttp.Verification(["SourceOfFunds"], agreement);
+        noNote["method"] = "InPerson";
+        noNote["note"] = null;
+
+        (await ErrorKeysAsync(await PostVerificationAsync(token, customer, party, noNote))).ShouldBe(["Note"]);
+        (await ErrorKeysAsync(await PostVerificationAsync(token, customer, party, EnhancedHttp.Verification(["SourceOfWealth"], agreement))))
+            .ShouldBe(["Verifies"]);
+
+        Verifications(await GetEvidenceAsync(token, customer)).ShouldBeEmpty();
+    }
+
+    [Test]
+    public async Task AVerificationOfTheAddress_IsRefusedWhileTheRecordIsSubmitted()
+    {
+        var (world, party, _) = await DecisionHttp.ReadyWorldAsync();
+        var token = world.AdviserToken.AccessToken;
+        var bill = await AddDocumentAsync(token, world.Customer.PublicId, party, EnhancedHttp.Supporting("UtilityDocument"));
+        await DecisionHttp.SubmitAsync(token, world.Customer.PublicId);
+
+        (await ErrorKeysAsync(await PostVerificationAsync(token, world.Customer.PublicId, party, EnhancedHttp.AddressVerification(bill))))
+            .ShouldBe(["Status"]);
+    }
+
+    [Test]
+    public async Task AVerificationOfTheAddress_OfTheOtherTenantsCustomer_Returns404()
+    {
+        var (world, _) = await RecordedWorldAsync();
+        var (south, southParty) = await RecordedWorldAsync("South Advisory", "south-advisory");
+        var bill = await AddDocumentAsync(south.AdviserToken.AccessToken, south.Customer.PublicId, southParty, EnhancedHttp.Supporting("UtilityDocument"));
+        var body = EnhancedHttp.AddressVerification(bill);
+        body["rowVersion"] = DueDiligenceHttp.RowVersionOf(await DueDiligenceHttp.GetAsync(south.TenantAdmin.AccessToken, south.Customer.PublicId));
+
+        (await PostVerificationAsync(world.TenantAdmin.AccessToken, south.Customer.PublicId, southParty, body)).StatusCode
+            .ShouldBe(HttpStatusCode.NotFound);
+
+        Verifications(await GetEvidenceAsync(south.TenantAdmin.AccessToken, south.Customer.PublicId)).ShouldBeEmpty();
+    }
+
+    private static JsonElement VerificationOf(JsonElement evidence, Guid id) =>
+        Verifications(evidence).Single(verification => verification.GetProperty("id").GetGuid() == id);
 }
