@@ -444,12 +444,13 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
 
   const shell = [{ path: "*", element: <ShellLayout /> }];
 
-  /** Answers the three list calls of the shell with a total count each. */
-  function serve(counts: { transfers: number; movements: number; adjustments: number }) {
+  /** Answers the four list calls of the shell with a total count each (adviser-portal-due-diligence DD24). */
+  function serve(counts: { transfers: number; movements: number; adjustments: number; customers?: number }) {
     const totals: Record<string, number> = {
       "/api/in-kind-transfers": counts.transfers,
       "/api/custody-movements": counts.movements,
       "/api/adjustment-requests": counts.adjustments,
+      "/api/users/customers": counts.customers ?? 0,
     };
     return (request: Request) => {
       const total = totals[new URL(request.url).pathname];
@@ -481,11 +482,23 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     fireEvent.click(groupLabel(/^Custody/)!);
     expect(countIn(groupLabel("Custody"))).toBeNull();
 
-    // The same three calls and no other.
+    // The same four calls and no other.
     expect(requestsTo(requests, "GET", "/in-kind-transfers")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/custody-movements")).toHaveLength(1);
     expect(requestsTo(requests, "GET", "/adjustment-requests")).toHaveLength(1);
-    expect(requests).toHaveLength(3);
+    expect(requestsTo(requests, "GET", "/users/customers")).toHaveLength(1);
+    expect(requests).toHaveLength(4);
+  });
+
+  it("shows a TenantAdmin the records waiting for a decision on Customers, and on its folded group (DD24)", async () => {
+    const { requests } = renderFees(feeUser(), shell, "/reports", serve({ transfers: 0, movements: 0, adjustments: 0, customers: 5 }));
+
+    await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Customers/ }))).toBe("5"));
+    const params = new URL(requestsTo(requests, "GET", "/users/customers")[0].url).searchParams;
+    expect(params.get("dueDiligenceSubmissionStatus")).toBe("Submitted");
+    expect(params.get("pageSize")).toBe("1");
+    fireEvent.click(groupLabel("Customers and accounts")!);
+    expect(countIn(groupLabel(/^Customers and accounts/))).toBe("5");
   });
 
   it("shows the sum on a group that is kept as folded (NG7)", async () => {
@@ -500,7 +513,7 @@ describe("ShellLayout nav counts (adviser-portal-nav-groups NG7)", () => {
     const { requests } = renderFees(feeUser(), shell, "/reports", serve({ transfers: 0, movements: 0, adjustments: 6 }));
 
     await waitFor(() => expect(countIn(screen.getByRole("link", { name: /^Adjustments/ }))).toBe("6"));
-    await waitFor(() => expect(requests).toHaveLength(3));
+    await waitFor(() => expect(requests).toHaveLength(4));
     expect(groupLabel("Custody")).toHaveAttribute("aria-expanded", "false");
     expect(countIn(groupLabel("Custody"))).toBeNull();
   });
