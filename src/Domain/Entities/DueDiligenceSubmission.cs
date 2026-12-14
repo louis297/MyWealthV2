@@ -153,6 +153,16 @@ public class DueDiligenceSubmission : BaseAuditableEntity
 
     public bool? ShownHighRiskRating { get; private set; }
 
+    /// <summary>Due-diligence-screening R39: whether the record was screened at the decision; null for a decision from
+    /// before that slice.</summary>
+    public bool? ShownScreened { get; private set; }
+
+    /// <summary>Due-diligence-screening R39: a match as a politically exposed person at the decision.</summary>
+    public bool? ShownPoliticallyExposedPersonMatch { get; private set; }
+
+    /// <summary>Due-diligence-screening R39: a match on a sanctions list at the decision.</summary>
+    public bool? ShownSanctionsMatch { get; private set; }
+
     /// <summary>Due-diligence-enhanced R29: the indicators the decision kept, in their order, or null.</summary>
     public IReadOnlyList<DueDiligenceIndicator>? ShownIndicators =>
         ShownAddressOverseas is { } address && ShownTaxResidencyOverseas is { } residency && ShownHighRiskRating is { } rating
@@ -273,9 +283,10 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         string reason,
         string? note,
         DueDiligenceActor adviser,
-        IReadOnlyCollection<DueDiligenceIndicator>? shown)
+        IReadOnlyCollection<DueDiligenceIndicator>? shown,
+        ApprovalScreening? screening)
     {
-        Decide(DueDiligenceSubmissionStatus.Approved, by, at, note, adviser, shown);
+        Decide(DueDiligenceSubmissionStatus.Approved, by, at, note, adviser, shown, screening);
         Level = level;
         RiskRatingName = rating.Name;
         RiskRatingBand = rating.Band;
@@ -287,8 +298,9 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         DateTimeOffset at,
         string note,
         DueDiligenceActor adviser,
-        IReadOnlyCollection<DueDiligenceIndicator>? shown) =>
-        Decide(DueDiligenceSubmissionStatus.Declined, by, at, note, adviser, shown);
+        IReadOnlyCollection<DueDiligenceIndicator>? shown,
+        ApprovalScreening? screening) =>
+        Decide(DueDiligenceSubmissionStatus.Declined, by, at, note, adviser, shown, screening);
 
     /// <summary>R12: discarded with who and when; what it held is cleared.</summary>
     internal void Discard(DueDiligenceActor by, DateTimeOffset at, IEnumerable<DueDiligenceParty> parties)
@@ -311,9 +323,13 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         DateTimeOffset at,
         string? note,
         DueDiligenceActor adviser,
-        IReadOnlyCollection<DueDiligenceIndicator>? shown)
+        IReadOnlyCollection<DueDiligenceIndicator>? shown,
+        ApprovalScreening? screening)
     {
         Status = outcome;
+        ShownScreened = screening?.Screened;
+        ShownPoliticallyExposedPersonMatch = screening?.PoliticallyExposedPersonMatch;
+        ShownSanctionsMatch = screening?.SanctionsMatch;
         ShownAddressOverseas = shown?.Contains(DueDiligenceIndicator.AddressOverseas);
         ShownTaxResidencyOverseas = shown?.Contains(DueDiligenceIndicator.TaxResidencyOverseas);
         ShownHighRiskRating = shown?.Contains(DueDiligenceIndicator.HighRiskRating);

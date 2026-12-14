@@ -168,6 +168,12 @@ internal static class RichSeedDueDiligenceChecks
                 JOIN [Users] AS [u] ON [u].[Id] = [r].[CustomerId] WHERE [u].[Email] LIKE N'rich-customer-%';
             DECLARE @parties TABLE ([Id] int);
             INSERT INTO @parties SELECT [Id] FROM [DueDiligenceParties] WHERE [RecordId] IN (SELECT [Id] FROM @records);
+            DELETE FROM [DueDiligenceScreeningHitActions]
+                WHERE [HitId] IN (SELECT [Id] FROM [DueDiligenceScreeningHits] WHERE [RecordId] IN (SELECT [Id] FROM @records));
+            DELETE FROM [DueDiligenceScreeningResults]
+                WHERE [HitId] IN (SELECT [Id] FROM [DueDiligenceScreeningHits] WHERE [RecordId] IN (SELECT [Id] FROM @records));
+            DELETE FROM [DueDiligenceScreeningHits] WHERE [RecordId] IN (SELECT [Id] FROM @records);
+            DELETE FROM [DueDiligenceScreenings] WHERE [RecordId] IN (SELECT [Id] FROM @records);
             DELETE FROM [DueDiligenceSubmissionVerifications]
                 WHERE [SubmissionId] IN (SELECT [Id] FROM [DueDiligenceSubmissions] WHERE [RecordId] IN (SELECT [Id] FROM @records));
             DELETE FROM [DueDiligenceVerificationDocuments]

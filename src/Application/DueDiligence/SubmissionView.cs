@@ -86,12 +86,15 @@ internal sealed class SubmissionView
                 level,
                 submission.DecisionNote,
                 submission.RiskRating is { } rating ? new DueDiligenceRiskRatingDto(rating.Name, rating.Band.ToString()) : null,
-                submission.RiskRatingReason) { Indicators = indicators };
+                submission.RiskRatingReason) { Indicators = indicators, Screened = submission.ShownScreened };
         }
 
         return submission.Status == DueDiligenceSubmissionStatus.Declined
-            ? new DueDiligenceDeclineDto(outcome, by, at, adviser, level, submission.DecisionNote) { Indicators = indicators }
-            : new DueDiligenceDecisionDto(outcome, by, at, adviser, level) { Indicators = indicators };
+            ? new DueDiligenceDeclineDto(outcome, by, at, adviser, level, submission.DecisionNote)
+            {
+                Indicators = indicators, Screened = submission.ShownScreened
+            }
+            : new DueDiligenceDecisionDto(outcome, by, at, adviser, level) { Indicators = indicators, Screened = submission.ShownScreened };
     }
 
     public DueDiligencePersonRefDto? SubmittedBy(DueDiligenceSubmission submission) =>

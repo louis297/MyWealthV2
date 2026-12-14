@@ -2,6 +2,7 @@ using System.Text.Json.Serialization;
 using FluentValidation.Results;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Entities;
 using MyWealthV2.Domain.Enums;
 using ForbiddenAccessException = MyWealthV2.Application.Common.Exceptions.ForbiddenAccessException;
@@ -124,6 +125,11 @@ public class ApproveDueDiligenceCommandHandler(IApplicationDbContext db, ICurren
         var caller = DueDiligenceActions.Caller(currentUser);
         var adviser = await DueDiligenceActions.AdviserAsync(db, customer, cancellationToken);
         var shown = await DueDiligenceIndicators.LoadAsync(db, customer.Id, record, cancellationToken);
+
+        // Due-diligence-screening R33, R34, R40: worked out here, refused by the record after the status and the
+        // four-eyes rule.
+        var screening = await ScreeningReader.LoadAsync(db, record, cancellationToken);
+        var held = screening.HasHitToDecide || (tenant.ScreeningApprovalWaits && !screening.Covered);
         DueDiligenceActions.Act(() => record.Approve(
             caller,
             timeProvider.GetUtcNow(),
@@ -132,7 +138,8 @@ public class ApproveDueDiligenceCommandHandler(IApplicationDbContext db, ICurren
             request.RiskRatingReason,
             request.Note,
             adviser,
-            shown));
+            shown,
+            ScreeningDecision.Of(screening, held)));
         await DueDiligenceActions.SaveAsync(db, record, cancellationToken);
     }
 
@@ -150,7 +157,19 @@ public class DeclineDueDiligenceCommandHandler(IApplicationDbContext db, ICurren
         var caller = DueDiligenceActions.Caller(currentUser);
         var adviser = await DueDiligenceActions.AdviserAsync(db, customer, cancellationToken);
         var shown = await DueDiligenceIndicators.LoadAsync(db, customer.Id, record, cancellationToken);
-        DueDiligenceActions.Act(() => record.Decline(caller, timeProvider.GetUtcNow(), request.Note, adviser, shown));
+        var screening = await ScreeningReader.LoadAsync(db, record, cancellationToken);
+        DueDiligenceActions.Act(() => record.Decline(
+            caller, timeProvider.GetUtcNow(), request.Note, adviser, shown, ScreeningDecision.Of(screening, held: false)));
         await DueDiligenceActions.SaveAsync(db, record, cancellationToken);
     }
+}
+
+/// <summary>Due-diligence-screening R39: what a decision keeps of the screening.</summary>
+internal static class ScreeningDecision
+{
+    public static ApprovalScreening Of(RecordScreening screening, bool held) => new(
+        screening.Screened,
+        held,
+        screening.Matches.Contains(ScreeningHitKind.PoliticallyExposedPerson),
+        screening.Matches.Contains(ScreeningHitKind.Sanctions));
 }

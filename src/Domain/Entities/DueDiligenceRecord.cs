@@ -257,7 +257,8 @@ public class DueDiligenceRecord : BaseAuditableEntity
         string? reason,
         string? note,
         DueDiligenceActor adviser,
-        IReadOnlyCollection<DueDiligenceIndicator>? shown = null)
+        IReadOnlyCollection<DueDiligenceIndicator>? shown = null,
+        ApprovalScreening? screening = null)
     {
         var submission = Expect(DueDiligenceSubmissionStatus.Submitted, "approved");
         EnsureFourEyes(submission, by);
@@ -279,7 +280,15 @@ public class DueDiligenceRecord : BaseAuditableEntity
 
         var cleanReason = Text(reason, ReasonMaxLength) ?? throw new DomainException(RiskRatingReasonMessage);
         var cleanNote = note is null ? null : Text(note, NoteMaxLength) ?? throw new DomainException(OptionalNoteMessage);
-        submission.Approve(by, at, level, rating, cleanReason, cleanNote, adviser, shown);
+
+        // Due-diligence-screening R33, R34, R40: the screening is the last thing an approval is refused for. A caller
+        // from before that slice gives no screening, holds nothing and keeps none.
+        if (screening is { Held: true })
+        {
+            throw new ScreeningHoldException();
+        }
+
+        submission.Approve(by, at, level, rating, cleanReason, cleanNote, adviser, shown, screening);
         Refresh(at);
     }
 
@@ -290,11 +299,15 @@ public class DueDiligenceRecord : BaseAuditableEntity
         DateTimeOffset at,
         string? note,
         DueDiligenceActor adviser,
-        IReadOnlyCollection<DueDiligenceIndicator>? shown = null)
+        IReadOnlyCollection<DueDiligenceIndicator>? shown = null,
+        ApprovalScreening? screening = null)
     {
         var submission = Expect(DueDiligenceSubmissionStatus.Submitted, "declined");
         EnsureFourEyes(submission, by);
-        submission.Decline(by, at, Text(note, NoteMaxLength) ?? throw new DomainException(NoteMessage), adviser, shown);
+
+        // Due-diligence-screening R34: a decline is never held; it keeps what the screening was.
+        submission.Decline(
+            by, at, Text(note, NoteMaxLength) ?? throw new DomainException(NoteMessage), adviser, shown, screening);
         Refresh(at);
     }
 

@@ -62,6 +62,11 @@ internal static class DueDiligenceActions
         {
             throw StatusRefused(exception.Message);
         }
+        catch (ScreeningHoldException)
+        {
+            // Due-diligence-screening R33, R34.
+            throw new DueDiligenceNotScreenedException();
+        }
     }
 
     /// <summary>R20: the Adviser of the Customer at the decision, with the name as it is now.</summary>

@@ -478,10 +478,14 @@ public static class RichSeedDueDiligence
             return;
         }
 
+        // Due-diligence-screening §9.1: no worker answers during a seed, so the demo TenantAdmin records an own search of
+        // the Customer party before each approval.
+        var item = await actor.SendAsync(tenantAdmin, new GetCustomerDueDiligenceQuery(customerId), cancellationToken);
+        await OwnSearchAsync(services, tenantAdmin, customerId, item.Parties[0].Id, rowVersion, [], cancellationToken);
         await actor.SendAsync(tenantAdmin, new ApproveDueDiligenceCommand
         {
             CustomerId = customerId,
-            Level = (await actor.SendAsync(tenantAdmin, new GetCustomerDueDiligenceQuery(customerId), cancellationToken)).Level,
+            Level = item.Level,
             RiskRating = rating,
             RiskRatingReason = rating switch
             {
@@ -489,6 +493,32 @@ public static class RichSeedDueDiligence
                 "Medium" => "Self-employed; deposits vary from month to month.",
                 _ => "New Zealand resident, salary earner, deposits as expected for the stated purpose."
             },
+            RowVersion = rowVersion
+        }, cancellationToken);
+    }
+
+    /// <summary>Due-diligence-screening §9.1: the text of every own search the seed records.</summary>
+    public const string OwnSearchText = "Sample data: an invented search of invented lists.";
+
+    /// <summary>Due-diligence-screening §9.1: <paramref name="person"/> records an own search of the party, with
+    /// <paramref name="hits"/> found.</summary>
+    private static async Task OwnSearchAsync(
+        IServiceProvider services,
+        Guid person,
+        Guid customerId,
+        Guid partyId,
+        string? rowVersion,
+        List<OwnSearchHitBody?> hits,
+        CancellationToken cancellationToken)
+    {
+        var today = DateOnly.FromDateTime(services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime);
+        await services.GetRequiredService<IRichSeedActor>().SendAsync(person, new RecordOwnSearchCommand
+        {
+            CustomerId = customerId,
+            PartyId = partyId,
+            Searched = OwnSearchText,
+            SearchedOn = today.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture),
+            Hits = hits,
             RowVersion = rowVersion
         }, cancellationToken);
     }
