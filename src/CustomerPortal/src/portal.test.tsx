@@ -3710,5 +3710,52 @@ describe("Customer Portal due diligence (customer-portal-due-diligence C101–C1
       cleanup();
     }
   });
+
+  describe("the line of the Dashboard (C106)", () => {
+    const line = "Your firm is still setting up your details. See what it holds on your Profile.";
+
+    function accountsCalls(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
+      return urls(fetchMock).filter((url) => /\/accounts\?/.test(url));
+    }
+
+    it("shows a Customer with no account and a record in progress the line with a link to the Profile", async () => {
+      const { fetchMock } = renderAt("/dashboard", me, [], "External", { accounts: [], dueDiligence: myNoRecord });
+
+      const shown = await screen.findByText(/^Your firm is still setting up your details\./);
+      expect(shown.closest("p")).toHaveTextContent(line);
+      expect(within(shown.closest("p")!).getByRole("link", { name: "Profile" })).toHaveAttribute("href", "/profile");
+      const accounts = accountsCalls(fetchMock).map((url) => new URL(url, "http://localhost").searchParams);
+      expect(accounts.some((params) => params.get("page") === "1" && params.get("pageSize") === "1" && !params.has("custodyMode"))).toBe(true);
+      expect(urls(fetchMock).filter((url) => url.endsWith("/users/me/due-diligence"))).toHaveLength(1);
+    });
+
+    it("shows no line once the record is approved", async () => {
+      const { fetchMock } = renderAt("/dashboard", me, [], "External", { accounts: [], dueDiligence: mine() });
+
+      await screen.findByRole("heading", { name: "Dashboard" });
+      await waitFor(() => expect(urls(fetchMock).filter((url) => url.endsWith("/users/me/due-diligence"))).toHaveLength(1));
+      expect(screen.queryByText(/^Your firm is still setting up your details/)).not.toBeInTheDocument();
+    });
+
+    it("sends no due diligence read and shows no line for a Customer with an account", async () => {
+      const { fetchMock } = renderAt("/dashboard", me, [], "External", { dueDiligence: myNoRecord });
+
+      await screen.findByRole("heading", { name: "Dashboard" });
+      await waitFor(() => expect(accountsCalls(fetchMock).length).toBeGreaterThan(0));
+      expect(urls(fetchMock).filter((url) => url.endsWith("/users/me/due-diligence"))).toHaveLength(0);
+      expect(screen.queryByText(/^Your firm is still setting up your details/)).not.toBeInTheDocument();
+    });
+
+    it("shows no line when the read fails", async () => {
+      const { fetchMock } = renderAt("/dashboard", me, [], "External", {
+        accounts: [],
+        dueDiligence: () => new Response("", { status: 500 }),
+      });
+
+      await screen.findByRole("heading", { name: "Dashboard" });
+      await waitFor(() => expect(urls(fetchMock).filter((url) => url.endsWith("/users/me/due-diligence"))).toHaveLength(1));
+      expect(screen.queryByText(/^Your firm is still setting up your details/)).not.toBeInTheDocument();
+    });
+  });
 });
 
