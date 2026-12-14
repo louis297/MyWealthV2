@@ -23,6 +23,9 @@ public sealed record DueDiligenceDto(
 
     /// <summary>Due-diligence-enhanced R6, R34: the enhanced part of the current submission, or <c>null</c>.</summary>
     public DueDiligenceEnhancedDto? Enhanced { get; init; }
+
+    /// <summary>Due-diligence-enhanced R13, R15, R34: the indicators the caller reads.</summary>
+    public IReadOnlyList<string> Indicators { get; init; } = [];
 }
 
 /// <summary>Due-diligence-enhanced R6: the enhanced part of a submission.</summary>
