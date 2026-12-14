@@ -126,7 +126,8 @@ describe("the form of the record (adviser-portal-due-diligence DD13, DD14)", () 
 
     await screen.findByLabelText("First name");
     await openSelect("Country");
-    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["Australia", "New Zealand"]);
+    // "None" first, so that a country chosen can be cleared: an address with no line and no country is null.
+    expect(screen.getAllByRole("option").map((option) => option.textContent)).toEqual(["None", "Australia", "New Zealand"]);
     fireEvent.keyDown(document.activeElement ?? document.body, { key: "Escape" });
     await chooseOption("Country", "Australia");
     fireEvent.change(screen.getByLabelText("Address line 1"), { target: { value: "1 George Street" } });

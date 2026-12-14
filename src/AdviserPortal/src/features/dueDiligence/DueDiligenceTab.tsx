@@ -1,21 +1,33 @@
-import { useState } from "react";
-import { Link, useParams } from "react-router";
+import { useState, type ReactNode } from "react";
+import { Link, useNavigate, useParams } from "react-router";
 import { useAppSelector } from "@/app/hooks";
-import { Muted, recordLinkClass, Section, StatusBadge } from "@/components/portal";
+import { ConflictNotice, Messages, Muted, recordLinkClass, Section, StatusBadge } from "@/components/portal";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import {
   useGetDueDiligenceQuery,
   useGetEvidenceQuery,
   useGetSubmissionsQuery,
+  useRecordActionMutation,
   type DueDiligenceRecord,
+  type RecordAction,
+  type Submission,
   type Evidence,
   type IdentityDocument,
 } from "@/features/dueDiligence/dueDiligenceApi";
-import { changeStatus, documentTypeLabel, recordStatus, riskRatingLabel } from "@/features/dueDiligence/dueDiligenceLabels";
+import {
+  changeStatus,
+  documentTypeLabel,
+  missingLabel,
+  recordStatus,
+  riskRatingLabel,
+  unverifiedLabel,
+} from "@/features/dueDiligence/dueDiligenceLabels";
 import {
   AttentionText,
   documentRoute,
+  dueDiligenceRoute,
   Line,
   ParticularsBlock,
   RelationshipBlock,
@@ -23,9 +35,13 @@ import {
   submissionRoute,
   VerificationsTable,
 } from "@/features/dueDiligence/dueDiligenceParts";
+import { isConflict, problemsOf } from "@/features/dueDiligence/problems";
+import { TextDialog } from "@/features/dueDiligence/TextDialog";
 import { roles } from "@/features/session/roles";
+import { problemCode } from "@/shared/api/problem";
 import { Pager } from "@/shared/components/Pager";
 import { formatInstant } from "@/shared/time/instant";
+import { cn } from "cn";
 
 /** DB5: the reads of the tab are read again each time the tab is opened. */
 const fresh = { refetchOnMountOrArgChange: true } as const;
@@ -42,6 +58,7 @@ export function CustomerDueDiligenceTab() {
   const record = useGetDueDiligenceQuery(id, { skip: !id, ...fresh });
   const evidence = useGetEvidenceQuery(id, { skip: !id, ...fresh });
   const submissions = useGetSubmissionsQuery({ customerId: id, page: submissionsPage }, { skip: !id, ...fresh });
+  const actions = useRecordActions(id, record.refetch);
 
   if (record.isError || evidence.isError) {
     return <Muted>The due diligence record could not be read.</Muted>;
@@ -54,7 +71,13 @@ export function CustomerDueDiligenceTab() {
   const hasRecord = data.status !== "None";
   return (
     <div className="flex flex-col gap-6">
-      <StatusCard customerId={id} record={data} />
+      {actions.conflict ? <ConflictNotice /> : null}
+      <Messages messages={actions.messages} />
+      <StatusCard
+        customerId={id}
+        record={data}
+        actions={<RecordActions customerId={id} record={data} submissions={submissions.data?.items ?? []} actions={actions} />}
+      />
       <Particulars customerId={id} record={data} evidence={evidence.data} />
       <EvidenceSection customerId={id} record={data} evidence={evidence.data} />
       {hasRecord && submissions.data ? (
@@ -113,8 +136,156 @@ export function CustomerDueDiligenceTab() {
   );
 }
 
+type Actions = ReturnType<typeof useRecordActions>;
+
+/**
+ * adviser-portal-due-diligence "Actions" and "Refusals of an action": each action sends the row version of the record
+ * read; a stale one shows the conflict notice and reads the record again, `due_diligence_not_ready` reads it again,
+ * and another refusal shows the server's sentence. Nothing is sent a second time.
+ */
+function useRecordActions(customerId: string, refetch: () => unknown) {
+  const [send, state] = useRecordActionMutation();
+  const [conflict, setConflict] = useState(false);
+  const [messages, setMessages] = useState<string[]>([]);
+
+  async function run(action: RecordAction, body: Record<string, unknown>) {
+    setConflict(false);
+    setMessages([]);
+    try {
+      await send({ customerId, action, body }).unwrap();
+      return true;
+    } catch (error: unknown) {
+      if (isConflict(error)) {
+        setConflict(true);
+        void refetch();
+      } else if (problemCode(error) === "due_diligence_not_ready") {
+        void refetch();
+      } else {
+        setMessages(problemsOf(error).general);
+      }
+      return false;
+    }
+  }
+
+  return { run, busy: state.isLoading, conflict, messages };
+}
+
+/** The row of buttons of the status card, by the status of the current submission. */
+function RecordActions({
+  customerId,
+  record,
+  submissions,
+  actions,
+}: {
+  customerId: string;
+  record: DueDiligenceRecord;
+  submissions: Submission[];
+  actions: Actions;
+}) {
+  const navigate = useNavigate();
+  const [returning, setReturning] = useState(false);
+  const current = record.submission;
+  const status = current?.status ?? "None";
+  const rowVersion = record.rowVersion;
+  const earlierDecided =
+    current !== null &&
+    submissions.some((item) => item.number < current.number && (item.status === "Approved" || item.status === "Declined"));
+
+  async function submit() {
+    if (window.confirm("Submit this record for a decision? It cannot be changed while it waits.")) {
+      await actions.run("submit", { rowVersion });
+    }
+  }
+
+  async function discard() {
+    if (window.confirm("What was entered in this change is not kept.")) {
+      await actions.run("discard", { rowVersion });
+    }
+  }
+
+  async function startChange() {
+    const sentence =
+      status === "Approved"
+        ? "This starts a new submission with a copy of this one. The approved record stands until the change is approved."
+        : "This starts a new submission with a copy of this one.";
+    if (window.confirm(sentence) && (await actions.run("submissions", { rowVersion }))) {
+      void navigate(dueDiligenceRoute(customerId, "/edit"));
+    }
+  }
+
+  async function returnToPreparation(note: string) {
+    if (await actions.run("return", { note, rowVersion })) {
+      setReturning(false);
+    }
+  }
+
+  return (
+    <div className="flex flex-wrap items-center gap-2">
+      {status === "None" || status === "InPreparation" ? (
+        <Link to={dueDiligenceRoute(customerId, "/edit")} className={cn(buttonVariants({ variant: "outline", size: "sm" }))}>
+          Edit
+        </Link>
+      ) : null}
+      {status === "InPreparation" ? (
+        <Button type="button" size="sm" disabled={!record.ready || actions.busy} onClick={() => void submit()}>
+          Submit for a decision
+        </Button>
+      ) : null}
+      {status === "InPreparation" && earlierDecided ? (
+        <Button type="button" variant="outline" size="sm" disabled={actions.busy} onClick={() => void discard()}>
+          Discard this change
+        </Button>
+      ) : null}
+      {status === "Submitted" ? (
+        <Button type="button" variant="outline" size="sm" disabled={actions.busy} onClick={() => setReturning(true)}>
+          Return to preparation
+        </Button>
+      ) : null}
+      {status === "Approved" || status === "Declined" ? (
+        <Button type="button" variant="outline" size="sm" disabled={actions.busy} onClick={() => void startChange()}>
+          Change the record
+        </Button>
+      ) : null}
+      <TextDialog
+        open={returning}
+        title="Return to preparation"
+        label="Note"
+        confirmLabel="Return to preparation"
+        busy={actions.busy}
+        onConfirm={(note) => void returnToPreparation(note)}
+        onClose={() => setReturning(false)}
+      />
+    </div>
+  );
+}
+
+/** "What is still to do": one line for each item of `missing` and each particular a party has unverified. */
+function StillToDo({ record }: { record: DueDiligenceRecord }) {
+  const current = record.submission?.status ?? "None";
+  if (record.ready || (current !== "None" && current !== "InPreparation")) {
+    return null;
+  }
+  const lines = [
+    ...record.missing.map((name) => `${missingLabel(name)} is missing.`),
+    ...record.parties.flatMap((party) => (party.unverified ?? []).map((name) => `${unverifiedLabel(name)} is not verified.`)),
+  ];
+  if (lines.length === 0) {
+    return null;
+  }
+  return (
+    <div className="flex flex-col gap-1">
+      <Line>Before this record can be submitted:</Line>
+      <ul className="list-disc pl-5 text-sm">
+        {lines.map((line) => (
+          <li key={line}>{line}</li>
+        ))}
+      </ul>
+    </div>
+  );
+}
+
 /** adviser-portal-due-diligence "The status card". */
-function StatusCard({ customerId, record }: { customerId: string; record: DueDiligenceRecord }) {
+function StatusCard({ customerId, record, actions }: { customerId: string; record: DueDiligenceRecord; actions: ReactNode }) {
   const status = recordStatus(record.status);
   const change = record.change ? changeStatus(record.change) : null;
   const current = record.submission;
@@ -149,6 +320,8 @@ function StatusCard({ customerId, record }: { customerId: string; record: DueDil
               </AttentionText>
             </Line>
           ) : null}
+          <StillToDo record={record} />
+          {actions}
         </CardContent>
       </Card>
     </Section>
