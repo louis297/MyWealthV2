@@ -1,6 +1,6 @@
 ---
 title: "Screening for politically exposed persons and sanctions"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-14
@@ -57,7 +57,7 @@ It has no page; the pages are a portal spec that follows (§9).
 
 New: the port `IScreeningChecks` with the adapter `SimulatorScreeningChecks`; screening connections in configuration and `screening` on the Tenant; four routes under `/users/customers/{customerId}/due-diligence` for screenings and four actions on a hit, `GET /screening-hits` and `GET /screening-connections`; `screening` on the staff read of the record; two indicators; the permission `due-diligence.screen`; the problem code `due_diligence_not_screened`; the recurring jobs `screening-sync:{connection}` and `screening-repeat` on the queue `screening`; one platform script and one simulator script; the simulator's screening provider; five glossary terms. No domain event and no outbox event. No change to a BFF allow-list or a report.
 
-**Status is `review` (2026-12-14).** It is not a build contract. The twenty-five points of §11 wait for confirmation. The docs listed in §13 change when it is accepted.
+**Status is `accepted` (2026-12-14), not landed.** It is a build contract. The twenty-five points of §11 were confirmed as recommended on 2026-12-14. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code", which change when it lands.
 
 Nothing in this spec claims that a firm which screens a Customer here has taken the reasonable steps the law asks for, or has met a duty under a sanctions law (roadmap P9). §11 names what was read for it.
 
@@ -726,9 +726,9 @@ Not read for this spec: the Terrorism Suppression Act 2002 past the headings the
 
 The bill, if it passes as introduced, makes "specified sanctions", the laws that freeze the assets of a person designated under a resolution of the United Nations Security Council or forbid making funds available to one, a part of every firm's risk assessment and programme. Its explanatory note says that the definition of a suspicious activity would then include the case where a firm "has implemented a specified sanction against a person" (clause 28). The word "screening" is not in the bill. The kind `Sanctions`, R36 and point 14 are read again then.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-five were confirmed as recommended on 2026-12-14.
 
 1. **A screening is one call, and its response is the answer** (R18 to R21; the roadmap's "an answer that arrives after the request"). Recommended. The `worker` sends a check and stores what comes back; a repeat is a new check. It needs no feed, no cursor and no change of ADR 0021. Alternative: the party is registered once at the provider, and the platform pulls the changes of its lists with a cursor, as it pulls a bank statement; it is what some real providers sell, and it is a second port when a real adapter needs it.
 2. **What is sent is the name and the date of birth, and nothing else** (R18; the item's "Also decide"; roadmap P5). Recommended. Alternative: also the country of the address, which lets a provider leave out namesakes of other countries, and tells it where a person lives.
@@ -756,7 +756,7 @@ Each point states the recommendation, written into the rules above, and the alte
 24. **The names** (§5, §8). Recommended: `screening`, `screened`, `hit`, `OwnSearch`, `NotAMatchProposed`, `approvalWaits`, `repeatDays`; the routes `…/due-diligence/screening`, `…/screenings`, `…/hits/{hitId}/…` and `/screening-hits`; the permission `due-diligence.screen`; the code `due_diligence_not_screened`; the file `due-diligence-screening.md` beside its four siblings.
 25. **A screening that waits is not cancelled and is not given up** (§2, R19). Recommended: it waits for its provider, as an order waits for a broker, and an own search lets the approval through meanwhile. Alternative: a TenantAdmin cancels one, or it fails for good after a number of attempts.
 
-Five glossary terms are new, in review, in [glossary.md](../glossary.md): **Screening**, **Screening provider**, **Screening connection**, **Hit (of a screening)** and **Own search**.
+Five glossary terms are new, in [glossary.md](../glossary.md): **Screening**, **Screening provider**, **Screening connection**, **Hit (of a screening)** and **Own search**.
 
 ### Found while writing
 
@@ -816,17 +816,17 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-The plan. Each doc changes in place when this spec is accepted, except the rows marked "with the code", which change when it lands. In review, only the pointers to this spec are written: the roadmap, the glossary rows in review, the function plan and the indexes.
+Each doc was changed in place when this spec was accepted (2026-12-14), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
-| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 6 and KY6: its spec and what it decided. §8: Q10 is written as rules, and Q9 gains the rule ids for a hit. §11: what was read again. With the code: §1.1 and §3, what the platform holds and does |
+| [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 6 and KY6: its spec and what it decided. §8: Q10 is written as rules, and Q9 gains the rule ids for a hit. §10: the documents the item touches. §11: what was read again. With the code: §1.1 and §3, what the platform holds and does |
 | [due-diligence-decision.md](due-diligence-decision.md) | R15: an approval is held by a hit that is not decided and, by the Tenant's setting, by a missing answer. R20: a decision keeps `screened` and the two indicators. R30: a match on a sanctions list sets a restriction. R39, R41: the new fields. §2 "Out" and "Still open": screening has its spec. History row |
 | [due-diligence-enhanced.md](due-diligence-enhanced.md) | R7: a match needs the circumstance `PoliticallyExposedPerson`. R13, R15: two more indicators and who reads them. R14, R28: a second thing requires the level. R29: what a decision keeps. "Still open": the hit that leads to the level has its spec. History row |
 | [due-diligence-records.md](due-diligence-records.md) | R20: `screening` on the staff read. R24: the Customer's read is unchanged. R27: one more thing leaves the platform, the check of a party. §2 "Out": screening has its spec. History row |
-| [due-diligence-evidence.md](due-diligence-evidence.md) | None. Checked when accepted: a screening is not evidence of identity and rests on no document |
+| [due-diligence-evidence.md](due-diligence-evidence.md) | None. Checked at acceptance (2026-12-14): a screening is not evidence of identity, rests on no document and changes no rule of the evidence |
 | [customers.md](customers.md) | "What belongs to a Customer besides the person": the screenings and the hits under the due diligence record. History row |
-| [tenants.md](tenants.md) | A new rule for `screening`, §8.1 and the two bodies. History row |
+| [tenants.md](tenants.md) | A new rule, R26, for `screening`, and the item of §8.1. History row |
 | [simulator.md](simulator.md) | §4.6: a fifth party, the screening provider, with its routes, ids, reset and log actions. §9.2: the standing entries. §12: a history row |
 | [adr/0021-outside-parties-behind-ports.md](../adr/0021-outside-parties-behind-ports.md) | Amendments: a dated line that names `IScreeningChecks` and its adapter, the job per connection, and that the answer of a check is its response. No rule changes |
 | [architecture.md](../architecture.md) | §6: the ports `IScreeningChecks` and `IScreeningConnections`. §10: the queue `screening` and its two jobs. Change log |
@@ -838,7 +838,7 @@ The plan. Each doc changes in place when this spec is accepted, except the rows 
 | [known-issues/four-eyes-rule-separates-accounts.md](../known-issues/four-eyes-rule-separates-accounts.md) | "Problem": the confirmation of "not a match" is one more rule with the same gap |
 | [known-issues/request-log-prints-record-requests.md](../known-issues/request-log-prints-record-requests.md) | "Why it matters now": the commands of this slice |
 | [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) | "Still open": the pages of the screening are a portal spec of their own. No rule changes: the decision card shows the new problem by its detail (§9) |
-| [customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) | None. Checked when accepted: the Customer's read does not change (R45) |
+| [customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) | None. Checked at acceptance (2026-12-14): the Customer's read does not change (R45), so no word of its page does |
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | The route tables: the new routes under the prefix `/users`, with "no page calls it yet"; for the Customer Portal, that `webapi` answers 403. No allow-list change |
 | [rich-demo-seed.md](rich-demo-seed.md), [demo-tenant-seed.md](demo-tenant-seed.md), [rich-seed-outside-development.md](rich-seed-outside-development.md) | With the code. rich-demo-seed: R32 for the own searches and the hits, R4 for the top-up run, §4.7 for the simulator's entries, §9 for the coverage. demo-tenant-seed: the connection. The third: one line |
 | [smoke-test.md](../smoke-test.md) | None: the smoke account is External |

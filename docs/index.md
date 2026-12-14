@@ -14,6 +14,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 
 | Updated | Doc | Status | Folder |
 | --- | --- | --- | --- |
+| 2026-12-14 | [ADR 0021: Outside parties behind ports, and the simulator](adr/0021-outside-parties-behind-ports.md) | accepted | adr |
 | 2026-12-14 | [Adviser Portal — Dashboard, work first and comparable currencies](adviser-portal/adviser-portal-dashboard-work-first.md) | accepted | adviser-portal |
 | 2026-12-14 | [Adviser Portal — Dashboard and ledger pages](adviser-portal/adviser-portal-dashboard.md) | accepted | adviser-portal |
 | 2026-12-14 | [Adviser Portal — Due diligence pages](adviser-portal/adviser-portal-due-diligence.md) | accepted | adviser-portal |
@@ -45,7 +46,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Enhanced due diligence](features/due-diligence-enhanced.md) | accepted | features |
 | 2026-12-14 | [Evidence of identity](features/due-diligence-evidence.md) | accepted | features |
 | 2026-12-14 | [Due diligence records](features/due-diligence-records.md) | accepted | features |
-| 2026-12-14 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | review | features |
+| 2026-12-14 | [Screening for politically exposed persons and sanctions](features/due-diligence-screening.md) | accepted | features |
 | 2026-12-14 | [In-kind transfers and custodian reconciliation](features/in-kind-transfers.md) | accepted | features |
 | 2026-12-14 | [Tax attributes of an Instrument](features/instrument-tax-attributes.md) | accepted | features |
 | 2026-12-14 | [Migration batches](features/migration-batches.md) | accepted | features |
@@ -56,6 +57,7 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-12-14 | [Reports](features/reports.md) | accepted | features |
 | 2026-12-14 | [Rich demo seed](features/rich-demo-seed.md) | accepted | features |
 | 2026-12-14 | [Rich seed outside Development](features/rich-seed-outside-development.md) | accepted | features |
+| 2026-12-14 | [Simulator](features/simulator.md) | accepted | features |
 | 2026-12-14 | [Tenants](features/tenants.md) | accepted | features |
 | 2026-12-14 | [Nominated bank accounts and withdrawals](features/withdrawals.md) | accepted | features |
 | 2026-12-14 | [Function plan](function-plan.md) | draft | . |
@@ -192,12 +194,10 @@ This file is generated. Do not edit it by hand. After a docs change, run `node d
 | 2026-11-26 | [Client money accounts and deposit references](features/client-money-accounts.md) | accepted | features |
 | 2026-11-26 | [Currencies](features/currencies.md) | accepted | features |
 | 2026-11-26 | [Simulated instruments](features/simulated-instruments.md) | accepted | features |
-| 2026-11-26 | [Simulator](features/simulator.md) | accepted | features |
 | 2026-11-26 | [TenantAdmins](features/tenant-admins.md) | accepted | features |
 | 2026-11-26 | [Tenant custody modes](features/tenant-custody-modes.md) | accepted | features |
 | 2026-11-26 | [Fix — Add EF global tenant query filter](fixes/tenant-query-filter.md) | accepted | fixes |
 | 2026-11-23 | [Smoke test](smoke-test.md) | accepted | . |
-| 2026-11-20 | [ADR 0021: Outside parties behind ports, and the simulator](adr/0021-outside-parties-behind-ports.md) | accepted | adr |
 | 2026-11-19 | [ADR 0013: Four roles, code-mapped policies, one table per layer](adr/0013-roles-authorization-single-user-table.md) | accepted | adr |
 | 2026-11-13 | [ADR 0005: Shared database plus row-level TenantId](adr/0005-shared-database-tenantid-isolation.md) | accepted | adr |
 | 2026-11-13 | [Fix - Tenant composite foreign keys and TenantId on child tables](fixes/tenant-composite-keys.md) | accepted | fixes |
