@@ -8,9 +8,15 @@ import { type NavCount, visibleNavGroups } from "@/layouts/navGroups";
 
 /** What waits in each queue, in a few words. */
 const words: Record<NavCount, string> = {
+  dueDiligence: "waiting for a decision",
   custodyMovements: "in suspense",
   transfers: "waiting for approval",
   adjustments: "waiting for approval",
+};
+
+/** A line that does not take the label and the route of its nav item (adviser-portal-due-diligence DD24). */
+const lineOf: Partial<Record<NavCount, { label: string; to: string }>> = {
+  dueDiligence: { label: "Due diligence", to: "/customers?dueDiligence=Submitted" },
 };
 
 /**
@@ -20,7 +26,9 @@ const words: Record<NavCount, string> = {
 export function waitingLines(role: string | null | undefined) {
   return visibleNavGroups(role)
     .flatMap((group) => group.items)
-    .flatMap((item) => (item.count && navCountVisible[item.count](role) ? [{ ...item, count: item.count }] : []));
+    .flatMap((item) =>
+      item.count && navCountVisible[item.count](role) ? [{ ...item, ...lineOf[item.count], count: item.count }] : [],
+    );
 }
 
 /**

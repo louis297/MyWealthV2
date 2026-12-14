@@ -1,11 +1,18 @@
 import { useGetAdjustmentRequestsQuery } from "@/features/adjustmentRequests/adjustmentRequestsApi";
 import { useGetCustodyMovementsQuery } from "@/features/custodyMovements/custodyMovementsApi";
+import { useGetCustomersQuery } from "@/features/customers/customersApi";
 import { useGetInKindTransfersQuery } from "@/features/inKindTransfers/inKindTransfersApi";
-import { canApproveInKindTransfers, canManageAdjustments, canManageCustodyMovements } from "@/features/session/roles";
+import {
+  canApproveDueDiligence,
+  canApproveInKindTransfers,
+  canManageAdjustments,
+  canManageCustodyMovements,
+} from "@/features/session/roles";
 import type { NavCount } from "@/layouts/navGroups";
 
-/** Who sees each count of the nav (Dashboard contract D88, D90, D103). An item may be shown to a role that sees no count. */
+/** Who sees each count of the nav (Dashboard contract D88, D90, D103; DD24). An item may be shown to a role that sees no count. */
 export const navCountVisible: Record<NavCount, (role: string | null | undefined) => boolean> = {
+  dueDiligence: canApproveDueDiligence,
   transfers: canApproveInKindTransfers,
   custodyMovements: canManageCustodyMovements,
   adjustments: canManageAdjustments,
@@ -15,11 +22,16 @@ export const navCountVisible: Record<NavCount, (role: string | null | undefined)
 export type NavCountState = { count: number | undefined; failed: boolean };
 
 /**
- * The three counts of the nav, each a list call with `pageSize=1` that is skipped for a role that sees no count. The
+ * The four counts of the nav, each a list call with `pageSize=1` that is skipped for a role that sees no count. The
  * shell and the Waiting for someone panel of the Dashboard both read them here, with the same arguments, so the store
  * answers both from one request (adviser-portal-dashboard-work-first WF7).
  */
 export function useNavCounts(role: string | null | undefined): Record<NavCount, NavCountState> {
+  // DD24: the due diligence records waiting for a decision, a first submission or a change (due-diligence-decision R48).
+  const dueDiligence = useGetCustomersQuery(
+    { dueDiligenceSubmissionStatus: "Submitted", pageSize: 1 },
+    { skip: !navCountVisible.dueDiligence(role) },
+  );
   // D88: the transfers waiting for approval.
   const transfers = useGetInKindTransfersQuery(
     { status: "Requested", pageSize: 1 },
@@ -37,6 +49,7 @@ export function useNavCounts(role: string | null | undefined): Record<NavCount, 
   );
 
   return {
+    dueDiligence: { count: dueDiligence.data?.totalCount, failed: dueDiligence.isError },
     transfers: { count: transfers.data?.totalCount, failed: transfers.isError },
     custodyMovements: { count: custodyMovements.data?.totalCount, failed: custodyMovements.isError },
     adjustments: { count: adjustments.data?.totalCount, failed: adjustments.isError },
