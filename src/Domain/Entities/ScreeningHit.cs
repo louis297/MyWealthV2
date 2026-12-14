@@ -110,6 +110,13 @@ public class ScreeningHit : BaseAuditableEntity
         Record(ScreeningHitActionKind.Reopened, ScreeningHitStatus.Open, by, at, RequiredNote(note));
     }
 
+    /// <summary>R31: an answer of <paramref name="screening"/> returned the entry of the hit again.</summary>
+    public void SeenAgain(
+        DueDiligenceScreening screening,
+        ScreeningEntry entry,
+        ScreenedParticulars previous,
+        DateTimeOffset at) => throw new NotImplementedException();
+
     /// <summary>
     /// R21, R24: a new hit of <paramref name="partyId"/>, <c>Open</c>, with the result <paramref name="screening"/>
     /// carried. <paramref name="connection"/> and <paramref name="outsideId"/> are both set for a provider and both

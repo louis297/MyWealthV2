@@ -263,6 +263,7 @@ public static class DependencyInjection
         builder.Services.AddSingleton<MyWealthV2.Infrastructure.Screening.IScreeningChecksAdapter, MyWealthV2.Infrastructure.Screening.SimulatorScreeningChecks>();
         builder.Services.AddScoped<MyWealthV2.Application.DueDiligence.IScreeningChecks, MyWealthV2.Infrastructure.Screening.ScreeningChecksDispatcher>();
         builder.Services.AddScoped<MyWealthV2.Application.DueDiligence.SendScreenings>();
+        builder.Services.AddScoped<MyWealthV2.Application.DueDiligence.RequestRepeatScreenings>();
         if (host == MyWealthV2.Infrastructure.Screening.ScreeningConnectionHost.Worker)
         {
             // R17: one run of a connection at a time; another sync registers the same lock when it runs first.
@@ -273,6 +274,7 @@ public static class DependencyInjection
                 return new SqlRunLock(connectionString);
             });
             builder.Services.AddScoped<MyWealthV2.Infrastructure.Screening.ScreeningSyncJob>();
+            builder.Services.AddScoped<MyWealthV2.Infrastructure.Screening.ScreeningRepeatJob>();
         }
     }
 

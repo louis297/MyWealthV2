@@ -128,6 +128,31 @@ internal static class ScreeningHttp
         return screening.PublicId;
     }
 
+    /// <summary>Writes a provider screening of the Customer party of <paramref name="customerPublicId"/>, asked for at
+    /// <paramref name="requestedAt"/> and answered with no hit, straight in the database.</summary>
+    public static async Task AddAnsweredAsync(Guid customerPublicId, DateTimeOffset requestedAt)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var record = await StoredRecordAsync(db, customerPublicId);
+        var party = record.CustomerParty;
+        var screening = DueDiligenceScreening.Request(
+            record.TenantId, record.Id, party.Id, record.CurrentSubmission.Id, record.CurrentSubmission.ParticularsOf(party),
+            ScreeningTrigger.Repeat, FakeScreeningConnections.Simulator, null, requestedAt);
+        screening.Answer("fake-SC0", false, requestedAt);
+        screening.CreatedBy = "test";
+        db.DueDiligenceScreenings.Add(screening);
+        await db.SaveChangesAsync();
+    }
+
+    /// <summary>Runs the send step of the functional host's connection.</summary>
+    public static async Task SendAsync()
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        await scope.ServiceProvider.GetRequiredService<MyWealthV2.Application.DueDiligence.SendScreenings>()
+            .RunAsync(FakeScreeningConnections.Simulator);
+    }
+
     /// <summary>The screenings of the record of <paramref name="customerPublicId"/>, as stored.</summary>
     public static async Task<List<DueDiligenceScreening>> StoredScreeningsAsync(Guid customerPublicId)
     {

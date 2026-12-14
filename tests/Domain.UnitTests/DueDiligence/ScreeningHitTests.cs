@@ -175,4 +175,114 @@ public class ScreeningHitTests
         HitIn(ScreeningHitStatus.NotAMatch).IsDecided.ShouldBeTrue();
         HitIn(ScreeningHitStatus.Match).IsDecided.ShouldBeTrue();
     }
+
+    private static PersonParticulars Particulars(string familyName = "Rivers") =>
+        PersonParticulars.Create("Sam", null, familyName, new DateOnly(1990, 8, 12), null, Today);
+
+    private static ScreeningEntry Entry(string detail = "Sample entry: a former deputy minister.", int? score = 40, string listName = "Sample list") =>
+        new(ScreeningHitKind.PoliticallyExposedPerson, "Sam Rivers", new DateOnly(1961, 5, 2), null, listName, detail, score);
+
+    /// <summary>A provider screening of <paramref name="familyName"/>, answered.</summary>
+    private static DueDiligenceScreening Answered(string familyName = "Rivers")
+    {
+        var screening = DueDiligenceScreening.Request(
+            1, 2, 3, 4, Particulars(familyName), ScreeningTrigger.Repeat, "simulator", null, At);
+        screening.Answer("w-SC1", false, At);
+        return screening;
+    }
+
+    /// <summary>A hit of a provider brought to <paramref name="status"/>.</summary>
+    private static ScreeningHit ProviderHitIn(ScreeningHitStatus status)
+    {
+        var hit = ScreeningHit.Open(Answered(), "w-SE3", Entry(), At);
+        switch (status)
+        {
+            case ScreeningHitStatus.NotAMatchProposed:
+                hit.Dismiss(Taylor, At, "Born 1961.");
+                break;
+            case ScreeningHitStatus.NotAMatch:
+                hit.Dismiss(Taylor, At, "Born 1961.");
+                hit.Confirm(Riley, At, null);
+                break;
+            case ScreeningHitStatus.Match:
+                hit.Match(Taylor, At, "Our customer.");
+                break;
+        }
+
+        return hit;
+    }
+
+    [TestCase(ScreeningHitStatus.Open)]
+    [TestCase(ScreeningHitStatus.NotAMatchProposed)]
+    [TestCase(ScreeningHitStatus.NotAMatch)]
+    [TestCase(ScreeningHitStatus.Match)]
+    public void TheSameEntryForTheSameParticulars_KeepsTheStatus_AndAddsTheResult(ScreeningHitStatus status)
+    {
+        var hit = ProviderHitIn(status);
+        var actions = hit.Actions.Count;
+        var later = At.AddDays(30);
+
+        hit.SeenAgain(Answered(), Entry(), Answered().Particulars, later);
+
+        hit.Status.ShouldBe(status);
+        hit.Actions.Count.ShouldBe(actions);
+        hit.Results.Count.ShouldBe(2);
+        hit.LastSeenAt.ShouldBe(later);
+        hit.FirstSeenAt.ShouldBe(At);
+    }
+
+    [Test]
+    public void AnotherScore_ReopensNothing_ButTheHitShowsIt()
+    {
+        var hit = ProviderHitIn(ScreeningHitStatus.NotAMatch);
+
+        hit.SeenAgain(Answered(), Entry(score: 70), Answered().Particulars, At.AddDays(30));
+
+        hit.Status.ShouldBe(ScreeningHitStatus.NotAMatch);
+        hit.Content.Score.ShouldBe(70);
+    }
+
+    private static IEnumerable<TestCaseData> Changes()
+    {
+        foreach (var status in new[] { ScreeningHitStatus.NotAMatchProposed, ScreeningHitStatus.NotAMatch, ScreeningHitStatus.Match })
+        {
+            yield return new TestCaseData(status, "detail", "The list entry changed.");
+            yield return new TestCaseData(status, "list", "The list entry changed.");
+            yield return new TestCaseData(status, "particulars", "The screened name or date of birth changed.");
+        }
+    }
+
+    [TestCaseSource(nameof(Changes))]
+    public void AChangedEntryOrChangedParticulars_ReopensTheHit_WithItsNote_AndNoPerson(
+        ScreeningHitStatus status, string change, string note)
+    {
+        var hit = ProviderHitIn(status);
+        var entry = change switch
+        {
+            "detail" => Entry(detail: "Sample entry: a former deputy minister of finance."),
+            "list" => Entry(listName: "Another sample list"),
+            _ => Entry()
+        };
+        var screening = change == "particulars" ? Answered("Rivers-Lee") : Answered();
+
+        hit.SeenAgain(screening, entry, Answered().Particulars, At.AddDays(30));
+
+        hit.Status.ShouldBe(ScreeningHitStatus.Open);
+        var reopened = hit.Actions[^1];
+        (reopened.Action, reopened.ByUserId, reopened.ByName, reopened.Note, reopened.At)
+            .ShouldBe((ScreeningHitActionKind.Reopened, (int?)null, (string?)null, note, At.AddDays(30)));
+        hit.Content.ShouldBe(entry);
+    }
+
+    [Test]
+    public void AChangedEntryOfAnOpenHit_KeepsItOpen_WithNoAction()
+    {
+        var hit = ProviderHitIn(ScreeningHitStatus.Open);
+
+        hit.SeenAgain(Answered(), Entry(detail: "Another detail."), Answered().Particulars, At.AddDays(1));
+
+        hit.Status.ShouldBe(ScreeningHitStatus.Open);
+        hit.Actions.ShouldBeEmpty();
+        hit.Content.Detail.ShouldBe("Another detail.");
+    }
 }

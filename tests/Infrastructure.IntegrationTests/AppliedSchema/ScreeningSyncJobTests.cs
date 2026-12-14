@@ -82,6 +82,30 @@ public class ScreeningSyncJobTests
     }
 
     [Test]
+    public void TheRepeat_IsRegisteredOnce_DailyAt1500Utc_OnQueueScreening_WithNoAutomaticRetry()
+    {
+        using var host = HangfireHost();
+        var recurring = host.Services.GetRequiredService<IRecurringJobManager>();
+
+        ScreeningRepeatRecurringJob.Register(recurring);
+        ScreeningRepeatRecurringJob.Register(recurring);
+
+        using var storage = host.Services.GetRequiredService<JobStorage>().GetConnection();
+        storage.GetAllItemsFromSet("recurring-jobs").ShouldBe(["screening-repeat"]);
+        var repeat = storage.GetAllEntriesFromHash("recurring-job:screening-repeat");
+        repeat["Cron"].ShouldBe("0 15 * * *");
+        repeat["TimeZoneId"].ShouldBe("UTC");
+        using var payload = JsonDocument.Parse(repeat["Job"]);
+        payload.RootElement.GetProperty("Queue").GetString().ShouldBe("screening");
+        payload.RootElement.GetProperty("Type").GetString()!.ShouldContain("ScreeningRepeatJob");
+        typeof(ScreeningRepeatJob).GetMethod(nameof(ScreeningRepeatJob.Run))!
+            .GetCustomAttributesData()
+            .Single(data => data.AttributeType == typeof(AutomaticRetryAttribute))
+            .NamedArguments.Single(argument => argument.MemberName == nameof(AutomaticRetryAttribute.Attempts))
+            .TypedValue.Value.ShouldBe(0);
+    }
+
+    [Test]
     public void Run_HasNoAutomaticRetry()
     {
         var retry = typeof(ScreeningSyncJob).GetMethod(nameof(ScreeningSyncJob.Run))!
