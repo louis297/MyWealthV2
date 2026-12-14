@@ -12,8 +12,9 @@ using MyWealthV2.Domain.ValueObjects;
 namespace MyWealthV2.Application.DueDiligence;
 
 /// <summary>
-/// Due-diligence-records R2, R3, R5, R9 to R11, R14 to R17, R22, R23:
-/// <c>PUT /users/customers/{customerId}/due-diligence</c>, the whole document. A field left out is read as
+/// Due-diligence-records R2, R3, R5, R9 to R11, R14 to R17, R22, R23; due-diligence-enhanced R6 to R12:
+/// <c>PUT /users/customers/{customerId}/due-diligence</c>, the whole document, with the enhanced part and the source of
+/// wealth. A field left out is read as
 /// <c>null</c>; a field the rule does not name is refused. Declared as a class, not a record, with a
 /// <see cref="ToString"/> that names the Customer only, so the request log prints none of its values (R28).
 /// </summary>
@@ -183,7 +184,8 @@ public class SaveCustomerDueDiligenceCommandValidator : AbstractValidator<SaveCu
                          {
                              (nameof(relationship.Purpose), relationship.Purpose),
                              (nameof(relationship.SourceOfFunds), relationship.SourceOfFunds),
-                             (nameof(relationship.ExpectedActivity), relationship.ExpectedActivity)
+                             (nameof(relationship.ExpectedActivity), relationship.ExpectedActivity),
+                             (nameof(relationship.SourceOfWealth), relationship.SourceOfWealth)
                          })
                 {
                     if (DueDiligenceRelationship.TextRefusalOf(field, text) is { } refusal)
@@ -208,6 +210,18 @@ public class SaveCustomerDueDiligenceCommandValidator : AbstractValidator<SaveCu
                     {
                         context.AddFailure(nameof(deposits.Currency), CurrencyMessage);
                     }
+                }
+            }
+
+            // Due-diligence-enhanced R6 to R9: the shape of the enhanced part, each field at its own key.
+            if (command.Enhanced is { } enhanced)
+            {
+                foreach (var refusal in EnhancedDueDiligence.RefusalsOf(
+                             DueDiligenceBodies.Names<EnhancedCircumstance>(enhanced.Circumstances),
+                             enhanced.Reason,
+                             DueDiligenceBodies.Names<ExaminedSource>(enhanced.Examines)))
+                {
+                    context.AddFailure(refusal.Field, refusal.Message);
                 }
             }
 
@@ -268,7 +282,42 @@ internal static class DueDiligenceBodies
                 relationship.ExpectedDeposits is { Amount: { } amount, Currency: { } currency }
                     ? Money.Create(amount, currency)
                     : null,
-                relationship.ExpectedActivity);
+                relationship.ExpectedActivity,
+                relationship.SourceOfWealth);
+
+    /// <summary>Due-diligence-enhanced R6: the enhanced part of the body, once the validator has passed it; a left-out
+    /// or null part is none.</summary>
+    public static EnhancedDueDiligence? Enhanced(DueDiligenceEnhancedBody? enhanced) =>
+        enhanced is null
+            ? null
+            : EnhancedDueDiligence.Create(
+                Names<EnhancedCircumstance>(enhanced.Circumstances)!,
+                enhanced.Reason,
+                Names<ExaminedSource>(enhanced.Examines)!);
+
+    /// <summary>The values of a list of names, or <c>null</c> when the list is left out or names something unknown.
+    /// A reserved name, such as the circumstance <c>Trust</c>, has no value and is unknown.</summary>
+    public static IReadOnlyList<TEnum>? Names<TEnum>(List<string?>? names)
+        where TEnum : struct, Enum
+    {
+        if (names is null)
+        {
+            return null;
+        }
+
+        var values = new List<TEnum>(names.Count);
+        foreach (var name in names)
+        {
+            if (!EvidenceBodies.TryParseEnum<TEnum>(name, out var value))
+            {
+                return null;
+            }
+
+            values.Add(value);
+        }
+
+        return values;
+    }
 }
 
 public class SaveCustomerDueDiligenceCommandHandler(
@@ -284,6 +333,7 @@ public class SaveCustomerDueDiligenceCommandHandler(
         var party = request.Parties![0]!;
         var particulars = DueDiligenceBodies.Particulars(party.Person!, DateOnly.FromDateTime(at.UtcDateTime));
         var relationship = DueDiligenceBodies.Relationship(request.Relationship);
+        var enhanced = DueDiligenceBodies.Enhanced(request.Enhanced);
         var by = currentUser.Person!.Id;
 
         var record = await DueDiligenceReader.RecordAsync(db, customer.Id, tracked: true, cancellationToken);
@@ -302,7 +352,7 @@ public class SaveCustomerDueDiligenceCommandHandler(
             }
 
             record = DueDiligenceRecord.Open(customer.TenantId!.Value, customer.Id, HolderKind.Individual, by, at);
-            record.Prepare(HolderKind.Individual, particulars, relationship, by, at);
+            record.Prepare(HolderKind.Individual, particulars, relationship, by, at, enhanced);
             db.DueDiligenceRecords.Add(record);
         }
         else
@@ -323,7 +373,7 @@ public class SaveCustomerDueDiligenceCommandHandler(
                 throw PartiesRefused();
             }
 
-            record.Prepare(HolderKind.Individual, particulars, relationship, by, at);
+            record.Prepare(HolderKind.Individual, particulars, relationship, by, at, enhanced);
 
             // R23: the token is the record's; a write that changes only a child row still changes it.
             db.MarkModified(record);

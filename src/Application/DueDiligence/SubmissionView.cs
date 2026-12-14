@@ -56,7 +56,10 @@ internal sealed class SubmissionView
         submission.SubmittedAt,
         Returned(submission),
         Decision(submission),
-        Discarded(submission));
+        Discarded(submission))
+    {
+        Level = submission.PreparedLevel.ToString()
+    };
 
     public DueDiligenceDecisionDto? Decision(DueDiligenceSubmission submission)
     {

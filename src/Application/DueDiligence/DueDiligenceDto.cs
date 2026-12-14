@@ -57,7 +57,7 @@ public sealed record DueDiligenceRelationshipDto(
     string? SourceOfFunds,
     DueDiligenceAmountDto? ExpectedDeposits,
     string? ExpectedActivity,
-    string? SourceOfWealth = null);
+    string? SourceOfWealth);
 
 /// <summary>R16: an amount in a currency.</summary>
 public sealed record DueDiligenceAmountDto(decimal Amount, string Currency);

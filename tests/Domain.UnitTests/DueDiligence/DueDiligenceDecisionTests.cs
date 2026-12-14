@@ -224,7 +224,7 @@ public class DueDiligenceDecisionTests
     public void Approve_WithAnUnknownLevel_IsRefused()
     {
         Should.Throw<DomainException>(() =>
-            Submitted().Approve(Taylor, At, (DueDiligenceLevel)1, Low, "Reason.", null, Adviser));
+            Submitted().Approve(Taylor, At, (DueDiligenceLevel)2, Low, "Reason.", null, Adviser));
     }
 
     [Test]

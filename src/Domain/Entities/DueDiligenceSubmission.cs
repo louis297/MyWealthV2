@@ -39,8 +39,44 @@ public class DueDiligenceSubmission : BaseAuditableEntity
     /// <summary>Due-diligence-enhanced R10.</summary>
     public string? SourceOfWealth { get; private set; }
 
-    /// <summary>Due-diligence-enhanced R6.</summary>
-    public EnhancedDueDiligence? Enhanced => null;
+    /// <summary>Due-diligence-enhanced R8: the reason of the enhanced part; set exactly when there is one.</summary>
+    public string? EnhancedReason { get; private set; }
+
+    public bool CircumstanceHighRiskCountry { get; private set; }
+
+    public bool CircumstancePoliticallyExposedPerson { get; private set; }
+
+    public bool CircumstanceUnusualTransactions { get; private set; }
+
+    public bool CircumstanceAssessedRisk { get; private set; }
+
+    public bool ExaminesSourceOfWealth { get; private set; }
+
+    public bool ExaminesSourceOfFunds { get; private set; }
+
+    /// <summary>Due-diligence-enhanced R6: the enhanced part, or null.</summary>
+    public EnhancedDueDiligence? Enhanced => EnhancedReason is { } reason
+        ? EnhancedDueDiligence.Create(
+            new (bool Set, EnhancedCircumstance Circumstance)[]
+                {
+                    (CircumstanceHighRiskCountry, EnhancedCircumstance.HighRiskCountry),
+                    (CircumstancePoliticallyExposedPerson, EnhancedCircumstance.PoliticallyExposedPerson),
+                    (CircumstanceUnusualTransactions, EnhancedCircumstance.UnusualTransactions),
+                    (CircumstanceAssessedRisk, EnhancedCircumstance.AssessedRisk)
+                }
+                .Where(entry => entry.Set).Select(entry => entry.Circumstance).ToList(),
+            reason,
+            new (bool Set, ExaminedSource Source)[]
+                {
+                    (ExaminesSourceOfWealth, ExaminedSource.SourceOfWealth),
+                    (ExaminesSourceOfFunds, ExaminedSource.SourceOfFunds)
+                }
+                .Where(entry => entry.Set).Select(entry => entry.Source).ToList())
+        : null;
+
+    /// <summary>Due-diligence-enhanced R4: <c>Enhanced</c> when it has an enhanced part, else <c>Standard</c>.</summary>
+    public DueDiligenceLevel PreparedLevel =>
+        EnhancedReason is null ? DueDiligenceLevel.Standard : DueDiligenceLevel.Enhanced;
 
     public int UpdatedByUserId { get; private set; }
 
@@ -96,7 +132,8 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         Purpose,
         SourceOfFunds,
         ExpectedDepositsAmount is { } amount && ExpectedDepositsCurrency is { } currency ? Money.Create(amount, currency) : null,
-        ExpectedActivity);
+        ExpectedActivity,
+        SourceOfWealth);
 
     /// <summary>R20: the rating an approval gave, as the list had it, or null.</summary>
     public RiskRating? RiskRating =>
@@ -122,21 +159,25 @@ public class DueDiligenceSubmission : BaseAuditableEntity
     internal void AddParticularsOf(DueDiligenceParty party) =>
         _particulars.Add(DueDiligencePersonParticulars.Create(TenantId, party));
 
-    /// <summary>R22: replaces the particulars of <paramref name="party"/> and the relationship.</summary>
+    /// <summary>R22: replaces the particulars of <paramref name="party"/>, the relationship and (due-diligence-enhanced
+    /// R6, R12) the enhanced part.</summary>
     internal void Replace(
         DueDiligenceParty party,
         PersonParticulars particulars,
         DueDiligenceRelationship relationship,
+        EnhancedDueDiligence? enhanced,
         int updatedByUserId,
         DateTimeOffset updatedAt)
     {
         RowOf(party).Set(particulars);
         SetRelationship(relationship);
+        SetEnhanced(enhanced);
         UpdatedByUserId = updatedByUserId;
         UpdatedAt = updatedAt;
     }
 
-    /// <summary>R11: the content of <paramref name="source"/>, for each party.</summary>
+    /// <summary>R11: the content of <paramref name="source"/>, for each party, the enhanced part included
+    /// (due-diligence-enhanced R6).</summary>
     internal void CopyFrom(DueDiligenceSubmission source, IEnumerable<DueDiligenceParty> parties)
     {
         foreach (var party in parties)
@@ -145,6 +186,7 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         }
 
         SetRelationship(source.Relationship);
+        SetEnhanced(source.Enhanced);
     }
 
     internal void Submit(DueDiligenceActor by, DateTimeOffset at, IEnumerable<int> restsOn)
@@ -201,6 +243,7 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         }
 
         SetRelationship(DueDiligenceRelationship.Empty);
+        SetEnhanced(null);
     }
 
     private void Decide(
@@ -226,5 +269,18 @@ public class DueDiligenceSubmission : BaseAuditableEntity
         ExpectedDepositsAmount = relationship.ExpectedDeposits?.Amount;
         ExpectedDepositsCurrency = relationship.ExpectedDeposits?.Currency;
         ExpectedActivity = relationship.ExpectedActivity;
+        SourceOfWealth = relationship.SourceOfWealth;
+    }
+
+    private void SetEnhanced(EnhancedDueDiligence? enhanced)
+    {
+        EnhancedReason = enhanced?.Reason;
+        var circumstances = enhanced?.Circumstances ?? [];
+        CircumstanceHighRiskCountry = circumstances.Contains(EnhancedCircumstance.HighRiskCountry);
+        CircumstancePoliticallyExposedPerson = circumstances.Contains(EnhancedCircumstance.PoliticallyExposedPerson);
+        CircumstanceUnusualTransactions = circumstances.Contains(EnhancedCircumstance.UnusualTransactions);
+        CircumstanceAssessedRisk = circumstances.Contains(EnhancedCircumstance.AssessedRisk);
+        ExaminesSourceOfWealth = enhanced?.ExaminesSource(ExaminedSource.SourceOfWealth) ?? false;
+        ExaminesSourceOfFunds = enhanced?.ExaminesSource(ExaminedSource.SourceOfFunds) ?? false;
     }
 }

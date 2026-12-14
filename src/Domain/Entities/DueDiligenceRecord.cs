@@ -74,8 +74,8 @@ public class DueDiligenceRecord : BaseAuditableEntity
         _submissions.Where(submission => submission.Status != DueDiligenceSubmissionStatus.Discarded)
             .MaxBy(submission => submission.Number)!;
 
-    /// <summary>Due-diligence-enhanced R4.</summary>
-    public DueDiligenceLevel LevelOfCurrentSubmission => DueDiligenceLevel.Standard;
+    /// <summary>Due-diligence-enhanced R4: the level the current submission is prepared at.</summary>
+    public DueDiligenceLevel LevelOfCurrentSubmission => CurrentSubmission.PreparedLevel;
 
     /// <summary>R5: the approved submission with the highest number, or null.</summary>
     public DueDiligenceSubmission? ApprovedSubmission =>
@@ -137,7 +137,8 @@ public class DueDiligenceRecord : BaseAuditableEntity
     public string? EvidenceRefusal() =>
         CurrentSubmission.Status == DueDiligenceSubmissionStatus.Submitted ? SubmittedEvidenceMessage : null;
 
-    /// <summary>R22, R6: replaces the content of the current submission, which must be in preparation.</summary>
+    /// <summary>R22, R6: replaces the content of the current submission, which must be in preparation. Due-diligence-
+    /// enhanced R6, R12: with an enhanced part it is prepared at the level Enhanced; without one, at Standard.</summary>
     public void Prepare(
         HolderKind holderKind,
         PersonParticulars customerParticulars,
@@ -153,7 +154,7 @@ public class DueDiligenceRecord : BaseAuditableEntity
         }
 
         HolderKind = holderKind;
-        CurrentSubmission.Replace(CustomerParty, customerParticulars, relationship, updatedByUserId, updatedAt);
+        CurrentSubmission.Replace(CustomerParty, customerParticulars, relationship, enhanced, updatedByUserId, updatedAt);
     }
 
     /// <summary>R7: adds a party. A record has exactly one party of the role Customer, so in this slice it always refuses.</summary>
