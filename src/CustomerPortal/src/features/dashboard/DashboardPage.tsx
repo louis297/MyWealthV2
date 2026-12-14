@@ -2,6 +2,7 @@ import { useAppSelector } from "@/app/hooks";
 import { Muted, Page, PageHeading } from "@/components/portal";
 import { ByAccountType } from "@/features/dashboard/ByAccountType";
 import { ByCurrency } from "@/features/dashboard/ByCurrency";
+import { DetailsLine } from "@/features/dashboard/DetailsLine";
 import { useGetCustomerNetWorthQuery } from "@/features/dashboard/dashboardApi";
 import { HeldOnPlatformChart } from "@/features/dashboard/HeldOnPlatformChart";
 import { NetWorthCard } from "@/features/dashboard/NetWorthCard";
@@ -23,6 +24,7 @@ export function DashboardPage() {
   return (
     <Page>
       <PageHeading title="Dashboard" />
+      <DetailsLine />
       <NetWorthCard netWorth={data} />
       <HeldOnPlatformChart
         customerId={id}
