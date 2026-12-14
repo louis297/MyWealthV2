@@ -1,4 +1,8 @@
-import type { RouteObject } from "react-router";
+import { configureStore } from "@reduxjs/toolkit";
+import { render } from "@testing-library/react";
+import { Provider } from "react-redux";
+import { createMemoryRouter, RouterProvider, type RouteObject } from "react-router";
+import { vi } from "vitest";
 import { CustomerDetailPage } from "@/features/customers/CustomerDetailPage";
 import { customerPageRoutes } from "@/features/customers/customerPageRoutes";
 import type {
@@ -11,8 +15,10 @@ import type {
   SubmissionItem,
   Verification,
 } from "@/features/dueDiligence/dueDiligenceApi";
-import type { CurrentUser } from "@/features/session/sessionSlice";
-import { feeUser, json, renderFees, type Handler } from "@/test/fees";
+import { sessionSlice, setCurrentUser, setTenant, type CurrentUser } from "@/features/session/sessionSlice";
+import { api } from "@/shared/api/api";
+import type { Tenant } from "@/shared/types/tenant";
+import { currencies, feeUser, json, type Handler } from "@/test/fees";
 
 // adviser-portal-due-diligence "Tests": the bodies of due-diligence-decision §8.1 and due-diligence-evidence §8.1.
 
@@ -380,10 +386,64 @@ export const customerRoutes: RouteObject[] = [
   { path: "/customers/:id/edit", element: <p>edit customer</p> },
 ];
 
+export const tenant: Tenant = {
+  id: "22222222-2222-2222-2222-222222222222",
+  name: "North Advisory",
+  code: "north-advisory",
+  reportingCurrency: "NZD",
+  allowedCustodyModes: ["External", "Custodial"],
+  clientMoneyCurrencies: ["NZD"],
+  isActive: true,
+  rowVersion: "AAAA",
+  created: "2026-01-01T00:00:00Z",
+  riskRatings,
+};
+
+/**
+ * Renders `routes` at `path` for `me` and the signed-in firm `signedInTenant`; `handler` answers each fetch, then
+ * `GET /currencies`, else a 404. Every request is recorded.
+ */
+export function renderPortal(
+  me: CurrentUser,
+  routes: RouteObject[],
+  path: string,
+  handler: Handler,
+  signedInTenant: Tenant | null = tenant,
+) {
+  const store = configureStore({
+    reducer: { session: sessionSlice.reducer, [api.reducerPath]: api.reducer },
+    middleware: (getDefault) => getDefault().concat(api.middleware),
+  });
+  store.dispatch(setCurrentUser(me));
+  store.dispatch(setTenant(signedInTenant));
+
+  const requests: Request[] = [];
+  vi.mocked(fetch).mockImplementation(async (input, init) => {
+    const request = input instanceof Request ? input : new Request(new URL(String(input), location.origin), init);
+    requests.push(request.clone());
+    const answer = await handler(request);
+    if (answer) {
+      return answer;
+    }
+    if (request.url.includes("/currencies") && request.method === "GET") {
+      return json(currencies);
+    }
+    return new Response("", { status: 404 });
+  });
+
+  const router = createMemoryRouter(routes, { initialEntries: [path] });
+  const view = render(
+    <Provider store={store}>
+      <RouterProvider router={router} />
+    </Provider>,
+  );
+  return { router, requests, store, unmount: view.unmount };
+}
+
 /** Renders the customer page at `path` for `me`, with `w` answering the reads and `handler` anything before them. */
 export function renderDueDiligence(me: CurrentUser, path: string, w: World = world(), handler: Handler = () => undefined) {
   const reads = readsOf(w);
-  return renderFees(me, customerRoutes, path, async (request) => (await handler(request)) ?? reads(request));
+  return renderPortal(me, customerRoutes, path, async (request) => (await handler(request)) ?? reads(request));
 }
 
 /** The paths, under /api, of the requests sent, with their methods. */
