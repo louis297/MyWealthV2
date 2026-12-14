@@ -152,6 +152,8 @@ describe("StatementLinesListPage (deposit-matching D34)", () => {
     ["CurrencyMismatch", "Account in another currency"],
     ["AccountClosed", "Account closed"],
     ["CustomerDisabled", "Customer disabled"],
+    // adviser-portal-due-diligence DD26.
+    ["CustomerRestricted", "Customer restricted"],
     ["AmountPrecision", "Amount has too many decimals"],
     ["AccountClosing", "Account being closed"],
   ])("labels the reason %s", async (reason, label) => {

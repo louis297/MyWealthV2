@@ -1,0 +1,108 @@
+import { fireEvent, screen, waitFor } from "@testing-library/react";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import {
+  admin,
+  approval,
+  copyId,
+  customerId,
+  passport,
+  passportId,
+  renderDueDiligence,
+  world,
+} from "@/test/dueDiligence";
+import { json, stubBrowser } from "@/test/fees";
+
+vi.mock("@/features/session/session", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("@/features/session/session")>();
+  return { ...actual, startLogin: vi.fn() };
+});
+
+const tabPath = `/customers/${customerId}/due-diligence`;
+const dd = `/users/customers/${customerId}/due-diligence`;
+const fullNumber = "LA1234567";
+const copyBytes = "COPY-OF-A-PASSPORT";
+
+/** adviser-portal-due-diligence "What stays in the browser": DB1 to DB5 (DD27). */
+describe("what stays in the browser (adviser-portal-due-diligence DB1-DB5, DD27)", () => {
+  const consoleCalls: unknown[][] = [];
+
+  beforeEach(() => {
+    stubBrowser(tabPath);
+    consoleCalls.length = 0;
+    for (const method of ["log", "info", "warn", "error", "debug"] as const) {
+      vi.spyOn(console, method).mockImplementation((...args: unknown[]) => {
+        consoleCalls.push(args);
+      });
+    }
+    vi.stubGlobal("URL", Object.assign(URL, { createObjectURL: vi.fn(() => "blob:http://localhost:3000/copy"), revokeObjectURL: vi.fn() }));
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  it("keeps no value of a record in storage, the address, a cookie or the console, and no full number or copy in the cache of reads", async () => {
+    const title = document.title;
+    const { router, store } = renderDueDiligence(admin(), tabPath, world({ record: { ...world().record, submission: { number: 1, status: "Approved", submittedBy: null, submittedAt: null, returned: null, decision: approval } } }), (request) => {
+      const path = new URL(request.url).pathname;
+      if (path === `/api${dd}/documents/${passportId}`) {
+        return json(passport({ number: fullNumber }));
+      }
+      if (path === `/api${dd}/documents/${passportId}/files/${copyId}/content`) {
+        return new Response(new TextEncoder().encode(copyBytes), { status: 200 });
+      }
+      if (path === `/api${dd}/documents/${passportId}/reads`) {
+        return json({ items: [], page: 1, pageSize: 20, totalCount: 0 });
+      }
+      if (request.method === "PUT") {
+        return problem409();
+      }
+      return undefined;
+    });
+
+    await screen.findByRole("heading", { name: "Particulars" });
+    await router.navigate(`${tabPath}/edit`);
+    await router.navigate(`${tabPath}/documents/${passportId}`);
+    fireEvent.click(await screen.findByRole("button", { name: "Show number" }));
+    expect(await screen.findByText(fullNumber)).toBeInTheDocument();
+    fireEvent.click(screen.getByRole("button", { name: "Open" }));
+    await screen.findByRole("img");
+    await router.navigate(`${tabPath}/submissions/1`);
+    await router.navigate(tabPath);
+    await screen.findByRole("heading", { name: "Particulars" });
+
+    const kept = [
+      ...Object.keys(localStorage).map((key) => `${key}=${localStorage.getItem(key)}`),
+      ...Object.keys(sessionStorage).map((key) => `${key}=${sessionStorage.getItem(key)}`),
+      document.cookie,
+      `${router.state.location.pathname}${router.state.location.search}${router.state.location.hash}`,
+      JSON.stringify(consoleCalls),
+    ].join("\n");
+    for (const value of ["Lee", "1984-03-17", "Kelburn", passport().number!, fullNumber, approval.note!, approval.riskRatingReason!]) {
+      expect(kept).not.toContain(value);
+    }
+    const cache = JSON.stringify(store.getState().api);
+    expect(cache).not.toContain(fullNumber);
+    expect(cache).not.toContain(copyBytes);
+    expect(document.title).toBe(title);
+  });
+
+  it("reads the tab again when it is opened again (DB5)", async () => {
+    const { router, requests } = renderDueDiligence(admin(), tabPath);
+
+    await screen.findByRole("heading", { name: "Particulars" });
+    const reads = () => requests.filter((request) => new URL(request.url).pathname === `/api${dd}`).length;
+    const first = reads();
+    await router.navigate(`/customers/${customerId}`);
+    await screen.findByRole("heading", { name: "Accounts" });
+    await router.navigate(tabPath);
+    await waitFor(() => expect(reads()).toBeGreaterThan(first));
+  });
+});
+
+function problem409() {
+  return new Response(JSON.stringify({ status: 409, code: "stale_row_version" }), {
+    status: 409,
+    headers: { "Content-Type": "application/problem+json" },
+  });
+}
