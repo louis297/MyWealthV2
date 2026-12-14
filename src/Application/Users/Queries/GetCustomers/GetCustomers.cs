@@ -13,7 +13,8 @@ public record GetCustomersQuery(
     string? Search = null,
     Guid? AdviserId = null,
     string? DueDiligenceStatus = null,
-    string? Restricted = null) : IRequest<PagedList<CustomerDto>>;
+    string? Restricted = null,
+    string? DueDiligenceSubmissionStatus = null) : IRequest<PagedList<CustomerDto>>;
 
 public class GetCustomersQueryValidator : AbstractValidator<GetCustomersQuery>
 {
