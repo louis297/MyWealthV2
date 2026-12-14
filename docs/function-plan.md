@@ -303,6 +303,7 @@ The six steps. Each depended only on earlier steps. All have landed. No seventh 
 
 | Date | Change |
 | --- | --- |
+| 2026-12-14 | §7: the row "KYC / AML" names the two portal specs of the roadmap's fourth item, the pages ([adviser-portal/adviser-portal-due-diligence.md](adviser-portal/adviser-portal-due-diligence.md) and [customer-portal/customer-portal-due-diligence.md](customer-portal/customer-portal-due-diligence.md)), both accepted and not built |
 | 2026-12-14 | §4, §7: the decision and the gate landed ([features/due-diligence-decision.md](features/due-diligence-decision.md)); the row "People" names them and the row "KYC / AML" says that customer due diligence is built for one person. No rule changed |
 | 2026-12-14 | §7: the row "KYC / AML" says that the spec of the roadmap's third item, the decision and the gate, is accepted and not built ([features/due-diligence-decision.md](features/due-diligence-decision.md)). No rule changed |
 | 2026-12-14 | §7: the row "KYC / AML" names the spec in review of the roadmap's third item, the decision and the gate ([features/due-diligence-decision.md](features/due-diligence-decision.md)). Nothing of it is built and no rule changed |
@@ -318,4 +319,3 @@ The six steps. Each depended only on earlier steps. All have landed. No seventh 
 | 2026-12-09 | §6: an eighth report, the first made by an event, the Trade Confirmation ([features/trade-confirmation.md](features/trade-confirmation.md), landed). The table of catalog reports gets its row and its heading counts eight. |
 | 2026-12-09 | §6: a report for every Customer it is turned on for, by hand or on a schedule ([features/report-batches.md](features/report-batches.md), landed). |
 | 2026-12-06 | Cleaned to the current state. Phase numbers are retired (§1). The Phase 1 detail of §4 and the Phase 1 slice order of §8 are removed; the specs own them. §3 is the map of what is built. §5.5 and the "still later" list of §6 are merged into §7. §8 now holds the business domain roadmap, moved from future-plans §1. §5 gains item 13. Sections 0, 5, 5.1 to 5.4, 6 and 9 keep their numbers and their subject. No rule changed. The `phase:` front matter field is removed from every doc. |
-| 2026-12-14 | §7: the row "KYC / AML" names the two portal specs of the roadmap's fourth item, the pages ([adviser-portal/adviser-portal-due-diligence.md](adviser-portal/adviser-portal-due-diligence.md) and [customer-portal/customer-portal-due-diligence.md](customer-portal/customer-portal-due-diligence.md)), both accepted and not built |
