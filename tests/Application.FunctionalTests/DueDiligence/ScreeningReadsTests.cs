@@ -165,4 +165,65 @@ public class ScreeningReadsTests : TestBase
             (await DueDiligenceHttp.Send(HttpMethod.Get, path, token)).StatusCode.ShouldBe(HttpStatusCode.NotFound, path);
         }
     }
+
+    private static JsonElement StaffScreening(JsonElement item) => item.GetProperty("screening");
+
+    [Test]
+    public async Task TheStaffRead_IsNotAsked_Waiting_ThenAnswered()
+    {
+        var (world, party) = await EvidenceHttp.RecordedWorldAsync();
+        var token = world.TenantAdmin.AccessToken;
+        var customer = world.Customer.PublicId;
+
+        StaffScreening(await DueDiligenceHttp.GetAsync(token, customer)).GetProperty("state").GetString().ShouldBe("NotAsked");
+        await ScreeningHttp.AddPendingAsync(customer);
+        StaffScreening(await DueDiligenceHttp.GetAsync(token, customer)).GetProperty("state").GetString().ShouldBe("Waiting");
+        await ScreeningHttp.OwnSearchAsync(token, customer, party);
+        StaffScreening(await DueDiligenceHttp.GetAsync(token, customer)).GetProperty("state").GetString().ShouldBe("Answered");
+    }
+
+    [Test]
+    public async Task ATenantAdmin_ReadsScreenedTheHitsToDecideAndTheMatches_AndAnAdviser_OnlyTheStateAndTheSetting()
+    {
+        var (world, party) = await EvidenceHttp.RecordedWorldAsync();
+        var token = world.TenantAdmin.AccessToken;
+        var customer = world.Customer.PublicId;
+        await ScreeningHttp.OwnSearchAsync(token, customer, party,
+            [ScreeningHttp.Entry(), ScreeningHttp.Entry("Sanctions", name: "Listed"), ScreeningHttp.Entry(name: "Exposed Again")]);
+        var hits = ScreeningHttp.Hits(await ScreeningHttp.GetScreeningAsync(token, customer));
+        foreach (var hit in hits.Where(hit => hit.GetProperty("name").GetString() != "Exposed Again"))
+        {
+            await DecisionHttp.ShouldBeNoContent(await DueDiligenceHttp.Send(HttpMethod.Post,
+                ScreeningHttp.HitPath(customer, hit.GetProperty("id").GetGuid(), "match"), token,
+                new { note = "Our customer.", rowVersion = hit.GetProperty("rowVersion").GetString() }));
+        }
+
+        var admin = StaffScreening(await DueDiligenceHttp.GetAsync(token, customer));
+        admin.EnumerateObject().Select(property => property.Name)
+            .ShouldBe(["state", "approvalWaits", "screened", "hitsToDecide", "matches"], ignoreOrder: true);
+        admin.GetProperty("state").GetString().ShouldBe("Answered");
+        admin.GetProperty("approvalWaits").GetBoolean().ShouldBeTrue();
+        admin.GetProperty("screened").GetBoolean().ShouldBeFalse();
+        admin.GetProperty("hitsToDecide").GetInt32().ShouldBe(1);
+        admin.GetProperty("matches").EnumerateArray().Select(kind => kind.GetString())
+            .ShouldBe(["PoliticallyExposedPerson", "Sanctions"]);
+        var adviser = StaffScreening(await DueDiligenceHttp.GetAsync(world.AdviserToken.AccessToken, customer));
+        adviser.EnumerateObject().Select(property => property.Name).ShouldBe(["state", "approvalWaits"], ignoreOrder: true);
+        adviser.GetProperty("state").GetString().ShouldBe("Answered");
+    }
+
+    [Test]
+    public async Task ACustomerWithNoRecord_IsNotAsked()
+    {
+        var world = await NominatedWorld.CreateAsync();
+        await ScreeningHttp.SetTenantAsync(world.Tenant.Id, approvalWaits: false);
+
+        var screening = StaffScreening(await DueDiligenceHttp.GetAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId));
+
+        screening.GetProperty("state").GetString().ShouldBe("NotAsked");
+        screening.GetProperty("approvalWaits").GetBoolean().ShouldBeFalse();
+        screening.GetProperty("screened").GetBoolean().ShouldBeFalse();
+        screening.GetProperty("hitsToDecide").GetInt32().ShouldBe(0);
+        screening.GetProperty("matches").GetArrayLength().ShouldBe(0);
+    }
 }
