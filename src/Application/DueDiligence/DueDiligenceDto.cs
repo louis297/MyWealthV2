@@ -26,7 +26,27 @@ public sealed record DueDiligenceDto(
 
     /// <summary>Due-diligence-enhanced R13, R15, R34: the indicators the caller reads.</summary>
     public IReadOnlyList<string> Indicators { get; init; } = [];
+
+    /// <summary>Due-diligence-screening R41: the state of the screening, as the caller may read it.</summary>
+    public DueDiligenceScreeningDto Screening { get; init; } = new(nameof(ScreeningState.NotAsked), true);
 }
+
+/// <summary>
+/// Due-diligence-screening R41: the screening on the staff read. Every caller reads the state and the Tenant's setting;
+/// a holder of <c>due-diligence.screen</c> also reads what the answer says (<see cref="DueDiligenceScreeningDetailDto"/>).
+/// A field a reader may not read is left out, not null.
+/// </summary>
+[System.Text.Json.Serialization.JsonDerivedType(typeof(DueDiligenceScreeningDto))]
+[System.Text.Json.Serialization.JsonDerivedType(typeof(DueDiligenceScreeningDetailDto))]
+public record DueDiligenceScreeningDto(string State, bool ApprovalWaits);
+
+/// <summary>R41: the screening for a holder of <c>due-diligence.screen</c>.</summary>
+public sealed record DueDiligenceScreeningDetailDto(
+    string State,
+    bool ApprovalWaits,
+    bool Screened,
+    int HitsToDecide,
+    IReadOnlyList<string> Matches) : DueDiligenceScreeningDto(State, ApprovalWaits);
 
 /// <summary>Due-diligence-enhanced R6: the enhanced part of a submission.</summary>
 public sealed record DueDiligenceEnhancedDto(
@@ -116,6 +136,10 @@ public record DueDiligenceDecisionDto(
 {
     /// <summary>Due-diligence-enhanced R29: the indicators the decision kept, as the reader may read them.</summary>
     public IReadOnlyList<string>? Indicators { get; init; }
+
+    /// <summary>Due-diligence-screening R39: whether the record was screened at the decision; null for a decision from
+    /// before that slice.</summary>
+    public bool? Screened { get; init; }
 }
 
 /// <summary>R40: a decline, whose note everyone who reads the record reads.</summary>

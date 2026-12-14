@@ -94,6 +94,7 @@ public static class DependencyInjection
                      Policies.ReportsTenantCreate,
                      Policies.DueDiligenceApprove,
                      Policies.DueDiligenceApproveEnhanced,
+                     Policies.DueDiligenceScreen,
                      Policies.CustomersRestrict
                  })
         {

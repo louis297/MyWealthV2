@@ -92,6 +92,14 @@ public static class DevelopmentIdentitySeeder
                     tenant.SetBrokerConnection(DemoTenantSeed.BrokerConnection);
                 }
 
+                // Due-diligence-screening §9.1: script 0086 gave the firms seeded before it the connection; a firm created
+                // now gets it here, when the host has it, with "approval waits" and 30 days.
+                if (services.GetService<MyWealthV2.Application.DueDiligence.IScreeningConnections>()
+                        ?.IsConfigured(DemoTenantSeed.ScreeningConnection) == true)
+                {
+                    tenant.SetScreening(MyWealthV2.Domain.DueDiligence.ScreeningSettings.Create(DemoTenantSeed.ScreeningConnection, true, 30));
+                }
+
                 db.Tenants.Add(tenant);
                 await db.SaveChangesAsync(cancellationToken);
             }

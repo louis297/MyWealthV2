@@ -49,11 +49,13 @@ internal static class DueDiligenceReader
         IApplicationDbContext db,
         int customerId,
         bool readsRating,
+        bool readsScreening,
         CancellationToken cancellationToken)
     {
         var record = await RecordAsync(db, customerId, tracked: false, cancellationToken);
         var indicators = DueDiligenceIndicators.Names(
-            await DueDiligenceIndicators.LoadAsync(db, customerId, record, cancellationToken), readsRating);
+            await DueDiligenceIndicators.LoadAsync(db, customerId, record, cancellationToken), readsRating, readsScreening);
+        var screening = await ScreeningAsync(db, customerId, record, readsScreening, cancellationToken);
         if (record is null)
         {
             return new DueDiligenceDto(
@@ -72,7 +74,8 @@ internal static class DueDiligenceReader
                 null)
             {
                 Level = nameof(DueDiligenceLevel.Standard),
-                Indicators = indicators
+                Indicators = indicators,
+                Screening = screening
             };
         }
 
@@ -93,7 +96,7 @@ internal static class DueDiligenceReader
                 EvidenceReader.Unverified(party, submission, verifications)))
             .ToList();
         var approved = record.ApprovedSubmission;
-        var view = await SubmissionView.CreateAsync(db, record.Submissions, readsRating, cancellationToken);
+        var view = await SubmissionView.CreateAsync(db, record.Submissions, readsRating, readsScreening, cancellationToken);
         var withdrawn = verifications.Where(row => !row.IsInForce).Select(row => row.Id).ToHashSet();
         return new DueDiligenceDto(
             record.HolderKind.ToString(),
@@ -117,8 +120,31 @@ internal static class DueDiligenceReader
         {
             Level = submission.PreparedLevel.ToString(),
             Enhanced = Enhanced(submission.Enhanced),
-            Indicators = indicators
+            Indicators = indicators,
+            Screening = screening
         };
+    }
+
+    /// <summary>Due-diligence-screening R41: the state of the screening of the record, and what the answer says for a
+    /// caller who reads it.</summary>
+    private static async Task<DueDiligenceScreeningDto> ScreeningAsync(
+        IApplicationDbContext db,
+        int customerId,
+        DueDiligenceRecord? record,
+        bool readsScreening,
+        CancellationToken cancellationToken)
+    {
+        var approvalWaits = await db.Users.AsNoTracking()
+            .Where(user => user.Id == customerId)
+            .Join(db.Tenants.AsNoTracking(), user => user.TenantId, tenant => tenant.Id, (_, tenant) => tenant.ScreeningApprovalWaits)
+            .SingleAsync(cancellationToken);
+        var screening = await ScreeningReader.LoadAsync(db, record, cancellationToken);
+        var state = screening.State.ToString();
+        return readsScreening
+            ? new DueDiligenceScreeningDetailDto(
+                state, approvalWaits, screening.Screened, screening.HitsToDecide,
+                screening.Matches.Select(kind => kind.ToString()).ToList())
+            : new DueDiligenceScreeningDto(state, approvalWaits);
     }
 
     /// <summary>Due-diligence-enhanced R6, R34, R35: the enhanced part as a read returns it.</summary>

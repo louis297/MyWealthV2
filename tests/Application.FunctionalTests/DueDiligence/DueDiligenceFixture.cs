@@ -83,6 +83,61 @@ internal static class DueDiligenceFixture
         await db.SaveChangesAsync();
     }
 
+    /// <summary>
+    /// Due-diligence-screening §9.1: gives each party of the current submission of <paramref name="customerPublicId"/>
+    /// an answered own search with no hit, straight in the database through the Domain types, so that an approval is
+    /// held by nothing of the screening. Nothing for a Customer with no record, a party with nothing to screen, or one
+    /// a screening covers already.
+    /// </summary>
+    public static async Task ScreenAsync(Guid customerPublicId)
+    {
+        using var scope = FunctionalTestSetup.ScopeFactory.CreateScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        var customer = await db.DomainUsers.IgnoreQueryFilters().AsNoTracking()
+            .SingleOrDefaultAsync(person => person.PublicId == customerPublicId && person.Role == UserRole.Customer);
+        if (customer is null)
+        {
+            return;
+        }
+
+        var record = await db.DueDiligenceRecords.IgnoreQueryFilters().AsNoTracking()
+            .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .SingleOrDefaultAsync(row => row.CustomerId == customer.Id);
+        if (record is null)
+        {
+            return;
+        }
+
+        var searcher = await db.DomainUsers.IgnoreQueryFilters().AsNoTracking()
+            .Where(person => person.TenantId == record.TenantId && person.Id != customer.Id)
+            .OrderBy(person => person.Role == UserRole.TenantAdmin ? 0 : 1).ThenBy(person => person.Id)
+            .Select(person => new DueDiligenceActor(person.Id, person.Name))
+            .FirstAsync();
+        var screenings = await db.DueDiligenceScreenings.IgnoreQueryFilters().AsNoTracking()
+            .Where(screening => screening.RecordId == record.Id)
+            .ToListAsync();
+        var at = DateTimeOffset.UtcNow;
+        var submission = record.CurrentSubmission;
+        foreach (var party in record.Parties.Where(party => party.Kind == PartyKind.Person))
+        {
+            var particulars = submission.ParticularsOf(party);
+            if (ScreenedParticulars.Of(particulars) is null
+                || screenings.Any(screening => screening.PartyId == party.Id && screening.Covers(particulars)))
+            {
+                continue;
+            }
+
+            var screening = DueDiligenceScreening.OwnSearch(
+                record.TenantId, record.Id, party.Id, submission.Id, particulars,
+                "Test fixture: an own search with no hit.", DateOnly.FromDateTime(at.UtcDateTime), searcher, at);
+            screening.CreatedBy = "test";
+            db.DueDiligenceScreenings.Add(screening);
+        }
+
+        await db.SaveChangesAsync();
+    }
+
     private static void Stamp(DueDiligenceRecord record)
     {
         record.CreatedBy ??= "test";

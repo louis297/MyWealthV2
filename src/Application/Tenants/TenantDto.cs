@@ -1,3 +1,4 @@
+using MyWealthV2.Application.DueDiligence;
 using MyWealthV2.Domain.Entities;
 
 namespace MyWealthV2.Application.Tenants;
@@ -29,13 +30,19 @@ public sealed class TenantDto
     /// <summary>The risk ratings of the firm, in their order (due-diligence-decision R44).</summary>
     public required IReadOnlyList<RiskRatingDto> RiskRatings { get; init; }
 
+    /// <summary>The screening settings with the country of the connection (due-diligence-screening R46).</summary>
+    public required TenantScreeningDto Screening { get; init; }
+
     public required bool IsActive { get; init; }
 
     public required string RowVersion { get; init; }
 
     public required DateTimeOffset Created { get; init; }
 
-    public static TenantDto From(Tenant tenant, IReadOnlyList<string> clientMoneyCurrencies) => new()
+    public static TenantDto From(
+        Tenant tenant,
+        IReadOnlyList<string> clientMoneyCurrencies,
+        IScreeningConnections screeningConnections) => new()
     {
         Id = tenant.PublicId,
         Name = tenant.Name,
@@ -47,6 +54,7 @@ public sealed class TenantDto
         ClosedThrough = tenant.ClosedThrough,
         FirmDetails = FirmDetailsDto.From(tenant.FirmDetails),
         RiskRatings = RiskRatingsRule.ToDto(tenant.RiskRatings),
+        Screening = ScreeningRule.ToDto(tenant.Screening, screeningConnections),
         IsActive = tenant.IsActive,
         RowVersion = Convert.ToBase64String(tenant.RowVersion ?? []),
         Created = tenant.Created

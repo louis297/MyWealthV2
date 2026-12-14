@@ -52,6 +52,18 @@ public class Tenant : BaseAuditableEntity
     /// <summary>Customer-statement R29: the four firm details together.</summary>
     public FirmDetails FirmDetails => new(FirmName, FirmAddress, FirmContact, FirmNote);
 
+    /// <summary>Due-diligence-screening R6: the screening connection of the firm, or none.</summary>
+    public string? ScreeningConnection { get; private set; }
+
+    /// <summary>Due-diligence-screening R6, R34: whether an approval waits for a screening answer.</summary>
+    public bool ScreeningApprovalWaits { get; private set; }
+
+    /// <summary>Due-diligence-screening R6, R13: how often an approved record is screened again, or never.</summary>
+    public int? ScreeningRepeatDays { get; private set; }
+
+    /// <summary>Due-diligence-screening R6: the screening settings of the firm.</summary>
+    public ScreeningSettings Screening => new(ScreeningConnection, ScreeningApprovalWaits, ScreeningRepeatDays);
+
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>Due-diligence-decision R23: the stored rows of the risk ratings, in their order.</summary>
@@ -76,6 +88,7 @@ public class Tenant : BaseAuditableEntity
             ReportingCurrency = reportingCurrency.Code
         };
         tenant.SetRiskRatings(RiskRating.StartingList);
+        tenant.SetScreening(ScreeningSettings.Starting);
         tenant.AddDomainEvent(new TenantCreated(tenant));
         return tenant;
     }
@@ -155,6 +168,15 @@ public class Tenant : BaseAuditableEntity
         }
 
         BrokerConnection = name;
+    }
+
+    /// <summary>Due-diligence-screening R6: the three settings, replaced together.</summary>
+    public void SetScreening(ScreeningSettings settings)
+    {
+        var checkedSettings = ScreeningSettings.Create(settings.Connection, settings.ApprovalWaits, settings.RepeatDays);
+        ScreeningConnection = checkedSettings.Connection;
+        ScreeningApprovalWaits = checkedSettings.ApprovalWaits;
+        ScreeningRepeatDays = checkedSettings.RepeatDays;
     }
 
     /// <summary>

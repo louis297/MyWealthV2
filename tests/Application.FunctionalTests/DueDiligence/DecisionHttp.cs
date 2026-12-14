@@ -18,7 +18,7 @@ internal static class DecisionHttp
     public static string SubmissionsPath(Guid customerId) => $"{DueDiligenceHttp.Path(customerId)}/submissions";
 
     /// <summary>Posts <paramref name="body"/> to the action, with the record's current row version unless the body
-    /// has one.</summary>
+    /// has one. Before an approval it screens the parties (due-diligence-screening §9.1).</summary>
     public static async Task<HttpResponseMessage> PostAsync(
         string accessToken, Guid customerId, string action, Dictionary<string, object?>? body = null)
     {
@@ -26,6 +26,13 @@ internal static class DecisionHttp
         if (!body.ContainsKey("rowVersion"))
         {
             body["rowVersion"] = DueDiligenceHttp.RowVersionOf(await DueDiligenceHttp.GetAsync(accessToken, customerId));
+        }
+
+        // Due-diligence-screening §9.1: the shared helper screens the parties before an approval, so that a test of
+        // another rule is held by nothing of the screening.
+        if (action == "approve")
+        {
+            await DueDiligenceFixture.ScreenAsync(customerId);
         }
 
         var path = action == "start" ? SubmissionsPath(customerId) : ActionPath(customerId, action);

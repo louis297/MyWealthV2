@@ -1,8 +1,11 @@
+using System.Text.Json;
 using System.Text.RegularExpressions;
 using FluentValidation.Results;
 using MyWealthV2.Application.Broker;
 using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Application.DueDiligence;
+using MyWealthV2.Domain.DueDiligence;
 using MyWealthV2.Domain.Entities;
 using Microsoft.EntityFrameworkCore;
 using ValidationException = MyWealthV2.Application.Common.Exceptions.ValidationException;
@@ -28,6 +31,9 @@ public class CreateTenantCommand : IRequest<Guid>
 
     /// <summary>Due-diligence-decision R24: omitted or null gives the starting list.</summary>
     public IReadOnlyList<RiskRatingInput>? RiskRatings { get; init; }
+
+    /// <summary>Due-diligence-screening R6: omitted or null gives no connection, "approval waits" and 30 days.</summary>
+    public JsonElement? Screening { get; init; }
 }
 
 public class CreateTenantCommandValidator : AbstractValidator<CreateTenantCommand>
@@ -50,10 +56,15 @@ public class CreateTenantCommandValidator : AbstractValidator<CreateTenantComman
         RuleFor(command => command.AllowedCustodyModes).MustBeAllowedCustodyModes();
         RuleFor(command => command.FirmDetails).MustBeFirmDetails();
         RuleFor(command => command.RiskRatings).MustBeRiskRatings().When(command => command.RiskRatings is not null);
+        RuleFor(command => command.Screening).Must(ScreeningRule.IsShape).WithMessage(ScreeningSettings.ShapeMessage);
     }
 }
 
-public class CreateTenantCommandHandler(IApplicationDbContext db, ICurrencyCatalog catalog, IBrokerConnections brokerConnections)
+public class CreateTenantCommandHandler(
+    IApplicationDbContext db,
+    ICurrencyCatalog catalog,
+    IBrokerConnections brokerConnections,
+    IScreeningConnections screeningConnections)
     : IRequestHandler<CreateTenantCommand, Guid>
 {
     public async Task<Guid> Handle(CreateTenantCommand request, CancellationToken cancellationToken)
@@ -71,6 +82,7 @@ public class CreateTenantCommandHandler(IApplicationDbContext db, ICurrencyCatal
         }
 
         BrokerConnectionRule.Ensure(brokerConnections, request.BrokerConnection);
+        var screening = ScreeningRule.Parse(request.Screening, screeningConnections);
 
         if (await db.Tenants.AnyAsync(tenant => tenant.Name == name, cancellationToken))
         {
@@ -101,6 +113,11 @@ public class CreateTenantCommandHandler(IApplicationDbContext db, ICurrencyCatal
         if (request.RiskRatings is not null)
         {
             tenant.SetRiskRatings(RiskRatingsRule.Parse(request.RiskRatings));
+        }
+
+        if (screening is not null)
+        {
+            tenant.SetScreening(screening);
         }
 
         db.Tenants.Add(tenant);

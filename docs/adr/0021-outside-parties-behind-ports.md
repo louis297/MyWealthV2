@@ -3,7 +3,7 @@ title: "ADR 0021: Outside parties behind ports, and the simulator"
 status: accepted
 language: en
 date: 2026-11-19
-updated: 2026-11-20
+updated: 2026-12-14
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../architecture.md
@@ -12,6 +12,7 @@ related:
   - ../features/transaction-source.md
   - ../features/instrument-prices.md
   - ../features/fx-rates.md
+  - ../features/due-diligence-screening.md
   - 0008-schema-sql-as-source-of-truth.md
   - 0013-roles-authorization-single-user-table.md
   - 0014-openiddict-authorization-code-pkce.md
@@ -126,3 +127,4 @@ The platform talks to every outside party through a port. A `worker` job pulls i
 - 2026-11-20 ([features/deposit-matching.md](../features/deposit-matching.md), accepted): rule 15 says "each connection is its own recurring job" instead of "each feed is its own recurring job". A bank connection serves one feed per client money account; one job per connection reads them one after another, each on its own, so the rule's purpose (one failure never stops another feed) holds without one Hangfire job per account. The polling interval is a setting of the connection.
 - 2026-11-24 ([features/in-kind-transfers.md](../features/in-kind-transfers.md), accepted): the custodian's ports are `ICustodianFeed` (custody movements after a cursor per safekeeping account, with the custodian's positions on every page; rules 5–8) and `ICustodianTransfers` (one transfer instruction, keyed by the in-kind transfer's PublicId; rules 12–14), adapters `SimulatorCustodianFeed` and `SimulatorCustodianTransfers`, one job per custodian connection (`custodian-sync:{connection}`, rule 15). No rule changes.
 - 2026-11-30 ([features/outside-date-booking.md](../features/outside-date-booking.md), accepted): rule 10 is revisited for four flows. The Transaction of a deposit, a payout, an order fill and an in-kind transfer is booked at the last instant of its record's outside date (the value date, the trade date, the settlement date, read as a UTC date) when the record is late, that day is an open day of the Account (after the last final day and every stored-through date of the Account) and the entry fits there; else at the platform's time, as before. The outside dates stay in their detail rows. No person chooses a date, nothing is refused or held, and every other flow, every Reversal and every hand entry on a Custodial account keep the platform's time. History is still not entered.
+- 2026-12-14 ([features/due-diligence-screening.md](../features/due-diligence-screening.md), accepted, landed 2026-12-15): a fifth party role, the screening provider of the KYC roadmap. Its port is `IScreeningChecks` (one check of a name and a date of birth, keyed by the screening's PublicId; rules 12, 13), adapter `SimulatorScreeningChecks`, one job per screening connection (`screening-sync:{connection}`, rule 15). A check is a question: the response of the call is its answer, stored before it is used (rule 7), and nothing is posted from it. Rule 14, which waits for a confirmation in a feed before a Transaction is posted, does not apply to it, and it has no feed and no cursor. No rule changes.

@@ -83,6 +83,8 @@ public static class TestApp
         FunctionalTestSetup.WebApiServices.GetRequiredService<Broker.InMemoryBrokerOrders>().Reset();
         FunctionalTestSetup.WebApiServices.GetRequiredService<Broker.InMemoryBrokerFeed>().Reset();
         FunctionalTestSetup.WebApiServices.GetRequiredService<Broker.FakeBrokerConnections>().Reset();
+        FunctionalTestSetup.WebApiServices.GetRequiredService<DueDiligence.FakeScreeningConnections>().Reset();
+        FunctionalTestSetup.WebApiServices.GetRequiredService<DueDiligence.InMemoryScreeningChecks>().Reset();
         FunctionalTestSetup.WebApiServices.GetRequiredService<InKindTransfers.FakeCustodianConnections>().Reset();
         FunctionalTestSetup.WebApiServices.GetRequiredService<InKindTransfers.InMemoryCustodianTransfers>().Reset();
         FunctionalTestSetup.WebApiServices.GetRequiredService<InKindTransfers.InMemoryCustodianFeed>().Reset();

@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-11-19
-last_updated: 2026-11-26
+last_updated: 2026-12-14
 related:
   - ../roadmaps/custodial-roadmap.md
   - ../adr/0021-outside-parties-behind-ports.md
@@ -27,11 +27,12 @@ related:
   - trade-settlement.md
   - in-kind-transfers.md
   - dividends.md
+  - due-diligence-screening.md
 ---
 
 # Simulator
 
-New host `simulator` (`src/Simulator`) that plays the outside parties of [custodial-roadmap.md](../roadmaps/custodial-roadmap.md): bank, broker, custodian, issuer. This spec is roadmap step 2, item **S0**: the skeleton with no party in it yet. Each party is added later with the flow that needs it (S1 bank with B3–B7, and so on), as an amendment to this file. The decision behind it is [ADR 0021](../adr/0021-outside-parties-behind-ports.md) (accepted 2026-11-19).
+New host `simulator` (`src/Simulator`) that plays the outside parties of [custodial-roadmap.md](../roadmaps/custodial-roadmap.md): bank, broker, custodian, issuer. This spec is roadmap step 2, item **S0**: the skeleton with no party in it yet. Each party is added later with the flow that needs it (S1 bank with B3–B7, and so on), as an amendment to this file. A fifth party, a screening provider, comes from [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) item KY6 (§4.6; accepted 2026-12-14, landed 2026-12-15). The decision behind it is [ADR 0021](../adr/0021-outside-parties-behind-ports.md) (accepted 2026-11-19).
 
 The skeleton has a control surface for a person (sign-in, Scalar, clock, reset, a party outage switch, a log) and a party surface for the platform (one status route behind a machine credential). On the platform side it adds a fifth role, `SimulatorOperator`, a fourth OIDC client `simulator` on `identity`, and the deploy entries. Scripts: platform `0036_users_role_simulator_operator.sql`; simulator `database/simulator/0001`, `0002`. No new `webapi` route or policy. No platform port: the first one lands with roadmap B3.
 
@@ -159,6 +160,7 @@ This spec owns the host, the world, the clock and the two surfaces. Each party w
 | **Market** (S4) | Data vendor and issuer of its own instruments (symbol ending in `.SIM`): one price per simulator day; splits, consolidations, bonus issues and dividends | [simulated-instruments.md](simulated-instruments.md) §4.3 (`0008_market.sql`); [corporate-actions.md](corporate-actions.md) §4.8 (`0009_market_corporate_actions.sql`); [dividends.md](dividends.md) R54–R64 (`0014_dividends.sql`) |
 | **Broker** (S2) | Accepts, rejects, fills, partly fills, cancels and expires orders; settles fills; breaks a trade. It holds no positions and no cash and checks neither | [orders.md](orders.md) §4.10 (`0010_broker.sql`); [trade-settlement.md](trade-settlement.md) §4.8 (`0011_broker_settlement.sql`) |
 | **Custodian** (S3) | Safekeeping accounts with positions, transfers in and out, movements, the delivery of settled fills, corporate actions on its positions, dividend payments and reinvestment elections | [in-kind-transfers.md](in-kind-transfers.md) R60–R72 (`0012_custodian.sql`); [dividends.md](dividends.md) R54–R64 |
+| **Screening provider** (KYC roadmap KY6; accepted 2026-12-14, landed 2026-12-15) | Lists of politically exposed persons and of sanctions that the operator fills; it answers a check of a name and a date of birth with the entries that may match | [due-diligence-screening.md](due-diligence-screening.md) R47–R55 (`0015_screening.sql`) |
 
 **Bank.**
 
@@ -198,6 +200,15 @@ This spec owns the host, the world, the clock and the two surfaces. Each party w
 - A settled fill of an order with a safekeeping account adds a `Trade` movement; an effective corporate action settles open fills in the symbol first and adds a `CorporateAction` movement per account with a position.
 - Reset: empties the custodian's accounts, movements and transfers, opens the standing accounts with their positions again, and sets the transfer mode to `Execute` and the rounding mode to `Fractional`.
 - Log actions: `CustodianAccountOpened`, `CustodianTransferModeChanged`, `CustodianTransferExecuted`, `CustodianMovementAdded`, `CustodianRoundingModeChanged`, `CustodianIncomeAccountChanged`, `CustodianIncomeModeChanged`, `CustodianDividendPaid`.
+
+**Screening provider** (accepted 2026-12-14, landed 2026-12-15).
+
+- It holds list entries that the operator adds and removes: a kind (`PoliticallyExposedPerson` or `Sanctions`), a family name, optionally a first name, a date of birth and a country, the name of the list and a detail. Standing entries come from configuration `Simulator:Screening:StandingEntries`, added when the world is created and again after every reset; a bad entry stops the host before it listens. Every standing and seeded entry is an invented person; the provider is a test tool and not a list of real people.
+- Party route: `POST /party/screening/checks` `{ checkId, firstName, middleNames, familyName, dateOfBirth }` → 200 `{ reference, hits, more }`, idempotent on the check id and the body: a second call returns the stored answer, also when the lists changed since, and the same id with another body → 409. An entry matches when its family name equals the check's and it has no first name or the same one, without regard to case and to runs of spaces; the score is 100 when the dates of birth are equal, 70 when the entry has none and 40 when they differ; at most 50 hits, the highest score first.
+- Control routes: `GET /control/screening`, `GET|POST /control/screening/entries`, `POST /control/screening/entries/{id}/remove`, `GET /control/screening/checks`, `POST /control/screening/mode` (`Answer`, `Unavailable`). While `Unavailable` the party route answers 503 after the credential check.
+- Ids: entry id `{WorldId:N}-SE{n}`, which is the outside id of a hit; reference `{WorldId:N}-SC{n}`. It never learns the Tenant, the Customer or the party of a check, and it keeps the names it was asked about until a reset.
+- Reset: empties the entries and the checks, adds the standing entries and sets the mode to `Answer`.
+- Log actions: `ScreeningEntryAdded`, `ScreeningEntryRemoved`, `ScreeningModeChanged`.
 
 ---
 
@@ -365,7 +376,7 @@ Scalar on the control port is the only UI in this slice. No portal, Back Office 
 
 ### 9.2 Development (AppHost) and tests (TestAppHost)
 
-The AppHost gives the party key to `worker` as the `ApiKey` of the `simulator` bank connection and of the `simulator` market data connection, with the party endpoint as their `BaseUrl`. The Development settings list four standing bank accounts that match `TestSeed`'s client money accounts, and the standing instruments `ACME.SIM` (USD, 100.00) and `KIWI.SIM` (NZD, 5.00) that `TestSeed` adds to the catalog.
+The AppHost gives the party key to `worker` as the `ApiKey` of the `simulator` bank connection and of the `simulator` market data connection, with the party endpoint as their `BaseUrl`. The Development settings list four standing bank accounts that match `TestSeed`'s client money accounts, and the standing instruments `ACME.SIM` (USD, 100.00) and `KIWI.SIM` (NZD, 5.00) that `TestSeed` adds to the catalog. With the screening provider the AppHost also gives the party key to `worker` as the `ApiKey` of the `simulator` screening connection, and the Development settings list two standing list entries, both invented, with a family name that no seeded Customer has ([due-diligence-screening.md](due-diligence-screening.md) §9.1; accepted 2026-12-14, landed 2026-12-15).
 
 - AppHost: `dbserver` gains database `MyWealthSimulatorDb`. Resource `simulator` references it and `identity`, waits for both, with the `party` endpoint (R11), parameters `simulator-client-secret` and `simulator-party-api-key` (secret), and `Identity__SimulatorClientSecret` / `Identity__SimulatorOrigin` on `identity`. No platform host receives the party key in this slice.
 - `Services` gains `Simulator = "simulator"`, `SimulatorDatabase = "MyWealthSimulatorDb"`, `TestSimulatorDatabase = "MyWealthSimulatorDb-test"`.
@@ -467,3 +478,5 @@ What changed in this file after it was accepted. The text of each change is in g
 | 2026-11-23 | [orders.md](orders.md), [trade-settlement.md](trade-settlement.md) | §4.6: the broker |
 | 2026-11-24 | [in-kind-transfers.md](in-kind-transfers.md), [dividends.md](dividends.md) | §4.6: the custodian; dividends |
 | 2026-11-26 | — | The changes above were folded into the body. No rule changed |
+| 2026-12-14 | [due-diligence-screening.md](due-diligence-screening.md) | §4.6: a fifth party, the screening provider. §9.2: its connection and its standing entries. Accepted, not landed |
+| 2026-12-15 | [due-diligence-screening.md](due-diligence-screening.md) | Landed: §4.6, the screening provider, and §9.2, its connection and the two standing entries of the AppHost. A country is checked as two upper-case letters, since the simulator holds no list of countries. No rule changed |

@@ -30,6 +30,7 @@ builder.AddInfrastructureServices();
 builder.AddBankConnections(BankConnectionHost.Worker);
 builder.AddBrokerConnections(BrokerConnectionHost.Worker);
 builder.AddCustodianConnections(MyWealthV2.Infrastructure.Custodian.CustodianConnectionHost.Worker);
+builder.AddScreeningConnections(MyWealthV2.Infrastructure.Screening.ScreeningConnectionHost.Worker);
 builder.AddMarketDataConnections(MarketDataHost.Worker);
 builder.AddMarketDataHistory();
 builder.Services.AddScoped<IUser, SystemUser>();
@@ -54,7 +55,7 @@ if (!syncMarketData)
 {
     builder.Services.AddHangfireServer(options =>
     {
-        options.Queues = ["reports", "rebalance", "outbox", "fx", "prices", BankStatementRecurringJob.Queue, InterestRunJob.Queue, MyWealthV2.Infrastructure.Valuations.ValuationRunJob.Queue, MyWealthV2.Infrastructure.AdvisoryFees.AdvisoryFeeRunJob.Queue, MarketDataRecurringJob.Queue, BrokerSyncRecurringJob.Queue, MyWealthV2.Infrastructure.Custodian.CustodianSyncRecurringJob.Queue];
+        options.Queues = ["reports", "rebalance", "outbox", "fx", "prices", BankStatementRecurringJob.Queue, InterestRunJob.Queue, MyWealthV2.Infrastructure.Valuations.ValuationRunJob.Queue, MyWealthV2.Infrastructure.AdvisoryFees.AdvisoryFeeRunJob.Queue, MarketDataRecurringJob.Queue, BrokerSyncRecurringJob.Queue, MyWealthV2.Infrastructure.Custodian.CustodianSyncRecurringJob.Queue, MyWealthV2.Infrastructure.Screening.ScreeningSyncRecurringJob.Queue];
     });
 }
 
@@ -102,6 +103,11 @@ MarketDataRecurringJob.Register(
     app.Services.GetRequiredService<IRecurringJobManager>(),
     app.Services.GetRequiredService<JobStorage>(),
     app.Services.GetRequiredService<ConfiguredMarketDataConnections>());
+MyWealthV2.Infrastructure.Screening.ScreeningRepeatRecurringJob.Register(app.Services.GetRequiredService<IRecurringJobManager>());
+MyWealthV2.Infrastructure.Screening.ScreeningSyncRecurringJob.Register(
+    app.Services.GetRequiredService<IRecurringJobManager>(),
+    app.Services.GetRequiredService<JobStorage>(),
+    app.Services.GetRequiredService<MyWealthV2.Infrastructure.Screening.ConfiguredScreeningConnections>());
 
 if (app.Environment.IsDevelopment())
 {

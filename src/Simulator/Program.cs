@@ -57,6 +57,9 @@ builder.Services.AddSingleton(MyWealthV2.Simulator.Broker.BrokerBankAccounts.Rea
 builder.Services.AddSingleton(MarketStandingInstruments.Read(builder.Configuration));
 builder.Services.AddSingleton(MyWealthV2.Simulator.Custodian.CustodianStandingAccounts.Read(builder.Configuration));
 
+// Due-diligence-screening R48: a bad standing entry stops the host before it listens.
+builder.Services.AddSingleton(MyWealthV2.Simulator.Screening.ScreeningStandingEntries.Read(builder.Configuration));
+
 var app = builder.Build();
 
 // Simulator spec R15: apply database/simulator/ scripts before the host listens.
@@ -69,6 +72,7 @@ await WorldStartup.EnsureWorldAsync(app.Services, CancellationToken.None);
 await BankStandingAccounts.EnsureAsync(app.Services, CancellationToken.None);
 await MarketStandingInstruments.EnsureAsync(app.Services, CancellationToken.None);
 await MyWealthV2.Simulator.Custodian.CustodianStandingAccounts.EnsureAsync(app.Services, CancellationToken.None);
+await MyWealthV2.Simulator.Screening.ScreeningStandingEntries.EnsureAsync(app.Services, CancellationToken.None);
 
 // Rich-demo-seed R1, R27: after the world and the standing accounts exist; it never listens.
 if (seedRich)

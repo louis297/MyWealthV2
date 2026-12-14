@@ -30,19 +30,25 @@ public static class DemoTenantSeed
     /// <summary>Orders §9.1: the broker connection a seeded tenant gets when it is configured on the host.</summary>
     public const string BrokerConnection = "simulator";
 
+    /// <summary>Due-diligence-screening §9.1: the screening connection a seeded tenant gets when it is configured on the
+    /// host.</summary>
+    public const string ScreeningConnection = "simulator";
+
     public static async Task RunAsync(IServiceProvider services, CancellationToken cancellationToken)
     {
         var db = services.GetRequiredService<ApplicationDbContext>();
         var currencies = services.GetRequiredService<ICurrencyCatalog>();
         var logger = services.GetRequiredService<ILoggerFactory>().CreateLogger(typeof(DemoTenantSeed));
         var withBroker = services.GetService<IBrokerConnections>()?.IsConfigured(BrokerConnection) == true;
+        var withScreening = services.GetService<MyWealthV2.Application.DueDiligence.IScreeningConnections>()
+            ?.IsConfigured(ScreeningConnection) == true;
         var latestTaxYear = InstrumentTaxYears.Latest(services.GetService<TimeProvider>() ?? TimeProvider.System);
 
         Summary summary = default;
         await db.ExecuteInTransactionAsync(async token =>
         {
             db.ClearTrackedChanges();
-            summary = await SeedAsync(db, currencies, withBroker, latestTaxYear, logger, token);
+            summary = await SeedAsync(db, currencies, withBroker, withScreening, latestTaxYear, logger, token);
         }, cancellationToken);
 
         logger.LogInformation(
@@ -63,6 +69,7 @@ public static class DemoTenantSeed
         ApplicationDbContext db,
         ICurrencyCatalog currencies,
         bool withBroker,
+        bool withScreening,
         int latestTaxYear,
         ILogger logger,
         CancellationToken cancellationToken)
@@ -78,6 +85,12 @@ public static class DemoTenantSeed
             if (withBroker)
             {
                 tenant.SetBrokerConnection(BrokerConnection);
+            }
+
+            // Due-diligence-screening §9.1: as the broker connection, with "approval waits" and 30 days.
+            if (withScreening)
+            {
+                tenant.SetScreening(MyWealthV2.Domain.DueDiligence.ScreeningSettings.Create(ScreeningConnection, true, 30));
             }
 
             db.Tenants.Add(tenant);

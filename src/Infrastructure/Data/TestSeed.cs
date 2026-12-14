@@ -268,6 +268,7 @@ public static class TestSeed
 
         await EnsureAccountsAsync(db, tenant.Id, firm.CustomerEmail, cancellationToken);
         await EnsureDueDiligenceAsync(db, tenant, firm, cancellationToken);
+        await EnsureScreeningAsync(db, tenant, firm, cancellationToken);
         await SeedBase.EnsureTradeFeeScheduleAsync(db, tenant.Id, cancellationToken);
         await EnsureNominatedBankAccountAsync(db, tenant, firm, cancellationToken);
         if (firm.TenantCode == DevelopmentIdentitySeeder.DemoTenantCode)
@@ -376,6 +377,48 @@ public static class TestSeed
             new DueDiligenceActor(admin.Id, admin.Name), at, DueDiligenceLevel.Standard, RiskRating.StartingList[0],
             "Demo Customer: New Zealand resident, salary earner, deposits as expected.", null, submitter);
         db.MarkModified(record);
+        await db.SaveChangesAsync(cancellationToken);
+    }
+
+    /// <summary>
+    /// Due-diligence-screening §9.1: the Customer of each demo firm, whose record is approved, gets one own search by the
+    /// firm's TenantAdmin with no hit, so that the data reads true. Idempotent on the Customer having a screening.
+    /// </summary>
+    private static async Task EnsureScreeningAsync(
+        ApplicationDbContext db,
+        Tenant tenant,
+        SeedFirm firm,
+        CancellationToken cancellationToken)
+    {
+        var people = await db.DomainUsers
+            .Where(row => row.TenantId == tenant.Id && (row.Email == firm.TenantAdminEmail || row.Email == firm.CustomerEmail))
+            .ToListAsync(cancellationToken);
+        var admin = people.SingleOrDefault(row => row.Email == firm.TenantAdminEmail);
+        var customer = people.SingleOrDefault(row => row.Email == firm.CustomerEmail);
+        if (admin is null || customer is null)
+        {
+            return;
+        }
+
+        var record = await db.DueDiligenceRecords
+            .Include(row => row.Parties)
+            .Include(row => row.Submissions).ThenInclude(submission => submission.Particulars)
+            .SingleOrDefaultAsync(row => row.CustomerId == customer.Id, cancellationToken);
+        if (record is not { Status: DueDiligenceSubmissionStatus.Approved }
+            || await db.DueDiligenceScreenings.AnyAsync(row => row.RecordId == record.Id, cancellationToken))
+        {
+            return;
+        }
+
+        var at = TimeProvider.System.GetUtcNow();
+        var party = record.CustomerParty;
+        var screening = DueDiligenceScreening.OwnSearch(
+            tenant.Id, record.Id, party.Id, record.CurrentSubmission.Id, record.CurrentSubmission.ParticularsOf(party),
+            RichSeeding.RichSeedDueDiligence.OwnSearchText, DateOnly.FromDateTime(at.UtcDateTime),
+            new DueDiligenceActor(admin.Id, admin.Name), at);
+        screening.Created = at;
+        screening.CreatedBy = CreatedBy;
+        db.DueDiligenceScreenings.Add(screening);
         await db.SaveChangesAsync(cancellationToken);
     }
 

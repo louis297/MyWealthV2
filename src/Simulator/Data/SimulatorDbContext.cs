@@ -51,6 +51,12 @@ public sealed class SimulatorDbContext(DbContextOptions<SimulatorDbContext> opti
 
     public DbSet<CustodianSettings> CustodianSettings => Set<CustodianSettings>();
 
+    public DbSet<MyWealthV2.Simulator.Screening.ScreeningEntry> ScreeningEntries => Set<MyWealthV2.Simulator.Screening.ScreeningEntry>();
+
+    public DbSet<MyWealthV2.Simulator.Screening.ScreeningCheck> ScreeningChecks => Set<MyWealthV2.Simulator.Screening.ScreeningCheck>();
+
+    public DbSet<MyWealthV2.Simulator.Screening.ScreeningSettings> ScreeningSettings => Set<MyWealthV2.Simulator.Screening.ScreeningSettings>();
+
     public DbSet<CustodianDividendPayment> CustodianDividendPayments => Set<CustodianDividendPayment>();
 
     public DbSet<CustodianRejectedElection> CustodianRejectedElections => Set<CustodianRejectedElection>();
@@ -104,6 +110,38 @@ public sealed class SimulatorDbContext(DbContextOptions<SimulatorDbContext> opti
             rejected.HasKey(row => row.Id);
             rejected.Property(row => row.InstructionId).HasMaxLength(100);
             rejected.Property(row => row.Reason).HasMaxLength(50);
+        });
+
+        // Due-diligence-screening §6.2: the screening provider (script 0015).
+        modelBuilder.Entity<MyWealthV2.Simulator.Screening.ScreeningEntry>(entry =>
+        {
+            entry.ToTable("ScreeningEntries");
+            entry.HasKey(row => row.Id);
+            entry.Ignore(row => row.Name);
+            entry.Property(row => row.EntryId).HasMaxLength(100);
+            entry.Property(row => row.FirstName).HasMaxLength(100);
+            entry.Property(row => row.FamilyName).HasMaxLength(100);
+            entry.Property(row => row.Country).HasColumnType("char(2)").IsFixedLength();
+            entry.Property(row => row.ListName).HasMaxLength(200);
+            entry.Property(row => row.Detail).HasMaxLength(1000);
+        });
+
+        modelBuilder.Entity<MyWealthV2.Simulator.Screening.ScreeningCheck>(check =>
+        {
+            check.ToTable("ScreeningChecks");
+            check.HasKey(row => row.Id);
+            check.Property(row => row.CheckId).HasMaxLength(100);
+            check.Property(row => row.FirstName).HasMaxLength(100);
+            check.Property(row => row.MiddleNames).HasMaxLength(100);
+            check.Property(row => row.FamilyName).HasMaxLength(100);
+            check.Property(row => row.Reference).HasMaxLength(100);
+        });
+
+        modelBuilder.Entity<MyWealthV2.Simulator.Screening.ScreeningSettings>(settings =>
+        {
+            settings.ToTable("ScreeningSettings");
+            settings.HasKey(row => row.Id);
+            settings.Property(row => row.Id).ValueGeneratedNever();
         });
 
         modelBuilder.Entity<CustodianSettings>(settings =>

@@ -86,6 +86,12 @@ public interface IApplicationDbContext
 
     DbSet<BrokerFeed> BrokerFeeds { get; }
 
+    DbSet<ScreeningConnectionState> ScreeningConnectionStates { get; }
+
+    DbSet<DueDiligenceScreening> DueDiligenceScreenings { get; }
+
+    DbSet<ScreeningHit> ScreeningHits { get; }
+
     DbSet<SafekeepingAccount> SafekeepingAccounts { get; }
 
     DbSet<CustodianFeedCursor> CustodianFeedCursors { get; }

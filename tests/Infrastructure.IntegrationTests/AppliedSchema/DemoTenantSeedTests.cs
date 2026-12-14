@@ -220,6 +220,33 @@ public class DemoTenantSeedTests
         (await db.Tenants.AsNoTracking().SingleAsync()).BrokerConnection.ShouldBeNull();
     }
 
+    // Due-diligence-screening §9.1: the demo tenant this run creates gets the screening connection `simulator` when the
+    // host has it, with "approval waits" and 30 days.
+    [Test]
+    public async Task WithTheSimulatorScreeningConnectionConfigured_TheTenantItCreatesGetsIt()
+    {
+        await using var provider = BuildProvider(withScreening: true);
+
+        await RunAsync(provider);
+
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.Tenants.AsNoTracking().SingleAsync()).Screening
+            .ShouldBe(new MyWealthV2.Domain.DueDiligence.ScreeningSettings("simulator", true, 30));
+    }
+
+    [Test]
+    public async Task WithoutTheScreeningConnection_TheTenantGetsNone()
+    {
+        await using var provider = BuildProvider();
+
+        await RunAsync(provider);
+
+        await using var scope = provider.CreateAsyncScope();
+        var db = scope.ServiceProvider.GetRequiredService<ApplicationDbContext>();
+        (await db.Tenants.AsNoTracking().SingleAsync()).ScreeningConnection.ShouldBeNull();
+    }
+
     [Test]
     public async Task SecondRun_CreatesNoRowsAndChangesNothing()
     {
@@ -555,9 +582,17 @@ public class DemoTenantSeedTests
     }
 
     // Mirrors the DbContext registration in src/Infrastructure/DependencyInjection.cs.
-    private ServiceProvider BuildProvider(bool withBroker = false)
+    private ServiceProvider BuildProvider(bool withBroker = false, bool withScreening = false)
     {
         var services = new ServiceCollection();
+        if (withScreening)
+        {
+            services.AddSingleton<MyWealthV2.Application.DueDiligence.IScreeningConnections>(
+                new MyWealthV2.Infrastructure.Screening.ConfiguredScreeningConnections([
+                    new MyWealthV2.Infrastructure.Screening.ScreeningConnectionSettings("simulator", "Simulator", "NZ", null, null, 10, 1)
+                ]));
+        }
+
         if (withBroker)
         {
             services.AddSingleton<IBrokerConnections>(new ConfiguredBrokerConnections([

@@ -292,4 +292,37 @@ public class GetMyDueDiligenceTests : TestBase
             .Select(document => document.GetProperty("type").GetString()).ShouldBe(["Passport", "BankDocument"]);
         mine.GetRawText().ShouldNotContain("Enhanced", Case.Insensitive);
     }
+
+    [Test]
+    public async Task ACustomerWithAHitAndAMatch_ReadsNothingOfTheScreening_AndTheCustomerItemCarriesNone()
+    {
+        var (world, party, _) = await DecisionHttp.ReadyWorldAsync();
+        var admin = world.TenantAdmin.AccessToken;
+        var customer = world.Customer.PublicId;
+        await DecisionHttp.SubmitAsync(world.AdviserToken.AccessToken, customer);
+        await ScreeningHttp.OwnSearchAsync(admin, customer, party,
+            [ScreeningHttp.Entry("Sanctions", "Sample Listed Person", "Sample consolidated list", "Sample entry: designated."),
+             ScreeningHttp.Entry(name: "Sample Exposed Person")]);
+        var hit = ScreeningHttp.Hits(await ScreeningHttp.GetScreeningAsync(admin, customer))
+            .Single(item => item.GetProperty("kind").GetString() == "Sanctions");
+        await DecisionHttp.ShouldBeNoContent(await Send(HttpMethod.Post,
+            ScreeningHttp.HitPath(customer, hit.GetProperty("id").GetGuid(), "match"), admin,
+            new { note = "Sample note of the match.", rowVersion = hit.GetProperty("rowVersion").GetString() }));
+
+        var mine = (await GetMineAsync(world.CustomerToken.AccessToken)).GetRawText();
+        var item = (await EvidenceHttp.ReadAsync(await Send(HttpMethod.Get, $"/users/customers/{customer}", admin))).GetRawText();
+        var list = (await EvidenceHttp.ReadAsync(await Send(HttpMethod.Get, "/users/customers", admin))).GetRawText();
+
+        foreach (var text in new[] { mine, item, list })
+        {
+            foreach (var value in new[]
+                     {
+                         "screening", "screened", "hit", "Match", "Sanctions", "PoliticallyExposedPerson", "Sample Listed Person",
+                         "Sample consolidated list", "Sample note of the match", "indicators"
+                     })
+            {
+                text.ShouldNotContain(value, Case.Insensitive);
+            }
+        }
+    }
 }

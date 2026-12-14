@@ -88,6 +88,12 @@ public class WebApiFactory(
             services.RemoveAll<MyWealthV2.Application.Custodian.ICustodianFeed>();
             services.AddSingleton<InKindTransfers.InMemoryCustodianFeed>();
             services.AddSingleton<MyWealthV2.Application.Custodian.ICustodianFeed>(sp => sp.GetRequiredService<InKindTransfers.InMemoryCustodianFeed>());
+            services.RemoveAll<MyWealthV2.Application.DueDiligence.IScreeningChecks>();
+            services.AddSingleton<DueDiligence.InMemoryScreeningChecks>();
+            services.AddSingleton<MyWealthV2.Application.DueDiligence.IScreeningChecks>(sp => sp.GetRequiredService<DueDiligence.InMemoryScreeningChecks>());
+            services.RemoveAll<MyWealthV2.Application.DueDiligence.IScreeningConnections>();
+            services.AddSingleton<DueDiligence.FakeScreeningConnections>();
+            services.AddSingleton<MyWealthV2.Application.DueDiligence.IScreeningConnections>(sp => sp.GetRequiredService<DueDiligence.FakeScreeningConnections>());
             services.RemoveAll<MyWealthV2.Application.Broker.IBrokerConnections>();
             services.AddSingleton<Broker.FakeBrokerConnections>();
             services.AddSingleton<MyWealthV2.Application.Broker.IBrokerConnections>(sp => sp.GetRequiredService<Broker.FakeBrokerConnections>());

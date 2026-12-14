@@ -30,7 +30,11 @@ public class SubmitDueDiligenceCommandValidator : AbstractValidator<SubmitDueDil
     }
 }
 
-public class SubmitDueDiligenceCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider timeProvider)
+public class SubmitDueDiligenceCommandHandler(
+    IApplicationDbContext db,
+    ICurrentUser currentUser,
+    TimeProvider timeProvider,
+    IScreeningConnections screeningConnections)
     : IRequestHandler<SubmitDueDiligenceCommand>
 {
     public async Task Handle(SubmitDueDiligenceCommand request, CancellationToken cancellationToken)
@@ -51,7 +55,21 @@ public class SubmitDueDiligenceCommandHandler(IApplicationDbContext db, ICurrent
         }
 
         var caller = DueDiligenceActions.Caller(currentUser);
-        DueDiligenceActions.Act(() => record.Submit(caller, timeProvider.GetUtcNow(), anythingUnverified, covering));
+        var at = timeProvider.GetUtcNow();
+        DueDiligenceActions.Act(() => record.Submit(caller, at, anythingUnverified, covering));
+
+        // Due-diligence-screening R11: in the same transaction, a screening of each party the Tenant's provider has not
+        // covered. A submit never waits for it and is never refused because of it.
+        var connection = await db.Tenants.AsNoTracking()
+            .Where(tenant => tenant.Id == record.TenantId)
+            .Select(tenant => tenant.ScreeningConnection)
+            .SingleAsync(cancellationToken);
+        if (connection is not null && screeningConnections.IsConfigured(connection))
+        {
+            await ScreeningRequests.AddAsync(
+                db, record, record.CurrentSubmission, connection, ScreeningTrigger.Submission, at, cancellationToken);
+        }
+
         await DueDiligenceActions.SaveAsync(db, record, cancellationToken);
     }
 }

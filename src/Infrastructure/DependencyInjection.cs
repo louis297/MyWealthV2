@@ -246,6 +246,39 @@ public static class DependencyInjection
     }
 
     /// <summary>
+    /// Reads <c>ScreeningConnections</c> for <paramref name="host"/> and registers
+    /// <see cref="MyWealthV2.Application.DueDiligence.IScreeningConnections"/> (due-diligence-screening R5). Throws on a
+    /// bad entry, so call it before <c>Build()</c>.
+    /// </summary>
+    public static void AddScreeningConnections(
+        this IHostApplicationBuilder builder,
+        MyWealthV2.Infrastructure.Screening.ScreeningConnectionHost host)
+    {
+        var connections = new MyWealthV2.Infrastructure.Screening.ConfiguredScreeningConnections(
+            MyWealthV2.Infrastructure.Screening.ScreeningConnectionsConfiguration.Read(builder.Configuration, host));
+        builder.Services.AddSingleton(connections);
+        builder.Services.AddSingleton<MyWealthV2.Application.DueDiligence.IScreeningConnections>(connections);
+        // ADR 0021 rule 3: the check goes to the adapter its connection names.
+        builder.Services.AddHttpClient(MyWealthV2.Infrastructure.Screening.SimulatorScreeningChecks.HttpClientName);
+        builder.Services.AddSingleton<MyWealthV2.Infrastructure.Screening.IScreeningChecksAdapter, MyWealthV2.Infrastructure.Screening.SimulatorScreeningChecks>();
+        builder.Services.AddScoped<MyWealthV2.Application.DueDiligence.IScreeningChecks, MyWealthV2.Infrastructure.Screening.ScreeningChecksDispatcher>();
+        builder.Services.AddScoped<MyWealthV2.Application.DueDiligence.SendScreenings>();
+        builder.Services.AddScoped<MyWealthV2.Application.DueDiligence.RequestRepeatScreenings>();
+        if (host == MyWealthV2.Infrastructure.Screening.ScreeningConnectionHost.Worker)
+        {
+            // R17: one run of a connection at a time; another sync registers the same lock when it runs first.
+            builder.Services.TryAddSingleton(sp =>
+            {
+                var connectionString = sp.GetRequiredService<IConfiguration>().GetConnectionString(Services.Database);
+                Guard.Against.Null(connectionString, message: $"Connection string '{Services.Database}' not found.");
+                return new SqlRunLock(connectionString);
+            });
+            builder.Services.AddScoped<MyWealthV2.Infrastructure.Screening.ScreeningSyncJob>();
+            builder.Services.AddScoped<MyWealthV2.Infrastructure.Screening.ScreeningRepeatJob>();
+        }
+    }
+
+    /// <summary>
     /// Reads <c>CustodianConnections</c> for <paramref name="host"/> and registers <see cref="ICustodianConnections"/>
     /// (in-kind-transfers R2). Throws on a bad entry, so call it before <c>Build()</c>.
     /// </summary>

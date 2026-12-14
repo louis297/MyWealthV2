@@ -13,8 +13,11 @@ internal sealed class SubmissionView
     private readonly IReadOnlyDictionary<int, (Guid PublicId, string Name)> _users;
     private readonly bool _readsRating;
 
-    private SubmissionView(IReadOnlyDictionary<int, (Guid PublicId, string Name)> users, bool readsRating)
+    private readonly bool _readsScreening;
+
+    private SubmissionView(IReadOnlyDictionary<int, (Guid PublicId, string Name)> users, bool readsRating, bool readsScreening)
     {
+        _readsScreening = readsScreening;
         _users = users;
         _readsRating = readsRating;
     }
@@ -23,6 +26,7 @@ internal sealed class SubmissionView
         IApplicationDbContext db,
         IEnumerable<DueDiligenceSubmission> submissions,
         bool readsRating,
+        bool readsScreening,
         CancellationToken cancellationToken)
     {
         var ids = submissions
@@ -38,7 +42,7 @@ internal sealed class SubmissionView
             .Where(user => ids.Contains(user.Id))
             .Select(user => new { user.Id, user.PublicId, user.Name })
             .ToDictionaryAsync(user => user.Id, user => (user.PublicId, user.Name), cancellationToken);
-        return new SubmissionView(users, readsRating);
+        return new SubmissionView(users, readsRating, readsScreening);
     }
 
     public DueDiligenceCurrentSubmissionDto Current(DueDiligenceSubmission submission) => new(
@@ -75,7 +79,7 @@ internal sealed class SubmissionView
         var level = submission.Level?.ToString();
 
         // Due-diligence-enhanced R29: the indicators it kept, null for a decision from before the slice.
-        var indicators = submission.ShownIndicators is { } shown ? DueDiligenceIndicators.Names(shown, _readsRating) : null;
+        var indicators = submission.ShownIndicators is { } shown ? DueDiligenceIndicators.Names(shown, _readsRating, _readsScreening) : null;
         if (_readsRating)
         {
             return new DueDiligenceRatedDecisionDto(
@@ -86,12 +90,15 @@ internal sealed class SubmissionView
                 level,
                 submission.DecisionNote,
                 submission.RiskRating is { } rating ? new DueDiligenceRiskRatingDto(rating.Name, rating.Band.ToString()) : null,
-                submission.RiskRatingReason) { Indicators = indicators };
+                submission.RiskRatingReason) { Indicators = indicators, Screened = submission.ShownScreened };
         }
 
         return submission.Status == DueDiligenceSubmissionStatus.Declined
-            ? new DueDiligenceDeclineDto(outcome, by, at, adviser, level, submission.DecisionNote) { Indicators = indicators }
-            : new DueDiligenceDecisionDto(outcome, by, at, adviser, level) { Indicators = indicators };
+            ? new DueDiligenceDeclineDto(outcome, by, at, adviser, level, submission.DecisionNote)
+            {
+                Indicators = indicators, Screened = submission.ShownScreened
+            }
+            : new DueDiligenceDecisionDto(outcome, by, at, adviser, level) { Indicators = indicators, Screened = submission.ShownScreened };
     }
 
     public DueDiligencePersonRefDto? SubmittedBy(DueDiligenceSubmission submission) =>

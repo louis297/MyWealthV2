@@ -933,8 +933,107 @@ public class TenantCompositeKeysSchemaTests
         ("FK_DueDiligenceDocumentReads_DueDiligenceDocumentFiles_TenantId_FileId", "DueDiligenceDocumentFiles",
             EvidenceRows() + DueDiligenceDocumentReadRow(file: "@{p}_ddfile")),
         ("FK_DueDiligenceDocumentReads_Users_TenantId_ReadByUserId", "Users",
-            EvidenceRows() + DueDiligenceDocumentReadRow(readBy: "@{p}_adviser"))
+            EvidenceRows() + DueDiligenceDocumentReadRow(readBy: "@{p}_adviser")),
+        ("FK_DueDiligenceScreenings_DueDiligenceRecords_TenantId_RecordId", "DueDiligenceRecords",
+            ScreeningRows() + DueDiligenceScreeningRow(record: "@{p}_ddrecord")),
+        ("FK_DueDiligenceScreenings_DueDiligenceParties_TenantId_PartyId", "DueDiligenceParties",
+            ScreeningRows() + DueDiligenceScreeningRow(party: "@{p}_ddparty")),
+        ("FK_DueDiligenceScreenings_DueDiligenceSubmissions_TenantId_SubmissionId", "DueDiligenceSubmissions",
+            ScreeningRows() + DueDiligenceScreeningRow(submission: "@{p}_ddsubmission")),
+        ("FK_DueDiligenceScreenings_Users_TenantId_RequestedByUserId", "Users",
+            ScreeningRows() + DueDiligenceScreeningRow(requestedBy: "@{p}_adviser")),
+        ("FK_DueDiligenceScreeningHits_DueDiligenceRecords_TenantId_RecordId", "DueDiligenceRecords",
+            ScreeningRows() + DueDiligenceScreeningHitRow(record: "@{p}_ddrecord")),
+        ("FK_DueDiligenceScreeningHits_DueDiligenceParties_TenantId_PartyId", "DueDiligenceParties",
+            ScreeningRows() + DueDiligenceScreeningHitRow(party: "@{p}_ddparty")),
+        ("FK_DueDiligenceScreeningHits_DueDiligenceScreenings_TenantId_LatestScreeningId", "DueDiligenceScreenings",
+            ScreeningRows() + DueDiligenceScreeningHitRow(screening: "@{p}_ddscreening")),
+        ("FK_DueDiligenceScreeningHits_CustomerRestrictions_TenantId_RestrictionId", "CustomerRestrictions",
+            ScreeningRows() + DueDiligenceScreeningHitRow(restriction: "@{p}_restriction")),
+        ("FK_DueDiligenceScreeningResults_DueDiligenceScreenings_TenantId_ScreeningId", "DueDiligenceScreenings",
+            ScreeningRows() + DueDiligenceScreeningResultRow(screening: "@{p}_ddscreening")),
+        ("FK_DueDiligenceScreeningResults_DueDiligenceScreeningHits_TenantId_HitId", "DueDiligenceScreeningHits",
+            ScreeningRows() + DueDiligenceScreeningResultRow(hit: "@{p}_ddhit")),
+        ("FK_DueDiligenceScreeningHitActions_DueDiligenceScreeningHits_TenantId_HitId", "DueDiligenceScreeningHits",
+            ScreeningRows() + DueDiligenceScreeningHitActionRow(hit: "@{p}_ddhit")),
+        ("FK_DueDiligenceScreeningHitActions_Users_TenantId_ByUserId", "Users",
+            ScreeningRows() + DueDiligenceScreeningHitActionRow(by: "@{p}_adviser"))
     ];
+
+    /// <summary><see cref="DueDiligenceRows"/> with the particulars of the Customer party, an own search of it
+    /// (<c>@{prefix}_ddscreening</c>), a restriction of the Customer (<c>@{prefix}_restriction</c>) and a hit on a
+    /// sanctions list marked as a match that set it (<c>@{prefix}_ddhit</c>) of each tenant (script 0086).</summary>
+    private static string ScreeningRows() =>
+        DueDiligenceRows() + string.Concat(new[] { "a", "b" }.Select(prefix => $"""
+            INSERT INTO [DueDiligencePersonParticulars] ([SubmissionId], [PartyId], [TenantId], [FamilyName], [DateOfBirth])
+            VALUES (@{prefix}_ddsubmission, @{prefix}_ddparty, @{prefix}_tenant, N'Lee', '1984-03-17');
+            INSERT INTO [DueDiligenceScreenings]
+                ([PublicId], [TenantId], [RecordId], [PartyId], [Kind], [Status], [AnsweredAt], [FamilyName], [DateOfBirth],
+                 [SubmissionId], [RequestedAt], [RequestedByUserId], [RequestedByName], [Searched], [SearchedOn],
+                 [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_ddrecord, @{prefix}_ddparty, 1, 1, SYSDATETIMEOFFSET(), N'Lee',
+                    '1984-03-17', @{prefix}_ddsubmission, SYSDATETIMEOFFSET(), @{prefix}_adviser, N'Adviser',
+                    N'Searched.', '2026-12-16', SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_ddscreening int = SCOPE_IDENTITY();
+            INSERT INTO [CustomerRestrictions]
+                ([PublicId], [TenantId], [CustomerId], [Reason], [SetByUserId], [SetByName], [SetAt], [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_customer, N'Reason.', @{prefix}_adviser, N'Adviser',
+                    SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_restriction int = SCOPE_IDENTITY();
+            INSERT INTO [DueDiligenceScreeningHits]
+                ([PublicId], [TenantId], [RecordId], [PartyId], [Kind], [Status], [FirstSeenAt], [LastSeenAt],
+                 [LatestScreeningId], [RestrictionId], [Created], [CreatedBy])
+            VALUES (NEWID(), @{prefix}_tenant, @{prefix}_ddrecord, @{prefix}_ddparty, 1, 3, SYSDATETIMEOFFSET(),
+                    SYSDATETIMEOFFSET(), @{prefix}_ddscreening, @{prefix}_restriction, SYSDATETIMEOFFSET(), N'test');
+            DECLARE @{prefix}_ddhit int = SCOPE_IDENTITY();
+
+            """));
+
+    /// <summary>An own search of tenant <c>a</c>; the optional columns point at the parent under test (script 0086).</summary>
+    private static string DueDiligenceScreeningRow(
+        string record = "@a_ddrecord",
+        string party = "@a_ddparty",
+        string submission = "@a_ddsubmission",
+        string requestedBy = "@a_adviser") => $"""
+        INSERT INTO [DueDiligenceScreenings]
+            ([PublicId], [TenantId], [RecordId], [PartyId], [Kind], [Status], [AnsweredAt], [FamilyName], [DateOfBirth],
+             [SubmissionId], [RequestedAt], [RequestedByUserId], [RequestedByName], [Searched], [SearchedOn],
+             [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {record}, {party}, 1, 1, SYSDATETIMEOFFSET(), N'Lee', '1984-03-17',
+                {submission}, SYSDATETIMEOFFSET(), {requestedBy}, N'Adviser', N'Searched.', '2026-12-16',
+                SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>A hit on a sanctions list of tenant <c>a</c>; the optional columns point at the parent under test
+    /// (script 0086).</summary>
+    private static string DueDiligenceScreeningHitRow(
+        string record = "@a_ddrecord",
+        string party = "@a_ddparty",
+        string screening = "@a_ddscreening",
+        string restriction = "@a_restriction") => $"""
+        INSERT INTO [DueDiligenceScreeningHits]
+            ([PublicId], [TenantId], [RecordId], [PartyId], [Kind], [Status], [FirstSeenAt], [LastSeenAt],
+             [LatestScreeningId], [RestrictionId], [Created], [CreatedBy])
+        VALUES (NEWID(), @a_tenant, {record}, {party}, 1, 3, SYSDATETIMEOFFSET(), SYSDATETIMEOFFSET(),
+                {screening}, {restriction}, SYSDATETIMEOFFSET(), N'test');
+
+        """;
+
+    /// <summary>A result of tenant <c>a</c>; the optional columns point at the parent under test (script 0086).</summary>
+    private static string DueDiligenceScreeningResultRow(string screening = "@a_ddscreening", string hit = "@a_ddhit") => $"""
+        INSERT INTO [DueDiligenceScreeningResults] ([ScreeningId], [HitId], [TenantId], [Kind], [Name], [ListName])
+        VALUES ({screening}, {hit}, @a_tenant, 1, N'Lee', N'Sample list');
+
+        """;
+
+    /// <summary>An action on a hit of tenant <c>a</c>; the optional columns point at the parent under test (script
+    /// 0086).</summary>
+    private static string DueDiligenceScreeningHitActionRow(string hit = "@a_ddhit", string by = "@a_adviser") => $"""
+        INSERT INTO [DueDiligenceScreeningHitActions] ([TenantId], [HitId], [Action], [ByUserId], [ByName], [At], [Note])
+        VALUES (@a_tenant, {hit}, 0, {by}, N'Adviser', SYSDATETIMEOFFSET(), N'Note.');
+
+        """;
 
     /// <summary><see cref="DueDiligenceRows"/> with the particulars of the Customer party, a document
     /// (<c>@{prefix}_dddocument</c>), a copy of it (<c>@{prefix}_ddfile</c>) and a verification
@@ -1294,7 +1393,7 @@ public class TenantCompositeKeysSchemaTests
     ];
 
     private static readonly string[] Parents =
-        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions"];
+        ["Users", "Accounts", "Instruments", "Transactions", "Portfolios", "ReportSchedules", "TradeFeeSchedules", "TransactionCashLegs", "NominatedBankAccounts", "Withdrawals", "BankStatementLines", "BankReconciliations", "InterestRateSchedules", "CorporateActions", "Orders", "ClientMoneyAccounts", "TradeSettlements", "AccountPortfolioAssignments", "Rebalances", "MigrationBatches", "MigrationBatchEntries", "SafekeepingAccounts", "OrderFills", "InKindTransfers", "CustodyMovements", "CustodianReconciliations", "AdjustmentRequests", "ValuationRuns", "StoredValuations", "LedgerReplays", "CloseDateChanges", "AdvisoryFeeSchedules", "AdvisoryFeeRuns", "AdvisoryFeeCharges", "ReportExecutions", "ReportBatches", "DueDiligenceRecords", "DueDiligenceSubmissions", "DueDiligenceParties", "DueDiligenceDocuments", "DueDiligenceDocumentFiles", "DueDiligenceVerifications", "DueDiligenceDocumentReads", "CustomerRestrictions", "DueDiligenceScreenings", "DueDiligenceScreeningHits"];
 
     /// <summary>A safekeeping account of tenant <paramref name="prefix"/> in <c>@{prefix}_safekeeping</c> (script 0055).</summary>
     /// <summary>An effective Manual dividend; the optional columns point at the parent under test.</summary>

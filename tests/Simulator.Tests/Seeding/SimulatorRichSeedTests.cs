@@ -92,6 +92,14 @@ public class SimulatorRichSeedTests
         actions.Count(status => status == MarketCorporateActionStatus.Announced).ShouldBe(2);
         actions.Count(status => status == MarketCorporateActionStatus.Cancelled).ShouldBe(1);
 
+        // Due-diligence-screening §9.1: three invented entries; one has the legal name of a rich-seed Customer and another
+        // date of birth, so that the provider's first answer for that Customer carries a hit to dismiss.
+        var entries = await db.ScreeningEntries.AsNoTracking().OrderBy(entry => entry.Id).ToListAsync();
+        entries.Count.ShouldBe(3);
+        entries.ShouldAllBe(entry => entry.ListName.StartsWith("Sample") && entry.RemovedAt == null);
+        entries.ShouldContain(entry => entry.FirstName == "Siobhán" && entry.FamilyName == "O'Connor" && entry.DateOfBirth != null);
+        entries.Select(entry => entry.Kind).Distinct().Count().ShouldBe(2);
+
         (await db.ControlLog.AsNoTracking()
                 .Where(entry => entry.Action == SimulatorRichSeed.LogAction)
                 .Select(entry => entry.Detail)
