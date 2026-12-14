@@ -25,6 +25,18 @@ public static class RichSeedDueDiligence
     private const string FirstAddressLine = "Example Street";
     private const string ChangedAddressLine = "Sample Road";
 
+    /// <summary>Due-diligence-enhanced §9.1: the invented story of a Customer prepared at the enhanced level.</summary>
+    private const string SourceOfWealth =
+        "Founded and ran an invented courier business for fifteen years and sold it in 2026. Owns a home.";
+
+    private const string EnhancedSourceOfFunds = "Proceeds of the sale of the business, held in the Customer's own bank account.";
+
+    private const string EnhancedReason =
+        "A first deposit far above the firm's usual range, from the sale of a business. The firm's programme asks for enhanced due diligence above this amount.";
+
+    private const string SourcesNote =
+        "The sale agreement shows a sale to an unrelated buyer. The bank statement shows the proceeds arriving in an account in the Customer's name. Both agree with what the Customer told us.";
+
     /// <summary>The states of a record seeded on the active Customers without a Custodial account, in this order, as
     /// far as the scale has such Customers: at scale 1 every one; at a small scale possibly none.</summary>
     public static IReadOnlyList<string> OtherStateOrder { get; } = ["None", "InPreparation", "Ready", "Submitted", "Declined"];
@@ -82,6 +94,13 @@ public static class RichSeedDueDiligence
         {
             var rating = index == 2 ? "High" : index % 4 == 3 ? "Medium" : "Low";
             await PrepareAsync(services, settings, directory, customers[index], complete: true, verify: true, cancellationToken);
+
+            // Due-diligence-enhanced §9.1: the rating High needs the enhanced level on the starting list.
+            if (rating == "High")
+            {
+                await PrepareEnhancedAsync(services, settings, directory, customers[index], verifySources: true, cancellationToken);
+            }
+
             await SubmitAsync(services, directory, customers[index], cancellationToken);
             await DecideAsync(services, directory, customers[index], rating, cancellationToken);
         }
@@ -244,6 +263,101 @@ public static class RichSeedDueDiligence
         }, cancellationToken);
     }
 
+    /// <summary>
+    /// Due-diligence-enhanced §9.1: the Customer's Adviser writes the record again at the enhanced level (the
+    /// circumstance AssessedRisk, both sources stated and examined), records a sale agreement and a bank statement with a
+    /// copy of each where the host takes copies, and verifies the address from the statement; and both sources from the
+    /// two documents when <paramref name="verifySources"/>.
+    /// </summary>
+    private static async Task PrepareEnhancedAsync(
+        IServiceProvider services,
+        RichSeedSettings settings,
+        RichSeedPeopleDirectory directory,
+        PlannedCustomer customer,
+        bool verifySources,
+        CancellationToken cancellationToken)
+    {
+        var actor = services.GetRequiredService<IRichSeedActor>();
+        var adviser = directory[customer.AdviserEmail];
+        var customerId = directory[customer.Email];
+        var item = await actor.SendAsync(adviser, new GetCustomerDueDiligenceQuery(customerId), cancellationToken);
+        var partyId = item.Parties[0].Id;
+        await actor.SendAsync(adviser, Write(settings, customer, customerId, partyId, complete: true, FirstAddressLine, item.RowVersion,
+            enhanced: true), cancellationToken);
+
+        var agreement = await RecordSupportingAsync(services, actor, adviser, customerId, partyId, new RecordIdentityDocumentCommand
+        {
+            CustomerId = customerId,
+            PartyId = partyId,
+            Type = nameof(IdentityDocumentType.SaleAgreement),
+            Description = "Agreement for the sale of the shares of an invented courier company, March 2026",
+            IssueDate = "2026-03-03"
+        }, cancellationToken);
+        var statement = await RecordSupportingAsync(services, actor, adviser, customerId, partyId, new RecordIdentityDocumentCommand
+        {
+            CustomerId = customerId,
+            PartyId = partyId,
+            Type = nameof(IdentityDocumentType.BankDocument),
+            Description = "Statement of April 2026 showing the proceeds of the sale",
+            IssuingCountry = "NZ",
+            IssueDate = "2026-04-30"
+        }, cancellationToken);
+
+        var today = services.GetRequiredService<TimeProvider>().GetUtcNow().UtcDateTime.ToString("yyyy-MM-dd");
+        await actor.SendAsync(adviser, new RecordIdentityVerificationCommand
+        {
+            CustomerId = customerId,
+            PartyId = partyId,
+            Verifies = [nameof(VerifiedParticular.Address)],
+            Method = nameof(VerificationMethod.Other),
+            Documents = [statement],
+            VerifiedOn = today,
+            Note = "Statement received by email from the Customer. The address agrees with the record.",
+            RowVersion = await RowVersionAsync(actor, adviser, customerId, cancellationToken)
+        }, cancellationToken);
+        if (!verifySources)
+        {
+            return;
+        }
+
+        await actor.SendAsync(adviser, new RecordIdentityVerificationCommand
+        {
+            CustomerId = customerId,
+            PartyId = partyId,
+            Verifies = [nameof(VerifiedParticular.SourceOfWealth), nameof(VerifiedParticular.SourceOfFunds)],
+            Method = nameof(VerificationMethod.Other),
+            Documents = [agreement, statement],
+            VerifiedOn = today,
+            Note = SourcesNote,
+            RowVersion = await RowVersionAsync(actor, adviser, customerId, cancellationToken)
+        }, cancellationToken);
+    }
+
+    /// <summary>Records a supporting document, or a bank statement, with a sample copy where the host takes copies.</summary>
+    private static async Task<Guid> RecordSupportingAsync(
+        IServiceProvider services,
+        IRichSeedActor actor,
+        Guid adviser,
+        Guid customerId,
+        Guid partyId,
+        RecordIdentityDocumentCommand command,
+        CancellationToken cancellationToken)
+    {
+        var document = await actor.SendAsync(adviser, command, cancellationToken);
+        if (services.GetRequiredService<IOptions<IdentityDocumentStorageOptions>>().Value.UploadEnabled)
+        {
+            await actor.SendAsync(adviser, new UploadIdentityDocumentFileCommand
+            {
+                CustomerId = customerId,
+                DocumentId = document,
+                ContentType = "image/png",
+                Content = new MemoryStream(SampleImage())
+            }, cancellationToken);
+        }
+
+        return document;
+    }
+
     /// <summary>The Customer's Adviser submits the record.</summary>
     private static async Task SubmitAsync(
         IServiceProvider services,
@@ -287,11 +401,11 @@ public static class RichSeedDueDiligence
         await actor.SendAsync(tenantAdmin, new ApproveDueDiligenceCommand
         {
             CustomerId = customerId,
-            Level = "Standard",
+            Level = (await actor.SendAsync(tenantAdmin, new GetCustomerDueDiligenceQuery(customerId), cancellationToken)).Level,
             RiskRating = rating,
             RiskRatingReason = rating switch
             {
-                "High" => "Source of funds from overseas; deposits larger than the stated purpose suggests.",
+                "High" => "A large single deposit from the sale of a business. The source is a documented sale to an unrelated buyer.",
                 "Medium" => "Self-employed; deposits vary from month to month.",
                 _ => "New Zealand resident, salary earner, deposits as expected for the stated purpose."
             },
@@ -352,7 +466,8 @@ public static class RichSeedDueDiligence
         Guid? partyId,
         bool complete,
         string street,
-        string? rowVersion)
+        string? rowVersion,
+        bool enhanced = false)
     {
         var random = Random(settings, customer);
         var (firstName, familyName) = Split(customer.Name);
@@ -382,9 +497,18 @@ public static class RichSeedDueDiligence
             Relationship = new DueDiligenceRelationshipBody
             {
                 Purpose = complete ? Purpose : null,
-                SourceOfFunds = SourceOfFunds,
-                ExpectedActivity = ExpectedActivity
+                SourceOfFunds = enhanced ? EnhancedSourceOfFunds : SourceOfFunds,
+                ExpectedActivity = ExpectedActivity,
+                SourceOfWealth = enhanced ? SourceOfWealth : null
             },
+            Enhanced = enhanced
+                ? new DueDiligenceEnhancedBody
+                {
+                    Circumstances = [nameof(EnhancedCircumstance.AssessedRisk)],
+                    Reason = EnhancedReason,
+                    Examines = [nameof(ExaminedSource.SourceOfWealth), nameof(ExaminedSource.SourceOfFunds)]
+                }
+                : null,
             RowVersion = rowVersion
         };
     }

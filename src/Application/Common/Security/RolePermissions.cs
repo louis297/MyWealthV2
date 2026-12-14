@@ -46,7 +46,7 @@ public static class RolePermissions
             Policies.ReportsCustomerRead, Policies.ReportsCustomerCreate,
             Policies.ReportsBookRead, Policies.ReportsBookCreate,
             Policies.ReportsTenantRead, Policies.ReportsTenantCreate,
-            Policies.DueDiligenceApprove, Policies.CustomersRestrict
+            Policies.DueDiligenceApprove, Policies.DueDiligenceApproveEnhanced, Policies.CustomersRestrict
         ],
         [UserRole.Adviser] =
         [

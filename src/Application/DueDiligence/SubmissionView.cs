@@ -73,6 +73,9 @@ internal sealed class SubmissionView
         var at = submission.DecidedAt!.Value;
         var adviser = Person(submission.AdviserUserId!.Value, submission.AdviserName!);
         var level = submission.Level?.ToString();
+
+        // Due-diligence-enhanced R29: the indicators it kept, null for a decision from before the slice.
+        var indicators = submission.ShownIndicators is { } shown ? DueDiligenceIndicators.Names(shown, _readsRating) : null;
         if (_readsRating)
         {
             return new DueDiligenceRatedDecisionDto(
@@ -83,12 +86,12 @@ internal sealed class SubmissionView
                 level,
                 submission.DecisionNote,
                 submission.RiskRating is { } rating ? new DueDiligenceRiskRatingDto(rating.Name, rating.Band.ToString()) : null,
-                submission.RiskRatingReason);
+                submission.RiskRatingReason) { Indicators = indicators };
         }
 
         return submission.Status == DueDiligenceSubmissionStatus.Declined
-            ? new DueDiligenceDeclineDto(outcome, by, at, adviser, level, submission.DecisionNote)
-            : new DueDiligenceDecisionDto(outcome, by, at, adviser, level);
+            ? new DueDiligenceDeclineDto(outcome, by, at, adviser, level, submission.DecisionNote) { Indicators = indicators }
+            : new DueDiligenceDecisionDto(outcome, by, at, adviser, level) { Indicators = indicators };
     }
 
     public DueDiligencePersonRefDto? SubmittedBy(DueDiligenceSubmission submission) =>

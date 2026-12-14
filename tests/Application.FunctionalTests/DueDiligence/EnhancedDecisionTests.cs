@@ -244,6 +244,7 @@ public class EnhancedDecisionTests : TestBase
         DueDiligenceHttp.AddressOf(abroad)["lines"] = new List<object?> { "1 Example Street", "Sydney NSW 2000" };
         DueDiligenceHttp.AddressOf(abroad)["country"] = "AU";
         await DueDiligenceHttp.SaveAsync(adviser, customer, abroad);
+        await EvidenceHttp.AddVerificationAsync(adviser, customer, enhanced.Party, AddressVerification(enhanced.Bill));
         await DecisionHttp.SubmitAsync(adviser, customer);
         await DecisionHttp.ShouldBeNoContent(await DecisionHttp.PostAsync(admin, customer, "decline", new() { ["note"] = "Moved abroad." }));
 
