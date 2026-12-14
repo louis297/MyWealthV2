@@ -202,6 +202,18 @@ export type RecordDocumentBody = {
   certification: Certification | null;
 };
 
+/** The body of the form of a verification, due-diligence-evidence R23: no name and no date of birth. */
+export type RecordVerificationBody = {
+  verifies: string[];
+  method: string;
+  documents: string[];
+  verifiedOn: string;
+  source: string | null;
+  sourceReference: string | null;
+  note: string | null;
+  rowVersion: string | null;
+};
+
 /** The actions of a record: `submissions` starts a change. */
 export type RecordAction = "submit" | "return" | "discard" | "submissions" | "approve" | "decline";
 
@@ -262,6 +274,22 @@ export const dueDiligenceApi = api.injectEndpoints({
       }),
       invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
     }),
+    recordVerification: builder.mutation<{ id: string }, { customerId: string; partyId: string; body: RecordVerificationBody }>({
+      query: ({ customerId, partyId, body }) => ({
+        url: `${dueDiligencePath(customerId)}/parties/${partyId}/verifications`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    withdrawVerification: builder.mutation<void, { customerId: string; verificationId: string; reason: string }>({
+      query: ({ customerId, verificationId, reason }) => ({
+        url: `${dueDiligencePath(customerId)}/verifications/${verificationId}/withdraw`,
+        method: "POST",
+        body: { reason },
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
   }),
 });
 
@@ -277,4 +305,6 @@ export const {
   useRecordDocumentMutation,
   useRemoveDocumentMutation,
   useRemoveCopyMutation,
+  useRecordVerificationMutation,
+  useWithdrawVerificationMutation,
 } = dueDiligenceApi;

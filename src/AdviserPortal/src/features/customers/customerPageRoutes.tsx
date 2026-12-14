@@ -11,6 +11,7 @@ import { CustomerDueDiligenceTab } from "@/features/dueDiligence/DueDiligenceTab
 import { IdentityDocumentForm } from "@/features/dueDiligence/IdentityDocumentForm";
 import { IdentityDocumentPage } from "@/features/dueDiligence/IdentityDocumentPage";
 import { SubmissionPage } from "@/features/dueDiligence/SubmissionPage";
+import { VerificationForm } from "@/features/dueDiligence/VerificationForm";
 
 /**
  * adviser-portal-page-structure PS16 and adviser-portal-due-diligence "Routes": the routes under the header of a
@@ -23,6 +24,7 @@ export const customerPageRoutes: RouteObject[] = [
   { path: "due-diligence/edit", element: <DueDiligenceRecordForm /> },
   { path: "due-diligence/documents/new", element: <IdentityDocumentForm /> },
   { path: "due-diligence/documents/:documentId", element: <IdentityDocumentPage /> },
+  { path: "due-diligence/verifications/new", element: <VerificationForm /> },
   { path: "due-diligence/submissions/:number", element: <SubmissionPage /> },
   { path: "performance", element: <CustomerPerformanceTab /> },
   { path: "tax", element: <CustomerTaxTab /> },
