@@ -10,6 +10,27 @@ export type MyTaxProfile = {
   rowVersion: string | null;
 };
 
+/** due-diligence-records R24, due-diligence-evidence R35, due-diligence-decision R43: the Customer's own read. */
+export type MyDueDiligence = {
+  status: "Approved" | "InProgress" | string;
+  holderKind: string | null;
+  parties: {
+    kind: string;
+    role: string;
+    person: {
+      firstName: string | null;
+      middleNames: string | null;
+      familyName: string | null;
+      dateOfBirth: string | null;
+      address: { lines: string[]; country: string; countryName: string } | null;
+    };
+    unverified: string[];
+    documents: { type: string; recordedAt: string }[];
+  }[];
+  missing: string[];
+  updatedAt: string | null;
+};
+
 export const profileApi = api.injectEndpoints({
   endpoints: (builder) => ({
     updateMe: builder.mutation<void, { name: string; rowVersion: string }>({
@@ -19,6 +40,9 @@ export const profileApi = api.injectEndpoints({
         body,
       }),
       invalidatesTags: ["Me"],
+    }),
+    getMyDueDiligence: builder.query<MyDueDiligence, void>({
+      query: () => "/users/me/due-diligence",
     }),
     getMyTaxProfile: builder.query<MyTaxProfile, void>({
       query: () => "/users/me/tax-profile",
@@ -33,4 +57,4 @@ export const profileApi = api.injectEndpoints({
   }),
 });
 
-export const { useGetMyTaxProfileQuery, useUpdateMeMutation, useUpdateMePasswordMutation } = profileApi;
+export const { useGetMyDueDiligenceQuery, useGetMyTaxProfileQuery, useUpdateMeMutation, useUpdateMePasswordMutation } = profileApi;
