@@ -386,8 +386,9 @@ public class IdentityVerification : BaseAuditableEntity
     public bool MatchesParticulars(PersonParticulars now, DueDiligenceRelationship? relationship = null) =>
         Verifies.All(particular => Matches(particular, now, relationship));
 
-    /// <summary>R28: the particulars, in the order of <see cref="VerifiedParticular"/>, that none of
-    /// <paramref name="verifications"/> covers.</summary>
+    /// <summary>R28; due-diligence-enhanced R17: of what the level asks for (<paramref name="asksFor"/>, the name and
+    /// the date of birth when null), the particulars that none of <paramref name="verifications"/> covers, in their
+    /// order.</summary>
     public static IReadOnlyList<VerifiedParticular> Unverified(
         IEnumerable<IdentityVerification> verifications,
         PersonParticulars now,
@@ -395,8 +396,8 @@ public class IdentityVerification : BaseAuditableEntity
         DueDiligenceRelationship? relationship = null)
     {
         var list = verifications.ToList();
-        return new[] { VerifiedParticular.Name, VerifiedParticular.DateOfBirth }
-            .Where(particular => !list.Any(verification => verification.Covers(particular, now)))
+        return (asksFor ?? [VerifiedParticular.Name, VerifiedParticular.DateOfBirth])
+            .Where(particular => !list.Any(verification => verification.Covers(particular, now, relationship)))
             .ToList();
     }
 

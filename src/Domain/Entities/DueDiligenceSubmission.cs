@@ -74,6 +74,39 @@ public class DueDiligenceSubmission : BaseAuditableEntity
                 .Where(entry => entry.Set).Select(entry => entry.Source).ToList())
         : null;
 
+    /// <summary>Due-diligence-enhanced R17: what this submission's level asks to be verified on
+    /// <paramref name="party"/>, in the order of <see cref="VerifiedParticular"/>. Every level asks for the name and the
+    /// date of birth; the enhanced level also for the address of a person and, on the Customer party, for each examined
+    /// source.</summary>
+    public IReadOnlyList<VerifiedParticular> AsksFor(DueDiligenceParty party)
+    {
+        var asks = new List<VerifiedParticular>(5) { VerifiedParticular.Name, VerifiedParticular.DateOfBirth };
+        if (Enhanced is not { } enhanced)
+        {
+            return asks;
+        }
+
+        if (party.Kind == PartyKind.Person)
+        {
+            asks.Add(VerifiedParticular.Address);
+        }
+
+        if (party.Role == PartyRole.Customer)
+        {
+            if (enhanced.ExaminesSource(ExaminedSource.SourceOfWealth))
+            {
+                asks.Add(VerifiedParticular.SourceOfWealth);
+            }
+
+            if (enhanced.ExaminesSource(ExaminedSource.SourceOfFunds))
+            {
+                asks.Add(VerifiedParticular.SourceOfFunds);
+            }
+        }
+
+        return asks;
+    }
+
     /// <summary>Due-diligence-enhanced R4: <c>Enhanced</c> when it has an enhanced part, else <c>Standard</c>.</summary>
     public DueDiligenceLevel PreparedLevel =>
         EnhancedReason is null ? DueDiligenceLevel.Standard : DueDiligenceLevel.Enhanced;

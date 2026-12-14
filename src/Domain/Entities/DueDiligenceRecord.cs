@@ -168,7 +168,8 @@ public class DueDiligenceRecord : BaseAuditableEntity
         throw new DomainException("A due diligence record has no party of that role.");
     }
 
-    /// <summary>R18: what the current submission still lacks, in the order of <see cref="DueDiligenceItem"/>.</summary>
+    /// <summary>R18; due-diligence-enhanced R16: what the current submission still lacks, in the order of
+    /// <see cref="DueDiligenceItem"/>.</summary>
     public IReadOnlyList<DueDiligenceItem> Missing()
     {
         var submission = CurrentSubmission;
@@ -194,12 +195,26 @@ public class DueDiligenceRecord : BaseAuditableEntity
             missing.Add(DueDiligenceItem.Purpose);
         }
 
+        // Due-diligence-enhanced R16: at the enhanced level, each examined source that is not stated.
+        if (submission.Enhanced is { } enhanced)
+        {
+            if (enhanced.ExaminesSource(ExaminedSource.SourceOfWealth) && submission.SourceOfWealth is null)
+            {
+                missing.Add(DueDiligenceItem.SourceOfWealth);
+            }
+
+            if (enhanced.ExaminesSource(ExaminedSource.SourceOfFunds) && submission.SourceOfFunds is null)
+            {
+                missing.Add(DueDiligenceItem.SourceOfFunds);
+            }
+        }
+
         return missing;
     }
 
-    /// <summary>Due-diligence-enhanced R17.</summary>
-    public IReadOnlyList<VerifiedParticular> AsksFor(DueDiligenceParty party) =>
-        [VerifiedParticular.Name, VerifiedParticular.DateOfBirth];
+    /// <summary>Due-diligence-enhanced R17: what the level of the current submission asks to be verified on
+    /// <paramref name="party"/>.</summary>
+    public IReadOnlyList<VerifiedParticular> AsksFor(DueDiligenceParty party) => CurrentSubmission.AsksFor(party);
 
     /// <summary>R7: nothing missing and, as the handler worked it out, nothing unverified.</summary>
     public bool IsReady(bool anythingUnverified) => !anythingUnverified && Missing().Count == 0;

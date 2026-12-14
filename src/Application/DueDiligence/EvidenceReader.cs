@@ -196,14 +196,18 @@ internal static class EvidenceReader
     public static DueDiligenceRelationship? RelationshipOf(DueDiligenceParty party, DueDiligenceSubmission submission) =>
         party.Role == PartyRole.Customer ? submission.Relationship : null;
 
-    /// <summary>R28: the names of what no verification of <paramref name="party"/> covers in
-    /// <paramref name="submission"/>, the submission in preparation.</summary>
+    /// <summary>R28; due-diligence-enhanced R17: the names of what the level of <paramref name="submission"/>, the
+    /// current one, asks for on <paramref name="party"/> and no verification covers.</summary>
     public static IReadOnlyList<string> Unverified(
         DueDiligenceParty party,
         DueDiligenceSubmission submission,
         IEnumerable<IdentityVerification> verifications) =>
         IdentityVerification
-            .Unverified(verifications.Where(row => row.PartyId == party.Id), submission.ParticularsOf(party))
+            .Unverified(
+                verifications.Where(row => row.PartyId == party.Id),
+                submission.ParticularsOf(party),
+                submission.AsksFor(party),
+                RelationshipOf(party, submission))
             .Select(particular => particular.ToString())
             .ToList();
 
