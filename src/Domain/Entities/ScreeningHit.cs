@@ -72,16 +72,43 @@ public class ScreeningHit : BaseAuditableEntity
     public bool IsDecided => Status is ScreeningHitStatus.NotAMatch or ScreeningHitStatus.Match;
 
     /// <summary>R26: a person says that the entry is the party. One person is enough.</summary>
-    public void Match(DueDiligenceActor by, DateTimeOffset at, string? note) => throw new NotImplementedException();
+    public void Match(DueDiligenceActor by, DateTimeOffset at, string? note)
+    {
+        Expect("matched", ScreeningHitStatus.Open, ScreeningHitStatus.NotAMatchProposed);
+        Record(ScreeningHitActionKind.Matched, ScreeningHitStatus.Match, by, at, RequiredNote(note));
+    }
 
     /// <summary>R27: a person proposes that the entry is not the party, and writes why.</summary>
-    public void Dismiss(DueDiligenceActor by, DateTimeOffset at, string? note) => throw new NotImplementedException();
+    public void Dismiss(DueDiligenceActor by, DateTimeOffset at, string? note)
+    {
+        Expect("dismissed", ScreeningHitStatus.Open);
+        Record(ScreeningHitActionKind.Dismissed, ScreeningHitStatus.NotAMatchProposed, by, at, RequiredNote(note));
+    }
 
-    /// <summary>R28: a second person confirms that the entry is not the party.</summary>
-    public void Confirm(DueDiligenceActor by, DateTimeOffset at, string? note) => throw new NotImplementedException();
+    /// <summary>R28: a second person confirms that the entry is not the party. The person who proposed it does not
+    /// (roadmap P7); the rule compares two person ids.</summary>
+    public void Confirm(DueDiligenceActor by, DateTimeOffset at, string? note)
+    {
+        Expect("confirmed", ScreeningHitStatus.NotAMatchProposed);
+        var proposed = _actions.Last(action => action.Action == ScreeningHitActionKind.Dismissed);
+        if (proposed.ByUserId == by.UserId)
+        {
+            throw new DueDiligenceStatusException(FourEyesMessage);
+        }
 
-    /// <summary>R29: the hit is open again.</summary>
-    public void Reopen(DueDiligenceActor by, DateTimeOffset at, string? note) => throw new NotImplementedException();
+        var cleanNote = note is null
+            ? null
+            : DueDiligenceRecord.Text(note, ScreeningHitAction.NoteMaxLength)
+              ?? throw new DomainException(DueDiligenceRecord.OptionalNoteMessage);
+        Record(ScreeningHitActionKind.Confirmed, ScreeningHitStatus.NotAMatch, by, at, cleanNote);
+    }
+
+    /// <summary>R29: the hit is open again, and holds an approval again. One person is enough.</summary>
+    public void Reopen(DueDiligenceActor by, DateTimeOffset at, string? note)
+    {
+        Expect("reopened", ScreeningHitStatus.NotAMatchProposed, ScreeningHitStatus.NotAMatch, ScreeningHitStatus.Match);
+        Record(ScreeningHitActionKind.Reopened, ScreeningHitStatus.Open, by, at, RequiredNote(note));
+    }
 
     /// <summary>
     /// R21, R24: a new hit of <paramref name="partyId"/>, <c>Open</c>, with the result <paramref name="screening"/>
@@ -128,6 +155,28 @@ public class ScreeningHit : BaseAuditableEntity
         hit._results.Add(ScreeningResult.Create(screening, outsideId, entry));
         return hit;
     }
+
+    private void Expect(string verb, params ScreeningHitStatus[] from)
+    {
+        if (!from.Contains(Status))
+        {
+            throw new DueDiligenceStatusException($"The hit is {Status} and cannot be {verb}.");
+        }
+    }
+
+    private void Record(
+        ScreeningHitActionKind action,
+        ScreeningHitStatus status,
+        DueDiligenceActor? by,
+        DateTimeOffset at,
+        string? note)
+    {
+        _actions.Add(ScreeningHitAction.Create(TenantId, action, by, at, note));
+        Status = status;
+    }
+
+    private static string RequiredNote(string? note) =>
+        DueDiligenceRecord.Text(note, ScreeningHitAction.NoteMaxLength) ?? throw new DomainException(DueDiligenceRecord.NoteMessage);
 }
 
 /// <summary>

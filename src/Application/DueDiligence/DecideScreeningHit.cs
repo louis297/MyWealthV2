@@ -1,5 +1,10 @@
 using System.Text.Json.Serialization;
+using MyWealthV2.Application.Common.Exceptions;
+using MyWealthV2.Application.Common.Interfaces;
 using MyWealthV2.Application.Common.Security;
+using MyWealthV2.Domain.DueDiligence;
+using MyWealthV2.Domain.Entities;
+using NotFoundException = MyWealthV2.Application.Common.Exceptions.NotFoundException;
 
 namespace MyWealthV2.Application.DueDiligence;
 
@@ -43,30 +48,120 @@ public class ConfirmScreeningHitCommand : ScreeningHitActionCommand;
 [JsonUnmappedMemberHandling(JsonUnmappedMemberHandling.Disallow)]
 public class ReopenScreeningHitCommand : ScreeningHitActionCommand;
 
-public class MatchScreeningHitCommandValidator : AbstractValidator<MatchScreeningHitCommand>;
-
-public class DismissScreeningHitCommandValidator : AbstractValidator<DismissScreeningHitCommand>;
-
-public class ConfirmScreeningHitCommandValidator : AbstractValidator<ConfirmScreeningHitCommand>;
-
-public class ReopenScreeningHitCommandValidator : AbstractValidator<ReopenScreeningHitCommand>;
-
-public class MatchScreeningHitCommandHandler : IRequestHandler<MatchScreeningHitCommand>
+public class MatchScreeningHitCommandValidator : AbstractValidator<MatchScreeningHitCommand>
 {
-    public Task Handle(MatchScreeningHitCommand request, CancellationToken cancellationToken) => throw new NotImplementedException();
+    public MatchScreeningHitCommandValidator() => ScreeningHitActions.RequireNote(this);
 }
 
-public class DismissScreeningHitCommandHandler : IRequestHandler<DismissScreeningHitCommand>
+public class DismissScreeningHitCommandValidator : AbstractValidator<DismissScreeningHitCommand>
 {
-    public Task Handle(DismissScreeningHitCommand request, CancellationToken cancellationToken) => throw new NotImplementedException();
+    public DismissScreeningHitCommandValidator() => ScreeningHitActions.RequireNote(this);
 }
 
-public class ConfirmScreeningHitCommandHandler : IRequestHandler<ConfirmScreeningHitCommand>
+public class ConfirmScreeningHitCommandValidator : AbstractValidator<ConfirmScreeningHitCommand>
 {
-    public Task Handle(ConfirmScreeningHitCommand request, CancellationToken cancellationToken) => throw new NotImplementedException();
+    public ConfirmScreeningHitCommandValidator()
+    {
+        RuleFor(command => command.Note)
+            .Must(DueDiligenceActions.IsNote)
+            .When(command => command.Note is not null)
+            .WithMessage(DueDiligenceRecord.OptionalNoteMessage);
+        RuleFor(command => command.RowVersion).NotEmpty().WithMessage(DueDiligenceActions.RowVersionMessage);
+    }
 }
 
-public class ReopenScreeningHitCommandHandler : IRequestHandler<ReopenScreeningHitCommand>
+public class ReopenScreeningHitCommandValidator : AbstractValidator<ReopenScreeningHitCommand>
 {
-    public Task Handle(ReopenScreeningHitCommand request, CancellationToken cancellationToken) => throw new NotImplementedException();
+    public ReopenScreeningHitCommandValidator() => ScreeningHitActions.RequireNote(this);
+}
+
+/// <summary>R30: what the four actions share: the hit in the caller's scope, its row version, the action and the
+/// save.</summary>
+internal static class ScreeningHitActions
+{
+    public static void RequireNote<T>(AbstractValidator<T> validator)
+        where T : ScreeningHitActionCommand
+    {
+        validator.RuleFor(command => command.Note).Must(DueDiligenceActions.IsNote).WithMessage(DueDiligenceRecord.NoteMessage);
+        validator.RuleFor(command => command.RowVersion).NotEmpty().WithMessage(DueDiligenceActions.RowVersionMessage);
+    }
+
+    /// <summary>R1: the hit <see cref="ScreeningHitActionCommand.HitId"/> of a party of the Customer's record, tracked,
+    /// with its results and actions; else 404. R30: a stale row version is 409.</summary>
+    public static async Task<(User Customer, ScreeningHit Hit)> LoadAsync(
+        IApplicationDbContext db,
+        ICurrentUser currentUser,
+        ScreeningHitActionCommand request,
+        CancellationToken cancellationToken)
+    {
+        var customer = await DueDiligenceReader.CustomerAsync(db, currentUser, request.CustomerId, cancellationToken);
+        var records = db.DueDiligenceRecords.Where(record => record.CustomerId == customer.Id).Select(record => record.Id);
+        var hit = await db.ScreeningHits
+                      .Include(row => row.Results)
+                      .Include(row => row.Actions)
+                      .SingleOrDefaultAsync(row => row.PublicId == request.HitId && records.Contains(row.RecordId), cancellationToken)
+                  ?? throw new NotFoundException("Screening hit", request.HitId);
+        if (!string.Equals(Convert.ToBase64String(hit.RowVersion ?? []), request.RowVersion, StringComparison.Ordinal))
+        {
+            throw new ConcurrencyException();
+        }
+
+        return (customer, hit);
+    }
+
+    /// <summary>R30: the hit is saved; no action changes the row version of the record.</summary>
+    public static async Task SaveAsync(IApplicationDbContext db, CancellationToken cancellationToken)
+    {
+        try
+        {
+            await db.SaveChangesAsync(cancellationToken);
+        }
+        catch (DbUpdateConcurrencyException)
+        {
+            throw new ConcurrencyException();
+        }
+    }
+
+    /// <summary>The four actions without a rule of their own.</summary>
+    public static async Task ActAsync(
+        IApplicationDbContext db,
+        ICurrentUser currentUser,
+        TimeProvider time,
+        ScreeningHitActionCommand request,
+        Action<ScreeningHit, DueDiligenceActor, DateTimeOffset> action,
+        CancellationToken cancellationToken)
+    {
+        var (_, hit) = await LoadAsync(db, currentUser, request, cancellationToken);
+        var caller = DueDiligenceActions.Caller(currentUser);
+        DueDiligenceActions.Act(() => action(hit, caller, time.GetUtcNow()));
+        await SaveAsync(db, cancellationToken);
+    }
+}
+
+public class MatchScreeningHitCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
+    : IRequestHandler<MatchScreeningHitCommand>
+{
+    public Task Handle(MatchScreeningHitCommand request, CancellationToken cancellationToken) =>
+        ScreeningHitActions.ActAsync(db, currentUser, time, request, (hit, by, at) => hit.Match(by, at, request.Note), cancellationToken);
+}
+
+public class DismissScreeningHitCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
+    : IRequestHandler<DismissScreeningHitCommand>
+{
+    public Task Handle(DismissScreeningHitCommand request, CancellationToken cancellationToken) =>
+        ScreeningHitActions.ActAsync(db, currentUser, time, request, (hit, by, at) => hit.Dismiss(by, at, request.Note), cancellationToken);
+}
+
+public class ConfirmScreeningHitCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
+    : IRequestHandler<ConfirmScreeningHitCommand>
+{
+    public Task Handle(ConfirmScreeningHitCommand request, CancellationToken cancellationToken) =>
+        ScreeningHitActions.ActAsync(db, currentUser, time, request, (hit, by, at) => hit.Confirm(by, at, request.Note), cancellationToken);
+}
+
+public class ReopenScreeningHitCommandHandler(IApplicationDbContext db, ICurrentUser currentUser, TimeProvider time)
+    : IRequestHandler<ReopenScreeningHitCommand>
+{
+    public Task Handle(ReopenScreeningHitCommand request, CancellationToken cancellationToken) =>
+        ScreeningHitActions.ActAsync(db, currentUser, time, request, (hit, by, at) => hit.Reopen(by, at, request.Note), cancellationToken);
 }
