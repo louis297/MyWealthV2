@@ -127,6 +127,8 @@ public class ApplicationDbContext : IdentityUserContext<ApplicationUser>, IAppli
 
     public DbSet<BrokerFeed> BrokerFeeds => Set<BrokerFeed>();
 
+    public DbSet<ScreeningConnectionState> ScreeningConnectionStates => Set<ScreeningConnectionState>();
+
     public DbSet<SafekeepingAccount> SafekeepingAccounts => Set<SafekeepingAccount>();
 
     public DbSet<CustodianFeedCursor> CustodianFeedCursors => Set<CustodianFeedCursor>();

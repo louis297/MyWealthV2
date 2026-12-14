@@ -246,6 +246,21 @@ public static class DependencyInjection
     }
 
     /// <summary>
+    /// Reads <c>ScreeningConnections</c> for <paramref name="host"/> and registers
+    /// <see cref="MyWealthV2.Application.DueDiligence.IScreeningConnections"/> (due-diligence-screening R5). Throws on a
+    /// bad entry, so call it before <c>Build()</c>.
+    /// </summary>
+    public static void AddScreeningConnections(
+        this IHostApplicationBuilder builder,
+        MyWealthV2.Infrastructure.Screening.ScreeningConnectionHost host)
+    {
+        var connections = new MyWealthV2.Infrastructure.Screening.ConfiguredScreeningConnections(
+            MyWealthV2.Infrastructure.Screening.ScreeningConnectionsConfiguration.Read(builder.Configuration, host));
+        builder.Services.AddSingleton(connections);
+        builder.Services.AddSingleton<MyWealthV2.Application.DueDiligence.IScreeningConnections>(connections);
+    }
+
+    /// <summary>
     /// Reads <c>CustodianConnections</c> for <paramref name="host"/> and registers <see cref="ICustodianConnections"/>
     /// (in-kind-transfers R2). Throws on a bad entry, so call it before <c>Build()</c>.
     /// </summary>

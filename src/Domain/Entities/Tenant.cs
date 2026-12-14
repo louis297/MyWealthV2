@@ -52,6 +52,9 @@ public class Tenant : BaseAuditableEntity
     /// <summary>Customer-statement R29: the four firm details together.</summary>
     public FirmDetails FirmDetails => new(FirmName, FirmAddress, FirmContact, FirmNote);
 
+    /// <summary>Due-diligence-screening R6: the screening settings of the firm.</summary>
+    public ScreeningSettings Screening => new(null, false, null);
+
     public byte[] RowVersion { get; private set; } = null!;
 
     /// <summary>Due-diligence-decision R23: the stored rows of the risk ratings, in their order.</summary>
@@ -155,6 +158,11 @@ public class Tenant : BaseAuditableEntity
         }
 
         BrokerConnection = name;
+    }
+
+    /// <summary>Due-diligence-screening R6: the three settings, replaced together.</summary>
+    public void SetScreening(ScreeningSettings settings)
+    {
     }
 
     /// <summary>
