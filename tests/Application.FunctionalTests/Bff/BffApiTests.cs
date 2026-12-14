@@ -153,6 +153,21 @@ public class BffApiTests
     }
 
     [Test]
+    public async Task Session_ProxiesCountries()
+    {
+        // bff-adviser-portal R20 and §8.3: the forms of a due diligence record and of a document choose a country.
+        using var request = new HttpRequestMessage(HttpMethod.Get, "/api/countries");
+        request.Headers.TryAddWithoutValidation("Cookie", _sessionCookie);
+        _api.Scripts["/countries"] = (HttpStatusCode.OK, """[{"code":"NZ","name":"New Zealand"}]""");
+
+        var response = await _bff.SendAsync(request);
+
+        response.StatusCode.ShouldBe(HttpStatusCode.OK);
+        (await response.Content.ReadAsStringAsync()).ShouldBe("""[{"code":"NZ","name":"New Zealand"}]""");
+        _api.Calls.ShouldContain(call => call.Path == "/countries");
+    }
+
+    [Test]
     public async Task Session_ProxiesNetWorthAndCustomerNetWorth()
     {
         var customerId = Guid.NewGuid();
