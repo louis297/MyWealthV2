@@ -4,7 +4,7 @@ status: accepted
 language: en
 owner: ""
 created: 2026-12-14
-last_updated: 2026-12-14
+last_updated: 2026-12-15
 related:
   - ../roadmaps/kyc-roadmap.md
   - ../roadmaps/custodial-roadmap.md
@@ -57,7 +57,7 @@ It has no page; the pages are a portal spec that follows (§9).
 
 New: the port `IScreeningChecks` with the adapter `SimulatorScreeningChecks`; screening connections in configuration and `screening` on the Tenant; four routes under `/users/customers/{customerId}/due-diligence` for screenings and four actions on a hit, `GET /screening-hits` and `GET /screening-connections`; `screening` on the staff read of the record; two indicators; the permission `due-diligence.screen`; the problem code `due_diligence_not_screened`; the recurring jobs `screening-sync:{connection}` and `screening-repeat` on the queue `screening`; one platform script and one simulator script; the simulator's screening provider; five glossary terms. No domain event and no outbox event. No change to a BFF allow-list or a report.
 
-**Status is `accepted` (2026-12-14), not landed.** It is a build contract. The twenty-five points of §11 were confirmed as recommended on 2026-12-14. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code", which change when it lands.
+**Status is `accepted` (2026-12-14), landed 2026-12-15.** It is a build contract. Where the code and its tests are: §14. The twenty-five points of §11 were confirmed as recommended on 2026-12-14. The docs listed in §13 were changed with the acceptance, and the rows marked "with the code" when it landed. What building it found is in §11, "Found while building".
 
 Nothing in this spec claims that a firm which screens a Customer here has taken the reasonable steps the law asks for, or has met a duty under a sanctions law (roadmap P9). §11 names what was read for it.
 
@@ -776,6 +776,22 @@ Five glossary terms are new, in [glossary.md](../glossary.md): **Screening**, **
 - **KY8 gets the screening of its parties without a change** if it gives each person a party of the kind `Person`: every rule here is written for a party. The beneficial owners that section 26(1) names are those parties.
 - **The pages of KY4 show `due_diligence_not_screened` by its detail.** A client that meets a code it does not handle shows `detail` and does nothing else ([api-design.md](../api-design.md) C7), and [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) says so for a refusal that comes after the page loaded. Whether the decision card does so in the browser is checked when the code lands.
 
+### Found while building
+
+- **The order of the checks of an approval** is R40's: the validator, the permission of an approval at the enhanced level (403), the Customer in scope (404), the row version (409), the rating on the Tenant's list, the level of the submission, the rating's flag, then R35 (`errors.Level`) in the handler, then the status and the four-eyes rule (`errors.Status`) in the record, and last R33 and R34: the record refuses the approval after its own checks with a `ScreeningHoldException`, which becomes `due_diligence_not_screened`. A caller from before this slice that gives the record no screening, as `DueDiligenceFixture.ApproveAsync` and `TestSeed` do, holds nothing and keeps `screened` `null`.
+- **Messages the rules do not spell out:** `Searched is required and must be at most 1,000 characters.`; `SearchedOn is required and must be a date from 1900-01-01 to the day after the current UTC day.`; `Hits must list 0 to 20 entries, each with a kind of PoliticallyExposedPerson or Sanctions, a name and a list name of 1 to 200 characters, a detail of 1 to 1,000 characters, and optionally a date of birth as yyyy-MM-dd and a country code.`, also for a body without `hits`; `Status must name one or more of Open, NotAMatchProposed, NotAMatch and Match, comma-separated.` and `Kind must name one or more of PoliticallyExposedPerson and Sanctions, comma-separated.` on `GET /screening-hits`, names compared with their case. A note reuses the messages of KY3: `Note is required and must be at most 1000 characters.` and, for a confirmation, `Note must be 1 to 1000 characters.`.
+- **The tenant writes** read the three members of `screening` without regard to case, as every field of those writes; a fourth member is a wrong shape. A connection that is not configured on `webapi`, also a name that is not a connection name, is `Unknown screening connection.`.
+- **The items:** a provider screening's person is in `requestedBy` and an own search's in `searchedBy`; both are kept in one pair of columns, `RequestedByUserId` and `RequestedByName`. The screening read of a Customer with no record says `"screened": false`. `coversParticulars` compares a screening with the current submission whatever its status.
+- **A hit seen again** (R31) that is `Open` already stays `Open` and gets no action: a reopening by an answer is written only when it changes the status. Its kind follows its latest result, except for a hit that set a restriction, which stays `Sanctions` (R36, and the CHECK of §6.1).
+- **The repeat** writes no screening for a party that has one waiting of the approved particulars, also when it was asked for longer ago than `repeatDays`: two screenings of the same particulars never wait together, as R11 and R12 say for a submit and a request.
+- **A match on a sanctions list** writes the restriction and then the hit that names it, in one transaction of two saves.
+- **The send step** logs a send that failed as a warning with the screening's PublicId, the connection and the failure kind, and nothing else (R57). The adapter keeps the standard resilience handler that `ServiceDefaults` gives every HTTP client, as the adapters of the other parties do; a repeat of a check is the same check at the provider (R50).
+- **The simulator** checks a country as two upper-case letters, since it holds no list of countries, and numbers its entries and checks by counting the rows of the world. Its standing entries are AppHost environment variables, as the standing data of the other parties are; the simulator has no Development settings file.
+- **The seeds:** the Customer of the match as a politically exposed person is the fourth Customer of the Custodial accounts; the match on a sanctions list replaces the restriction that due-diligence-decision §9.1 gave the first, set by the second demo TenantAdmin. The three hits of the Customers without a Custodial account are the seventh to ninth states of that list, which only the scale 1 reaches: the plan test proves the order, and the whole-run test, at the scale 0.125, does not see them. The top-up run records the own searches before the enhanced top-up, which records one of its own. The entry of the simulator's seed that has a Customer's legal name uses Siobhán O'Connor of the rich seed's edge names, which every scale seeds. `TestSeed`'s approval keeps `screened` `null`; its own search is a step of its own, so a database it seeded before gets one too.
+- **The commits differ from §12 in three places.** The mapping of each table landed with the behaviour that first reads it, not with the script. The rich seed's own search before each approval came with the hold (commit 8), since the rich seed approves through the commands and is refused from then on. And the approval test of a decided hit decides it as not a match since commit 9, as a match of the kind `PoliticallyExposedPerson` needs the enhanced level.
+- **Earlier tests that changed with the rules they test:** the shared helper that approves over HTTP, `DecisionHttp.PostAsync`, screens the parties first (§9.1); the rich seed's check of the approval at the enhanced level counts the one with the circumstance `AssessedRisk`, and the helper that removes the rich seed's records removes their screenings first; the plan test of the rich seed's states names the three new ones last; the simulator's host test lists script `0015`.
+- **The privacy tests of R56 and R57 passed from the start:** the new commands print the ids only, and the send step logs ids and failure kinds.
+
 Still open, not this slice:
 
 - The pages (a portal spec in `adviser-portal/`, and the setting of a Tenant in the Back Office)
@@ -816,7 +832,7 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-Each doc was changed in place when this spec was accepted (2026-12-14), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
+Each doc was changed in place when this spec was accepted (2026-12-14), and the rows marked "with the code" when it landed (2026-12-15). Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
@@ -845,3 +861,23 @@ Each doc was changed in place when this spec was accepted (2026-12-14), except t
 | [adr/0013-roles-authorization-single-user-table.md](../adr/0013-roles-authorization-single-user-table.md), [adr/0017-background-worker.md](../adr/0017-background-worker.md) | None: the table of permissions is in api-design, and the queue is in architecture |
 | [function-plan.md](../function-plan.md) | §7, the row "KYC / AML": the spec is accepted and not built. With the code: §3 and §7, what is built |
 | [features/README.md](README.md), [README.md](../README.md), [index.md](../index.md) | Status: KY6 accepted. "Current work" of the README names this spec as open |
+
+---
+
+## 14. Where the code and its tests are
+
+| Part | Code | Tests |
+| --- | --- | --- |
+| Tables and mapping (§6.1) | `database/schema/0086_due_diligence_screening.sql`; `src/Infrastructure/Data/Configurations/DueDiligenceScreeningConfiguration.cs`, `TenantConfiguration.cs` | integration `AppliedSchema/DueDiligenceScreeningSchemaTests.cs`, `AppliedSchema/TenantCompositeKeysSchemaTests.cs` |
+| Screening connections and the settings of a Tenant (R5 to R7, R46) | `src/Infrastructure/Screening/ScreeningConnectionsConfiguration.cs`; `src/Application/DueDiligence/IScreeningConnections.cs`, `GetScreeningConnections.cs`; `src/Domain/DueDiligence/ScreeningSettings.cs`; `src/Domain/Entities/Tenant.cs`, `ScreeningConnectionState.cs`; `src/Application/Tenants/ScreeningRule.cs`, `TenantDto.cs`, `CreateTenant.cs`, `UpdateTenant.cs`; `src/Web/Endpoints/ScreeningConnections.cs` | integration `Screening/ScreeningConnectionsConfigurationTests.cs`; unit `tests/Domain.UnitTests/Entities/TenantScreeningSettingsTests.cs`; functional `Tenants/TenantScreeningSettingsTests.cs` |
+| A screening, the own search and the reads (R9, R10, R15, R16, R41 to R43) | `src/Domain/Entities/DueDiligenceScreening.cs`; `src/Domain/DueDiligence/ScreenedParticulars.cs`, `ScreeningEntry.cs`; `src/Application/DueDiligence/RecordOwnSearch.cs`, `ScreeningReader.cs`, `ScreeningView.cs`, `ScreeningDto.cs`, `GetCustomerScreening.cs`, `DueDiligenceReader.cs`; `src/Web/Endpoints/DueDiligenceScreenings.cs` | unit `DueDiligence/DueDiligenceScreeningTests.cs`, `RecordOwnSearchValidatorTests.cs`, `ScreeningReaderTests.cs`; functional `DueDiligence/OwnSearchTests.cs`, `ScreeningReadsTests.cs` (with `ScreeningHttp.cs`) |
+| A hit, its actions and the list of the firm (R24 to R31, R44) | `src/Domain/Entities/ScreeningHit.cs`; `src/Application/DueDiligence/DecideScreeningHit.cs`, `GetScreeningHits.cs`; `src/Web/Endpoints/ScreeningHits.cs` | unit `DueDiligence/ScreeningHitTests.cs`, `ScreeningHitActionValidatorTests.cs`; functional `DueDiligence/ScreeningHitDecisionTests.cs`, `GetScreeningHitsTests.cs` |
+| The port, the adapter and the send (R4, R17 to R21, R23) | `src/Application/DueDiligence/IScreeningChecks.cs`, `StorableAnswer.cs`, `SendScreenings.cs`; `src/Infrastructure/Screening/SimulatorScreeningChecks.cs`, `ScreeningSyncJob.cs`; `src/Worker/Program.cs` | unit `StorableAnswerTests.cs`; integration `Screening/SimulatorScreeningChecksTests.cs`, `AppliedSchema/ScreeningSyncJobTests.cs`; functional `DueDiligence/ScreeningSendTests.cs` (with `InMemoryScreeningChecks.cs`, `FakeScreeningConnections.cs`) |
+| On submit, on request and the repeat (R11 to R14, R22) | `src/Application/DueDiligence/ScreeningRequests.cs`, `SubmitDueDiligence.cs`, `RequestPartyScreening.cs`, `RequestRepeatScreenings.cs`; `src/Infrastructure/Screening/ScreeningRepeatJob.cs` | functional `DueDiligence/ScreeningRequestTests.cs`, `ScreeningRepeatTests.cs`; integration `AppliedSchema/ScreeningSyncJobTests.cs` |
+| What holds an approval and what a decision keeps (R33, R34, R39, R40) | `src/Domain/DueDiligence/ApprovalScreening.cs`; `src/Domain/Entities/DueDiligenceRecord.cs`, `DueDiligenceSubmission.cs`; `src/Application/DueDiligence/DecideDueDiligence.cs`, `DueDiligenceActions.cs`, `SubmissionView.cs`; `src/Application/Common/Exceptions/DueDiligenceNotScreenedException.cs` | functional `DueDiligence/ScreeningApprovalTests.cs` |
+| A match as a politically exposed person and the indicators (R35, R38) | `src/Application/DueDiligence/DecideDueDiligence.cs`, `DueDiligenceIndicators.cs`; `src/Domain/Enums/DueDiligenceIndicator.cs` | unit `DueDiligence/DueDiligenceIndicatorsTests.cs`; functional `ScreeningApprovalTests.cs` |
+| A match on a sanctions list (R1, R36, R37) | `src/Application/DueDiligence/SanctionsMatchPermission.cs`, `DecideScreeningHit.cs` | unit `SanctionsMatchPermissionTests.cs`; functional `DueDiligence/SanctionsMatchTests.cs` |
+| The permission (R1) | `src/Application/Common/Security/Policies.cs`, `RolePermissions.cs`; `src/Web/DependencyInjection.cs` | unit `Common/Security/RolePermissionsTests.cs` |
+| The Customer's reads and privacy (R45, R56, R57) | the `ToString()` of the command classes | functional `DueDiligence/GetMyDueDiligenceTests.cs`, `DueDiligencePrivacyTests.cs` |
+| The simulator's provider (R47 to R55) | `database/simulator/0015_screening.sql`; `src/Simulator/Screening/`; `src/Simulator/Data/SimulatorDbContext.cs`, `Control/ControlEndpoints.cs`, `Party/PartyEndpoints.cs`, `Program.cs` | simulator `Screening/ScreeningTests.cs`, `ScreeningStandingEntriesTests.cs` |
+| Seeds and hosting (§9.1) | `src/Infrastructure/Data/TestSeed.cs`, `DemoTenantSeed.cs`, `RichSeeding/RichSeedDueDiligence.cs`; `src/Infrastructure/Identity/DevelopmentIdentitySeeder.cs`; `src/Simulator/Seeding/SimulatorRichSeed.cs`; `src/AppHost/Program.cs`; `deploy/compose.yml` | integration `AppliedSchema/TestSeedDueDiligenceTests.cs`, `DemoTenantSeedTests.cs`; functional `RichSeed/RichSeedDueDiligenceChecks.cs` in `RichSeedWholeRunTests.cs`; unit `RichSeeding/RichSeedDueDiligencePlanTests.cs`; simulator `Seeding/SimulatorRichSeedTests.cs`; the helper `DueDiligenceFixture.ScreenAsync` |
