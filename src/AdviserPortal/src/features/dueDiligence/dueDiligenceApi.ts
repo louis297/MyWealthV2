@@ -191,6 +191,17 @@ export type SaveRecordBody = {
   rowVersion: string | null;
 };
 
+/** The body of the form of a document, due-diligence-evidence R7 to R9. */
+export type RecordDocumentBody = {
+  type: string;
+  description: string | null;
+  issuingCountry: string | null;
+  number: string | null;
+  issueDate: string | null;
+  expiryDate: string | null;
+  certification: Certification | null;
+};
+
 /** The actions of a record: `submissions` starts a change. */
 export type RecordAction = "submit" | "return" | "discard" | "submissions" | "approve" | "decline";
 
@@ -229,6 +240,28 @@ export const dueDiligenceApi = api.injectEndpoints({
       query: ({ customerId, action, body }) => ({ url: `${dueDiligencePath(customerId)}/${action}`, method: "POST", body }),
       invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
     }),
+    recordDocument: builder.mutation<{ id: string }, { customerId: string; partyId: string; body: RecordDocumentBody }>({
+      query: ({ customerId, partyId, body }) => ({
+        url: `${dueDiligencePath(customerId)}/parties/${partyId}/documents`,
+        method: "POST",
+        body,
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    removeDocument: builder.mutation<void, { customerId: string; documentId: string }>({
+      query: ({ customerId, documentId }) => ({
+        url: `${dueDiligencePath(customerId)}/documents/${documentId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
+    removeCopy: builder.mutation<void, { customerId: string; documentId: string; fileId: string }>({
+      query: ({ customerId, documentId, fileId }) => ({
+        url: `${dueDiligencePath(customerId)}/documents/${documentId}/files/${fileId}`,
+        method: "DELETE",
+      }),
+      invalidatesTags: (_result, _error, args) => recordTags(args.customerId),
+    }),
   }),
 });
 
@@ -241,4 +274,7 @@ export const {
   useGetDocumentReadsQuery,
   useSaveDueDiligenceMutation,
   useRecordActionMutation,
+  useRecordDocumentMutation,
+  useRemoveDocumentMutation,
+  useRemoveCopyMutation,
 } = dueDiligenceApi;

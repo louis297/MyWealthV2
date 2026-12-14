@@ -8,6 +8,8 @@ import {
 import { CustomerPerformanceTab } from "@/features/customers/CustomerPerformanceTab";
 import { DueDiligenceRecordForm } from "@/features/dueDiligence/DueDiligenceRecordForm";
 import { CustomerDueDiligenceTab } from "@/features/dueDiligence/DueDiligenceTab";
+import { IdentityDocumentForm } from "@/features/dueDiligence/IdentityDocumentForm";
+import { IdentityDocumentPage } from "@/features/dueDiligence/IdentityDocumentPage";
 import { SubmissionPage } from "@/features/dueDiligence/SubmissionPage";
 
 /**
@@ -19,6 +21,8 @@ export const customerPageRoutes: RouteObject[] = [
   { index: true, element: <CustomerAccountsTab /> },
   { path: "due-diligence", element: <CustomerDueDiligenceTab /> },
   { path: "due-diligence/edit", element: <DueDiligenceRecordForm /> },
+  { path: "due-diligence/documents/new", element: <IdentityDocumentForm /> },
+  { path: "due-diligence/documents/:documentId", element: <IdentityDocumentPage /> },
   { path: "due-diligence/submissions/:number", element: <SubmissionPage /> },
   { path: "performance", element: <CustomerPerformanceTab /> },
   { path: "tax", element: <CustomerTaxTab /> },
