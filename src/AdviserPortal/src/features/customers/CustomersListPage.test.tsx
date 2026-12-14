@@ -1,11 +1,12 @@
 import { configureStore } from "@reduxjs/toolkit";
-import { render, screen } from "@testing-library/react";
+import { fireEvent, render, screen, within } from "@testing-library/react";
 import { Provider } from "react-redux";
 import { createMemoryRouter, RouterProvider } from "react-router";
 import { beforeEach, describe, expect, it, vi } from "vitest";
 import { CustomersListPage } from "@/features/customers/CustomersListPage";
 import { sessionSlice, setCurrentUser, type CurrentUser } from "@/features/session/sessionSlice";
 import { api } from "@/shared/api/api";
+import { chooseOption } from "@/test/chooseOption";
 import { filterBar } from "@/test/fieldWidths";
 
 const startLogin = vi.fn();
@@ -30,6 +31,8 @@ const customer = {
   status: "active",
   rowVersion: "AAAA",
   created: "2026-09-14T00:00:00+00:00",
+  dueDiligence: { status: "None", change: null, since: null },
+  restricted: false,
 };
 
 const adviser = {
@@ -112,7 +115,12 @@ function renderList(me: CurrentUser, path = "/customers", customers: unknown[] =
     </Provider>,
   );
 
-  return { fetchMock };
+  return { fetchMock, router };
+}
+
+function customersUrl(fetchMock: ReturnType<typeof vi.mocked<typeof fetch>>) {
+  const urls = requestedUrls(fetchMock).filter((url) => url.includes("/users/customers"));
+  return new URL(urls[urls.length - 1]);
 }
 
 describe("CustomersListPage", () => {
@@ -193,5 +201,122 @@ describe("CustomersListPage", () => {
     expect(await screen.findByText("active")).toHaveAttribute("data-tone", "done");
     expect(screen.getByText("pendingActivation")).toHaveAttribute("data-tone", "progress");
     expect(screen.getByText("disabled")).toHaveAttribute("data-tone", "neutral");
+  });
+
+  describe("due diligence (adviser-portal-due-diligence DD23, DD22)", () => {
+    const approvedWithChange = {
+      ...customer,
+      id: "dddddddd-dddd-dddd-dddd-dddddddddddd",
+      name: "Riley Shaw",
+      dueDiligence: { status: "Approved", change: "Submitted", since: "2026-12-16T20:00:00Z" },
+    };
+    const declined = {
+      ...customer,
+      id: "eeeeeeee-eeee-eeee-eeee-eeeeeeeeeeee",
+      name: "Casey Tran",
+      dueDiligence: { status: "Declined", change: null, since: "2026-12-15T01:00:00Z" },
+      restricted: true,
+    };
+
+    it("has the column Due diligence after Status, with the badges of the record and the day of since", async () => {
+      renderList(user(), "/customers", [customer, approvedWithChange, declined]);
+
+      await screen.findByText("Riley Shaw");
+      const headers = screen.getAllByRole("columnheader").map((cell) => cell.textContent);
+      expect(headers).toEqual(["Name", "Email", "Status", "Due diligence", "Adviser", "Created"]);
+
+      const riley = screen.getByRole("row", { name: /Riley Shaw/ });
+      expect(within(riley).getByText("Approved")).toHaveAttribute("data-tone", "done");
+      expect(within(riley).getByText("Change waiting for a decision")).toHaveAttribute("data-tone", "attention");
+      expect(within(riley).getByText("since 2026-12-17")).toBeInTheDocument();
+
+      const casey = screen.getByRole("row", { name: /Casey Tran/ });
+      expect(within(casey).getByText("Declined")).toHaveAttribute("data-tone", "failed");
+      expect(within(casey).getByText("since 2026-12-15")).toBeInTheDocument();
+
+      const jordan = screen.getByRole("row", { name: /Jordan Lee/ });
+      expect(within(jordan).getByText("No record")).toHaveAttribute("data-tone", "neutral");
+      expect(within(jordan).queryByText(/^since /)).not.toBeInTheDocument();
+    });
+
+    it("marks a restricted customer with the badge Restricted after the status badge", async () => {
+      renderList(user(), "/customers", [customer, declined]);
+
+      const casey = (await screen.findByText("Casey Tran")).closest("tr")!;
+      const statusCell = within(casey).getByText("active").closest("td")!;
+      const badges = Array.from(statusCell.querySelectorAll("[data-tone]")).map((badge) => badge.textContent);
+      expect(badges).toEqual(["active", "Restricted"]);
+      expect(within(statusCell).getByText("Restricted")).toHaveAttribute("data-tone", "attention");
+      const jordan = screen.getByText("Jordan Lee").closest("tr")!;
+      expect(within(jordan).queryByText("Restricted")).not.toBeInTheDocument();
+    });
+
+    it("reads the three filters from the address and sends them as the list has them", async () => {
+      const { fetchMock } = renderList(user(), "/customers?dueDiligence=Submitted&notApproved=true&restricted=true");
+
+      await screen.findByText("Jordan Lee");
+      const sent = customersUrl(fetchMock).searchParams;
+      expect(sent.get("dueDiligenceSubmissionStatus")).toBe("Submitted");
+      expect(sent.get("dueDiligenceStatus")).toBe("None,InPreparation,Submitted,Declined");
+      expect(sent.get("restricted")).toBe("true");
+      expect(screen.getByLabelText("Not approved")).toBeChecked();
+      expect(screen.getByLabelText("Restricted")).toBeChecked();
+    });
+
+    it("sends none of the three when the address has none, and reads an unknown value of the select as All", async () => {
+      const { fetchMock } = renderList(user(), "/customers?dueDiligence=Discarded");
+
+      await screen.findByText("Jordan Lee");
+      const sent = customersUrl(fetchMock).searchParams;
+      expect(sent.has("dueDiligenceSubmissionStatus")).toBe(false);
+      expect(sent.has("dueDiligenceStatus")).toBe(false);
+      expect(sent.has("restricted")).toBe(false);
+    });
+
+    it("offers the states in the select, keeps a choice in the address and opens page 1", async () => {
+      const { fetchMock, router } = renderList(user(), "/customers?page=3");
+
+      await screen.findByText("Jordan Lee");
+      await chooseOption("Due diligence", "Waiting for a decision");
+
+      await vi.waitFor(() => expect(router.state.location.search).toContain("dueDiligence=Submitted"));
+      expect(new URLSearchParams(router.state.location.search).get("page")).toBe("1");
+      await vi.waitFor(() =>
+        expect(customersUrl(fetchMock).searchParams.get("dueDiligenceSubmissionStatus")).toBe("Submitted"),
+      );
+
+      fireEvent.click(screen.getByLabelText("Restricted"));
+      await vi.waitFor(() => expect(router.state.location.search).toContain("restricted=true"));
+      fireEvent.click(screen.getByLabelText("Not approved"));
+      await vi.waitFor(() => expect(router.state.location.search).toContain("notApproved=true"));
+    });
+
+    it("names the six choices of the select", async () => {
+      renderList(user());
+
+      await screen.findByText("Jordan Lee");
+      fireEvent.click(screen.getByLabelText("Due diligence"));
+      const options = (await screen.findAllByRole("option")).map((option) => option.textContent);
+      expect(options).toEqual(["All", "No record", "In preparation", "Waiting for a decision", "Declined", "Approved"]);
+    });
+
+    it("shows a sentence and Clear filters when no customer matches, and Clear filters empties the address", async () => {
+      const { router } = renderList(user(), "/customers?dueDiligence=Declined&restricted=true", []);
+
+      expect(await screen.findByText("No customer matches these filters.")).toBeInTheDocument();
+      fireEvent.click(screen.getByRole("button", { name: "Clear filters" }));
+      await vi.waitFor(() => expect(router.state.location.search).not.toContain("dueDiligence"));
+      expect(router.state.location.search).not.toContain("restricted");
+    });
+
+    it("has the three filters standard in the filter bar, for an Adviser too", async () => {
+      renderList(user({ role: "adviser", name: "Sam Reed", id: adviserId }));
+
+      await screen.findByText("Jordan Lee");
+      expect(screen.getByLabelText("Due diligence")).toBeInTheDocument();
+      expect(screen.getByLabelText("Not approved")).toBeInTheDocument();
+      expect(screen.getByLabelText("Restricted")).toBeInTheDocument();
+      expect(filterBar(document.body)).toEqual({ wrapped: [], notStandard: {} });
+    });
   });
 });
