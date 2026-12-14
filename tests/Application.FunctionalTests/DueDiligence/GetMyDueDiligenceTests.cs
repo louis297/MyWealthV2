@@ -243,4 +243,53 @@ public class GetMyDueDiligenceTests : TestBase
             mine.TryGetProperty(field, out _).ShouldBeFalse(field);
         }
     }
+
+    [Test]
+    public async Task ARecordAtTheEnhancedLevel_ReadsAsBefore_WithNoLevelNoSourceAndNoSupportingDocument()
+    {
+        var enhanced = await EnhancedHttp.PreparedWorldAsync();
+        var world = enhanced.World;
+        var withoutWealth = EnhancedHttp.Body();
+        RelationshipOf(withoutWealth)["sourceOfWealth"] = null;
+        await SaveAsync(world.AdviserToken.AccessToken, world.Customer.PublicId, withoutWealth);
+        var staff = await GetAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId);
+        Missing(staff).ShouldBe(["SourceOfWealth"]);
+        EvidenceHttp.Unverified(staff.GetProperty("parties")[0]).ShouldBe(["Address", "SourceOfWealth", "SourceOfFunds"]);
+
+        var mine = await GetMineAsync(world.CustomerToken.AccessToken);
+
+        Missing(mine).ShouldBeEmpty();
+        var party = mine.GetProperty("parties")[0];
+        EvidenceHttp.Unverified(party).ShouldBeEmpty();
+        party.GetProperty("documents").EnumerateArray().Select(document => document.GetProperty("type").GetString())
+            .ShouldBe(["Passport", "BankDocument"]);
+        mine.GetProperty("status").GetString().ShouldBe("InProgress");
+        var json = mine.GetRawText();
+        foreach (var field in new[]
+                 {
+                     "level", "enhanced", "indicators", "sourceOfWealth", "relationship", "AssessedRisk", "SaleAgreement",
+                     "UtilityDocument", "group"
+                 })
+        {
+            json.ShouldNotContain(field, Case.Insensitive);
+        }
+    }
+
+    [Test]
+    public async Task ACustomerApprovedAtTheEnhancedLevel_ReadsApproved_AndNothingMore()
+    {
+        var enhanced = await EnhancedHttp.SubmittedWorldAsync();
+        var world = enhanced.World;
+        await DecisionHttp.ShouldBeNoContent(
+            await DecisionHttp.PostAsync(world.TenantAdmin.AccessToken, world.Customer.PublicId, "approve", EnhancedHttp.ApproveBody()));
+
+        var mine = await GetMineAsync(world.CustomerToken.AccessToken);
+
+        mine.GetProperty("status").GetString().ShouldBe("Approved");
+        Missing(mine).ShouldBeEmpty();
+        EvidenceHttp.Unverified(mine.GetProperty("parties")[0]).ShouldBeEmpty();
+        mine.GetProperty("parties")[0].GetProperty("documents").EnumerateArray()
+            .Select(document => document.GetProperty("type").GetString()).ShouldBe(["Passport", "BankDocument"]);
+        mine.GetRawText().ShouldNotContain("Enhanced", Case.Insensitive);
+    }
 }
