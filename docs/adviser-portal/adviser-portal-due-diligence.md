@@ -722,6 +722,7 @@ Accepted 2026-12-14 as recommended. Each point states the choice, written into t
 - A download of a copy, and the whole file of a Customer for someone outside the firm (KY11).
 - A print view of a submission.
 - The Back Office form for the risk ratings of a firm.
+- The pages of the enhanced level: the enhanced part and the source of wealth on the form of the record, supporting documents, a verification of an address or of a source, the indicators, and the level on the decision card. A portal spec of its own ([due-diligence-enhanced.md](../features/due-diligence-enhanced.md) §9; accepted 2026-12-14, not landed). Until it lands, the decision card sends `Standard`, and a save of the form of the record clears an enhanced part that was written over the API.
 - Rule R25 on the Customer Portal BFF.
 - Whether Firefox and Safari frame a PDF from an object URL under the BFF's frame policy, as Chromium does.
 

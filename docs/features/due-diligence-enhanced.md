@@ -1,6 +1,6 @@
 ---
 title: "Enhanced due diligence"
-status: review
+status: accepted
 language: en
 owner: ""
 created: 2026-12-14
@@ -47,7 +47,7 @@ It changes no flow: the gate of KY3 reads "approved" and not the level. It has n
 
 New: the fields `enhanced` and `relationship.sourceOfWealth` on the write of the record, and `level`, `enhanced` and `indicators` on its reads; seven document types; three names of what a verification verifies; the level `Enhanced` on an approval; `requiresEnhanced` on each risk rating of a Tenant; the permission `due-diligence.approve-enhanced`; one script; six glossary terms. No route, table, problem code, domain event, outbox event, job, port, setting of a host or AppHost resource. No change to a BFF allow-list, a report or the simulator.
 
-**Status is `review` (2026-12-14).** It is not a build contract. The twenty-two points of §11 wait for confirmation. The docs listed in §13 change when it is accepted.
+**Status is `accepted` (2026-12-14), not landed.** It is a build contract. The twenty-two points of §11 were confirmed as recommended on 2026-12-14. The docs listed in §13 were changed with the acceptance, except the rows marked "with the code".
 
 Nothing in this spec claims that a firm which approves a record at the enhanced level here has conducted enhanced customer due diligence as the law asks (roadmap P9). §11 names what was read for it.
 
@@ -577,8 +577,6 @@ No Simulator.Tests: the simulator does not change. No portal test: no page chang
 
 No new ADR. [ADR 0013](../adr/0013-roles-authorization-single-user-table.md) keeps its decision; the permission is a row of the role permission table in [api-design.md](../api-design.md) §3.1.
 
-Proposed locks, to be confirmed with the points below:
-
 | Item | Lock |
 | --- | --- |
 | Level | On a submission: `Standard`, or `Enhanced` when it has an enhanced part. On an approval: the same; `Simplified` reserved |
@@ -623,9 +621,9 @@ Not read for this spec: the Department's "Countries Assessment Guidance", which 
 
 The bill, if it passes as introduced, changes four things this spec rests on. Section 23(1) would ask for "any information as is necessary to mitigate the risk" in place of the source of wealth or funds by name, so `examines` could then be empty and R18 would follow the firm. Section 22(1)(a)(ii) would name the countries of a call for action of the Financial Action Task Force only. Section 22A would be repealed. And a new section 18(1)(d) would let a firm apply simplified due diligence where its own risk assessment finds low risk, which reopens point 15. The spec is read again then.
 
-### Points to confirm
+### Points confirmed
 
-Each point states the recommendation, written into the rules above, and the alternative.
+Each point states the recommendation, written into the rules above, and the alternative. All twenty-two were confirmed as recommended on 2026-12-14.
 
 1. **The level is said when a record is prepared, and the approval is at that level** (R4 to R6, R12). Recommended. The person who prepares must know the level, because it decides what they collect; the read then says what is still missing for it. The person who approves confirms it by sending the same level, or sends the record back. Alternative: only the approver names the level, at the approval; a record that turns out to need the enhanced level is then returned without the platform having said what it lacks.
 2. **Circumstances are a short list of names with a reason in words** (R7, R8). Recommended. The names are the law's own cases, so a page can ask the right question and the register of KY11 can count them; the reason is where the firm's judgment is written. Alternative: a reason in words only.
@@ -650,14 +648,14 @@ Each point states the recommendation, written into the rules above, and the alte
 21. **No page in this slice, and a portal spec next** (§9). Recommended, as every server slice before. The pages of KY4 go on working at the standard level, and a save of the record form would clear an enhanced part, so the two land close together. Alternative: one spec for the server and the pages.
 22. **The names** (§5, §8). Recommended: `enhanced`, `circumstances`, `examines`, `indicators`, `requiresEnhanced`, `group`; the permission `due-diligence.approve-enhanced`; the file `due-diligence-enhanced.md` beside its three siblings.
 
-Six glossary terms are new, in [glossary.md](../glossary.md), in review: **Enhanced due diligence**, **Circumstance (of enhanced due diligence)**, **Indicator (of a due diligence record)**, **Source of wealth**, **Source of funds** and **Supporting document**.
+Six glossary terms are new, in [glossary.md](../glossary.md): **Enhanced due diligence**, **Circumstance (of enhanced due diligence)**, **Indicator (of a due diligence record)**, **Source of wealth**, **Source of funds** and **Supporting document**.
 
 ### Found while writing
 
-- **The Act files a source under identity.** Section 23 is headed "identity requirements" and section 24 "verification of identity requirements", and both hold the source of wealth or funds. So the glossary's *evidence of identity* and *verification (of identity)* can hold a source without a second vocabulary; their rows are widened at acceptance (§13).
+- **The Act files a source under identity.** Section 23 is headed "identity requirements" and section 24 "verification of identity requirements", and both hold the source of wealth or funds. So the glossary's *evidence of identity* and *verification (of identity)* can hold a source without a second vocabulary; their rows were widened when this spec was accepted (§13).
 - **The domain type `IdentityDocument` holds a will from this slice on.** The table is `DueDiligenceDocuments` and the routes say `documents`, so nothing on the wire or in the schema is wrong. A rename of the type, of `IdentityDocumentType` and of `IIdentityDocumentStore` is a refactor of its own and is not asked for here.
 - **Senior management approval is not a rule of every enhanced level.** The Act asks for it for a politically exposed person and offers it as an additional measure. The roadmap reserves every approval at this level; the spec follows the roadmap and says so (R3). KY6 can rest on it.
-- **Section 22A is narrower than the roadmap's §2 says.** The row "Enhanced: when" lists "an activity the firm must report as suspicious". The section applies to a customer from before the Act and to an occasional transaction. The row is corrected at acceptance (§13).
+- **Section 22A is narrower than the roadmap's §2 says.** The row "Enhanced: when" lists "an activity the firm must report as suspicious". The section applies to a customer from before the Act and to an occasional transaction. The row was corrected when this spec was accepted (§13).
 - **"Non-resident" is not a fact the platform holds.** It holds the country of an address and a tax residency. Neither is the residence the Act means in section 22(1)(a)(ii), and no list says which countries have insufficient systems. Both indicators are named for what they are.
 - **The level tells an Adviser something about the rating.** With the flag of R33 on, a record that came back to be prepared at the enhanced level was probably rated high. The level cannot be hidden from the person who prepares at it. The rating and its reason stay with the people who decide.
 - **A copy of a bank statement is the most sensitive file so far.** It shows account numbers, balances and other people's names. The field `number` refuses them; the file does not. Its readers and its recorded reads are those of KY2, and its store is not encrypted by the application (due-diligence-evidence §7.1). That question, left to deployment.md by the roadmap's Q7, is more pressing with this slice.
@@ -704,24 +702,25 @@ The repository should build after each commit. Agents split each line into red t
 
 ## 13. Changes to other docs
 
-The plan. Each doc changes in place when this spec is accepted, except the rows marked "with the code", which change when it lands. In review, only the pointers to this spec are written: the roadmap, the glossary rows in review, the function plan and the indexes.
+Each doc was changed in place when this spec was accepted (2026-12-14), except the rows marked "with the code", which change when it lands. Each changed rule says that it is accepted and not landed.
 
 | Doc | Change |
 | --- | --- |
 | [kyc-roadmap.md](../roadmaps/kyc-roadmap.md) | §9 row 5 and KY5: its spec and what it decided. §8: Q6 gains the rule ids of the senior person. §2, row "Enhanced: when": section 22A is for a customer from before the Act and for an occasional transaction. §11: S3 was read in full. With the code: §1.1 and §3, what the platform holds |
-| [due-diligence-records.md](due-diligence-records.md) | R15: a verification can cover the source of funds. A new line under §4.4 for `sourceOfWealth` and the enhanced part, which point here. R18: two more names at the enhanced level. R20, R22: the new fields. R24: what the Customer's read leaves out. §8.1. History row |
+| [due-diligence-records.md](due-diligence-records.md) | R15: a verification can cover the source of funds. A new rule, R31, in §4.4: `sourceOfWealth` and the enhanced part, which point here. R18: two more names at the enhanced level. R20, R22: the new fields. R24: what the Customer's read leaves out. §8.1: a note. "Still open": KY5 has its spec. History row |
 | [due-diligence-evidence.md](due-diligence-evidence.md) | R8, R9: the seven types and their fields. R23, R24: three more names, and the note. R28: what a level asks for, and the cover of an address and of a source. R31, R35: `group`, `verified`, and the Customer's documents of the group `Identity` only. §2 "Out" and "Still open": the verification of an address and of a source has its spec. History row |
 | [due-diligence-decision.md](due-diligence-decision.md) | R1: the third permission. R7, R9: ready and "rests on" at the enhanced level. R18: `Enhanced` is open. R20: the enhanced part and the indicators. R23, R24: `requiresEnhanced`. R39, R41: the new fields. "Still open": KY5 has its spec. History row |
 | [customers.md](customers.md) | "What belongs to a Customer besides the person": the level, the sources and the supporting documents under the due diligence record. History row |
 | [tenants.md](tenants.md) | R25 and §8.1: `requiresEnhanced`. History row |
-| [interest-run.md](interest-run.md) | None. Checked at acceptance: the indicator reads the tax profile and changes nothing of it |
-| [api-design.md](../api-design.md) | §3.1: the permission. §7.3, §7.4: the fields and the cases. Change log. §4.2: none |
-| [domain-model.md](../domain-model.md) | A new section §8.34: the enhanced part, the circumstances, the indicators, the level. §8.32 and §8.33 point to it. Change log |
-| [database-design.md](../database-design.md) | §9: the script. A new section §11.29 for the columns. Change log |
+| [interest-run.md](interest-run.md) | None. Checked at acceptance (2026-12-14): the indicator reads the tax profile and changes nothing of it |
+| [api-design.md](../api-design.md) | §3.1: the permission. §7.3: `requiresEnhanced`. §7.4: the fields and the cases. Change log. §4.2: none |
+| [domain-model.md](../domain-model.md) | A new section §8.34: the enhanced part, the circumstances, the indicators, the level. §8.32 and §8.33 point to it. §7: the line on KYC. Change log |
+| [database-design.md](../database-design.md) | §9: the script, not written yet. A new section §11.29 for the columns. Change log |
 | [glossary.md](../glossary.md) | The six terms: accepted. "Level of due diligence": `Enhanced` is open. "Evidence of identity", "Identity document", "Copy", "Verification (of identity)", "Document store", "Risk rating", "Due diligence record": one clause each |
 | [known-issues/four-eyes-rule-separates-accounts.md](../known-issues/four-eyes-rule-separates-accounts.md) | "Problem": the approval at the enhanced level is the same rule with the same gap, and the permission does not close it |
+| [known-issues/request-log-prints-record-requests.md](../known-issues/request-log-prints-record-requests.md) | None: this slice adds no command, and the commands it changes print no value already |
 | [adviser-portal-due-diligence.md](../adviser-portal/adviser-portal-due-diligence.md) | "Still open": the pages of the enhanced level are a portal spec of their own. No rule changes: its pages keep working at the standard level (§9) |
-| [customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) | None. Checked at acceptance: the Customer's read does not change (R37) |
+| [customer-portal-due-diligence.md](../customer-portal/customer-portal-due-diligence.md) | None. Checked at acceptance (2026-12-14): the Customer's read does not change (R37), so no word of its page does |
 | [bff-adviser-portal.md](bff-adviser-portal.md), [bff-customer-portal.md](bff-customer-portal.md) | None: no new route |
 | [rich-demo-seed.md](rich-demo-seed.md) | With the code. R32: the record at the enhanced level and the one that is not ready. R4: the top-up run. §9: the coverage |
 | [demo-tenant-seed.md](demo-tenant-seed.md), [smoke-test.md](../smoke-test.md) | None |

@@ -9,6 +9,7 @@ related:
   - ../features/in-kind-transfers.md
   - ../features/account-closure.md
   - ../features/due-diligence-decision.md
+  - ../features/due-diligence-enhanced.md
   - ../features/advisers.md
   - ../features/identity-auth.md
   - ../roadmaps/custodial-roadmap.md
@@ -26,7 +27,7 @@ The four-eyes rule on cash and securities that leave a Custodial account compare
 - a nominated bank account is verified by a TenantAdmin other than the person who added it ([withdrawals.md](../features/withdrawals.md));
 - a withdrawal is approved by a TenantAdmin other than its requester ([withdrawals.md](../features/withdrawals.md)); the payout of an account closure is an ordinary withdrawal ([account-closure.md](../features/account-closure.md));
 - an in-kind transfer is approved by a TenantAdmin other than its requester ([in-kind-transfers.md](../features/in-kind-transfers.md));
-- a due diligence record is approved or declined by a TenantAdmin other than the person who submitted it ([due-diligence-decision.md](../features/due-diligence-decision.md), accepted 2026-12-14, landed 2026-12-14). Nothing leaves an account by it; what it opens is the gate on Custodial accounts, so one person on both sides can take on a Customer alone.
+- a due diligence record is approved or declined by a TenantAdmin other than the person who submitted it ([due-diligence-decision.md](../features/due-diligence-decision.md), accepted 2026-12-14, landed 2026-12-14). Nothing leaves an account by it; what it opens is the gate on Custodial accounts, so one person on both sides can take on a Customer alone. An approval at the enhanced level is the same rule with the same gap: its permission, `due-diligence.approve-enhanced`, is held by the same role and does not close it ([due-diligence-enhanced.md](../features/due-diligence-enhanced.md) R3; accepted 2026-12-14, not landed).
 
 The rule does not check that the two ids belong to two people, and a TenantAdmin decides who the other person is:
 
