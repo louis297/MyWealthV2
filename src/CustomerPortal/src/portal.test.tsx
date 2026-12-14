@@ -62,6 +62,15 @@ const netWorth = {
   },
 };
 
+/** customer-portal-due-diligence: the Customer's own read with no record (due-diligence-records R24). */
+const myNoRecord = {
+  status: "InProgress",
+  holderKind: null,
+  parties: [],
+  missing: ["FamilyName", "DateOfBirth", "Address", "Purpose"],
+  updatedAt: null,
+};
+
 const reportId = "8c4e1a20-7b3d-4f6a-9e15-2d0c6b8a4f11";
 const fifReportId = "7d2f6b48-1a9c-4e35-a7d0-5c8e3b1f9a44";
 const incomeSummaryReportId = "4b6e2d91-3f7a-4c18-9d52-8a1e7c0b6f55";
@@ -97,6 +106,8 @@ function renderAt(
     holdings?: unknown[];
     nominated?: unknown[];
     taxProfile?: unknown;
+    /** customer-portal-due-diligence: the Customer's own due diligence read; a Customer with no record by default. */
+    dueDiligence?: unknown | (() => Response);
     valuations?: unknown;
     requestReport?: () => Response;
     executions?: unknown[];
@@ -121,6 +132,10 @@ function renderAt(
     }
     if (url.endsWith("/users/me/password") && method === "PUT") {
       return new Response(null, { status: 204 });
+    }
+    if (url.endsWith("/users/me/due-diligence")) {
+      const answer = options.dueDiligence ?? myNoRecord;
+      return typeof answer === "function" ? (answer as () => Response)() : json(answer);
     }
     if (url.endsWith("/users/me/tax-profile")) {
       return json(options.taxProfile ?? {
@@ -1894,7 +1909,9 @@ describe("Customer Portal interest (interest-run C28–C30)", () => {
     expect(screen.getByText("On file")).toBeInTheDocument();
     expect(screen.getByText("17.5 %")).toBeInTheDocument();
     expect(screen.getByText("Tax taken from your interest: 17.5 %")).toBeInTheDocument();
-    expect(screen.getByText("To change these details, contact your adviser.")).toBeInTheDocument();
+    // "Your details" ends with the same sentence (customer-portal-due-diligence C101).
+    const taxCard = screen.getByText("Tax details").closest("[data-slot=card]") as HTMLElement;
+    expect(within(taxCard).getByText("To change these details, contact your adviser.")).toBeInTheDocument();
   });
 
   it("shows Not on file and the non-declaration rate when nothing is saved (C28)", async () => {
@@ -3534,6 +3551,164 @@ describe("Customer Portal advisory fees (customer-portal-advisory-fees C61–C67
     expect(await screen.findByText("Closed on 2027-05-21.")).toBeInTheDocument();
     await new Promise((resolve) => setTimeout(resolve, 50));
     expect(screen.queryByText(/advisory fee/i)).not.toBeInTheDocument();
+  });
+});
+
+describe("Customer Portal due diligence (customer-portal-due-diligence C101–C107)", () => {
+  beforeEach(() => {
+    sessionStorage.clear();
+    vi.stubGlobal("fetch", vi.fn());
+    vi.stubGlobal("location", {
+      origin: "http://localhost:3000",
+      pathname: "/profile",
+      search: "",
+      href: "http://localhost:3000/profile",
+      assign: vi.fn(),
+    });
+  });
+
+  const party = (overrides: Record<string, unknown> = {}) => ({
+    kind: "Person",
+    role: "Customer",
+    person: {
+      firstName: "Cee",
+      middleNames: "Mere",
+      familyName: "Customer",
+      dateOfBirth: "1984-03-17",
+      address: { lines: ["1 Queen Street", "Auckland 1010"], country: "NZ", countryName: "New Zealand" },
+    },
+    unverified: [],
+    documents: [
+      { type: "Passport", recordedAt: "2026-12-16T02:00:00Z" },
+      { type: "DriverLicence", recordedAt: "2026-12-17T02:00:00Z" },
+    ],
+    ...overrides,
+  });
+  const mine = (overrides: Record<string, unknown> = {}) => ({
+    status: "Approved",
+    holderKind: "Individual",
+    parties: [party()],
+    missing: [],
+    updatedAt: "2026-12-16T02:10:00Z",
+    ...overrides,
+  });
+  const stillNeeded = "Your adviser still needs:";
+
+  async function section() {
+    const heading = await screen.findByRole("heading", { name: "Your details" });
+    const card = heading.closest("[data-slot=card]") as HTMLElement;
+    await within(card).findByText("To change these details, contact your adviser.");
+    return card;
+  }
+
+  function lines(card: HTMLElement) {
+    const list = within(card).queryByText(stillNeeded)?.parentElement?.querySelector("ul");
+    return list ? [...list.querySelectorAll("li")].map((item) => item.textContent) : [];
+  }
+
+  it("shows the section after Password and before Tax details and Bank accounts, read only, from the Customer's own read (C101)", async () => {
+    const { fetchMock } = renderAt("/profile", me, [], "External", { dueDiligence: mine() });
+
+    const card = await section();
+    const headings = [...document.querySelectorAll("[data-slot=card-title], h2")].map((item) => item.textContent);
+    expect(headings.indexOf("Your details")).toBeGreaterThan(headings.indexOf("Password"));
+    expect(headings.indexOf("Your details")).toBeLessThan(headings.indexOf("Tax details"));
+    expect(headings.indexOf("Your details")).toBeLessThan(headings.indexOf("Bank accounts"));
+    expect(within(card).getByText("Cee Mere Customer")).toBeInTheDocument();
+    expect(within(card).getByText("1984-03-17")).toBeInTheDocument();
+    expect(within(card).getByText("1 Queen Street")).toBeInTheDocument();
+    expect(within(card).getByText("Auckland 1010")).toBeInTheDocument();
+    expect(within(card).getByText("New Zealand")).toBeInTheDocument();
+    expect(within(card).getByText("Last updated 2026-12-16")).toBeInTheDocument();
+    expect(within(card).queryByRole("button")).not.toBeInTheDocument();
+    expect(card.querySelector("form, input, textarea, a")).toBeNull();
+    expect(urls(fetchMock).filter((url) => url.endsWith("/users/me/due-diligence"))).toHaveLength(1);
+  });
+
+  it.each([
+    ["Approved with nothing still needed", mine(), "Approved", "done", "Your firm has approved your details."],
+    ["in progress with something still needed", mine({ status: "InProgress", missing: ["Purpose"] }), "In progress", "progress", "Your firm is still collecting your details."],
+    ["in progress with nothing still needed", mine({ status: "InProgress" }), "In progress", "progress", "Your firm has your details and is looking at them."],
+  ])("shows the status of a record %s in its words and tone (C102)", async (_case, read, word, tone, sentence) => {
+    renderAt("/profile", me, [], "External", { dueDiligence: read });
+
+    const card = await section();
+    expect(within(card).getByText(word)).toHaveAttribute("data-tone", tone);
+    expect(within(card).getByText(sentence)).toBeInTheDocument();
+  });
+
+  it("lists what the adviser still needs in its words and order, a missing particular not also as unverified (C103)", async () => {
+    renderAt("/profile", me, [], "External", {
+      dueDiligence: mine({
+        status: "InProgress",
+        missing: ["DateOfBirth", "Purpose"],
+        parties: [party({ person: { ...party().person, dateOfBirth: null }, unverified: ["Name", "DateOfBirth"] })],
+      }),
+    });
+
+    const card = await section();
+    expect(within(card).getByText(stillNeeded)).toBeInTheDocument();
+    expect(lines(card)).toEqual(["Your date of birth", "Why you are investing with your firm", "An identity document that shows your name"]);
+    expect(within(card).getByText("Your adviser will ask you for these. You cannot send them here.")).toBeInTheDocument();
+  });
+
+  it("makes the two document lines one when both particulars are unverified, also beside Approved (C103)", async () => {
+    renderAt("/profile", me, [], "External", { dueDiligence: mine({ parties: [party({ unverified: ["Name", "DateOfBirth"] })] }) });
+
+    const card = await section();
+    expect(within(card).getByText("Approved")).toBeInTheDocument();
+    expect(lines(card)).toEqual(["An identity document that shows your name and your date of birth"]);
+  });
+
+  it("shows no list when nothing is still needed (C103)", async () => {
+    renderAt("/profile", me, [], "External", { dueDiligence: mine() });
+
+    const card = await section();
+    expect(within(card).queryByText(stillNeeded)).not.toBeInTheDocument();
+  });
+
+  it("lists the documents oldest first by type and day, with no number or link (C104)", async () => {
+    renderAt("/profile", me, [], "External", {
+      dueDiligence: mine({ parties: [party({ documents: [...party().documents, { type: "Other", recordedAt: "2026-12-18T02:00:00Z" }] })] }),
+    });
+
+    const card = await section();
+    const documents = [...card.querySelectorAll("[data-slot=identity-documents] li")].map((item) => item.textContent);
+    expect(documents).toEqual(["Passport, recorded 2026-12-16", "Driver licence, recorded 2026-12-17", "Other document, recorded 2026-12-18"]);
+  });
+
+  it("shows a Customer with no record what is not provided yet and the four lines (C105)", async () => {
+    renderAt("/profile", me, [], "External", { dueDiligence: myNoRecord });
+
+    const card = await section();
+    expect(within(card).getByText("In progress")).toHaveAttribute("data-tone", "progress");
+    expect(within(card).getAllByText("Not provided yet")).toHaveLength(3);
+    expect(lines(card)).toEqual(["Your full legal name", "Your date of birth", "Your home address", "Why you are investing with your firm"]);
+    expect(within(card).getByText("None recorded yet.")).toBeInTheDocument();
+    expect(within(card).queryByText(/^Last updated/)).not.toBeInTheDocument();
+  });
+
+  it("says when the details could not be read", async () => {
+    renderAt("/profile", me, [], "External", { dueDiligence: () => new Response("", { status: 500 }) });
+
+    expect(await screen.findByText("Your details could not be read.")).toBeInTheDocument();
+  });
+
+  it("says no word of what the firm thinks, of a decline or of a check, in any state, and sends no write (C107)", async () => {
+    const states = [
+      mine(),
+      myNoRecord,
+      mine({ status: "InProgress", missing: ["Address"], parties: [party({ unverified: ["Name"] })] }),
+    ];
+    for (const read of states) {
+      const { fetchMock } = renderAt("/profile", me, [], "External", { dueDiligence: read });
+      const text = (await section()).textContent ?? "";
+      expect(text).not.toMatch(/due diligence|\brecord\b|submission|verif|complian|\bcheck|review|risk|declin|rating|\blevel\b|restrict/i);
+      expect(
+        fetchMock.mock.calls.map(([input, init]) => callOf(input, init)).filter((call) => call.url.includes("/due-diligence") && call.method !== "GET"),
+      ).toEqual([]);
+      cleanup();
+    }
   });
 });
 
